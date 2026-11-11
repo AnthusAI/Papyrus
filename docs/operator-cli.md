@@ -209,6 +209,8 @@ check itself is unchanged.
 
 `papyrus stories set-type --story LINEAGE --type article|post|... [--dry-run]` changes the type of a story that is not published yet (a draft, idea or in review). `--type` on `create` and on `set-type` is a lowercase name that is not a system type and not `untyped`; when the site's own list is known (a `projection.json` in `PAPYRUS_SITE_STATIC_DIR`, or in `./web` of a site checkout) it must be one the site offers, and with no list the name is accepted with a note. A story created with no type and no site default is `untyped` and cannot be published until it has one; `create` warns when it made one. A published story is refused: the address of its page depends on its type. Spec: `features_backend/story-type-flag.feature`.
 
+`papyrus stories retire --story LINEAGE|ID (--redirect-to LINEAGE|ID | --undo) [--no-trigger] [--json] [--dry-run]` retires a merged Story: it unpublishes it (every version stays), moves it to the `retired` stage and redirects every address it was served at, in whatever type folder and with its Markdown twin, to the target Story's page with a permanent redirect that follows the target if it moves. It writes unless `--dry-run`, refuses a target that is unpublished, retired, the same Story or the target of other retirements, prints each path it purged, and `--undo` brings the Story back. Spec: `features_backend/story-retirement.feature`; details in [story reporting](story-reporting.md#retire-a-story-and-redirect-its-address).
+
 Every command group prints its own subcommands for `papyrus <group>` and `papyrus <group> --help`.
 
 ## Editorial policies

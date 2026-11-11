@@ -316,6 +316,17 @@ papyrus stories set-slug --story LINEAGE --slug real-address --dry-run
 
 `--stage published` changes only the board stage and prints a warning: **no page is published**. A Story with a placeholder slug such as `draft-security-47ecad5db5f6b10b` is refused at publish until `set-slug` gives it a real address.
 
+### Retire a Story and redirect its address
+**Lane:** both. **Version:** the release after 5.101.0. **Writes:** yes unless `--dry-run`.
+
+```sh
+papyrus stories retire --story LINEAGE --redirect-to TARGET_LINEAGE --dry-run
+papyrus stories retire --story LINEAGE --redirect-to TARGET_LINEAGE
+papyrus stories retire --story LINEAGE --undo --dry-run
+```
+
+Use it when two Stories become one article: the Story you retire comes off the site (its page, the listings, the sitemap, the feeds and the public data), every version of it stays, and every address it was ever served at (its current address in whatever type folder it has, old slugs, a former type folder, the Markdown twin) is redirected with a permanent 301 to the target's page. The target must be a different Story that is published and not itself retired, so there is never a chain or a loop. When the target is renamed the redirects follow it. The command prints every path it purged (never more than the site's cap, never a wildcard). `--undo` brings the Story back (its stage and its page) and removes its redirects; nothing is ever deleted. `stories set-slug --force` is different: it only keeps a Story's own old slug.
+
 ### Show the editor the console link (required)
 **Lane:** both. **Version:** 5.101.0 and later for `papyrus links` and the `console` rows; the console address must be known. Read only.
 
@@ -520,6 +531,7 @@ Both group by section and Cyclotron label, not by concept cluster or Reference l
 | `references create-from-catalog no longer accepts --apply` (`... no longer accepts --apply. Writes now run by default; use --dry-run to preview.`) | Old habit | Remove `--apply` |
 | `content publish failed [not-found]: No item LINEAGE` | `--id` takes the version id | Use `LINEAGE-vN` |
 | `content publish failed [placeholder-slug]: ... still has the placeholder slug` | Story has a draft slug | `papyrus stories set-slug --story LINEAGE --slug ADDRESS` |
+| `content publish failed [retired]: This story is retired and redirects to ...` | The Story was retired with `stories retire` | `papyrus stories retire --story LINEAGE --undo` brings it back |
 | Publish refuses an untyped Story | `type` is `untyped` | Set the type in the newsroom story editor (no CLI command yet) |
 | `Not signed in to SITE; run papyrus login SITE` | Site not signed in | `papyrus login SITE` |
 | `No session; run papyrus login SITE` | Expired or missing session | Sign in again |

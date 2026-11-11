@@ -334,6 +334,10 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
     require_content_item_stage(stage)
     latest = latest_story_version(client, lineage_id)
     previous = latest.get("stage") or "idea"
+    from .story_retirement import retirement_of
+
+    if retirement_of(latest):
+        raise ValueError(f"{lineage_id} is retired and redirects elsewhere; run `papyrus stories retire --story {lineage_id} --undo` before moving it.")
     if previous == stage:
         return {"changed": False, "stage": stage, "from": previous, "itemId": latest["id"]}
     now = now or utc_now_iso()

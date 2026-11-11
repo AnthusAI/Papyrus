@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8feb69e9-3fa3-4eb9-8e4a-d98da8507702",
+  "issue_id": "PPY-d0990ed9-6f93-4aa5-b2cf-f4e460a04676",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-11T23:13:10.674Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Retire a story and redirect its address to another story",
+    "description": "papyrus stories retire --story X --redirect-to Y [--undo] [--dry-run]. Unpublishes a merged Story (every version stays), moves its head row to the existing retired stage, and redirects every address it was served at (current address in any type folder, old slugs, former type folders, the .md twin) with a 301 to the target Story's current page; the redirects follow the target when it moves and never chain. Drops the Story from listings, sitemap, feeds and the cross-story boilerplate check. Branch feat/stories-retire-redirect.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

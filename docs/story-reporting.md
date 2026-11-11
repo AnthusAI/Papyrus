@@ -162,6 +162,28 @@ the one the lineage's `PublishedItem.sourceItemId` names. Neither is picked by t
 publishing never changes any record's `versionNumber` (the publish counter lives on `PublishedItem`). `stories set-slug`
 always acts on the published record, and keeps the old address as a redirect.
 
+### Retire a Story and redirect its address
+
+```bash
+papyrus stories retire --story <lineage|id> --redirect-to <lineage|id> [--no-trigger] [--json] [--dry-run]
+papyrus stories retire --story <lineage|id> --undo [--no-trigger] [--json] [--dry-run]
+```
+
+Merging two Stories into one article leaves the retired Stories' public addresses with nothing to say (`stories set-slug --force` keeps only a Story's *own* old slug as an alias, and `ops content unpublish` leaves a 404). `stories retire` takes a Story off the site and sends its addresses to another Story. Like the other mutation commands it writes unless `--dry-run`; the dry run checks everything, prints what it would change and writes nothing.
+
+It refuses, naming the reason and writing nothing, unless the target (`--redirect-to`) is a published Story of the same site, a different Story from the one retired, and not itself retired (a redirect to a retired Story would be a chain: it names the Story that one redirects to). A Story that other retired Stories redirect to is refused too, so a loop or a dead end cannot be made; undo those first. Only a Story can be retired (not a page or a wiki page).
+
+What it does, in order:
+
+1. Unpublishes the Story when it is live (the live page is down; every version, its body and its history stay).
+2. Moves the Story's head row to the existing `retired` stage and records, in that row's `metadata.retirement`, the lineage it redirects to, who and when, and what it was (`previous`: its stage, status and whether it was live). The row leaves the board stages and the head stage index entry for its old stage. A retired Story cannot be published (`[retired]`) or moved to another stage until `--undo`.
+3. Asks for the projection of the Story, the same task `ops content unpublish` schedules. The projection takes the Story out of the listings, the sitemap, the feeds and the public data, deletes its page and Markdown twin, and remembers, in the site store beside the item states (`_papyrus/retired/<item id>.json`), the Story it redirects to and every request path the retired Story was served at: its pages, the pages of any former type folder or address it moved from, and its aliases. It writes a 301 for each into the site's redirect store, pointing straight at the target's current page (the Markdown twin at the target's twin).
+4. Purges exactly the paths the projection wrote or deleted (the Story's pages and the listings that held it); the command prints each path (`purged path: ...`) and any path the site's cap left unpurged. It never purges a wildcard.
+
+The redirects are derived from the record and the target's current page every time they are needed, so they follow the target when it is renamed or changes type folder (the projection of the target re-points them), are rebuilt by `papyrus ops content project --all` and `--reconcile`, and never form a chain.
+
+`--undo` restores the Story: the head row returns to the stage it had (and, if it was live, is published again without telling the newsletter), the retirement record is removed, and the projection deletes the redirects the retirement made. Nothing is deleted at any point.
+
 To repair a lineage whose numbers are muddled (duplicate numbers, several current records), preview and then apply:
 
 ```bash

@@ -350,6 +350,9 @@ def publish_item(
     published_id = published_item_id_for(lineage_id)
     metadata = _parse_json_object(item.get("metadata"))
     envelope = _derive_or_raise(metadata.get("frontMatterYaml"), item.get("bodyMarkus") or "")
+    from .story_retirement import refuse_publishing_retired
+
+    refuse_publishing_retired(item)   # a retired story stays down until `stories retire --undo`
     if item.get("type") == "sub-task":
         raise PublishError("sub-task-not-publishable", "A checklist step belongs to its Story and is never published on its own.")
     if item.get("type") == UNTYPED_ITEM_TYPE:

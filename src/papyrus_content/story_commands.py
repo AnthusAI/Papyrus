@@ -816,6 +816,52 @@ def stories_set_slug(flags: list[str]) -> None:
         print(f"stories\tset-slug\tprojection\t{json.dumps(outcome)}")
 
 
+def stories_retire(flags: list[str]) -> None:
+    """papyrus stories retire --story <lineage|id> --redirect-to <lineage|id> [--no-trigger] [--json] [--dry-run]
+    papyrus stories retire --story <lineage|id> --undo [--no-trigger] [--json] [--dry-run]
+
+    Unpublish a Story (every version stays) and send every address it was served at, whatever its type, its old slugs and its Markdown twin,
+    to another Story's page with a permanent redirect that follows that page if it moves. Writes unless --dry-run, which checks everything and
+    prints what would change. --undo brings the Story back (its page and its stage) and removes its redirects. Nothing is deleted."""
+    from .publish_commands import _run
+    from .story_retirement import plan_retire, plan_undo, retire_story, undo_retire
+
+    options = parse_options(flags)
+    story = _required_option(options, "story")
+    quiet = bool(options.get("json"))
+    planning_client, _ = create_authoring_client()
+    if options.get("undo"):
+        if options.get("redirect-to"):
+            raise ValueError("--undo and --redirect-to do not go together: --undo brings the Story back.")
+        undo_plan = plan_undo(planning_client, story)
+        if not quiet:
+            print(
+                f"stories\tretire\tundo\t{undo_plan.lineage_id}\tback to {undo_plan.previous.get('stage') or 'its stage'}"
+                f"{' and live' if undo_plan.previous.get('wasLive') else ''}; its redirects to {undo_plan.target_lineage_id} are removed"
+            )
+        _run(
+            flags, "stories retire --undo", lambda target, _item_id, *, actor: undo_retire(target, undo_plan, actor=actor),
+            resolve=lambda _client, _options: undo_plan.item_id, announce=False, show_paths=True,
+        )
+        return
+    plan = plan_retire(planning_client, story, _required_option(options, "redirect-to"))
+    if not quiet:
+        print(
+            f"stories\tretire\t{plan.lineage_id}\t-> {plan.target_lineage_id}\t"
+            f"{'unpublish the live page, ' if plan.live else ''}mark retired, redirect every address it was served at (301) to the target's page, "
+            "drop it from listings, sitemap and feeds"
+        )
+    if options.get("dry-run") and not quiet:
+        print(
+            f"stories\tretire\twould-redirect\t{plan.lineage_id}\ttype {plan.item_type}, slug {plan.slug}"
+            f"{', aliases ' + ', '.join(plan.aliases) if plan.aliases else ''}; every earlier type folder and address the site remembers is added when the page is taken down"
+        )
+    _run(
+        flags, "stories retire", lambda target, _item_id, *, actor: retire_story(target, plan, actor=actor),
+        unpublished=True, resolve=lambda _client, _options: plan.item_id, show_paths=True,
+    )
+
+
 def chosen_story_type(options: dict[str, Any], *, static_directory: Path | None = None) -> str | None:
     """The ``--type`` of a command, checked: a lowercase Story type name that is not a system type, and, when the site's own list is known (a ``projection.json`` in
     ``PAPYRUS_SITE_STATIC_DIR`` or in ``./web``), one of the types the site offers. With no list the name is accepted with a note, never guessed."""

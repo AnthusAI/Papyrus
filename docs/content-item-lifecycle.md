@@ -130,6 +130,14 @@ the page) sets or changes it. The type is not locked after creation; it follows 
   (the redirect store of the site), and the publish result says `typeChangedFrom`. The editor shows both addresses before that happens. Publishing a version whose
   type has no page would remove the live page, so the editor turns Publish off in that case (unpublish is the explicit way).
 
+**Retiring a Story.** `retired` is a stage a head row can be in beside the board stages (it is in the head stage index's list). An undo of a machine write uses it
+(`machine_writes.py`), and so does `papyrus stories retire --story X --redirect-to Y` ([story reporting](story-reporting.md#retire-a-story-and-redirect-its-address)):
+the Story is unpublished (every version stays), its head row moves to `retired` with `metadata.retirement` (`redirectTo` is the target lineage, `previous` is what it was),
+and the projection redirects every address the Story was served at to the target's current page with a permanent redirect, remembering them in
+`_papyrus/retired/<item id>.json` in the site store. The redirect store holds only the derived entries, so a target's rename re-points them and a reconcile rebuilds
+them. The cross-story boilerplate check ignores a retired Story. `stories retire --undo` restores the stage (and the page) and removes the redirects; to restore by
+hand, publish the retired version after moving the row back to its former stage, which the projection treats the same way. Nothing is deleted.
+
 **A type with no public URL.** A page is built for a Story only when its section is declared in `urls.sections`, or its type has a `urls.types` entry, or it has
 no section and its type is projected at all (`article`, `page`, and the types in `listings.types` or `urls.types`). A Story of any other type, or in a section
 the site does not declare, is recorded as published but gets no page. The editor says so under the Type field ("No public URL"), and the publish result carries

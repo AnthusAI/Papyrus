@@ -46,6 +46,7 @@ from .item_state import (
 from .model import ItemSummary, ProjectionReport, SiteIndex, site_signature
 from .plugins import PLUGIN_PAGE_PREFIXES, is_plugin_runtime_key
 from .projector import SiteProjector, normalized_redirect_source
+from . import retirement
 from .source import ProjectionSourceError, PublishedContentSource, replace_item
 from ..page_refresh.marker import with_source_version
 from .writers import STATE_PREFIX, PageWriter, RedirectStore, StoredObject, body_etag, request_paths_for_key
@@ -303,6 +304,61 @@ def _redirects_for(context: ProjectionContext, site: SiteIndex, state: ItemState
     return {**context.projector.redirects(site), **_moved_redirects(context.projector, state, live_keys)}
 
 
+def _live_paths(context: ProjectionContext, site: SiteIndex) -> frozenset[str]:
+    """Every request path a live item page answers at: a retired story's redirect never takes one of them."""
+    return frozenset(path for key in _item_keys(context, site) for path in _request_paths(context.projector, key))
+
+
+def _apply_retirement(
+    context: ProjectionContext, report: ProjectionReport, item_id: str, site: SiteIndex, *, keys, aliases
+) -> None:
+    """A story that was retired with a redirect (``stories retire``): remember where it was served and redirect those paths to its target.
+
+    ``keys`` are the page keys it has ever had (its pages and its former pages) and ``aliases`` its aliases. Runs after the story's own aliases
+    and moved-page redirects were taken down, so the retirement's redirects are the ones that stay."""
+    target = getattr(context.source, "retirement_target", lambda _item_id: None)(item_id)
+    if target is None:
+        return
+    record = retirement.RetiredRedirect(item_id, target, retirement.sources_for(context.projector, keys, aliases))
+    if context.keep_state:
+        retirement.write_retired(context.writer, record)
+    mapping = retirement.redirects_for(context.projector, site, [record], _live_paths(context, site))
+    if mapping and context.redirect_store is not None:
+        context.redirect_store.put_all(mapping)
+        report.redirects_written += len(mapping)
+
+
+def _forget_retirement(context: ProjectionContext, report: ProjectionReport, item_id: str, kept: dict[str, str]) -> None:
+    """A story that is published again (``stories retire --undo``): its retirement record and the redirects it made go; nothing else is touched."""
+    if not context.keep_state:
+        return
+    record = retirement.read_retired(context.writer, item_id)
+    if record is None:
+        return
+    gone = sorted(source for source in record.sources if source not in kept)
+    if gone and context.redirect_store is not None:
+        context.redirect_store.delete_all(gone)
+        report.redirects_deleted += len(gone)
+    retirement.forget_retired(context.writer, item_id)
+
+
+def _retarget_retirements(context: ProjectionContext, report: ProjectionReport, site: SiteIndex, lineage_id: str | None) -> None:
+    """A story whose address changed: the stories retired into it follow, straight to the new address (never through the old one)."""
+    if not context.keep_state or context.redirect_store is None or not lineage_id:
+        return
+    records = [record for record in retirement.list_retired(context.writer) if record.target_lineage_id == lineage_id]
+    mapping = retirement.redirects_for(context.projector, site, records, _live_paths(context, site))
+    if mapping:
+        context.redirect_store.put_all(mapping)
+        report.redirects_written += len(mapping)
+
+
+def _all_retired_redirects(context: ProjectionContext, site: SiteIndex) -> dict[str, str]:
+    if not context.keep_state:
+        return {}
+    return retirement.redirects_for(context.projector, site, retirement.list_retired(context.writer), _live_paths(context, site))
+
+
 REDIRECT_LOOKUP_LIMIT = 10
 
 
@@ -496,6 +552,10 @@ def _project_publication(
     _release_redirects_for_new_pages(
         context, report, set(page_keys) - (set(previous_state.page_keys) if previous_state else set())
     )
+    if previous_state is not None and not previous_state.projected:
+        _forget_retirement(context, report, current.item_id, new_redirects)   # a retired story published again gives its redirects back
+    if previous_state is not None and previous_state.page_keys != page_keys:
+        _retarget_retirements(context, report, site, current.lineage_id)   # a story that moved: the stories retired into it follow
     if report.follow_up_item_pages and not context.defer_follow_up:
         _run_follow_up(context, report, current.item_id)
     if context.keep_state:
@@ -511,6 +571,7 @@ def _project_removal(
         previous = previous_state.summary
         page_keys = previous_state.page_keys
     elif previous_state is not None:
+        _apply_retirement(context, report, item_id, site, keys=previous_state.former_page_keys, aliases=previous_state.summary.aliases)
         return
     else:
         try:
@@ -536,6 +597,11 @@ def _project_removal(
         summary=previous,
         page_keys=(),
         former_page_keys=tuple(dict.fromkeys([*(previous_state.former_page_keys if previous_state else ()), *page_keys])),
+    )
+    never_served = previous_state is None and context.keep_state   # no state of a story whose state is kept: it never had a page, so it has no address to redirect
+    _apply_retirement(
+        context, report, item_id, site,
+        keys=() if never_served else tombstone.former_page_keys, aliases=() if never_served else previous.aliases,
     )
     if context.keep_state:
         write_item_state(context.writer, tombstone)
@@ -724,6 +790,7 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
     redirects = dict(projector.redirects(site))
     for state in states:
         redirects.update(_moved_redirects(context.projector, state, live_keys))
+    redirects.update(_all_retired_redirects(context, site))
     planned = leftovers - live_keys - set(inputs)
     _guard_deletions(context, planned, dropped)
     _write_static(context, report, projector.static_files())
@@ -991,10 +1058,12 @@ def _remove_items(context: ProjectionContext, item_ids: list[str], site: SiteInd
     cleanup = ProjectionReport()
     keep = _item_keys(context, site) | set(context.projector.listing_inputs(site))
     stale_redirects: set[str] = set()
+    retired_now: list[tuple[str, ItemState]] = []
     for item_id in item_ids:
         state = read_item_state(context.writer, item_id)
         if state is None or not state.projected:
             continue
+        retired_now.append((item_id, state))
         _delete_pages(context, cleanup, set(state.page_keys) - keep)
         stale_redirects.update(normalized_redirect_source(alias) for alias in state.summary.aliases)
         stale_redirects.update(_moved_redirects(context.projector, state, set()))
@@ -1012,6 +1081,9 @@ def _remove_items(context: ProjectionContext, item_ids: list[str], site: SiteInd
         gone = sorted(stale_redirects & present)
         if gone:
             context.redirect_store.delete_all(gone)
+    for item_id, state in retired_now:
+        keys = (*state.page_keys, *state.former_page_keys)
+        _apply_retirement(context, cleanup, item_id, site, keys=keys, aliases=state.summary.aliases)
     cleanup.written.extend(project_item_pages(context, finish=False).written)
     return _finish(context, cleanup)
 
@@ -1025,6 +1097,7 @@ def _reconcile_redirects(context: ProjectionContext, report: ReconcileReport, si
     for summary in site.items:
         state = read_item_state(context.writer, summary.item_id) if context.keep_state else None
         expected.update(_moved_redirects(context.projector, state, live_keys))
+    expected.update(_all_retired_redirects(context, site))
     current = store.list_all()
     missing = {source: target for source, target in expected.items() if current.get(source) != target}
     report.redirects_unexpected = len(set(current) - set(expected))

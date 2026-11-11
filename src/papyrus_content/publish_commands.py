@@ -80,13 +80,13 @@ def resolve_item_id(client, options: dict[str, Any]) -> str:
     return matches[0]["id"]
 
 
-def run_site_triggers(client, options: dict[str, Any], result, *, unpublished: bool = False) -> dict[str, Any]:
+def run_site_triggers(client, options: dict[str, Any], result, *, unpublished: bool = False, announce: bool = True) -> dict[str, Any]:
     projecting = projection_enabled() or projection_unknown()
     if options.get("no-trigger"):
         return {"projection": skipped_projection()} if projecting else {}
     triggers: dict[str, Any] = {}
     if projecting:
-        task = item_task(result.item_id, unpublished=unpublished, published_item_id=result.published_item_id if result.changed else None)
+        task = item_task(result.item_id, unpublished=unpublished, published_item_id=result.published_item_id if result.changed and announce else None)
         from .user_auth_mode import user_auth_requested
 
         # The signed-in lane has no AWS credentials to invoke the function, so it asks the newsroom's own mutation.
@@ -127,12 +127,33 @@ def _stage_lines(stages: dict[str, dict[str, Any]]) -> list[str]:
     return lines
 
 
-def _run(flags: list[str], label: str, action: Callable[..., Any], *, unpublished: bool = False) -> None:
+def _path_lines(stages: dict[str, dict[str, Any]]) -> list[str]:
+    """The exact paths purged, and the ones the site's cap left for the pages' own expiry."""
+    invalidated = stages["invalidated"]
+    lines = [f"  purged path: {path}" for path in invalidated.get("paths") or []]
+    lines += [f"  NOT purged (over the cap): {path}" for path in invalidated.get("skippedPaths") or []]
+    return lines
+
+
+def _run(
+    flags: list[str],
+    label: str,
+    action: Callable[..., Any],
+    *,
+    unpublished: bool = False,
+    resolve: Callable[[Any, dict[str, Any]], str] | None = None,
+    announce: bool = True,
+    show_paths: bool = False,
+) -> None:
+    """One write that may change what is live: the save, the projection, the purge and the check, each reported on its own.
+
+    ``resolve`` finds the item id (default: ``--id`` or ``--slug``); ``announce=False`` keeps a publish-shaped action from telling the newsletter;
+    ``show_paths`` prints the exact paths the purge named."""
     options = parse_options(flags)
     apply = resolve_mutation_apply(options, label)
     client, claims = create_authoring_client()
     actor = normalize_string((claims or {}).get("sub")) or DEFAULT_ACTOR
-    item_id = resolve_item_id(client, options)
+    item_id = (resolve or resolve_item_id)(client, options)
     target = client if apply else DryRunClient(client)
     try:
         if not unpublished:
@@ -162,7 +183,7 @@ def _run(flags: list[str], label: str, action: Callable[..., Any], *, unpublishe
     planned = [] if apply else target.planned
     triggers: dict[str, Any] = {}
     if apply and (result.changed or projection_enabled() or projection_unknown()):
-        triggers = run_site_triggers(client, options, result, unpublished=unpublished)
+        triggers = run_site_triggers(client, options, result, unpublished=unpublished, announce=announce)
     projection = triggers.get("projection") or {}
     stages: dict[str, dict[str, Any]] = {"saved": {"status": "ok", "changed": result.changed, "versionNumber": result.version_number, "dryRun": not apply}}
     verify = bool(options.get("verify")) and apply and not unpublished
@@ -230,6 +251,9 @@ def _run(flags: list[str], label: str, action: Callable[..., Any], *, unpublishe
     if apply:
         for line in _stage_lines(stages):
             print(line)
+        if show_paths:
+            for line in _path_lines(stages):
+                print(line)
     if failure:
         print(failure, file=sys.stderr)
         raise SystemExit(exit_code)

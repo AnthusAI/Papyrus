@@ -117,6 +117,14 @@ class PublishedContentSource:
             return None
         return row
 
+    def retirement_target(self, item_id: str) -> str | None:
+        """The lineage a retired story redirects to (``stories retire --redirect-to``), or None: one read of the item, made only when a story leaves the site."""
+        from ..story_retirement import retirement_of
+
+        row = self._client.get_record("Item", item_id)
+        redirect = retirement_of(row) if row else None
+        return redirect["redirectTo"] if redirect else None
+
     def lineage_id_of(self, item_id: str) -> str:
         item = self._client.get_record("Item", item_id)
         return (item.get("lineageId") if item else None) or item_id
