@@ -144,10 +144,22 @@ class AnnouncementSettings:
     def read(self) -> dict[str, Any]:
         return with_defaults(self.store.get())
 
-    def save(self, proposed: dict[str, Any], connection_status: str) -> dict[str, Any]:
+    def save(self, proposed: dict[str, Any], connection_status: str, *, search_grant_subject: str | None = None) -> dict[str, Any]:
         current = self.read()
+        from .opportunity_search import GRANT_SUBJECT
         checked = validate({**current, **proposed}, connection_status)
+        wanted = checked["opportunities"]
+        old = current.get("opportunities") or {}
+        if wanted.get("enabled") and "allowCliSearch" not in wanted and old.get("allowCliSearch"):
+            wanted["allowCliSearch"] = True
+        if wanted.get("allowCliSearch") and not old.get("allowCliSearch") and search_grant_subject is None:
+            raise _fail("person_only", "Only a newsroom admin can grant access to their own CLI.")
+        grant = (current.get(GRANT_SUBJECT) or search_grant_subject) if wanted.get("allowCliSearch") else None
         updated = {**current, **checked}
+        if grant:
+            updated[GRANT_SUBJECT] = grant
+        else:
+            updated.pop(GRANT_SUBJECT, None)
         self.store.put(updated)
         return updated
 

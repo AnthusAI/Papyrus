@@ -60,7 +60,7 @@ class SettingsInMode:
     def read(self):
         return {"mode": self.mode}
 
-    def save(self, proposed, connection_status):
+    def save(self, proposed, connection_status, **_):
         self.saved.append(proposed)
         return proposed
 

@@ -22,14 +22,12 @@ import {
   type AnnouncementFailure, type AnnouncementMode, type AnnouncementSettings, type OpportunitySettings, type XStatus, type XUsage,
 } from "../lib/announcements-model";
 import { getPublicNewsroomBasePath } from "../lib/newsroom-base-path";
+import { opportunityProblemText } from "../lib/opportunity-search-view";
+import { OpportunitySearchResults, type OpportunityCapture } from "./opportunity-search-results";
 import { AnnouncementsList } from "./announcement-lines";
 
 type Message = { kind: "ok" | "problem"; text: string } | null;
 type Section = { id: string; title: string };
-type OpportunityCapture = {
-  capture: Record<string, unknown>;
-  receipt: { publicPosts: number; postsReturnedByX: number; usersReturnedByX: number; reservedUsd: string; estimatedUsd: string };
-};
 const emptyOpportunitySettings: OpportunitySettings = { enabled: false, budget: null, postPrice: null, userPrice: null };
 const isFailure = (value: { ok: boolean }): value is AnnouncementFailure => value.ok === false;
 
@@ -79,6 +77,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   const [opportunityQuery, setOpportunityQuery] = useState("");
   const [capture, setCapture] = useState<OpportunityCapture | null>(null);
   const captureInFlight = useRef(false);
+  const [searchProblem, setSearchProblem] = useState<string | null>(null);
 
   const callback = useMemo(() => callbackUrl(typeof window === "undefined" ? "https://your-site.example" : window.location.origin, getPublicNewsroomBasePath()), []);
 
@@ -214,16 +213,18 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   const runOpportunitySearch = async () => {
     if (captureInFlight.current) return;
     captureInFlight.current = true;
-    setCapture(null);
+    setSearchProblem(null);
+    setBusy("opportunities");
     try {
-      await act("opportunities", async () => {
-        const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10 });
-        if (isFailure(result)) return { kind: "problem", text: failureText(result) };
-        setCapture(result);
-        return { kind: "ok", text: "Search complete. Nothing was posted." };
-      });
+      const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10 });
+      if (!live.current) return;
+      if (isFailure(result)) setSearchProblem(opportunityProblemText(result.error));
+      else setCapture(result);
+    } catch {
+      if (live.current) setSearchProblem(opportunityProblemText("unavailable"));
     } finally {
       captureInFlight.current = false;
+      if (live.current) setBusy(null);
     }
   };
 
@@ -361,6 +362,11 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
             <input type="checkbox" checked={draftOpportunities.enabled} disabled={disabled} onChange={(event) => patchOpportunities({ enabled: event.target.checked })} />
           </label>
           {draftOpportunities.enabled ? <>
+            <label className="announcements__field">
+              <span>Allow my signed-in CLI to use this search budget</span>
+              <input type="checkbox" checked={draftOpportunities.allowCliSearch ?? false} disabled={disabled} onChange={(event) => patchOpportunities({ allowCliSearch: event.target.checked })} />
+            </label>
+            <p className="announcements__quiet">The CLI grant applies only to the admin who grants it, for this site's read-only search. Turn it off to revoke it.</p>
             <label className="announcements__field"><span>Search budget per X billing cycle (USD)</span>
               <input type="number" min="0.000001" step="0.000001" value={draftOpportunities.budget ?? ""} disabled={disabled}
                 onChange={(event) => patchOpportunities({ budget: event.target.value || null })} />
@@ -390,10 +396,8 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
             Search X (up to {formatMoney(worstSearchCost)} reserved)
           </button>
         </> : <p className="announcements__quiet">Search needs an active connection and enabled search settings.</p>}
-        {capture ? <div className="announcements__actions">
-          <span>{capture.receipt.publicPosts} public posts. Estimated USD {capture.receipt.estimatedUsd}; reserved USD {capture.receipt.reservedUsd}.</span>
-          <button type="button" className="announcements__button" onClick={downloadOpportunityCapture}>Download search results</button>
-        </div> : null}
+        <OpportunitySearchResults searching={busy === "opportunities"} searchProblem={searchProblem}
+          capture={capture} downloadOpportunityCapture={downloadOpportunityCapture} />
       </Card> : null}
 
       <Card title="Mode" note="Everything is off until you turn it on." id="mode">
@@ -589,7 +593,7 @@ function Heading() {
 
 function Card({ title, note, id, children }: { title: string; note: string; id: string; children: ReactNode }) {
   return (
-    <section className="announcements__card" data-announcements-section={id} aria-labelledby={`ann-${id}`}>
+    <section className="announcements__card" data-announcements-section={id} id={id === "opportunities" ? id : undefined} aria-labelledby={`ann-${id}`}>
       <header><h3 id={`ann-${id}`}>{title}</h3><span>{note}</span></header>
       {children}
     </section>

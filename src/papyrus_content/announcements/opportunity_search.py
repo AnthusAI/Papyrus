@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -17,15 +18,31 @@ from . import budget
 from .x_account import CONNECTED, AnnouncementError
 
 
-def authorize(identity: Mapping[str, Any], person: bool) -> None:
-    if not person or not identity.get("sub") or identity.get("userArn"):
-        raise AnnouncementError("person_only", "An editor or admin must request this search in the newsroom.")
+CLI_SEARCH_CLIENT_ID = "OPPORTUNITIES_CLI_CLIENT_ID"
+GRANT_SUBJECT = "opportunityCliGrantSubject"
+
+
+def authorize(identity: Mapping[str, Any], person: bool, settings: Any = None) -> Mapping[str, Any] | None:
+    subject = identity.get("sub")
+    if not isinstance(subject, str) or not subject or identity.get("userArn"):
+        raise AnnouncementError("person_only", "Use the newsroom or a CLI session explicitly granted X search access.")
     try:
         tenant = build_tenant_context(identity)
     except TenantContextRefusal:
         raise AnnouncementError("forbidden", "This credential cannot search for this site.") from None
     if tenant.mode != "dedicated" or not tenant.tenant_id:
         raise AnnouncementError("not_configured", "Search needs a dedicated site with a configured tenant and spend ledger.")
+    if person:
+        return None
+    claims = identity["claims"]
+    allowed = os.environ.get(CLI_SEARCH_CLIENT_ID, "").strip()
+    if (not allowed or allowed not in {claims.get("aud"), claims.get("client_id")}
+            or not {"editor", "admin"}.intersection(tenant.roles) or settings is None):
+        raise AnnouncementError("person_only", "Use the newsroom or a CLI session explicitly granted X search access.")
+    document = settings.read()
+    if not (document.get("opportunities", {}).get("allowCliSearch") is True and document.get(GRANT_SUBJECT) == subject):
+        raise AnnouncementError("search_cli_not_granted", "A newsroom admin must grant X search to their own signed-in CLI first.")
+    return document
 
 
 def amount(value: Any, label: str) -> Decimal:
@@ -43,12 +60,16 @@ def amount(value: Any, label: str) -> Decimal:
 def validated_settings(value: Any) -> dict:
     if value is None:
         return {"enabled": False, "budget": None, "postPrice": None, "userPrice": None}
-    if not isinstance(value, dict) or set(value) - {"enabled", "budget", "postPrice", "userPrice"} or not isinstance(value.get("enabled"), bool):
+    if not isinstance(value, dict) or set(value) - {"enabled", "budget", "postPrice", "userPrice", "allowCliSearch"} or not isinstance(value.get("enabled"), bool):
         raise AnnouncementError("search_settings_invalid", "Search settings must specify whether search is enabled.")
+    if "allowCliSearch" in value and type(value["allowCliSearch"]) is not bool:
+        raise AnnouncementError("search_settings_invalid", "CLI search access is on or off.")
     normalized = {"enabled": value["enabled"], "budget": None, "postPrice": None, "userPrice": None}
     for field, label in (("budget", "The search budget"), ("postPrice", "The X post-read price"), ("userPrice", "The X user-read price")):
         if value.get(field) is not None or value["enabled"]:
             normalized[field] = str(amount(value.get(field), label))
+    if "allowCliSearch" in value:
+        normalized["allowCliSearch"] = value["enabled"] and value["allowCliSearch"]
     return normalized
 
 
@@ -62,7 +83,14 @@ def x_page(query: str, count: int, token: str) -> Any:
             return json.load(response)
     except HTTPError as error:
         error.close()
-        raise AnnouncementError("search_refused", f"X returned HTTP {error.code}. No retry was sent.") from None
+        code, message = {
+            400: ("search_provider_query", "X did not accept the query."),
+            401: ("search_permission", "X did not authorize the connected account."),
+            402: ("search_provider_billing", "X declined the search for billing."),
+            403: ("search_permission", "X did not allow the connected account to search."),
+            429: ("search_provider_rate_limited", "X is rate limiting searches."),
+        }.get(error.code, ("search_refused", "X refused the search."))
+        raise AnnouncementError(code, f"{message} No retry was sent.") from None
     except (URLError, OSError, ValueError):
         raise AnnouncementError("search_unreachable", "X search did not return a usable response. No retry was sent.") from None
 
@@ -109,13 +137,13 @@ def public_page(page: Any, count: int) -> tuple[dict, int, int]:
 
 
 def search(payload: dict, accounts: Any, settings: Any, ledger_factory: Any, *, fetch=x_page,
-           clock=lambda: datetime.now(timezone.utc)) -> dict:
+           clock=lambda: datetime.now(timezone.utc), authorized_settings: Mapping[str, Any] | None = None) -> dict:
     if set(payload) != {"query", "maxResults"}:
         raise AnnouncementError("search_invalid_input", "Search input is only a query and maxResults.")
     query, count = payload["query"], payload["maxResults"]
     if not isinstance(query, str) or not query.strip() or len(query) > 4096 or type(count) is not int or not 10 <= count <= 100:
         raise AnnouncementError("search_invalid_input", "Enter an X query and a result limit between 10 and 100.")
-    document = settings.read()
+    document = settings.read() if authorized_settings is None else authorized_settings
     options = validated_settings(document.get("opportunities"))
     if not options["enabled"]:
         raise AnnouncementError("search_disabled", "X opportunity searches are off until an admin enables them.")
@@ -139,8 +167,8 @@ def search(payload: dict, accounts: Any, settings: Any, ledger_factory: Any, *, 
         raise AnnouncementError("search_budget_exhausted", "This search would exceed the site's X read budget. Nothing was searched.")
     try:
         token = accounts.access_token(expected_account_id=account)
-    except AnnouncementError as error:
-        raise AnnouncementError(error.code, "The existing X connection could not authorize the search.") from None
+    except AnnouncementError:
+        raise AnnouncementError("search_connection_unavailable", "The existing X connection could not authorize the search.") from None
     page, posts, users = public_page(fetch(query.strip(), count, token), count)
     return {"capture": {query.strip(): page}, "receipt": {
         "postsReturnedByX": posts, "usersReturnedByX": users, "publicPosts": len(page["data"]),

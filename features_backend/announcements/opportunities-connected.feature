@@ -22,3 +22,20 @@ Feature: A newsroom editor can search X with the publication's existing connecti
     Given a dedicated site has an existing connected X account and a search cap for one page
     When an admin's CLI credential tries to change the stored search settings
     Then the search allowance and price are unchanged
+
+  Scenario: The opted-in CLI runs one capped search for the admin who granted it
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    When a newsroom admin enables access for their own signed-in CLI
+    And wrong-principal, wrong-client, and foreign CLI credentials try that grant before the owner
+    Then unauthorized CLI searches reserve nothing and the owner gets exactly one bounded GET
+
+  Scenario: A provider refusal is safe to show and still counts against the reservation cap
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    When X rate limits the first search and the editor tries once more
+    Then the rate limit is actionable and no second provider request is sent
+
+  Scenario: A person revokes CLI access without disabling their browser search
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    When a newsroom admin enables access for their own signed-in CLI
+    And the admin revokes the CLI access
+    Then the formerly granted CLI cannot spend and the browser editor can still search

@@ -6,6 +6,7 @@ Each operation answers ``{"ok": true, ...}`` or ``{"ok": false, "error": code, "
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any, Callable, Mapping
 
 from ..actor_identity import PERSON_CLIENT_IDS_VARIABLE, credential_is_person, person_client_ids  # noqa: F401
@@ -24,6 +25,7 @@ OPERATIONS = sorted(READS | CHANGES | {PAID_SEARCH})
 #: The group an IAM role of the function's own AWS account acts in: the shared procedure runner that runs the announce agent signs its calls with its role, which carries no
 #: Cognito group. It may make the read operations only; every change stays an admin's.
 OPERATOR = "operator"
+LOGGER = logging.getLogger(__name__)
 
 
 def is_operator_of_this_account(identity: Mapping[str, Any], account_id: str | None) -> bool:
@@ -57,13 +59,22 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
         try:
             if not {"editor", "admin"}.intersection(groups):
                 raise AnnouncementError("forbidden", "Your role cannot search for this site.")
-            opportunity_search.authorize(identity, credential_is_person(claims))
-            return {"ok": True, **opportunity_search.search(payload, accounts, settings, ledger)}
+            snapshot = opportunity_search.authorize(identity, credential_is_person(claims), settings)
+            result = opportunity_search.search(payload, accounts, settings, ledger, authorized_settings=snapshot)
+            _log_search_outcome("complete", **result["receipt"])
+            return {"ok": True, **result}
         except AnnouncementError as error:
+            _log_search_outcome(error.code)
             return {"ok": False, "error": error.code, "message": error.message}
     person = credential_is_person(claims)
     return handle(operation, payload, [g for g in groups if isinstance(g, str)], actor, accounts, settings, ledger,
-                  person_credential=person, authorize_search_settings=lambda: opportunity_search.authorize(identity, person))
+                  person_credential=person, authorize_search_settings=lambda: opportunity_search.authorize(identity, person),
+                  search_grant_subject=identity.get("sub") if person else None)
+
+
+def _log_search_outcome(outcome: str, **receipt: Any) -> None:
+    # Exclude query, token, provider bodies, subject, and raw post/reply text.
+    LOGGER.warning("%s", json.dumps({"event": "opportunities_x_search", "outcome": outcome, **receipt}, sort_keys=True))
 
 
 def _payload(raw: Any) -> dict[str, Any]:
@@ -94,7 +105,7 @@ def changes_search_settings(proposed: Any, current: Mapping[str, Any]) -> bool:
 
 def handle(operation: str, payload: dict[str, Any], groups: list[str], actor: str, accounts: XAccounts, settings: AnnouncementSettings,
            ledger: Callable[[], Any] | None = None, *, person_credential: bool = True,
-           authorize_search_settings: Callable[[], None] | None = None) -> dict[str, Any]:
+           authorize_search_settings: Callable[[], None] | None = None, search_grant_subject: str | None = None) -> dict[str, Any]:
     try:
         if operation not in READS | CHANGES:
             raise AnnouncementError("unknown_operation", f"Unknown operation {operation}.")
@@ -107,21 +118,25 @@ def handle(operation: str, payload: dict[str, Any], groups: list[str], actor: st
             if authorize_search_settings is None:
                 raise AnnouncementError("person_only", "Only an admin signed in to the newsroom can change X search settings.")
             authorize_search_settings()
-        return {"ok": True, **_run(operation, payload, actor, accounts, settings, ledger)}
+        result = _run(operation, payload, actor, accounts, settings, ledger, search_grant_subject=search_grant_subject)
+        if "settings" in result:
+            result["settings"] = {key: value for key, value in result["settings"].items() if key != opportunity_search.GRANT_SUBJECT}
+        return {"ok": True, **result}
     except KeyError as error:
         return {"ok": False, "error": "missing_field", "message": f"The request is missing {error.args[0]}."}
     except AnnouncementError as error:
         return {"ok": False, "error": error.code, "message": error.message}
 
 
-def _run(operation: str, payload: dict[str, Any], actor: str, accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None = None) -> dict[str, Any]:
+def _run(operation: str, payload: dict[str, Any], actor: str, accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None = None,
+         *, search_grant_subject: str | None = None) -> dict[str, Any]:
     status = accounts.status
     table: dict[str, Callable[[], dict[str, Any]]] = {
         "announcementsSettings": lambda: {"settings": settings.read()},
         "announcementsXStatus": lambda: {"status": status()},
         "announcementsXUsage": lambda: {"usage": accounts.usage()},
         "announcementsXSpend": lambda: {"spent": _spent(ledger, payload["accountId"], payload["cycleStart"])},
-        "announcementsSaveSettings": lambda: {"settings": settings.save(payload["settings"], status()["connection"])},
+        "announcementsSaveSettings": lambda: {"settings": settings.save(payload["settings"], status()["connection"], search_grant_subject=search_grant_subject)},
         "announcementsPause": lambda: {"settings": settings.manual_pause(bool(payload["paused"]), actor)},
         "announcementsXSaveApp": lambda: {"status": accounts.save_app(payload["clientId"], payload["clientSecret"], actor)},
         "announcementsXBegin": lambda: accounts.begin(payload["redirectUri"]),

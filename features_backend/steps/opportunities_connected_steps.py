@@ -148,3 +148,74 @@ def search_settings_unchanged(context):
     context.opp_settings.save.assert_not_called()
     context.opp_ledger.assert_not_called()
     context.opp_open.assert_not_called()
+
+@when("a newsroom admin enables access for their own signed-in CLI")
+def enable_own_cli(context):
+    from papyrus_content.announcements.opportunity_search import CLI_SEARCH_CLIENT_ID, GRANT_SUBJECT
+    from papyrus_content.announcements.settings import AnnouncementSettings
+    context.opp_settings = AnnouncementSettings(Mock(), clock=None)
+    pending = {"billingCycleDay": 1, "opportunities": {"enabled": True, "budget": "0.15", "postPrice": "0.005", "userPrice": "0.010"}}
+    context.opp_settings.store.get.side_effect = lambda: pending.copy()
+    context.opp_settings.store.put.side_effect = lambda document: pending.update(document)
+    cli_env = patch.dict("os.environ", {CLI_SEARCH_CLIENT_ID: "agent-cli"})
+    cli_env.start()
+    context.add_cleanup(cli_env.stop)
+    person = identity(role="admin")
+    payload = {"settings": {"opportunities": {**pending["opportunities"], "allowCliSearch": True}}}
+    before = call(context, identity(role="admin", client="agent-cli"), payload, operation="announcementsSaveSettings")
+    assert before["error"] == "person_only", before
+    granted = call(context, person, payload, operation="announcementsSaveSettings")
+    assert granted["ok"] and GRANT_SUBJECT not in granted["settings"]
+
+
+@when("wrong-principal, wrong-client, and foreign CLI credentials try that grant before the owner")
+def try_distinct_cli_credentials(context):
+    wrong_principal = identity(role="admin", client="agent-cli")
+    wrong_principal["sub"] = "someone-else"
+    context.opp_denials = [call(context, candidate) for candidate in (
+        wrong_principal, identity(role="admin", client="not-the-cli"), identity(role="admin", client="agent-cli", tenant="beta"),
+    )]
+    context.opp_ledger.assert_not_called()
+    context.opp_open.assert_not_called()
+    context.opp_answer = call(context, identity(role="admin", client="agent-cli"))
+
+
+@then("unauthorized CLI searches reserve nothing and the owner gets exactly one bounded GET")
+def only_owner_searches(context):
+    assert [result["error"] for result in context.opp_denials] == ["search_cli_not_granted", "person_only", "forbidden"]
+    public_capture(context)
+    x_read_only(context)
+
+
+@when("X rate limits the first search and the editor tries once more")
+def rate_limited(context):
+    from urllib.error import HTTPError
+    context.opp_open.side_effect = HTTPError("https://api.x.com", 429, "do not include raw X body", {}, BytesIO(b"provider detail"))
+    two_searches(context)
+
+
+@then("the rate limit is actionable and no second provider request is sent")
+def no_provider_retry(context):
+    first, second = context.opp_results
+    assert first["error"] == "search_provider_rate_limited" and "rate limiting" in first["message"]
+    assert "provider detail" not in json.dumps(first)
+    assert second["error"] == "search_budget_exhausted"
+    context.opp_open.assert_called_once()
+
+@when("the admin revokes the CLI access")
+def revoke_cli(context):
+    options = context.opp_settings.read()["opportunities"]
+    payload = {"settings": {"opportunities": {**options, "allowCliSearch": False}}}
+    answer = call(context, identity(role="admin"), payload, operation="announcementsSaveSettings")
+    assert answer["ok"] and answer["settings"]["opportunities"]["enabled"]
+
+
+@then("the formerly granted CLI cannot spend and the browser editor can still search")
+def cli_revoked(context):
+    denied = call(context, identity(role="admin", client="agent-cli"))
+    assert denied["error"] == "search_cli_not_granted"
+    context.opp_ledger.assert_not_called()
+    context.opp_open.assert_not_called()
+    context.opp_answer = call(context, identity())
+    public_capture(context)
+    x_read_only(context)

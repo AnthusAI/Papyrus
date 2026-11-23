@@ -8,6 +8,7 @@ export type OpportunitySettings = {
   budget: string | null;
   postPrice: string | null;
   userPrice: string | null;
+  allowCliSearch?: boolean;
 };
 
 export type AnnouncementSettings = {

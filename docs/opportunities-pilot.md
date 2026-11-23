@@ -36,3 +36,13 @@ The site's existing connection authorizes one server-side GET. The server never 
 A standalone direct search with a separately provisioned application token is not necessary for the connected-site workflow. The independent command's `PAPYRUS_X_BEARER_TOKEN` input is for a separate read-only app if already authorized and securely provisioned, not a reason to export, replace, or generate a token for a working site connection.
 
 Open the target and thread links in X and check that the thread is still active, the proposed point adds something new, and the source supports it. Candidates are deterministic phrase matches, not a semantic or full-thread assessment. Threads dedupe within a run, an already cited source in the candidate post is skipped when recognized, and at most five candidates are shown by default. No matches is a valid result. A person decides whether to post, and posts manually outside this tool. See [X's automation policy](https://help.x.com/en/rules-and-policies/x-automation).
+
+## Search from the signed-in CLI
+
+In Newsroom → Administration → Announcements → Opportunities search, a person signed in as an admin can enable **Allow my signed-in CLI to use this search budget**. This grants only the same person's site-bound CLI session and only public X search. It uses the separate existing search allowance, requires a dedicated site with `cliOnFederationClient` enabled, and does not give the CLI any X credentials or post capability. Turn off the grant or disable X search to revoke it. Nothing schedules or retries a search.
+
+```sh
+papyrus --site newsroom.example.test announcements search-x --query 'independent audit -is:retweet' --accept-search-cost
+```
+
+The command returns one page of at most ten public posts, their X links, and a receipt. The server reserves the full worst-case price before contacting X, including on uncertain outcomes; the estimated post/user cost is not an invoice. Both the browser and the CLI share this same site allowance. The browser also shows the latest public results inline; the optional download is only for replay.

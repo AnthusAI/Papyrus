@@ -2,6 +2,7 @@
  * Announcements: the schema, the wiring and the page's plain-words helpers. The function's rules are in
  * features_backend/announcements/x-account-connection.feature and announcement-settings.feature; the page is in features/newsroom-announcements.feature.
  */
+import { opportunityProblemText } from "../lib/opportunity-search-view";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Kind, parse, type OperationDefinitionNode, type FieldNode } from "graphql";
@@ -155,3 +156,9 @@ async function pageCallsReachTheirOperations(): Promise<void> {
 }
 
 void pageCallsReachTheirOperations().then(() => console.log("announcements ok"), (error) => { console.error(error); process.exit(1); });
+
+// Search feedback stays safe even when a server sends an unexpected error code.
+assert.match(opportunityProblemText("search_budget_exhausted"), /No X request was sent/);
+assert.match(opportunityProblemText("search_provider_rate_limited"), /rate limiting/);
+assert.match(opportunityProblemText("search_permission"), /authorize/);
+assert.doesNotMatch(opportunityProblemText("provider body with sensitive information"), /sensitive information/);

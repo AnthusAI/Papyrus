@@ -10,7 +10,7 @@ GROUP = "announcements"
 
 
 def route_tree() -> dict:
-    return images_cli.route_tree(GROUP)
+    return {**images_cli.route_tree(GROUP), "search-x": {}}
 
 
 def usage_for(words: list[str]) -> str | None:
@@ -29,6 +29,9 @@ def default_handlers() -> dict[str, Handler]:
 
 def command(argv: list[str], *, handlers: dict[str, Handler] | None = None, environ: Mapping[str, str] | None = None, stdout: TextIO | None = None, stdin: TextIO | None = None,
             preflight: Callable[[], None] | None = None) -> int:
+    if argv and argv[0] == "search-x":
+        from .opportunities_cli import command as search_x
+        return search_x(argv[1:], stdout=stdout)
     if handlers is None:
         handlers = default_handlers()
         preflight = preflight or signed_in_preflight
