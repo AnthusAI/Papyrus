@@ -93,3 +93,35 @@ def test_the_replay_command_reads_a_packet_and_writes_nothing(capsys):
 def test_quote_pieces_split_at_ellipses():
     assert fc.quote_pieces("alpha ... beta\u2026gamma") == ["alpha", "beta", "gamma"]
 
+
+
+CHINESE_SOURCE = "国务院关于印发新一代人工智能发展规划的通知。到2030年，人工智能理论、技术与应用总体达到世界领先水平。"
+
+
+def test_a_quote_in_chinese_is_found_only_when_the_source_says_it():
+    source = fc.SourceText([CHINESE_SOURCE])
+    assert source.has_phrase("人工智能理论、技术与应用总体达到世界领先水平")
+    assert not source.has_phrase("完全不同的句子")
+    assert not source.has_phrase("人工智能将在2030年取代所有工作")
+
+
+def test_a_quote_with_no_letters_or_digits_is_never_found():
+    source = fc.SourceText([CHINESE_SOURCE])
+    assert not source.has_phrase("。，、")
+    assert not source.has_phrase_ignoring_possessives("。，、")
+
+
+def test_chinese_spaced_out_by_a_pdf_still_matches_a_short_quote():
+    assert fc.SourceText(["人 工 智 能 理 论 、 技 术"]).has_phrase("人工智能理论")
+
+
+def test_cyrillic_and_arabic_quotes_are_compared_by_their_own_letters():
+    assert fc.SourceText(["Агентства должны использовать термин"]).has_phrase("должны использовать")
+    assert not fc.SourceText(["Агентства должны использовать термин"]).has_phrase("запрещено всё")
+    assert fc.SourceText(["يجب على الوكالات استخدام المصطلح"]).has_phrase("استخدام المصطلح")
+    assert not fc.SourceText(["يجب على الوكالات استخدام المصطلح"]).has_phrase("حظر كامل")
+
+
+def test_a_judge_quote_in_another_script_that_is_not_in_the_source_fails_closed():
+    judgement = fc._judgement({"verdict": "supported", "quotes": ["完全不同的句子"]}, [CHINESE_SOURCE])
+    assert judgement["verdict"] == "not_supported" and judgement["quoteVerified"] is False

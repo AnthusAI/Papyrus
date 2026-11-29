@@ -187,3 +187,17 @@ Feature: Every citation is checked before a Story publishes
     And every required step except Fact-check is closed
     When the Story is published by an editor
     Then publishing was refused saying "Fact-check the draft (fact_check)"
+
+  Scenario: A quote in Chinese is compared character by character, so a quote the source does not contain is refused
+    Given the draft cites "plan" titled "新一代人工智能发展规划" at "https://www.gov.cn/plan"
+    And the draft now reads "China's plan aims to lead the world in AI by 2030. [@plan]"
+    And the source at "https://www.gov.cn/plan" reads "到2030年，人工智能理论、技术与应用总体达到世界领先水平。"
+    When the checker asks for the worklist
+    And the checker confirms "plan" exists as a primary "government record"
+    And the checker quotes "中国将在二〇二五年禁止所有人工智能研究" from "plan" for "p1"
+    And the checker records the answers
+    Then the procedure command was refused saying "did not pass"
+    And the citation check found "is not in the source's text" for "passage p1"
+    When the checker quotes "人工智能理论、技术与应用总体达到世界领先水平" from "plan" for "p1"
+    And the checker records the answers
+    Then the procedure command succeeded
