@@ -65,6 +65,7 @@ export type ImageOperationName =
   | "ratings_suggest"
   | "ratings_confirm"
   | "ratings_suggestions_review"
+  | "translations_save"
   | "handoffs_request"
   | "agents_pause"
   | "agents_resume"
@@ -1812,6 +1813,23 @@ export type RatingsSuggestionsReviewResult = {
   stories: string[];
 };
 
+/** Save a translation of a published Story into one language as an unpublished version, or save it held with one flag for a person. */
+export type TranslationsSaveInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  /** The BCP 47 tag of the language, such as es-419 or zh-Hans. */
+  language: string;
+};
+
+export type TranslationsSaveResult = {
+  /** The translation's lineage, <story>--<language>. */
+  lineage: string;
+  version: number;
+  state: "saved" | "held" | "unchanged";
+  /** Why it is held, when it is. */
+  reason?: string;
+};
+
 /** Ask another responsibility for one piece of work on a Story. It appears on the Story as an Assignment that says who asked and why, and wakes the responsible agent once. */
 export type HandoffsRequestInput = {
   /** The lineage id of the Story. */
@@ -2007,6 +2025,7 @@ export interface ImageOperations {
   ratings_suggest: { input: RatingsSuggestInput; result: RatingsSuggestResult };
   ratings_confirm: { input: RatingsConfirmInput; result: RatingsConfirmResult };
   ratings_suggestions_review: { input: RatingsSuggestionsReviewInput; result: RatingsSuggestionsReviewResult };
+  translations_save: { input: TranslationsSaveInput; result: TranslationsSaveResult };
   handoffs_request: { input: HandoffsRequestInput; result: HandoffsRequestResult };
   agents_pause: { input: AgentsPauseInput; result: AgentsPauseResult };
   agents_resume: { input: AgentsResumeInput; result: AgentsResumeResult };
@@ -2079,6 +2098,7 @@ export const IMAGE_OPERATIONS = {
   ratings_suggest: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus ratings suggest" },
   ratings_confirm: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus ratings confirm" },
   ratings_suggestions_review: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus ratings suggestions-review" },
+  translations_save: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "translations", command: "papyrus translations save" },
   handoffs_request: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "handoffs", command: "papyrus handoffs request" },
   agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus agents pause" },
   agents_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus agents resume" },
@@ -2087,12 +2107,12 @@ export const IMAGE_OPERATIONS = {
   agents_wake_overdue: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents wake-overdue" },
 } as const;
 
-/** `group` says which door: images go through imageRead and imageWrite, guidelines through guidelinesRead and guidelinesWrite; announcements, ratings and handoffs have no door yet (the console reads and writes their models directly); agents go through agentPolicyChange (pause, resume, pauses) and agentWake (wake). */
+/** `group` says which door: images go through imageRead and imageWrite, guidelines through guidelinesRead and guidelinesWrite; announcements, ratings, handoffs and translations have no door yet (the console reads and writes their models directly); agents go through agentPolicyChange (pause, resume, pauses) and agentWake (wake). */
 export type ImageTransport = (request: {
   op: ImageOperationName;
   input: unknown;
   effect: "read" | "write" | "spend";
-  group: "images" | "guidelines" | "announcements" | "ratings" | "handoffs" | "agents";
+  group: "images" | "guidelines" | "announcements" | "ratings" | "handoffs" | "agents" | "translations";
 }) => Promise<unknown>;
 
 export async function callImageOperation<Name extends ImageOperationName>(

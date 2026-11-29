@@ -55,9 +55,14 @@ class Entry:
     digest: str | None
     revive: bool = False        # a changed definition whose record was retired also clears the mark
     applied: bool = False
+    automation_id: str | None = None   # the record it lands on: the one named for the definition, or the automation a person adopted onto its responsibility
+
+    @property
+    def target(self) -> str:
+        return self.automation_id or self.definition_id
 
     def as_dict(self) -> dict[str, Any]:
-        return {"definitionId": self.definition_id, "automationId": self.definition_id, "status": self.status, "version": self.version,
+        return {"definitionId": self.definition_id, "automationId": self.target, "status": self.status, "version": self.version,
                 "digest": self.digest, "applied": self.applied}
 
 
@@ -100,6 +105,14 @@ def plan(client, definitions: list[Definition], procedures: set[str]) -> tuple[l
             continue
         row = rows.get(item.id)
         if row is None:
+            adopted = _adopted_onto(rows, item)
+            if len(adopted) > 1:
+                problems.append(f"{item.id}: the automations {', '.join(sorted(adopted))} are all adopted as {item.responsibility}; a definition lands on one. "
+                                "Keep one adopted automation for the responsibility.")
+                continue
+            if adopted:
+                row = rows[adopted[0]]
+        if row is None:
             if client.get_record("Automation", item.id) is not None:   # a point read: the row exists, so the tenantId index does not list it
                 problems.append(f"{item.id}: the automation {item.id} exists but carries no tenantId, so the site's tenantId index does not list it, and creating it again would fail. "
                                 "Stamp it first: papyrus content backfill-tenant-id --tenant <the site's tenant id> --models Automation (a dry run unless --apply).")
@@ -107,18 +120,18 @@ def plan(client, definitions: list[Definition], procedures: set[str]) -> tuple[l
             entries.append(Entry(item.id, "new", 1, digest(item.data)))
             continue
         existing = read_record(row)
-        if existing.get("definitionId") is None and existing.get("procedureKey") != procedure:
+        if row["id"] == item.id and existing.get("definitionId") is None and existing.get("procedureKey") != procedure:
             problems.append(f"{item.id}: the automation {item.id} runs the procedure {existing.get('procedureKey')}, not {procedure}; it is not an agent the deploy created. "
                             "Rename the definition or the automation.")
             continue
         try:
-            result = register(client, item.id, item, actor=ACTOR, apply=False)
+            result = register(client, row["id"], item, actor=ACTOR, apply=False)
         except AutomationError as error:
             problems.append(f"{item.id}: {error}")
             continue
         revive = existing.get("definitionRetiredAt") is not None
         status = "changed" if result["action"] != "unchanged" else ("revived" if revive else "unchanged")
-        entries.append(Entry(item.id, status, result["version"], result["digest"], revive=revive))
+        entries.append(Entry(item.id, status, result["version"], result["digest"], revive=revive, automation_id=None if row["id"] == item.id else row["id"]))
     current = {item.id for item in definitions}
     retiring = [row for row in rows.values() if row.get("definitionId") and row["definitionId"] not in current and not row.get("definitionRetiredAt")]
     if problems:
@@ -143,9 +156,9 @@ def apply_release(client, definitions: list[Definition], procedures: set[str], *
                                   actor=ACTOR, now=now)
             client.create_record("Automation", stored_payload(record))
         if entry.status in ("new", "changed"):
-            register(client, item.id, item, actor=ACTOR, apply=True, now=now)
+            register(client, entry.target, item, actor=ACTOR, apply=True, now=now)
         if entry.revive:
-            _mark(client, item.id, retired=False, now=now)
+            _mark(client, entry.target, retired=False, now=now)
         results.append(replace(entry, applied=entry.status != "unchanged"))
     for row in retiring:
         _mark(client, row["id"], retired=True, now=now)
@@ -164,6 +177,17 @@ def _mark(client, automation_id: str, *, retired: bool, now: str | None) -> None
     if not retired:
         payload["definitionRetiredAt"] = None   # an explicit null clears the field; a missing one would leave it
     client.update_record("Automation", payload)
+
+
+def _adopted_onto(rows: dict[str, dict[str, Any]], item: Definition) -> list[str]:
+    """The automations a person adopted onto the definition's responsibility that carry no other definition: an automation that ran before the
+    definitions existed (a site's translation automation, ``<site>.story-localize``) is where its definition lands, instead of a second record."""
+    found = []
+    for row_id, row in rows.items():
+        existing = read_record(row)
+        if existing.get("responsibility") == item.responsibility and existing.get("definitionId") in (None, item.id):
+            found.append(row_id)
+    return found
 
 
 def check_drift(client, definitions: list[Definition], procedures: set[str]) -> list[dict[str, Any]]:

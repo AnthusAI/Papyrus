@@ -25,7 +25,7 @@ from papyrus_content.site_store_test import FakeS3, FakeTable  # noqa: E402
 
 TENANT = "alpha"
 ADMIN = Caller(kind="person", subject="ada", is_admin=True)
-CORE_PROCEDURES = {"rate_items", "announce_story"}
+CORE_PROCEDURES = {"rate_items", "announce_story", "story.localize"}
 
 
 class Site:
@@ -80,6 +80,7 @@ def _deploy(context, *, apply=True, check=False):
         else:
             results = release.apply_release(context.site, definitions, context.procedures, apply=apply, now="2026-11-17T04:00:00Z")
         context.report = {entry["definitionId"]: entry["status"] for entry in results}
+        context.landed = {entry["definitionId"]: entry["automationId"] for entry in results}
     except release.ReleaseError as error:
         context.error = error
 
