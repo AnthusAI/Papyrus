@@ -10,7 +10,7 @@ Feature: A site defines its own Story procedure
     And a site that saved no procedure
     When I run "stories create" with "--title Brand-new-Story"
     Then the procedure command succeeded
-    And the Story has 14 checklist items
+    And the Story has 15 checklist items
 
   Scenario: A site's procedure decides which steps the checklist has
     Given an empty newsroom

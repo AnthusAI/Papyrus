@@ -37,10 +37,10 @@ STAGES_WITHOUT_NEXT_STEP = ("spiked", "held", "published")
 
 #: Steps added after Stories were already published. A published Story that has no item for one is a record of what happened before the step existed, so it is
 #: never listed as remaining; a revision of it (not published as such) gets the step like any draft.
-ADDED_AFTER_PUBLISH_KEYS = ("illustration", "rated")
+ADDED_AFTER_PUBLISH_KEYS = ("fact_check", "illustration", "rated")
 
 #: The version of this template. Raise it whenever a step is added, removed or changes its status, so each checklist item records the template it came from.
-TEMPLATE_VERSION = 6
+TEMPLATE_VERSION = 7
 
 
 @dataclass(frozen=True)
@@ -74,8 +74,14 @@ STEPS: tuple[Step, ...] = (
     Step("draft", "copywriting", "Copywriter", "Write the draft",
          "papyrus stories draft --story {story}", LIVE, False,
          "A version newer than the outline; a person can save their own with stories save-version. Share a review link: after each save, show the editor the console link of the exact version (the console row of stories save-version, or papyrus links --story LINEAGE --version N), before asking for anything."),
-    Step("fact_check", "copywriting", "Fact-check agent", "Fact-check the draft", "", NOT_BUILT, False,
-         "Not built yet (PPY-719a02)."),
+    Step("fact_check", "copywriting", "Fact-check agent", "Fact-check the draft",
+         "papyrus stories fact-check --story {story}", LIVE, False,
+         "Every citation, by an agent following .agents/skills/citation-check/SKILL.md, proved by code (docs/story-procedure.md, The Fact-check step): confirm each cited source exists, quote the line in it that "
+         "supports each passage citing it, and replace a blog or news write-up with the most primary source there is (official transcript, government record, "
+         "original paper, the organization's own report). A claim no source supports is fixed or cut. `papyrus stories fact-check --story {story}` prints the "
+         "worklist; `--record answers.yaml` checks the answers against the text and the sources and closes the step only when every one holds. It cannot be "
+         "marked done by hand; a person can record an exception with a reason.",
+         versioned=True),
     Step("copy_edit", "copywriting", "Copywriter with Humanus", "Copy-edit the draft",
          "papyrus editorial check-version --item <current version id>", LIVE, False,
          "A finished editorial check of the current version with no error-level violation. Share a review link: show the editor the console link of the version you checked (and of any version the copy edit saves) before asking to publish.",
@@ -362,6 +368,12 @@ def _state_of(step: Step, facts: dict[str, Any]) -> str:
         if run and _check_run_finished(run) and not _has_error_violation(run):
             return DONE
         return NOT_DONE
+    if step.key == "fact_check":
+        if _state_of(STEP_BY_KEY["draft"], facts) != DONE:
+            return NOT_DONE
+        from .story_citation_check import citation_check_evidence
+
+        return citation_check_evidence(metadata, facts["body"])[0]
     if step.key == "editor_review":
         review = metadata.get(EDITOR_REVIEW_KEY)
         approved = isinstance(review, dict) and review.get("versionId") == facts["versionId"] and review.get("verdict") == "approve"

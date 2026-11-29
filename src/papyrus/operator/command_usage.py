@@ -161,6 +161,9 @@ _ENTRIES = dict([
      "[--story LINEAGE|SLUG] [--json]", "both", "reads", "checks"),
   _e("stories lens-check", "Check a Story's audience lenses (people, agents, search, social); fix the findings before closing a lens step.",
      "--story LINEAGE [--lens people|agents|search|social] [--static WEB_DIRECTORY] [--json]  (--static defaults to PAPYRUS_SITE_STATIC_DIR)", "both", "reads", "checks"),
+  _e("stories fact-check", "The Fact-check step: print the worklist of a Story's cited sources and passages, or check and record the filled-in answers (each source exists, a quoted line supports each passage, the most primary source).",
+     "--story LINEAGE [--version N] [--worklist-file FILE] [--json]  |  --story LINEAGE [--version N] --record ANSWERS.yaml [--agent YOUR_NAME] [--dry-run] [--json]  "
+     "(a source that refuses programs: save its text and give it as sourceTextFile; only a check with no finding is recorded and closes the step)", "both", _DRY, "checks"),
   _e("stories measure", "Plain measurements of a Story's text from Humanus: size, structure, sourcing and the change from another version. Guidance, never a limit. Read only.",
      "[--story LINEAGE] [--body-file FILE] [--front-matter-file FILE] [--language TAG] [--json]  (--story alone: the current version against the one before it; --body-file: a draft before it is saved, against the story's current version when --story is given; a draft with no --story needs --language)", "both", "reads", "checks"),
   _e("stories next", "Print each procedure step with its state, then what is next (the checklist).", "--story LINEAGE [--json]", "both", "reads", "checks"),

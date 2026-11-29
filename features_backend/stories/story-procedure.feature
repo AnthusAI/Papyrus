@@ -121,9 +121,8 @@ Feature: One definition of the Story procedure
   Scenario: A step that is not built is unknown and never done
     Given a Story at the "published" stage
     When the procedure is assessed
-    Then the procedure step "fact_check" is "unknown"
-    And the procedure step "typesetting" is "unknown"
-    And the procedure step "fact_check" has the status "not_built"
+    Then the procedure step "typesetting" is "unknown"
+    And the procedure step "typesetting" has the status "not_built"
 
   Scenario: Next is the first live step that is not done
     Given a Story at the "reporting" stage
@@ -132,14 +131,14 @@ Feature: One definition of the Story procedure
     When the procedure is assessed
     Then the next step is "outline"
 
-  Scenario: Next skips a step that is not built
+  Scenario: Next after the draft is the fact check
     Given a Story at the "copywriting" stage
     And an Assignment on the Story with a direction
     And the Assignment has a research packet
     And the current version is number 3 and the outline marker is on version 2
     And a finished check of the current version with no violation
     When the procedure is assessed
-    Then the next step is "review_people"
+    Then the next step is "fact_check"
 
   Scenario: The four review lenses are live steps that no record proves
     Given a Story at the "copywriting" stage
@@ -178,7 +177,7 @@ Feature: One definition of the Story procedure
     Given a Story at the "copywriting" stage
     And the current version is number 3 and the outline marker is on version 2
     When the next lines are written
-    Then no next line offers a command for "fact_check"
+    Then no next line offers a command for "typesetting"
 
   Scenario: Stories next writes nothing
     Given a Story at the "reporting" stage

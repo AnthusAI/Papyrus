@@ -67,7 +67,7 @@ TEMPLATE_ACTOR = {"kind": ACTOR_SYSTEM, "label": "Automatically, from the templa
 #: What proves each step, in the words an editor reads after "Automatically, from ".
 EVIDENCE_SOURCES = {
     "choose": "the Story's stage", "direction": "the research direction", "research": "the research packet", "outline": "the outline",
-    "draft": "the draft version", "copy_edit": "the copy-edit check", "illustration": "the cover", "rated": "the editor's star rating", "publish": "publishing",
+    "draft": "the draft version", "fact_check": "the citation check", "copy_edit": "the copy-edit check", "illustration": "the cover", "rated": "the editor's star rating", "publish": "publishing",
 }
 
 
@@ -338,6 +338,10 @@ def evidence_text(key: str, facts: dict[str, Any]) -> str:
         return f"Item {facts['versionId']} (version {facts['versionNumber']})"
     if key == "copy_edit":
         return f"Editorial check of Item {facts['versionId']}"
+    if key == FACT_CHECK_KEY:
+        from .story_citation_check import citation_check_evidence
+
+        return citation_check_evidence(facts["metadata"], facts["body"])[1]
     if key == "illustration":
         from .story_illustration import cover_evidence
 
@@ -535,6 +539,30 @@ def _illustration_rules(client, lineage: str, key: str, state: str, actor: dict[
     return evidence
 
 
+FACT_CHECK_KEY = "fact_check"
+
+
+def _fact_check_rules(client, lineage: str, key: str, state: str, actor: dict[str, Any], evidence: str | None) -> str | None:
+    """The two rules the Fact-check step shares with Illustration: it is done only when a passing citation check of the current text is recorded (never by
+    hand), and an exception is a person's decision. Returns the evidence reference to record when it is done."""
+    if key != FACT_CHECK_KEY:
+        return evidence
+    from .story_citation_check import DONE as CHECKED, citation_check_evidence, resolution
+
+    if state == STEP_DONE:
+        facts = story_facts(client, lineage)
+        found, text = citation_check_evidence(facts["metadata"], facts["body"])
+        if found != CHECKED:
+            raise ChecklistError(f"Fact-check cannot be marked done by hand: {text}. {resolution(lineage)}")
+        return text
+    if state in NEEDS_REASON and actor.get("kind") != ACTOR_PERSON:
+        raise ChecklistError(
+            "Only a person records an exception for Fact-check (an agent fixes or cuts what it cannot verify, or asks an editor). "
+            f"An editor runs `papyrus stories step --story {lineage} --step fact_check --state {state} --reason <why>`."
+        )
+    return evidence
+
+
 RATED_KEY = "rated"
 
 
@@ -607,6 +635,7 @@ def set_step(client, lineage: str, key: str, state: str, *, actor: dict[str, Any
         raise ChecklistError("Only a person reopens a step.")
     instruction = agent_review_instruction(key, state, actor, instruction)
     evidence = _illustration_rules(client, lineage, key, state, actor, evidence)
+    evidence = _fact_check_rules(client, lineage, key, state, actor, evidence)
     evidence = _rated_rules(client, lineage, key, state, evidence)
     now = now or utc_now()
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
@@ -752,9 +781,13 @@ def require_checklist_closed(client, item: dict[str, Any]) -> None:
         sync_checklist(client, lineage)
         rows = read_steps(client, lineage)
     titles = {key: step.title for key, step in {**STEP_BY_KEY, **procedure.by_key}.items()}
-    blocking = [row for row in open_required(rows, procedure) if row["stepKey"] not in (ILLUSTRATION_KEY, RATED_KEY)]
+    blocking = [row for row in open_required(rows, procedure) if row["stepKey"] not in (FACT_CHECK_KEY, ILLUSTRATION_KEY, RATED_KEY)]
     lines = [f"{titles[row['stepKey']]} ({row['stepKey']})" for row in blocking]
     open_steps = [{"key": row["stepKey"], "label": titles[row["stepKey"]]} for row in blocking]
+    unchecked = fact_check_problem(item, rows) if FACT_CHECK_KEY in procedure.by_key and procedure.by_key[FACT_CHECK_KEY].status == LIVE else None
+    if unchecked:
+        lines.insert(0, f"{titles[FACT_CHECK_KEY]} ({FACT_CHECK_KEY}): {unchecked}")
+        open_steps.insert(0, {"key": FACT_CHECK_KEY, "label": titles[FACT_CHECK_KEY]})
     problem = illustration_problem(client, item, rows) if ILLUSTRATION_KEY in procedure.by_key else None
     if problem:
         lines.append(f"{titles[ILLUSTRATION_KEY]} ({ILLUSTRATION_KEY}): {problem}")
@@ -767,6 +800,7 @@ def require_checklist_closed(client, item: dict[str, Any]) -> None:
         raise ChecklistError(
             "Publishing is blocked: these required steps are open: " + "; ".join(lines) + ". Mark each done, skipped with a reason or "
             f"not applicable with a reason: papyrus stories step --story {lineage} --step <step> --state <state> --reason <why>."
+            + (f" For Fact-check: {citation_check_resolution(lineage)}" if unchecked else "")
             + (f" For Illustration: {illustration_resolution(lineage)}" if problem else "")
             + (f" For Rated: {rated_resolution(lineage)}" if unrated else ""),
             open_steps,
@@ -843,6 +877,25 @@ def illustration_problem(client, item: dict[str, Any], rows: list[dict[str, Any]
     if found in (COVER_DONE, COVER_NOT_REQUIRED):
         return None
     return text
+
+
+def citation_check_resolution(lineage: str) -> str:
+    from .story_citation_check import resolution
+
+    return resolution(lineage)
+
+
+def fact_check_problem(item: dict[str, Any], rows: list[dict[str, Any]]) -> str | None:
+    """Why the version being published has no passing citation check, or None. Read from that very version's metadata and text, never from the stored item
+    alone: a check recorded before the text changed does not pass. A person's exception (skipped or not applicable, with its reason) stands. A Story published
+    before the step existed has no item and is judged the same way, so its revision must be checked."""
+    from .story_citation_check import DONE as CHECKED, citation_check_evidence
+
+    step = next((row for row in rows if row["stepKey"] == FACT_CHECK_KEY), None)
+    if step is not None and step.get("state") in (SKIPPED, NOT_APPLICABLE):
+        return None
+    found, text = citation_check_evidence(_metadata_of(item), item.get("bodyMarkus") or "")
+    return None if found == CHECKED else text
 
 
 def rated_problem(client, item: dict[str, Any]) -> str | None:
