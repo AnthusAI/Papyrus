@@ -1,6 +1,6 @@
 Feature: The translation agent is a core agent definition, bound to the site's translation automation
   The engine ships a definition for the standing responsibility "translate": the agent that translates a published Story into one language.
-  Since the run gate (PPY-c8175e) starts nothing for an automation with no responsibility or a rung of off, and only an agent with a definition
+  Since the run gate starts nothing for an automation with no responsibility or a rung of off, and only an agent with a definition
   can be given a rung, translations ran nowhere until this definition existed. Its runs are started by the translation dispatcher, one for each
   LocalizationRequest that becomes wanted, so no change feed and no schedule wakes it and a request is never started twice. It writes an
   unpublished translation version or a held one with a flag, so its ceiling is draft, and it never publishes. A site's translation automation
