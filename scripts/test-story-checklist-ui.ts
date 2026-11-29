@@ -173,7 +173,7 @@ const scenarios: Record<string, () => Promise<void>> = {
       try {
         await openStory(page, COPYWRITING.lineage);
         const cards = panel(page).locator(".issue-card");
-        assert.equal(await cards.count(), 15, "every live step of the template");
+        assert.equal(await cards.count(), 16, "every live step of the template");
         assert.equal(await cards.evaluateAll(nodes => nodes.every(node => node.getAttribute("data-type") === "sub-task")), true, "Kanbus sub-task cards");
         assert.equal(await step(page, "outline").getAttribute("data-priority"), "Skipped");
         assert.match(await step(page, "outline").innerText(), /Reason: The editor wrote the draft straight from the reporting notes\./);
@@ -198,7 +198,7 @@ const scenarios: Record<string, () => Promise<void>> = {
       try {
         await openStory(page, COPYWRITING.lineage);
         const kinds = (key: string) => actions(page, key).locator("[data-step-action]").evaluateAll(nodes => nodes.map(node => node.getAttribute("data-step-action")));
-        assert.equal(await panel(page).locator("[data-story-step-actions]").count(), 15, "buttons under every step, none of them chosen first");
+        assert.equal(await panel(page).locator("[data-story-step-actions]").count(), 16, "buttons under every step, none of them chosen first");
         for (const key of ["review_reader_agents", "review_search", "review_social", "publish"]) assert.deepEqual(await kinds(key), ["done", "skipped", "not_applicable", "note"], `${key}: an open step offers done, skip, not applicable and a note`);
         for (const key of ["choose", "outline", "review_people"]) assert.deepEqual(await kinds(key), ["open", "note"], `${key}: a closed step offers reopen and a note`);
         assert.equal(await panel(page).locator("[data-story-step-actions] button svg").count() >= 20, true, "Lucide icons on the buttons");
