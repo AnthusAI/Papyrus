@@ -115,11 +115,28 @@ def _without_possessives(folded: str) -> str:
     return re.sub(r"(?<=[a-z0-9])'s?(?![a-z0-9])", "", folded)
 
 
+#: Anything that is not a letter or digit in any script. Matching on ``[a-z0-9]`` alone reduced a passage in Chinese, Arabic or Cyrillic to nothing, and an
+#: empty passage is found in every text, so a quote in another script passed whatever it said.
+NON_WORD_CHARACTERS = re.compile(r"[\W_]+")
+
+
+def letters_and_digits_with_single_spaces(folded: str) -> str:
+    return NON_WORD_CHARACTERS.sub(" ", folded).strip()
+
+
+def letters_and_digits_only(folded: str) -> str:
+    return NON_WORD_CHARACTERS.sub("", folded)
+
+
 def _plain_words(folded: str) -> str:
-    return " " + re.sub(r"[^a-z0-9]+", " ", folded).strip() + " "
+    return " " + letters_and_digits_with_single_spaces(folded) + " "
 
 
 SQUASHED_PHRASE_CHARACTERS = 30
+#: Chinese, Japanese and Thai are written without spaces between words, so a space a PDF puts between two characters means nothing, and a few characters
+#: matched across one cannot be an accident of word boundaries the way a short run of Latin letters can.
+UNSPACED_SCRIPT = re.compile(r"[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+SQUASHED_UNSPACED_SCRIPT_CHARACTERS = 4
 
 
 class SourceText:
@@ -133,7 +150,7 @@ class SourceText:
         self.possessive_free = _plain_words(_without_possessives(self.folded))
         self.capitalized_elsewhere = _capitalized_inside_sentences(joined)
         self.host_labels = {label for host in hosts for label in re.split(r"[.\-]", fold(host)) if label}
-        self.host_squashed = [re.sub(r"[^a-z0-9]", "", fold(host)) for host in hosts]
+        self.host_squashed = [letters_and_digits_only(fold(host)) for host in hosts]
 
     def has_word(self, word: str) -> bool:
         word = fold(word).strip(".")
@@ -153,20 +170,24 @@ class SourceText:
         if len(words) < 2:
             return False
         initials = "".join(word[0] for word in words)
-        squashed = "".join(re.sub(r"[^a-z0-9]", "", fold(word)) for word in run)
+        squashed = "".join(letters_and_digits_only(fold(word)) for word in run)
         return initials in self.words or initials in self.host_labels or any(squashed in host for host in self.host_squashed)
 
     def has_phrase_ignoring_possessives(self, phrase: str) -> bool:
-        return _plain_words(_without_possessives(fold(phrase))) in self.possessive_free
+        wanted = _plain_words(_without_possessives(fold(phrase)))
+        return bool(wanted.strip()) and wanted in self.possessive_free
 
     def has_phrase(self, phrase: str) -> bool:
-        plain = re.sub(r"[^a-z0-9]+", " ", fold(phrase)).strip()
-        if plain in re.sub(r"[^a-z0-9]+", " ", self.folded):
+        plain = letters_and_digits_with_single_spaces(fold(phrase))
+        if not plain:
+            return False
+        if plain in letters_and_digits_with_single_spaces(self.folded):
             return True
         # Text out of a PDF has words split at line ends and stray spaces ("dis- tributions", "(o r protocol)"), and a reader copies the clean words. Only a
         # long passage is matched without its spaces, because a short one could match across words by chance.
         squashed = plain.replace(" ", "")
-        return len(squashed) >= SQUASHED_PHRASE_CHARACTERS and squashed in re.sub(r"[^a-z0-9]+", "", self.folded)
+        long_enough = len(squashed) >= (SQUASHED_UNSPACED_SCRIPT_CHARACTERS if UNSPACED_SCRIPT.search(squashed) else SQUASHED_PHRASE_CHARACTERS)
+        return long_enough and squashed in letters_and_digits_only(self.folded)
 
 
 # --- the literal check -----------------------------------------------------------------------------------------------------------

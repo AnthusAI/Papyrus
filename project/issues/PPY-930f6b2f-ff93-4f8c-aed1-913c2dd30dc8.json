@@ -1,0 +1,20 @@
+{
+  "id": "PPY-930f6b2f-ff93-4f8c-aed1-913c2dd30dc8",
+  "title": "The translation agent: a core definition bound to the site's translation automation",
+  "description": "",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-462d6ecc-1198-4e24-9709-c950df248026",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-11-29T19:37:35.477257Z",
+  "updated_at": "2026-11-29T19:37:35.477354Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

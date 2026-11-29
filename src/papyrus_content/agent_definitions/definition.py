@@ -10,6 +10,7 @@ One agent is one file, ``<id>.yaml``, in a folder under Git::
     wakes:
       changes: [{kind: Item, change: step_changed, filter: {step: illustration, state: open}}]
       schedule: {cron: "0 6 * * *", timeZone: America/New_York}      # optional; either or both
+      dispatcher: localization        # or: an engine dispatcher starts each run with its input (DISPATCHERS); no feed wakes it
     serialBy: subject                 # subject | agent | key:<name>
     paid: true
     safeToRepeat: false
@@ -61,6 +62,10 @@ FIELDS = (*REQUIRED, *OPTIONAL)
 POLICY_FIELDS = ("rung", "paused", "pausedReason", "budget", "budgetUsdPerRun", "quietWindow", "model", "loopLimit", "overrides")
 OVERLAY_FIELDS = ("schemaVersion", "extends", "instructions", "mustNever", "removes")
 EXECUTORS = ("lambda", "container")
+
+#: The engine's dispatchers that start an agent's runs themselves, with the run's input, instead of a change feed's wake or a schedule (``wakes.dispatcher``).
+#: The listener index and the schedules ignore them, so a dispatched agent is never also woken by a feed.
+DISPATCHERS = {"localization": "the translation dispatcher (localize/dispatch.py): one run for each LocalizationRequest that becomes wanted, through the automation it names"}
 
 _ID = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 _WORD = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -128,8 +133,10 @@ def _wakes(wakes: Any, add) -> None:
         add("wakes", "must say what wakes the agent: changes it listens for, a schedule, or both", "missing_line")
         return
     for key in wakes:
-        if key not in ("changes", "schedule"):
-            add(f"wakes.{key}", "is not a way to wake an agent; use changes or schedule", "unknown_key")
+        if key not in ("changes", "schedule", "dispatcher"):
+            add(f"wakes.{key}", "is not a way to wake an agent; use changes, schedule or dispatcher", "unknown_key")
+    if "dispatcher" in wakes and wakes["dispatcher"] not in DISPATCHERS:
+        add("wakes.dispatcher", f"must name an engine dispatcher that starts the agent's runs, one of: {', '.join(sorted(DISPATCHERS))}")
     if "changes" in wakes and not (isinstance(wakes["changes"], list) and wakes["changes"]):
         add("wakes.changes", "must be a list of at least one change; leave it out for a schedule alone")
     for position, change in enumerate(wakes["changes"] if isinstance(wakes.get("changes"), list) else []):

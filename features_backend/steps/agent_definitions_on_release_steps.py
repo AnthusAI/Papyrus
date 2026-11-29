@@ -25,7 +25,7 @@ from papyrus_content.site_store_test import FakeS3, FakeTable  # noqa: E402
 
 TENANT = "alpha"
 ADMIN = Caller(kind="person", subject="ada", is_admin=True)
-CORE_PROCEDURES = {"rate_items", "announce_story"}
+CORE_PROCEDURES = {"rate_items", "announce_story", "story.localize"}
 
 
 class Site:
@@ -80,6 +80,7 @@ def _deploy(context, *, apply=True, check=False):
         else:
             results = release.apply_release(context.site, definitions, context.procedures, apply=apply, now="2026-11-17T04:00:00Z")
         context.report = {entry["definitionId"]: entry["status"] for entry in results}
+        context.landed = {entry["definitionId"]: entry["automationId"] for entry in results}
     except release.ReleaseError as error:
         context.error = error
 
@@ -262,7 +263,7 @@ def step_adopted_kept(context, automation_id, responsibility):
 
 @then('the automation "{automation_id}" has no adopted responsibility')
 def step_not_adopted(context, automation_id):
-    assert _row(context, automation_id)["responsibility"] is None
+    assert not context.site.rows[automation_id].get("responsibility")   # the stored row: the view shows the definition's responsibility, which is not an adoption
 
 
 @then('the deploy reports "{definition_id}" as {status}')

@@ -70,6 +70,8 @@ checks the request again before it saves, and a Story republished while it worke
 The procedure's inputs are snake_case (`story`, `language`, `ceiling_usd`, `source_version`, `run_key`, `automation_id`, `procedure_key`): an automation's run
 accepts no other spelling ([automations](automations.md)), so register the procedure again after upgrading from a release that used camelCase.
 
+**A run through an automation needs the translate agent.** The site's translation automation (`SITE.story-localize`) must be adopted as `translate` and the agent's rung set to `draft` (`core/translate.yaml`; [releasing](releasing.md#the-translation-agents-definition)); otherwise every run ends `nothing` with the reason `not_adopted` or `rung_off`.
+
 ## Translating the whole site
 
 `papyrus stories localize --all` translates every published Story that has no up-to-date translation, in one language or all of them:

@@ -136,7 +136,7 @@ class Operation:
     picture_field: str | None = None       # the property the CLI fills by uploading the picture --file names (an id the upload step returns)
     notes: str = ""                        # anything a reader needs that the schemas cannot say
     delegable: bool = False                # an agent working in a person's own signed-in session (no run gate) may call it on that person's named instruction; a gated run never may
-    group: Literal["images", "guidelines", "announcements", "ratings", "handoffs", "agents"] = "images"   # the CLI group (papyrus <group> ...) and the door family the operation is run through
+    group: Literal["images", "guidelines", "announcements", "ratings", "handoffs", "agents", "translations"] = "images"   # the CLI group (papyrus <group> ...) and the door family the operation is run through
 
     def __post_init__(self) -> None:
         # A read names no rung and is allowed from `observe`. Every operation that writes or spends must say its rung: there is no default to forget.
@@ -1041,19 +1041,40 @@ RATING_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "ratings_suggestions_review", ("suggestions-review",), "Raise the day's one review of suggested ratings, or add Stories to it while it is open.", "write",
         obj({"day": text("The day, YYYY-MM-DD, in the site's time zone."),
-             "suggestions": many(record({"story": STORY_LINEAGE, "title": text(), "stars": whole()}, ("story", "stars")), "The Stories suggested, with their stars.")},
+             "suggestions": many(record({"story": STORY_LINEAGE, "title": text(), "stars": whole(), "reason": text("The agent's one-line reason for these stars.")}, ("story", "stars")),
+                                 "The Stories suggested, with their stars and the reason for each.")},
             ("day", "suggestions")),
         record({"request": text(), "reason": text(), "state": text(), "stories": many(text(), "Every Story the request links.")}, ("request", "reason", "state", "stories")),
         ("invalid_input",),
-        (Example({"day": "2026-11-21", "suggestions": [{"story": "story-1", "title": "Slow water", "stars": 4}]},
+        (Example({"day": "2026-11-21", "suggestions": [{"story": "story-1", "title": "Slow water", "stars": 4, "reason": "Better sourced than the usual Story."}]},
                  {"request": "rr-ratings-2026-11-21", "reason": "1 rating suggested, 0 five-star candidates", "state": "open", "stories": ["story-1"]}),),
         group="ratings",
-        notes="One soft review per day: a second call that day adds its Stories to the open request and recounts it; an answered request is left as it is.",
+        notes="One soft review per day: a second call that day adds its Stories to the open request and recounts it; an answered request is left as it is. "
+              "Each Story's link carries its title, suggested stars, five-star-candidate flag and reason, and later the person's answer to that row.",
         agent_rung="propose",
     ),
 )
 
 OPERATIONS = OPERATIONS + RATING_OPERATIONS
+
+# The translation agent's write (PPY-98f88e; agent_definitions/core/translate.yaml). It is done inside the Story translation procedure (papyrus.story.localize),
+# which saves through localize/record.py; the row is here so the agent's definition names the rung it needs and the site's policy can give or withhold it.
+TRANSLATION_OPERATIONS: tuple[Operation, ...] = (
+    Operation(
+        "translations_save", ("save",), "Save a translation of a published Story into one language as an unpublished version, or save it held with one flag for a person.", "write",
+        obj({"story": STORY_LINEAGE, "language": text("The BCP 47 tag of the language, such as es-419 or zh-Hans.")}, ("story", "language")),
+        record({"lineage": text("The translation's lineage, <story>--<language>."), "version": whole(), "state": choice("saved", "held", "unchanged"),
+                "reason": text("Why it is held, when it is.")}, ("lineage", "version", "state")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "language": "es-419"}, {"lineage": "story-1--es-419", "version": 3, "state": "saved"}),),
+        positional=("story",), group="translations",
+        notes="Run by the translation procedure, not called on its own: start a translation with papyrus stories localize. A saved version is never published by this "
+              "operation; a held one stays out of publishing until a person clears its flag. A block a person corrected is kept as they wrote it.",
+        agent_rung="draft",
+    ),
+)
+
+OPERATIONS = OPERATIONS + TRANSLATION_OPERATIONS
 
 HANDOFF_OPERATIONS: tuple[Operation, ...] = (
     Operation(

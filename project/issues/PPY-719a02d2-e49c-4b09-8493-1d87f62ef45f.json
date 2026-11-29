@@ -3,16 +3,24 @@
   "title": "Fact-check Story drafts before publishing, with a gate and per-claim status for editors",
   "description": "Check draft sentences against the Story's References; show status per claim in the newsroom; hard gate through review_requests before publish. UX gets screenshot review.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-b32e856a-d354-4996-8cce-77b852ca8288",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c71a7070-d2fa-40a6-929a-9420c2fcf3d6",
+      "author": "unknown",
+      "text": "Ryan 2026-11-29: a standard agentic step in the publishing checklist, required for every Story: confirm each citation exists, confirm it says what the sentence citing it says (quote the supporting line in the step note), and swap in the most primary source available. Built as the live fact_check step (template version 7): papyrus stories fact-check prints the worklist, --record proves each quote is in its fetched source, the source answers at its address and every source and passage is answered, records metadata citationCheck tied to a digest of the text, and closes the step. Done only by evidence; only a person records an exception; publishing judges the version being published. Agent skill .agents/skills/citation-check. Spec features_backend/stories/story-fact-check.feature. Per-claim status in the console and the model judge are not part of this change.",
+      "created_at": "2026-11-29T14:06:55.644446Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-03T13:41:37.163899Z",
-  "updated_at": "2026-11-03T13:41:37.163920Z",
+  "updated_at": "2026-11-29T14:06:55.660311Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

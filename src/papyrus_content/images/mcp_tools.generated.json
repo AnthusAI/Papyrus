@@ -6449,6 +6449,11 @@
                 "stars": {
                   "type": "integer",
                   "minimum": 1
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The agent's one-line reason for these stars."
                 }
               },
               "required": [
@@ -6456,7 +6461,7 @@
                 "stars"
               ]
             },
-            "description": "The Stories suggested, with their stars."
+            "description": "The Stories suggested, with their stars and the reason for each."
           }
         },
         "required": [
@@ -6494,6 +6499,67 @@
           "reason",
           "state",
           "stories"
+        ]
+      }
+    },
+    {
+      "name": "translations_save",
+      "audience": "staff",
+      "description": "Save a translation of a published Story into one language as an unpublished version, or save it held with one flag for a person.",
+      "agentAllowed": true,
+      "agentRung": "draft",
+      "agentRefusal": "human_required",
+      "effect": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "story": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The lineage id of the Story."
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The BCP 47 tag of the language, such as es-419 or zh-Hans."
+          }
+        },
+        "required": [
+          "story",
+          "language"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "lineage": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The translation's lineage, <story>--<language>."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "held",
+              "unchanged"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why it is held, when it is."
+          }
+        },
+        "required": [
+          "lineage",
+          "version",
+          "state"
         ]
       }
     },

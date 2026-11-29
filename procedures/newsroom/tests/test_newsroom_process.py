@@ -19,7 +19,20 @@ def test_every_step_key_is_in_the_doc_table():
 
 def test_not_built_steps_are_never_done():
     states = {row["key"]: row["state"] for row in process.assess(facts("published"))["steps"]}
-    assert states["fact_check"] == states["illustration"] == states["typesetting"] == "unknown"
+    assert states["illustration"] == states["typesetting"] == "unknown"
+
+
+def test_fact_check_is_done_only_by_a_passing_check_recorded_for_the_current_text():
+    from papyrus_content.story_citation_check import CITATION_CHECK_METADATA_KEY, checked_text_digest
+
+    body = "The order renames AI. [@order]"
+    drafted = {"stage": "copywriting", "body": body, "versionNumber": 3, "metadata": {"outline": {"versionNumber": 2}}}
+    record = {"passed": True, "versionNumber": 3, "textDigest": checked_text_digest(body, {})}
+    state_of = lambda **changes: {row["key"]: row["state"] for row in process.assess(facts(**{**drafted, **changes}))["steps"]}["fact_check"]  # noqa: E731
+    assert state_of() == "not_done"
+    assert state_of(metadata={"outline": {"versionNumber": 2}, CITATION_CHECK_METADATA_KEY: record}) == "done"
+    assert state_of(body=body + " It bans it.", metadata={"outline": {"versionNumber": 2}, CITATION_CHECK_METADATA_KEY: record}) == "not_done"
+    assert state_of(metadata={"outline": {"versionNumber": 2}, CITATION_CHECK_METADATA_KEY: {**record, "passed": False}}) == "not_done"
 
 
 def test_held_and_spiked_have_no_next_step():

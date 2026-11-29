@@ -45,7 +45,7 @@ def test_the_template_has_an_item_for_every_live_step_and_the_gate_excludes_publ
     assert [step.key for step in checklist.template_steps()] == live
     assert "publish" in live and "publish" not in checklist.required_keys()
     assert {"review_people", "review_reader_agents", "review_search", "review_social"} <= set(checklist.required_keys())
-    assert "fact_check" not in live and "editor_review" not in live
+    assert "fact_check" in live and "fact_check" in checklist.required_keys() and "editor_review" not in live
 
 
 def test_stories_next_order_puts_the_four_reviews_between_copy_edit_and_publish():

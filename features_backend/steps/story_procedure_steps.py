@@ -229,6 +229,7 @@ def run_command(context, command, flags):
         "stories create": story_commands.stories_create,
         "stories step": story_commands.stories_step,
         "stories checklist-backfill": story_commands.stories_checklist_backfill,
+        "stories fact-check": story_commands.stories_fact_check,
     }
     out, err = io.StringIO(), io.StringIO()
     context.succeeded, context.error = True, None

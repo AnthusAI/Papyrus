@@ -447,6 +447,7 @@ papyrus stories lens-check --story LINEAGE --static web
 papyrus stories check-links --story LINEAGE
 papyrus references check-links --reference REFERENCE_ID
 papyrus stories next --story LINEAGE
+papyrus stories fact-check --story LINEAGE --worklist-file answers.yaml
 papyrus stories step --story LINEAGE --step copy_edit --state done --note "Checked against the house rules" --agent "editor agent" --dry-run
 ```
 
@@ -459,6 +460,20 @@ papyrus stories step --story LINEAGE --step copy_edit --state done --note "Check
 - After publishing, fetch the live page and check that `og:image` and `twitter:image` are the tested address, then fetch that address publicly (status 200, image Content-Type). Report a stale CDN or a platform's own preview cache separately; do not assume a platform shows the card.
 - `check-links` lists links and tags that are not the official shape (`legacy: migrate`, `concept has no public page`, `state not current`). Read only; fixing is out of scope.
 - `stories next` is the one answer about what remains: a `status` line (`complete`, `ready`, `blocked` or `stale`, and how many steps remain), a `step` line per step, a `version` line per checklist step, and a `remaining` line per step still to do, in order (`next` is the first). The Story's stored checklist decides each state; the records only add a `hint`. A review lens or the copy edit recorded against an earlier version reads `STALE: recorded against vN, story is now vM` and remains until you record it again for the current version. `13/13` and `status complete` mean nothing remains. `--json` has the same fields. There is no `stories checklist`: the checklist is `next` (read) and `step` (write). A skipped or not-applicable step needs `--reason`; a review step needs `--note` with the findings; use honest notes.
+
+### Fact-check the citations
+**Lane:** both. **Version:** the first release after 5.153.0. The worklist reads only; `--record` writes unless `--dry-run`.
+
+```sh
+papyrus stories fact-check --story LINEAGE --worklist-file answers.yaml
+papyrus stories fact-check --story LINEAGE --record answers.yaml --agent "fact-check agent" --dry-run
+papyrus stories fact-check --story LINEAGE --record answers.yaml --agent "fact-check agent"
+```
+
+- Step `fact_check`, required for every Story, after the draft and before the copy edit. The worklist lists each cited source (`sources.KEY`: its title and address) and each cited passage (`passages[]`: the text up to its `[@key]` marker and the sources it cites). Fill in, for every source: `exists: confirmed` once you have opened it; `sourceKind` (official transcript, government record, original paper, organization's own report, news report, blog, ...); `primary: true` or `false`; and, when it is not primary, `primarySearch`: where you looked for the transcript, record, paper or report it rests on and why none can be cited. For every passage, `support.KEY`: the line in that source that supports the passage, copied word for word (an ellipsis may join two pieces).
+- Fix the draft first. A claim no source supports is rewritten to what the source says or cut. A blog or news write-up is replaced by the most primary source you can find, in the front matter `citations`. Each change saves a new version, and answers made for other text are refused, so ask for a fresh worklist after the last edit.
+- `--record` fetches every source and refuses with a `finding SCOPE CHECK MESSAGE` row for each problem: a source not confirmed, a source whose address answers 404 or 410, a quoted line that is not in the source, a passage with no line quoted from one of its sources, a non-primary source with no `primarySearch`. A site that refuses programs (401, 403, 429, or no answer) needs its text saved from a browser (HTML, PDF or plain text) and named as `sourceTextFile` (a path beside the answers file); the record says the source was read from checker-supplied text. Only a check with no finding is recorded on the version (metadata `citationCheck`) and closes the step, with each supporting line in the step's note.
+- It cannot be marked done by hand, and changing a sentence or a citation leaves it open again (adding a picture does not). Publishing judges the version being published. Only a person records an exception: `stories step --story LINEAGE --step fact_check --state skipped --reason "WHY"`. See `docs/story-procedure.md`, The Fact-check step.
 
 ### Measure a draft or a story
 **Lane:** both. **Version:** the first release after 5.127.0. Read only.
