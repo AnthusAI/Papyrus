@@ -1,0 +1,34 @@
+schemaVersion: 1
+id: translate
+version: 1
+responsibility: translate
+procedure: story.localize
+wakes:
+  dispatcher: localization
+serialBy: subject
+paid: true
+safeToRepeat: true
+operations:
+  guidelines_resolve: observe
+  translations_save: draft
+tier: work
+template:
+  trigger: A translation is asked for, one Story and one language. Translate on publish (the site's languages setting) or a person (papyrus stories localize, the console) writes the Story's LocalizationRequest as wanted, and the translation dispatcher starts one run for it through the site's translation automation (the automation adopted as translate, such as <site>.story-localize), within that automation's limit of runs at a time. No change feed and no schedule wakes this agent, so a request is never started twice.
+  inputs: The Story's newest published source version, re-read at the start of the run, and the translation's earlier version and the blocks a person corrected, when there are any. The site's glossary for the language, the writing guidelines with that language's overlay, and the language's editing packs. The request says only which Story, which language and which source version.
+  decision: Which blocks changed since the last translation and need translating; for each, a translation checked against the English, judged, copy edited and refined until the findings stop shrinking; then whether the result is clean (saved) or must be held for a person (a quotation it could not keep, a failed check), with the reason.
+  mayWrite:
+    - The run record, with its usage and cost, and the outcome on the LocalizationRequest (saved, held, unchanged or failed)
+    - One unpublished version of the translation (<story>--<language>) holding the changed blocks (draft, the agent's ceiling)
+    - One flag review request on a held translation, saying why it is held
+    - The procedure does not read the rung yet, so at any rung above off it writes the two above; the site sets translate to draft or off and nothing between
+  mustNever:
+    - Publish or unpublish a translation or a Story; publishing a translation is a person's, or translate on publish's own publish step after a clean save
+    - Overwrite a block a person corrected in a translation
+    - Clear a held translation's flag, or save a held translation as clean
+    - Change the source Story or any other language
+  seenAndReversed: The translation's version history in its editor, where an earlier version can be restored; the held flag on the Notification Center and the Story; the run on the Automation page. A person edits the translation (their blocks are pinned), clears or answers the flag, or discards the version.
+  records: One run record per request, with the policy version and rung it ran under, the Story, language and source version, the blocks translated, the cost, and the outcome with its reason; the LocalizationRequest carries the same outcome.
+  fails: Closed. A run that cannot call the model or save ends failed and the request says so; it writes no translation, and running the same request again continues from its finished stages. A request whose translation is already current ends unchanged.
+  costAndBound: The work-tier model calls of one translation (translate, judge, refine) for the changed blocks only, priced in the run record and inside the site's monthly budget; the translation automation's limit of runs at a time bounds how many run together, and each run's own deadline ends it.
+  measured: How often a translation is saved clean and how often held, and how much a person edits a saved translation before it is published. The measure is a later task and has no spec yet.
+  gherkin: [translation-agent-definition.feature, story-localize.feature]

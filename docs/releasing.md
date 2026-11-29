@@ -168,6 +168,17 @@ What a deploy cannot show, and a person checks once on a real site: with the ann
 
 `core/announce.yaml` (procedure `announce_story`, registered with the engine's procedures in the same release) is the second core definition. The build of every site that takes this release creates the automation `announce`, **disabled**, with its registered copy, and the next listener-index write lists it under `Item/stage_entered` (`stage=published`) and `Item/rated` (`stage=published`). The site's agent policy starts it at `off`, so the runner refuses its wakes until a person adopts it (`papyrus automations adopt --id announce --responsibility announce`) and sets a rung. A site that already has its own automation named `announce` that the deploy did not create is stopped by `papyrus agents apply` before anything is written (the plan names it). This release also removes the publish path's call to the newsletter and notifications functions: the plugins no longer give `content-actions` their names or an invoke grant, so a site's newsletter alerts and `story.published` notices stop being raised from a publish until PPY-58d962 replaces them with the Delivery of an Announcement.
 
+## The translation agent's definition
+
+`core/translate.yaml` (procedure `story.localize`, responsibility `translate`, ceiling `draft`) is the third core definition. Since the run gate (PPY-c8175e) a translation automation with no responsibility or a rung of `off` starts nothing (`not_adopted`), and only an agent with a definition can be given a rung, so translations ran nowhere until it shipped. Its runs are started by the translation dispatcher (`wakes: {dispatcher: localization}`): the listener index and the schedules leave it out, so no feed wakes it. A site's translation automation is named for the site (`SITE.story-localize`), so `papyrus agents apply` registers the definition on **the automation a person adopted as `translate`** when there is one (two adopted automations stop the build), and creates a disabled `translate` automation only when none is adopted. Adopt first, then deploy, then set the rung:
+
+```sh
+papyrus automations adopt --id SITE.story-localize --responsibility translate
+papyrus agents set-rung --id translate --rung draft --reason "..."
+```
+
+The procedure does not read the rung yet: at any rung above `off` it writes unpublished translations and held flags, so set `translate` to `draft` or `off`.
+
 ## The first agent: rating on Machines on Machines (PPY-d85860)
 
 The rating agent (`core/rate.yaml`, procedure `rate_items`; [the agent](design/always-on-agents-architecture.md), specs `features_backend/agents/rating-agent.feature`) is the first

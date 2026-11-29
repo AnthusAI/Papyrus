@@ -6503,6 +6503,67 @@
       }
     },
     {
+      "name": "translations_save",
+      "audience": "staff",
+      "description": "Save a translation of a published Story into one language as an unpublished version, or save it held with one flag for a person.",
+      "agentAllowed": true,
+      "agentRung": "draft",
+      "agentRefusal": "human_required",
+      "effect": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "story": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The lineage id of the Story."
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The BCP 47 tag of the language, such as es-419 or zh-Hans."
+          }
+        },
+        "required": [
+          "story",
+          "language"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "lineage": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The translation's lineage, <story>--<language>."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "held",
+              "unchanged"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why it is held, when it is."
+          }
+        },
+        "required": [
+          "lineage",
+          "version",
+          "state"
+        ]
+      }
+    },
+    {
       "name": "handoffs_request",
       "audience": "staff",
       "description": "Ask another responsibility for one piece of work on a Story. It appears on the Story as an Assignment that says who asked and why, and wakes the responsible agent once.",
