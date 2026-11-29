@@ -84,7 +84,25 @@ def item_reopened(context, key):
         checklist.set_step(client_of(context), lineage_of(context), key, "open", actor=EDITOR, now=AT)
 
 
+def record_passing_citation_check(context) -> None:
+    """A passing citation check of the current version's text, recorded on that version as `papyrus stories fact-check --record` records it."""
+    from papyrus_content.story_citation_check import CITATION_CHECK_METADATA_KEY, checked_text_digest, citation_entries_of_metadata
+
+    client = client_of(context)
+    version = latest_story_version(client, LINEAGE)
+    metadata = json.loads(version.get("metadata") or "{}")
+    body = version.get("bodyMarkus") or ""
+    metadata[CITATION_CHECK_METADATA_KEY] = {
+        "versionId": version["id"], "versionNumber": int(version["versionNumber"]), "passed": True, "checkedBy": "Fact-check agent", "checkedAt": AT,
+        "textDigest": checked_text_digest(body, citation_entries_of_metadata(metadata)), "sources": {}, "passages": [],
+        "counts": {"sources": 0, "passages": 0, "primarySources": 0},
+    }
+    client.update_record("Item", {"id": version["id"], "metadata": json.dumps(metadata)})
+
+
 def close_required(context, *, except_keys=()):
+    if "fact_check" not in except_keys:
+        record_passing_citation_check(context)
     with evidence_patches(context):
         client = client_of(context)
         checklist.sync_checklist(client, LINEAGE, now=AT)
@@ -391,6 +409,8 @@ def no_recorded_version(context, key):
 def close_every_step(context, *, except_keys=()):
     if "illustration" not in except_keys:
         add_cover(context, "stock")   # the Illustration step closes only on a cover a person approved
+    if "fact_check" not in except_keys:
+        record_passing_citation_check(context)
     with evidence_patches(context):
         client = client_of(context)
         checklist.sync_checklist(client, LINEAGE, now=AT)

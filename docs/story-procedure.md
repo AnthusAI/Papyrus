@@ -11,7 +11,7 @@ One definition of how a Story moves through the newsroom. The command line reads
 | research | reporting | Reporter | `papyrus assignments research-multi ASSIGNMENT_ID` | live |
 | outline | reporting | Editor agent | `papyrus stories outline --story LINEAGE` | live |
 | draft | copywriting | Copywriter | `papyrus stories draft --story LINEAGE` | live |
-| fact_check | copywriting | Fact-check agent | none yet (PPY-719a02) | not built |
+| fact_check | copywriting | Fact-check agent | `papyrus stories fact-check --story LINEAGE` (the worklist), then `--record answers.yaml` | live, by evidence, required |
 | copy_edit | copywriting | Copywriter with Humanus | `papyrus editorial check-version --item VERSION_ID` | live |
 | editor_review | copywriting | Editor agent | none (needs the `editor_review.tac` procedure, which no site has on) | off |
 | review_people | copywriting | A person, or an agent on a person's instruction | `papyrus stories step --story LINEAGE --step review_people --state done --note FINDINGS` | live, by hand |
@@ -27,7 +27,34 @@ One definition of how a Story moves through the newsroom. The command line reads
 
 The `concepts` and `related_content` steps come after the four review lenses and before publishing (template version 4). Both are required like the reviews: done with a findings note (the Concepts added and those left out; what was linked and what was left out and why), skipped with a reason, or not applicable with a reason. No Story command creates a Concept: make a missing one from a Reference (`references link --reference ID --concept NAME --create`) or in the newsroom.
 
+The `fact_check` step comes after the draft and before the copy edit (template version 7). See [The Fact-check step](#the-fact-check-step).
+
 The `illustration` step comes after `related_content` and before publishing (template version 5). See [The Illustration step](#the-illustration-step). The `rated` step follows it (template version 6). See [The Rated step](#the-rated-step). The illustration and typesetting stages are described in [story-illustration-typesetting.md](story-illustration-typesetting.md).
+
+## The Fact-check step
+
+Live from template version 7 (PPY-719a02). Every Story, whatever its type, has every citation checked before it publishes, and it is a publish gate like the Illustration step. It is a standard agentic step: an agent (or a person) does the reading and the judging, following the [citation-check skill](../.agents/skills/citation-check/SKILL.md), and code proves what it can. Module `src/papyrus_content/story_citation_check.py`, command `papyrus stories fact-check`, spec `features_backend/stories/story-fact-check.feature`.
+
+For every source the draft cites, the checker does three things:
+
+1. **The source exists.** It opens the source at its address (the citation's `URL`, or its `DOI` through doi.org) and says so (`exists: confirmed`). Code fetches the address too: a 404 or 410 fails, because the source is not there.
+2. **The source says what the sentence citing it says.** For each cited passage (the text of a paragraph up to its `[@key]` marker, from the previous marker or the paragraph's start) the checker quotes, word for word, the line in each cited source that supports it. Code looks for the quote in the source's text (HTML without its markup, a PDF page by page), ignoring case, curly quotes, dashes and the line breaks a PDF puts inside words, and splitting it at an ellipsis. A quote shorter than 20 letters and digits does not count. A claim no source supports is fixed (rewritten to what the source does say) or cut before the check is recorded.
+3. **The most primary source available.** The checker says what kind of source it is (`sourceKind`) and whether it is primary. A blog or a news write-up is replaced by what it rests on: the official transcript, the government record, the original paper, the organization's own report. A source that is not primary is accepted only with `primarySearch`, a note saying where the checker looked and why nothing more primary can be cited.
+
+How it runs:
+
+- `papyrus stories fact-check --story LINEAGE [--version N] [--worklist-file FILE]` prints (or writes) the worklist as YAML: the version, a digest of its text, each cited source with its title and address, and each cited passage with the sources it cites, every answer empty.
+- The checker fixes the draft first (every edit saves a new version, so the worklist is asked for again after the last edit), fills in the answers, and runs `papyrus stories fact-check --story LINEAGE --record answers.yaml --agent NAME`. Each problem is a `finding SCOPE CHECK MESSAGE` row and the command fails, recording nothing. A site that refuses programs (401, 403, 429, or no answer at all) is read from a text file the checker saved from a browser and named as `sourceTextFile`; the record says so (`readVia: checker-supplied text`).
+- A check with no finding is stored on the version's metadata as `citationCheck` (`textDigest`, `checkedBy`, `checkedAt`, each source's address, the HTTP status, how it was read, its kind, whether it is primary and the search note, and each passage with its quotes), and the step is marked done by the checker with every supporting line and every source's kind in the step's note.
+
+Rules:
+
+- **Done only by evidence, never by hand.** `stories step --step fact_check --state done` is refused unless a passing check of the current text is recorded.
+- **Tied to the text.** The digest covers the prose of the body and the front matter `citations`. Changing a sentence or a citation leaves the step open again, and a newer version that inherits the record does not pass until it is checked again. White space, a picture or another directive line (`::image{...}`) is not a change, so adding a cover keeps the check.
+- **The gate.** Publishing (a first publication or a revision) judges the version being published, from its own metadata and text, and refuses with `Fact-check the draft (fact_check)`, what is missing and the commands.
+- **The exception.** Only a person can skip the step or mark it not applicable, with a reason (`papyrus stories step --story LINEAGE --step fact_check --state skipped --reason "WHY"`). An agent fixes or cuts what it cannot verify, or asks an editor.
+- **Published history is left alone.** A Story published before the step existed gets no item for it and is not listed as remaining; a revision of it (or a republish) is checked like any draft.
+- **What code does not decide.** Code never judges that a quote supports a claim, or that a source is primary: it proves that the quote is in the source, that the source answers at its address, and that every source and every cited passage was answered. A claim with no citation at all is outside this step; the copy edit and the review of readers look for those.
 
 ## The Illustration step
 

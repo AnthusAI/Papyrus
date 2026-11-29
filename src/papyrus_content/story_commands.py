@@ -1546,3 +1546,99 @@ def stories_import_edition(flags: list[str]) -> None:
     result = import_edition(client, **arguments, body=body, front_matter=front,
                             applied_by=normalize_string((claims or {}).get("sub")) or "papyrus-cli", apply=not dry_run)
     print(json.dumps({**result, "dryRun": dry_run}, ensure_ascii=False))
+
+
+def _story_version_to_check(client, lineage_id: str, version_number: int | None) -> dict:
+    from .story_reporting import current_story_version, story_versions
+
+    if version_number is None:
+        return current_story_version(client, lineage_id)
+    found = next((row for row in story_versions(client, lineage_id) if int(row.get("versionNumber") or 0) == version_number), None)
+    if found is None:
+        raise ValueError(f"Story {lineage_id} has no version {version_number}.")
+    return found
+
+
+def stories_fact_check(flags: list[str]) -> None:
+    """papyrus stories fact-check --story <lineage> [--version N] [--worklist-file FILE] [--json]
+       papyrus stories fact-check --story <lineage> [--version N] --record ANSWERS.yaml [--agent NAME] [--actor-label NAME] [--dry-run] [--json]
+
+    The Fact-check step (docs/story-procedure.md). Without --record it prints the worklist as YAML: each cited source and each cited passage of the version,
+    every answer empty. The checker (an agent or a person) opens each source, confirms it exists, quotes the line that supports each passage citing it, says what
+    kind of source it is and whether it is the most primary one available, and writes the answers into the file. Unverifiable claims are fixed or cut first, and a
+    better source is swapped into the draft, which makes a new version and so a new worklist. With --record the answers are checked against the version's text
+    and against each source as fetched (or as a saved text file for a site that refuses programs); every failure is listed, and only a check with none is recorded
+    on the version and closes the step, with the supporting lines in the step's note. --dry-run checks and records nothing."""
+    import yaml
+
+    from .record_helpers import to_aws_json
+    from .story_checklist import ACTOR_AGENT, ACTOR_PERSON, ChecklistError, set_step
+    from .story_citation_check import CITATION_CHECK_METADATA_KEY, CitationCheckError, citation_entries_of_metadata, step_note, verify_citation_check, worklist
+    from .story_reporting import current_story_version, utc_now_iso
+
+    options = parse_options(flags)
+    lineage_id = _required_option(options, "story")
+    version_number = normalize_positive_integer(options.get("version"), "--version") if options.get("version") is not None else None
+    as_json = parse_boolean_option(options.get("json"), default=False, label="--json")
+    answers_path = normalize_string(options.get("record"))
+    client, _ = create_authoring_client()
+    version = _story_version_to_check(client, lineage_id, version_number)
+    metadata = json.loads(version.get("metadata") or "{}") if isinstance(version.get("metadata"), str) else dict(version.get("metadata") or {})
+    entries = citation_entries_of_metadata(metadata)
+    body = version.get("bodyMarkus") or ""
+    number = int(version.get("versionNumber") or 1)
+
+    if answers_path is None:
+        work = worklist(lineage=lineage_id, version_id=version["id"], version_number=number, body=body, entries=entries)
+        rendered = json.dumps(work, indent=2, ensure_ascii=False) if as_json else yaml.safe_dump(work, sort_keys=False, allow_unicode=True, width=200)
+        target = normalize_string(options.get("worklist-file"))
+        if target:
+            Path(target).write_text(rendered, encoding="utf-8")
+            print(f"stories\tfact-check\t{lineage_id}\tversion {number}\tworklist\t{len(work['sources'])} sources\t{len(work['passages'])} cited passages\t{target}")
+        else:
+            print(rendered)
+        return
+
+    apply = resolve_mutation_apply(options, "stories fact-check")
+    path = Path(answers_path)
+    try:
+        answers = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as error:
+        raise ValueError(f"The answers file {answers_path} cannot be read: {error}") from error
+    if not isinstance(answers, dict):
+        raise ValueError(f"The answers file {answers_path} must be the worklist with its answers filled in.")
+    agent = normalize_string(options.get("agent"))
+    actor = {"kind": ACTOR_AGENT if agent else ACTOR_PERSON, "label": agent or normalize_string(options.get("actor-label")) or "papyrus-cli"}
+    try:
+        outcome = verify_citation_check(answers, version_id=version["id"], version_number=number, body=body, entries=entries,
+                                        answers_directory=path.resolve().parent, checked_by=actor["label"], checked_at=utc_now_iso())
+    except CitationCheckError as error:
+        raise ValueError(str(error)) from error
+    if as_json:
+        print(json.dumps({"story": lineage_id, "versionNumber": number, "passed": outcome.passed, "findings": outcome.findings, "record": outcome.record,
+                          "applied": bool(apply and outcome.passed)}, indent=2, ensure_ascii=False))
+    else:
+        for finding in outcome.findings:
+            print("\t".join(["finding", finding["scope"], finding["check"], finding["message"]]))
+    if not outcome.passed:
+        raise ValueError(f"The citation check of version {number} did not pass: {len(outcome.findings)} findings, nothing recorded. "
+                         "Fix or cut each claim named, or answer what is missing, and run the check again.")
+    if not apply:
+        if not as_json:
+            print(f"stories\tfact-check\t{lineage_id}\tversion {number}\tpassed\tdry run: nothing recorded")
+        return
+    stored = client.get_record("Item", version["id"]) or version
+    stored_metadata = json.loads(stored.get("metadata") or "{}") if isinstance(stored.get("metadata"), str) else dict(stored.get("metadata") or {})
+    stored_metadata[CITATION_CHECK_METADATA_KEY] = outcome.record
+    client.update_record("Item", {"id": version["id"], "metadata": to_aws_json(stored_metadata)})
+    step_state = "recorded on the version"
+    if current_story_version(client, lineage_id)["id"] == version["id"]:
+        try:
+            set_step(client, lineage_id, "fact_check", "done", actor=actor, note=step_note(outcome.record))
+            step_state = "step done"
+        except ChecklistError as error:
+            step_state = f"step not changed: {error}"
+    if not as_json:
+        counts = outcome.record["counts"]
+        print(f"stories\tfact-check\t{lineage_id}\tversion {number}\tpassed\t{counts['passages']} cited passages\t{counts['sources']} sources\t"
+              f"{counts['primarySources']} primary\twrite\t{step_state}")

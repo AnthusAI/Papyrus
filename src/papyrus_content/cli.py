@@ -372,6 +372,7 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "stories:step",
         "stories:checklist-backfill",
         "stories:lens-check",
+        "stories:fact-check",
         "stories:measure",
         "stories:outline",
         "stories:draft",
@@ -919,6 +920,10 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         from .story_commands import stories_checklist_backfill
 
         stories_checklist_backfill(flags)
+    elif route == "stories:fact-check":
+        from .story_commands import stories_fact_check
+
+        stories_fact_check(flags)
     elif route == "stories:lens-check":
         from .story_commands import stories_lens_check
 

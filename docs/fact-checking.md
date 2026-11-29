@@ -14,7 +14,7 @@ A prompt that says "use only the sources" is not a safeguard. A real research pa
 | 4. Independent judge | A separate model call, told nothing about how the claim was written, says whether the cited text supports it and must quote the text word for word. Code looks for the quote. It fails closed. | Yes, wired into multi-search research. Not yet run live in CI: the specs use a fake judge. |
 | 5. Source strength | Distinct registered domains behind each claim and a `singleSource` flag; which sources carry the most claims. Reported, never a failure. | Yes |
 | 6. Consequences | A claim that is not verified is never silently deleted and never passed on as fact. It is held with its reasons, and later agents see it labelled. | Yes for research packets and the Story context pack. Nothing else yet. |
-| 7. People | The editor sees each claim's status; a hard gate before publishing through `review_requests`. | No. The console does not show claim status yet (another change renders `unverifiedClaims`), and there is no publishing gate. |
+| 7. People | The editor sees each claim's status; a hard gate before publishing. | Partly. A Story's citations are a publishing gate (the `fact_check` step); the console does not show claim status yet (another change renders `unverifiedClaims`). |
 
 Where the check applies, in the order of the epic: research packets (done), Reference summaries, idea drafts, Story drafts before publishing, then agent conversations on Chatticus. Only research packets are done.
 
@@ -81,6 +81,10 @@ papyrus assignments fact-check --message <research packet message id> [--judge t
 
 It reads the packet's Message (through the metadata attachment when the row has none), runs the check on its claims and positions, prints the result and writes nothing. `--judge true` (the default) makes one model call per claim.
 
+## Story drafts: the Fact-check step
+
+Story drafts are checked by the `fact_check` step of the Story procedure ([story procedure](story-procedure.md#the-fact-check-step)): an agent confirms each cited source exists, quotes the line that supports each cited passage and finds the most primary source, and `papyrus stories fact-check --record` proves each quote is in its source (with this module's `SourceText` and `quote_pieces`) before the check is recorded and the step closes. It is a hard gate before publishing. The model judge here is not wired into it yet: the agent does the judging.
+
 ## Not built
 
-Reference summaries, idea drafts, Story drafts and Chatticus conversations do not call the check. The console shows no claim status. There is no hard gate before publishing. The judge has not been run on real packets in CI, so its false-support rate is not known. The literal check reads titles and snippets, not the pages, so a true claim from a page the writer never saw cannot be verified.
+Reference summaries, idea drafts and Chatticus conversations do not call the check. The console shows no claim status. The judge has not been run on real packets in CI, so its false-support rate is not known. The literal check reads titles and snippets, not the pages, so a true claim from a page the writer never saw cannot be verified.
