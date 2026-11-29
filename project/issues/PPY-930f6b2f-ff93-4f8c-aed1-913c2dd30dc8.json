@@ -10,9 +10,17 @@
   "parent": "PPY-462d6ecc-1198-4e24-9709-c950df248026",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1813b38c-3ce1-4a60-8372-4d58253678e8",
+      "author": "ryan",
+      "text": "Branch feature/PPY-930f6b-translate-agent, PR https://github.com/AnthusAI/Papyrus/pull/1928 (carried into release PR #1930 by another session). Verified: behave over features_backend/agents, features_backend/translation and operator-cli; pytest for agent_definitions, images, agent_policy, agent_gate, change feeds, guidelines and localize. Adoption of the MoM story-localize automation as translate was done by Ryan. The release, MoM bump, rung and retranslations belong to the rating-review-ui session.",
+      "created_at": "2026-11-29T20:02:48.565920Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-29T19:37:35.477257Z",
-  "updated_at": "2026-11-29T19:37:35.477354Z",
+  "updated_at": "2026-11-29T20:02:48.566433Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
