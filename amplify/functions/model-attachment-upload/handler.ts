@@ -5,7 +5,7 @@ import { getAmplifyDataClientConfig } from "@aws-amplify/backend/function/runtim
 import { Amplify } from "aws-amplify";
 import { generateClient } from "aws-amplify/data";
 import type { Schema } from "../../data/resource";
-import { VISUAL_STYLE_OWNER_ID, VISUAL_STYLE_SLUG, assertVisualUpload, byteLimitForRole, isVisualRole, mediaTypeAllowedForRole } from "./rules";
+import { EDITOR_PDF_ROLE, VISUAL_STYLE_OWNER_ID, VISUAL_STYLE_SLUG, assertEditorPdfUpload, assertVisualUpload, byteLimitForRole, isVisualRole, mediaTypeAllowedForRole } from "./rules";
 
 type CreateUploadHandler = Schema["createModelAttachmentUpload"]["functionHandler"];
 type CompleteUploadHandler = Schema["completeModelAttachmentUpload"]["functionHandler"];
@@ -66,6 +66,7 @@ const ALLOWED_ROLES = new Set([
   "doctrine_document",
   "doctrine_asset",
   "doctrine_files",
+  "curation-upload-pdf",
 ]);
 const ALLOWED_MEDIA_TYPES = new Set([
   "application/json",
@@ -251,6 +252,7 @@ function normalizeAttachmentInput(input: Record<string, unknown>) {
   const byteSize = normalizeByteSize(input.byteSize, role);
   const sha256 = normalizeSha256(input.sha256);
   if (isVisualRole(role)) assertVisualUpload({ ownerKind, ownerId, role, mediaType, byteSize, sha256, sortKey, filename });
+  if (role === EDITOR_PDF_ROLE) assertEditorPdfUpload({ ownerKind, mediaType, byteSize });
   const id = modelAttachmentId(ownerKind, ownerId, role, sortKey);
   const storagePath = modelPayloadStoragePath(ownerKind, ownerId, role, filename);
   return {

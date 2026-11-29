@@ -31,6 +31,8 @@ def _rules() -> dict:
         "picture_types": set(re.findall(r'"(image/[a-z]+)"', pictures.group(1))),
         "picture_roles": quoted(_block(rules, "VISUAL_ROLES")) | {re.search(r'CANDIDATE_PICTURE_ROLE = "([a-z_]+)"', rules).group(1)},
         "octet_roles": quoted(_block(rules, "OCTET_STREAM_ROLES").replace("DOCTRINE_ASSET_ROLE", '"doctrine_asset"')),
+        "pdf_role": re.search(r'EDITOR_PDF_ROLE = "([^"]+)"', rules).group(1),
+        "pdf_type": re.search(r'PDF_MEDIA_TYPE = "([^"]+)"', rules).group(1),
     }
 
 
@@ -44,7 +46,8 @@ def assert_upload_accepted(attachment: dict) -> None:
     role, media_type = attachment["role"], str(attachment["mediaType"]).lower()
     if role not in rules["roles"]:
         raise RuntimeError(f"GraphQL request failed: Unsupported ModelAttachment role {role}.")
-    allowed = ({"application/octet-stream"} if role in rules["octet_roles"] else rules["picture_types"] if role in rules["picture_roles"] else rules["general"])
+    allowed = ({"application/octet-stream"} if role in rules["octet_roles"] else {rules["pdf_type"]} if role == rules["pdf_role"]
+               else rules["picture_types"] if role in rules["picture_roles"] else rules["general"])
     if media_type not in allowed:
         raise RuntimeError(f"GraphQL request failed: Unsupported ModelAttachment mediaType {media_type} for role {role}.")
 
