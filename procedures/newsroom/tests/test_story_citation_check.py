@@ -84,3 +84,25 @@ def test_evidence_is_done_only_for_the_text_that_was_checked():
     assert citation_check.citation_check_evidence(metadata, BODY)[0] == citation_check.DONE
     assert citation_check.citation_check_evidence(metadata, BODY + "\n\nA new claim. [@order]")[0] == citation_check.NOT_DONE
     assert citation_check.citation_check_evidence({}, BODY)[0] == citation_check.NOT_DONE
+
+
+def test_a_chinese_quote_must_be_in_the_chinese_source():
+    entries = {"plan": {"title": "新一代人工智能发展规划", "URL": "https://gov.example/plan"}}
+    body = "China's 2017 plan aims to lead the world in AI by 2030. [@plan]"
+    source = {"https://gov.example/plan": SourceReading("read", 200, None, "到2030年，人工智能理论、技术与应用总体达到世界领先水平。")}
+    answers = citation_check.worklist(lineage="s1", version_id="s1-v1", version_number=1, body=body, entries=entries)
+    answers["sources"]["plan"].update(exists="confirmed", sourceKind="government record", primary=True)
+
+    def verify_with(quote):
+        answers["passages"][0]["support"]["plan"] = quote
+        return citation_check.verify_citation_check(answers, version_id="s1-v1", version_number=1, body=body, entries=entries,
+                                                    read_source=source.get, checked_by="agent", checked_at="now")
+
+    assert verify_with("人工智能理论、技术与应用总体达到世界领先水平").passed
+    refused = verify_with("中国将在二〇二五年禁止所有人工智能研究")
+    assert not refused.passed and refused.findings[0]["check"] == "supports"
+
+
+def test_a_short_chinese_quote_counts_where_the_same_length_in_an_alphabet_would_not():
+    assert citation_check._long_enough_to_show_support("世界领先水平到二〇三〇")
+    assert not citation_check._long_enough_to_show_support("world lead")

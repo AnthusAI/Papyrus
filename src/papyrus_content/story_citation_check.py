@@ -20,7 +20,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .fact_check import SourceText, quote_pieces
+from .fact_check import UNSPACED_SCRIPT, SourceText, quote_pieces
 
 CITATION_CHECK_METADATA_KEY = "citationCheck"
 CITATION_CHECK_CONTRACT = "citation-check/v1"
@@ -30,6 +30,7 @@ NOT_DONE = "not_done"
 
 EXISTENCE_CONFIRMED = "confirmed"
 MINIMUM_SUPPORTING_QUOTE_LETTERS = 20
+MINIMUM_SUPPORTING_QUOTE_CHARACTERS_IN_UNSPACED_SCRIPT = 8
 MINIMUM_PRIMARY_SEARCH_NOTE_CHARACTERS = 40
 SOURCE_FETCH_TIMEOUT_SECONDS = 45
 SOURCE_FETCH_MAXIMUM_BYTES = 25 * 1024 * 1024
@@ -251,6 +252,13 @@ def _letters_and_digits(text: str) -> int:
     return sum(1 for character in text if character.isalnum())
 
 
+def _long_enough_to_show_support(quote: str) -> bool:
+    """A Chinese or Japanese character carries about a word, so a quote in such a script needs fewer characters than one in an alphabet."""
+    if len(UNSPACED_SCRIPT.findall(quote)) >= MINIMUM_SUPPORTING_QUOTE_CHARACTERS_IN_UNSPACED_SCRIPT:
+        return True
+    return _letters_and_digits(quote) >= MINIMUM_SUPPORTING_QUOTE_LETTERS
+
+
 def _read_checker_supplied_text(path_text: str, answers_directory: Path | None) -> str:
     path = Path(path_text).expanduser()
     if not path.is_absolute() and answers_directory is not None:
@@ -331,8 +339,9 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
             if not quote:
                 findings.append(_finding(scope, "supports", f"No supporting line is quoted from [@{key}] for: \"{passage.text[:160]}\". Quote it, or fix or cut the claim."))
                 continue
-            if _letters_and_digits(quote) < MINIMUM_SUPPORTING_QUOTE_LETTERS:
-                findings.append(_finding(scope, "supports", f"The line quoted from [@{key}] is too short to show support ({MINIMUM_SUPPORTING_QUOTE_LETTERS} letters at least): \"{quote}\"."))
+            if not _long_enough_to_show_support(quote):
+                findings.append(_finding(scope, "supports", f"The line quoted from [@{key}] is too short to show support ({MINIMUM_SUPPORTING_QUOTE_LETTERS} letters at least, "
+                                         f"or {MINIMUM_SUPPORTING_QUOTE_CHARACTERS_IN_UNSPACED_SCRIPT} characters of Chinese or Japanese): \"{quote}\"."))
                 continue
             source = source_texts.get(key)
             if source is not None and not all(source.has_phrase(piece) for piece in quote_pieces(quote)):
