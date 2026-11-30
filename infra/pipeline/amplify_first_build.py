@@ -14,6 +14,10 @@ Papyrus site: the two-deploy first backend"): pass 1 with the branch variable PA
 
 The Amplify app id and variable values are never printed or written to $GITHUB_OUTPUT. AWS goes only through AmplifyCli, which tests replace.
 
+From a developer machine (no GitHub Actions) run it with an AWS profile, `--profile <sso profile>` or AWS_PROFILE, usually through
+`stack_deploy.py first-build`, which also checks the account and the checkout. There is no scheduled watcher in that mode: run `check` by hand
+until it says "ready to start", then `run`. No GITHUB_* variable is read or needed.
+
 A failed first create can leave the Amplify backend root stack amplify-<appId>-<branch>-branch-<hash> in ROLLBACK_COMPLETE. CloudFormation
 cannot update such a stack, so a person (or the pipeline) must delete it before the build is retried with --retry-failed.
 """
@@ -255,6 +259,7 @@ def parser() -> argparse.ArgumentParser:
         s = sub.add_parser(name)
         s.add_argument("--stack-name", required=True, help="the app-shell stack; its output CmsAppId is the Amplify app")
         s.add_argument("--branch", default="main")
+        s.add_argument("--profile", help="AWS CLI profile (an SSO profile) for a run from a developer machine; AWS_PROFILE works too")
         s.add_argument("--region", default=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1")
         if name == "run":
             s.add_argument("--commit-id", required=True)
@@ -265,6 +270,8 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv=None, cli=None, sleeper=time.sleep, clock=time.monotonic) -> int:
     args = parser().parse_args(argv)
+    if args.profile:
+        os.environ["AWS_PROFILE"] = args.profile
     report = Reporter(os.environ.get("GITHUB_OUTPUT"))
     cli = cli or AmplifyCli(args.region)
     return check(cli, args, report) if args.command == "check" else run(cli, args, report, sleeper, clock)

@@ -10,6 +10,11 @@ Subcommands (all read `infra/pipeline/stacks.json`):
   delegation [--config PATH]      are the public name servers of each zone in the config the expected ones? Needs NO AWS credentials and no
                                   AWS_ACCOUNT_ID; writes `delegated=` and `zones=` to $GITHUB_OUTPUT; always exits 0
   pipeline-check                  does the deployed papyrus-stack-pipeline match infra/pipeline/papyrus-stack-pipeline.yaml (exit 1 if not)
+  local-apply [--stack NAME ...] [--group G] [--profile P] [--role-arn ARN]
+                                  LOCAL OPERATOR MODE (no GitHub Actions): `deploy` for a person at a terminal. Every change set goes through the same
+                                  safety checks, is printed as a table and executes only after the operator types its name back; see local_operator.py
+  first-build check|run ...       the Amplify first build by hand (amplify_first_build.py) under an AWS profile; see docs/account-pipeline.md
+  plan --local [--profile P]      the read-only plan from a developer machine: the same checkout and account checks as local-apply
 
 Safety, in this file and nowhere else:
   * parameter values and code keys are single-line and well formed before any call;
@@ -33,6 +38,10 @@ roll back. The stack is in scope only when the PUBLIC name-server answers for th
 as a lowercase set without trailing dots, the list in expectedFile[zone] (the file the nameservers check uses). Until then `scope`, `changed`,
 `plan` and `deploy` skip the stack with a notice and a summary row ("waiting for delegation: ..."); that is not an error and does not change
 the exit code. A stack that reads a `fromStackOutput` from a skipped stack that does not exist is skipped too ("needs <stack>").
+
+Local operator mode (`local-apply`, `first-build`, `plan --local`) adds, before anything else: an account check (the caller identity must be the account in
+PAPYRUS_AWS_ACCOUNT_ID or AWS_ACCOUNT_ID, and is the first AWS call), a fresh checkout (not behind or diverged from its upstream, no uncommitted infra
+files; apply also refuses unpushed commits) and, for apply, a terminal. The GitHub Actions mode does none of this and is unchanged.
 
 Exit codes: 0 done or nothing to do, 1 an update failed, 2 a safety check refused.
 Needs the AWS CLI. `plan` and `scope` need PyYAML only for templates.
@@ -404,7 +413,7 @@ class AwsCli:
 class Context:
     def __init__(self, cloud, config: dict, allowed: list[dict], run_tag: str, root: Path = ROOT, runner=subprocess.run, out=print,
                  summary: Path | None = None, check_pipeline: bool = False, change_set_timeout: float = 600, execute_timeout: float = 3000, poll: float = 10, start_grace: float = 180,
-                 config_dir: Path | None = None, env=None, resolver=None):
+                 config_dir: Path | None = None, env=None, resolver=None, confirm=None, role_arn: str | None = None):
         self.cloud, self.config, self.allowed, self.run_tag, self.root, self.runner, self.out = cloud, config, allowed, run_tag, root, runner, out
         self.config_dir = config_dir if config_dir is not None else root
         self.env = os.environ if env is None else env
@@ -414,6 +423,9 @@ class Context:
         self.failed_checks: list[str] = []
         self.summary, self.check_pipeline, self.pipeline_said = summary, check_pipeline, None
         self.change_set_timeout, self.execute_timeout, self.poll, self.start_grace = change_set_timeout, execute_timeout, poll, start_grace
+        # Local-operator mode (local_operator.py): `confirm(stack, change_set, changes) -> bool` is asked after every safety check and before
+        # every execute; `role_arn` replaces the service role the config names. Both None (the GitHub Actions mode) changes nothing.
+        self.confirm, self.role_arn = confirm, role_arn
 
     @property
     def prefix(self) -> str:
@@ -724,7 +736,7 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
     validate_parameters({p["ParameterKey"]: p["ParameterValue"] for p in plan if "ParameterValue" in p})
 
     change_set = (f"{ctx.prefix}{ctx.run_tag}"[:128 - len(suffix)]) + suffix
-    role = f"arn:aws:iam::{cloud.account()}:role/{cfg.get('serviceRoleName', ctx.config['serviceRoleName'])}"
+    role = ctx.role_arn or f"arn:aws:iam::{cloud.account()}:role/{cfg.get('serviceRoleName', ctx.config['serviceRoleName'])}"
     if ctx.inline:
         cloud.create_change_set(name, change_set, kind, None, plan, cfg.get("capabilities", []), cfg.get("tags", {}), role, template_path=template_path,
                                 **({"resources": resources} if resources else {}))
@@ -747,6 +759,8 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
         cloud.delete_change_set(name, change_set)
         if nothing:
             ctx.write_summary(f"### {name}\nNothing to deploy: the template and parameters match the live stack.")
+            if ctx.confirm is not None:
+                ctx.out(f"{name}: no changes (change set deleted)")
             return "unchanged"
         hints = [EXISTENCE_HINT] if "ResourceExistenceCheck" in reason + " ".join(detail) else []
         message = "\n".join([f"change set failed to create: {reason}", *detail, *hints])
@@ -760,6 +774,11 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
                           "\n\nTo go ahead on purpose, add the entry to `infra/pipeline/allowed-changes.json` in a reviewed pull request, release, and remove it afterwards.")
         raise Stop("; ".join(violations))
 
+    if ctx.confirm is not None:
+        # A person reads the change set and types its name back. Every check above has already passed; a "no" leaves nothing behind.
+        if not ctx.confirm(name, change_set, described.get("Changes", [])):
+            cloud.delete_change_set(name, change_set)
+            raise Stop(f"change set {change_set} for {name} was not confirmed; it was deleted unexecuted")
     ctx.write_summary(f"### {name}: {'importing' if kind == 'import' else 'executing'}\n{table}")
     try:
         known = {e["EventId"] for e in cloud.stack_events(name)}
@@ -1000,6 +1019,58 @@ def github_output(key: str, value: str) -> None:
             handle.write(f"{key}={value}\n")
 
 
+def local_operator():
+    """The local-operator interaction layer, imported on first use so the GitHub Actions mode never loads it. It does not import this file."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import local_operator as module  # noqa: PLC0415
+
+    return module
+
+
+def local_preflight(lo, cloud, config_path: Path, root: Path, command: str, action: str | None = None) -> str | None:
+    """Everything a local run checks before it creates anything. Order: a terminal (apply), then the account (the first AWS call), then the
+    checkout. Returns the short sha of the deployment checkout (None for a first-build `check`, which reads only)."""
+    if command == "local-apply":
+        lo.require_terminal()
+    lo.assert_account(cloud)
+    if command == "first-build" and action == "check":
+        return None
+    infra = ["infra"]
+    if config_path.is_relative_to(root):
+        infra.append(str(config_path.relative_to(root)))
+    sha = lo.check_checkout(root, infra, allow_ahead=command == "plan")
+    if ROOT.resolve() != root.resolve():
+        # `papyrus:` templates come from the Papyrus checkout that holds this script: it must be a clean git checkout too (ideally a release tag).
+        if not lo.is_git_checkout(ROOT):
+            raise lo.Refused(f"{ROOT} (the Papyrus checkout the templates come from) is not a git checkout")
+        dirty = lo.dirty_files(ROOT, ["infra/account", "infra/pipeline"])
+        if dirty:
+            raise lo.Refused("uncommitted changes in the Papyrus checkout's templates or pipeline: " + ", ".join(dirty))
+    return sha
+
+
+def first_build_command(args, config: dict, root: Path) -> int:
+    """`first-build check|run` is amplify_first_build.py under the operator's profile, with no GitHub environment and no watcher."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import amplify_first_build as first_build  # noqa: PLC0415
+
+    forwarded = [args.action, "--stack-name", args.stack_name, "--branch", args.branch, "--region", config["region"]]
+    if args.action == "run":
+        commit = args.commit_id
+        if not commit:
+            commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        forwarded += ["--commit-id", commit]
+        if args.timeout_minutes is not None:
+            forwarded += ["--timeout-minutes", str(args.timeout_minutes)]
+        if args.retry_failed:
+            forwarded.append("--retry-failed")
+    return first_build.main(forwarded)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1013,10 +1084,24 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("requirements", parents=[common])
     sub.add_parser("pipeline-check", parents=[common])
     sub.add_parser("delegation", parents=[common])
-    for command in ("plan", "deploy"):
+    for command in ("plan", "deploy", "local-apply"):
         p = sub.add_parser(command, parents=[common])
         p.add_argument("--stack", action="append")
         p.add_argument("--group", default="default")
+        if command != "deploy":
+            p.add_argument("--profile", help="AWS CLI profile (an SSO profile); AWS_PROFILE works too")
+        if command == "plan":
+            p.add_argument("--local", action="store_true", help="local operator mode: check the account and that the checkout is current")
+        if command == "local-apply":
+            p.add_argument("--role-arn", help="the CloudFormation service role for every selected stack (default: serviceRoleName from the config, in this account)")
+    fb = sub.add_parser("first-build", parents=[common], help="run or check the Amplify first build by hand")
+    fb.add_argument("action", choices=["check", "run"])
+    fb.add_argument("--profile", help="AWS CLI profile (an SSO profile); AWS_PROFILE works too")
+    fb.add_argument("--stack-name", required=True, help="the app-shell stack; its output CmsAppId is the Amplify app")
+    fb.add_argument("--branch", default="main")
+    fb.add_argument("--commit-id", help="run only: the commit Amplify builds (default: HEAD of this checkout, which must be pushed)")
+    fb.add_argument("--timeout-minutes", type=float, default=None)
+    fb.add_argument("--retry-failed", action="store_true")
     sub.add_parser("changed", parents=[common]).add_argument("--group", default="default")
     args = parser.parse_args(argv)
     config_path = args.config.resolve()
@@ -1056,16 +1141,32 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "delegation":
         return delegation_command(Context(None, config, [], "delegation", root=root, config_dir=config_path.parent))
 
+    local = args.command in ("local-apply", "first-build") or getattr(args, "local", False)
+    if getattr(args, "profile", None):
+        os.environ["AWS_PROFILE"] = args.profile
     cloud = AwsCli(config["region"])
-    expected = os.environ.get("AWS_ACCOUNT_ID", "")
-    if not expected or cloud.account() != expected:
-        print("refusing: the caller account is not the AWS_ACCOUNT_ID variable", file=sys.stderr)
-        return 2
+    confirm, short_sha = None, None
+    if local:
+        lo = local_operator()
+        try:
+            short_sha = local_preflight(lo, cloud, config_path, root, args.command, getattr(args, "action", None))
+        except lo.Refused as refused:
+            print(f"::error::STOPPED, nothing executed: {refused}")
+            return 2
+        if args.command == "first-build":
+            return first_build_command(args, config, root)
+        if args.command == "local-apply":
+            confirm = lo.Confirmer()
+    else:
+        expected = os.environ.get("AWS_ACCOUNT_ID", "")
+        if not expected or cloud.account() != expected:
+            print("refusing: the caller account is not the AWS_ACCOUNT_ID variable", file=sys.stderr)
+            return 2
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    tag = f"{os.environ.get('GITHUB_SHA', 'local')[:12]}-{os.environ.get('GITHUB_RUN_ID', '0')}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
+    tag = lo.run_tag(short_sha) if local else f"{os.environ.get('GITHUB_SHA', 'local')[:12]}-{os.environ.get('GITHUB_RUN_ID', '0')}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
     allowed_path = args.allowed or (config_path.parent / "allowed-changes.json")
     ctx = Context(cloud, config, load_json(allowed_path)["allowed"], tag, root=root, summary=Path(summary) if summary else None,
-                  check_pipeline=config.get("pipelineCheck", True), config_dir=config_path.parent)
+                  check_pipeline=config.get("pipelineCheck", True), config_dir=config_path.parent, confirm=confirm, role_arn=getattr(args, "role_arn", None))
     if args.command == "pipeline-check":
         state, detail = pipeline_state(cloud, PIPELINE_TEMPLATE.read_text(encoding="utf-8"))
         print(f"{state}: {detail}")
@@ -1080,7 +1181,7 @@ def main(argv: list[str] | None = None) -> int:
             github_output("changed", "true" if any(flags) else "false")
             return 0
         for cfg in in_scope(ctx, selected(config, args.stack, args.group, include_held=args.command == "plan")):
-            (plan_stack if args.command == "plan" else deploy_stack)(ctx, cfg)
+            (plan_stack if args.command == "plan" else deploy_stack)(ctx, cfg)   # deploy and local-apply: the same code, local-apply with ctx.confirm
         if ctx.failed_checks:
             print("::error::CHECK FAILED: " + "; ".join(ctx.failed_checks))
             return 1
