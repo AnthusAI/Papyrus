@@ -1,5 +1,4 @@
 import { parseCloudEmail, type CloudEmailConfig } from "./cloud-email-config";
-import { POLICY_NAME_PATTERN } from "./permissions-boundary";
 
 export type CmsRedirect = {
   source: string;
@@ -237,6 +236,8 @@ export function githubOidcSubjects(config: Pick<AmplifyAppShellSiteConfig, "repo
 
 export const DEFAULT_CI_BRANCHES = ["main", "staging"];
 
+/** IAM managed policy names: 1 to 128 of letters, digits and + = , . @ _ - (a path is not part of the name). Kept here, free of aws-cdk-lib, so that parsing a site.json never loads the CDK. */
+export const POLICY_NAME_PATTERN = /^[A-Za-z0-9+=,.@_-]{1,128}$/;
 const SITE_ID_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const REPOSITORY_PATTERN = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const SECRETS_MANAGER_SECRET_ARN_PATTERN = /^arn:aws:secretsmanager:[a-z0-9-]+:\d{12}:secret:[A-Za-z0-9/_+=.@-]+$/;
@@ -692,11 +693,12 @@ function parseAws(value: unknown): SiteAwsConfig | undefined {
   if (value === undefined) return undefined;
   const record = requireObject(value, "aws");
   rejectUnknownKeys(record, ["profile", "accountId", "region", "permissionsBoundaryName"], "aws");
+  const permissionsBoundaryName = optionalString(record.permissionsBoundaryName, "aws.permissionsBoundaryName", POLICY_NAME_PATTERN, "an IAM managed policy name (letters, digits and + = , . @ _ -, at most 128)");
   return {
     profile: optionalString(record.profile, "aws.profile", /^[A-Za-z0-9_.-]+$/, "AWS CLI profile name"),
     accountId: optionalString(record.accountId, "aws.accountId", /^\d{12}$/, "12-digit account id"),
     region: optionalString(record.region, "aws.region", /^[a-z]{2}(-[a-z]+)+-\d$/, "AWS region such as us-east-1"),
-    permissionsBoundaryName: optionalString(record.permissionsBoundaryName, "aws.permissionsBoundaryName", POLICY_NAME_PATTERN, "an IAM managed policy name (letters, digits and + = , . @ _ -, at most 128)"),
+    ...(permissionsBoundaryName === undefined ? {} : { permissionsBoundaryName }),
   };
 }
 
