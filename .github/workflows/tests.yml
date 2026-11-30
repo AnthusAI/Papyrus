@@ -72,6 +72,19 @@ jobs:
       # The app-shell CDK app must type-check cleanly with no TS_NODE_TRANSPILE_ONLY escape hatch.
       - run: npm run build
         working-directory: infra/amplify-app-shell
+      # The CDK execution policy covers what the synthesized reference newsroom needs (infra/account/execution-policy.yaml, PPY-5d24eb): the committed
+      # inventory is current. The release test (test_execution_policy.py) holds the template to that inventory.
+      - name: Execution policy inventory matches the synthesized newsroom
+        run: python3 infra/account/execution_policy_coverage.py check
+      # Every role the app shell, the private chat stack and the Amplify backend (nested stacks too) make carries the account's permissions boundary
+      # when site.json names one, and none does when it does not (story PPY-61e96f). The app shell half and the fast backend half also run in ts-test
+      # (scripts/test-permissions-boundary.ts); this is the full backend synth, with the variable on and off, which is too long for a shard.
+      - name: Permissions boundary on every role of the synthesized backend
+        run: npm run test:permissions-boundary-backend-synth
+      - name: Execution policy template lints
+        run: |
+          python3 -m pip install --disable-pip-version-check cfn-lint==1.57.1
+          cfn-lint infra/account/execution-policy.yaml
 
   ts-build:
     needs: reuse

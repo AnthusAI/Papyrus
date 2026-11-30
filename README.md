@@ -124,7 +124,8 @@ The steps below are the real sequence; each links to the page that holds the det
    ```bash
    cd infra/amplify-app-shell && npm ci
    SITE=/absolute/path/to/site/infra/site.json AWS_PROFILE=papyrus-production npm run diff
-   SITE=/absolute/path/to/site/infra/site.json AWS_PROFILE=papyrus-production npm run deploy
+   # deploy, from the site's own repository after `npm ci` there (the change set is shown; you type its name to execute):
+   #   python <papyrus checkout>/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <stack name>
    ```
 
    [Deploying the app-shell stack](docs/site-hosting.md#deploying-the-app-shell-stack-from-a-checkout), [GitHub App connection](docs/site-hosting.md#one-time-github-app-connection-per-app).

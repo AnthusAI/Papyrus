@@ -12,7 +12,7 @@ This page is for a **deployment repository** (a publication group's own repo and
 | Account stacks | `infra/account/stacks/` (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`) | Templates a deployment repo references as `papyrus:infra/account/stacks/dns.yaml`. |
 | Deployer | `infra/pipeline/stack_deploy.py --config <path>` | The same deployer Papyrus releases use, with optional config for deployment repos: `root`, `papyrus:` templates, inline templates, `enabled`, `fromEnv` / `fromStackOutput` parameters, CloudFormation **import**, a name-server check, `group`, and a `changed` check. |
 | Local baseline | `infra/account/baseline-local.yaml` | The baseline for [local operator mode](#local-operator-mode-no-github-actions): the two CloudFormation service roles and nothing else (no GitHub OIDC provider, no role trusted to a repository). |
-| Local operator layer | `infra/pipeline/local_operator.py`, `stack_deploy.py local-apply`, `stack_deploy.py first-build` | The same deployer run by a person at a terminal: checks the account and the checkout, prints every change set and executes only after the operator types its name back. |
+| Local operator layer | `infra/pipeline/local_operator.py`, `stack_deploy.py local-apply`, `stack_deploy.py app-shell-local`, `stack_deploy.py first-build` | The same deployer run by a person at a terminal: checks the account and the checkout, prints every change set and executes only after the operator types its name back. |
 | Workflow | `.github/workflows/account-stacks.yml` | Reusable (`workflow_call`): lint, read-only plan on pull requests, deploy on merge to `main`, apply of the baseline when it differs. |
 
 ## What a deployment repo contains
@@ -182,6 +182,70 @@ A zone, budget or role made by hand is **imported**, never replaced:
 - For a zone, the deploy then compares the zone's name servers to `infra/expected-nameservers.json` and fails if they differ. Pull requests show the same check in the read-only plan.
 - Imports into a live account are read by a person (the change set is in the job summary) before the first merge that triggers them.
 
+## Narrowed execution policy
+
+Story PPY-5d24eb (gap G6 of the DataParade move). `cdk bootstrap` gives CloudFormation an execution role with `AdministratorAccess` unless told otherwise, so a push that deploys the app shell or the Amplify backend could change anything in the account. In an account that also runs a product that is not acceptable. `infra/account/execution-policy.yaml` makes the policies that replace administrator: **only what a Papyrus newsroom deployment creates**, by service and by name, with an explicit deny on the product's names.
+
+What it makes (stack `<prefix>-execution-policy`):
+
+| Policy | What it is |
+| --- | --- |
+| `<prefix>-cfn-exec-data-compute` | Allow: Lambda, DynamoDB, S3, Logs, SQS, SNS, EventBridge, Scheduler, Step Functions, SSM, SES, CloudWatch, on the newsroom's names only |
+| `<prefix>-cfn-exec-edge-iam` | Allow: nested stacks, AppSync, Cognito, Amplify, CloudFront, ACM, Route 53 records in one zone, Backup, and IAM roles under the newsroom's names **only with the permissions boundary** |
+| `<prefix>-cfn-exec-deny` | Explicit deny, which no allow overrides: the product's names (Lambda, S3, DynamoDB, IAM, CloudFront, SES, SNS, SQS and the rest), its CloudFront distributions and Cognito pools by id, SES beyond the one identity, Route 53 outside the zone and the listed record names, zone administration, RDS, EC2, ECR, role creation without the boundary, and changes to the boundary or to these policies |
+| `<prefix>-boundary` | The permissions boundary every role the deploy creates must carry. Attached to nothing by this stack |
+
+There are three execution policies and not one because IAM caps a managed policy at 6144 characters; `cdk bootstrap` takes a comma-separated list, and the stack's `ExecutionPolicyArns` output is that list.
+
+The newsroom owns three name stems and nothing else: `<Prefix>-*` (what the deployment names, for example `acme-news`), `papyrus-<BrandId>-*` (what Papyrus names from the brand id) and `amplify-<AmplifyAppId>-*` (what Amplify Gen 2 names; `*` until the app exists, then set the id on the next apply). Amplify's data tables are named `<Model>-<api id>-NONE`, which no prefix controls, so `table/*-NONE` is allowed and the explicit deny names the product's tables. The prefix has two or more parts and is never a bare product prefix: `Prefix` has a pattern that refuses `acme`, and the template never allows `acme-*`. The newsroom's site id should equal the prefix so that the app shell stack and its roles (`<siteId>-app-shell-...`, `<siteId>-papyrus-authoring`) fall under it.
+
+What is not granted at all: RDS, EC2, ECR, VPC, Route 53 hosted-zone administration, Organizations, the account. IAM is never `iam:*` and never on every resource.
+
+### Apply it first, from code
+
+The policy cannot come from a pipeline that has no role yet, so a person applies it once, before `cdk bootstrap`, with the product's names read first (read-only AWS calls: Lambda, S3, DynamoDB, CloudFront, Cognito, IAM names and ids):
+
+```bash
+aws cloudformation deploy --stack-name <prefix>-execution-policy \
+  --template-file infra/account/execution-policy.yaml --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides Prefix=<prefix> BrandId=<brand id> ZoneId=<zone id> \
+    RecordNamePatterns='<newsroom host>,*.<newsroom host>,<mail domain>,*.<mail domain>' SesIdentityDomain=<mail domain> \
+    ProductNamePrefixes='<product name patterns, each ending in *>' \
+    ProductDistributionIds='<ids or none>' ProductUserPoolIds='<ids or none>'
+```
+
+The ids and names are parameters, so none is written in Git. Read the change set before executing it, as for every account change. Then bootstrap with the three policies (a person step; the roles do not exist before it):
+
+```bash
+cdk bootstrap aws://<account>/<region> \
+  --cloudformation-execution-policies "$(aws cloudformation describe-stacks --stack-name <prefix>-execution-policy \
+      --query "Stacks[0].Outputs[?OutputKey=='ExecutionPolicyArns'].OutputValue" --output text)"
+```
+
+Roles the deploy creates must carry the boundary: the policy denies `iam:CreateRole` without it, and allows `iam:CreateRole`, `iam:PutRolePolicy` and `iam:AttachRolePolicy` only with it (story PPY-61e96f). The Papyrus CDK apps put it on every role they create when the site opts in:
+
+1. **Name the boundary in `site.json`**: `"aws": { "permissionsBoundaryName": "<prefix>-boundary" }`. It is the policy's *name* (the stack's `${Prefix}-boundary`; the output `BoundaryPolicyArn` ends with it), never an ARN, so no account id is in Git. A name that is empty, has a path or a character IAM does not allow (`A-Za-z0-9+=,.@_-`, at most 128) fails validation, and so does a `PAPYRUS_PERMISSIONS_BOUNDARY_NAME` written by hand in `cms.environment`.
+2. **App shell and private chat stack**: `PermissionsBoundary.of(stack).apply(...)`, CDK's own aspect, writes `PermissionsBoundary` on every `AWS::IAM::Role` of the stack, whether it is an L2 `Role`, an L1 `CfnRole` or a raw custom resource provider role (the secure-string parameter provider and its framework role are in the app shell). The ARN is `arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/<name>`, built from the pseudo parameters.
+3. **Amplify backend**: the app shell sets `PAPYRUS_PERMISSIONS_BOUNDARY_NAME` on the CMS Amplify app (app-level, like `_BUILD_TIMEOUT`, so every branch's build has it), and `defineSiteBackend` (`amplify/permissions-boundary.ts`) applies the same aspect to the whole CDK app. The aspect is on the app, not on one stack, so the nested stacks (auth, data, functions, storage), the stacks plugins add, the Cognito and AppSync roles, the Lambda execution roles, the custom resource provider roles (`Custom::*`, auto-delete objects, log retention, bucket deployment) and the CDK-generated roles all get it. Set on a shared-tier backend it fails the synth: the shared tier has its own boundary (`amplify/shared-stack/isolation.ts`).
+4. **Off by default.** With no `aws.permissionsBoundaryName` the stacks add no resource and no property: every existing site's templates are exactly what they were. An invalid value fails the synth with a message; nothing falls back to no boundary.
+
+What the aspect cannot reach: a role that something creates at run time through the IAM API (a Lambda that calls `iam:CreateRole`) is not a template resource. The Papyrus backend has none; the pipeline roles in `infra/` are separate account templates, made once by a person. The CDK bootstrap roles are made by `cdk bootstrap`, not by a deploy. Adding the field to a site that is already deployed is a CloudFormation Modify of each role (the boundary is an in-place update, no replacement), and it needs the execution policy stack applied first so the boundary policy exists.
+
+Tests: `infra/amplify-app-shell/features/permissions-boundary.feature`, run by `npm run test:permissions-boundary` (the app shell and chat templates of every example site, and a tree that has every kind of role) and `npm run test:permissions-boundary-backend-synth` (the full backend synthesized with the variable on and off, a CI step of its own because it takes minutes). `python infra/account/execution_policy_coverage.py check` still holds: the setting adds no resource type.
+
+### How it stays current
+
+1. **A release test** (`procedures/newsroom/tests/test_execution_policy.py`) loads the template and the inventory `infra/account/execution-policy-coverage.json`, which `infra/account/execution_policy_coverage.py generate` makes by synthesizing the reference newsroom (the app shell for every example site, and the Amplify backend) and listing every CloudFormation resource type with the IAM actions it needs. The test fails, naming the type, when an allow statement does not cover one. It also holds the limits: the boundary on roles, no IAM wildcard, Route 53 only in the zone, the deny block, no account id. `python infra/account/execution_policy_coverage.py check` synthesizes again and fails when the committed inventory is out of date, so a Papyrus change that adds a resource type cannot reach a release unseen.
+2. **A version** `PolicyVersion` (an output of the template). Any change to a statement needs a new version in the same pull request: `infra/account/execution-policy.sha256` lists each version with the digest of the statements, `python infra/account/execution_policy_coverage.py seal` appends the next one, and the test fails when the statements and the last line disagree or when `PolicyVersion` is not the last line's version. The release notes of a release that bumps it say "execution policy changed".
+3. **A build that refuses to run on an old policy.** `python infra/pipeline/execution_policy_version.py check --deployed N` exits 2, with a message to apply the new policy first, when `N` is older than the template of the pinned Papyrus needs. `N` is the deployed stack's output:
+
+   ```bash
+   aws cloudformation describe-stacks --stack-name <prefix>-execution-policy \
+     --query "Stacks[0].Outputs[?OutputKey=='PolicyVersion'].OutputValue" --output text
+   ```
+
+   A site's build runs that first. The operator therefore applies the new policy version (a change set, read) **before** bumping the Papyrus pin.
+
 ## What a person still does
 
 Nothing else can be automated:
@@ -245,6 +309,8 @@ A run that stopped is simply run again: stale change sets of ours are deleted fi
 
 ### The first build, by hand
 
+The order of a first local deployment: the one-time seed, `local-apply` for the account stacks, [`app-shell-local`](#the-app-shell-by-hand) for the app-shell stack, connect the Amplify repository and store the Google client, then the first build below.
+
 There is no scheduled watcher in this mode. After the Amplify repository is connected and the Google client is stored, check by hand, as often as you like, then run:
 
 ```bash
@@ -267,11 +333,45 @@ The operator's SSO role creates and executes change sets; CloudFormation does th
 
 Residual risk, compared with the GitHub mode: the operator's role can pass the service roles, so whoever holds it can run any change those roles allow. What holds it in check is that the operator reads every change set, the Remove/Replace refusal, and a checkout that must equal Git. The service roles' own limits (`<prefix>-*` names, no IAM on the account stacks) are the same as in GitHub mode.
 
-Not covered by `local-apply`: the app-shell CDK stack (`papyrus-infra synth`, then `aws-cdk deploy`) is deployed with the CDK's own tools under the same profile; the Remove/Replace refusal and the typed confirmation do not wrap it.
+### The app shell, by hand
+
+The app-shell CDK stack is deployed by the same gate (story PPY-c22f15). It is a CDK stack, not a template in `stacks.json`, so it has its own command, `app-shell-local`, run from the deployment checkout (the working directory, with `package.json` and `infra/site.json`; `npm ci` first):
+
+```bash
+python $PAPYRUS/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <the app-shell stack> --profile <profile>
+```
+
+`--stack-name` is the CloudFormation stack name `infra/site.json` produces, the same value the workflow's `stack-name` input takes. There is no `--yes`, no `--force` and no non-interactive path, and the command is not an `npm` script or a `papyrus-infra` command: `papyrus-infra deploy` is the unattended deploy of an Amplify build, and keeping one implementation of the review and the confirmation means the Python deployer is the only entry point. `npm run deploy` in `infra/amplify-app-shell` now refuses and points here.
+
+In order:
+
+1. Needs a terminal, then the account check, then the checkout check, exactly as in `local-apply` (steps 1 to 3 above). Unpushed commits are refused. The files whose changes are refused are `infra/`, the site file, `package.json` and `package-lock.json` (they pin the `papyrus-infra` and CDK versions that synthesize what is deployed); the Papyrus checkout's `infra/pipeline`, `infra/account` and `infra/amplify-app-shell` must be clean.
+2. Synthesizes with `npx papyrus-infra synth --site <site> --out <temporary directory>` (no AWS), then `check_cdk_manifest.py` refuses any assembly that is not exactly one CloudFormation stack with the expected name. A synth that names another stack never reaches AWS.
+3. Stops when the stack is busy or in a failed state, and deletes our own stale unexecuted change sets (the ones named `papyrus-release-...`).
+4. Runs `npx aws-cdk@<pinned version> deploy --all --app <assembly> --method prepare-change-set --change-set-name papyrus-release-local-<short sha>-<UTC timestamp>`. The CDK publishes the assets and creates the change set through its bootstrap roles and **does not execute it**. The pinned CDK version is the same as in `infra/amplify-app-shell/package.json` and `app-shell-deploy.yml`; a test keeps the three equal.
+5. Reads the change set, applies the deployer's Remove/Replace review (`allowed-changes.json`; a violation deletes the change set unexecuted and stops, without asking you) and prints the same table as `local-apply`. No changes: the change set is deleted and the command ends.
+6. Executes only after you type the change set name back exactly. Anything else, an empty line or the end of input deletes our change set and exits non-zero. Then it watches the stack and prints the **names** of the stack outputs, never their values.
+
+The table lists resources, not IAM statements: read the permissions in the change set's resources before you type the name. The change set of a first create leaves the stack in `REVIEW_IN_PROGRESS` if you cancel; the next run treats that stack as new. The operator's role needs, besides the rights in the next section, the rights `cdk deploy` always needs: to assume the account's CDK bootstrap roles (`cdk-*-deploy-role`, `cdk-*-file-publishing-role`, `cdk-*-lookup-role`) and `cloudformation:DescribeStacks` on the stack. CloudFormation then executes the change set with the bootstrap CloudFormation execution role, which is why narrowing that role (see "Narrowed execution policy") matters.
+
+GitHub Actions mode is unchanged: `app-shell-deploy.yml` still deploys the checked assembly on `main` with `--method direct` and no prompt.
+
+## A deployment account shared with a product
+
+When the newsroom is deployed into an account that also runs a product (its own DNS zone, CloudFront distributions and SES identity), the baseline's CloudFormation service role (`<Prefix>-cloudformation`) must not be able to change the product's resources. Both baselines (`baseline.yaml` and `baseline-local.yaml`, which keep creating identical service roles) take four parameters for this. Their defaults keep every permission exactly as it was, so a deployment that owns its account (for example Humorus, whose stack imports its own zone) passes none of them and its resolved service-role policy is unchanged.
+
+| Parameter | Default | When set |
+| --- | --- | --- |
+| `Prefix` | none | Lower-case parts joined by single hyphens, 2 to 40 characters (`humorus`, `dataparade-news`). 40 keeps `<Prefix>-cloudformation-roles` within IAM's 64 characters. |
+| `ZoneId` | `*` | A hosted zone id. Route 53 record, tag and query-log actions are allowed only on that zone's ARN. `ChangeResourceRecordSets` is also conditioned (`ForAllValues:StringLike` on `route53:ChangeResourceRecordSetsNormalizedRecordNames`) to `RecordNamePatterns`. `CreateHostedZone` and `UpdateHostedZoneComment` are not granted. Budgets are limited to names starting `<Prefix>-`. |
+| `RecordNamePatterns` | `*` | Comma-separated record names, no spaces, for example `news.example.com,*.news.example.com`. A wildcard record is normalized by Route 53 to `\052`, which a pattern starting with `*` still matches. Only used when `ZoneId` is a zone id. |
+| `AllowPlaceholderSite` | `true` | `false` removes every CloudFront right (the placeholder stack's distribution and functions). |
+| `SesIdentityDomains` | `*` | One domain name: the SES identity rights apply to that identity only (one domain today). |
+
+The rule: where IAM can limit a right to this deployment, set the parameter and it does. Three things IAM cannot limit, so they stay on `*` whatever you pass: `ListHostedZones`, `ListHostedZonesByName` and `GetChange` (read-only); ACM certificates (`RequestCertificate` has no resource and the other actions take a certificate id, so the role can still describe or delete any certificate in the account); and CloudFront distributions (no name in the ARN), which is why `AllowPlaceholderSite: false` exists. The statements already named `<Prefix>-*` (CloudTrail trail, trail bucket, SES configuration sets, SNS topics, the budget address parameter) are unchanged. In a shared account name the budget `<Prefix>-...`. The tests are in `procedures/newsroom/tests/test_account_baseline_shared.py`; the scenarios in `features/account-baseline-shared-account.feature`.
 
 ## Not covered yet
 
-- A tighter CloudFormation execution policy for the app shell (see "The app shell").
 - The CDK bootstrap stack (`CDKToolkit`) is CDK's own template, usually made by `cdk bootstrap`. It is a hand-made resource in most accounts. Adopting it means importing it with the template version the CDK CLI ships; see the epic.
 - The Anthus accounts' hand-made roles, zones and providers (story PPY-b5ddec): design and dry-run only, each import read by Ryan first.
 - Seeding accounts from the organisation level with StackSets (story PPY-a41df9) and the client-owned-account access stack (story PPY-1f6e73): designs in the Humorus epic HUM-be87f4.

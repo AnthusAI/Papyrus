@@ -57,7 +57,7 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 | Email replay, console chat triage | `aws lambda invoke`, `logs tail`, `dynamodb` | New CLI and server API |
 | SES and console-chat smoke checks | `scripts/` | Pipeline |
 | SES identities during sandbox | `aws sesv2` | Break-glass until SES leaves the sandbox |
-| App-shell, edge, newsletter and chat stacks; Amplify builds and logs | `npm run deploy`, change sets, `aws amplify` | Pipeline |
+| App-shell, edge, newsletter and chat stacks; Amplify builds and logs | `stack_deploy.py app-shell-local`, change sets, `aws amplify` | Pipeline |
 | GitHub OIDC provider, DNS, personal sandboxes | `cdk deploy`, `aws route53`, `ampx sandbox` | Break-glass: pipeline bootstrap, rare, and personal development |
 
 ## Commands that use AWS without saying so

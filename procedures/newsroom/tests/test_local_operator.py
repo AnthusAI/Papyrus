@@ -554,7 +554,7 @@ def test_the_local_baseline_has_no_oidc_provider_and_no_github_principal():
     resources = template["Resources"]
     assert set(resources) == {"CloudFormationServiceRole", "CloudFormationRolesServiceRole"}
     assert not [n for n, r in resources.items() if r["Type"] == "AWS::IAM::OIDCProvider"]
-    assert set(template["Parameters"]) == {"Prefix"}
+    assert set(template["Parameters"]) == {"Prefix", "ZoneId", "RecordNamePatterns", "AllowPlaceholderSite", "SesIdentityDomains"}   # see account-baseline-shared-account.feature
     for name, resource in resources.items():
         assert resource["Type"] == "AWS::IAM::Role"
         for statement in resource["Properties"]["AssumeRolePolicyDocument"]["Statement"]:
