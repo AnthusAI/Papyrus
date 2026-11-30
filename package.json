@@ -31,6 +31,8 @@
     "test:guidelines": "poetry run pytest -q src/papyrus_content/guidelines && poetry run behave features_backend/guidelines/guidelines-store.feature features_backend/guidelines/guidelines-writing-resolve.feature features_backend/guidelines/guidelines-image-sections.feature features_backend/guidelines/image-profile.feature",
     "test:tenant-claims": "tsx --test scripts/test-tenant-claims.ts && poetry run pytest -q src/papyrus_content/tenant_records_test.py && poetry run behave features_backend/tenancy/tenant-session-claims.feature",
     "test:tenant-context": "tsx --test scripts/test-tenant-context.ts && poetry run pytest -q src/papyrus_content/tenant_context_test.py && poetry run behave features_backend/tenancy/function-tenant-context.feature",
+    "test:permissions-boundary": "tsx --test scripts/test-permissions-boundary.ts",
+    "test:permissions-boundary-backend-synth": "tsx --test scripts/permissions-boundary-backend-synth.check.ts",
     "test:shared-stack": "tsx scripts/test-shared-stack.ts && tsx scripts/test-infra-shared-stack-deny.ts && poetry run pytest -q procedures/newsroom/tests/test_stack_deploy.py && poetry run behave features_backend/platform/shared-stack-bootstrap.feature",
     "test:tenancy-mode": "tsx scripts/test-tenancy-mode.ts && poetry run pytest -q src/papyrus_content/tenancy_test.py && poetry run behave features_backend/tenancy/tenancy-mode.feature",
     "test:schema-parity": "tsx scripts/test-schema-parity.ts",

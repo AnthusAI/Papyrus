@@ -379,6 +379,8 @@ export PAPYRUS_AWS_ACCOUNT_ID=111122223333
 "aws": { "profile": "papyrus-production", "region": "us-east-1" }
 ```
 
+`aws.permissionsBoundaryName` is optional: the name of the permissions boundary managed policy that the account's narrowed execution policy creates (`<prefix>-boundary`, [docs/account-pipeline.md](account-pipeline.md#narrowed-execution-policy)). When it is set, every IAM role of the app shell and of the private chat stack carries it, and the stack sets `PAPYRUS_PERMISSIONS_BOUNDARY_NAME` on the CMS Amplify app so the backend build puts the same boundary on every role it creates. Absent, nothing changes. It is a policy name, not an ARN (no account id in Git); an empty or invalid value fails validation.
+
 An `aws.accountId` still in `site.json` is a fallback and works as before; when `PAPYRUS_AWS_ACCOUNT_ID` is set it wins. There is no default account and no `CDK_DEFAULT_ACCOUNT` or `CDK_DEFAULT_ENV` override: with neither, the deploy fails with `does not say where it deploys` and names `PAPYRUS_AWS_ACCOUNT_ID`. Point `AWS_PROFILE` at credentials for that account; CDK refuses to deploy if they belong to another one. `TS_NODE_TRANSPILE_ONLY` is not needed: `npm run build` type-checks the app and CI runs it.
 
 ## AWS identifiers outside Git

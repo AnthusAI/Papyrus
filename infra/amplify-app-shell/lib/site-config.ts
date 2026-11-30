@@ -1,4 +1,5 @@
 import { parseCloudEmail, type CloudEmailConfig } from "./cloud-email-config";
+import { POLICY_NAME_PATTERN } from "./permissions-boundary";
 
 export type CmsRedirect = {
   source: string;
@@ -202,6 +203,13 @@ export type SiteAwsConfig = {
   profile?: string;
   accountId?: string;
   region?: string;
+  /**
+   * The name (not the ARN, so no account id) of the permissions boundary managed policy that the account's narrowed CDK execution policy
+   * creates (`<prefix>-boundary`, docs/account-pipeline.md "Narrowed execution policy"). When set, every IAM role the app shell and the private
+   * chat stack make carries it, and the stack sets `PAPYRUS_PERMISSIONS_BOUNDARY_NAME` on the Amplify app so the backend does the same.
+   * Absent: no boundary anywhere and the templates are exactly what they were.
+   */
+  permissionsBoundaryName?: string;
 };
 
 export type CmsSiteConfig = AmplifyAppShellSiteConfig & { cms: CmsConfig };
@@ -248,7 +256,7 @@ const GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+$/;
 const COGNITO_DOMAIN_PREFIX_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const COGNITO_RESERVED_WORDS = ["aws", "amazon", "cognito"];
 const PROSPECTUS_ACCOUNTS_API_STAGE_ARN_PATTERN = /^arn:aws:execute-api:[a-z0-9-]+:\d{12}:[a-z0-9]+\/api$/;
-const TEMPLATE_MANAGED_ENVIRONMENT_KEYS = ["PAPYRUS_EMAIL_FROM_ADDRESS", "PAPYRUS_EMAIL_IDENTITY_ARN", "PAPYRUS_EMAIL_CONFIGURATION_SET", "PAPYRUS_EMAIL_EVENT_TOPIC_NAME", "PAPYRUS_COGNITO_DOMAIN_PREFIX", "PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX", "PAPYRUS_DISABLE_GOOGLE_OAUTH", "PAPYRUS_REVALIDATE_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT", "PAPYRUS_READER_POLL_SECRET_PARAMETER", "PAPYRUS_SITE_ORIGIN", "PAPYRUS_CONSOLE_ORIGIN", "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", "PAPYRUS_CLI_INVOKER_ROLE_ARN", "PAPYRUS_ALARM_TOPIC_ARN", "PAPYRUS_AMPLIFY_APP_ID", "PAPYRUS_COMPUTE_ROLE_ARN"];
+const TEMPLATE_MANAGED_ENVIRONMENT_KEYS = ["PAPYRUS_EMAIL_FROM_ADDRESS", "PAPYRUS_EMAIL_IDENTITY_ARN", "PAPYRUS_EMAIL_CONFIGURATION_SET", "PAPYRUS_EMAIL_EVENT_TOPIC_NAME", "PAPYRUS_COGNITO_DOMAIN_PREFIX", "PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX", "PAPYRUS_DISABLE_GOOGLE_OAUTH", "PAPYRUS_REVALIDATE_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT", "PAPYRUS_READER_POLL_SECRET_PARAMETER", "PAPYRUS_SITE_ORIGIN", "PAPYRUS_CONSOLE_ORIGIN", "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", "PAPYRUS_CLI_INVOKER_ROLE_ARN", "PAPYRUS_ALARM_TOPIC_ARN", "PAPYRUS_AMPLIFY_APP_ID", "PAPYRUS_COMPUTE_ROLE_ARN", "PAPYRUS_PERMISSIONS_BOUNDARY_NAME"];
 
 /** Routes Prospectus admits for a registered Papyrus site (Prospectus accounts/papyrus-sites.ts). */
 export const PROSPECTUS_PAPYRUS_SITE_ROUTES = [
@@ -683,11 +691,12 @@ function validateOauthRedirectUrls(config: CmsSiteConfig): void {
 function parseAws(value: unknown): SiteAwsConfig | undefined {
   if (value === undefined) return undefined;
   const record = requireObject(value, "aws");
-  rejectUnknownKeys(record, ["profile", "accountId", "region"], "aws");
+  rejectUnknownKeys(record, ["profile", "accountId", "region", "permissionsBoundaryName"], "aws");
   return {
     profile: optionalString(record.profile, "aws.profile", /^[A-Za-z0-9_.-]+$/, "AWS CLI profile name"),
     accountId: optionalString(record.accountId, "aws.accountId", /^\d{12}$/, "12-digit account id"),
     region: optionalString(record.region, "aws.region", /^[a-z]{2}(-[a-z]+)+-\d$/, "AWS region such as us-east-1"),
+    permissionsBoundaryName: optionalString(record.permissionsBoundaryName, "aws.permissionsBoundaryName", POLICY_NAME_PATTERN, "an IAM managed policy name (letters, digits and + = , . @ _ -, at most 128)"),
   };
 }
 
