@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Mapping
 
-from .settings import MAX_STARS, QUALITY_FLOOR_STARS, STORY_TYPES
+from .settings import MAX_STARS, QUALITY_FLOOR_STARS, STORY_TYPES, decode_document
 
 MARKER_KEY = "_papyrus/migrations/announcement-rules.json"
 GET_SETTINGS = "query GetAnnouncementSettings($id: ID!) { getAnnouncementSettings(id: $id) { id settings } }"
@@ -41,12 +41,32 @@ def migrate(graphql: Callable[[str, dict[str, Any]], dict[str, Any]], *, now: Ca
     row = (graphql(GET_SETTINGS, {"id": "settings"}) or {}).get("getAnnouncementSettings")
     if not row:
         return {"announcementRules": "no settings"}
-    document = json.loads(row["settings"]) if isinstance(row["settings"], str) else dict(row["settings"])
+    document, depth = decode_document(row["settings"])
     if isinstance(document.get("rules", []), list):
         return {"announcementRules": "already a list"}
     migrated = list_shape(document, now())
-    graphql(UPDATE_SETTINGS, {"input": {"id": "settings", "settings": json.dumps(migrated)}})
+    # Written back in the form it was read in, so the reader that reads it next finds the form it already reads.
+    stored: Any = migrated
+    for _ in range(max(depth, 1)):
+        stored = json.dumps(stored)
+    graphql(UPDATE_SETTINGS, {"input": {"id": "settings", "settings": stored}})
     return {"announcementRules": "moved", "rules": len(migrated["rules"])}
+
+
+class RulesMigrationFailed(RuntimeError):
+    """The move of a site's announcement rules failed. Names the site and the reason; no marker was written, so the next deploy tries again."""
+
+    def __init__(self, site: str, cause: Exception) -> None:
+        super().__init__(f"The announcement rules of {site} were not moved to the list: {type(cause).__name__}: {cause}. Nothing was changed; the next deploy tries again, and until it succeeds "
+                         "the announcement settings say they are being moved.")
+        self.site = site
+
+
+def site_name() -> str:
+    """The site this deploy is for, from the function's environment."""
+    import os
+
+    return os.environ.get("SITE_ID") or os.environ.get("PAPYRUS_SITE_PUBLIC_URL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or "this site"
 
 
 def ensure_rules_are_a_list(client, store, *, now: Callable[[], str]) -> dict[str, Any]:
@@ -54,6 +74,9 @@ def ensure_rules_are_a_list(client, store, *, now: Callable[[], str]) -> dict[st
     the site is done. A failure raises and the next deploy finishes it."""
     if store.get(MARKER_KEY) is not None:
         return {"announcementRules": "already moved"}
-    summary = migrate(client.graphql, now=now)
+    try:
+        summary = migrate(client.graphql, now=now)
+    except Exception as error:   # noqa: BLE001 - the deploy needs the site and the reason, whatever failed
+        raise RulesMigrationFailed(site_name(), error) from error
     store.put(MARKER_KEY, json.dumps({**summary, "at": now()}).encode("utf-8"))
     return summary

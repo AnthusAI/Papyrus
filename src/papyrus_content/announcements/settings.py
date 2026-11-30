@@ -14,6 +14,7 @@ rule: it is a condition on the input for the whole site (``intake.py``), the sam
 from __future__ import annotations
 
 import copy
+import json
 import re
 from typing import Any
 
@@ -46,6 +47,22 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "spacing": {},
     "opportunities": {"enabled": False, "budget": None, "postPrice": None, "userPrice": None},
 }
+
+
+def decode_document(value: Any) -> tuple[dict[str, Any], int]:
+    """The settings document from the form it is stored or answered in, and how many times it was JSON-encoded (0 for a document already parsed). The document is a JSON string in its
+    ``settings`` field (an AWSJSON value); the data API can hand it back with one more level of encoding on it, so a string is parsed until it is the object it holds. Anything else is
+    refused in words, never read as an empty document. This is the one place that knows the stored form: the reader (``stores.DynamoSettings.get``) and the rules migration both call it."""
+    depth = 0
+    while isinstance(value, (str, bytes)) and depth < 4:
+        try:
+            value = json.loads(value)
+        except ValueError as error:
+            raise ValueError(f"The announcement settings are not JSON: {error}") from error
+        depth += 1
+    if not isinstance(value, dict):
+        raise ValueError(f"The announcement settings are not a JSON object (found {type(value).__name__} after {depth} decodings).")
+    return value, depth
 
 
 def with_defaults(stored: dict[str, Any] | None) -> dict[str, Any]:

@@ -6,6 +6,7 @@ import json
 from decimal import Decimal
 from typing import Any
 
+from .settings import decode_document
 from .x_account import CONNECTION_ID, utc_iso
 
 SETTINGS_ID = "settings"
@@ -101,7 +102,7 @@ class DynamoSettings:
 
     def get(self) -> dict[str, Any] | None:
         item = self.table.get_item(Key={"id": SETTINGS_ID}, ConsistentRead=True).get("Item")
-        return _plain(json.loads(item["settings"])) if item else None
+        return _plain(decode_document(item["settings"])[0]) if item else None
 
     def put(self, settings: dict[str, Any]) -> None:
         stamp = utc_iso(self.clock())

@@ -49,7 +49,7 @@ from papyrus_content.editorial_checks import GraphQLEditorialStore, ensure_defau
 from papyrus_content.item_deck_backfill import ensure_item_decks
 from papyrus_content.item_language_backfill import ensure_item_languages
 from papyrus_content.localize.legacy_flags import ensure_localize_flags_closed
-from papyrus_content.announcements.rules_migration import ensure_rules_are_a_list
+from papyrus_content.announcements.rules_migration import RulesMigrationFailed, ensure_rules_are_a_list
 from papyrus_content.reference_intake import IntakeError, intake_email_submission_references, intake_references
 from papyrus_content.publishing import PUBLISHED_TASK_KEY
 from papyrus_content.localize.dispatch import PUBLISH_TASK as PUBLISH_LOCALIZATION_TASK
@@ -424,7 +424,11 @@ def run_deploy_render_task(client) -> dict:
     # The flags an older release raised for held translations have no purpose (no translation is held), once per site (localize/legacy_flags.py).
     print(json.dumps(ensure_localize_flags_closed(client, context.writer, now=utc_now_iso, echo=lambda line: None)))
     # The announcement rules were one object and are a list now (announcements/rules_migration.py): the stored document moves once per site, taking effect now, so no old Story is newly announceable.
-    print(json.dumps(ensure_rules_are_a_list(client, context.writer, now=utc_now_iso)))
+    try:
+        print(json.dumps(ensure_rules_are_a_list(client, context.writer, now=utc_now_iso)))
+    except RulesMigrationFailed as failed:
+        # Never fails the deploy: the site's pages do not depend on it. The announcements say the rules are being moved until a later deploy finishes it.
+        print(json.dumps({"announcementRulesError": str(failed), "site": failed.site}))
     ensure_default_editorial_policies(client)
     if targeted_invalidation(os.environ):
         context.invalidate = None  # the default, "targeted": a deploy never purges; pages age out with the HTML lifetime (PPY-2745c1)
