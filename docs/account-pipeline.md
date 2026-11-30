@@ -356,6 +356,20 @@ The table lists resources, not IAM statements: read the permissions in the chang
 
 GitHub Actions mode is unchanged: `app-shell-deploy.yml` still deploys the checked assembly on `main` with `--method direct` and no prompt.
 
+## A deployment account shared with a product
+
+When the newsroom is deployed into an account that also runs a product (its own DNS zone, CloudFront distributions and SES identity), the baseline's CloudFormation service role (`<Prefix>-cloudformation`) must not be able to change the product's resources. Both baselines (`baseline.yaml` and `baseline-local.yaml`, which keep creating identical service roles) take four parameters for this. Their defaults keep every permission exactly as it was, so a deployment that owns its account (for example Humorus, whose stack imports its own zone) passes none of them and its resolved service-role policy is unchanged.
+
+| Parameter | Default | When set |
+| --- | --- | --- |
+| `Prefix` | none | Lower-case parts joined by single hyphens, 2 to 40 characters (`humorus`, `dataparade-news`). 40 keeps `<Prefix>-cloudformation-roles` within IAM's 64 characters. |
+| `ZoneId` | `*` | A hosted zone id. Route 53 record, tag and query-log actions are allowed only on that zone's ARN. `ChangeResourceRecordSets` is also conditioned (`ForAllValues:StringLike` on `route53:ChangeResourceRecordSetsNormalizedRecordNames`) to `RecordNamePatterns`. `CreateHostedZone` and `UpdateHostedZoneComment` are not granted. Budgets are limited to names starting `<Prefix>-`. |
+| `RecordNamePatterns` | `*` | Comma-separated record names, no spaces, for example `news.example.com,*.news.example.com`. A wildcard record is normalized by Route 53 to `\052`, which a pattern starting with `*` still matches. Only used when `ZoneId` is a zone id. |
+| `AllowPlaceholderSite` | `true` | `false` removes every CloudFront right (the placeholder stack's distribution and functions). |
+| `SesIdentityDomains` | `*` | One domain name: the SES identity rights apply to that identity only (one domain today). |
+
+The rule: where IAM can limit a right to this deployment, set the parameter and it does. Three things IAM cannot limit, so they stay on `*` whatever you pass: `ListHostedZones`, `ListHostedZonesByName` and `GetChange` (read-only); ACM certificates (`RequestCertificate` has no resource and the other actions take a certificate id, so the role can still describe or delete any certificate in the account); and CloudFront distributions (no name in the ARN), which is why `AllowPlaceholderSite: false` exists. The statements already named `<Prefix>-*` (CloudTrail trail, trail bucket, SES configuration sets, SNS topics, the budget address parameter) are unchanged. In a shared account name the budget `<Prefix>-...`. The tests are in `procedures/newsroom/tests/test_account_baseline_shared.py`; the scenarios in `features/account-baseline-shared-account.feature`.
+
 ## Not covered yet
 
 - The CDK bootstrap stack (`CDKToolkit`) is CDK's own template, usually made by `cdk bootstrap`. It is a hand-made resource in most accounts. Adopting it means importing it with the template version the CDK CLI ships; see the epic.
