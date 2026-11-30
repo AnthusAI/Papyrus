@@ -3,7 +3,7 @@
   "title": "M3f: A narrowed CDK execution policy for a Papyrus newsroom, kept current by test (gap G6)",
   "description": "As the owner of an account that also runs a product, I want a Papyrus newsroom deployment to be able to change only Papyrus resources, so that a deploy can never touch the product resources in dataparade-prod.\n\nDecided by Ryan 2026-11-30. Today a bootstrapped account execution role is AdministratorAccess. Needed: a Papyrus-owned policy template (applied first from code, then named in cdk bootstrap CloudFormationExecutionPolicies) with an allow-list of the services the newsroom needs, scoped by name prefix and tags, an explicit deny on non-Papyrus resources, and a permissions boundary on roles it creates. Kept current: a release test synthesizes a reference newsroom, lists the resource types and actions it needs and fails if the policy does not cover them; release notes say execution policy changed; the build refuses to run when the deployed policy version is older than the pin needs. M0 reads the product resource names and tags. Plan section 3, \"The bootstrap policy\".\n\nFeature: A newsroom deploy cannot change what is not Papyrus\n  Scenario: A deploy that tries to change a non-Papyrus resource is refused\n    Given the account is bootstrapped with the narrowed execution policy\n    When a deploy tries to modify or delete a table, bucket, function or distribution that is not a Papyrus newsroom resource\n    Then CloudFormation is denied and the stack rolls back\n    And the product resource is unchanged\n  Scenario: A normal newsroom deploy succeeds\n    Given the narrowed policy\n    When the app shell and the Amplify backend deploy\n    Then every resource is created or updated without a permission error\n  Scenario: A new service is caught before release\n    Given a Papyrus change adds a resource type the policy does not allow\n    When the release test synthesizes the reference newsroom\n    Then the test fails and names the missing type\n  Scenario: An old policy blocks a newer pin\n    Given the deployed policy version is older than the Papyrus pin requires\n    When a build starts\n    Then it stops with a message to apply the new policy first",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
         "model": "claude-opus-5-5",
         "name": "m0-reader"
       }
+    },
+    {
+      "id": "4e23596b-e4f9-496a-a5e0-30dd746704ab",
+      "author": "home",
+      "text": "Merged: PR 1966, c436010ec. Execution policy template (4 managed policies), coverage inventory (55 types) and release test (35 tests), version check, docs. Never tried against real AWS. Follow-up open: boundary on roles created by Papyrus CDK apps.",
+      "created_at": "2026-11-30T21:40:01.260580Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:23:12.889600Z",
-  "updated_at": "2026-11-30T19:45:11.326790Z",
-  "closed_at": null,
+  "updated_at": "2026-11-30T21:40:01.379647Z",
+  "closed_at": "2026-11-30T21:40:01.379606Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",

@@ -3,7 +3,7 @@
   "title": "M3e: The account pipeline can run from a local checkout (gap G5)",
   "description": "As an operator of a private repository with no paid GitHub Actions minutes, I want the account pipeline (PPY-9bd776) to run from my local checkout, so that an account is still defined in Git and applied by one repeatable command, with every change set shown and read before it runs.\n\nToday it assumes GitHub Actions: GitHub OIDC roles and the pipeline-roles environment, reusable workflows (account-stacks, app-shell-deploy, amplify-deploy, first-build-watch, first-build), scope from a git diff written to GITHUB_OUTPUT, a scheduled watcher, and a deployer (infra/pipeline/stack_deploy.py) that executes unattended. The deployer and amplify_first_build.py are plain Python over the AWS CLI, so most logic is reusable. Plan section 3. Needed by M1.\n\nFeature: Apply an account from a local checkout\n  Scenario: A change set is always shown before it runs\n    Given an operator with the account SSO profile and a checkout of the deployment repo\n    When they run the apply command\n    Then every stack change set is created and printed\n    And nothing executes until the operator types the change set name back\n  Scenario: Removes and replaces are refused\n    Given a change set that would Remove or Replace a resource not in allowed-changes.json\n    When the operator tries to execute it\n    Then the change set is deleted unexecuted and the command stops\n  Scenario: A stale checkout is refused\n    Given the checkout is behind origin\n    When the operator runs plan or apply\n    Then the command stops and says to pull first\n  Scenario: The first build runs by hand\n    Given an Amplify app with a repository and the Google client stored\n    When the operator runs the first-build command\n    Then both passes run, resumable and idempotent, with no scheduled watcher\n  Scenario: Roles trust the operator, not GitHub\n    When the baseline is applied in local mode\n    Then it creates no GitHub OIDC provider and no role trusted to a repository",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "m3"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "508606ee-0b3b-45c3-9c30-89db6fa92ed2",
+      "author": "home",
+      "text": "Merged: PR 1959, 8ab624e88. Local operator mode (local-apply with typed change-set name, first-build, baseline-local.yaml), 46 new tests, 334 pipeline tests green, cfn-lint clean. Not run against any account. Follow-up open: the CDK app-shell deploy is not wrapped by the typed-confirmation gate.",
+      "created_at": "2026-11-30T21:40:00.996805Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-30T18:23:12.692009Z",
-  "updated_at": "2026-11-30T19:45:27.088848Z",
-  "closed_at": null,
+  "updated_at": "2026-11-30T21:40:01.136821Z",
+  "closed_at": "2026-11-30T21:40:01.133513Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",
