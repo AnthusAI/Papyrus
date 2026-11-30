@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Ban, Check, CircleCheck, CirclePause, CirclePlay, CircleX, Clock, Copy, FlaskConical, KeyRound, Megaphone, Plug, Power, Save, Send, ShieldCheck, Star, TriangleAlert, Unplug, UserCheck,
+  Ban, Check, CircleCheck, CirclePause, CirclePlay, CircleX, Clock, Copy, FlaskConical, KeyRound, ListChecks, Megaphone, Plug, Plus, Power, Save, Send, ShieldCheck, Star, Trash2, TriangleAlert, Unplug, UserCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { callAnnouncements, type AnnouncementsApi } from "../lib/announcements-client";
@@ -18,8 +18,8 @@ import {
 } from "../lib/announcement-review-timing";
 import {
   MODE_OPTIONS, QUALITY_FLOOR_STARS, SETUP_INTRO, STAR_CHOICES, STORY_TYPE_OPTIONS, X_PRICING_URL, X_STATE_STORAGE_KEY,
-  callbackUrl, connectionWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, pauseText, setupSteps, toggled,
-  type AnnouncementFailure, type AnnouncementMode, type AnnouncementSettings, type OpportunitySettings, type XStatus, type XUsage,
+  ANY_RULE_WORDS, NO_BACKLOG_WORDS, RULES_NEEDED_WORDS, callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, newRule, pauseText, ruleWords, setupSteps, toggled,
+  type AnnouncementFailure, type AnnouncementMode, type AnnouncementRule, type AnnouncementSettings, type OpportunitySettings, type XStatus, type XUsage,
 } from "../lib/announcements-model";
 import { getPublicNewsroomBasePath } from "../lib/newsroom-base-path";
 import { AnnouncementsList } from "./announcement-lines";
@@ -256,7 +256,10 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   }
 
   const patch = (changes: Partial<AnnouncementSettings>) => setDraft({ ...draft, ...changes });
-  const patchRules = (changes: Partial<AnnouncementSettings["rules"]>) => setDraft({ ...draft, rules: { ...draft.rules, ...changes } });
+  const patchRule = (index: number, changes: Partial<AnnouncementRule>) => patch({ rules: draft.rules.map((rule, at) => (at === index ? { ...rule, ...changes } : rule)) });
+  const removeRule = (index: number) => patch({ rules: draft.rules.filter((_, at) => at !== index) });
+  const addRule = () => patch({ rules: [...draft.rules, newRule()] });
+  const sectionTitle = (id: string) => sections.find((section) => section.id === id)?.title ?? id;
   const connected = status.connection === "connected";
   const savedOpportunities = saved.opportunities ?? emptyOpportunitySettings;
   const draftOpportunities = draft.opportunities ?? emptyOpportunitySettings;
@@ -425,51 +428,81 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
       </Card>
 
       <Card title="Rules" note="Which Stories are announced. References never are." id="rules">
-        <div className="announcements__group">
-          <span className="announcements__label" id="ann-stars">Minimum star rating (never below {QUALITY_FLOOR_STARS})</span>
-          <div className="announcements__choices announcements__choices--row" role="radiogroup" aria-labelledby="ann-stars" data-announcements-stars>
-            {STAR_CHOICES.map((stars) => {
-              const selected = draft.rules.minStars === stars;
-              return (
-                <button type="button" role="radio" aria-checked={selected} key={stars} className="announcements__choice announcements__choice--small" data-selected={selected ? "true" : "false"} disabled={disabled}
-                  onClick={() => patchRules({ minStars: stars })}>
-                  <Star aria-hidden="true" size={16} /> <strong>{stars} stars</strong>{selected ? <span className="announcements__selected"><Check aria-hidden="true" size={14} /> Selected</span> : null}
-                </button>
-              );
-            })}
+        <p className="announcements__quiet" data-announcements-rules-help>
+          <ListChecks aria-hidden="true" size={14} /> {ANY_RULE_WORDS} Set a different star bar for each kind of Story by adding a rule. {NO_BACKLOG_WORDS} The star bar is never below {QUALITY_FLOOR_STARS}.
+        </p>
+        {draft.rules.length === 0 && draft.mode !== "off" ? (
+          <p className="announcements__problem" role="alert" data-announcements-rules-needed><TriangleAlert aria-hidden="true" size={16} /> {RULES_NEEDED_WORDS}</p>
+        ) : null}
+        {draft.rules.length === 0 ? <p className="announcements__quiet" data-announcements-rules-empty>There are no rules, so nothing is announced.</p> : null}
+        <ol className="announcements__rules" data-announcements-rules>
+          {draft.rules.map((rule, index) => {
+            const n = index + 1;
+            return (
+              <li className="announcements__rule" key={index} data-announcements-rule={n} aria-label={`Rule ${n}`}>
+                <div className="announcements__rulehead">
+                  <h4>Rule {n}</h4>
+                  <span className="announcements__quiet" data-announcements-rule-words>{ruleWords(rule, sectionTitle)}</span>
+                  {isAdmin ? (
+                    <button type="button" className="announcements__button announcements__button--icon" disabled={disabled} aria-label={`Remove rule ${n}`} onClick={() => removeRule(index)} data-announcements-rule-remove>
+                      <Trash2 aria-hidden="true" size={16} /> Remove
+                    </button>
+                  ) : null}
+                </div>
+                <div className="announcements__group">
+                  <span className="announcements__label">Kinds of Story</span>
+                  <div className="announcements__choices announcements__choices--row" data-announcements-types>
+                    {STORY_TYPE_OPTIONS.map((option) => {
+                      const selected = rule.storyTypes.includes(option.value);
+                      return (
+                        <button type="button" aria-pressed={selected} key={option.value} className="announcements__choice announcements__choice--small" data-selected={selected ? "true" : "false"} disabled={disabled}
+                          onClick={() => patchRule(index, { storyTypes: toggled(rule.storyTypes, option.value) })}>
+                          {selected ? <CircleCheck aria-hidden="true" size={16} /> : <CircleX aria-hidden="true" size={16} />} <strong>{option.label}</strong> <span>{selected ? "Announced" : "Not announced"}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="announcements__group">
+                  <span className="announcements__label" id={`ann-stars-${n}`}>Minimum star rating (never below {QUALITY_FLOOR_STARS})</span>
+                  <div className="announcements__choices announcements__choices--row" role="radiogroup" aria-labelledby={`ann-stars-${n}`} data-announcements-stars>
+                    {STAR_CHOICES.map((stars) => {
+                      const selected = rule.minStars === stars;
+                      return (
+                        <button type="button" role="radio" aria-checked={selected} key={stars} className="announcements__choice announcements__choice--small" data-selected={selected ? "true" : "false"} disabled={disabled}
+                          onClick={() => patchRule(index, { minStars: stars })}>
+                          <Star aria-hidden="true" size={16} /> <strong>{stars} stars</strong>{selected ? <span className="announcements__selected"><Check aria-hidden="true" size={14} /> Selected</span> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="announcements__group">
+                  <span className="announcements__label">Sections {rule.sections.length === 0 ? "(all sections)" : ""}</span>
+                  <div className="announcements__choices announcements__choices--row" data-announcements-sections>
+                    {sections.map((section) => {
+                      const selected = rule.sections.includes(section.id);
+                      return (
+                        <button type="button" aria-pressed={selected} key={section.id} className="announcements__choice announcements__choice--small" data-selected={selected ? "true" : "false"} disabled={disabled}
+                          onClick={() => patchRule(index, { sections: toggled(rule.sections, section.id) })}>
+                          {selected ? <CircleCheck aria-hidden="true" size={16} /> : null} <strong>{section.title}</strong>
+                        </button>
+                      );
+                    })}
+                    {sections.length === 0 ? <span className="announcements__quiet">This site has no sections.</span> : null}
+                  </div>
+                  <p className="announcements__quiet">Choose none to announce from every section.</p>
+                </div>
+                <p className="announcements__quiet announcements__effective" data-announcements-rule-effective><Clock aria-hidden="true" size={14} /> {effectiveFromWords(rule, saved.rules, draft.rules.slice(0, index))}</p>
+              </li>
+            );
+          })}
+        </ol>
+        {isAdmin ? (
+          <div className="announcements__actions">
+            <button type="button" className="announcements__button" disabled={disabled} onClick={addRule} data-announcements-rule-add><Plus aria-hidden="true" size={16} /> Add a rule</button>
           </div>
-          <p className="announcements__quiet">Unrated Stories and model predictions never qualify.</p>
-        </div>
-        <div className="announcements__group">
-          <span className="announcements__label">Kinds of Story</span>
-          <div className="announcements__choices announcements__choices--row" data-announcements-types>
-            {STORY_TYPE_OPTIONS.map((option) => {
-              const selected = draft.rules.storyTypes.includes(option.value);
-              return (
-                <button type="button" aria-pressed={selected} key={option.value} className="announcements__choice announcements__choice--small" data-selected={selected ? "true" : "false"} disabled={disabled}
-                  onClick={() => patchRules({ storyTypes: toggled(draft.rules.storyTypes, option.value) })}>
-                  {selected ? <CircleCheck aria-hidden="true" size={16} /> : <CircleX aria-hidden="true" size={16} />} <strong>{option.label}</strong> <span>{selected ? "Announced" : "Not announced"}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="announcements__group">
-          <span className="announcements__label">Sections {draft.rules.sections.length === 0 ? "(all sections)" : ""}</span>
-          <div className="announcements__choices announcements__choices--row" data-announcements-sections>
-            {sections.map((section) => {
-              const selected = draft.rules.sections.includes(section.id);
-              return (
-                <button type="button" aria-pressed={selected} key={section.id} className="announcements__choice announcements__choice--small" data-selected={selected ? "true" : "false"} disabled={disabled}
-                  onClick={() => patchRules({ sections: toggled(draft.rules.sections, section.id) })}>
-                  {selected ? <CircleCheck aria-hidden="true" size={16} /> : null} <strong>{section.title}</strong>
-                </button>
-              );
-            })}
-            {sections.length === 0 ? <span className="announcements__quiet">This site has no sections.</span> : null}
-          </div>
-          <p className="announcements__quiet">Choose none to announce from every section.</p>
-        </div>
+        ) : null}
       </Card>
 
       <Card title="Review and timing" note="For posts on X when a Story is published." id="review">
