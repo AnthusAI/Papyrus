@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import agent_wakes, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
+from . import agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
 from .agent_gate import review_answers, run_context, run_end
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
@@ -143,22 +143,23 @@ def materialize(workdir: Path, source: str, skills: list[tuple[str, bytes]]) -> 
 
 
 def execute_in_child(workdir: Path, source_path: Path, inputs: dict, *, timeout_seconds: float, environment: dict) -> dict:
-    input_path, result_path = workdir / "input.json", workdir / "result.json"
+    input_path, result_path, usage_log = workdir / "input.json", workdir / "result.json", workdir / "usage.jsonl"
     input_path.write_text(json.dumps(inputs), encoding="utf-8")
+    environment = {**environment, model_usage.LOG_KEY: str(usage_log)}
     command = [sys.executable, "-m", "papyrus_content.procedure_runner_child", str(source_path), str(input_path), str(result_path)]
     started = time.monotonic()
     try:
         completed = subprocess.run(command, cwd=workdir, env=environment, capture_output=True, text=True,
                                    timeout=max(timeout_seconds, 1))
     except subprocess.TimeoutExpired as error:
-        return {"success": False, "error": f"timed out after {int(timeout_seconds)} s",
+        return {"success": False, "error": f"timed out after {int(timeout_seconds)} s", "usage": model_usage.read_log(str(usage_log)),
                 "logTail": str(error.stderr or "")[-4000:], "seconds": round(time.monotonic() - started, 1)}
     seconds = round(time.monotonic() - started, 1)
     print(completed.stdout[-20000:])
     print(completed.stderr[-20000:], file=sys.stderr)
     if result_path.is_file():
         return {**json.loads(result_path.read_text(encoding="utf-8")), "seconds": seconds}
-    return {"success": False, "error": f"the procedure process exited {completed.returncode} without a result",
+    return {"success": False, "error": f"the procedure process exited {completed.returncode} without a result", "usage": model_usage.read_log(str(usage_log)),
             "logTail": completed.stderr[-4000:], "seconds": seconds}
 
 
@@ -382,6 +383,7 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
     try:
         source_path = materialize(workdir, procedure["source"], procedure["skills"])
         timeout = child_timeout(request, seconds_available)
+        environment = {**environment, run_context.DEADLINE_KEY: str(time.time() + timeout)}   # every child may read when it will be stopped and stop itself safely before
         if decision.state is not None and decision.responsibility:   # an agent's run: the child gets the policy it was decided under and its deadline
             environment = {**environment, **run_context.to_environment(run_id, decision.responsibility, decision.state, time.time() + timeout)}
         outcome = execute(workdir, source_path, request["input"], timeout_seconds=timeout, environment=environment)

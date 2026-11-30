@@ -62,11 +62,25 @@ def request_for(model: Model, *, source: str = ENGLISH, previous: list[AlignedBl
                            run_key="key", glossary=glossary, checker=checker, slug_policy="translated", previous=previous, ceiling_usd=ceiling, procedure_version="test")
 
 
-def localizer(turns, draft=None, *, stages=None, ceiling=None, previous=None) -> tuple[Localizer, Model]:
+class Clock:
+    """A clock the scripted agent advances: each turn takes ``step`` seconds."""
+
+    def __init__(self, start: float = 1000.0):
+        self.now = start
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def localizer(turns, draft=None, *, stages=None, ceiling=None, previous=None, deadline=None, clock=None, step=0.0) -> tuple[Localizer, Model]:
     spend = Spend()
     model = Model(spend, turns, {"Waymo cars may crash 68 percent less often, the company says.": SPANISH_ONE, "The [report]⟦1⟧ covers 12 cities.": SPANISH_TWO,
                                  "Waymo crashes fall": "Bajan los choques de Waymo", **(draft or {})})
-    return Localizer(request_for(model, ceiling=ceiling, previous=previous), models=model, spend=spend, stages=stages or MemoryStageStore()), model
+    if clock is not None and step:
+        turn = model.agent_turn
+        model.agent_turn = lambda request: (setattr(clock, "now", clock.now + step), turn(request))[1]
+    return Localizer(request_for(model, ceiling=ceiling, previous=previous), models=model, spend=spend, stages=stages or MemoryStageStore(), deadline=deadline,
+                     clock=clock), model
 
 
 def done(summary: str = "Finished.") -> tuple[str, dict[str, Any]]:
@@ -226,3 +240,39 @@ def test_only_a_blocking_finding_holds_back_done() -> None:
     review = Finding(category="faithfulness", policy="numbers", severity="error", status="review", message="m", excerpt="")
     assert [blocking(f) for f in (advice, error, precise, review)] == [False, True, True, False]
     assert finding_id("b#1", error) == finding_id("b#1", error) != finding_id("b#2", error)
+
+
+def check_all() -> tuple[str, dict[str, Any]]:
+    return ("check", {"blocks": []})
+
+
+def test_a_run_stops_itself_before_the_runners_deadline_with_every_turn_stored_and_asks_for_its_next_wake() -> None:
+    clock, stages = Clock(), MemoryStageStore()
+    # the runner stops this process at 1350; every turn takes 100 s, so the longest step is 100 s and the run stops when no more than that is left
+    run, model = localizer([[check_all()], [check_all()], [check_all()], [done()]], stages=stages, deadline=1350.0, clock=clock, step=100.0)
+    stopped = run.run()
+    assert stopped["outcome"] == "waiting" and stopped["requeue"] is True and "time window" in stopped["reason"] and "new wake" in stopped["reason"]
+    assert model.agent_calls == 3 and clock.now == 1300.0 and "translation" in stopped and "hold" not in stopped
+    assert not [key for key in stages.values if key.startswith("run/")]   # the run key is not finished: the next wake continues it
+
+    clock2 = Clock(5000.0)
+    resumed, again = localizer([[done("Finished in the second wake.")]], stages=stages, deadline=5000.0 + 840, clock=clock2, step=100.0)
+    saved = resumed.run()
+    assert saved["outcome"] == "saved" and saved["requeue"] is False and saved["reason"] == "Finished in the second wake."
+    assert again.translate_calls == 0 and again.judge_calls == 0 and again.agent_calls == 1   # the three stored turns were replayed, not asked again
+
+
+def test_a_budget_pause_does_not_ask_for_a_new_wake() -> None:
+    run, _ = localizer([[done()]], ceiling=0.0)
+    paused = run.run()
+    assert paused["outcome"] == "waiting" and paused["requeue"] is False
+
+
+def test_a_wake_always_makes_progress_and_a_run_with_no_deadline_never_stops_for_time() -> None:
+    stages, clock = MemoryStageStore(), Clock()
+    first, model = localizer([[done()]], stages=stages, deadline=999.0, clock=clock)   # the window is already used up when the draft and its checks are made
+    assert first.run()["requeue"] is True and model.agent_calls == 0
+    second, again = localizer([[done()]], stages=stages, deadline=999.0, clock=clock)   # the next wake replays them from storage, so nothing was worked yet: it goes on
+    assert second.run()["outcome"] == "saved" and again.agent_calls == 1 and again.translate_calls == 0
+    run, model = localizer([[check_all()], [check_all()], [done()]], clock=Clock(), step=10_000.0)
+    assert run.run()["outcome"] == "saved" and model.agent_calls == 3

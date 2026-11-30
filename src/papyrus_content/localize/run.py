@@ -24,7 +24,7 @@ def procedure_version() -> str:
 
 
 def localize_story(client, *, story: str, language: str, ceiling_usd: float | None = None, source_version: int | None = None, automation_id: str | None = None,
-                   procedure_key: str | None = None,
+                   procedure_key: str | None = None, deadline: float | None = None, clock: Callable[[], float] | None = None,
                    models: Callable[[Spend], LocalizeModels] | None = None) -> dict[str, Any]:
     """Translate the published version of ``story`` into ``language`` and save it as an unpublished version of its localization.
 
@@ -34,7 +34,9 @@ def localize_story(client, *, story: str, language: str, ceiling_usd: float | No
     Returns the procedure's output: ``{story, language, version, reason, outcome, published, rounds, costUsd, sourceCharacters, findings, runKey,
     imagesWithText}``. ``outcome`` is ``saved`` (the translation the agent declared done; ``reason`` is its summary), ``waiting`` (the run's budget was
     reached: nothing is saved and the next start resumes from the stored turns), ``unchanged`` or ``stopped``. There is no held or failed outcome, and no
-    review request is raised. ``rounds`` is the number of turns of the agent. ``imagesWithText`` counts the source's figures or cover that hold words and
+    review request is raised. When ``deadline`` (the moment the runner stops this process, from the runner's own configuration) comes near, the run stops itself
+    with every turn stored, puts its request back to ``wanted`` (``desired_state.requeue``) and ends ``waiting``: the dispatcher starts the next wake, which continues from
+    the stored turns. No run ends failed or timed out for a long translation. ``rounds`` is the number of turns of the agent. ``imagesWithText`` counts the source's figures or cover that hold words and
     have no language variant yet: advice for an editor, who may localize them (docs/figures.md); it never stops the run."""
     spend = Spend()
     model = (models or (lambda s: ResponsesModels(s)))(spend)
@@ -52,7 +54,7 @@ def localize_story(client, *, story: str, language: str, ceiling_usd: float | No
                 "runKey": request.run_key, "imagesWithText": 0}
     stages = stage_store_for(client, request)
     try:
-        outcome = Localizer(request, models=model, spend=spend, stages=stages).run()
+        outcome = Localizer(request, models=model, spend=spend, stages=stages, deadline=deadline, clock=clock).run()
     except Exception as error:
         desired_state.record_outcome(client, wanted, state="failed", run_key=request.run_key, reason=f"{type(error).__name__}: {error}")
         raise
@@ -71,7 +73,10 @@ def localize_story(client, *, story: str, language: str, ceiling_usd: float | No
         outcome = {**outcome, "version": version}
         finish(request, stages, outcome)
     state = "unchanged" if outcome.get("repeated") else outcome["outcome"]
-    desired_state.record_outcome(client, wanted, state=state, run_key=request.run_key, reason=outcome["reason"])
+    if outcome.get("requeue"):   # the time window ended the run, not a verdict: the request goes back to the dispatcher for a new wake
+        desired_state.requeue(client, wanted, run_key=request.run_key, reason=outcome["reason"])
+    else:
+        desired_state.record_outcome(client, wanted, state=state, run_key=request.run_key, reason=outcome["reason"])
     return {"story": request.localization_lineage, "language": request.language, "version": version,
             "reason": outcome["reason"], "outcome": outcome["outcome"] if not outcome.get("repeated") else "unchanged", "published": False,
             "rounds": outcome["rounds"], "costUsd": outcome["costUsd"],

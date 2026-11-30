@@ -48,6 +48,7 @@ from papyrus_content.publication import ensure_publication_from_environment
 from papyrus_content.editorial_checks import GraphQLEditorialStore, ensure_default_policies
 from papyrus_content.item_deck_backfill import ensure_item_decks
 from papyrus_content.item_language_backfill import ensure_item_languages
+from papyrus_content.localize.legacy_flags import ensure_localize_flags_closed
 from papyrus_content.reference_intake import IntakeError, intake_email_submission_references, intake_references
 from papyrus_content.publishing import PUBLISHED_TASK_KEY
 from papyrus_content.localize.dispatch import PUBLISH_TASK as PUBLISH_LOCALIZATION_TASK
@@ -419,6 +420,8 @@ def run_deploy_render_task(client) -> dict:
     print(json.dumps(ensure_item_languages(client, context.writer, now=utc_now_iso, echo=lambda line: None)))
     # Decks next: a row's deck column is the dek its front matter holds, which older writers did not keep (item_deck_backfill.py).
     print(json.dumps(ensure_item_decks(client, context.writer, now=utc_now_iso, echo=lambda line: None)))
+    # The flags an older release raised for held translations have no purpose (no translation is held), once per site (localize/legacy_flags.py).
+    print(json.dumps(ensure_localize_flags_closed(client, context.writer, now=utc_now_iso, echo=lambda line: None)))
     ensure_default_editorial_policies(client)
     if targeted_invalidation(os.environ):
         context.invalidate = None  # the default, "targeted": a deploy never purges; pages age out with the HTML lifetime (PPY-2745c1)

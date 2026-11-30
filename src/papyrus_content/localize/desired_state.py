@@ -86,6 +86,18 @@ def record_outcome(client, record: dict[str, Any], *, state: str, run_key: str |
     return True
 
 
+def requeue(client, record: dict[str, Any], *, run_key: str | None, reason: str) -> bool:
+    """A run that stopped itself safely, before the runner's time limit, puts its request back to ``wanted`` with a new ``requestedAt``: the change wakes the dispatcher,
+    which starts the next wake of the same automation, and that run continues from the turns the first one stored. The automation and the publish choice stay as they
+    were. Returns whether it was written (a request that has moved on to a newer source belongs to the newer run)."""
+    latest = client.get_record(MODEL, record["id"])
+    if latest is not None and int(latest.get("sourceVersionNumber") or 0) != int(record.get("sourceVersionNumber") or 0):
+        return False
+    now = utc_now_iso()
+    client.update_record(MODEL, {"id": record["id"], "state": "wanted", "runKey": run_key, "reason": (reason or None) and reason[:1000], "requestedAt": now, "updatedAt": now})
+    return True
+
+
 def wanted(client) -> list[dict[str, Any]]:
     """The requests whose run has not started, oldest first, read from the state index (never the whole table)."""
     return sorted(client.list_by_index("localizationRequestsByState", "wanted"), key=lambda row: str(row.get("requestedAt") or ""))
