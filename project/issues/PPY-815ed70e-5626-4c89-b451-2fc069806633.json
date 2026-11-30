@@ -1,0 +1,27 @@
+{
+  "id": "PPY-815ed70e-5626-4c89-b451-2fc069806633",
+  "title": "Read both AWS accounts and settle the open facts (M0)",
+  "description": "As the engineer moving the newsroom, I want every unknown about the two accounts answered by read-only inspection, so that no later milestone builds on a guess.\n\nChecklist: docs/plans/dataparade-newsroom-account-move.md, \"Checks once DataParade SSO works\". Blocked until Ryan signs in (aws sso login --sso-session dataparade). Answers go on this issue as comments, with no account ids or emails.\n\nFeature: Facts about the target account are known before anything is built\n  Scenario: Every check in the plan is answered\n    Given Ryan has signed in to the dataparade SSO session\n    When the engineer runs the read-only checks in the plan\n    Then each check has a comment on this issue with its answer\n    And no comment contains an account id, resource id or email address\n  Scenario: The Reference count is explained\n    Given the source holds about 1,320 Reference rows and the brief says 181 imported References\n    When the engineer groups the rows by kind and import run\n    Then the board records which rows are the 181 and what the others are\n    And the migration plan carries all of them or states why not\n  Scenario: Nothing is changed\n    Given the checks are running\n    Then no create, update or delete call is made in either account",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m0"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-11-30T18:16:31.983312Z",
+  "updated_at": "2026-11-30T18:18:18.670483Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

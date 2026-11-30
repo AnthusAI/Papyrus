@@ -1,0 +1,32 @@
+{
+  "id": "PPY-1f63e84c-f686-46ed-bce5-009b6dfc2ecf",
+  "title": "M2: An empty DataParade newsroom runs on the current Papyrus release in the new account",
+  "description": "As an editor, I want the newsroom console and the public articles host running in the new account on the current Papyrus release, so that the copy and the cutover have a real target.\n\nPlan sections 1 and 2. Deploy the newest stable release (5.156.2 at planning time) in one jump on fresh tables; pin all four places together (package.json, infra/package.json, infra/site.json papyrusVersion, requirements-publication.txt). App shell stack by app-shell-deploy.yml, first build by first-build-watch.yml (two passes). Hosts: console newsroom.<domain>, articles origin articles.<domain> (names are Ryans decision). Owning-app guard in amplify.yml so the old apps builds fail closed.\n\nFeature: The new newsroom is up and the old one is not disturbed\n  Scenario: The newsroom deploys on the current release\n    Given the pipeline and the person-only steps are done\n    When the first build runs both passes\n    Then the newsroom app builds on the pinned current Papyrus release\n    And the console, AppSync, Cognito, buckets and the public distribution exist in the new account\n  Scenario: The old app cannot deploy new code\n    Given both Amplify apps track the same repository and branch\n    When a commit is pushed to main\n    Then the old apps build stops at the owning-app guard before ampx pipeline-deploy\n    And the old backend is unchanged\n  Scenario: The public host serves a page\n    Given a fixture article is projected into the new site bucket\n    When a reader requests the articles host over HTTPS\n    Then the page is served with the dataparade.io canonical and a Markdown twin\n    And a missing page returns the styled 404 with status 404",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m2"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-34066258-23ac-46a5-b2d2-1e3a15bb553f",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-11-30T18:17:10.216776Z",
+  "updated_at": "2026-11-30T18:18:08.964150Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

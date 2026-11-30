@@ -1,0 +1,50 @@
+{
+  "id": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "title": "DataParade newsroom moves to DataParade's main AWS account",
+  "description": "Ryan decided on 2026-11-30: move the whole DataParade newsroom out of the Anthus Papyrus AWS account into DataParade main AWS account (profile dataparade-prod), then switch dataparade.io/articles over and retire the old stack. Everything moves: articles with version history, the References, editorial policies, mission and policy doctrine, newsroom users and groups.\n\nPlan: docs/plans/dataparade-newsroom-account-move.md (Papyrus PR on branch plan/dataparade-newsroom-account-move, a plan, not merged).\n\nShape: the account pipeline (PPY-9bd776) sets up the account with GitHub OIDC and no keys; the app shell and backend deploy on the current Papyrus release (not 5.92); content moves with papyrus ops content copy-backend plus four filed capability gaps; the cutover is one CloudFront origin parameter on the landing stack (ArticlesOriginDomainName), so dataparade.io DNS does not change; old stacks retire only after a rollback window and Ryan go-ahead.\n\nStanding rules: no hand-made cloud resources, no new accounts, no account ids or emails in Git or on the board, no workarounds or fallbacks, Gherkin on every behaviour story, Papyrus CLI over raw AWS CLI.\n\nRelated: PPY-9bd776 (account pipeline, closed), PPY-059573 (Humorus, the precedent for a DataParade-org deployment), PPY-d74fb4 (Data Parade hosted newsroom), PPY-25ffa3 and PPY-6a6357 (multi-tenant plan; this move keeps a dedicated stack, not a tenant), PPY-52dd36 (account and resource ids out of site repos), PPY-cad5f6 (HN routing and Cyclotron for Data Parade, blocked).\n\nDefinition of Done: dataparade.io/articles served from the new account with verified identical pages; every row and file copied and verified; editors signed in on the new console; old Anthus-account stacks removed after the rollback window.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-9bd776ab-8690-4a0a-8007-ad062adbefa8",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-05957342-0e6d-4775-82a6-82349f36b113",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-d74fb46b-8255-4e22-a923-d905765b1bd2",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [
+    {
+      "id": "7be49e06-95f8-4223-bdc6-795004273fc0",
+      "author": "home",
+      "text": "Plan filed 2026-11-30: docs/plans/dataparade-newsroom-account-move.md (Papyrus branch plan/dataparade-newsroom-account-move, plan PR not to be merged). Capability gaps filed as stories: PPY-5dc555 (write hold), PPY-2bc5e0 (timestamps), PPY-d940d7 (people and roles commands), PPY-2aadcc (authorship). First milestone: PPY-815ed7 (M0), blocked on Ryan's DataParade SSO sign-in.",
+      "created_at": "2026-11-30T18:18:11.062154Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "planning-session"
+      }
+    }
+  ],
+  "created_at": "2026-11-30T18:16:22.325232Z",
+  "updated_at": "2026-11-30T18:18:11.062419Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
