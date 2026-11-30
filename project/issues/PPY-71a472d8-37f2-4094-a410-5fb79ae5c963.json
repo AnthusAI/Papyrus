@@ -1,0 +1,27 @@
+{
+  "id": "PPY-71a472d8-37f2-4094-a410-5fb79ae5c963",
+  "title": "Person-only steps runbook for the new account",
+  "description": "Write the exact one-time steps for Ryan, in order, with commands: baseline apply with --no-execute-changeset then apply; CDK bootstrap check (narrowed CloudFormationExecutionPolicies recommended); connect the GitHub App to the new Amplify app and restore build spec and branch variables afterwards; Google client (papyrus site google-secrets set); SSM SecureStrings; budget alert address parameter; SES production access if sandboxed. Use placeholders for account ids.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m1"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-11-30T18:17:49.755980Z",
+  "updated_at": "2026-11-30T18:17:49.756020Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

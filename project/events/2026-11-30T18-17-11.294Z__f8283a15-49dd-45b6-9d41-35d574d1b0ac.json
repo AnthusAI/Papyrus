@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "f8283a15-49dd-45b6-9d41-35d574d1b0ac",
+  "issue_id": "PPY-7400d11d-c71d-4d0e-a2d9-cde5d50d9800",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:11.294Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "M5: Cut dataparade.io/articles over to the new account",
+    "description": "As a reader, I want dataparade.io/articles to keep working through the move, so that nothing visible changes.\n\nPlan sections 5 and 6. Freeze the old newsroom (needs M3a), final delta copy, second run plans zero, re-project, one reviewed change set on stack dataparade-domain-edge-sam changing only the articles origin domain parameter, verify, open the new console. Hand-run change set is the landing team practice today (their AGENTS.md); read the diff before executing. Rollback: copy back, set the parameter to the old host, lift the hold.\n\nFeature: The origin swap is invisible to readers\n  Scenario: The change set is one parameter\n    Given the landing team prepared the change set\n    When it is described\n    Then it modifies only the origin domain of the articles origin and replaces nothing\n  Scenario: Readers keep their pages\n    Given the origin was swapped\n    When /articles/, an article, /posts/old-slug, the feeds and /articles/_data/latest.json are requested through dataparade.io\n    Then each answers as before from the new account\n  Scenario: Rollback is available\n    Given the swap has happened within the rollback window\n    When the parameter is set back and the hold lifted\n    Then the old origin serves again and edits made on the new side were copied back first",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m5"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

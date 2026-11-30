@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "07ff4f10-2583-4ef9-91ce-ca592d3272e1",
+  "issue_id": "PPY-69c596fc-58b2-43ee-8d24-14af3fc5db9f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:49.928Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "GitHub setup for the site repo: variable, environment, OIDC subject, Actions minutes decision",
+    "description": "Repository variable AWS_ACCOUNT_ID; environment pipeline-roles with main-only branch policy and no required reviewers; read gh api repos/AnthusAI/DataParade-newsroom/actions/oidc/customization/sub and set GithubSubjectPrefix; confirm Ryan decision on private repo and Actions minutes (or Amplify auto-build with the LeftBlock receipt gate).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m1"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

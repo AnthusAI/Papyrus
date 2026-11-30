@@ -1,0 +1,32 @@
+{
+  "id": "PPY-34066258-23ac-46a5-b2d2-1e3a15bb553f",
+  "title": "M1: Account pipeline stands in DataParade's main account",
+  "description": "As the engineer, I want DataParade main account managed by the account pipeline (epic PPY-9bd776), so that every resource there comes from Git and a merge, with GitHub sign-in and no stored keys.\n\nPlan section 3. Prefix dataparade-news; config in AnthusAI/DataParade-newsroom infra/stacks.json; no account id in Git (repository variable AWS_ACCOUNT_ID); budget alert address in an SSM parameter; new sending identity for mail; the dataparade.io zone is referenced, never imported. Precedent: Humorus infra/README.md and state.md.\n\nFeature: The new account is changed only by the pipeline\n  Scenario: A pull request shows a plan and changes nothing\n    Given the site repository has the Infrastructure workflow\n    When a pull request changes infra/stacks.json\n    Then the workflow signs in as the read-only plan role and prints the change sets\n    And no resource is created\n  Scenario: A merge to main applies the plan\n    Given a reviewed change to infra/stacks.json is merged to main\n    When the Infrastructure workflow runs\n    Then the stacks are applied through the service role and no person approves anything\n    And a Replace or Remove not listed in allowed-changes.json fails the run\n  Scenario: No identifier is in Git\n    When the repository is scanned by LeftBlock\n    Then it holds no account id, resource id or email address",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m1"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-815ed70e-5626-4c89-b451-2fc069806633",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-11-30T18:17:10.046111Z",
+  "updated_at": "2026-11-30T18:18:10.181101Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
