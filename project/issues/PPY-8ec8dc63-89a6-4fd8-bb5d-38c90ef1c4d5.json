@@ -10,9 +10,17 @@
   "parent": "PPY-376e8515-5591-481a-b0a3-1be5294dd787",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "343f5e88-e63f-4e55-8258-bc9eff1c0788",
+      "author": "home",
+      "text": "Ryan 2026-11-29: no translation is held for a person. The hold-and-notify behaviour here is superseded by PPY-ca4f1e (ReAct agent loop: findings go back to the translator until it decides it is done; no held or failed outcome).",
+      "created_at": "2026-11-30T02:10:55.992035Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-12T15:39:07.770393Z",
-  "updated_at": "2026-11-12T16:22:14.942181Z",
+  "updated_at": "2026-11-30T02:10:55.992272Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
