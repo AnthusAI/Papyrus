@@ -1,8 +1,9 @@
 Feature: The Translation lifecycle is data, and every language of a Story is in exactly one state
-  A published Story in a site with other languages has one translation for each language, and each translation is in exactly one of six states: wanted, translating, held,
+  A published Story in a site with other languages has one translation for each language, and each translation is in exactly one of five states: wanted, translating,
   ready, published or stale. The run keeps a finer state on its request; the lifecycle says what each of those means. A source edit makes the translation stale and wakes
-  the translator for the changed blocks only, a block a person corrected is pinned and never overwritten (translation-correction.feature), and a hold raises one flag and
-  blocks only its own translation: every other language, and every other Story, goes on. The states are read with one point read for each language, never by listing a table.
+  the translator for the changed blocks only, a block a person corrected is pinned until its English changes (translation-correction.feature), and no translation is held
+  or failed: the translator agent revises against the checks until it declares the translation done, and a run that reaches its budget waits and resumes, so it is still
+  translating. Every other language, and every other Story, goes on. The states are read with one point read for each language, never by listing a table.
 
   Background:
     Given a published Story "slow-water" at version 2 that the site publishes in "es", "zh" and "fr"
@@ -13,12 +14,12 @@ Feature: The Translation lifecycle is data, and every language of a Story is in 
 
   Scenario: Every language has exactly one state
     Given the translation of "slow-water" into "es" is saved
-    And the translation of "slow-water" into "zh" is held with the reason "a quotation needs a person"
+    And the translation of "slow-water" into "zh" is waiting for budget with the reason "the run's cost reached its budget"
     And no translation of "slow-water" into "fr" was ever requested
     When the states of "slow-water" are read
     Then the "es" translation is "ready"
-    And the "zh" translation is "held"
-    And the "zh" translation's reason is "a quotation needs a person"
+    And the "zh" translation is "translating"
+    And the "zh" translation's reason is "the run's cost reached its budget"
     And the "fr" translation is "wanted"
     And each of the 3 languages has exactly one state
 
@@ -33,8 +34,7 @@ Feature: The Translation lifecycle is data, and every language of a Story is in 
       | failed    | wanted      |
       | stopped   | wanted      |
       | started   | translating |
-      | held      | held        |
-      | waiting   | held        |
+      | waiting   | translating |
       | saved     | ready       |
       | unchanged | ready       |
       | published | published   |
@@ -49,13 +49,18 @@ Feature: The Translation lifecycle is data, and every language of a Story is in 
     When the states of "slow-water" are read
     Then the "es" translation is "published"
 
-  Scenario: A hold blocks one translation and the others proceed
-    Given the translation of "slow-water" into "es" is held with the reason "a faithfulness error remains"
+  Scenario: A translation that waits for budget blocks no other translation
+    Given the translation of "slow-water" into "es" is waiting for budget with the reason "the run's cost reached its budget"
     And the translation of "slow-water" into "zh" is saved
     When the states of "slow-water" are read
-    Then the "es" translation is "held"
+    Then the "es" translation is "translating"
     And the "zh" translation is "ready"
-    And the lifecycle says a held translation raises one flag and blocks only that translation
+    And the lifecycle has no stage for a held translation
+
+  Scenario: A request an older release left held is not a state the lifecycle knows
+    Given the request for "es" is in the run state "held"
+    When the states of "slow-water" are read
+    Then the read is refused saying "which the lifecycle does not know"
 
   Scenario: The states are read by point reads only
     Given the translation of "slow-water" into "es" is saved

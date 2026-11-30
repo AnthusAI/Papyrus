@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sys
 import tempfile
 from contextlib import redirect_stdout
@@ -94,6 +95,12 @@ def step_command_flags(context, old, new, flags):
     _command(context, [{"from": old, "to": new}], extra=flags.split())
 
 
+@when('the English Story\'s second paragraph says "{text}" in version {number:d}, the translator renders it "{spanish}" and the translation is run again')
+def step_english_changes_rendered(context, text, number, spanish):
+    context.translations[re.sub(r"\]\((https?://[^)]+)\)", "]⟦1⟧", text)] = spanish
+    step_english_changes(context, text, number)
+
+
 @when('the English Story\'s second paragraph says "{text}" in version {number:d} and the translation is run again')
 def step_english_changes(context, text, number):
     context.client.tables["Item"][context.primary["id"]]["versionState"] = "superseded"
@@ -154,10 +161,46 @@ def step_conflict(context):
     assert any(entry.get("conflict") for entry in _provenance(context)["alignment"]), _provenance(context)["alignment"]
 
 
-@then("the newest translation is held saying the person's wording no longer matches the English")
-def step_conflict_held(context):
+@then("the newest translation is saved, not held")
+def step_conflict_saved(context):
     provenance = _provenance(context)
-    assert provenance["outcome"] == "held" and "no longer matches the English" in provenance["reason"], (provenance["outcome"], provenance["reason"])
+    assert provenance["outcome"] == "saved" and "held" not in json.dumps(provenance["checklist"]) and context.output["outcome"] == "saved", (provenance["outcome"], provenance["reason"])
+
+
+@then('the agent was shown the person\'s replaced wording "{wording}" as a conflict of that block')
+def step_agent_shown_conflict(context, wording):
+    opening = json.loads(context.models.agent_requests[0]["input"][0]["content"])
+    shown = [block for block in opening["blocks"] if wording in block.get("personsReplacedWording", "")]
+    assert shown and "conflicts" in opening, opening
+
+
+@then('the newest provenance records the person\'s replaced wording "{wording}"')
+def step_replaced_recorded(context, wording):
+    replaced = _provenance(context)["agent"]["replacedHumanWording"]
+    assert len(replaced) == 1 and wording in replaced[0]["wording"], replaced
+
+
+@then("the newest provenance records no replaced wording of a person")
+def step_no_replaced(context):
+    assert _provenance(context)["agent"]["replacedHumanWording"] == []
+
+
+@given('an agent named "{editor}" corrected "{old}" to "{new}" in the "{language}" translation because "{reason}"')
+def step_agent_corrects(context, editor, old, new, language, reason):
+    _command(context, [{"from": old, "to": new}], editor=editor, reason=reason, extra=["--author-kind", "agent"])
+    assert context.error is None, context.error
+
+
+@then("in the newest alignment no block is human or pinned")
+def step_none_pinned(context):
+    alignment = _provenance(context)["alignment"]
+    assert all(entry["owner"] == "machine" and not entry["pinned"] for entry in alignment), alignment
+    assert "cubre" in " ".join(_body_blocks(_latest(context))), _body_blocks(_latest(context))
+
+
+@then("the correction records that its author is an agent")
+def step_author_agent(context):
+    assert _provenance(context)["corrections"][-1]["authorKind"] == "agent", _provenance(context)["corrections"]
 
 
 @then('the title and the first paragraph of the newest translation say "{text}"')
@@ -202,3 +245,15 @@ def step_published(context):
 def step_verify_alone(context):
     assert context.error is not None and "--publish" in str(context.error), context.error
     assert context.published_with is None
+
+
+@then("the correction records the voided dismissal of the judge's finding for that paragraph")
+def step_voided(context):
+    (correction,) = _provenance(context)["corrections"]
+    (changed,) = correction["blocks"]
+    assert [entry["policy"] for entry in changed["voidedDismissals"]] == ["bilingual-judge"] and changed["voidedDismissals"][0]["reason"], changed
+
+
+@then("the corrected paragraph no longer carries a dismissal")
+def step_no_dismissal(context):
+    assert not [entry for entry in _provenance(context)["alignment"] if entry.get("dismissed")], _provenance(context)["alignment"]

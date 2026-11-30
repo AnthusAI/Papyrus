@@ -1,4 +1,4 @@
-"""One translation run against a site: collect, run the stages, save, report back, hold (``papyrus.story.localize``, PPY-843a7c).
+"""One translation run against a site: collect, run the stages, save, report back (``papyrus.story.localize``, PPY-843a7c, PPY-ca4f1e).
 
 The procedure's tool (``papyrus_newsroom.tactus_tools.papyrus_localize_story``) is this function, so a run started from the cloud runner and one
 started from the CLI are the same run. Every failure raises: the run fails with its reason, nothing is published, and the next start continues
@@ -11,7 +11,7 @@ from typing import Any, Callable
 from . import desired_state
 from .engine import Localizer, finish
 from .models import LocalizeModels, ResponsesModels, Spend
-from .record import NothingToDo, collect, hold, report_back, save, stage_store_for
+from .record import NothingToDo, collect, report_back, save, stage_store_for
 
 
 def procedure_version() -> str:
@@ -31,22 +31,24 @@ def localize_story(client, *, story: str, language: str, ceiling_usd: float | No
     The run starts only from the desired-state record (``desired_state``): with none, or with one naming a newer source than ``source_version``
     (the version the run was started for, default the published one), it stops before any model call. Its outcome is recorded on the record.
 
-    Returns the procedure's output: ``{story, language, version, hold, reason, outcome, published, rounds, revertedBlocks, costUsd,
-    sourceCharacters, findings, runKey, imagesWithText}``. ``imagesWithText`` counts the source's figures or cover that hold words and have no
-    language variant yet: advice for an editor, who may localize them (docs/figures.md); it never holds or fails the run."""
+    Returns the procedure's output: ``{story, language, version, reason, outcome, published, rounds, costUsd, sourceCharacters, findings, runKey,
+    imagesWithText}``. ``outcome`` is ``saved`` (the translation the agent declared done; ``reason`` is its summary), ``waiting`` (the run's budget was
+    reached: nothing is saved and the next start resumes from the stored turns), ``unchanged`` or ``stopped``. There is no held or failed outcome, and no
+    review request is raised. ``rounds`` is the number of turns of the agent. ``imagesWithText`` counts the source's figures or cover that hold words and
+    have no language variant yet: advice for an editor, who may localize them (docs/figures.md); it never stops the run."""
     spend = Spend()
     model = (models or (lambda s: ResponsesModels(s)))(spend)
     try:
         request = collect(client, story=story, language=language, judge=model.judge, procedure_version=procedure_version(), ceiling_usd=ceiling_usd,
                           automation_id=automation_id, procedure_key=procedure_key)
     except NothingToDo as reason:
-        return {"story": story, "language": language, "version": "", "hold": False, "reason": str(reason), "outcome": "stopped", "published": False,
-                "rounds": 0, "revertedBlocks": 0, "costUsd": 0.0, "sourceCharacters": 0, "findings": {}, "runKey": "", "imagesWithText": 0}
+        return {"story": story, "language": language, "version": "", "reason": str(reason), "outcome": "stopped", "published": False,
+                "rounds": 0, "costUsd": 0.0, "sourceCharacters": 0, "findings": {}, "runKey": "", "imagesWithText": 0}
     wanted = desired_state.current(client, request.source.lineage_id, request.language)
     stale = desired_state.stale_reason(wanted, {"versionNumber": source_version or request.source.version_number})
     if stale:
-        return {"story": request.localization_lineage, "language": request.language, "version": "", "hold": False, "reason": stale,
-                "outcome": "stopped", "published": False, "rounds": 0, "revertedBlocks": 0, "costUsd": 0.0, "sourceCharacters": 0, "findings": {},
+        return {"story": request.localization_lineage, "language": request.language, "version": "", "reason": stale,
+                "outcome": "stopped", "published": False, "rounds": 0, "costUsd": 0.0, "sourceCharacters": 0, "findings": {},
                 "runKey": request.run_key, "imagesWithText": 0}
     stages = stage_store_for(client, request)
     try:
@@ -57,24 +59,22 @@ def localize_story(client, *, story: str, language: str, ceiling_usd: float | No
     newer = desired_state.stale_reason(desired_state.current(client, request.source.lineage_id, request.language),
                                        {"versionNumber": request.source.version_number})
     if newer and not outcome.get("repeated"):   # the Story was republished while this run worked: the newer request has its own run, and this one saves nothing
-        return {"story": request.localization_lineage, "language": request.language, "version": "", "hold": False, "reason": newer, "outcome": "stopped",
-                "published": False, "rounds": outcome["rounds"], "revertedBlocks": outcome["revertedBlocks"], "costUsd": outcome["costUsd"],
+        return {"story": request.localization_lineage, "language": request.language, "version": "", "reason": newer, "outcome": "stopped",
+                "published": False, "rounds": outcome["rounds"], "costUsd": outcome["costUsd"],
                 "sourceCharacters": 0, "findings": outcome["findings"], "runKey": request.run_key, "imagesWithText": 0}
     version = ""
     if outcome.get("repeated"):
         version = outcome.get("version", "")
-    elif outcome["outcome"] in ("saved", "held"):
+    elif outcome["outcome"] == "saved":
         version = save(client, request, outcome)["id"]
         report_back(client, request, outcome["provenance"]["reportBack"])
-        if outcome["hold"]:
-            hold(client, request, outcome["reason"])
         outcome = {**outcome, "version": version}
         finish(request, stages, outcome)
     state = "unchanged" if outcome.get("repeated") else outcome["outcome"]
     desired_state.record_outcome(client, wanted, state=state, run_key=request.run_key, reason=outcome["reason"])
-    return {"story": request.localization_lineage, "language": request.language, "version": version, "hold": bool(outcome["hold"]),
+    return {"story": request.localization_lineage, "language": request.language, "version": version,
             "reason": outcome["reason"], "outcome": outcome["outcome"] if not outcome.get("repeated") else "unchanged", "published": False,
-            "rounds": outcome["rounds"], "revertedBlocks": outcome["revertedBlocks"], "costUsd": outcome["costUsd"],
+            "rounds": outcome["rounds"], "costUsd": outcome["costUsd"],
             "sourceCharacters": outcome["provenance"]["blocks"]["sourceCharactersTranslated"] if "provenance" in outcome else 0,
             "findings": outcome["findings"], "runKey": request.run_key,
             "imagesWithText": sum(1 for image in request.source.images_with_text if not image["localized"]),

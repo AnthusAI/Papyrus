@@ -67,7 +67,7 @@ Each responsibility is filled in with the 11-point template from `docs/automated
 | 6 | **Write and copy-edit (improve)** | Change: a checklist step becomes ready; a person's request; a new event that fits an article | The draft, guidelines, the context pack | What to change to meet the guidelines and the thesis | A new draft version with a reason; step evidence | Publish at a rung that does not allow it; overwrite a block a person pinned; walk the archive on a timer | A person, on doubt | Revert to the earlier version | The current version already passed this step |
 | 7 | **Fact-check** | Change: the step is ready, after the quiet window | Claims, stored copies of cited sources | Verified, needs check, rejected, unchecked per claim | Verdicts and evidence on the step | Let a judge override a literal failure; count unchecked as verified | A person, by hard gate, on any contradicted claim | A person overrules with a reason | No claim changed since the last check |
 | 8 | **Illustrate** | Change: the Illustration step is ready; an illustration Assignment | The Story, the image style profile | Which picture explains or leads | Image candidates, the placed image, alt text | Place a third-party image without credit; add a credit to a generated image; write "Approved by" | A person, to choose, at `prepare` | Choose another candidate; remove | The step is closed or not applicable |
-| 9 | **Translate** | Change: a Story is published or its source blocks change | The source version, glossary, earlier corrections | The translation of each changed block | A translation version; `held` with a reason | Overwrite a block a person corrected; publish past a quotation hold | A person, by flag, on a hold | Revert; a person's correction is pinned | Every language is current |
+| 9 | **Translate** | Change: a Story is published or its source blocks change | The source version, glossary, earlier corrections | The translation of each changed block | A translation version, the one the agent declared done (no `held`, PPY-ca4f1e) | Overwrite a block a person corrected; dismiss a finding about a link target, a directive, a protected attribute or the block structure | Nobody: the agent decides when it is done | Revert; a person's correction is pinned | Every language is current |
 | 10 | **Announce** | Change: a Story's page is live, or its rating changed | The Story, channel rules, channel guidelines, what the account already said | Does it qualify on each channel; the words for each | Announcement and Delivery records, text versions (S3) | Announce under three stars or unrated; supply the five; release under `prepare`; change a pinned block | A person, per the rung | Withdraw; correct (a superseding Delivery) | Qualifies on no channel (no row written) |
 | 11 | **Newsletter and summaries** | Timer: the list's schedule; change: items qualify during the period | Qualifying items since the last sent issue | Which items fill the slots, in what order, with what blurbs | The issue's working document, the Announcement and its email Delivery | Re-add an item a person removed; send an empty issue; enrol a reader | A person, per the rung | Before send: cancel. After: a correction notice | No qualifying items and nothing a person wrote |
 | 12 | **Learn from edits** | Change: a Delivery with a person's changes is sent | The machine draft, what was sent, the scope and reason | Is there a rule worth proposing | A proposal to change a guideline file | Change a guideline; propose from one unexplained edit | An admin, to accept or reject | Retire the rule; turn an example off | No scope given, or no pattern |
@@ -297,7 +297,7 @@ Each responsibility says what each rung means for it, in its definition. Some ex
 | Rate | Suggest stars | (same as propose: a machine never writes a rating) | (same) | (same) | (same; a rating is a person's alone) |
 | Ideate | Recommend | File ideas | (same) | (same) | (same) |
 | Write and improve | Suggest edits | Save draft versions | Ready to publish; hard gate | Publish, then soft review | Publish |
-| Translate | — | Translation drafts | Ready; a person publishes | Publish unless held | Publish unless held |
+| Translate | — | Translation drafts | Ready; a person publishes | Publish | Publish |
 | Announce | — | Draft Deliveries | A person releases (`hard`) | Silence releases at the lock time (`soft`) | Released by policy (`none`) |
 | Accept References | Suggest | — | — | — | Accept at the learned threshold |
 
@@ -353,7 +353,7 @@ A person's own action is never limited by an agent's rung. An agent using Ryan's
 | Nothing under three stars, unrated or only predicted, on any public page or notification. Concept pages are the stated exception. | Channel and list rules cannot be set under three (slice N1); announce eligibility. |
 | No "Approved by" credit on any image. Generated images carry no credit. Third-party images are always credited. | The gate on image operations. |
 | Spend stops at the budget. | The gate before a paid run (slice G2). |
-| A quotation hold or a translation hold stops that item. | The existing holds [V: `localize/record.py:378` raises the flag]. |
+| A budget stop on a translation stops that run, which resumes where it stopped (no translation is held, PPY-ca4f1e). | `localize/engine.py` stores every turn of the translator's loop. |
 | Doubt stops automatic publishing, even on a fully automatic site: an error-level finding a bot cannot fix, a contradicted claim, a legal-screen hit, the loop limit. | The gate turns `publish_*` into a hard gate (slice E4). |
 | A machine never changes an existing concept, never resets a Reference a person decided, never overwrites a pinned block. | Existing guards [D], restated in the gate. |
 | Messages come only from people. | No operation lets an agent write a Message. |
@@ -428,12 +428,12 @@ An idea is an Item at `idea` [D]. Generated by Ideate. Selected by a person or t
 
 ### 6.4 Translation
 
-Per published Story and language: `wanted`, `translating`, `held`, `ready`, `published`, `stale`.
+Per published Story and language: `wanted`, `translating`, `ready`, `published`, `stale` (`held` was removed by PPY-ca4f1e, 2026-11-29: the translator agent revises against the checks until it declares the translation done).
 
 - A publish wants one translation per configured language.
 - A source edit marks only the changed blocks stale and wakes the translator for those.
 - A block a person corrected is pinned and never overwritten.
-- A hold flags once and blocks only that translation.
+- A run that reaches its budget waits and resumes where it stopped; no translation is held and no flag is raised.
 - Whole-site translation is many wakes, one per Story and language (slice M4). Today the CLI path runs for up to an hour in one process [V: `localize/start.py:17`].
 
 #### 6.4.1 The per-language checklist, the review stamp and the translation agent (PPY-473f8f, PPY-97c0f2, PPY-98f88e)
@@ -1297,9 +1297,9 @@ For each record type: its stages, which agent moves each stage, which stage need
 
 **K3 (PPY-21b8c5): The Translation lifecycle runs itself**
 
-- *Purpose.* A published Story in a site with other languages needs a translation per language: wanted, translating, held (a quotation or a check needs a person), ready, published, stale (the source changed). A new source version marks affected blocks stale and wakes the translator for those blocks only; blocks a person corrected are pinned and never overwritten. A held translation raises one flag and waits; the others proceed.
-- *Acceptance.* Every published Story has, per language, exactly one state. A source edit re-translates only what changed. A hold blocks one translation, never the queue.
-- *Gherkin.* translation-lifecycle.feature: a publish wants one translation per language; an edit marks only changed blocks stale; a pinned block survives; a hold flags once and others proceed.
+- *Purpose.* A published Story in a site with other languages needs a translation per language: wanted, translating, ready, published, stale (the source changed). A new source version marks affected blocks stale and wakes the translator for those blocks only; blocks a person corrected are pinned and never overwritten. The translator agent revises against the checks until it declares the translation done (PPY-ca4f1e, no held state); the others proceed.
+- *Acceptance.* Every published Story has, per language, exactly one state. A source edit re-translates only what changed. A run at its budget waits and resumes; nothing is held.
+- *Gherkin.* translation-lifecycle.feature: a publish wants one translation per language; an edit marks only changed blocks stale; a pinned block survives; a translation that waits for budget blocks no other.
 - *Infrastructure as code.* None.
 - *Blocked by.* B3 (PPY-9b9e64), C4 (PPY-70cd6a)
 - *Unblocks.* M4 (PPY-98f88e)
@@ -1388,7 +1388,7 @@ Move each existing automated process onto the standard and add the missing ones:
 
 - *Purpose.* Translation on publish runs from a stream on `LocalizationRequest` into a dispatcher that invokes the runner. Give it a definition; wake it from the feed; its rung replaces `languages.auto`. Whole-site translation becomes many wakes, one per Story and language, never one long run. Holds stay holds.
 - *Acceptance.* A publish translates into each configured language once. Whole-site translation is cut per Story and language. The dispatcher's direct invocation is deleted.
-- *Gherkin.* translation-agent.feature: a publish wants and starts one run per language; a held translation flags once; whole-site translation queues one wake per Story and language.
+- *Gherkin.* translation-agent.feature: a publish wants and starts one run per language; a run at its budget waits and resumes; whole-site translation queues one wake per Story and language.
 - *Infrastructure as code.* Site backend: localization dispatcher replaced by the feed.
 - *Blocked by.* B3 (PPY-9b9e64), E5 (PPY-8e74bb), K3 (PPY-21b8c5)
 - *Unblocks.* —

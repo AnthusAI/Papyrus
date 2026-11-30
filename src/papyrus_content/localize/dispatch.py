@@ -23,7 +23,7 @@ from . import desired_state
 ACTOR = "translation on publish"
 PUBLISH_TASK = "publish-localization"
 #: States a run ends in (or that free its place): the stream event for any of them is a reason to start what is waiting.
-ENDED = ("saved", "held", "failed", "stopped", "unchanged", "waiting", "published")
+ENDED = ("saved", "failed", "stopped", "unchanged", "waiting", "published")
 
 
 def decode_image(image: dict[str, Any] | None) -> dict[str, Any] | None:

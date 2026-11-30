@@ -1,14 +1,19 @@
-Feature: A published Story is translated, checked and polished by one procedure
-  The Story translation procedure (`papyrus.story.localize`) translates one published Story into one language per run. It
-  translates only the blocks whose source changed, checks every block against the English with the parity rules and a bilingual judge, checks
-  it with the language's copy-edit policies, and repairs what it may until a round no longer reduces the findings. Every repair is checked
-  against the English again, and one that makes faithfulness worse is undone. Links, citations, code and fixed attributes such as an image's
-  credit never reach the model: the system puts them back.
+Feature: A published Story is translated by an agent that revises it against the checks until it decides it is done
+  The Story translation procedure (`papyrus.story.localize`) translates one published Story into one language per run, and the translator is an agent.
+  It drafts only the blocks whose source changed. The deterministic checks (the parity rules, the glossary, names, numbers, links, structure, emphasis,
+  the language's copy-edit policies) and the bilingual judge are its tools and its feedback: it is shown their findings, revises the blocks it judges
+  wrong, may dismiss a finding it judges wrong for the text and says why, checks again, and itself decides when the translation is done. When it says
+  done the code checks everything once more, and any finding that blocks and was neither fixed nor dismissed goes back to the agent as its next
+  observation. A finding about what the translation must keep as the English has it (a link target, an image or figure directive, a protected attribute,
+  the structure of the blocks) cannot be dismissed. Nobody in-house can review the translated languages, so there is no held and no failed translation,
+  no review request was raised for the translation, and there is no number of rounds: the loop ends when the agent's done is accepted. Links, citations, code and fixed
+  attributes such as an image's credit never reach the model: the system puts them back.
 
   The result is saved as a new, unpublished version of the Story's sibling lineage (`<story>--<language>`), written by AI, with the source
-  version it came from and a provenance record: models, rule versions, findings, rounds and cost. A translation whose meaning still differs
-  is held and a review request says why. Nothing waits for a person, nothing is published, and the English Story is never changed except for
-  advice about stock phrasing it shares with its translation. The models are scripted here; nothing reaches a network.
+  version it came from and a provenance record: models, rule versions, every turn of the agent (the findings it was shown, its revisions, its dismissals with
+  their reasons, its summary) and cost. Nothing is published, and the English Story is never changed except for advice about stock phrasing it shares
+  with its translation. Spend is a budget, never a verdict: a run that reaches its budget waits, with every turn stored, and resumes where it stopped; cost
+  above the learned prediction band is only recorded. The models are scripted here; nothing reaches a network.
 
   A run starts only from the desired-state record for its Story and language (LocalizationRequest, `{languageGroupId}#{language}`), which
   names the newest published source version to translate. `papyrus stories localize` writes it and starts the site's translation automation;
@@ -17,19 +22,19 @@ Feature: A published Story is translated, checked and polished by one procedure
 
   Background:
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
 
   Scenario: The blurb and the cover picture alt text are translated with the title and the dek
     Given the English Story also has a blurb and a cover picture alt text
     When the translation run for "es-419" runs
-    Then the run is saved, not held
+    Then the run is saved
     And the version's blurb and cover picture alt text are the translated ones
     And its picture path and its references stay as written
 
   Scenario: A clean Story is saved as an unpublished translation with its provenance
     When the translation run for "es-419" runs
-    Then the run is saved, not held
+    Then the run is saved
     And a version of "story-waymo--es-419" exists written in "es-419" in the language group "story-waymo"
     And that version is unpublished, has no board stage and was written by "AI"
     And it names source version 3 and the source's content hash
@@ -51,7 +56,7 @@ Feature: A published Story is translated, checked and polished by one procedure
 
   Scenario: The translator never sees a link target or an image credit
     When the translation run for "es-419" runs
-    Then no text sent to the translator contains "https://example.test/report" or "Jane Doe"
+    Then no text sent to the translator or the agent contains "https://example.test/report" or "Jane Doe"
     And the saved translation keeps the link target and the credit exactly as the English has them
 
   Scenario: A translator that damages a link is asked again and the damage is never saved
@@ -64,10 +69,10 @@ Feature: A published Story is translated, checked and polished by one procedure
     Given the translator writes "86 %" where the English says "68 percent"
     When the translation run for "es-419" runs
     Then the saved translation says "68 %"
-    And the run records one round that changed one block
-    And the run is saved, not held
+    And the agent was never asked to revise a block
+    And the run is saved
 
-  Scenario: A site that addresses readers as usted has its translation corrected by code, with no model call
+  Scenario: A site that addresses readers as usted has its translation corrected by code, with no revision by the agent
     Given the site's "es-419" writing guidelines choose the register "usted"
     And the English Story's second paragraph says "Read [the source](https://example.test/source): OpenAI says the AI system improved."
     And the translator writes "[Lee la fuente]⟦1⟧: OpenAI dice que el sistema de AI mejoró." for the second paragraph
@@ -75,8 +80,8 @@ Feature: A published Story is translated, checked and polished by one procedure
     Then the saved translation says "[Lea la fuente](https://example.test/source)"
     And the saved translation says "el sistema de IA mejoró"
     And the saved translation says "OpenAI dice"
-    And the repairer was never asked
-    And the run is saved, not held
+    And the agent was never asked to revise a block
+    And the run is saved
 
   Scenario: A site that addresses readers as tu keeps its imperative, and the initialism is still corrected
     Given the English Story's second paragraph says "Read [the source](https://example.test/source): OpenAI says the AI system improved."
@@ -85,52 +90,61 @@ Feature: A published Story is translated, checked and polished by one procedure
     Then the saved translation says "[Lee la fuente](https://example.test/source)"
     And the saved translation says "el sistema de IA mejoró"
     And the saved translation says "OpenAI dice"
-    And the repairer was never asked
+    And the agent was never asked to revise a block
 
-  Scenario: Polishing never changes the facts
+  Scenario: A revision that loses a fact is told to the agent by the next check
+    The translator drops the attribution "the company says". The agent's first revision restores the attribution but also drops the hedge "may"; the
+    next check says so, and the agent's second revision keeps both. Nothing is thrown back by code: the agent is shown what its revision did.
     Given the translator drops the attribution "the company says"
-    And the repairer's rewrite also drops "may"
+    And the agent's first revision also drops "may" and its second revision is right
     When the translation run for "es-419" runs
-    Then the rewrite is discarded and the earlier wording kept
-    And the run records one reverted block
-    And the run is held, and the review request names the dropped attribution
+    Then the agent was shown the dropped attribution and then the dropped hedge
+    And the saved translation says "pueden chocar un 68 % menos, según la empresa"
+    And the provenance records both revisions
+    And the run is saved
 
-  Scenario: A translation that loses a number is held
+  Scenario: Done is checked before it is accepted
     Given the translator writes "varias ciudades" where the English says "12 cities"
-    And the repairer keeps the wrong wording
+    And the agent declares the translation done at once
+    And the agent restores the number when the finding comes back
     When the translation run for "es-419" runs
-    Then the run is held
-    And a flag review request on "story-waymo--es-419" names the missing number
-    And the translation is saved unpublished all the same
+    Then the agent was shown the missing number as its next observation
+    And the run went on until the number was fixed
+    And the saved translation says "12 ciudades"
+    And the run is saved
+    And no review request was raised for the translation
 
-  Scenario: A paragraph the translator invents inside a note is repaired by the rewrite
-    A note container is one block, and its own check can miss an extra paragraph inside it (the held Spanish "can-a-system-keep-a-secret"); the check of the whole body does not, and the run gives that finding back to
-    the block it is in, with the instruction to delete any paragraph the English does not have.
+  Scenario: A paragraph the translator invents inside a note is found by the check of the whole text and fixed by the agent
+    A note container is one block, and its own check can miss an extra paragraph inside it (the Spanish "can-a-system-keep-a-secret" was held on it); the check of the whole body does not, and
+    the agent is shown that finding with the block it is in.
     Given the English Story has a note "Out of office." between its paragraphs
     And the block check does not see the structure inside a note, so only the check of the whole body does
     And the translator adds the paragraph "Un párrafo inventado." inside the note
-    And the repairer deletes any paragraph that is not in the English
+    And the agent deletes any paragraph that is not in the English
     When the translation run for "es-419" runs
-    Then the repairer was asked about the note only, with the invented paragraph named as a problem
+    Then the agent was shown the structure finding of the whole text, naming the note
     And the saved translation has the note without the invented paragraph
-    And the run is saved, not held
+    And the run is saved
 
-  Scenario: A translator that keeps inventing the paragraph is held
+  Scenario: A structure finding cannot be dismissed
     Given the English Story has a note "Out of office." between its paragraphs
     And the block check does not see the structure inside a note, so only the check of the whole body does
     And the translator adds the paragraph "Un párrafo inventado." inside the note
-    And the repairer keeps the wrong wording
+    And the agent tries to dismiss the structure finding before it fixes the note
+    And the agent deletes any paragraph that is not in the English
     When the translation run for "es-419" runs
-    Then the run is held
-    And the held reason names the structure difference
+    Then the dismissal was refused saying a finding about the whole text cannot be dismissed
+    And the run did not end until the note was fixed
+    And the saved translation has the note without the invented paragraph
+    And the run is saved
 
-  Scenario: A paragraph the block check does see is repaired as before
+  Scenario: A paragraph the block check does see is shown to the agent with the block
     Given the English Story has a note "Out of office." between its paragraphs
     And the translator adds the paragraph "Un párrafo inventado." inside the note
-    And the repairer deletes any paragraph that is not in the English
+    And the agent deletes any paragraph that is not in the English
     When the translation run for "es-419" runs
     Then the saved translation has the note without the invented paragraph
-    And the run is saved, not held
+    And the run is saved
 
   Scenario: A soft line break the translator turns into a blank line is put back by code
     A single newline inside a paragraph (a soft break) is one paragraph in the English. A translator often writes a blank line there, which makes two paragraphs and holds the translation (the held
@@ -141,48 +155,112 @@ Feature: A published Story is translated, checked and polished by one procedure
     And the translator writes the two lines of the note as two paragraphs
     When the translation run for "es-419" runs
     Then the saved translation has the note with its two lines joined by a single newline
-    And the repairer was never asked
-    And the run is saved, not held
+    And the agent was never asked to revise a block
+    And the run is saved
 
   Scenario: A soft break is put back where the English has a blank line next to it
     Given the English Story has a note whose lines are "Out of office." and "Back on Monday." joined by a single newline, then a blank line, then "Thanks."
     And the translator writes each of the three lines of the note as its own paragraph
     When the translation run for "es-419" runs
     Then the saved translation has the first two lines joined by a single newline and the third after a blank line
-    And the run is saved, not held
+    And the run is saved
 
-  Scenario: A real extra paragraph beside a soft break is still held
+  Scenario: A real extra paragraph beside a soft break is fixed by the agent
     Given the English Story has a note whose two lines "Out of office." and "Back on Monday." are joined by a single newline
     And the translator writes the two lines of the note as two paragraphs and adds the paragraph "Un párrafo inventado."
-    And the repairer keeps the wrong wording
+    And the agent rewrites the note with the English's line structure
     When the translation run for "es-419" runs
-    Then the run is held
-    And the held reason names the structure difference
-    And the saved translation still has the note as the translator wrote it
+    Then the saved translation has the note with its two lines joined by a single newline
+    And the agent was shown a structure finding for the note
+    And the run is saved
 
   Scenario: Blocks without a soft break are unchanged
     Given the English Story has a note whose lines "Out of office." and "Back on Monday." are two paragraphs
     And the translator writes the two lines of the note as two paragraphs
     When the translation run for "es-419" runs
     Then the saved translation has the note with its two paragraphs as the translator wrote them
-    And the run is saved, not held
+    And the run is saved
 
-  Scenario: A doubly ambiguous line structure is not guessed and is held
-    The English has a soft break and, elsewhere, a blank line. The translator has the same number of lines but breaks them somewhere else, so there is no certain line to join: the block is left as written and the check of the
-    structure holds it.
+  Scenario: A doubly ambiguous line structure is not guessed by code and is fixed by the agent
+    The English has a soft break and, elsewhere, a blank line. The translator has the same number of lines but breaks them somewhere else, so there is no certain line to join: code leaves the block as
+    written, the structure check finds it, and the agent rewrites it.
     Given the English Story has a note whose lines "Out of office." and "Back on Monday." are joined by a single newline, then a blank line, then "Thanks." and "Bye." joined by a single newline
     And the translator writes the four lines of the note as one, a blank line, two joined by a single newline, a blank line, and one
-    And the repairer keeps the wrong wording
+    And the agent rewrites the note with the English's line structure
     When the translation run for "es-419" runs
-    Then the run is held
-    And the held reason names the structure difference
-    And the saved translation still has the note as the translator wrote it
+    Then the agent was shown a structure finding for the note
+    And the saved translation has the note with the English's line structure
+    And the run is saved
 
-  Scenario: A note the translator keeps as written is not sent to the repairer
+  Scenario: A note the translator keeps as written needs no revision
     Given the English Story has a note "Out of office." between its paragraphs
     When the translation run for "es-419" runs
-    Then the repairer was never asked
-    And the run is saved, not held
+    Then the agent was never asked to revise a block
+    And the run is saved
+
+  Scenario: A glossary finding goes back to the translator, which fixes the block and checks again
+    Given the English Story's second paragraph says "The U.S. report covers 12 cities."
+    And the es-419 glossary renders "U.S." as "EE. UU."
+    And the translator's first Spanish text for the second paragraph keeps "U.S."
+    And the agent revises the second paragraph to use "EE. UU."
+    When the translation run for "es-419" runs
+    Then the agent was shown the glossary finding naming "EE. UU."
+    And the agent revised that block and its next check showed no finding
+    And the saved translation says "EE. UU."
+    And the run is saved
+
+  Scenario: The agent dismisses a finding it judges wrong, and the reason is recorded
+    Given the bilingual judge reports that "abarca" is not the term for "covers"
+    And the agent judges that report wrong because "abarca is the ordinary Spanish verb for covers"
+    When the translation run for "es-419" runs
+    Then the agent dismissed the judge's finding with that reason
+    And the dismissal and its reason are in the run's provenance
+    And the translation is saved
+    And no review request was raised for the translation
+
+  Scenario: A dismissal stands while its block's text does
+    Given the bilingual judge reports that "abarca" is not the term for "covers"
+    And the agent judges that report wrong because "abarca is the ordinary Spanish verb for covers"
+    And the translation run for "es-419" has finished
+    When the English Story is republished as version 4 with one paragraph changed and the translation asked for again
+    And the translation run for "es-419" runs
+    Then the agent was not shown the dismissed finding again
+    And the newest provenance still carries the dismissal for that block
+    And the run is saved
+
+  Scenario: A dropped link cannot be dismissed
+    Given the translation run for "es-419" has finished
+    And an older translation of the second paragraph dropped its link
+    When the English Story is republished as version 4 with one paragraph changed and the translation asked for again
+    And the agent tries to dismiss the dropped link before it restores it
+    And the translation run for "es-419" runs
+    Then the dismissal was refused saying a links finding must be fixed
+    And the run did not end until the link was restored
+    And the saved translation has the link "informe" with its target and no stray address
+
+  Scenario: A finding that is neither fixed nor dismissed brings the agent back
+    Given the bilingual judge reports that "abarca" is not the term for "covers"
+    And the agent declares the translation done at once
+    And the agent judges that report wrong because "abarca is the ordinary Spanish verb for covers"
+    When the translation run for "es-419" runs
+    Then the agent was shown the judge's finding as its next observation
+    And the run went on until the finding was dismissed
+
+  Scenario: A translation an older release held is replaced by the next run, and its review request is closed as superseded
+    Given the translation run for "es-419" has finished
+    And an older release held that translation and raised an open flag review request for it
+    When the English Story is republished as version 4 with one paragraph changed and the translation asked for again
+    And the translation run for "es-419" runs
+    Then the run is saved
+    And the older release's review request is closed as superseded by the new version
+    And no review request for the translation is open
+
+  Scenario: No translation is held or failed
+    When the translation run for "es-419" runs
+    Then the run's outcome is the translation the agent declared done
+    And the provenance records the agent's summary and its turns
+    And no review request was raised for the translation
+    And the provenance has no held outcome
 
   Scenario: Running it twice does nothing the second time
     Given the translation run for "es-419" has finished
@@ -211,14 +289,25 @@ Feature: A published Story is translated, checked and polished by one procedure
     And no translation is saved
     When the judging model is back and the run starts again
     Then the translator is not called again
-    And the run is saved, not held
+    And the run is saved
 
-  Scenario: A cost ceiling holds the run at the end of its round
+  Scenario: Reaching the budget pauses the run and it resumes where it stopped
     Given the translator writes "86 %" where the English says "68 percent"
-    And the run's ceiling is already spent by the first translation
+    And the run's budget is already spent by the first translation
     When the translation run for "es-419" runs
-    Then the run is held because its cost reached the ceiling
-    And no repair round ran
+    Then the run waits, saying its cost reached the budget
+    And no translation is saved and no review request was raised for the translation
+    And the request "story-waymo#es-419" is waiting
+    When the budget is available again and the run starts again
+    Then the translator is not called again
+    And the run is saved
+    And the run was never marked held or failed for its cost
+
+  Scenario: Cost above the learned prediction band never stops a run
+    Given the learned band for "es-419" is far below what this run costs
+    When the translation run for "es-419" runs
+    Then the run is saved
+    And the provenance records the cost and the band without a stop
 
   Scenario: The command writes the request and the run records its outcome on it
     Given nobody asked for a translation

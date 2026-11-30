@@ -3,9 +3,9 @@
 The work is found, not scanned per Story: one paged listing of the published summaries (every projection reads it; each carries its language, its language
 group and the source text's hash, the named sweep ``localize-all``) and the desired-state records (``LocalizationRequest``: one row per Story and language)
 through the ``localizationRequestsByState`` index, one query per state of its closed set. A Story written in the primary language has an up-to-date translation in a language when its record there names this very text (the same
-content hash) and its run finished (saved, held, unchanged or published); a held translation counts, because it waits for a person, not for a machine.
-Everything else is remaining work: no record, a record for older text, a run that failed or stopped, a run that never started. Running it again does only
-what remains.
+content hash) and its run finished (saved, unchanged or published). Everything else is remaining work: no record, a record for older text, a run that failed,
+stopped or is waiting for budget, a run that never started; a request an older release left in the state ``held`` is no state any more and is remaining work too (PPY-ca4f1e:
+no translation is held, every one ends with the translation the translator agent declared done). Running it again does only what remains.
 
 Two ways to run the remaining work, as for one Story:
 
@@ -22,7 +22,7 @@ when a Story appeared, not when its text last changed; a Story without a ``versi
 The window is applied to the survey itself, so a dry run, a run in this process, ``--automation`` queueing and ``--publish-clean`` all see only the Stories
 in the range: ``--publish-clean`` publishes a saved translation only when its Story is in the range.
 
-Publishing goes through ``publish.publishable`` and ``publishing.publish_item`` like every other publish: never a held translation, never when the original
+Publishing goes through ``publish.publishable`` and ``publishing.publish_item`` like every other publish: never a translation that was not saved, never when the original
 is not published at this text, never in a language the site does not write in.
 """
 from __future__ import annotations
@@ -45,8 +45,8 @@ from . import desired_state
 from .publish import publishable
 
 DEFAULT_CONCURRENCY = 3   # runs at a time in this process; each run is mostly waiting for the model, and the site's own limits apply on top
-UP_TO_DATE, SAVED, HELD, FAILED, STOPPED, QUEUED, PLANNED, PUBLISHED, NOT_PUBLISHED = (
-    "up to date", "saved", "held", "failed", "stopped", "queued", "to do", "published", "not published")
+UP_TO_DATE, SAVED, FAILED, STOPPED, QUEUED, PLANNED, PUBLISHED, NOT_PUBLISHED = (
+    "up to date", "saved", "failed", "stopped", "queued", "to do", "published", "not published")
 
 
 @dataclass
@@ -162,7 +162,7 @@ def survey(client, settings: dict[str, Any], languages: list[str], *, now: float
             job = Job(story=lineage, language=language, title=summary.get("title") or "", sourceHash=source_hash)
             if current and record.get("state") in desired_state.DONE_STATES:
                 job.state, job.status = record["state"], UP_TO_DATE
-                job.detail = {"held": "held: a person answers its review request", "published": "published"}.get(record["state"], "")
+                job.detail = {"published": "published"}.get(record["state"], "")
             elif current and record.get("automationId") and (record.get("state") == "wanted" or (
                     record.get("state") == "started" and not _never_reported(record, now))):
                 job.state, job.status, job.detail = record["state"], QUEUED, f"{record['state']} on {record['automationId']}"
@@ -176,19 +176,18 @@ def survey(client, settings: dict[str, Any], languages: list[str], *, now: float
 
 def _vouched_by_translation(client, job: Job, record: dict[str, Any], source_hash: str) -> None:
     """A request record that does not say its run finished (a run that crashed after saving, or a newer request that never ran) is not the whole story:
-    the translation itself says which text it was made from and how its run ended. When the translation of exactly this text exists and its run saved it
-    or held it, there is nothing for a machine to do, and above all a held one is never run again (a new run could replace what a person has yet to answer).
+    the translation itself says which text it was made from and how its run ended. When the translation of exactly this text exists and its run saved it,
+    there is nothing for a machine to do. A translation an older release saved as ``held`` is not a finished translation and is run again.
     Only Stories that have a record are read, one lineage each, so this is not a read per Story."""
     versions = story_versions(client, localization_lineage_id(job.story, job.language))
     version = next((row for row in versions if row.get("versionState") == "current"), versions[0] if versions else None)
     if version is None or str(version.get("sourceContentHash") or "") != source_hash:
         return
     outcome = _metadata(version).get("localization", {}).get("outcome")
-    if outcome not in ("saved", "held"):
+    if outcome != "saved":
         return
     job.state, job.status = outcome, UP_TO_DATE
-    job.detail = (f"held: a person answers its review request (its request record says {record.get('state')})" if outcome == "held"
-                  else f"saved (its request record says {record.get('state')})")
+    job.detail = f"saved (its request record says {record.get('state')})"
 
 
 def plan_cost(client, jobs: list[Job], *, procedure_key: str | None, ceiling_usd: float | None, collect: Callable[..., Any]) -> dict[str, Any]:
@@ -235,10 +234,8 @@ def run_one(job: Job, *, client_factory: Callable[[], Any], run: Callable[..., d
         job.status, job.detail = FAILED, str(result.get("error") or "the run did not complete")[:300]
         return job
     outcome = output.get("outcome")
-    job.status = {"saved": SAVED, "held": HELD, "unchanged": UP_TO_DATE}.get(outcome, STOPPED)
+    job.status = {"saved": SAVED, "unchanged": UP_TO_DATE}.get(outcome, STOPPED)
     job.detail = str(output.get("reason") or "")[:300]
-    if job.status == HELD:
-        job.detail = f"held: a person answers its review request ({job.detail})"[:300]
     if publish is not None and job.status in (SAVED, UP_TO_DATE):
         publish(client, job)
     return job
@@ -259,7 +256,7 @@ def publish_clean(client, job: Job, settings: dict[str, Any], *, actor: str, pro
         return
     if decision.version is None:
         job.detail = decision.reason[:300]
-        job.status = HELD if decision.held else NOT_PUBLISHED
+        job.status = NOT_PUBLISHED
         return
     try:
         result = publish_item(client, decision.version["id"], actor=actor)
@@ -314,6 +311,6 @@ def table(jobs: list[Job]) -> list[str]:
     """One tab-separated line per job: status, Story, language, cost, detail; then the totals line."""
     lines = [f"{job.status}\t{job.story}\t{job.language}\t{'' if job.costUsd is None else f'${job.costUsd:.4f}'}\t{job.detail}" for job in jobs]
     counts = {status: sum(1 for job in jobs if job.status == status) for status in dict.fromkeys(job.status for job in jobs)}
-    spent = sum(job.costUsd or 0.0 for job in jobs if job.status in (SAVED, HELD, FAILED, PUBLISHED))
+    spent = sum(job.costUsd or 0.0 for job in jobs if job.status in (SAVED, FAILED, PUBLISHED))
     lines.append("total\t" + ", ".join(f"{count} {status}" for status, count in counts.items()) + (f"\tcost ${spent:.4f}" if spent else ""))
     return lines

@@ -1815,7 +1815,7 @@ export type RatingsSuggestionsReviewResult = {
   stories: string[];
 };
 
-/** Save a translation of a published Story into one language as an unpublished version, or save it held with one flag for a person. */
+/** Save a translation of a published Story into one language as an unpublished version: the translation the translator agent declared done. */
 export type TranslationsSaveInput = {
   /** The lineage id of the Story. */
   story: string;
@@ -1827,8 +1827,8 @@ export type TranslationsSaveResult = {
   /** The translation's lineage, <story>--<language>. */
   lineage: string;
   version: number;
-  state: "saved" | "held" | "unchanged";
-  /** Why it is held, when it is. */
+  state: "saved" | "unchanged";
+  /** The translator agent's summary of what it changed and what it dismissed, and why. */
   reason?: string;
 };
 
