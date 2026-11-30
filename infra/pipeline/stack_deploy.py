@@ -13,6 +13,9 @@ Subcommands (all read `infra/pipeline/stacks.json`):
   local-apply [--stack NAME ...] [--group G] [--profile P] [--role-arn ARN]
                                   LOCAL OPERATOR MODE (no GitHub Actions): `deploy` for a person at a terminal. Every change set goes through the same
                                   safety checks, is printed as a table and executes only after the operator types its name back; see local_operator.py
+  app-shell-local --site infra/site.json --stack-name NAME [--profile P] [--region R]
+                                  LOCAL OPERATOR MODE for the app-shell CDK stack: synth, one-stack manifest check, the CDK creates the change set
+                                  (`--method prepare-change-set`, not executed), the same table and Remove/Replace review, executes only after the typed name
   first-build check|run ...       the Amplify first build by hand (amplify_first_build.py) under an AWS profile; see docs/account-pipeline.md
   plan --local [--profile P]      the read-only plan from a developer machine: the same checkout and account checks as local-apply
 
@@ -53,6 +56,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import sys
@@ -766,7 +770,14 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
         message = "\n".join([f"change set failed to create: {reason}", *detail, *hints])
         raise Failed(message)   # main() puts the message in the job summary and the annotation
 
-    violations, lines = review_changes(name, described.get("Changes", []), ctx.allowed, importing=kind == "import")
+    return gate_and_execute(ctx, name, change_set, described, importing=kind == "import")
+
+
+def gate_and_execute(ctx: Context, name: str, change_set: str, described: dict, importing: bool = False) -> str:
+    """What happens to a created change set, in one place for every deploy path (a stack template, the app-shell CDK stack): the Remove/Replace
+    review (a violation deletes the change set unexecuted and stops), the typed confirmation in local mode (a refusal deletes it too), then execute and watch."""
+    cloud = ctx.cloud
+    violations, lines = review_changes(name, described.get("Changes", []), ctx.allowed, importing=importing)
     table = "| Action | Logical id | Type | Replacement |\n| --- | --- | --- | --- |\n" + "\n".join(lines)
     if violations:
         cloud.delete_change_set(name, change_set)
@@ -779,14 +790,14 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
         if not ctx.confirm(name, change_set, described.get("Changes", [])):
             cloud.delete_change_set(name, change_set)
             raise Stop(f"change set {change_set} for {name} was not confirmed; it was deleted unexecuted")
-    ctx.write_summary(f"### {name}: {'importing' if kind == 'import' else 'executing'}\n{table}")
+    ctx.write_summary(f"### {name}: {'importing' if importing else 'executing'}\n{table}")
     try:
         known = {e["EventId"] for e in cloud.stack_events(name)}
     except AwsError:
         known = set()
     cloud.execute_change_set(name, change_set)
     wait_for_execution(ctx, name, change_set, known)
-    ctx.write_summary(f"{name}: {'imported' if kind == 'import' else 'done'}.")
+    ctx.write_summary(f"{name}: {'imported' if importing else 'done'}.")
     return "deployed"
 
 
@@ -834,6 +845,80 @@ def deploy_changes(ctx: Context, cfg: dict) -> str:
         ctx.out(f"{name}: {status}, will {kind}")
         return run_change_set(ctx, cfg, stack, kind, text, overrides, bucket)
     return run_change_set(ctx, cfg, stack, kind, text, overrides, bucket)
+
+
+# ------------------------------------------------------------------------------------------------------- the app shell, by hand
+
+
+CDK_VERSION = "2.1146.0"   # the CDK CLI the app-shell workflow and infra/amplify-app-shell pin; a test keeps the three equal
+
+
+def manifest_checker():
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import check_cdk_manifest  # noqa: PLC0415
+
+    return check_cdk_manifest
+
+
+def discard_change_set(ctx: Context, stack: str, change_set: str) -> None:
+    """Best effort: remove our own unexecuted change set after a CDK run that did not finish. A change set CDK never created is not an error."""
+    try:
+        ctx.cloud.delete_change_set(stack, change_set)
+        ctx.out(f"deleted our unexecuted change set {change_set}")
+    except AwsError:
+        pass
+
+
+def app_shell_local(ctx: Context, stack_name: str, site: str, out_dir: Path, cwd: Path | None = None) -> str:
+    """The app-shell CDK stack, deployed by a person at a terminal through a CloudFormation change set that is shown and typed back.
+
+    The caller has already done the local preflight (terminal, account, fresh checkout). Order: synthesize with `papyrus-infra synth` (no AWS), refuse any
+    assembly that is not exactly the one expected stack, let the CDK publish its assets and create the change set WITHOUT executing it
+    (`--method prepare-change-set`), then the same gate as every other stack (gate_and_execute: Remove/Replace review, typed name, execute, watch).
+    """
+    if ctx.confirm is None:
+        raise Stop("the app-shell deploy has no confirmation to ask: it never runs without a person typing the change set name")
+    cloud, run = ctx.cloud, ctx.runner
+    synth = run(["npx", "papyrus-infra", "synth", "--site", site, "--out", str(out_dir)], cwd=cwd)
+    if synth.returncode != 0:
+        raise Stop(f"papyrus-infra synth failed (exit {synth.returncode}); nothing was deployed")
+    problem = manifest_checker().check(out_dir, stack_name)
+    if problem:
+        raise Stop(problem)
+    stack = cloud.describe_stack(stack_name)
+    kind, status = classify_stack(stack)
+    ctx.out(f"{stack_name}: {status}, will {kind}")
+    if stack is not None:
+        delete_own_stale_change_sets(ctx, stack_name)
+    change_set = f"{ctx.prefix}{ctx.run_tag}"[:128]
+    # --method prepare-change-set: publish the assets, create the change set, stop. The CDK never executes it, and `--require-approval never` is safe here
+    # only because nothing executes until the operator has read the change set below and typed its name.
+    created = run(["npx", "--yes", f"aws-cdk@{CDK_VERSION}", "deploy", "--all", "--app", str(out_dir), "--method", "prepare-change-set",
+                   "--change-set-name", change_set, "--require-approval", "never", "--no-notices"], cwd=cwd)
+    if created.returncode != 0:
+        discard_change_set(ctx, stack_name, change_set)
+        raise Failed(f"cdk deploy --method prepare-change-set failed (exit {created.returncode}); nothing was executed")
+    try:
+        described = wait_for_change_set(ctx, stack_name, change_set)
+    except AwsError as error:
+        if "ChangeSetNotFound" not in str(error):
+            raise
+        ctx.out(f"{stack_name}: no changes (the CDK created no change set)")
+        return "unchanged"
+    if described["Status"] == "FAILED":
+        reason = described.get("StatusReason", "")
+        cloud.delete_change_set(stack_name, change_set)
+        if "didn't contain changes" in reason or "No updates are to be performed" in reason:
+            ctx.out(f"{stack_name}: no changes (change set deleted)")
+            return "unchanged"
+        raise Failed(f"change set failed to create: {reason}")
+    result = gate_and_execute(ctx, stack_name, change_set, described)
+    finished = cloud.describe_stack(stack_name) or {}
+    names = sorted(o["OutputKey"] for o in finished.get("Outputs", []))
+    ctx.out(f"{stack_name}: outputs (names only, never values): {', '.join(names) or 'none'}")
+    return result
 
 
 # ------------------------------------------------------------------------------------------------------------------- dry run
@@ -1032,7 +1117,7 @@ def local_operator():
 def local_preflight(lo, cloud, config_path: Path, root: Path, command: str, action: str | None = None) -> str | None:
     """Everything a local run checks before it creates anything. Order: a terminal (apply), then the account (the first AWS call), then the
     checkout. Returns the short sha of the deployment checkout (None for a first-build `check`, which reads only)."""
-    if command == "local-apply":
+    if command in ("local-apply", "app-shell-local"):
         lo.require_terminal()
     lo.assert_account(cloud)
     if command == "first-build" and action == "check":
@@ -1040,12 +1125,14 @@ def local_preflight(lo, cloud, config_path: Path, root: Path, command: str, acti
     infra = ["infra"]
     if config_path.is_relative_to(root):
         infra.append(str(config_path.relative_to(root)))
+    if command == "app-shell-local":
+        infra += ["package.json", "package-lock.json"]    # they pin the papyrus-infra and CDK versions that synthesize what is deployed
     sha = lo.check_checkout(root, infra, allow_ahead=command == "plan")
     if ROOT.resolve() != root.resolve():
         # `papyrus:` templates come from the Papyrus checkout that holds this script: it must be a clean git checkout too (ideally a release tag).
         if not lo.is_git_checkout(ROOT):
             raise lo.Refused(f"{ROOT} (the Papyrus checkout the templates come from) is not a git checkout")
-        dirty = lo.dirty_files(ROOT, ["infra/account", "infra/pipeline"])
+        dirty = lo.dirty_files(ROOT, ["infra/account", "infra/pipeline", "infra/amplify-app-shell"] if command == "app-shell-local" else ["infra/account", "infra/pipeline"])
         if dirty:
             raise lo.Refused("uncommitted changes in the Papyrus checkout's templates or pipeline: " + ", ".join(dirty))
     return sha
@@ -1069,6 +1156,45 @@ def first_build_command(args, config: dict, root: Path) -> int:
         if args.retry_failed:
             forwarded.append("--retry-failed")
     return first_build.main(forwarded)
+
+
+def app_shell_local_command(args, root: Path) -> int:
+    """`app-shell-local`: the preflight of local-apply, then app_shell_local(). `root` is the deployment checkout (the working directory)."""
+    site = Path(args.site)
+    site_path = site if site.is_absolute() else root / site
+    try:
+        region = args.region or (json.loads(site_path.read_text(encoding="utf-8")).get("aws") or {}).get("region") or "us-east-1"
+    except (OSError, ValueError) as error:
+        print(f"::error::STOPPED, nothing executed: cannot read the site file {site_path}: {error}")
+        return 2
+    if args.profile:
+        os.environ["AWS_PROFILE"] = args.profile
+    cloud = AwsCli(region)
+    lo = local_operator()
+    try:
+        short_sha = local_preflight(lo, cloud, site_path, root, "app-shell-local")
+    except lo.Refused as refused:
+        print(f"::error::STOPPED, nothing executed: {refused}")
+        return 2
+    allowed_path = args.allowed or ALLOWED_PATH
+    ctx = Context(cloud, {"region": region, "stacks": []}, load_json(allowed_path)["allowed"], lo.run_tag(short_sha), root=root, confirm=lo.Confirmer())
+    scratch = None if args.out else Path(tempfile.mkdtemp(prefix="app-shell-cdk-out-"))
+    out_dir = Path(args.out).resolve() if args.out else scratch
+    try:
+        app_shell_local(ctx, args.stack_name, str(site), out_dir, cwd=root)
+    except Stop as stop:
+        print(f"::error::STOPPED, nothing executed: {stop}")
+        return 2
+    except (Failed, AwsError) as failure:
+        print(f"::error::DEPLOY FAILED: {failure}")
+        hint = bootstrap_hint(str(failure))
+        if hint:
+            print(f"::error::{hint}")
+        return 1
+    finally:
+        if scratch is not None:
+            shutil.rmtree(scratch, ignore_errors=True)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1103,7 +1229,16 @@ def main(argv: list[str] | None = None) -> int:
     fb.add_argument("--timeout-minutes", type=float, default=None)
     fb.add_argument("--retry-failed", action="store_true")
     sub.add_parser("changed", parents=[common]).add_argument("--group", default="default")
+    shell = sub.add_parser("app-shell-local", help="deploy the app-shell CDK stack by hand: change set shown, typed name to execute")
+    shell.add_argument("--site", required=True, help="the site's own site.json, relative to the deployment checkout (the working directory)")
+    shell.add_argument("--stack-name", required=True, help="the one CloudFormation stack name the synth must produce (the same as the app-shell workflow's stack-name)")
+    shell.add_argument("--profile", help="AWS CLI profile (an SSO profile); AWS_PROFILE works too")
+    shell.add_argument("--region", help="default: aws.region of the site file, then us-east-1")
+    shell.add_argument("--allowed", type=Path, default=None, help="allowed-changes.json (default: the one next to this script)")
+    shell.add_argument("--out", help="keep the synthesized cloud assembly here (default: a temporary directory that is removed)")
     args = parser.parse_args(argv)
+    if args.command == "app-shell-local":
+        return app_shell_local_command(args, Path.cwd().resolve())
     config_path = args.config.resolve()
     try:
         config, root = load_config(config_path)

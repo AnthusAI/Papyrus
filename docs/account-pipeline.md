@@ -12,7 +12,7 @@ This page is for a **deployment repository** (a publication group's own repo and
 | Account stacks | `infra/account/stacks/` (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`) | Templates a deployment repo references as `papyrus:infra/account/stacks/dns.yaml`. |
 | Deployer | `infra/pipeline/stack_deploy.py --config <path>` | The same deployer Papyrus releases use, with optional config for deployment repos: `root`, `papyrus:` templates, inline templates, `enabled`, `fromEnv` / `fromStackOutput` parameters, CloudFormation **import**, a name-server check, `group`, and a `changed` check. |
 | Local baseline | `infra/account/baseline-local.yaml` | The baseline for [local operator mode](#local-operator-mode-no-github-actions): the two CloudFormation service roles and nothing else (no GitHub OIDC provider, no role trusted to a repository). |
-| Local operator layer | `infra/pipeline/local_operator.py`, `stack_deploy.py local-apply`, `stack_deploy.py first-build` | The same deployer run by a person at a terminal: checks the account and the checkout, prints every change set and executes only after the operator types its name back. |
+| Local operator layer | `infra/pipeline/local_operator.py`, `stack_deploy.py local-apply`, `stack_deploy.py app-shell-local`, `stack_deploy.py first-build` | The same deployer run by a person at a terminal: checks the account and the checkout, prints every change set and executes only after the operator types its name back. |
 | Workflow | `.github/workflows/account-stacks.yml` | Reusable (`workflow_call`): lint, read-only plan on pull requests, deploy on merge to `main`, apply of the baseline when it differs. |
 
 ## What a deployment repo contains
@@ -300,6 +300,8 @@ A run that stopped is simply run again: stale change sets of ours are deleted fi
 
 ### The first build, by hand
 
+The order of a first local deployment: the one-time seed, `local-apply` for the account stacks, [`app-shell-local`](#the-app-shell-by-hand) for the app-shell stack, connect the Amplify repository and store the Google client, then the first build below.
+
 There is no scheduled watcher in this mode. After the Amplify repository is connected and the Google client is stored, check by hand, as often as you like, then run:
 
 ```bash
@@ -322,7 +324,28 @@ The operator's SSO role creates and executes change sets; CloudFormation does th
 
 Residual risk, compared with the GitHub mode: the operator's role can pass the service roles, so whoever holds it can run any change those roles allow. What holds it in check is that the operator reads every change set, the Remove/Replace refusal, and a checkout that must equal Git. The service roles' own limits (`<prefix>-*` names, no IAM on the account stacks) are the same as in GitHub mode.
 
-Not covered by `local-apply`: the app-shell CDK stack (`papyrus-infra synth`, then `aws-cdk deploy`) is deployed with the CDK's own tools under the same profile; the Remove/Replace refusal and the typed confirmation do not wrap it.
+### The app shell, by hand
+
+The app-shell CDK stack is deployed by the same gate (story PPY-c22f15). It is a CDK stack, not a template in `stacks.json`, so it has its own command, `app-shell-local`, run from the deployment checkout (the working directory, with `package.json` and `infra/site.json`; `npm ci` first):
+
+```bash
+python $PAPYRUS/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <the app-shell stack> --profile <profile>
+```
+
+`--stack-name` is the CloudFormation stack name `infra/site.json` produces, the same value the workflow's `stack-name` input takes. There is no `--yes`, no `--force` and no non-interactive path, and the command is not an `npm` script or a `papyrus-infra` command: `papyrus-infra deploy` is the unattended deploy of an Amplify build, and keeping one implementation of the review and the confirmation means the Python deployer is the only entry point. `npm run deploy` in `infra/amplify-app-shell` now refuses and points here.
+
+In order:
+
+1. Needs a terminal, then the account check, then the checkout check, exactly as in `local-apply` (steps 1 to 3 above). Unpushed commits are refused. The files whose changes are refused are `infra/`, the site file, `package.json` and `package-lock.json` (they pin the `papyrus-infra` and CDK versions that synthesize what is deployed); the Papyrus checkout's `infra/pipeline`, `infra/account` and `infra/amplify-app-shell` must be clean.
+2. Synthesizes with `npx papyrus-infra synth --site <site> --out <temporary directory>` (no AWS), then `check_cdk_manifest.py` refuses any assembly that is not exactly one CloudFormation stack with the expected name. A synth that names another stack never reaches AWS.
+3. Stops when the stack is busy or in a failed state, and deletes our own stale unexecuted change sets (the ones named `papyrus-release-...`).
+4. Runs `npx aws-cdk@<pinned version> deploy --all --app <assembly> --method prepare-change-set --change-set-name papyrus-release-local-<short sha>-<UTC timestamp>`. The CDK publishes the assets and creates the change set through its bootstrap roles and **does not execute it**. The pinned CDK version is the same as in `infra/amplify-app-shell/package.json` and `app-shell-deploy.yml`; a test keeps the three equal.
+5. Reads the change set, applies the deployer's Remove/Replace review (`allowed-changes.json`; a violation deletes the change set unexecuted and stops, without asking you) and prints the same table as `local-apply`. No changes: the change set is deleted and the command ends.
+6. Executes only after you type the change set name back exactly. Anything else, an empty line or the end of input deletes our change set and exits non-zero. Then it watches the stack and prints the **names** of the stack outputs, never their values.
+
+The table lists resources, not IAM statements: read the permissions in the change set's resources before you type the name. The change set of a first create leaves the stack in `REVIEW_IN_PROGRESS` if you cancel; the next run treats that stack as new. The operator's role needs, besides the rights in the next section, the rights `cdk deploy` always needs: to assume the account's CDK bootstrap roles (`cdk-*-deploy-role`, `cdk-*-file-publishing-role`, `cdk-*-lookup-role`) and `cloudformation:DescribeStacks` on the stack. CloudFormation then executes the change set with the bootstrap CloudFormation execution role, which is why narrowing that role (see "Narrowed execution policy") matters.
+
+GitHub Actions mode is unchanged: `app-shell-deploy.yml` still deploys the checked assembly on `main` with `--method direct` and no prompt.
 
 ## Not covered yet
 
