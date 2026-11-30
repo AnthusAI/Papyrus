@@ -1,0 +1,50 @@
+{
+  "id": "PPY-f5ee4657-f8bc-4ceb-9e67-a9e22655ac4c",
+  "title": "Build the ranked Opportunities inbox for newsroom editors",
+  "description": "Ryan authorized filing and proceeding. Rank accepted, site-scoped Papyrus References against exact public X conversations; present one useful sourced contribution first. Persist the exact target and Reference, rationale, draft and editor save/dismiss decision. Deduplicate within site by conversation; honor dismissals across runs. Show coverage limits and verify old roots, prior replies and unavailable targets before calling a match ready. Reopening decisions costs no X reads. Never post, rotate credentials or schedule searches. Verify with recorded fixtures and a second site; update the public guide. Search history is the foundation in https://github.com/AnthusAI/Papyrus/pull/1943; agent CLI/MCP admission and live rollout are separate.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-927e5220-226f-427e-9812-dd4daeb410d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "027ab7d5-0479-4e44-9099-3d4faa240e36",
+      "author": "ryan",
+      "text": "Implementation draft: https://github.com/AnthusAI/Papyrus/pull/1943. The captured-page ranking and tenant-scoped first-decision store are implemented. Next: bind approved References and targets to verified runs, wire editor actions, and test unavailable targets and retention. No X calls or rollout.",
+      "created_at": "2026-11-30T21:38:42.596388Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2",
+        "name": "the dot"
+      }
+    },
+    {
+      "id": "b7f49272-1037-486d-a5c9-f2d028594340",
+      "author": "ryan",
+      "text": "Ryan requested an editable reply and a direct handoff to the X composer, with no posting API. The captured-results screen now supports both, plus Copy reply and Open original post. Verified exact target and draft through two hermetic browser scenarios. Ranked suggested text and persistent editor decisions still need wiring. Planned public guide: https://github.com/AnthusAI/p.apyr.us/pull/120.",
+      "created_at": "2026-11-30T22:42:58.816513Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2",
+        "name": "the dot"
+      }
+    }
+  ],
+  "created_at": "2026-11-30T21:36:37.186932Z",
+  "updated_at": "2026-11-30T22:42:58.817873Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "gpt-6.2",
+    "name": "the dot"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
