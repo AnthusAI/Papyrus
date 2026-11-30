@@ -6,7 +6,7 @@ translation is ever held or failed: a run ends with the translation the agent de
 Stages, each stored under a key made of its inputs so a re-run of an interrupted run pays only for what is missing:
 
 1. **collect** (``record.collect``): the source version, the previous localization and its alignment, which blocks changed, the glossary
-   entries, the language's pack and register notes, the run key. Stops when the run key already finished (no model call, no save).
+   entries, the language's pack and register notes, the run key. Stops when the run key already finished and its translation was reviewed (no model call, no save).
 2. **budget** (``budget.predict``): the predicted cost from this language's measured runs; waits when it is above the caller's ceiling.
 3. **draft**: the agent translates only the blocks whose source changed (all of them the first time), with their neighbours as context, the
    glossary entries that occur in them and the register notes; links, citations, code and fixed attributes never reach the model (``blocks.protect``).
@@ -273,8 +273,8 @@ class Localizer:
     def run(self) -> dict[str, Any]:
         request = self.request
         finished = self.stages.get(f"run/{request.run_key}")
-        if finished is not None:
-            return {**finished, "repeated": True}
+        if finished is not None and agent_reviewed(finished.get("provenance") or {}):
+            return {**finished, "repeated": True}   # a run whose saved translation no agent reviewed is not finished: it runs again (the run key may not change between releases)
         source_blocks = blocks_of(request.source.body, title=request.source.title, deck=request.source.deck, fields=request.source.fields)
         plan = plan_slots(source_blocks, request.previous)
         slots, self.dropped = plan.slots, plan.dropped
