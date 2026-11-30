@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "6afb20e3-0398-4245-a665-a7037ae0351b",
+  "issue_id": "PPY-9f3e3665-3d2c-428e-addc-aebf1540fbb4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:23:13.071Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "M1b: Local CI and the merge receipt for the private site repo",
+    "description": "As the maintainer of a private repository with no paid Actions minutes, I want one local command and a pre-push hook that run every check, and a receipt on the exact commit that the Amplify build requires, so that nothing unchecked reaches production and no GitHub minutes are used.\n\nPlan section 3. npm run ci runs npm test, leftblock ci (LeftBlock and secret scan) and kbs validate (board validation). leftblock ci posts commit status leftblock/ci on the exact commit through the GitHub API; the Amplify production build (ci.gate leftblock-receipt in infra/site.json, status token in SSM SecureString) stops before npm ci unless it is success. Merge locally, never with the GitHub merge button. Papyrus mechanism: docs/site-hosting.md, Private sites: the LeftBlock receipt gate.\n\nFeature: Only checked commits build\n  Scenario: The local run passes\n    Given a clean checkout up to date with origin\n    When the operator runs npm run ci\n    Then tests, the LeftBlock and secret scan and board validation all pass\n    And the commit gets status leftblock/ci success\n  Scenario: A push without the run is stopped\n    Given the pre-push hook is installed\n    When the operator pushes a branch that has not passed npm run ci\n    Then the push is refused with the command to run\n  Scenario: An unchecked commit does not build\n    Given a commit on main with no leftblock/ci success status\n    When Amplify starts the build\n    Then the build exits before npm ci with a message naming the commit\n  Scenario: The old app also refuses\n    Given the old Amplify app tracks the same branch\n    When it builds a commit\n    Then it stops at the owning-app guard and deploys nothing",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m1"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

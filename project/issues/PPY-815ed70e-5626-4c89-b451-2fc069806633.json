@@ -12,9 +12,17 @@
     "m0"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "fa69a87e-dca0-47ad-a09c-5aba3c988981",
+      "author": "home",
+      "text": "Open question carried from PPY-82ad9d: does Prospectus entitlement papyrus-dataparade and the cost tagging continue unchanged after the move? Ask Ryan. Also M0 must read the names and tags of the product resources in dataparade-prod, for the narrowed bootstrap policy (PPY-5d24eb).",
+      "created_at": "2026-11-30T18:23:36.514451Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-30T18:16:31.983312Z",
-  "updated_at": "2026-11-30T18:18:18.670483Z",
+  "updated_at": "2026-11-30T18:23:36.514715Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

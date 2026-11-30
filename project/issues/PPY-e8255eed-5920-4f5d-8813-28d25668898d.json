@@ -1,7 +1,7 @@
 {
   "id": "PPY-e8255eed-5920-4f5d-8813-28d25668898d",
   "title": "Site repo: move pull request (pins, config, guard, workflows)",
-  "description": "In AnthusAI/DataParade-newsroom on a branch from develop: pin the current Papyrus release in all four places; papyrus.config.ts uses distribution.create for the articles host and drops the edgeDistributionArn literal; infra/site.json drops aws.accountId and the Prospectus stage ARN, sets cms.domainName/domainPrefix, new Cognito prefix, OAuth redirects, sending identity; amplify.yml gets the owning-app guard; add the pipeline workflows and infra/stacks.json; npm test stays green and tests/ gains cases for the new hosts. No account ids, app ids or emails in Git. Merge only after the old-app guard is verified on a throwaway commit.",
+  "description": "In AnthusAI/DataParade-newsroom on a branch from develop: pin the current Papyrus release in all four places; papyrus.config.ts uses distribution.create for articles.dataparade.io and drops the edgeDistributionArn literal; infra/site.json drops aws.accountId and the Prospectus stage ARN, sets cms.domainName dataparade.io and domainPrefix newsroom, new Cognito prefix, OAuth redirects, sending identity news.dataparade.io, autoDeploy false and the ci leftblock-receipt gate; amplify.yml gets the owning-app guard; add infra/stacks.json, npm run ci and the pre-push hook. NO .github/workflows (no Actions minutes). npm test stays green with new-host cases. No account ids, app ids or emails in Git. Merge locally only after the old-app guard is verified on a throwaway commit.",
   "type": "task",
   "status": "open",
   "priority": 1,
@@ -14,7 +14,7 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-11-30T18:17:49.407685Z",
-  "updated_at": "2026-11-30T18:17:49.407724Z",
+  "updated_at": "2026-11-30T18:23:35.034038Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
