@@ -358,10 +358,10 @@ def save(client, request: LocalizeRequest, outcome: dict[str, Any], *, now: str 
                                                  "ownerVersionNumber": number, "role": PROVENANCE_ROLE, "sortKey": PROVENANCE_ROLE,
                                                  "filename": "provenance.json", "content": provenance, "now": now})
     upload_attachment_body(client, entry["attachment"], entry["body"])
-    superseded = [row for row in versions if row.get("versionState") != "superseded"]
-    for row in superseded:
-        client.update_record("Item", superseding_update(row))
-    close_superseded_flags(client, superseded, record, now=now)
+    for row in versions:
+        if row.get("versionState") != "superseded":
+            client.update_record("Item", superseding_update(row))
+    close_superseded_flags(client, versions, record, now=now)   # every version of the lineage, not only the ones this save supersedes
     from ..story_checklist import record_translation_steps
 
     record_translation_steps(client, record, provenance.get("checklist") or {}, now=now)   # the language's own checklist rows: translate, faithfulness, copy edit
@@ -373,16 +373,17 @@ def save(client, request: LocalizeRequest, outcome: dict[str, Any], *, now: str 
 LEGACY_HOLD_PREFIX = "localize-"
 
 
-def close_superseded_flags(client, superseded: list[dict[str, Any]], record: dict[str, Any], *, now: str | None = None) -> list[str]:
-    """Closes, as superseded, the flag review request an older release raised for each version of the translation that ``record`` replaces: nobody can answer
-    it and the new version is the translation the agent declared done. One point read for each replaced version (the id comes from its run key), never a list
-    of the open requests. Returns the ids closed."""
+def close_superseded_flags(client, versions: list[dict[str, Any]], record: dict[str, Any], *, now: str | None = None) -> list[str]:
+    """Closes, as superseded, every open flag review request an older release raised on this translation lineage: one for each version it ever saved as held (the
+    successive older runs of one Story each raised their own, up to six). Nobody can answer them and the new version is the translation the agent declared done.
+    ``versions`` are all the lineage's versions, read through the lineage index by the save; each id comes from its version's run key and is one point read, never
+    a list of the open requests. Returns the ids closed."""
     from datetime import datetime
 
     from ..review_requests import read_review, withdraw_review
 
     closed = []
-    for row in superseded:
+    for row in versions:
         run_key = str(_metadata(row).get("localization", {}).get("runKey") or "")
         request_id = f"{LEGACY_HOLD_PREFIX}{run_key[:24]}"
         existing = client.get_record("ReviewRequest", request_id) if run_key else None

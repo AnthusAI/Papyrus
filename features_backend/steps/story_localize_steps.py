@@ -49,6 +49,16 @@ SPANISH = {
 USAGE = {"input_tokens": 1000, "output_tokens": 500}
 
 
+class Clock:
+    """The run's clock, advanced by the scripted agent."""
+
+    def __init__(self):
+        self.now = 1_000_000.0
+
+    def __call__(self):
+        return self.now
+
+
 class Scripted:
     """The translator, the judge and the agent: tables of what each answers, and a record of every request.
 
@@ -81,6 +91,7 @@ class Scripted:
     def agent_turn(self, request):
         self.agent_requests.append(request)
         self.spend.add("agent", self.model, USAGE)
+        self.world.clock.now += self.world.turn_seconds   # a turn takes this long on the run's clock
         turn = 1 + max([int(item["call_id"].split("-")[1]) for item in request["input"] if item.get("type") == "function_call"] or [0])   # the turns the conversation already holds
         scripted = getattr(self.world, "first_calls", [])
         calls = scripted[turn - 1] if turn <= len(scripted) else self._decide(request, turn)
@@ -167,6 +178,9 @@ def step_story(context, story, number):
     context.judge_alarms: dict[str, dict] = {}
     context.first_calls: list[list[tuple[str, dict]]] = []
     context.summary = "Checked every block; nothing was left to change."
+    context.clock = Clock()
+    context.turn_seconds = 0.0
+    context.window_seconds = None   # how long the runner gives a run before it stops it; None: no limit
     context.judge_down = False
     context.ceiling = None
     context.paragraphs = [P1, P2, IMAGE]
@@ -236,7 +250,8 @@ def _run(context):
             mock.patch("papyrus_content.model_attachments.upload_attachment_body", _upload(context)), \
             mock.patch("papyrus_content.model_attachments.download_attachment_buffer", lambda client, row: context.files.get(row["storagePath"])):
         try:
-            context.output = localize_story(context.client, story=STORY, language=context.language, models=context.models.bind)
+            deadline = None if context.window_seconds is None else context.clock.now + context.window_seconds
+            context.output = localize_story(context.client, story=STORY, language=context.language, models=context.models.bind, deadline=deadline, clock=context.clock)
         except Exception as error:   # noqa: BLE001 - the scenario reads the failure
             context.error = error
             context.output = None
@@ -1216,3 +1231,98 @@ def step_no_open_review(context):
     from papyrus_content.review_requests import rows_in_state
 
     assert not rows_in_state(context.client, "open")
+
+
+# --- the runner's time window -------------------------------------------------------------------------------------------------------------------
+
+@given("the runner stops a run {window:d} seconds after it starts and every turn of the agent takes {turn:d} seconds")
+def step_window(context, window, turn):
+    context.window_seconds, context.turn_seconds = window, float(turn)
+
+
+@given("the agent needs {count:d} turns: it checks every block {checks:d} times and then declares the translation done")
+def step_long(context, count, checks):
+    assert count == checks + 1, (count, checks)
+    context.first_calls = [[("check", {"blocks": []})] for _ in range(checks)] + [[("done", {"summary": context.summary})]]
+
+
+@given('the translation was requested through the automation "{automation}" and asks for a clean result to be published')
+def step_requested_through_automation(context, automation):
+    row = context.client.tables["LocalizationRequest"][f"{STORY}#es-419"]
+    row.update(automationId=automation, publish=True, requestedAt="2026-11-29T09:00:00Z")   # asked a day ago: the put-back is a new request, whatever the clock says
+    context.requested_at = row["requestedAt"]
+
+
+@then("the run stopped itself before the runner's limit, saying it continues in a new wake")
+def step_stopped_itself(context):
+    assert context.error is None, context.error
+    out = context.output
+    assert out["outcome"] == "waiting" and "time window" in out["reason"] and "new wake" in out["reason"], out
+    assert context.clock.now - 1_000_000.0 < context.window_seconds, context.clock.now
+
+
+@then("its {count:d} turns are stored")
+def step_turns_stored(context, count):
+    stored = [row["sortKey"] for row in context.client.tables["ModelAttachment"].values() if row["role"] == "localize_stage" and row["sortKey"].startswith("agent/")]
+    assert len(stored) == count, stored
+
+
+@then('the request "{request_id}" is wanted again for a new wake, still naming its automation and its publish choice')
+def step_requeued(context, request_id):
+    row = context.client.tables["LocalizationRequest"][request_id]
+    assert row["state"] == "wanted" and row["automationId"] == "mom.story-localize" and row["publish"] is True, row
+    assert row["requestedAt"] != context.requested_at and "time window" in row["reason"], row
+
+
+@when("the new wake starts and the runner gives it {window:d} seconds")
+def step_new_wake(context, window):
+    context.window_seconds = window
+    _run(context)
+
+
+@then("the agent was asked only for the turns that were missing")
+def step_only_missing(context):
+    assert len(context.models.agent_requests) == 1, len(context.models.agent_requests)
+
+
+@then("the translation run took {count:d} turns of the agent in all")
+def step_all_turns(context, count):
+    assert _provenance(context)["agent"]["turns"] == count, _provenance(context)["agent"]
+
+
+@then("no run ended failed or timed out")
+def step_not_failed(context):
+    assert context.error is None and context.output["outcome"] == "saved", (context.error, context.output)
+    assert context.client.tables["LocalizationRequest"][f"{STORY}#es-419"]["state"] == "saved"
+
+
+@given("older releases held that translation three times and each raised its own open flag review request, and another lineage has one too")
+def step_three_flags(context):
+    from papyrus_content.review_requests import raise_review
+
+    context.old_flags = []
+    for number in range(1, 4):
+        run_key = f"oldrun{number}" + "0" * 20
+        context.client.tables["Item"][f"{LINEAGE}-old{number}"] = {
+            "id": f"{LINEAGE}-old{number}", "lineageId": LINEAGE, "versionNumber": 0, "versionState": "superseded", "type": "article", "status": "draft",
+            "language": "es-419", "languageGroupId": STORY, "metadata": json.dumps({"localization": {"outcome": "held", "runKey": run_key}})}
+        flag = f"localize-{run_key[:24]}"
+        raise_review(context.client, subject={"type": "story", "id": LINEAGE}, mode="flag", raised_by="papyrus.story.localize", reason="The es-419 translation is held: numbers", request_id=flag)
+        context.old_flags.append(flag)
+    raise_review(context.client, subject={"type": "story", "id": "story-other--es-419"}, mode="flag", raised_by="papyrus.story.localize", reason="held", request_id="localize-elsewhere")
+
+
+@then('all the flag review requests on "{lineage}" are closed as superseded')
+def step_all_closed(context, lineage):
+    from papyrus_content.review_requests import get_review
+
+    for flag in context.old_flags:
+        closed = get_review(context.client, flag)
+        assert closed["state"] == "withdrawn" and "Superseded" in json.dumps(closed["history"]), closed
+
+
+@then("the other lineage's flag is still open")
+def step_other_open(context):
+    from papyrus_content.review_requests import get_review
+
+    assert get_review(context.client, "localize-elsewhere")["state"] == "open"

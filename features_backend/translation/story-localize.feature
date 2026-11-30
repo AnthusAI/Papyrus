@@ -13,7 +13,9 @@ Feature: A published Story is translated by an agent that revises it against the
   version it came from and a provenance record: models, rule versions, every turn of the agent (the findings it was shown, its revisions, its dismissals with
   their reasons, its summary) and cost. Nothing is published, and the English Story is never changed except for advice about stock phrasing it shares
   with its translation. Spend is a budget, never a verdict: a run that reaches its budget waits, with every turn stored, and resumes where it stopped; cost
-  above the learned prediction band is only recorded. The models are scripted here; nothing reaches a network.
+  above the learned prediction band is only recorded. The runner stops a run after the time limit it configured and passed into the run; a long translation
+  stops itself safely before that, with every turn stored, and asks for its own next wake, which continues from the stored turns, so a long article never ends failed
+  or timed out. The models are scripted here; nothing reaches a network.
 
   A run starts only from the desired-state record for its Story and language (LocalizationRequest, `{languageGroupId}#{language}`), which
   names the newest published source version to translate. `papyrus stories localize` writes it and starts the site's translation automation;
@@ -255,6 +257,14 @@ Feature: A published Story is translated by an agent that revises it against the
     And the older release's review request is closed as superseded by the new version
     And no review request for the translation is open
 
+  Scenario: Saving a translation closes every flag older runs raised on its lineage
+    Given the translation run for "es-419" has finished
+    And older releases held that translation three times and each raised its own open flag review request, and another lineage has one too
+    When the English Story is republished as version 4 with one paragraph changed and the translation asked for again
+    And the translation run for "es-419" runs
+    Then all the flag review requests on "story-waymo--es-419" are closed as superseded
+    And the other lineage's flag is still open
+
   Scenario: No translation is held or failed
     When the translation run for "es-419" runs
     Then the run's outcome is the translation the agent declared done
@@ -302,6 +312,22 @@ Feature: A published Story is translated by an agent that revises it against the
     Then the translator is not called again
     And the run is saved
     And the run was never marked held or failed for its cost
+
+  Scenario: A long translation reaches the runner's time window, stores its turns and finishes in a new wake
+    Given the translation was requested through the automation "mom.story-localize" and asks for a clean result to be published
+    And the runner stops a run 350 seconds after it starts and every turn of the agent takes 100 seconds
+    And the agent needs 4 turns: it checks every block 3 times and then declares the translation done
+    When the translation run for "es-419" runs
+    Then the run stopped itself before the runner's limit, saying it continues in a new wake
+    And its 3 turns are stored
+    And no translation is saved
+    And the request "story-waymo#es-419" is wanted again for a new wake, still naming its automation and its publish choice
+    When the new wake starts and the runner gives it 840 seconds
+    Then the translator is not called again
+    And the agent was asked only for the turns that were missing
+    And the translation run took 4 turns of the agent in all
+    And no run ended failed or timed out
+    And the request "story-waymo#es-419" is saved with the run's key
 
   Scenario: Cost above the learned prediction band never stops a run
     Given the learned band for "es-419" is far below what this run costs

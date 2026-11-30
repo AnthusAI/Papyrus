@@ -19,7 +19,8 @@ Stages, each stored under a key made of its inputs so a re-run of an interrupted
    that blocks (an error-severity faithfulness finding, or a finding of a rule measured precise) and was neither fixed nor dismissed goes back to
    the agent as its next observation. A finding about what the translation must keep as the English has it (a link target, an image or figure
    directive, a protected attribute, the block structure: ``INVARIANT_POLICIES``) cannot be dismissed. There is no number of rounds: the loop ends
-   when the agent's ``done`` is accepted, or when the run's budget is reached and it waits.
+   when the agent's ``done`` is accepted, when the run's budget is reached and it waits, or when the runner's time window is nearly used: the run then stops
+   itself with every turn stored and asks for its own next wake (``deadline``, ``_window_closing``).
 6. **record**: the translation is assembled and checked whole against the source, and the provenance is built: every turn (the findings shown, the
    revisions, the dismissals with their reasons, the agent's summary) and what a person's replaced wording said. Saving and the report back to the
    English Story are the caller's (``record``): this module writes nothing.
@@ -36,6 +37,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Protocol
 
@@ -217,15 +219,30 @@ def _document_finding_id(finding: Finding) -> str:
     return "document:" + hashlib.sha256(f"{finding.policy}|{finding.message}|{finding.excerpt}".encode("utf-8")).hexdigest()[:8]
 
 
+def _now() -> float:
+    return time.time()
+
+
 class _Pause(Exception):
-    """The run's budget is reached: the run waits, with every turn stored, and resumes where it stopped."""
+    """The run stops safely, with every turn stored, and resumes where it stopped. ``requeue`` is True when the time window is what ended it: the run then
+    asks for its own next wake. A reached budget waits until budget is available."""
+
+    def __init__(self, reason: str, requeue: bool = False):
+        super().__init__(reason)
+        self.requeue = requeue
 
 
 class Localizer:
     """Runs the stages for one request. ``models`` makes every model call; ``stages`` keeps what each stage produced."""
 
-    def __init__(self, request: LocalizeRequest, *, models: LocalizeModels, spend: Spend, stages: StageStore):
+    def __init__(self, request: LocalizeRequest, *, models: LocalizeModels, spend: Spend, stages: StageStore, deadline: float | None = None,
+                 clock: Callable[[], float] | None = None):
         self.request, self.models, self.spend, self.stages = request, models, spend, stages
+        #: The moment the runner stops this process (``agent_gate.run_context.DEADLINE_KEY``), as the runner configured it; None when nothing limits it.
+        self.deadline, self.clock = deadline, clock or _now
+        self.began = self.clock()
+        self.worked = False          # a model call was made in this process (a call answered from a stored stage is not work)
+        self.longest = 0.0           # the longest step seen in this process: the setup, then each turn of the loop with its checks
         self.languages = {"source": request.source.language, "target": request.language,
                           "source_name": _language_name(request.source.language), "target_name": _language_name(request.language)}
         self.turns: list[dict[str, Any]] = []        # every turn of the agent: its calls, the findings it was shown, its summary at the end
@@ -258,7 +275,7 @@ class Localizer:
         try:
             self._agent(slots)
         except _Pause as pause:
-            return self._outcome(slots, "waiting", str(pause), characters)
+            return self._outcome(slots, "waiting", str(pause), characters, requeue=pause.requeue)
         return self._outcome(slots, None, None, characters)
 
     # --- stage 3: the draft --------------------------------------------------------------------------------------------------------------------
@@ -289,6 +306,7 @@ class Localizer:
             answer = self.stages.get(key)
             if answer is None:
                 answer = self.models.translate(payload)
+                self.worked = True
                 self.stages.put(key, answer)
             replies = {reply.get("id"): reply.get("text") for reply in answer.get("blocks") or [] if isinstance(reply, dict)}
             problems = {}
@@ -321,6 +339,7 @@ class Localizer:
         stored = self.stages.get(key)
         if stored is None:
             faithful, _ = checker.faithfulness(source, target)
+            self.worked = True
             copy_edit, _ = checker.copy_edit(target)
             stored = {"findings": [_finding_payload(f) for f in faithful + copy_edit]}
             self.stages.put(key, stored)
@@ -374,15 +393,21 @@ class Localizer:
         if not work and not self._open_document(slots):
             return   # nothing was translated and no check has a finding that blocks: there is no draft for the agent to improve
         transcript: list[dict[str, Any]] = [{"role": "user", "content": json.dumps(self._opening(slots, machine, work), ensure_ascii=False)}]
+        self.longest = max(self.longest, self.clock() - self.began)   # the draft and the first checks are a step too
         while True:
             reason = self._budget_reached()
             if reason:
                 raise _Pause(reason)
+            closing = self._window_closing()
+            if closing:
+                raise _Pause(closing, requeue=True)
+            step_began = self.clock()
             request = {"languages": self.languages, "registerNotes": self.request.register_notes, "input": list(transcript)}
             key = stage_key("agent", self.models.model, PROMPT_VERSION, request)
             reply = self.stages.get(key)
             if reply is None:
                 reply = self.models.agent_turn(request)
+                self.worked = True
                 if reply.get("calls"):
                     self.stages.put(key, reply)
             calls = reply.get("calls") or []
@@ -399,6 +424,7 @@ class Localizer:
                                {"type": "function_call_output", "call_id": call.get("callId"), "output": json.dumps(output, ensure_ascii=False)}]
                 if finished:
                     break
+            self.longest = max(self.longest, self.clock() - step_began)
             if finished:
                 return
 
@@ -408,6 +434,18 @@ class Localizer:
         if ceiling is not None and spent >= ceiling:
             return f"the run's cost ${spent:.4f} reached its budget ${ceiling:.4f}; the run waits for budget and resumes where it stopped"
         return None
+
+    def _window_closing(self) -> str | None:
+        """Why the run must stop now, safely, before the runner stops it, or None. The runner's own deadline is the one it configured and passed in; the room one more
+        step needs is the longest step this process has seen (the setup, or a turn with its checks), so no number is fixed here. A process that has made no model
+        call yet goes on, so a wake always makes progress and the next one is never asked to start where this one would stop."""
+        if self.deadline is None or not self.worked:
+            return None
+        remaining = self.deadline - self.clock()
+        if remaining > self.longest:
+            return None
+        return (f"the run reached its time window with {max(remaining, 0):.0f} s left and its longest step took {self.longest:.0f} s; "
+                f"every turn is stored and the run continues in a new wake")
 
     def _opening(self, slots: list[_Slot], machine: list[_Slot], work: list[_Slot]) -> dict[str, Any]:
         entries = self.request.glossary.entries_in([slot.source.text for slot in work], self.request.source.language)
@@ -581,7 +619,7 @@ class Localizer:
 
     # --- stage 6: assemble, check whole, record --------------------------------------------------------------------------------------------------
 
-    def _outcome(self, slots: list[_Slot], stopped: str | None, stopped_reason: str | None, characters: int) -> dict[str, Any]:
+    def _outcome(self, slots: list[_Slot], stopped: str | None, stopped_reason: str | None, characters: int, *, requeue: bool = False) -> dict[str, Any]:
         request = self.request
         title = next((slot.text for slot in slots if slot.source.kind == "title"), "")
         deck = next((slot.text for slot in slots if slot.source.kind == "deck"), "")
@@ -633,7 +671,7 @@ class Localizer:
             "checklist": _checklist(outcome, len(self.dismissals), request.source.content_hash),
         }
         return {"story": request.localization_lineage, "language": request.language, "reason": provenance["reason"],
-                "outcome": outcome, "published": False, "rounds": len(self.turns), "costUsd": round(cost, 6),
+                "outcome": outcome, "published": False, "rounds": len(self.turns), "costUsd": round(cost, 6), "requeue": requeue,
                 "findings": provenance["findings"], "runKey": request.run_key,
                 "translation": {"title": title, "deck": deck, "fields": translated_fields, "body": body, "blocks": [s.text for s in slots]},
                 "provenance": provenance}
