@@ -94,7 +94,10 @@ papyrus stories localize --all --all-languages --updated-since 7d [--updated-bef
   is no state of a request any more (the index is not read for it, so such a request is no record at all) and a version saved with the outcome `held` is not a finished translation, so
   every one of them is planned as to do and ends with a translation the agent declared done. Running the command again does only that. When the record names this very text but does not say its run finished (`wanted`, `started`, `failed`, `stopped` or `waiting`: a run that ended, for example on a reset connection, after saving and before
   writing its outcome, or a request written again and not yet run), the survey reads that one translation: if it was made from exactly this text and its
-  run saved it, the row is up to date. Only Stories that have such a record are read this way; the survey never reads one lineage per Story.
+  run saved it and an agent was shown every finding of its text, the row is up to date.
+  **A translation no agent reviewed is remaining work too**, whatever its record says: a version saved from a kept draft (the English unchanged, so no block was translated) with findings that
+  did not block, by a release that ran no agent for it, has findings no agent ever saw. The version records whether its agent saw them (`metadata.localization.agentReviewed`, and `agent.reviewed` in its provenance); one saved before that was
+  recorded counts as reviewed when its run took any turn, and otherwise when its provenance has no finding left. The survey reads the version row of each Story that has a finished request (one read of its lineage through the index, never a scan) and plans the ones that were not reviewed, so nothing is migrated and no list of Stories is kept.
   The same transient-failure rule covers every read of the command, including the downloads and uploads of the attachment store: a read is sent again with a growing pause on a reset connection, a timeout or a data-store
   timeout, up to five attempts, and a failure that persists is that row's `cannot be planned` reason (or `failed`) with its real message.
 - **`--updated-since DATE` and `--updated-before DATE`** keep only the Stories whose source text was updated in a range, for every mode: a dry run, a run in
@@ -205,6 +208,8 @@ those blocks, the findings about the whole text, and any wording of a person tha
 its next observation, and the loop goes on. **What cannot be dismissed** (`engine.INVARIANT_POLICIES`): a finding of the rules `links`, `citations`, `code`, `directives` and `structure`: a
 dropped or changed link target, a missing or misplaced image or figure directive, a changed protected attribute, a block that gained or lost a paragraph. The agent must fix those. Findings about the whole
 text have no dismissal at all. Advice (a finding that does not block) may be acted on and never holds `done` back.
+
+**Every finding is shown to the agent.** The loop runs when any machine-owned block has a finding, blocking or not, that no agent has been shown for its current text; a block kept from an earlier version counts as reviewed only when that version's agent was shown its findings (`agent.reviewed` in its provenance, which a kept block carries while its English is unchanged). It is skipped only when there is no finding at all or when the earlier version's agent already reviewed the text. A `done` that comes before the agent has seen the findings of a block it revised is answered with them (`unseen`) and accepted on the next `done`: the agent may leave them, it must have seen them.
 
 **No number of rounds.** The loop ends when `done` is accepted, when the run's budget is reached, or when the runner's time window is nearly used. The caller's ceiling pauses the run (`outcome: waiting`, nothing saved); every turn is stored, so the run
 resumes where it stopped when it is started again (the site's own budget is the runner's spend stop: a paid wake at the budget waits for the next cycle and is released, `spend_stop.py`). Cost above the prediction band is recorded, never a reason to stop.

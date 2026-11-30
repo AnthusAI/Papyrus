@@ -272,6 +272,41 @@ Feature: A published Story is translated by an agent that revises it against the
     And no review request was raised for the translation
     And the provenance has no held outcome
 
+  Scenario: A reused draft with non-blocking findings goes through the agent loop
+    An older release saved this translation from a draft it kept, and no agent was shown the findings left on it, none of which block. The English is
+    unchanged, so every block is reused and nothing is translated, yet a finding no agent has seen for this text is work: the agent is shown it, may leave it, and then
+    calls done.
+    Given the English Story's second paragraph says "Many Americans say the report covers 12 cities."
+    And the translator writes "Muchos estadounidenses dicen que el informe abarca 12 ciudades." for the second paragraph
+    And the translation run for "es-419" has finished
+    And an older release saved that translation with its findings never shown to an agent
+    When the translation is asked for again by a newer release
+    Then no block was sent to the translator
+    And the agent was shown the name finding on the second paragraph, which does not block
+    And the agent was asked for at least one turn and its done was accepted
+    And the provenance says an agent reviewed the text
+    And the findings it left are in the provenance as they were
+
+  Scenario: A version already accepted by the agent with unchanged source is not re-reviewed
+    The same text with the same findings, shown to an agent and accepted with its done, is not shown again: a newer release saves it again with no model call, and the new version records that it was reviewed.
+    Given the English Story's second paragraph says "Many Americans say the report covers 12 cities."
+    And the translator writes "Muchos estadounidenses dicen que el informe abarca 12 ciudades." for the second paragraph
+    And the translation run for "es-419" has finished
+    When the translation is asked for again by a newer release
+    Then no block was sent to the translator
+    And the agent was never asked for a turn
+    And the provenance says an agent reviewed the text
+
+  Scenario: Done is not accepted until the agent has seen every finding of the text as it is now
+    A block the agent revised is a new text. Its findings that do not block are shown with the answer to a done that came before the agent checked it, so
+    the agent has seen them; it may leave them and calls done again.
+    Given the English Story's second paragraph says "Many Americans say the report covers 12 cities."
+    And the translator writes "Many Americans dicen que el informe abarca 12 ciudades." for the second paragraph
+    And the agent revises the second paragraph to say "Muchos estadounidenses dicen que el informe abarca 12 ciudades." and declares the translation done in the same turn
+    When the translation run for "es-419" runs
+    Then done was first refused only because the agent had not seen the finding of the revised text, and then accepted
+    And the saved translation says "Muchos estadounidenses dicen que el informe abarca 12 ciudades."
+
   Scenario: Running it twice does nothing the second time
     Given the translation run for "es-419" has finished
     When the same run is started again
