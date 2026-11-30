@@ -41,13 +41,16 @@ class RunStore:
                                ExpressionAttributeNames={"#status": "status"},
                                ExpressionAttributeValues={":running": "running", ":usd": amount})
 
-    def finish(self, run_id: str, status: str, summary: dict) -> None:
-        self.table.update_item(Key=self.key(run_id),
-                               UpdateExpression="SET #status = :status, completedAt = :stamp, resultSummary = :summary",
+    def finish(self, run_id: str, status: str, summary: dict, *, reserved_usd: str | None = None) -> None:
+        update = "SET #status = :status, completedAt = :stamp, resultSummary = :summary"
+        values = {":running": "running", ":status": status, ":stamp": self.stamp(), ":summary": summary}
+        if reserved_usd is not None:
+            update += ", reservedUsd = :usd"
+            values[":usd"] = reserved_usd
+        self.table.update_item(Key=self.key(run_id), UpdateExpression=update,
                                ConditionExpression="#status = :running",
                                ExpressionAttributeNames={"#status": "status"},
-                               ExpressionAttributeValues={":running": "running", ":status": status,
-                                                          ":stamp": self.stamp(), ":summary": summary})
+                               ExpressionAttributeValues=values)
 
 
 def _unavailable() -> AnnouncementError:
@@ -60,14 +63,26 @@ def record_search(store: RunStore, query: str, limit: int, subject: str, search:
     except Exception as error:
         raise _unavailable() from error
     reserved = False
+    reservation_write_failed: str | None = None
 
     def reservation(amount: str) -> None:
-        nonlocal reserved
+        nonlocal reserved, reservation_write_failed
         reserved = True
-        store.reserve(run_id, amount)
+        try:
+            store.reserve(run_id, amount)
+        except Exception:
+            reservation_write_failed = amount
+            raise AnnouncementError("search_reservation_receipt_failed",
+                                    f"Nothing was searched on X. ${amount} was reserved from the site's allowance; "
+                                    "check the budget before retrying.") from None
 
     def failed(code: str) -> None:
-        store.finish(run_id, "failed" if reserved else "refused", {"errorCode": code})
+        summary = {"errorCode": code}
+        if reservation_write_failed is not None:
+            store.finish(run_id, "failed", {**summary, "providerRequestMade": False},
+                         reserved_usd=reservation_write_failed)
+        else:
+            store.finish(run_id, "failed" if reserved else "refused", summary)
 
     try:
         result = search(reservation)
@@ -75,6 +90,9 @@ def record_search(store: RunStore, query: str, limit: int, subject: str, search:
         try:
             failed(error.code)
         except Exception:
+            if reservation_write_failed is not None:
+                return {"ok": False, "runId": run_id, "error": error.code,
+                        "message": f"{error.message} The run receipt could not be saved."}
             return {"ok": False, "runId": run_id, "error": "search_run_update_failed",
                     "message": "The search ended, but its outcome could not be saved. Check the budget before retrying."}
         return {"ok": False, "runId": run_id, "error": error.code, "message": error.message}

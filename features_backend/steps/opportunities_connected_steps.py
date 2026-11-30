@@ -215,3 +215,40 @@ def budget_refusal_receipt(context):
     assert rows[0]["resultSummary"] == {"errorCode": "search_budget_exhausted"}
     assert "reservedUsd" not in rows[0]
     assert context.opp_open.call_count == 1
+
+
+@given("the site's first reservation receipt update fails")
+def fail_reservation_receipt(context):
+    context.opportunity_run_store.reserve = Mock(side_effect=RuntimeError("test receipt update failure"))
+
+
+@then("the editor sees that allowance was reserved without an X request")
+def allowance_held_without_search(context):
+    answer = context.opp_answer
+    assert not answer["ok"] and answer["error"] == "search_reservation_receipt_failed", answer
+    assert "Nothing was searched on X" in answer["message"] and "$0.150 was reserved" in answer["message"]
+    context.opp_accounts.access_token.assert_not_called()
+    context.opp_open.assert_not_called()
+    rows = [row for row in context.opp_table.scan()["Items"] if row["pk"].startswith("SPEND#alpha#x:5:opportunities#")]
+    assert len(rows) == 1 and int(rows[0]["microUsd"]) == 150_000
+
+
+@then("the failed receipt explains the reserved allowance and zero provider calls")
+def recovered_reservation_receipt(context):
+    key = context.opportunity_run_store.key(context.opp_answer["runId"])
+    row = context.opp_table.get_item(Key=key)["Item"]
+    assert row["status"] == "failed" and row["reservedUsd"] == "0.150"
+    assert row["resultSummary"] == {"errorCode": "search_reservation_receipt_failed", "providerRequestMade": False}
+
+
+@given("the site's receipt recovery write also fails")
+def fail_recovery_receipt(context):
+    context.opportunity_run_store.finish = Mock(side_effect=RuntimeError("test recovery write failure"))
+
+
+@then("the response says the receipt could not be saved")
+def no_saved_receipt(context):
+    answer = context.opp_answer
+    assert "The run receipt could not be saved." in answer["message"]
+    row = context.opp_table.get_item(Key=context.opportunity_run_store.key(answer["runId"]))["Item"]
+    assert row["status"] == "running" and "reservedUsd" not in row

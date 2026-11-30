@@ -54,3 +54,20 @@ Feature: A newsroom editor can search X with the publication's existing connecti
     And the site records search runs
     When a signed-in editor requests opportunities twice
     Then the second run records the budget refusal without making a second request
+
+  Scenario: A failed receipt update does not send the search and records the allowance held
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    And the site's first reservation receipt update fails
+    When a signed-in editor requests opportunities
+    Then the editor sees that allowance was reserved without an X request
+    And the failed receipt explains the reserved allowance and zero provider calls
+
+  Scenario: If recovery also fails the editor still learns what happened to the allowance
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    And the site's first reservation receipt update fails
+    And the site's receipt recovery write also fails
+    When a signed-in editor requests opportunities
+    Then the editor sees that allowance was reserved without an X request
+    And the response says the receipt could not be saved

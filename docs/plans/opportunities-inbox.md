@@ -19,3 +19,8 @@ An Opportunity is a private editorial record linking one concrete public convers
 An administrator enables discovery separately from Announcements and sets a search allowance. A search can return no suggestions. Your newsroom shows whether it found nothing or could not run, and separates reserved allowance from estimated provider cost. Papyrus does not keep a copy of the search feed. X charges for provider reads under your account’s plan. No credential has to be copied into the CLI.
 
 This text is a draft for the planned inbox, not a statement about what has shipped.
+
+## Follow-up acceptance cases
+
+- Fail the first reservation receipt update after the ledger accepted the reservation. The provider receives zero requests; a recovery write records the amount held and why the run stopped. If both writes fail, the editor still gets the known allowance amount and confirmation that this search did not contact X. A crash or indefinite outage between writes can still leave an incomplete receipt. Before agent retries, make admission and reservation reconcile against an idempotent request ID and test that replay cannot reserve a second time.
+- Include a recent reply whose root is older than the search window, an earlier reply that already makes the proposed point, and a target that becomes unavailable. Record the age and scope of the check; label one-page or time-window coverage as partial, and link to the live conversation rather than claiming no one has made the point.
