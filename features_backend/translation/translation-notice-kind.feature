@@ -16,7 +16,7 @@ Feature: A translated page says what it is, and never claims AI for copy a perso
     And the English Story is served by a site that publishes Spanish under "es"
 
   Scenario: A machine translation still says an AI translated it
-    Given a scripted translator, judge and repairer for "es-419"
+    Given a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
     And the translation run for "es-419" has finished
     When a person publishes the "es-419" translation

@@ -4,7 +4,7 @@ One ``LocalizationRequest`` row per language group and language (id ``{languageG
 should be translated. Whoever wants a translation writes it: ``papyrus stories localize`` today, the English publish next (M2, PPY-251157).
 A newer request overwrites the older one (coalescing); a run reads the row before it translates and stops, writing nothing, when the row
 names a newer source than the one it was started for, so an out-of-order run never replaces newer work. The run records its outcome on the row
-(``state``: wanted, started, saved, held, waiting, failed, stopped, unchanged, published; ``runKey``; ``reason``), so the row also answers "where does the
+(``state``: wanted, started, saved, waiting, failed, stopped, unchanged, published; ``runKey``; ``reason``), so the row also answers "where does the
 Chinese translation of this Story stand". The row is also the queue of the automatic trigger (``auto.py``, ``dispatch.py``): ``wanted`` rows are the
 runs still to start (the ``localizationRequestsByState`` index finds them without reading the table), ``automationId`` names the Automation that runs
 them and ``publish`` says the run's clean result is published when it is saved.
@@ -20,9 +20,9 @@ def utc_now_iso() -> str:   # as publishing.utc_now_iso, kept here so the dispat
 
 
 MODEL = "LocalizationRequest"
-STATES = ("wanted", "started", "saved", "held", "waiting", "failed", "stopped", "unchanged", "published")
+STATES = ("wanted", "started", "saved", "waiting", "failed", "stopped", "unchanged", "published")
 #: States of a request whose translation exists for the source it names (the run finished, whatever came after): nothing is left to run.
-DONE_STATES = ("saved", "held", "unchanged", "published")
+DONE_STATES = ("saved", "unchanged", "published")
 
 
 def request_id(language_group: str, language: str) -> str:
@@ -49,11 +49,11 @@ def want(client, *, source: dict[str, Any], language: str, requested_by: str, au
 
 def settled(client, *, source: dict[str, Any], language: str, requested_by: str, state: str, run_key: str, reason: str | None = None,
             now: str | None = None) -> dict[str, Any]:
-    """Writes the request for ``source`` and ``language`` already finished (``saved`` or ``held``), for a translation that was not made by a run: finished
+    """Writes the request for ``source`` and ``language`` already finished (``saved``), for a translation that was not made by a run: finished
     copy a person or an agent wrote (``import_copy``). The request names no automation and never asks for a publish, so the dispatcher leaves it alone, and
     ``papyrus stories localize --all`` counts the language of this Story as up to date for exactly this source text."""
-    if state not in ("saved", "held"):
-        raise ValueError("A request settled without a run is saved or held.")
+    if state != "saved":
+        raise ValueError("A request settled without a run is saved.")
     now = now or utc_now_iso()
     record = _record(source, language, requested_by, now, state=state, runKey=run_key, reason=(reason or None) and reason[:1000], automationId=None, publish=False)
     client.upsert(MODEL, record)

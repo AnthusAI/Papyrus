@@ -472,11 +472,12 @@ def papyrus_record_editor_review(story: str, version: str, review: dict, model: 
 
 
 def papyrus_localize_story(story: str, language: str, ceiling_usd: float = 0.0, source_version: int = 0, automation_id: str = "", procedure_key: str = "") -> dict:
-    """Translate the published version of a Story into one language (papyrus.story.localize): translate the changed blocks, check every block
-    against the source (parity rules and the bilingual judge) and with the language's copy-edit policies, repair until the findings stop
-    shrinking, and save the result as an unpublished version of the Story's localization (lineage <story>--<language>), author AI. Never
-    publishes. Returns {story, language, version, hold, reason, outcome, published, rounds, revertedBlocks, costUsd, sourceCharacters, findings,
-    runKey}; hold is true when a faithfulness error remains (a flag review request says which). ceiling_usd > 0 caps this run's spend;
+    """Translate the published version of a Story into one language (papyrus.story.localize): draft the changed blocks, then the translator agent revises
+    them against the checks' findings (the parity rules, the bilingual judge and the language's copy-edit policies; tools check, check_document, revise, dismiss and
+    done) until it declares the translation done, and save the result as an unpublished version of the Story's localization (lineage <story>--<language>),
+    author AI. Never publishes. Returns {story, language, version, reason, outcome, published, rounds, costUsd, sourceCharacters, findings, runKey}; outcome is
+    saved (reason is the agent's summary), waiting (the budget was reached: nothing saved, the next start resumes from the stored turns), unchanged or stopped; no
+    translation is held or failed and no review request is raised. ceiling_usd > 0 is this run's budget;
     source_version names the source version the run was started for (0: the published one). automation_id (the automation that started the run) or procedure_key (the registered procedure) names where the earlier runs' cost is read for the prediction. A run with no translation request, or one
     for an older source than the request names, stops before any model call."""
 

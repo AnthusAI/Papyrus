@@ -33,7 +33,7 @@ def test_a_stream_image_decodes_to_a_plain_row():
 
 
 def test_every_state_a_run_can_end_in_frees_a_place():
-    assert set(ENDED) == {"saved", "held", "failed", "stopped", "unchanged", "waiting", "published"}
+    assert set(ENDED) == {"saved", "failed", "stopped", "unchanged", "waiting", "published"}
 
 
 def test_a_deleted_record_changes_nothing_and_a_failed_batch_is_reported_for_retry(capsys):

@@ -15,14 +15,15 @@ What is different from a machine translation, and nothing else:
   copy exactly: a changed or deleted English block under it is a conflict, never an overwrite (``engine.plan_slots``).
 * **No model is called.** The checks are the translation run's own, minus the bilingual judge: the parity rules and the glossary (numbers, links,
   citations, code, directives, structure, house terms) against the English, block by block and for the whole body, and the language's own copy-edit
-  policies. An error-severity faithfulness finding holds the version exactly as it holds a machine translation: ``outcome: held`` and a flag review request
-  that a person answers before the version publishes. Other findings are advice and are printed.
+  policies. An error-severity faithfulness finding is printed and kept in the provenance and leaves the version's "checked against the original" step open, so
+  the version cannot be published until the writer fixes the copy and imports it again, or records the step as skipped with a reason (``papyrus stories step``).
+  There is no held state and no review request (PPY-ca4f1e). Other findings are advice and are printed.
 * **It must line up with the English.** The copy has the same blocks in the same order (the title, the dek, the front matter texts, then the body's blocks,
   separated by blank lines), each block of the same kind. Everything a translator never sees (``blocks.protect``: link targets, web addresses, citations,
   inline code, a figure's ``src`` and ``credit`` and its other settings) and every code block, comment and rule must be the English's, as written.
   Anything else is refused, saving nothing, with the position and what to change.
 
-The desired-state record (``desired_state.settled``) is written finished (``saved``, or ``held``) and names this source text, so
+The desired-state record (``desired_state.settled``) is written finished (``saved``) and names this source text, so
 ``papyrus stories localize --all`` counts the language of the Story as up to date and does not run over it.
 """
 from __future__ import annotations
@@ -40,7 +41,7 @@ from ..publishing import utc_now_iso
 from . import desired_state
 from .blocks import FIELD_PREFIX, FRONT_MATTER_FIELDS, Block, blocks_of, join_body, normalized, protect
 from .checks import Finding
-from .record import NothingToDo, collect, hold, run_key, save
+from .record import NothingToDo, collect, run_key, save
 
 PROCEDURE_KEY = "papyrus.story.import-translation"
 TRANSLATION_KIND = "imported"
@@ -65,19 +66,18 @@ class Copy:
 
 @dataclass
 class Imported:
-    """What an import does (or did): the alignment, the findings, whether it holds, and the saved version."""
+    """What an import does (or did): the alignment, the findings, whether an error-severity faithfulness finding is left unresolved, and the saved version."""
 
     lineage: str
     language: str
     run_key: str
     pairs: list[dict[str, Any]] = field(default_factory=list)
     findings: list[dict[str, Any]] = field(default_factory=list)
-    held: bool = False
+    unresolved: bool = False
     reason: str = ""
     replaces: dict[str, Any] | None = None
     unchanged: bool = False
     record: dict[str, Any] | None = None
-    review_request: str | None = None
 
 
 def _excerpt(text: str) -> str:
@@ -230,18 +230,18 @@ def import_translation(client, *, story: str, language: str, body: str, front_ma
     seen = {(row["policy"], row["message"], row["excerpt"]) for row in findings}
     findings += [_finding_row(None, "body", f) for f in document if (f.policy, f.message, f.excerpt) not in seen]
     remaining = [row for row in findings if row["category"] == "faithfulness" and row["severity"] == "error" and row["status"] == "violation"]
-    reasons = ["faithfulness: " + "; ".join(f"{row['policy']}: {row['message']}" for row in remaining[:5])] if remaining else []
+    reasons = ["faithfulness: " + "; ".join(f"{row['policy']}: {row['message']}" for row in remaining[:5])] if remaining else []   # advice for the writer: nothing is held
 
     key = run_key(source, request.language, procedure_version=PROCEDURE_KEY,
                   checker_versions={**checker.versions, "copy": hashlib.sha256(json.dumps(texts, ensure_ascii=False).encode("utf-8")).hexdigest()[:32],
                                     "writtenBy": written_by, "draftingByAi": drafting_by_ai})
-    request.run_key = key   # the version, its hold and the request all carry the import's own key
+    request.run_key = key   # the version and the request carry the import's own key
     versions = _versions(client, lineage)
     current = next((row for row in versions if row.get("versionState") == "current"), versions[0] if versions else None)
     result = Imported(
-        lineage=lineage, language=request.language, run_key=key, findings=findings, held=bool(reasons), reason="; ".join(reasons),
+        lineage=lineage, language=request.language, run_key=key, findings=findings, unresolved=bool(reasons), reason="; ".join(reasons),
         pairs=[{"block": number, "kind": s.kind, "english": s.text, "copy": c.text} for number, (s, c) in enumerate(pairs, start=1)],
-        replaces=_replaces(current), review_request=_review_id(key) if reasons else None)
+        replaces=_replaces(current))
     existing = desired_state.current(client, source.lineage_id, request.language)
     if existing is not None and existing.get("state") == "started":
         raise ValueError(f"A translation run for {story} in {request.language} is in progress (its request is started). Wait for it to finish, then import.")
@@ -249,7 +249,7 @@ def import_translation(client, *, story: str, language: str, body: str, front_ma
         return result
     now = now or utc_now_iso()
     source_row = {"id": source.version_id, "lineageId": source.lineage_id, "versionNumber": source.version_number, "contentHash": source.content_hash}
-    state = "held" if result.held else "saved"
+    state = "saved"
     if current is not None and _localization(current).get("runKey") == key:   # the same copy again: nothing new to save, the request is written again so it is right
         result.unchanged, result.record = True, current
         desired_state.settled(client, source=source_row, language=request.language, requested_by=applied_by, state=_localization(current).get("outcome") or state,
@@ -259,7 +259,7 @@ def import_translation(client, *, story: str, language: str, body: str, front_ma
     deck = next((c.text for s, c in pairs if s.kind == "deck"), "")
     fields = {s.kind[len(FIELD_PREFIX):]: c.text for s, c in pairs if s.kind.startswith(FIELD_PREFIX)}
     alignment = [{"sourceBlock": s.id, "owner": "human", "pinned": True} for s, _ in pairs]
-    outcome = {"outcome": state, "reason": result.reason, "rounds": 0, "revertedBlocks": 0, "costUsd": 0.0, "hold": result.held,
+    outcome = {"outcome": state, "reason": result.reason, "rounds": 0, "costUsd": 0.0,
                "translation": {"title": title, "deck": deck, "fields": fields, "body": body_markus, "blocks": texts},
                "provenance": _provenance(request, key, pairs, findings, remaining, alignment, state, result.reason, written_by, applied_by, reason, now,
                                          current, lineage)}
@@ -268,16 +268,8 @@ def import_translation(client, *, story: str, language: str, body: str, front_ma
                          byline={"author": written_by, "draftingByAi": drafting_by_ai},
                          localization={"translation": TRANSLATION_KIND, "writtenBy": written_by, "draftingByAi": drafting_by_ai, "importedBy": applied_by, "reason": result.reason,
                                        "outcome": state})
-    if result.held:
-        hold(client, request, result.reason, raised_by=PROCEDURE_KEY)
     desired_state.settled(client, source=source_row, language=request.language, requested_by=applied_by, state=state, run_key=key, reason=result.reason, now=now)
     return result
-
-
-def _review_id(key: str) -> str:
-    from ..localization_publish import hold_request_id
-
-    return hold_request_id(key)
 
 
 def _versions(client, lineage: str) -> list[dict[str, Any]]:
@@ -301,7 +293,7 @@ def _replaces(current: dict[str, Any] | None) -> dict[str, Any] | None:
             "status": current.get("status"), "createdBy": current.get("versionCreatedBy")}
 
 
-def _provenance(request, key, pairs, findings, remaining, alignment, state, reason_held, written_by, applied_by, reason, now, current, lineage) -> dict[str, Any]:
+def _provenance(request, key, pairs, findings, remaining, alignment, state, findings_reason, written_by, applied_by, reason, now, current, lineage) -> dict[str, Any]:
     source = request.source
     clean = not remaining
     counts: dict[str, dict[str, int]] = {}
@@ -319,12 +311,12 @@ def _provenance(request, key, pairs, findings, remaining, alignment, state, reas
         "target": {"language": request.language, "lineageId": lineage},
         "blocks": {"translated": 0, "reused": 0, "pinned": len(alignment), "conflicted": 0, "copied": sum(1 for s, _ in pairs if not s.translated),
                    "sourceCharactersTranslated": 0},
-        "models": None, "versions": request.checker.versions, "rounds": [], "revertedBlocks": 0,
+        "models": None, "versions": request.checker.versions, "rounds": [],
         "findings": counts,
         "remaining": [row for row in findings if row["category"] == "faithfulness" or row["severity"] in ("error", "warn")][:200],
         "reportBack": [],
         "cost": {"totalUsd": 0.0, "byPurpose": {}, "prediction": None, "ceilingUsd": None},
-        "outcome": state, "reason": reason_held,
+        "outcome": state, "reason": findings_reason,
         "alignment": alignment,
         "checklist": {
             "translate": {"done": True, "proof": f"finished copy written by {written_by}, imported by {applied_by}"},

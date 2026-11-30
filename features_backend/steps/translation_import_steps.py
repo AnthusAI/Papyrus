@@ -281,10 +281,10 @@ def step_zh(context, language, group):
     assert row["slug"] == "waymo-事故减少", row["slug"]
 
 
-@then("the import is saved, not held")
+@then("the import is saved")
 def step_saved(context):
     assert context.error is None, context.error
-    assert _localization(_latest(context))["outcome"] == "saved" and "held:" not in context.printed, (context.printed, _latest(context)["metadata"])
+    assert _localization(_latest(context))["outcome"] == "saved" and "held" not in context.printed, (context.printed, _latest(context)["metadata"])
 
 
 @then('that version is by "{writer}", unpublished, has no board stage and its change reason names the writer and the reason')
@@ -352,10 +352,10 @@ def step_request_saved(context, language):
     assert not row.get("automationId") and row["publish"] is False and row["runKey"] == _localization(_latest(context))["runKey"], row
 
 
-@then('the request for "{language}" is held for source version 3')
-def step_request_held(context, language):
+@then('the request for "{language}" is saved for source version 3')
+def step_request_saved_with_reason(context, language):
     row = context.client.tables["LocalizationRequest"][desired_state.request_id(STORY, language)]
-    assert row["state"] == "held" and row["sourceVersionNumber"] == 3 and row["reason"], row
+    assert row["state"] == "saved" and row["sourceVersionNumber"] == 3, row
 
 
 @given("the English Story is published as the site lists it")
@@ -374,20 +374,31 @@ def step_survey(context, language):
     context.client.tables["PublishedItem"].pop(published_item_id_for(STORY))
 
 
-@then("the import is held and the output names the number finding")
-def step_held(context):
+@then("the output names the number finding and says the checked-against-the-original step stays open")
+def step_unresolved(context):
     assert context.error is None, context.error
-    assert "held: flag review request" in context.printed and "error faithfulness" in context.printed and "numbers" in context.printed, context.printed
+    assert "step stays open" in context.printed and "error faithfulness" in context.printed and "numbers" in context.printed and "held" not in context.printed, context.printed
 
 
-@then("the version is saved with the outcome held and a flag review request says why")
-def step_held_saved(context):
+@then("the version is saved with the outcome saved, the faithfulness step open and no review request")
+def step_saved_open(context):
     localization = _localization(_latest(context))
-    assert localization["outcome"] == "held" and localization["translation"] == "imported", localization
-    (review,) = context.client.tables["ReviewRequest"].values()
-    assert review["id"].startswith("localize-") and "held" in review["reason"] and "numbers" in review["reason"], review
-    assert review["id"] == f"localize-{localization['runKey'][:24]}", review["id"]
+    assert localization["outcome"] == "saved" and localization["translation"] == "imported" and "numbers" in localization["reason"], localization
+    assert not context.client.tables.get("ReviewRequest"), context.client.tables.get("ReviewRequest")
+    provenance = _provenance(context)
+    assert provenance["checklist"]["faithfulness"]["done"] is False and provenance["outcome"] == "saved", provenance["checklist"]
     assert _provenance(context)["authorship"]["machineGenerated"] is False
+
+
+@then("the writer's wording the run replaced is recorded in the provenance")
+def step_replaced(context):
+    replaced = _provenance(context)["agent"]["replacedHumanWording"]
+    assert len(replaced) == 1 and "70" not in replaced[0]["wording"] and replaced[0]["wording"], replaced
+
+
+@then("the newest provenance marks the changed paragraph as a conflict")
+def step_import_conflict(context):
+    assert any(entry.get("conflict") for entry in _provenance(context)["alignment"]), _provenance(context)["alignment"]
 
 
 @then("the output prints a finding that is not an error")

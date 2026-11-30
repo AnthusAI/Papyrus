@@ -1,13 +1,14 @@
 Feature: A whole site is translated by one command, and only what remains is done
   `papyrus stories localize --all` finds every published Story written in the site's primary language that has no up-to-date translation in a language
-  (or in every enabled language), runs the registered translation procedure for each, and prints one row per Story and language: saved, held, failed or
-  up to date, with its cost. A translation is up to date when its desired-state record names this very text of the Story and its run finished: a
-  held translation counts, because it waits for a person and not for a machine. The command reads the published summaries once and the desired-state records
+  (or in every enabled language), runs the registered translation procedure for each, and prints one row per Story and language: saved, failed, stopped
+  (a run that waits for budget) or up to date, with its cost. A translation is up to date when its desired-state record names this very text of the Story
+  and its run finished. There is no held translation: a translation an older release saved as held is not a finished translation, so it is
+  planned as to do like a Story never translated, and its run ends with the translation the translator agent declared done. The command reads the published summaries once and the desired-state records
   through their state index, never a table per Story, and never runs a Story that is already done, so running it again does only what remains.
 
   A failure is that Story's row and nothing else: the other Stories go on, and the command exits with a failure that says to run it again. With
-  `--publish-clean` the translations whose run saved cleanly are published through the ordinary publish path, and nothing else is: never a held
-  translation, never one whose original is no longer published at the text it was translated from, never one in a language the site does not
+  `--publish-clean` the translations whose run saved are published through the ordinary publish path, and nothing else is: never one an older release
+  held, never one whose original is no longer published at the text it was translated from, never one in a language the site does not
   write in. A dry run predicts each Story's cost from the measured runs of the procedure and writes nothing. With `--automation` the command only queues
   the work for the site's own runner (the dispatcher of translate on publish) and nothing waits.
 
@@ -19,7 +20,7 @@ Feature: A whole site is translated by one command, and only what remains is don
     And the published English Stories "story-a", "story-b", "story-c", "story-d" and "story-e"
     And "story-a" has a saved Spanish translation of its published text
     And "story-c" has a Spanish request for an older text
-    And "story-d" has a Spanish translation that is held
+    And "story-d" has a Spanish translation that an older release held
     And "story-e" is marked do not localize
 
   Scenario: The command finds exactly the Stories with no up-to-date translation
@@ -27,7 +28,7 @@ Feature: A whole site is translated by one command, and only what remains is don
     Then "story-a" is up to date
     And "story-b" is to do because nothing was ever requested
     And "story-c" is to do because its request is for older text
-    And "story-d" is up to date, held for a person
+    And "story-d" is to do, because an older release held its translation
     And "story-e" is not listed
     And the Spanish translations themselves are not listed as Stories to translate
     And the survey read the published summaries once and the requests through their state index, never a table per Story
@@ -39,19 +40,25 @@ Feature: A whole site is translated by one command, and only what remains is don
     And "story-a" is up to date
     And "story-b" is listed exactly once
 
-  Scenario: A held translation is held whatever its request record says, and is never planned again
-    A held translation waits for a person. The request record is where its run is meant to say so, but a run can end after saving the translation and before
-    writing that, and the record can be written again for the same text. The translation itself says which text it was made from and that it is held, so the
-    survey believes it, reports it held and leaves the record and the translation alone: a new run could replace what a person has yet to answer.
-    Given the published English Stories "story-f", "story-g" and "story-h"
+  Scenario: A translation an older release held is translated again, whatever its request record says
+    An older release saved a translation as held when a check found an error and waited for a person, which nobody in-house can be for Spanish and Chinese.
+    That is not a finished translation. The request record can say the run started, was written again, or failed, and the translation itself says it was held:
+    in every case the survey plans it as to do, and a request the older release left in the state held is no state any more, so it is no record at all.
+    Given the published English Stories "story-f", "story-g", "story-h" and "story-i"
     And "story-f" has a Spanish translation that is held, though its request says only that a run started
     And "story-g" has a Spanish translation that is held, though its request was written again and not yet run
     And "story-h" has a Spanish translation that is held, though its request says its run failed after saving it
+    And "story-i" has a Spanish translation that is held, and its request is in the state held
     When the whole site is planned for "es-419"
-    Then "story-f" is up to date, held for a person, and its request record is left as it was
-    And "story-g" is up to date, held for a person, and its request record is left as it was
-    And "story-h" is up to date, held for a person, and its request record is left as it was
-    And "story-f" and "story-g" are not run
+    Then "story-f" is to do, because an older release held its translation
+    And "story-g" is to do, because an older release held its translation
+    And "story-h" is to do, because an older release held its translation
+    And "story-i" is to do, because an older release held its translation
+
+  Scenario: Every translation an older release held is run again and ends saved
+    When the whole site is translated in this process for "es-419"
+    Then "story-d" is run again
+    And "story-d" is saved with its cost
 
   Scenario: A run that failed is remaining work, and one that is still going is not
     Given the Spanish request for "story-b" names this text and its run failed
@@ -65,7 +72,8 @@ Feature: A whole site is translated by one command, and only what remains is don
     When the whole site is translated in this process for "es-419"
     Then "story-b" is saved with its cost
     And "story-c" is failed, saying the model service could not be reached
-    And "story-a" and "story-d" are not run
+    And "story-a" is not run
+    And "story-d", which an older release held, is run again and saved
     And the table has one row for each of the four Stories and a totals row
 
   Scenario: Running it again does only what remains
@@ -73,12 +81,12 @@ Feature: A whole site is translated by one command, and only what remains is don
     When the whole site is translated in this process for "es-419" again
     Then only "story-c" is run
 
-  Scenario: Clean translations are published and held ones are not
-    Given the Spanish run of "story-b" saves cleanly and the Spanish run of "story-c" is held
+  Scenario: Saved translations are published, and a run that waits for budget publishes nothing
+    Given the Spanish run of "story-b" saves and the Spanish run of "story-c" waits for budget
     When the whole site is translated in this process for "es-419" with --publish-clean
     Then the Spanish translation of "story-b" is published through the ordinary publish path
-    And the Spanish translation of "story-c" is not published and its row says a person answers its review request
-    And the Spanish translation of "story-d", which was already held, is not published
+    And the Spanish translation of "story-c" is not published and its row says it waits for budget
+    And the Spanish translation of "story-d", which an older release held, was translated again and is published through the ordinary publish path
 
   Scenario: A translation saved earlier and never published is published by --publish-clean
     When the whole site is translated in this process for "es-419" with --publish-clean
@@ -93,7 +101,7 @@ Feature: A whole site is translated by one command, and only what remains is don
   Scenario: A dry run predicts the cost and writes nothing
     Given the procedure has measured Spanish runs
     When the whole site is planned for "es-419"
-    Then the plan lists "story-b" and "story-c" with a predicted cost each
+    Then the plan lists "story-b", "story-c" and "story-d" with a predicted cost each
     And no request, translation or publish was written
 
   Scenario: A language with no measured run has no prediction, and says so
@@ -102,7 +110,7 @@ Feature: A whole site is translated by one command, and only what remains is don
 
   Scenario: With an automation the work is queued for the site's runner
     When the whole site is queued on the automation "mom.story-localize" for "es-419" with --publish-clean
-    Then the Spanish requests of "story-b" and "story-c" are wanted, name that automation and ask for a clean result to be published
+    Then the Spanish requests of "story-b", "story-c" and "story-d" are wanted, name that automation and ask for a clean result to be published
     And no procedure was run here
 
   Scenario: A Story whose lineage id contains the separator is surveyed and planned like any other
@@ -139,7 +147,7 @@ Feature: A whole site is translated by one command, and only what remains is don
   Scenario: The command's dry run prints the predicted cost and writes nothing
     Given the procedure has measured Spanish runs
     When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --dry-run"
-    Then the output ends with a plan line for 2 Stories to do
+    Then the output ends with a plan line for 3 Stories to do
     And no request was written by the command
 
   Scenario: A plan reads what depends only on the section and the language once, and the request budget allows for the work
@@ -149,7 +157,7 @@ Feature: A whole site is translated by one command, and only what remains is don
     Given the procedure has measured Spanish runs
     When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --dry-run"
     Then every Story of the plan was planned with the same shared reads
-    And the request budget of the command allows for the 2 translations to do
+    And the request budget of the command allows for the 3 translations to do
 
   Scenario: Only the Stories whose text was updated in the range are surveyed
     A Story's text was updated when its current published version was published: the published summary's versionPublishedAt, which the survey already

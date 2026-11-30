@@ -1,7 +1,7 @@
 """A published Story is translated by one procedure (features_backend/translation/story-localize.feature).
 
 The run goes through `localize.run.localize_story` on the shared in-memory fake backend, with the site's reads (settings, glossary, policies,
-spend history) given as the Machines on Machines starters and the attachments kept in memory. The translator, judge and repairer are scripted;
+spend history) given as the Machines on Machines starters and the attachments kept in memory. The translator, judge and agent are scripted;
 nothing here reaches a network."""
 
 from __future__ import annotations
@@ -50,15 +50,21 @@ USAGE = {"input_tokens": 1000, "output_tokens": 500}
 
 
 class Scripted:
-    """The translator, judge and repairer: tables of what each answers, and a record of every request."""
+    """The translator, the judge and the agent: tables of what each answers, and a record of every request.
+
+    The agent is a small policy that reads the conversation the way the model would. It looks at what it was shown (the opening message, the results of
+    ``check``, the findings a rejected ``done`` gave back) and, for each finding that blocks, either dismisses it when the scenario says the finding is wrong
+    (``world.dismiss_reasons``, by rule) or revises the block with ``world.repair`` (the new text for the old); then it checks the blocks it changed, and
+    calls ``done`` when nothing blocks. A scenario may script the first turns itself (``world.first_calls``: one list of calls for each turn)."""
 
     model = "gpt-6-luna"
+    GUARD = 12   # a scripted agent that cannot make progress stops the scenario instead of looping
 
     def __init__(self, world):
         self.world = world
         self.spend = None
         self.translate_requests: list[dict] = []
-        self.refine_requests: list[dict] = []
+        self.agent_requests: list[dict] = []
         self.judge_calls = 0
 
     def bind(self, spend):
@@ -72,10 +78,64 @@ class Scripted:
         first = getattr(self.world, "first_answers", {})
         return {"blocks": [{"id": block["id"], "text": first.pop(block["text"], None) or table.get(block["text"], block["text"])} for block in request["blocks"]]}
 
-    def refine(self, request):
-        self.refine_requests.append(request)
-        self.spend.add("refine", self.model, USAGE)
-        return {"blocks": [{"id": block["id"], "text": self.world.repair(block["current"])} for block in request["blocks"]]}
+    def agent_turn(self, request):
+        self.agent_requests.append(request)
+        self.spend.add("agent", self.model, USAGE)
+        turn = 1 + max([int(item["call_id"].split("-")[1]) for item in request["input"] if item.get("type") == "function_call"] or [0])   # the turns the conversation already holds
+        scripted = getattr(self.world, "first_calls", [])
+        calls = scripted[turn - 1] if turn <= len(scripted) else self._decide(request, turn)
+        return {"calls": [{"callId": f"call-{turn}-{number}", "name": name, "arguments": arguments} for number, (name, arguments) in enumerate(calls, start=1)],
+                "text": None}
+
+    def _view(self, items):
+        opening = json.loads(items[0]["content"])
+        texts = {block["id"]: block["translation"] for block in opening["blocks"]}
+        found = {finding["id"]: finding for block in opening["blocks"] for finding in block["findings"] if finding["blocking"] and "dismissed" not in finding}
+        document = {finding["id"]: finding for finding in opening["documentFindings"] if finding["blocking"]}
+        pending, refused = {}, set()
+        for item in items[1:]:
+            if item.get("type") == "function_call":
+                pending[item["call_id"]] = (item["name"], json.loads(item["arguments"]))
+                continue
+            name, _ = pending[item["call_id"]]
+            output = json.loads(item["output"])
+            if name == "revise" and "revised" in output:
+                texts[output["revised"]] = output["translation"]
+            elif name == "check":
+                for block in output.get("blocks", []):
+                    found = {key: value for key, value in found.items() if value["block"] != block["id"]}
+                    found.update({finding["id"]: finding for finding in block["findings"] if finding["blocking"] and "dismissed" not in finding})
+                    texts[block["id"]] = block.get("translation", texts.get(block["id"]))
+            elif name == "check_document":
+                document = {finding["id"]: finding for finding in output["findings"] if finding["blocking"]}
+            elif name == "dismiss" and "dismissed" in output:
+                found.pop(output["dismissed"], None)
+            elif name == "dismiss" and "refused" in output:
+                refused.add(pending[item["call_id"]][1]["finding"])
+            elif name == "done" and not output.get("accepted"):
+                found = {finding["id"]: finding for finding in output["open"] if not finding["id"].startswith("document:")}
+                document = {finding["id"]: finding for finding in output["open"] if finding["id"].startswith("document:")}
+        return texts, {**found, **document}, refused
+
+    def _decide(self, request, turn):
+        assert turn <= self.GUARD, "the scripted agent made no progress: " + json.dumps(request["input"][-2:], ensure_ascii=False)[:600]
+        texts, open_findings, refused = self._view(request["input"])
+        calls, revised = [], []
+        for finding in open_findings.values():
+            reason = self.world.dismiss_reasons.get(finding["policy"])
+            if reason and not finding["mustFix"] and not finding["id"].startswith("document:"):
+                calls.append(("dismiss", {"finding": finding["id"], "reason": reason}))
+            elif getattr(self.world, "tries_to_dismiss", False) and finding["mustFix"] and finding["id"] not in refused:
+                calls.append(("dismiss", {"finding": finding["id"], "reason": "I think the structure is fine as it is."}))
+            elif finding.get("block") and finding["block"] not in revised:
+                revised.append(finding["block"])
+                calls.append(("revise", {"block": finding["block"], "text": self.world.repair(texts[finding["block"]])}))
+        if revised:
+            calls.append(("check", {"blocks": revised}))
+            calls.append(("check_document", {})) if any(key.startswith("document:") for key in open_findings) else None
+        if not calls:
+            calls.append(("done", {"summary": self.world.summary}))
+        return calls
 
     def judge(self, prompt):
         self.judge_calls += 1
@@ -91,6 +151,9 @@ class Scripted:
         if " may " in source and "pueden" not in target:
             issues.append({"category": "certainty-changed", "sourceQuote": "may", "targetQuote": target.split(" ")[0],
                            "explanation": "The hedge 'may' was dropped."})
+        for quote, alarm in self.world.judge_alarms.items():   # a finding the judge makes that the translation does not deserve
+            if quote in source:
+                issues.append(alarm)
         return {"issues": issues}
 
 
@@ -100,6 +163,10 @@ def step_story(context, story, number):
     context.files: dict[str, bytes] = {}
     context.translations: dict[str, str] = {}
     context.repair = lambda text: text
+    context.dismiss_reasons: dict[str, str] = {}
+    context.judge_alarms: dict[str, dict] = {}
+    context.first_calls: list[list[tuple[str, dict]]] = []
+    context.summary = "Checked every block; nothing was left to change."
     context.judge_down = False
     context.ceiling = None
     context.paragraphs = [P1, P2, IMAGE]
@@ -116,7 +183,7 @@ def _publish(context, number: int) -> None:
     context.primary = row
 
 
-@given('a scripted translator, judge and repairer for "{language}"')
+@given('a scripted translator, judge and agent for "{language}"')
 def step_models(context, language):
     context.language = language
     context.models = Scripted(context)
@@ -137,7 +204,7 @@ def _collect(context):
                                lanes={"rules": True, "classifier": False})
         key = localize_record.run_key(source, language, procedure_version=procedure_version, checker_versions=checker.versions)
         return LocalizeRequest(source=source, language=language, localization_lineage=lineage, run_key=key, glossary=glossary, checker=checker,
-                               slug_policy="translated", previous=previous, ceiling_usd=context.ceiling, procedure_version=procedure_version,
+                               slug_policy="translated", previous=previous, ceiling_usd=context.ceiling, prediction=getattr(context, "prediction", None), procedure_version=procedure_version,
                                source_checker=lambda text: english.copy_edit(text)[0], image_variants=variants)
     return collect
 
@@ -162,7 +229,7 @@ def _upload(context):
 
 def _run(context):
     context.models.translate_requests.clear()
-    context.models.refine_requests.clear()
+    context.models.agent_requests.clear()
     context.client.calls.clear()
     context.error = None
     with mock.patch("papyrus_content.localize.run.collect", _collect(context)), \
@@ -210,10 +277,11 @@ def _provenance(context, row=None):
     return json.loads(context.files[attachment["storagePath"]])
 
 
-@then("the run is saved, not held")
+@then("the run is saved")
 def step_saved(context):
     assert context.error is None, context.error
-    assert context.output["outcome"] == "saved" and context.output["hold"] is False, context.output
+    assert context.output["outcome"] == "saved" and "hold" not in context.output, context.output
+    assert not [row for row in context.client.tables.get("ReviewRequest", {}).values() if row["state"] == "open"], context.client.tables.get("ReviewRequest")
 
 
 @then('a version of "{lineage}" exists written in "{language}" in the language group "{group}"')
@@ -248,10 +316,10 @@ def step_english_unchanged(context):
     assert not [call for call in context.client.calls if call[0] in ("update", "upsert") and call[2] == context.primary["id"]], context.client.calls
 
 
-@then('no text sent to the translator contains "{url}" or "{name}"')
+@then('no text sent to the translator or the agent contains "{url}" or "{name}"')
 def step_never_sent(context, url, name):
-    sent = json.dumps(context.models.translate_requests, ensure_ascii=False)
-    assert url not in sent and name not in sent, sent
+    sent = json.dumps([context.models.translate_requests, context.models.agent_requests], ensure_ascii=False)
+    assert context.models.agent_requests and url not in sent and name not in sent, sent
 
 
 @given('the translator first answers "{damaged}" for "{source}" and is right when asked again')
@@ -286,20 +354,14 @@ def step_wrong_number(context, wrong, right):
         context.translations["The [report]⟦1⟧ covers 12 cities."] = "El [informe]⟦1⟧ abarca varias ciudades."
 
 
-@given("the repairer keeps the wrong wording")
-def step_repairer_keeps(context):
-    context.repair = lambda text: text
-
-
 @then('the saved translation says "{text}"')
 def step_says(context, text):
     assert text in _latest(context)["bodyMarkus"], _latest(context)["bodyMarkus"]
 
 
-@then("the run records one round that changed one block")
-def step_one_round(context):
-    rounds = _provenance(context)["rounds"]
-    assert len(rounds) == 1 and rounds[0]["changed"] == 1, rounds
+@then("the agent was never asked to revise a block")
+def step_no_revision(context):
+    assert not _calls(context, "revise"), _calls(context, "revise")
 
 
 @given('the translator drops the attribution "the company says"')
@@ -307,49 +369,65 @@ def step_drops_attribution(context):
     context.translations[P1] = "Los autos de Waymo pueden chocar un 68 % menos."
 
 
-@given('the repairer\'s rewrite also drops "may"')
+@given('the agent\'s first revision also drops "may" and its second revision is right')
 def step_repair_drops_may(context):
-    context.repair = lambda text: "Los autos de Waymo chocan un 68 % menos, según la empresa." if "Waymo" in text else text
+    answers = ["Los autos de Waymo chocan un 68 % menos, según la empresa.", "Los autos de Waymo pueden chocar un 68 % menos, según la empresa."]
+    context.repair = lambda text: answers.pop(0) if "Waymo" in text else text
 
 
-@then("the rewrite is discarded and the earlier wording kept")
-def step_discarded(context):
-    assert "pueden chocar un 68 % menos." in _latest(context)["bodyMarkus"] and "chocan" not in _latest(context)["bodyMarkus"]
+@then("the agent was shown the dropped attribution and then the dropped hedge")
+def step_shown_in_order(context):
+    opening = json.loads(context.models.agent_requests[0]["input"][0]["content"])
+    shown = [output for _, _, output in _exchanges(context) if output.get("blocks")]
+    messages = [finding["message"] for block in opening["blocks"] for finding in block["findings"]]
+    messages += [finding["message"] for output in shown for block in output["blocks"] for finding in block["findings"]]
+    attribution = next(index for index, message in enumerate(messages) if "attribution" in message)
+    hedge = next(index for index, message in enumerate(messages) if "hedge" in message)
+    assert attribution < hedge, messages
 
 
-@then("the run records one reverted block")
-def step_reverted(context):
-    assert context.output["revertedBlocks"] == 1 and _provenance(context)["revertedBlocks"] == 1, context.output
+@then("the provenance records both revisions")
+def step_both_revisions(context):
+    revisions = _provenance(context)["agent"]["revisions"]
+    assert len(revisions) == 2 and all(revision["block"] and revision["after"] for revision in revisions), revisions
 
 
-@then("the run is held, and the review request names the dropped attribution")
-def step_held_attribution(context):
-    assert context.output["hold"] is True, context.output
-    (review,) = context.client.tables["ReviewRequest"].values()
-    assert "attribution" in review["reason"], review
+@given("the agent declares the translation done at once")
+def step_done_at_once(context):
+    context.first_calls = [[("done", {"summary": "It is finished."})]]
 
 
-@then("the run is held")
-def step_held(context):
-    assert context.error is None, context.error
-    assert context.output["hold"] is True and context.output["outcome"] == "held", context.output
+@given("the agent restores the number when the finding comes back")
+def step_restores_number(context):
+    context.repair = lambda text: text.replace("varias ciudades", "12 ciudades")
 
 
-@then('a flag review request on "{lineage}" names the missing number')
-def step_review_number(context, lineage):
-    (review,) = context.client.tables["ReviewRequest"].values()
-    subject = review["subject"] if isinstance(review["subject"], dict) else json.loads(review["subject"])
-    assert review["mode"] == "flag" and subject == {"type": "story", "id": lineage} and "12" in review["reason"], review
+@then("the agent was shown the missing number as its next observation")
+def step_shown_number(context):
+    (rejected,) = [output for name, _, output in _exchanges(context) if name == "done" and not output["accepted"]]
+    assert any(finding["policy"] == "numbers" and "12" in finding["message"] for finding in rejected["open"]), rejected
 
 
-@then("the translation is saved unpublished all the same")
+@then("the run went on until the number was fixed")
+def step_went_on(context):
+    tools = [call["tool"] for turn in _provenance(context)["rounds"] for call in turn["calls"]]
+    assert tools[0] == "done" and "revise" in tools and tools[-1] == "done", tools
+    assert [call.get("accepted") for turn in _provenance(context)["rounds"] for call in turn["calls"] if call["tool"] == "done"] == [False, True]
+
+
+@then("no review request was raised for the translation")
+def step_no_review_request(context):
+    assert not context.client.tables.get("ReviewRequest"), context.client.tables.get("ReviewRequest")
+
+
+@then("the translation is saved")
 def step_saved_anyway(context):
     assert _latest(context)["status"] == "draft" and not context.client.tables.get("PublishedItem")
 
 
 @then("no model is called")
 def step_no_model(context):
-    assert not context.models.translate_requests and not context.models.refine_requests and context.models.judge_calls == context.judge_before
+    assert not context.models.translate_requests and not context.models.agent_requests and context.models.judge_calls == context.judge_before
     assert context.output["outcome"] == "unchanged", context.output
 
 
@@ -409,11 +487,6 @@ def step_second_translation(context, text):
     context.translations[re.sub(r"\]\((https?://[^)]+)\)", "]⟦1⟧", context.paragraphs[1])] = text
 
 
-@then("the repairer was never asked")
-def step_repairer_idle(context):
-    assert not context.models.refine_requests, context.models.refine_requests
-
-
 @given('the translator keeps the stock phrase as "{text}"')
 def step_stock(context, text):
     pass   # the scripted table already renders the paragraph this way
@@ -452,19 +525,50 @@ def step_translator_not_again(context):
     assert not context.models.translate_requests, context.models.translate_requests
 
 
-@given("the run's ceiling is already spent by the first translation")
+@given("the run's budget is already spent by the first translation")
 def step_ceiling(context):
     context.ceiling = 0.0000001
 
 
-@then("the run is held because its cost reached the ceiling")
-def step_held_cost(context):
-    assert context.output["hold"] is True and "ceiling" in context.output["reason"], context.output
+@then("the run waits, saying its cost reached the budget")
+def step_waits(context):
+    assert context.error is None, context.error
+    assert context.output["outcome"] == "waiting" and "budget" in context.output["reason"], context.output
 
 
-@then("no repair round ran")
-def step_no_round(context):
-    assert context.output["rounds"] == 0 and not context.models.refine_requests, context.output
+@then("no translation is saved and no review request was raised for the translation")
+def step_nothing_saved_no_review(context):
+    assert not _versions(context) and not context.client.tables.get("ReviewRequest")
+
+
+@then('the request "{request_id}" is waiting')
+def step_request_waiting(context, request_id):
+    assert context.client.tables["LocalizationRequest"][request_id]["state"] == "waiting", context.client.tables["LocalizationRequest"][request_id]
+
+
+@when("the budget is available again and the run starts again")
+def step_budget_back(context):
+    context.ceiling = None
+    _run(context)
+
+
+@then("the run was never marked held or failed for its cost")
+def step_never_held_for_cost(context):
+    row = context.client.tables["LocalizationRequest"]["story-waymo#es-419"]
+    assert row["state"] == "saved" and "held" not in json.dumps(row) and "failed" not in json.dumps(row), row
+
+
+@given('the learned band for "{language}" is far below what this run costs')
+def step_band(context, language):
+    from papyrus_content.localize.budget import Prediction
+
+    context.prediction = Prediction(language, 100, 5, 0.000001, 0.000002)
+
+
+@then("the provenance records the cost and the band without a stop")
+def step_band_recorded(context):
+    cost = _provenance(context)["cost"]
+    assert cost["totalUsd"] > cost["prediction"]["upperUsd"] and context.output["outcome"] == "saved", cost
 
 
 # --- the desired-state record ------------------------------------------------------------------------------------------------
@@ -794,27 +898,48 @@ def step_invented(context, text):
     context.translations[NOTE_BLOCK] = NOTE_SPANISH.replace("\n:::", f"\n\n{text}\n:::")
 
 
-@given("the repairer deletes any paragraph that is not in the English")
-def step_repairer_deletes(context):
+@given("the agent deletes any paragraph that is not in the English")
+def step_agent_deletes(context):
     context.repair = lambda text: NOTE_SPANISH if text.startswith(":::note") else text
 
 
-@then("the repairer was asked about the note only, with the invented paragraph named as a problem")
-def step_asked_note(context):
-    blocks = [block for request in context.models.refine_requests for block in request["blocks"]]
-    assert blocks and all(block["source"].startswith(":::note") for block in blocks), blocks
-    assert any(context.invented in problem for block in blocks for problem in block["problems"]), blocks
+@then("the agent was shown the structure finding of the whole text, naming the note")
+def step_shown_document_structure(context):
+    opening = json.loads(context.models.agent_requests[0]["input"][0]["content"])
+    note = next(entry for entry in opening["blocks"] if entry["english"].startswith(":::note"))
+    found = [finding for finding in opening["documentFindings"] if finding["policy"] == "structure" and finding["block"] == note["id"]]
+    assert found and found[0]["mustFix"] and not note["findings"], (found, note)
+
+
+@given("the agent tries to dismiss the structure finding before it fixes the note")
+def step_tries_dismiss_structure(context):
+    context.tries_to_dismiss = True
+
+
+@then("the dismissal was refused saying a finding about the whole text cannot be dismissed")
+def step_dismissal_refused_document(context):
+    refused = [output for name, _, output in _exchanges(context) if name == "dismiss" and "refused" in output]
+    assert refused and "whole text" in refused[0]["refused"], refused
+
+
+@then("the run did not end until the note was fixed")
+def step_note_fixed_before_done(context):
+    tools = [call["tool"] for turn in _provenance(context)["rounds"] for call in turn["calls"]]
+    assert tools.index("dismiss") < tools.index("revise") < len(tools) - 1 and tools[-1] == "done", tools
+
+
+@then("the agent was shown a structure finding for the note")
+def step_shown_structure(context):
+    shown = [finding for _, _, output in _exchanges(context) for finding in output.get("findings", []) + [f for b in output.get("blocks", []) for f in b["findings"]]]
+    opening = json.loads(context.models.agent_requests[0]["input"][0]["content"])
+    shown += [finding for entry in opening["blocks"] for finding in entry["findings"]] + opening["documentFindings"]
+    assert any(finding["policy"] == "structure" for finding in shown), shown
 
 
 @then("the saved translation has the note without the invented paragraph")
 def step_note_clean(context):
     body = _latest(context)["bodyMarkus"]
     assert NOTE_SPANISH in body and context.invented not in body, body
-
-
-@then("the held reason names the structure difference")
-def step_held_structure(context):
-    assert "structure" in context.output["reason"], context.output["reason"]
 
 
 @given("the block check does not see the structure inside a note, so only the check of the whole body does")
@@ -829,6 +954,7 @@ def _note(context, english_lines: list[str], spanish_lines: list[str], english_j
     english = ":::note\n" + english_lines[0] + "".join(joint + line for joint, line in zip(english_joints, english_lines[1:])) + "\n:::"
     context.paragraphs = [P1, english, P2, IMAGE]
     context.note_source = english
+    context.note_fixed = ":::note\n" + SPANISH_LINES[english_lines[0]] + "".join(joint + SPANISH_LINES[line] for joint, line in zip(english_joints, english_lines[1:])) + "\n:::"
     _publish(context, 3)
 
 
@@ -902,6 +1028,191 @@ def step_note_unchanged(context):
     assert context.note_written in _latest(context)["bodyMarkus"], _latest(context)["bodyMarkus"]
 
 
-@then("the saved translation still has the note as the translator wrote it")
-def step_note_held_as_written(context):
-    assert context.note_written in _latest(context)["bodyMarkus"], _latest(context)["bodyMarkus"]
+@given("the agent rewrites the note with the English's line structure")
+def step_agent_rewrites_note(context):
+    context.repair = lambda text: context.note_fixed if text.startswith(":::note") else text
+
+
+@then("the saved translation has the note with the English's line structure")
+def step_note_english_structure(context):
+    assert context.note_fixed in _latest(context)["bodyMarkus"], _latest(context)["bodyMarkus"]
+
+
+# --- what the agent was shown and did ------------------------------------------------------------------------------------------------------------
+
+def _exchanges(context):
+    """Every tool call the agent made in the last run with the result it was given: ``(tool, arguments, result)``, in order, read from the last request."""
+    items = context.models.agent_requests[-1]["input"] if context.models.agent_requests else []
+    calls = {}
+    out = []
+    for item in items[1:]:
+        if item.get("type") == "function_call":
+            calls[item["call_id"]] = (item["name"], json.loads(item["arguments"]))
+        else:
+            name, arguments = calls[item["call_id"]]
+            out.append((name, arguments, json.loads(item["output"])))
+    return out
+
+
+def _calls(context, tool):
+    return [(arguments, output) for name, arguments, output in _exchanges(context) if name == tool]
+
+
+@given('the es-419 glossary renders "{term}" as "{form}"')
+def step_glossary_form(context, term, form):
+    from papyrus_content.translation_glossary import starter_glossary
+
+    entry = next(entry for entry in starter_glossary("es-419").entries if entry["term"] == term)
+    assert form in entry["translations"], entry
+
+
+@given('the translator\'s first Spanish text for the second paragraph keeps "{text}"')
+def step_keeps_term(context, text):
+    context.translations[context.paragraphs[1]] = "El informe de U.S. abarca 12 ciudades."
+
+
+@given('the agent revises the second paragraph to use "{form}"')
+def step_agent_uses_form(context, form):
+    context.repair = lambda text: text.replace("U.S.", form)
+
+
+@then('the agent was shown the glossary finding naming "{form}"')
+def step_shown_glossary(context, form):
+    opening = json.loads(context.models.agent_requests[0]["input"][0]["content"])
+    found = [finding for entry in opening["blocks"] for finding in entry["findings"] if finding["policy"] == "glossary"]
+    assert found and form in found[0]["message"] and found[0]["blocking"] and not found[0]["mustFix"], found
+
+
+@then("the agent revised that block and its next check showed no finding")
+def step_revised_and_clean(context):
+    revised = [arguments["block"] for arguments, _ in _calls(context, "revise")]
+    checks = [block for _, output in _calls(context, "check") for block in output["blocks"] if block["id"] in revised]
+    assert revised and checks and not [f for f in checks[-1]["findings"] if f["blocking"]], (revised, checks)
+
+
+@given('the bilingual judge reports that "{target}" is not the term for "{source}"')
+def step_judge_alarm(context, target, source):
+    context.judge_alarms["covers 12 cities"] = {"category": "terminology", "sourceQuote": source, "targetQuote": target,
+                                                "explanation": f"\"{target}\" is not the established term for \"{source}\"."}
+
+
+@given('the agent judges that report wrong because "{reason}"')
+def step_agent_dismisses(context, reason):
+    context.dismiss_reasons["bilingual-judge"] = reason
+
+
+@then("the agent dismissed the judge's finding with that reason")
+def step_dismissed(context):
+    dismissals = _provenance(context)["agent"]["dismissals"]
+    assert len(dismissals) == 1 and dismissals[0]["policy"] == "bilingual-judge" and "ordinary Spanish verb" in dismissals[0]["reason"], dismissals
+
+
+@then("the dismissal and its reason are in the run's provenance")
+def step_dismissal_recorded(context):
+    provenance = _provenance(context)
+    (dismissal,) = provenance["agent"]["dismissals"]
+    assert dismissal["reason"] and dismissal["block"] and dismissal["policy"] == "bilingual-judge", dismissal
+    assert any(entry.get("dismissed") for entry in provenance["alignment"]) and provenance["evaluation"]["dismissed"] == {"bilingual-judge": 1}, provenance["evaluation"]
+    assert any(call["tool"] == "dismiss" and call["reason"] for turn in provenance["rounds"] for call in turn["calls"])
+
+
+@then("the agent was not shown the dismissed finding again")
+def step_not_shown_again(context):
+    assert context.models.agent_requests and "bilingual-judge" not in json.dumps(context.models.agent_requests, ensure_ascii=False)
+
+
+@then("the newest provenance still carries the dismissal for that block")
+def step_dismissal_carried(context):
+    kept = [entry for entry in _provenance(context)["alignment"] if entry.get("dismissed")]
+    assert len(kept) == 1 and kept[0]["dismissed"][0]["policy"] == "bilingual-judge" and kept[0]["dismissed"][0]["reason"], kept
+
+
+@given("an older translation of the second paragraph dropped its link")
+def step_dropped_link(context):
+    row = _latest(context)
+    provenance = _provenance(context, row)
+    for entry in provenance["alignment"]:
+        if entry["text"] == SPANISH["The [report]⟦1⟧ covers 12 cities."].replace("⟦1⟧", "(https://example.test/report)"):
+            entry["text"] = "El informe abarca 12 ciudades."
+    attachment = next(value for value in context.client.tables["ModelAttachment"].values() if value["ownerId"] == row["id"] and value["role"] == "localization_provenance")
+    context.files[attachment["storagePath"]] = json.dumps(provenance).encode()
+    context.repair = lambda text: "El [informe]⟦1⟧ abarca 12 ciudades." if "informe" in text and "⟦1⟧" not in text else text
+
+
+@given("the agent tries to dismiss the dropped link before it restores it")
+@when("the agent tries to dismiss the dropped link before it restores it")
+def step_tries_dismiss_link(context):
+    context.tries_to_dismiss = True
+
+
+@then("the dismissal was refused saying a links finding must be fixed")
+def step_refused_links(context):
+    refused = [output for name, _, output in _exchanges(context) if name == "dismiss" and "refused" in output]
+    assert refused and "links finding" in refused[0]["refused"] and "cannot be dismissed" in refused[0]["refused"], refused
+
+
+@then("the run did not end until the link was restored")
+def step_link_restored_before_done(context):
+    tools = [call["tool"] for turn in _provenance(context)["rounds"] for call in turn["calls"]]
+    assert tools.index("dismiss") < tools.index("revise") < len(tools) - 1 and tools[-1] == "done", tools
+
+
+@then("the agent was shown the judge's finding as its next observation")
+def step_shown_judge_next(context):
+    (rejected,) = [output for name, _, output in _exchanges(context) if name == "done" and not output["accepted"]]
+    assert any(finding["policy"] == "bilingual-judge" for finding in rejected["open"]), rejected
+
+
+@then("the run went on until the finding was dismissed")
+def step_went_on_until_dismissed(context):
+    tools = [call["tool"] for turn in _provenance(context)["rounds"] for call in turn["calls"]]
+    assert tools[0] == "done" and "dismiss" in tools and tools[-1] == "done", tools
+
+
+@then("the run's outcome is the translation the agent declared done")
+def step_outcome_declared_done(context):
+    provenance = _provenance(context)
+    last = provenance["rounds"][-1]["calls"][-1]
+    assert context.output["outcome"] == "saved" and last["tool"] == "done" and last["accepted"] is True, (context.output, last)
+    assert provenance["agent"]["summary"] == context.summary == context.output["reason"], provenance["agent"]
+
+
+@then("the provenance records the agent's summary and its turns")
+def step_summary_and_turns(context):
+    provenance = _provenance(context)
+    assert provenance["agent"]["turns"] == len(provenance["rounds"]) >= 1 and provenance["agent"]["summary"], provenance["agent"]
+
+
+@then("the provenance has no held outcome")
+def step_no_held(context):
+    provenance = _provenance(context)
+    assert provenance["outcome"] == "saved" and "held" not in json.dumps({key: provenance[key] for key in ("outcome", "reason", "checklist")}), provenance["outcome"]
+    assert json.loads(_latest(context)["metadata"])["localization"]["outcome"] == "saved"
+
+
+@given("an older release held that translation and raised an open flag review request for it")
+def step_older_hold(context):
+    from papyrus_content.review_requests import raise_review
+
+    row = _latest(context)
+    metadata = json.loads(row["metadata"])
+    metadata["localization"]["outcome"] = "held"
+    row["metadata"] = json.dumps(metadata)
+    context.old_flag = f"localize-{metadata['localization']['runKey'][:24]}"
+    raise_review(context.client, subject={"type": "story", "id": LINEAGE}, mode="flag", raised_by="papyrus.story.localize",
+                 reason="The es-419 translation is held: faithfulness: numbers", request_id=context.old_flag)
+
+
+@then("the older release's review request is closed as superseded by the new version")
+def step_flag_superseded(context):
+    from papyrus_content.review_requests import get_review
+
+    flag = get_review(context.client, context.old_flag)
+    assert flag["state"] == "withdrawn" and "Superseded by version 2" in json.dumps(flag["history"]), flag
+
+
+@then("no review request for the translation is open")
+def step_no_open_review(context):
+    from papyrus_content.review_requests import rows_in_state
+
+    assert not rows_in_state(context.client, "open")

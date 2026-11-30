@@ -1,24 +1,35 @@
-"""One translation run: one Story, one language (``papyrus.story.localize``, PPY-843a7c; design: papyrus-multilingual-humanus-design.md, section 3).
+"""One translation run: one Story, one language (``papyrus.story.localize``, PPY-843a7c; PPY-ca4f1e; design: papyrus-multilingual-humanus-design.md, section 3).
+
+The run is an agent loop. The translator model is the agent; the deterministic checks and the bilingual judge are its tools and its feedback. No
+translation is ever held or failed: a run ends with the translation the agent declared done, or it waits at its budget and resumes.
 
 Stages, each stored under a key made of its inputs so a re-run of an interrupted run pays only for what is missing:
 
 1. **collect** (``record.collect``): the source version, the previous localization and its alignment, which blocks changed, the glossary
    entries, the language's pack and register notes, the run key. Stops when the run key already finished (no model call, no save).
 2. **budget** (``budget.predict``): the predicted cost from this language's measured runs; waits when it is above the caller's ceiling.
-3. **translate**: only the blocks whose source changed (all of them the first time), with their neighbours as context, the glossary entries
-   that occur in them and the register notes; links, citations, code and fixed attributes never reach the model (``blocks.protect``).
-4. **normalize and parity**, 5. **bilingual judge**, 6. **copy edit**: ``checks.BlockChecker`` on each changed block; certain repairs
-   (typography replacements, a fixed attribute put back, emphasis that would not render) are applied by code.
-7. **refine**: the machine-owned blocks with findings that may drive a rewrite go back to the model with the source and the findings.
-8. **loop**: 4 to 7 again on the changed blocks only, while a round strictly reduces the findings (``checks.tally``) and adds no faithfulness
-   finding; a block whose rewrite makes faithfulness worse reverts to its earlier text. It ends on convergence: a round that changes nothing,
-   or one that no longer reduces the findings. The number of rounds is recorded, never configured.
-9. **record** and 10. **gate**: the translation is assembled and checked whole against the source (structure, links, directives), the
-   provenance is built, and the gate holds when an error-severity faithfulness finding remains. Saving, the review request and the report back
-   to the English Story are the caller's (``record``): this module writes nothing.
+3. **draft**: the agent translates only the blocks whose source changed (all of them the first time), with their neighbours as context, the
+   glossary entries that occur in them and the register notes; links, citations, code and fixed attributes never reach the model (``blocks.protect``).
+4. **first checks**: ``checks.BlockChecker`` on every translated block (the parity rules, the bilingual judge, the language's copy-edit policies);
+   certain repairs (typography replacements, a fixed attribute put back, emphasis that would not render) are applied by code.
+5. **the loop** (ReAct): the agent is shown its draft next to the English and the findings, and works with five tools until it calls ``done``:
+   ``check(blocks)`` (the checks on named blocks), ``check_document()`` (structure, links, citations, code and directives on the whole text),
+   ``revise(block, text)`` (a new text for a machine-owned block; certain repairs by code still apply), ``dismiss(finding, reason)`` (the agent
+   judges a finding wrong for this text and says why; recorded) and ``done(summary)``. On ``done`` the code re-runs every check; any finding
+   that blocks (an error-severity faithfulness finding, or a finding of a rule measured precise) and was neither fixed nor dismissed goes back to
+   the agent as its next observation. A finding about what the translation must keep as the English has it (a link target, an image or figure
+   directive, a protected attribute, the block structure: ``INVARIANT_POLICIES``) cannot be dismissed. There is no number of rounds: the loop ends
+   when the agent's ``done`` is accepted, or when the run's budget is reached and it waits.
+6. **record**: the translation is assembled and checked whole against the source, and the provenance is built: every turn (the findings shown, the
+   revisions, the dismissals with their reasons, the agent's summary) and what a person's replaced wording said. Saving and the report back to the
+   English Story are the caller's (``record``): this module writes nothing.
 
-A block a person corrected (owner ``human``) is never sent to a model and never changed; its findings are advice. Every failure raises: no
-other model is tried and no stage is skipped.
+Spend is a budget, never a verdict. The caller's ceiling (``ceiling_usd``) pauses the run (``outcome: waiting``, nothing saved) and every turn is
+stored, so the run resumes exactly where it stopped. Cost above the prediction band is recorded for learning the prediction and never stops a run.
+
+A block a person corrected (owner ``human``, pinned) is never sent to a model and never changed while its English is unchanged. When its English
+changes the agent translates the new English and the person's replaced wording is recorded in the provenance (PPY-ca4f1e). A block corrected by an
+agent is the machine's. Every failure of the machinery raises: no other model is tried and no stage is skipped.
 """
 from __future__ import annotations
 
@@ -30,11 +41,14 @@ from typing import Any, Callable, Mapping, Protocol
 
 from .blocks import FIELD_PREFIX, Block, PlaceholderError, Protected, blocks_of, join_body, keep_soft_breaks, protect, protect_like
 from .budget import Prediction
-from .checks import BlockChecker, Finding, apply_fixes, closing_emphasis, faithfulness_worse, tally
-from .models import PROMPT_VERSION, LocalizeModels, Spend, StructuredOutputMissing
+from .checks import BlockChecker, Finding, apply_fixes, closing_emphasis
+from .models import PROMPT_VERSION, LocalizeModels, Spend
 
 PROCEDURE_KEY = "papyrus.story.localize"
-MAXIMUM_ATTEMPTS = 3   # a reply without a usable structured answer is asked again, as editor_review.tac does; then the run fails
+MAXIMUM_ATTEMPTS = 3   # a draft reply without a usable structured answer is asked again, as editor_review.tac does; then the run fails (the runner retries it)
+#: Policies whose findings are about what the translation must keep exactly as the English has it: link targets and web addresses, citations, code, image and
+#: figure directives (and their protected attributes), and the structure of the blocks. The agent may fix them, never dismiss them (PPY-ca4f1e).
+INVARIANT_POLICIES = frozenset({"structure", "links", "citations", "code", "directives"})
 SPACED_LANGUAGES_BASES = ("es", "en")
 
 
@@ -79,6 +93,8 @@ class AlignedBlock:
     text: str
     owner: str = "machine"      # machine | human
     pinned: bool = False
+    #: Findings the agent dismissed for this very text, each ``{"policy", "key", "reason"}``; they stand while the block's text does (``Localizer._dismissed``).
+    dismissed: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass
@@ -121,9 +137,12 @@ class _Slot:
     owner: str = "machine"
     pinned: bool = False
     translate: bool = False
+    #: A person's pinned wording stood here and its English changed: the agent translates the new English and ``replaced`` keeps what the person had written.
     conflict: bool = False
+    replaced: str | None = None
     findings: list[Finding] = field(default_factory=list)
     checked: bool = False
+    dismissed: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _slot_at(body_slots: list[_Slot], body: str, finding: Finding) -> _Slot | None:
@@ -146,31 +165,60 @@ def _spaced(language: str) -> bool:
     return language.split("-")[0] in SPACED_LANGUAGES_BASES
 
 
-def plan_slots(source_blocks: list[Block], previous: list[AlignedBlock] | None) -> list[_Slot]:
-    """Which blocks keep their translation, which are translated, and which are a person's (kept as written, a conflict when their source changed).
+@dataclass
+class Plan:
+    """The blocks of the translation to make, and the pinned wording of a person whose English was removed (no block of the new text takes its place)."""
 
-    The alignment spike's rule (PPY-1e2f29): an unchanged source block keeps its target; a changed or new one is translated when its target is
-    the machine's; a changed or deleted source block under a person's pinned block is a conflict, and nothing is overwritten."""
+    slots: list[_Slot]
+    dropped: list[AlignedBlock] = field(default_factory=list)
+
+
+def plan_slots(source_blocks: list[Block], previous: list[AlignedBlock] | None) -> Plan:
+    """Which blocks keep their translation, which are translated, and what a person's pinned wording becomes when its English changed.
+
+    The alignment spike's rule (PPY-1e2f29): an unchanged source block keeps its target, whoever owns it (a block's dismissed findings stand with it); a
+    changed or new one is translated by the agent. A pinned block of a person whose source block changed or was deleted is replaced (PPY-ca4f1e): the new
+    English is translated, the slot is marked ``conflict`` and keeps the person's wording in ``replaced``, so the agent is shown it and the provenance records
+    it; a person's wording with no new block to take its place is returned in ``dropped``."""
     if not previous:
-        return [_Slot(block, protect(block.text) if block.translated else None, block.text, translate=block.translated) for block in source_blocks]
+        return Plan([_Slot(block, protect(block.text) if block.translated else None, block.text, translate=block.translated) for block in source_blocks])
     old_ids = [entry.source_block for entry in previous]
     new_ids = [block.id for block in source_blocks]
     slots: list[_Slot] = []
+    dropped: list[AlignedBlock] = []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=old_ids, b=new_ids, autojunk=False).get_opcodes():
         if tag == "equal":
             for old, block in zip(previous[i1:i2], source_blocks[j1:j2]):
-                slots.append(_Slot(block, protect(block.text) if block.translated else None, old.text, owner=old.owner, pinned=old.pinned))
+                slots.append(_Slot(block, protect(block.text) if block.translated else None, old.text, owner=old.owner, pinned=old.pinned,
+                                   dismissed=[dict(entry) for entry in old.dismissed]))
             continue
         people = [entry for entry in previous[i1:i2] if entry.owner == "human" and entry.pinned]
         new_blocks = source_blocks[j1:j2]
-        if people:   # a person's wording under a changed or deleted source block: kept exactly, and shown as a conflict
-            for index, entry in enumerate(people):
-                anchor = new_blocks[min(index, len(new_blocks) - 1)] if new_blocks else Block(entry.source_block or "removed", "prose", "")
-                slots.append(_Slot(anchor, None, entry.text, owner="human", pinned=True, conflict=True))
-            new_blocks = new_blocks[len(people):]
-        for block in new_blocks:
-            slots.append(_Slot(block, protect(block.text) if block.translated else None, block.text, translate=block.translated))
-    return slots
+        dropped += people[len(new_blocks):]
+        for index, block in enumerate(new_blocks):
+            replaced = people[index].text if index < len(people) else None
+            slots.append(_Slot(block, protect(block.text) if block.translated else None, block.text, translate=block.translated,
+                               conflict=replaced is not None, replaced=replaced))
+    return Plan(slots, dropped)
+
+
+def blocking(finding: Finding) -> bool:
+    """Whether a finding must be fixed or dismissed before the agent's ``done`` is accepted: an error-severity faithfulness violation, or a finding of a
+    rule measured right nine times in ten (``drives_rewrite``). Everything else is advice the agent may act on."""
+    return finding.drives_rewrite or (finding.category == "faithfulness" and finding.severity == "error" and finding.status == "violation")
+
+
+def finding_id(block_id: str, finding: Finding) -> str:
+    """The name the agent uses for a finding: its block and a short digest of its rule and what it is about (the same finding keeps its id across rechecks)."""
+    return f"{block_id}:{hashlib.sha256(f'{finding.policy}|{finding.key()[1]}'.encode('utf-8')).hexdigest()[:6]}"
+
+
+def _document_finding_id(finding: Finding) -> str:
+    return "document:" + hashlib.sha256(f"{finding.policy}|{finding.message}|{finding.excerpt}".encode("utf-8")).hexdigest()[:8]
+
+
+class _Pause(Exception):
+    """The run's budget is reached: the run waits, with every turn stored, and resumes where it stopped."""
 
 
 class Localizer:
@@ -180,9 +228,12 @@ class Localizer:
         self.request, self.models, self.spend, self.stages = request, models, spend, stages
         self.languages = {"source": request.source.language, "target": request.language,
                           "source_name": _language_name(request.source.language), "target_name": _language_name(request.language)}
-        self.rounds: list[dict[str, Any]] = []
-        self.reverted = 0
-        self.held_for_cost: str | None = None
+        self.turns: list[dict[str, Any]] = []        # every turn of the agent: its calls, the findings it was shown, its summary at the end
+        self.revisions: list[dict[str, Any]] = []    # each revise: the block before and after, in the placeholders the agent sees
+        self.dismissals: list[dict[str, Any]] = []   # each dismissed finding with the agent's reason
+        self.shown: dict[str, tuple[str, str]] = {}  # every finding the agent was shown: id -> (rule, block)
+        self.summary = ""
+        self.dropped: list[AlignedBlock] = []
 
     # --- the run -------------------------------------------------------------------------------------------------------------------------------
 
@@ -192,21 +243,25 @@ class Localizer:
         if finished is not None:
             return {**finished, "repeated": True}
         source_blocks = blocks_of(request.source.body, title=request.source.title, deck=request.source.deck, fields=request.source.fields)
-        slots = plan_slots(source_blocks, request.previous)
+        plan = plan_slots(source_blocks, request.previous)
+        slots, self.dropped = plan.slots, plan.dropped
         to_translate = [slot for slot in slots if slot.translate]
         characters = sum(len(slot.source.text) for slot in to_translate)
         prediction = request.prediction
         if request.ceiling_usd is not None and prediction is not None and prediction.predicted_usd is not None and prediction.predicted_usd > request.ceiling_usd:
-            return self._outcome(slots, "waiting", f"predicted cost ${prediction.predicted_usd:.4f} is above the ceiling ${request.ceiling_usd:.4f}",
+            return self._outcome(slots, "waiting", f"predicted cost ${prediction.predicted_usd:.4f} is above the budget ${request.ceiling_usd:.4f}; the run waits for budget",
                                  characters)
         self._translate(slots, to_translate)
         for slot in slots:
             if slot.source.translated and not slot.checked:
                 self._check(slot)   # every translated block is checked against its source; unchanged ones from their stored results
-        self._converge(slots)
+        try:
+            self._agent(slots)
+        except _Pause as pause:
+            return self._outcome(slots, "waiting", str(pause), characters)
         return self._outcome(slots, None, None, characters)
 
-    # --- stage 3: translate --------------------------------------------------------------------------------------------------------------------
+    # --- stage 3: the draft --------------------------------------------------------------------------------------------------------------------
 
     def _translate(self, slots: list[_Slot], to_translate: list[_Slot]) -> None:
         if not to_translate:
@@ -258,7 +313,7 @@ class Localizer:
         made a blank line (``blocks.keep_soft_breaks``: only where the line structure of the two blocks provably lines up)."""
         return keep_soft_breaks(source, closing_emphasis(text, _spaced(self.request.language)))
 
-    # --- stages 4 to 6: the checks ---------------------------------------------------------------------------------------------------------------
+    # --- the checks (the agent's tools run these) ------------------------------------------------------------------------------------------------
 
     def _findings(self, source: str, target: str) -> list[Finding]:
         checker = self.request.checker
@@ -271,139 +326,287 @@ class Localizer:
             self.stages.put(key, stored)
         return [_finding_from(payload) for payload in stored["findings"]]
 
-    def _check(self, slot: _Slot) -> None:
-        findings = self._findings(slot.source.text, slot.text)
-        if slot.owner == "human":   # a person's wording: advice only
-            findings = [Finding(**{**f.__dict__, "drives_rewrite": False, "replacement": None}) for f in findings]
-        slot.findings, slot.checked = findings, True
-
-    # --- stages 7 and 8: refine until it converges ----------------------------------------------------------------------------------------------
-
-    def _converge(self, slots: list[_Slot], only: list[_Slot] | None = None) -> None:
-        machine = [slot for slot in (slots if only is None else only) if slot.owner == "machine" and slot.source.translated and not slot.conflict]
-        before = tally(f for slot in machine for f in slot.findings)
-        number = 0
+    def _check(self, slot: _Slot) -> int:
+        """Checks one block, and applies the repairs that are certain (a typography replacement, a fixed attribute put back, an approved glossary form)
+        until none is left to apply: each repaired text is checked against the English again. Returns the number of repairs applied. A person's
+        wording is checked for advice only."""
+        if slot.owner == "human":
+            slot.findings = [Finding(**{**f.__dict__, "drives_rewrite": False, "replacement": None}) for f in self._findings(slot.source.text, slot.text)]
+            slot.checked = True
+            return 0
+        applied, seen = 0, {slot.text}
         while True:
-            if self._over_budget():
-                return
-            candidates = [slot for slot in machine if any(f.drives_rewrite or f.replacement is not None for f in slot.findings)]
-            if not candidates:
-                return
-            number += 1
-            proposals = self._proposals(candidates)
-            changed, reverted, fixes = 0, 0, 0
-            for slot in candidates:
-                proposal = proposals.get(slot.source.id)
-                if proposal is None or proposal == slot.text:
-                    continue
-                findings = self._findings(slot.source.text, proposal)
-                if faithfulness_worse(slot.findings, findings):
-                    reverted += 1   # the rewrite changed what the block says: the earlier wording stays
-                    continue
-                fixes += 1 if any(f.replacement is not None for f in slot.findings) else 0
-                slot.text, slot.findings = proposal, findings
-                changed += 1
-            after = tally(f for slot in machine for f in slot.findings)
-            self.reverted += reverted
-            self.rounds.append({"round": number, "blocks": len(candidates), "changed": changed, "reverted": reverted,
-                                "findingsBefore": list(before), "findingsAfter": list(after)})
-            if changed == 0 or not after < before:
-                return   # converged: nothing changed, or the round did not reduce the findings
-            before = after
+            findings = self._findings(slot.source.text, slot.text)
+            fixed, count = apply_fixes(slot.text, findings)
+            repaired = self._normalize(fixed, slot.source.text) if count else slot.text
+            if repaired in seen:
+                break
+            seen.add(repaired)
+            slot.text, applied = repaired, applied + count
+        slot.findings, slot.checked = findings, True
+        return applied
 
-    def _proposals(self, candidates: list[_Slot]) -> dict[str, str]:
-        """Each candidate's next text: certain repairs applied by code, then the model's repair for findings that may drive a rewrite."""
-        proposals: dict[str, str] = {}
-        remaining: dict[str, list[Finding]] = {}
-        for slot in candidates:
-            fixed, applied = apply_fixes(slot.text, slot.findings)
-            proposals[slot.source.id] = self._normalize(fixed, slot.source.text) if applied else slot.text
-            # A repair by code can settle a finding that would otherwise ask the model (the glossary's "IA" for a kept "AI"): the model is asked
-            # only about what the repaired text still has. The check of that text is stored, so the round's own check of it costs nothing more.
-            remaining[slot.source.id] = self._findings(slot.source.text, proposals[slot.source.id]) if applied else slot.findings
-        needing = [slot for slot in candidates if any(f.drives_rewrite for f in remaining[slot.source.id])]
-        if not needing:
-            return proposals
-        pending = {slot.source.id: slot for slot in needing}
-        problems: dict[str, str] = {}
-        for _ in range(MAXIMUM_ATTEMPTS):
-            blocks = []
-            for block_id, slot in pending.items():
-                current = protect_like(slot.protected, proposals[block_id])
-                entry = {"id": block_id, "source": slot.protected.text, "current": current.text,
-                         "problems": [slot.protected.mask(f"{f.message}" + (f" (translation: {f.excerpt!r})" if f.excerpt else "") + (f" (source: {f.source_excerpt!r})" if f.source_excerpt else ""))
-                                      for f in remaining[block_id] if f.drives_rewrite]}
-                if block_id in problems:
-                    entry["problem"] = f"Your previous repair of this block was refused: {problems[block_id]}."
-                blocks.append(entry)
-            entries = self.request.glossary.entries_in([slot.source.text for slot in pending.values()], self.request.source.language)
-            payload = {"languages": self.languages, "registerNotes": self.request.register_notes, "blocks": blocks,
-                       "glossary": self.request.glossary.prompt_lines(entries)}
-            key = stage_key("refine", self.models.model, PROMPT_VERSION, payload)
-            answer = self.stages.get(key)
-            if answer is None:
-                answer = self.models.refine(payload)
-                self.stages.put(key, answer)
-            replies = {reply.get("id"): reply.get("text") for reply in answer.get("blocks") or [] if isinstance(reply, dict)}
-            problems = {}
-            for block_id, slot in list(pending.items()):
-                text = replies.get(block_id)
-                if not isinstance(text, str) or not text.strip():
-                    problems[block_id] = "it was missing from your answer"
-                    continue
-                try:
-                    proposals[block_id] = self._normalize(slot.protected.restore(text), slot.source.text)
-                except PlaceholderError as error:
-                    problems[block_id] = str(error)
-                    continue
-                del pending[block_id]
-            if not pending:
-                return proposals
-        raise RunFailed(f"the refine model did not return a usable repair of {len(pending)} block(s) after {MAXIMUM_ATTEMPTS} attempts")
+    def _dismissal(self, slot: _Slot, finding: Finding) -> dict[str, Any] | None:
+        key = finding.key()[1]
+        return next((entry for entry in slot.dismissed if entry["policy"] == finding.policy and entry["key"] == key), None)
 
-    def _over_budget(self) -> bool:
-        spent = self.spend.cost_usd
-        ceiling = self.request.ceiling_usd
+    def _open(self, slots: list[_Slot]) -> list[tuple[_Slot, Finding]]:
+        """The blocking findings of the machine-owned blocks that the agent neither fixed nor dismissed."""
+        return [(slot, f) for slot in slots for f in slot.findings if blocking(f) and self._dismissal(slot, f) is None]
+
+    def _document(self, slots: list[_Slot]) -> list[tuple[Finding, _Slot | None]]:
+        """The whole-text parity findings of the assembled body against the English body, each with the block it is about (None when it cannot be placed)."""
+        body_slots = _body_slots(slots)
+        body = join_body([slot.text for slot in body_slots])
+        document, _ = self.request.checker.faithfulness_document(self.request.source.body, body)
+        return [(f, _slot_at(body_slots, body, f)) for f in document]
+
+    def _open_document(self, slots: list[_Slot]) -> list[tuple[Finding, _Slot | None]]:
+        """The whole-text findings that block ``done``: errors the agent can act on, in a block it owns (or that cannot be placed in any block)."""
+        return [(f, slot) for f, slot in self._document(slots) if f.severity == "error" and f.status == "violation"
+                and (slot is None or (slot.owner == "machine" and slot.source.translated))]
+
+    # --- the agent loop ------------------------------------------------------------------------------------------------------------------------
+
+    def _agent(self, slots: list[_Slot]) -> None:
+        machine = [slot for slot in slots if slot.owner == "machine" and slot.source.translated]
+        work = [slot for slot in machine if slot.translate or any(blocking(f) and self._dismissal(slot, f) is None for f in slot.findings)]
+        if not work and not self._open_document(slots):
+            return   # nothing was translated and no check has a finding that blocks: there is no draft for the agent to improve
+        transcript: list[dict[str, Any]] = [{"role": "user", "content": json.dumps(self._opening(slots, machine, work), ensure_ascii=False)}]
+        while True:
+            reason = self._budget_reached()
+            if reason:
+                raise _Pause(reason)
+            request = {"languages": self.languages, "registerNotes": self.request.register_notes, "input": list(transcript)}
+            key = stage_key("agent", self.models.model, PROMPT_VERSION, request)
+            reply = self.stages.get(key)
+            if reply is None:
+                reply = self.models.agent_turn(request)
+                if reply.get("calls"):
+                    self.stages.put(key, reply)
+            calls = reply.get("calls") or []
+            if not calls:
+                raise RunFailed("the translator answered a turn without calling a tool; the run continues from its stored turns when it is started again")
+            turn: dict[str, Any] = {"turn": len(self.turns) + 1, "calls": []}
+            self.turns.append(turn)
+            finished = False
+            for call in calls:
+                output, record, finished = self._call(slots, machine, call, turn["turn"])
+                turn["calls"].append(record)
+                transcript += [{"type": "function_call", "call_id": call.get("callId"), "name": call.get("name"),
+                                "arguments": json.dumps(call["arguments"], ensure_ascii=False) if call.get("arguments") is not None else (call.get("raw") or "{}")},
+                               {"type": "function_call_output", "call_id": call.get("callId"), "output": json.dumps(output, ensure_ascii=False)}]
+                if finished:
+                    break
+            if finished:
+                return
+
+    def _budget_reached(self) -> str | None:
+        """Why the run must wait, or None. Only the caller's budget pauses a run; the prediction band never does (PPY-ca4f1e)."""
+        spent, ceiling = self.spend.cost_usd, self.request.ceiling_usd
         if ceiling is not None and spent >= ceiling:
-            self.held_for_cost = f"the run's cost ${spent:.4f} reached its ceiling ${ceiling:.4f}"
-            return True
-        prediction = self.request.prediction
-        if prediction is not None and prediction.upper_usd is not None and spent > prediction.upper_usd:
-            self.held_for_cost = f"cost far above prediction: ${spent:.4f} spent, ${prediction.upper_usd:.4f} is the upper band for {prediction.language}"
-            return True
-        return False
+            return f"the run's cost ${spent:.4f} reached its budget ${ceiling:.4f}; the run waits for budget and resumes where it stopped"
+        return None
 
-    # --- stages 9 and 10: assemble, check whole, gate ----------------------------------------------------------------------------------------
+    def _opening(self, slots: list[_Slot], machine: list[_Slot], work: list[_Slot]) -> dict[str, Any]:
+        entries = self.request.glossary.entries_in([slot.source.text for slot in work], self.request.source.language)
+        blocks = []
+        for slot in work:
+            blocks.append({"id": slot.source.id, "kind": slot.source.kind, "english": slot.protected.text, "translation": self._shown_text(slot),
+                           "findings": self._shown_findings(slot), **({"personsReplacedWording": self._mask_all(slots, slot.replaced)} if slot.replaced else {})})
+        document = [self._shown_document(f, slot) for f, slot in self._document(slots) if f.severity != "info"]
+        opening: dict[str, Any] = {
+            "task": "Improve this translation until you judge it finished, then call done.", "blocks": blocks,
+            "unchangedBlocksWithNoFindings": sum(1 for slot in machine if slot not in work), "glossary": self.request.glossary.prompt_lines(entries),
+            "documentFindings": document}
+        if any(slot.replaced for slot in work) or self.dropped:
+            opening["conflicts"] = ("A person had corrected some blocks whose English has since changed. Their wording is replaced by your translation of the "
+                                    "new English (see personsReplacedWording); it is recorded.")
+        return opening
+
+    def _mask_all(self, slots: list[_Slot], text: str) -> str:
+        for slot in slots:
+            if slot.protected is not None:
+                text = slot.protected.mask(text)
+        return text
+
+    def _shown_text(self, slot: _Slot) -> str:
+        return protect_like(slot.protected, slot.text).text
+
+    def _shown_findings(self, slot: _Slot) -> list[dict[str, Any]]:
+        out = []
+        for f in slot.findings:
+            if f.severity == "info" and not blocking(f) and f.replacement is None:
+                continue   # information the checks give and nobody needs to act on
+            identity = finding_id(slot.source.id, f)
+            self.shown.setdefault(identity, (f.policy, slot.source.id))
+            mask = slot.protected.mask
+            entry: dict[str, Any] = {"id": identity, "block": slot.source.id, "policy": f.policy, "severity": f.severity, "message": mask(f.message),
+                                     "mustFix": f.policy in INVARIANT_POLICIES, "blocking": blocking(f)}
+            if f.excerpt:
+                entry["translation"] = mask(f.excerpt)
+            if f.source_excerpt:
+                entry["english"] = mask(f.source_excerpt)
+            if f.replacement is not None:
+                entry["suggestedReplacement"] = mask(f.replacement)
+            dismissal = self._dismissal(slot, f)
+            if dismissal is not None:
+                entry["dismissed"] = dismissal["reason"]
+            out.append(entry)
+        return out
+
+    def _shown_document(self, finding: Finding, slot: _Slot | None) -> dict[str, Any]:
+        mask = (lambda text: slot.protected.mask(text)) if slot is not None and slot.protected is not None else (lambda text: text)
+        identity = _document_finding_id(finding)
+        self.shown.setdefault(identity, (finding.policy, slot.source.id if slot is not None else "document"))
+        entry = {"id": identity, "policy": finding.policy, "severity": finding.severity, "message": mask(finding.message), "mustFix": True,
+                 "blocking": finding.severity == "error" and finding.status == "violation"}
+        if slot is not None:
+            entry["block"] = slot.source.id
+        if finding.excerpt:
+            entry["translation"] = mask(finding.excerpt)
+        if finding.source_excerpt:
+            entry["english"] = mask(finding.source_excerpt)
+        return entry
+
+    def _call(self, slots: list[_Slot], machine: list[_Slot], call: dict[str, Any], turn: int) -> tuple[dict[str, Any], dict[str, Any], bool]:
+        """One tool call of the agent: the observation it is given, the record kept in the provenance, and whether the agent is finished."""
+        name, arguments = call.get("name"), call.get("arguments")
+        record: dict[str, Any] = {"tool": name}
+        if not isinstance(arguments, dict):
+            output = {"error": "the arguments of the call were not valid JSON; call the tool again with a JSON object"}
+        elif name == "check":
+            output = self._tool_check(slots, machine, arguments)
+        elif name == "check_document":
+            output = self._tool_check_document(slots)
+        elif name == "revise":
+            output = self._tool_revise(slots, machine, arguments, turn)
+        elif name == "dismiss":
+            output = self._tool_dismiss(slots, machine, arguments, turn)
+        elif name == "done":
+            output, finished = self._tool_done(slots, machine, arguments)
+            record.update({"summary": str(arguments.get("summary") or "")[:2000], "accepted": finished,
+                           **({} if finished else {"open": [{"id": entry["id"], "policy": entry["policy"]} for entry in output["open"]]})})
+            return output, record, finished
+        else:
+            output = {"error": f"there is no tool {name!r}; the tools are check, check_document, revise, dismiss and done"}
+        if isinstance(arguments, dict):
+            record.update({key: value for key, value in arguments.items() if key in ("blocks", "block", "finding", "reason")})
+        record["result"] = _compact(name, output)
+        return output, record, False
+
+    def _editable(self, machine: list[_Slot], block: Any) -> _Slot | str:
+        slot = next((candidate for candidate in machine if candidate.source.id == block), None)
+        if slot is None:
+            return f"there is no block {block!r} that you may change; blocks are named by the ids of the opening message (a block a person corrected is theirs)"
+        return slot
+
+    def _tool_check(self, slots: list[_Slot], machine: list[_Slot], arguments: dict[str, Any]) -> dict[str, Any]:
+        names = arguments.get("blocks")
+        if not isinstance(names, list):
+            return {"error": "blocks is a list of block ids; an empty list checks every block"}
+        chosen: list[_Slot] = []
+        for name in names or [slot.source.id for slot in machine]:
+            slot = self._editable(machine, name)
+            if isinstance(slot, str):
+                return {"error": slot}
+            chosen.append(slot)
+        report = []
+        for slot in chosen:
+            repaired = self._check(slot)
+            entry: dict[str, Any] = {"id": slot.source.id, "findings": self._shown_findings(slot)}
+            if repaired:
+                entry.update({"repairedByCode": repaired, "translation": self._shown_text(slot)})
+            report.append(entry)
+        return {"blocks": report}
+
+    def _tool_check_document(self, slots: list[_Slot]) -> dict[str, Any]:
+        for slot in slots:
+            if slot.source.translated and not slot.checked:
+                self._check(slot)
+        return {"findings": [self._shown_document(f, slot) for f, slot in self._document(slots)]}
+
+    def _tool_revise(self, slots: list[_Slot], machine: list[_Slot], arguments: dict[str, Any], turn: int) -> dict[str, Any]:
+        slot = self._editable(machine, arguments.get("block"))
+        if isinstance(slot, str):
+            return {"error": slot}
+        text = arguments.get("text")
+        if not isinstance(text, str) or not text.strip():
+            return {"error": "text is the whole new text of the block"}
+        try:
+            restored = slot.protected.restore(text)
+        except PlaceholderError as error:
+            return {"error": f"the block was not changed: {error}"}
+        before = self._shown_text(slot)
+        slot.text = self._normalize(restored, slot.source.text)
+        slot.findings, slot.checked, slot.dismissed = [], False, []   # a dismissal was for the earlier text; a finding of it is stale
+        self.revisions.append({"turn": turn, "block": slot.source.id, "before": before, "after": self._shown_text(slot)})
+        return {"revised": slot.source.id, "translation": self._shown_text(slot), "note": "call check to see the findings for the new text"}
+
+    def _tool_dismiss(self, slots: list[_Slot], machine: list[_Slot], arguments: dict[str, Any], turn: int) -> dict[str, Any]:
+        identity, reason = arguments.get("finding"), arguments.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            return {"refused": "a dismissal needs the reason the finding is wrong for this text"}
+        if isinstance(identity, str) and identity.startswith("document:"):
+            return {"refused": "a finding about the whole text (structure, links, citations, code, directives) cannot be dismissed: fix the block it names with revise"}
+        for slot in machine:
+            for f in slot.findings:
+                if finding_id(slot.source.id, f) != identity:
+                    continue
+                if f.policy in INVARIANT_POLICIES:
+                    return {"refused": f"a {f.policy} finding is about what the translation must keep as the English has it (a link target, an image or figure directive, "
+                                       "a protected attribute, the blocks' structure); it cannot be dismissed. Fix the block with revise."}
+                entry = {"policy": f.policy, "key": f.key()[1], "reason": reason.strip()[:1000]}
+                slot.dismissed = [existing for existing in slot.dismissed if not (existing["policy"] == entry["policy"] and existing["key"] == entry["key"])] + [entry]
+                self.dismissals.append({"turn": turn, "block": slot.source.id, "finding": identity, "policy": f.policy, "message": slot.protected.mask(f.message),
+                                        "translation": slot.protected.mask(f.excerpt), "english": slot.protected.mask(f.source_excerpt), "reason": entry["reason"]})
+                return {"dismissed": identity, "reason": entry["reason"]}
+        return {"refused": f"there is no finding {identity!r} on a block as it is now: it may be fixed already, or the block was revised since you checked it; call check"}
+
+    def _tool_done(self, slots: list[_Slot], machine: list[_Slot], arguments: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        summary = str(arguments.get("summary") or "").strip()
+        for slot in slots:
+            if slot.source.translated:
+                self._check(slot)   # every check again, on every block: whatever the agent changed, and whatever it did not
+        remaining = [self._shown_findings(slot) for slot in machine]
+        open_blocks = [entry for findings in remaining for entry in findings if entry["blocking"] and "dismissed" not in entry]
+        open_document = [self._shown_document(f, slot) for f, slot in self._open_document(slots)]
+        if open_blocks or open_document:
+            return {"accepted": False, "open": open_blocks + open_document,
+                    "note": "done is not accepted yet: these findings are neither fixed nor dismissed. Fix them with revise (mustFix ones can only be fixed), "
+                            "or dismiss the ones that are wrong for this text with your reason, then call done again."}, False
+        self.summary = summary
+        return {"accepted": True}, True
+
+    # --- stage 6: assemble, check whole, record --------------------------------------------------------------------------------------------------
 
     def _outcome(self, slots: list[_Slot], stopped: str | None, stopped_reason: str | None, characters: int) -> dict[str, Any]:
         request = self.request
         title = next((slot.text for slot in slots if slot.source.kind == "title"), "")
         deck = next((slot.text for slot in slots if slot.source.kind == "deck"), "")
         translated_fields = {slot.source.kind[len(FIELD_PREFIX):]: slot.text for slot in slots if slot.source.kind.startswith(FIELD_PREFIX)}
-        body_slots = [slot for slot in slots if slot.source.kind not in ("title", "deck") and not slot.source.kind.startswith(FIELD_PREFIX)]
+        body_slots = _body_slots(slots)
         body = join_body([slot.text for slot in body_slots])
         document: list[Finding] = []
         if stopped is None:
             document, _ = request.checker.faithfulness_document(request.source.body, body)
-            if self._repair_document(body_slots, body, document):
-                body = join_body([slot.text for slot in body_slots])
-                document, _ = request.checker.faithfulness_document(request.source.body, body)
         findings = [f for slot in slots for f in slot.findings]
-        remaining = [f for f in findings + document if f.category == "faithfulness" and f.severity == "error" and f.status == "violation"]
-        hold_reasons = []
-        if remaining:
-            hold_reasons.append("faithfulness: " + "; ".join(f"{f.policy}: {f.message}" for f in remaining[:5]))
-        conflicted = [position + 1 for position, slot in enumerate(slots) if slot.conflict]
-        if conflicted:   # a person's wording sits under English that changed or was removed: only a person can say whether it still holds
-            hold_reasons.append("a person's wording no longer matches the English in paragraph(s) " + ", ".join(str(n) for n in conflicted)
-                                + ": keep it, correct it or remove it")
-        if self.held_for_cost:
-            hold_reasons.append(self.held_for_cost)
-        outcome = "waiting" if stopped == "waiting" else ("held" if hold_reasons else "saved")
+        outcome = "waiting" if stopped == "waiting" else "saved"
         report_back = self._report_back(slots) if stopped is None else []
         cost = self.spend.cost_usd
+        remaining = []
+        for slot in slots:
+            for f in slot.findings:
+                if f.category == "faithfulness" or f.drives_rewrite or f.severity in ("error", "warn"):
+                    entry = f.payload()
+                    dismissal = self._dismissal(slot, f)
+                    if dismissal is not None:
+                        entry["dismissed"] = dismissal["reason"]
+                    remaining.append(entry)
+        remaining += [f.payload() for f in document if f.category == "faithfulness" or f.severity in ("error", "warn")]
         provenance = {
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "procedure": {"key": PROCEDURE_KEY, "version": request.procedure_version},
             "runKey": request.run_key,
             "source": {"lineageId": request.source.lineage_id, "versionId": request.source.version_id, "versionNumber": request.source.version_number,
@@ -412,49 +615,28 @@ class Localizer:
             "blocks": {"translated": sum(1 for s in slots if s.translate), "reused": sum(1 for s in slots if not s.translate and s.owner == "machine" and s.source.translated),
                        "pinned": sum(1 for s in slots if s.owner == "human"), "conflicted": sum(1 for s in slots if s.conflict),
                        "copied": sum(1 for s in slots if not s.source.translated), "sourceCharactersTranslated": characters},
-            "models": {"translate": self.models.model, "judge": self.models.model, "refine": self.models.model, "promptVersion": PROMPT_VERSION},
+            "models": {"translate": self.models.model, "judge": self.models.model, "agent": self.models.model, "promptVersion": PROMPT_VERSION},
             "versions": request.checker.versions,
-            "rounds": self.rounds,
-            "revertedBlocks": self.reverted,
+            "rounds": self.turns,
+            "agent": {"summary": self.summary, "turns": len(self.turns), "revisions": self.revisions, "dismissals": self.dismissals,
+                      "replacedHumanWording": [{"block": slot.source.id, "wording": slot.replaced} for slot in slots if slot.replaced]
+                      + [{"block": entry.source_block, "wording": entry.text, "removed": True} for entry in self.dropped]},
+            "evaluation": _evaluation(request.language, self.shown, self.dismissals),
             "findings": _counts(findings + document),
-            "remaining": [f.payload() for f in findings + document if f.category == "faithfulness" or f.drives_rewrite or f.severity in ("error", "warn")][:200],
+            "remaining": remaining[:200],
             "reportBack": report_back,
             "cost": {"totalUsd": round(cost, 6), "byPurpose": self.spend.by_purpose(),
                      "prediction": request.prediction.payload() if request.prediction else None, "ceilingUsd": request.ceiling_usd},
-            "outcome": outcome, "reason": stopped_reason or "; ".join(hold_reasons),
-            "alignment": [{"sourceBlock": s.source.id, "owner": s.owner, "pinned": s.pinned, **({"conflict": True} if s.conflict else {})} for s in slots],
-            "checklist": _checklist(outcome, findings + document, request.source.content_hash),
+            "outcome": outcome, "reason": stopped_reason or self.summary,
+            "alignment": [{"sourceBlock": s.source.id, "owner": s.owner, "pinned": s.pinned, **({"conflict": True} if s.conflict else {}),
+                           **({"dismissed": s.dismissed} if s.dismissed else {})} for s in slots],
+            "checklist": _checklist(outcome, len(self.dismissals), request.source.content_hash),
         }
-        result = {"story": request.localization_lineage, "language": request.language, "hold": outcome == "held", "reason": provenance["reason"],
-                  "outcome": outcome, "published": False, "rounds": len(self.rounds), "revertedBlocks": self.reverted, "costUsd": round(cost, 6),
-                  "findings": provenance["findings"], "runKey": request.run_key,
-                  "translation": {"title": title, "deck": deck, "fields": translated_fields, "body": body, "blocks": [s.text for s in slots]},
-                  "provenance": provenance}
-        return result
-
-    def _repair_document(self, body_slots: list[_Slot], body: str, document: list[Finding]) -> bool:
-        """Gives the block a whole-document structure finding is about back to the repair loop. The block checks cannot see an extra paragraph inside a
-        container (the container is one block), so the finding is found only on the assembled body; its span says which block holds it. That block gets
-        the finding as a problem to repair (the refine prompt says to delete any paragraph the source does not have), and the loop runs on it alone. Nothing
-        is loosened: the whole body is checked again afterwards, and a rewrite that still adds the paragraph leaves the finding, which holds the translation.
-        Returns whether any block's text changed."""
-        targets: dict[int, tuple[_Slot, Finding]] = {}
-        for finding in document:
-            if finding.policy != "structure" or finding.severity != "error" or finding.status != "violation":
-                continue
-            slot = _slot_at(body_slots, body, finding)
-            if slot is not None and slot.owner == "machine" and slot.source.translated and not slot.conflict and id(slot) not in targets:
-                targets[id(slot)] = (slot, Finding(category="faithfulness", policy="structure", severity="error", status="violation", message=finding.message,
-                                                   excerpt=finding.excerpt, source_excerpt=finding.source_excerpt, drives_rewrite=True))
-        if not targets:
-            return False
-        before = {id(slot): slot.text for slot, _ in targets.values()}
-        for slot, finding in targets.values():
-            slot.findings = slot.findings + [finding]
-        self._converge(body_slots, only=[slot for slot, _ in targets.values()])
-        for slot, finding in targets.values():
-            slot.findings = [f for f in slot.findings if f is not finding]   # the whole-document check is the one record of it
-        return any(slot.text != before[id(slot)] for slot, _ in targets.values())
+        return {"story": request.localization_lineage, "language": request.language, "reason": provenance["reason"],
+                "outcome": outcome, "published": False, "rounds": len(self.turns), "costUsd": round(cost, 6),
+                "findings": provenance["findings"], "runKey": request.run_key,
+                "translation": {"title": title, "deck": deck, "fields": translated_fields, "body": body, "blocks": [s.text for s in slots]},
+                "provenance": provenance}
 
     def _report_back(self, slots: list[_Slot]) -> list[dict[str, Any]]:
         """Stock phrasing the copy edit keeps finding in the translation that the English block has too: advice for the English Story's editor
@@ -473,9 +655,13 @@ class Localizer:
         return advice
 
 
+def _body_slots(slots: list[_Slot]) -> list[_Slot]:
+    return [slot for slot in slots if slot.source.kind not in ("title", "deck") and not slot.source.kind.startswith(FIELD_PREFIX)]
+
+
 def finish(request: LocalizeRequest, stages: StageStore, outcome: dict[str, Any]) -> None:
     """Marks the run key finished, so the same run started again does nothing (no model call, no save). Called after the save succeeded."""
-    if outcome["outcome"] in ("saved", "held"):
+    if outcome["outcome"] == "saved":
         stages.put(f"run/{request.run_key}", {key: value for key, value in outcome.items() if key != "translation"})
 
 
@@ -487,13 +673,32 @@ def _counts(findings: list[Finding]) -> dict[str, dict[str, int]]:
     return out
 
 
-def _checklist(outcome: str, findings: list[Finding], source_hash: str) -> dict[str, dict[str, Any]]:
+def _evaluation(language: str, shown: Mapping[str, tuple[str, str]], dismissals: list[dict[str, Any]]) -> dict[str, Any]:
+    """What this run says about the checks, per rule: how many findings the agent was shown and how many it dismissed (PPY-d130d5 reads these across runs, with a
+    person's later corrections, so a rule that is often dismissed is visible)."""
+    count: Callable[[list[str]], dict[str, int]] = lambda policies: {policy: policies.count(policy) for policy in sorted(set(policies))}  # noqa: E731
+    return {"language": language, "shown": count([policy for policy, _ in shown.values()]), "dismissed": count([entry["policy"] for entry in dismissals])}
+
+
+def _compact(name: str | None, output: dict[str, Any]) -> dict[str, Any]:
+    """What a tool's result keeps in the provenance: the findings the agent was shown (rule, severity, message), never the texts it was shown again."""
+    if name == "check":
+        return {"blocks": [{"id": block["id"], "findings": [{k: f[k] for k in ("id", "policy", "severity", "message") if k in f} for f in block["findings"]],
+                            **({"repairedByCode": block["repairedByCode"]} if "repairedByCode" in block else {})} for block in output.get("blocks", [])],
+                **({"error": output["error"]} if "error" in output else {})}
+    if name == "check_document":
+        return {"findings": [{k: f[k] for k in ("id", "policy", "severity", "message", "block") if k in f} for f in output.get("findings", [])]}
+    return {key: value for key, value in output.items() if key != "translation"}
+
+
+def _checklist(outcome: str, dismissed: int, source_hash: str) -> dict[str, dict[str, Any]]:
     """The localization's checklist steps (PPY-c61c9c), each proven by this run's records, none markable by hand."""
-    faithful = not any(f.category == "faithfulness" and f.severity == "error" and f.status == "violation" for f in findings)
+    saved = outcome == "saved"
     return {
-        "translate": {"done": outcome in ("saved", "held"), "proof": f"provenance names source {source_hash}"},
-        "faithfulness": {"done": outcome in ("saved", "held") and faithful, "proof": "parity rules and the bilingual judge on every block"},
-        "copy_edit": {"done": outcome in ("saved", "held"), "proof": "the convergence loop's final copy-edit check of every block"},
+        "translate": {"done": saved, "proof": f"provenance names source {source_hash}"},
+        "faithfulness": {"done": saved, "proof": "parity rules and the bilingual judge on every block; every finding that blocks was fixed"
+                         + (f" or dismissed with a recorded reason ({dismissed})" if dismissed else "")},
+        "copy_edit": {"done": saved, "proof": "the agent loop's last copy-edit check of every block, run again when the agent declared the translation done"},
         "publish": {"done": False, "proof": "this procedure never publishes"},
         "corrector_review": {"done": False, "optional": True, "proof": "a corrector's correction or Looks right"},
     }

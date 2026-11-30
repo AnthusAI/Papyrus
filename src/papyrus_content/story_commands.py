@@ -1356,16 +1356,18 @@ def backfill_procedure_of(client, automation_id: str) -> str | None:
 
 
 def stories_correct_translation(flags: list[str]) -> None:
-    """papyrus stories correct-translation --story LINEAGE --language TAG --edits-file FILE --edited-by PERSON --reason TEXT [--approved-by PERSON] [--publish [--verify]] [--dry-run] [--json]
+    """papyrus stories correct-translation --story LINEAGE --language TAG --edits-file FILE --edited-by PERSON --reason TEXT [--author-kind person|agent] [--approved-by PERSON] [--publish [--verify]] [--dry-run] [--json]
 
     Saves a person's correction of a translation as a new version of ``<story>--<language>``. FILE is JSON: ``[{"from": "old wording", "to": "new wording"}]``
     (add ``"every": true`` to change every occurrence; otherwise the old wording must occur exactly once). Each block an edit changes becomes the person's:
-    owner human, pinned, so a later translation run keeps it exactly. The provenance of the new version records who edited (--edited-by, also the version's
+    owner human, pinned, so a later translation run keeps it exactly while its English is unchanged (when the English changes, the translator agent translates the new
+    English and the person's replaced wording is recorded). With --author-kind agent the blocks are not pinned: they stay the machine's, and a later run may rewrite
+    them when the English under them changes. The provenance of the new version records who edited (--edited-by, also the version's
     author), who applied it (the signed-in session), the reason, each changed block before and after and, when given, who approved it (--approved-by).
     The approver is metadata only: it is never written into the page. A correction never changes a link target, a credit or another fixed part of a block.
 
     Writes by default; --dry-run prints each changed block before and after and writes nothing. --publish then publishes the new version exactly as
-    ``papyrus ops content publish --id VERSION_ID`` does (a held translation still needs its review request answered); --verify, with --publish, waits for
+    ``papyrus ops content publish --id VERSION_ID`` does; --verify, with --publish, waits for
     the public page. Without --publish the version stays a draft. See docs/story-translation-procedure.md, "A person's correction"."""
     from .localize.correct import correct_translation, edits_from
 
@@ -1376,6 +1378,7 @@ def stories_correct_translation(flags: list[str]) -> None:
     edited_by = _required_option(options, "edited-by")
     reason = _required_option(options, "reason")
     approved_by = normalize_string(options.get("approved-by"))
+    author_kind = normalize_string(options.get("author-kind")) or "person"
     dry_run = parse_boolean_option(options.get("dry-run"), default=False, label="--dry-run")
     publish = parse_boolean_option(options.get("publish"), default=False, label="--publish")
     verify = parse_boolean_option(options.get("verify"), default=False, label="--verify")
@@ -1388,7 +1391,7 @@ def stories_correct_translation(flags: list[str]) -> None:
     client, claims = create_authoring_client()
     applied_by = normalize_string((claims or {}).get("sub")) or "papyrus-cli"
     correction = correct_translation(client, story=story, language=language, edits=edits, edited_by=edited_by, applied_by=applied_by, reason=reason,
-                                     approved_by=approved_by, apply=not dry_run)
+                                     approved_by=approved_by, author_kind=author_kind, apply=not dry_run)
     record = correction.record
     if as_json:
         print(json.dumps({"dryRun": dry_run, "lineage": correction.lineage, "changed": correction.changed, "versionId": record["id"] if record else None,
@@ -1397,7 +1400,7 @@ def stories_correct_translation(flags: list[str]) -> None:
         for item in correction.changed:
             print("\t".join(["stories", "correct-translation", correction.lineage, f"block {item['block']}", item["kind"], "before", item["before"]]))
             print("\t".join(["stories", "correct-translation", correction.lineage, f"block {item['block']}", item["kind"], "after", item["after"]]))
-        print("\t".join(["stories", "correct-translation", correction.lineage, "dry run" if dry_run else f"saved {record['id']}", f"{len(correction.changed)} block(s) pinned to {edited_by}"]))
+        print("\t".join(["stories", "correct-translation", correction.lineage, "dry run" if dry_run else f"saved {record['id']}", f"{len(correction.changed)} block(s) " + (f"pinned to {edited_by}" if author_kind == "person" else f"corrected by {edited_by}, machine-owned")]))
     if publish and record:
         from .publish_commands import content_publish
 
@@ -1418,8 +1421,9 @@ def stories_import_translation(flags: list[str]) -> None:
     English has them), in its own file or as a leading --- block of the body file. The copy must have the English's blocks in the same order (blocks are
     separated by blank lines), the same link targets, web addresses, citations, credits and figure settings, and the English's code blocks and rules; a copy
     that does not line up, or changes one of those, is refused and nothing is saved. No model is called: the parity and glossary rules and the language's
-    copy-edit policies check each block and the whole body. An error-severity faithfulness finding holds the version (a flag review request a person
-    answers before it publishes), exactly as it holds a machine translation; other findings are printed as advice.
+    copy-edit policies check each block and the whole body. An error-severity faithfulness finding is printed and leaves the version's "checked against the
+    original" step open, so it does not publish until you fix the copy and import it again or record that step skipped with a reason (papyrus stories step);
+    nothing is held and no review request is raised. Other findings are printed as advice.
 
     The Story must be published, in a language the site writes in, and not itself a translation. The command also writes the Story's translation request
     finished, so ``papyrus stories localize --all`` counts the language up to date. It never publishes: use ``papyrus ops content publish --id VERSION_ID``.
@@ -1452,7 +1456,7 @@ def stories_import_translation(flags: list[str]) -> None:
     record = done.record
     if as_json:
         print(json.dumps({"dryRun": dry_run, "lineage": done.lineage, "language": done.language, "blocks": done.pairs, "findings": done.findings,
-                          "held": done.held, "reason": done.reason, "reviewRequest": done.review_request, "replaces": done.replaces,
+                          "unresolved": done.unresolved, "reason": done.reason, "replaces": done.replaces,
                           "unchanged": done.unchanged, "versionId": record["id"] if record else None, "published": False}, ensure_ascii=False))
         return
     row = lambda *cells: print("\t".join(["stories", "import-translation", done.lineage, *cells]))  # noqa: E731
@@ -1463,7 +1467,7 @@ def stories_import_translation(flags: list[str]) -> None:
             finding["message"], finding["excerpt"])
     if done.replaces:
         row("replaces", f"version {done.replaces['versionNumber']}", f"{done.replaces['translation']} copy, {done.replaces['status']}", "kept in the version history")
-    status = "held: flag review request " + str(done.review_request) + " (" + done.reason + ")" if done.held else "no error findings"
+    status = "error findings left (the checked-against-the-original step stays open): " + done.reason if done.unresolved else "no error findings"
     if dry_run:
         row("dry run", f"{len(done.pairs)} block(s) aligned", status)
     else:
@@ -1488,7 +1492,7 @@ def stories_localize(flags: list[str]) -> None:
 
     Whole site: ``papyrus stories localize --all (--language TAG | --all-languages) [--publish-clean] [--dry-run] [--concurrency N] [--ceiling-usd N]
     [--updated-since DATE|7d|1w] [--updated-before DATE|7d|1w] [--procedure KEY] [--automation ID] [--openai-key-parameter SSM_PARAMETER] [--json]`` finds every published primary-language Story with no up-to-date
-    translation in the language (or in every enabled language) and runs them all, printing one row per Story and language (saved, held, failed,
+    translation in the language (or in every enabled language) and runs them all, printing one row per Story and language (saved, failed,
     up to date, cost). ``--updated-since`` / ``--updated-before`` (an ISO date or datetime in UTC, or a duration such as 7d, 36h, 1w before now) keep only the
     Stories whose current published version was published in the range (inclusive start, exclusive end), for every mode including ``--publish-clean``.
     See ``localize/backfill.py``."""

@@ -1,8 +1,9 @@
 # The Story translation procedure
 
-`papyrus.story.localize` (PPY-843a7c) translates one published Story into one language per run, checks it against the English, polishes it
-until the findings stop shrinking, and saves it as an unpublished version of the Story's localization. Nothing waits for a person and the run never
-publishes: the result is published by a person, or by the site's own switches for it (`--publish-clean`, translate on publish) ([Publishing a translation](#publishing-a-translation)). Plan: [multilingual publishing](plans/multilingual-publishing.md). Design notes: the procedure stages, budgets and evaluation from the
+`papyrus.story.localize` (PPY-843a7c) translates one published Story into one language per run. The translator is an agent (PPY-ca4f1e): it drafts the changed
+blocks, is shown what the checks and the bilingual judge find, revises, may dismiss a finding it judges wrong (with a reason), and decides itself when the translation is
+done ([the translator's loop](#the-translators-loop)). The result is an unpublished version of the Story's localization. No translation is ever held or failed, because nobody in-house can review
+Spanish or Chinese, and the run never publishes: the result is published by a person, or by the site's own switches for it (`--publish-clean`, translate on publish) ([Publishing a translation](#publishing-a-translation)). Plan: [multilingual publishing](plans/multilingual-publishing.md). Design notes: the procedure stages, budgets and evaluation from the
 2026-11-13 design (sections 3.1 to 3.9), with Ryan's decisions of that day.
 
 ## The record model
@@ -20,8 +21,9 @@ publishes: the result is published by a person, or by the site's own switches fo
   first publish. It carries the original's stored pictures (each version copies the original's media rows for the pictures its text names), so the
   publish check that every picture is present passes.
 - Its provenance is a ModelAttachment on the version (role `localization_provenance`): source, models, prompt version, Humanus, language pack,
-  policy pack and glossary versions, rounds, reverted blocks, findings by category and severity, cost by purpose and the prediction, outcome, the
-  alignment (each block's source block, owner, pinned flag and text) and the checklist steps it proves, which the run also writes as the language's own checklist rows (see [Publishing a translation](#publishing-a-translation)).
+  policy pack and glossary versions, every turn of the agent (`rounds`: the findings it was shown, its revisions, its dismissals with their reasons, its summary; `agent`
+  holds the revisions, the dismissals, the summary and the wording of a person it replaced), per check how many findings it was shown and dismissed (`evaluation`), findings by category and severity, cost by purpose and the prediction, outcome, the
+  alignment (each block's source block, owner, pinned flag, text and the findings dismissed for that text) and the checklist steps it proves, which the run also writes as the language's own checklist rows (see [Publishing a translation](#publishing-a-translation)).
 
 ## Setting a site up, and starting a run
 
@@ -65,7 +67,7 @@ papyrus stories localize --story LINEAGE --language es-419 --automation SITE.sto
   automation's `procedureKey`), give the cost prediction; a `--dry-run` with neither names no procedure and predicts from no history.
 
 A run with no request, or for an older source than the request names, stops before any model call. The run records its outcome on the request (`saved`,
-`held`, `waiting`, `failed`, `stopped`, `unchanged`; `published` once the translation is live), unless the request has moved on to a newer source meanwhile: a run
+`waiting` for budget, `failed` when the machinery failed (the model service, an unusable answer; the run starts again and continues from its stored turns), `stopped`, `unchanged`; `published` once the translation is live; there is no `held`), unless the request has moved on to a newer source meanwhile: a run
 checks the request again before it saves, and a Story republished while it worked leaves the older run saving nothing (the newer request has its own run).
 The procedure's inputs are snake_case (`story`, `language`, `ceiling_usd`, `source_version`, `run_key`, `automation_id`, `procedure_key`): an automation's run
 accepts no other spelling ([automations](automations.md)), so register the procedure again after upgrading from a release that used camelCase.
@@ -87,12 +89,12 @@ papyrus stories localize --all --all-languages --updated-since 7d [--updated-bef
 - **What remains** (`localize/backfill.py`) is found without a read per Story: one paged listing of the published summaries (each has its language, its
   language group and the source text's hash) and one listing of the `LocalizationRequest` records. A Story written in the primary language (not a
   translation, not marked do not localize) has an up-to-date translation in a language when the record there names this very text and its state is
-  `saved`, `held`, `unchanged` or `published`. A held translation counts: it waits for a person. A record for older text, a run that `failed`, `stopped` or
-  never started (a `started` record older than an automation's longest run), and a Story with no record are remaining work. Running the command again
-  does only that. When the record names this very text but does not say its run finished (`wanted`, `started`, `failed`, `stopped` or `waiting`: a run that ended, for example on a reset connection, after saving and before
+  `saved`, `unchanged` or `published`. A record for older text, a run that `failed`, `stopped`, is `waiting` for budget or
+  never started (a `started` record older than an automation's longest run), and a Story with no record are remaining work. So is a translation an older release held: `held`
+  is no state of a request any more (the index is not read for it, so such a request is no record at all) and a version saved with the outcome `held` is not a finished translation, so
+  every one of them is planned as to do and ends with a translation the agent declared done. Running the command again does only that. When the record names this very text but does not say its run finished (`wanted`, `started`, `failed`, `stopped` or `waiting`: a run that ended, for example on a reset connection, after saving and before
   writing its outcome, or a request written again and not yet run), the survey reads that one translation: if it was made from exactly this text and its
-  run saved or held it, the row is up to date (held translations are reported held, with the record's own state in the detail) and is never run again, since a
-  new run could replace what a person has yet to answer. Only Stories that have such a record are read this way; the survey never reads one lineage per Story.
+  run saved it, the row is up to date. Only Stories that have such a record are read this way; the survey never reads one lineage per Story.
   The same transient-failure rule covers every read of the command, including the downloads and uploads of the attachment store: a read is sent again with a growing pause on a reset connection, a timeout or a data-store
   timeout, up to five attempts, and a failure that persists is that row's `cannot be planned` reason (or `failed`) with its real message.
 - **`--updated-since DATE` and `--updated-before DATE`** keep only the Stories whose source text was updated in a range, for every mode: a dry run, a run in
@@ -108,13 +110,13 @@ papyrus stories localize --all --all-languages --updated-since 7d [--updated-bef
   until a run without that range (or `papyrus ops content publish --id VERSION_ID`) publishes it.
 - **In this process** (the default; needs `--auth iam`) each remaining Story is requested and run through the registered procedure exactly as
   `papyrus stories localize --story` does, `--concurrency` at a time (default 3; each run mostly waits for the model). One line per Story and language:
-  `saved`, `held` (a person answers its review request), `failed` (its reason; the others go on), `up to date`, `published`, `not published`, with the run's
+  `saved`, `failed` (its reason; the others go on), `stopped` (a run that waits for budget), `up to date`, `published`, `not published`, with the run's
   cost, and a totals row. The command exits non-zero when a run failed and says to run it again; a failed run continues from its finished stages. The
   cost ceiling is the one of the single command (`--ceiling-usd`) and the learned band of the language (no fixed cap).
-- **`--publish-clean`** publishes through `publish_item`, the ordinary path, and builds the page: only translations whose run saved cleanly
+- **`--publish-clean`** publishes through `publish_item`, the ordinary path, and builds the page: only translations whose run saved
   (`metadata.localization.outcome` is `saved`), that are not already live at that text, in a language the site writes in, and only while the original is
-  still published at the very text they were translated from (`localize/publish.py`, one rule for this command and for translating on publish). A held
-  translation is never published by a machine; the site's approval gate and the public-language gate apply as to any publish. It also publishes
+  still published at the very text they were translated from (`localize/publish.py`, one rule for this command and for translating on publish). A version an older release
+  held is never published by a machine; the site's approval gate and the public-language gate apply as to any publish. It also publishes
   translations saved by an earlier run that nobody published.
 - **`--dry-run`** reads the procedure's measured runs once (the procedure of `--procedure`, `--automation`, or `SITE.story-localize`) and prints each remaining
   Story's predicted cost from this language's median cost per source character; a language with no measured run has no prediction and the row says so.
@@ -151,15 +153,14 @@ The mechanism, once per change and without a table read per change:
    `maxConcurrent` apply and the router's publication supplies the model key. At the limit the rest stay `wanted` and the next run to end starts them; its own
    put-back does not wake it. A record naming no automation is a person's in-process run and is left alone; one naming an automation that does not exist is
    `failed` with that reason.
-3. **The run** is the registered procedure as ever (translate, check, polish, save, hold). Held translations raise their review request and wait for a
-   person; nothing here clears a hold.
+3. **The run** is the registered procedure as ever (draft, check, the translator's loop, save). No translation is held and no review request is raised.
 4. **Clean results publish.** When a record becomes `saved` and `publish` is set, the dispatcher has the content-actions function publish it (task
    `publish-localization`) through `publish_item_action`, the console's publish: `localize.publish.publishable` allows it only while the language is
-   enabled, the original is still published at the text the request names, the run saved it cleanly and it is not live already. A refusal of the publish
+   enabled, the original is still published at the text the request names, the run saved it and it is not live already. A refusal of the publish
    itself (the site's approval gate) is written on the request's `reason` and is not retried. The language's `public` setting still decides whether the
    published translation has a page.
 
-Each record answers "where does the Spanish translation of this Story stand" (`wanted`, `started`, `saved`, `held`, `failed`, `stopped`, `published`).
+Each record answers "where does the Spanish translation of this Story stand" (`wanted`, `started`, `saved`, `waiting`, `failed`, `stopped`, `published`).
 After the release is deployed to a site: register the procedure again (its inputs are renamed), create the automation, then `--auto on`. Turning it on does not
 translate Stories already published: run `papyrus stories localize --all --publish-clean` once.
 
@@ -168,27 +169,59 @@ translate Stories already published: run `papyrus stories localize --all --publi
 1. **collect**: the published primary version, the previous localization and its alignment, the glossary entries for the language and section
    (`translation_glossary`), the language's copy-edit pack, the language overlays' register notes, earlier runs' spend; the run key.
 2. **budget**: the cost predicted from this language's measured runs (`localize/budget.py`: median cost per source character; Tukey's upper
-   fence as the outlier band once four runs exist). A caller's ceiling makes the run wait when the prediction is above it.
-3. **translate**: only the blocks whose source changed. The blocks are the title, the dek, the front matter's reader-facing texts (`blurb`, `imageAlt`: kinds `field:blurb`, `field:imageAlt`, saved back into the translation's front matter; references and picture paths stay as written) and the body's blocks. Link targets, URLs, citations, code and every directive attribute except `alt`, `caption`
+   fence as the outlier band once four runs exist). The prediction and the band are recorded to learn from and never stop a run. A caller's ceiling (`--ceiling-usd`) is the run's budget: when the prediction is above it the run waits before any model call.
+3. **draft**: only the blocks whose source changed. The blocks are the title, the dek, the front matter's reader-facing texts (`blurb`, `imageAlt`: kinds `field:blurb`, `field:imageAlt`, saved back into the translation's front matter; references and picture paths stay as written) and the body's blocks. Link targets, URLs, citations, code and every directive attribute except `alt`, `caption`
    and `title` are replaced by placeholders and put back by the system, so a translator never sets a link target or a credit.
-4. **normalize and parity**: emphasis that would not render is fixed by code (the punctuation moves outside the closing marker), and so is a soft line break: where the English has a single newline inside a paragraph and the translator wrote a blank line (which makes a second paragraph), code joins them with the same single newline, after the translation and after each repair, on machine-owned blocks only. It does this only when the alignment is certain: the same number of lines, the same kind of line (prose, directive or fence, list item, heading, quote) and every blank line of the English a blank line of the translation. Otherwise the block is left as written and the structure check holds it. The translate and refine prompts also say to keep single newlines as single newlines (`PROMPT_VERSION` `localize-prompts-4`). The Humanus
-   `translation-faithfulness` parity rules run on each block.
-5. **bilingual judge**: GPT-6 Luna through Humanus's judge hook, two passes per block, quotes verified by code.
-6. **copy edit**: the language's own policies (typography, translationese, AI-writing tells, house words, Spanish initialisms, and the formal imperative when the site's overlay chose `usted`).
-7. **refine**: repairs with a certain fix (a `replacement`) are applied by code, and the model is asked only about what the repaired text still has; error-severity faithfulness findings, and findings of rules
-   measured right about nine times in ten on held-out examples in that language (`evidence.precision`), go back to the model.
-8. **loop**: 4 to 7 on the changed blocks while a round strictly reduces (faithfulness errors, faithfulness warnings, rewrite findings, certain
-   repairs) and adds no faithfulness finding; a block whose rewrite makes faithfulness worse reverts. It ends on convergence.
-9. **record**: the new unpublished version, its provenance, and the advice on the English version (`metadata.translationAdvice`) for stock phrasing
-   the copy edit found in the translation that the English block has too.
-    The whole assembled body is then checked against the English with the structure, link and directive rules. A structure finding there (an extra paragraph inside a `:::note`, which is one block and whose own check can miss it) is mapped by its span to the block that holds it; that block goes back to the loop alone with the finding as a problem, and the refine prompt says to delete any paragraph the source does not have. The body is checked again afterwards, and a rewrite that still adds the paragraph leaves the finding, which holds the translation (step 10).
-10. **gate**: an error-severity faithfulness finding that remains holds the translation and raises a flag review request.
+4. **first checks**: each translated block is checked against its English: the Humanus `translation-faithfulness` parity rules, the bilingual judge (GPT-6 Luna through Humanus's judge hook, two passes per block, quotes verified by code) and the language's own copy-edit policies (typography, translationese, AI-writing tells, house words, Spanish initialisms, and the formal imperative when the site's overlay chose `usted`). Repairs with a certain fix (a `replacement`) are applied by code and checked again; so are emphasis that would not render (the punctuation moves outside the closing marker) and a soft line break: where the English has a single newline inside a paragraph and the translator wrote a blank line (which makes a second paragraph), code joins them with the same single newline, on machine-owned blocks only. It does this only when the alignment is certain: the same number of lines, the same kind of line (prose, directive or fence, list item, heading, quote) and every blank line of the English a blank line of the translation. Otherwise the block is left as written and the structure check finds it. The prompts also say to keep single newlines as single newlines (`PROMPT_VERSION` `localize-prompts-5`).
+5. **the loop**: [the translator's loop](#the-translators-loop), until the agent's `done` is accepted.
+6. **record**: the new unpublished version, its provenance, and the advice on the English version (`metadata.translationAdvice`) for stock phrasing
+   the copy edit found in the translation that the English block has too. The whole assembled body is checked against the English with the structure, link and directive rules; that check is a tool of the loop (`check_document`) and the last word of `done`.
 
-Every stage's result is stored (ModelAttachment role `localize_stage` on the source version), so a run that fails continues from its finished
-stages; the same run key started again calls no model and saves nothing. A failure fails the run with its reason; no other model is tried.
+Every stage's result is stored (ModelAttachment role `localize_stage` on the source version), the agent's turns included, so a run that fails or waits continues from its stored
+turns; the same run key started again calls no model and saves nothing. A failure of the machinery (the model service cannot be reached, an answer that cannot be used) fails the run with its reason and the runner starts it again; no other model is tried.
 
-The three model calls are made in the procedure's tool by one client (`localize/models.py`), because the judge is a Python callable for Humanus;
+The model calls (the draft, the judge and the agent's turns) are made in the procedure's tool by one client (`localize/models.py`), because the judge is a Python callable for Humanus;
 their usage is reported to the runner (`model_usage`), so the run's cost counts them.
+
+## The translator's loop
+
+PPY-ca4f1e, Ryan 2026-11-29: "A 'hold' is a failure to localize." Machines on Machines had 49 translations held (24 Chinese, 25 Spanish) with 101 flag review requests that nobody could
+answer: approved glossary forms not used, name checks that fired on heading words, judge findings about shades of meaning, a cent above the cost band, and a few real errors. The run
+is now a cyclic, iterative ReAct agent (`localize/engine.py`): the translator model (the one configured in `LocalizeModels`) is the agent, and the deterministic checks and the
+bilingual judge are its tools and its feedback. Spec: `features_backend/translation/story-localize.feature`; unit tests: `localize/engine_test.py`.
+
+The agent is first shown its draft of each block next to the English (with placeholders for what code keeps), the findings the first checks made, the glossary entries that occur in
+those blocks, the findings about the whole text, and any wording of a person that its English replaced. Then, each turn, it calls tools and reads their results:
+
+| Tool | What it does |
+| --- | --- |
+| `check(blocks)` | The checks and the bilingual judge on the named blocks (an empty list is every block). Returns each finding with an id, its rule, its severity, its message, whether it is `blocking` (an error-severity faithfulness finding, or a finding of a rule measured right about nine times in ten in that language) and whether it is `mustFix`. Certain repairs by code are applied first and reported. |
+| `check_document()` | The whole translated text against the English: structure, links, citations, code and image or figure directives, each finding with the block it is in. |
+| `revise(block, text)` | The whole new text of one machine-owned block. A text that loses, repeats or invents a placeholder is refused with the reason. The block's dismissals end (they were for the earlier text). |
+| `dismiss(finding, reason)` | The agent judges a finding wrong for this text and says why ("House there is the legislative body, an ordinary word in a heading"; "150 万 is 1.5 million"; "the glossary form is present"). The dismissal and its reason are recorded in the provenance and stand while the block's text does. |
+| `done(summary)` | The agent judges the translation finished. |
+
+**Done is checked.** On `done` the code runs every check again on every block and the whole text. A finding that blocks and was neither fixed nor dismissed goes back to the agent as
+its next observation, and the loop goes on. **What cannot be dismissed** (`engine.INVARIANT_POLICIES`): a finding of the rules `links`, `citations`, `code`, `directives` and `structure`: a
+dropped or changed link target, a missing or misplaced image or figure directive, a changed protected attribute, a block that gained or lost a paragraph. The agent must fix those. Findings about the whole
+text have no dismissal at all. Advice (a finding that does not block) may be acted on and never holds `done` back.
+
+**No number of rounds.** The loop ends when `done` is accepted, or when the run's budget is reached. The caller's ceiling pauses the run (`outcome: waiting`, nothing saved); every turn is stored, so the run
+resumes where it stopped when it is started again (the site's own budget is the runner's spend stop: a paid wake at the budget waits for the next cycle and is released, `spend_stop.py`). Cost above the prediction band is recorded, never a reason to stop.
+A turn that makes no tool call is a failure of the machinery: the run fails and the runner starts it again from the stored turns.
+
+**The outcome is always the translation the agent declared done**: `saved`, with the agent's summary as its reason. No `held` outcome, no `failed` outcome for a translation, and no `localize-*` review request. The
+provenance records every round: the findings shown, the revisions (the block before and after), the dismissals with their reasons and the summary. `evaluation` counts, per check, the findings the agent was
+shown and dismissed, and a later correction records on each block it changes the dismissals that block carried (`voidedDismissals`); `localize/dismissals.summarize` adds these up per check and language
+so a check that is often dismissed, or whose dismissals are overruled, is visible (PPY-d130d5).
+
+**Blocks a person corrected.** A block of a person (`owner: human`, pinned) is never sent to a model and never changed while its English is unchanged. When its English changed, the agent is shown the conflict (`personsReplacedWording`)
+and translates the new English for that block; the person's replaced wording is recorded in `provenance.agent.replacedHumanWording` (and the version history keeps their version). A block corrected by an agent
+(`correct-translation --author-kind agent`) is the machine's: the run may rewrite it when the English under it changes.
+
+**Migration.** A request an older release left `held` is no state any more: `localize --all` plans every translation whose last outcome was `held` as to do. When the new run saves a version that replaces a held one, it closes the flag review request that
+held it (`localize-<first 24 characters of the run key>`) as superseded (`record.close_superseded_flags`, one point read for each replaced version). After a release, run
+`papyrus --auth iam stories localize --all --all-languages --automation SITE.story-localize --publish-clean` once.
 
 ## Publishing a translation
 
@@ -207,8 +240,8 @@ Where the translation differs from an English Story, in one place each (`src/pap
 
 | Rule | What it does |
 | --- | --- |
-| **Its own checklist** | A translation has a checklist of its own (sub-task Items under `{story}--{language}`, written by `story_checklist.py`): `translate`, `faithfulness`, `copy_edit`, `human_review` and `publish`. The run that saves a version (and the imported copy and the correction, which save through the same path) records the first three for that version, done where its provenance says so; a faithfulness finding at error severity leaves `faithfulness` open and holds the version (next row). `human_review` is a person's step, with a findings note: it is required exactly when the site's procedure has `review_people` required (the default does), and it is done against one version, so a correction or a new run drops it until a person records it again (`papyrus stories step --story LINEAGE--es-419 --step human_review --state done --note <findings>`). It is the translation's human review stamp, read from the translation's own rows and never from the original's; an agent records it only on a person's instruction (`--agent NAME --on-instruction-of PERSON --quote "THEIR WORDS"`), otherwise it is refused with `delegation-required` (PPY-473f8f). Rating and the cover are the original's, not rows of the translation. `publish_item` checks these rows at the version being published and refuses with `checklist-open`, naming each open step and the command, like a Story. A translation saved before language checklists has no rows and is refused the same way until a person records them or it is translated again. |
-| **A held translation is cleared by a person** | A run holds a translation when an error-severity faithfulness finding remains or its cost reached its ceiling. The version records `metadata.localization.outcome: held` and the run raises a flag review request (`localize-<first 24 characters of the run key>`). Publishing that version is refused (`translation-held`, naming the request) until a person answers it `approve` or `acknowledge` (`papyrus reviews answer --id ID --decision approve`). An open, rejected or missing request keeps it back. A new version of the translation is judged by its own run. A held translation never touches the English Story: its checklist, page and publication are unaffected. |
+| **Its own checklist** | A translation has a checklist of its own (sub-task Items under `{story}--{language}`, written by `story_checklist.py`): `translate`, `faithfulness`, `copy_edit`, `human_review` and `publish`. The run that saves a version (and the imported copy and the correction, which save through the same path) records the first three for that version, done where its provenance says so; the run always records `faithfulness` done (every finding that blocks was fixed or dismissed with a recorded reason); finished copy a person imported with an error-severity finding left keeps it open. `human_review` is a person's step, with a findings note: it is required exactly when the site's procedure has `review_people` required (the default does), and it is done against one version, so a correction or a new run drops it until a person records it again (`papyrus stories step --story LINEAGE--es-419 --step human_review --state done --note <findings>`). It is the translation's human review stamp, read from the translation's own rows and never from the original's; an agent records it only on a person's instruction (`--agent NAME --on-instruction-of PERSON --quote "THEIR WORDS"`), otherwise it is refused with `delegation-required` (PPY-473f8f). Rating and the cover are the original's, not rows of the translation. `publish_item` checks these rows at the version being published and refuses with `checklist-open`, naming each open step and the command, like a Story. A translation saved before language checklists has no rows and is refused the same way until a person records them or it is translated again. |
+| **No translation is held** | A run ends with the translation its agent declared done, so publishing waits for no review request and the old `translation-held` refusal is gone (PPY-ca4f1e). A version an older release saved as `held` is not a finished translation: `papyrus stories localize` translates it again, and neither `--publish-clean` nor translate on publish publishes it. |
 | **Only while the original is published** | Publishing is refused (`original-unpublished`) unless the original's published row exists. The site serves a translation by the same rule (`PublishedContentSource` leaves out a translation whose original is not published): taking the original down takes the translation's pages, listings and sitemap entry off the site without touching its record, and publishing the original again brings them back. |
 | **No rating of its own** | One star rating serves every language of a Story (plan decision 10), and the original passed the site's `publishRequiresRating` gate when it was published. The run does not copy the rating, nothing asks for one, and a machine never creates one. |
 | **The site's approval gate is the site's** | A site that requires a person's approval to publish (`publish-gate`) requires it for a translation like any other Story. |
@@ -227,15 +260,15 @@ papyrus stories correct-translation --story LINEAGE --language es-419 --edits-fi
 
 `edits.json` is `[{"from": "old wording", "to": "new wording"}]`; the old wording occurs once unless the entry says `"every": true`.
 
-- The blocks the edits change are the person's in the new version's alignment (`owner: human`, `pinned: true`). The next translation run keeps them exactly: a changed
-  or deleted English block under a pinned one is a conflict and nothing is overwritten (`plan_slots`).
+- The blocks the edits change are the person's in the new version's alignment (`owner: human`, `pinned: true`). The next translation run keeps them exactly while their English is
+  unchanged. When it changed, the translator agent is shown the conflict and translates the new English, and the person's replaced wording is recorded in the provenance (`plan_slots`).
+  With `--author-kind agent` (default `person`) the blocks are not pinned: they stay the machine's and a later run may rewrite them.
 - The version is authored by `--edited-by`. Its provenance is the previous one with those blocks updated and a `corrections` entry added: who edited, who applied the edit
   (the signed-in session), the reason, each block before and after, and `approvedBy` when given. The approver is metadata only: never in the text, a credit, a caption
   or the version's change reason.
 - A correction changes wording. An edit that would change a link target, citation, credit or another fixed part of a block (`blocks.protect`), that matches nothing, or
   that matches more than once without `"every": true`, is refused and saves nothing. A stored text that no longer matches its alignment is refused too.
-- It never publishes unless asked: `--publish` runs the ordinary publish of the new version (`papyrus ops content publish`), `--verify` waits for the public page. A held
-  translation's hold carries over and still needs its review request answered.
+- It never publishes unless asked: `--publish` runs the ordinary publish of the new version (`papyrus ops content publish`), `--verify` waits for the public page.
 - The version keeps `metadata.localization.reviewed` as it was: recording "reviewed by a person" and the page label are the correction view's (below).
 
 ### Finished copy written elsewhere
@@ -272,16 +305,15 @@ block counts differ and the first block where they stop matching (a paragraph sp
 **Checks.** The translation run's own checks without the bilingual judge: the parity rules and the glossary (numbers, links, citations, code, directives, structure, house terms)
 of each block against its English block, the same rules over the whole body, and the language's copy-edit policies on each block. No model is called, so an import costs nothing and
 needs no key; it also cannot catch a changed meaning that the rules cannot see (a dropped hedge or attribution): the person or agent who wrote the copy answers for that.
-Every finding is printed with its block. An error-severity faithfulness finding holds the version exactly as it holds a machine translation: `metadata.localization.outcome: held`
-and a flag review request (`localize-<first 24 characters of the run key>`, raised by `papyrus.story.import-translation`) that a person answers before the version publishes
-(`papyrus reviews answer`). Other findings are advice and do not hold.
+Every finding is printed with its block. An error-severity faithfulness finding is kept in the provenance and leaves the version's `faithfulness` step ("checked against the original") open, so
+the version does not publish until the writer fixes the copy and imports it again, or a person records that step skipped with a reason (`papyrus stories step`). Nothing is held and no review request is raised. Other findings are advice.
 
 **What it refuses, saving nothing.** A language Humanus has no pack for, or that the site does not write in (`languages.enabled`); a Story whose English version is not published
 (the copy pairs with a published version, and a translation publishes only while its original is: publish the English Story first); a Story marked do not localize; a Story that
 is itself a translation; a translation run in progress for the Story and language; and a copy that cannot be aligned, or that changes a link, credit or figure, as above.
 
-**The request.** The Story's `LocalizationRequest` for the language is written finished (`saved`, or `held`), for this source version and text, with no automation and no publish
-choice, so `papyrus stories localize --all` counts the language up to date (a held copy counts too: it waits for a person) and the dispatcher leaves it alone. The same copy imported
+**The request.** The Story's `LocalizationRequest` for the language is written finished (`saved`), for this source version and text, with no automation and no publish
+choice, so `papyrus stories localize --all` counts the language up to date and the dispatcher leaves it alone. The same copy imported
 again saves nothing new. An explicit `papyrus stories localize --story` asks again and runs; it keeps every block as written.
 
 **Publishing stays the ordinary command**, `papyrus ops content publish --id VERSION_ID`; the import never publishes. `--dry-run` prints the alignment (each block, its kind, the
@@ -319,13 +351,12 @@ is only the link, in the words of `translation.original`:
 
 1. The English Story is published (its own checklist and rating, as always).
 2. `papyrus --auth iam stories localize --story LINEAGE --language es-419` (it waits for the run and prints the run's cost and outcome).
-3. A saved translation: look at it in the console (the review link of the version), then `papyrus ops content publish --id VERSION_ID`. A held one: read the
-   reason on its review request, correct or accept it, answer the request, then publish.
+3. A saved translation: look at it in the console (the review link of the version) and read the agent's summary and its dismissals in the provenance, then `papyrus ops content publish --id VERSION_ID`.
 4. `papyrus stories set-slug` first if the drafted address is not the one to keep; it is fixed once published.
 
 ## Pictures in a translation
 
-A translation shows the original's pictures by default, with the alt text, caption and `imageAlt` translated like the rest. A figure or cover that holds words may, optionally, have a language variant stored with the translation; the run keeps any variant the translation already has and never makes one. The run lists, as advice, the source's pictures whose stored figure record says they hold words and have no variant yet (`imagesWithText` in its output, `localization.imagesWithText` on the saved version); it does not hold, fail or wait. How to make a variant, and the model, are in [figures.md](figures.md#figures-in-other-languages).
+A translation shows the original's pictures by default, with the alt text, caption and `imageAlt` translated like the rest. A figure or cover that holds words may, optionally, have a language variant stored with the translation; the run keeps any variant the translation already has and never makes one. The run lists, as advice, the source's pictures whose stored figure record says they hold words and have no variant yet (`imagesWithText` in its output, `localization.imagesWithText` on the saved version); it never stops the run. How to make a variant, and the model, are in [figures.md](figures.md#figures-in-other-languages).
 
 ## Not yet
 
@@ -336,5 +367,5 @@ A translation shows the original's pictures by default, with the alt text, capti
 - Translating a Story again in the languages already published when only its text changed a little: every new text is a new request (a run translates only the changed blocks).
 - Listing keys with the language (`typeStatus`, `sectionStatus`, `headStageKey`), so the console, the reader app and the board show one language at a time
   (PPY-f33254). Until then a published translation appears in those lists beside its original.
-- The correction view in the newsroom (a translator role, a link from the notification, rule checks re-run on the changed blocks, Looks right). Until then the command above is how a person's correction is saved; a held translation is cleared or rejected by its review request.
-- Evaluation harness (PPY-d130d5). Nobody in-house can verify Chinese quality; every measure here is a proxy.
+- The correction view in the newsroom (a translator role, a link from the notification, rule checks re-run on the changed blocks, Looks right). Until then the command above is how a person's correction is saved.
+- Evaluation harness (PPY-d130d5). Nobody in-house can verify Chinese quality; every measure here is a proxy. The run records what the evaluation needs (the dismissals per check and language, and the corrections that overrule them) and `localize/dismissals.summarize` reads it; a command and a view over it are not built.

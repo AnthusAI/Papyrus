@@ -177,7 +177,7 @@ papyrus automations adopt --id SITE.story-localize --responsibility translate
 papyrus agents set-rung --id translate --rung draft --reason "..."
 ```
 
-The procedure does not read the rung yet: at any rung above `off` it writes unpublished translations and held flags, so set `translate` to `draft` or `off`.
+The procedure does not read the rung yet: at any rung above `off` it writes unpublished translations (no translation is held and no flag is raised), so set `translate` to `draft` or `off`.
 
 ## The first agent: rating on Machines on Machines (PPY-d85860)
 

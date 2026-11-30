@@ -1061,15 +1061,15 @@ OPERATIONS = OPERATIONS + RATING_OPERATIONS
 # which saves through localize/record.py; the row is here so the agent's definition names the rung it needs and the site's policy can give or withhold it.
 TRANSLATION_OPERATIONS: tuple[Operation, ...] = (
     Operation(
-        "translations_save", ("save",), "Save a translation of a published Story into one language as an unpublished version, or save it held with one flag for a person.", "write",
+        "translations_save", ("save",), "Save a translation of a published Story into one language as an unpublished version: the translation the translator agent declared done.", "write",
         obj({"story": STORY_LINEAGE, "language": text("The BCP 47 tag of the language, such as es-419 or zh-Hans.")}, ("story", "language")),
-        record({"lineage": text("The translation's lineage, <story>--<language>."), "version": whole(), "state": choice("saved", "held", "unchanged"),
-                "reason": text("Why it is held, when it is.")}, ("lineage", "version", "state")),
+        record({"lineage": text("The translation's lineage, <story>--<language>."), "version": whole(), "state": choice("saved", "unchanged"),
+                "reason": text("The translator agent's summary of what it changed and what it dismissed, and why.")}, ("lineage", "version", "state")),
         ("not_found", "constraint_conflict"),
         (Example({"story": "story-1", "language": "es-419"}, {"lineage": "story-1--es-419", "version": 3, "state": "saved"}),),
         positional=("story",), group="translations",
         notes="Run by the translation procedure, not called on its own: start a translation with papyrus stories localize. A saved version is never published by this "
-              "operation; a held one stays out of publishing until a person clears its flag. A block a person corrected is kept as they wrote it.",
+              "operation, and no translation is held or failed: the run ends with the translation its agent declared done. A block a person corrected is kept as they wrote it while its English is unchanged.",
         agent_rung="draft",
     ),
 )

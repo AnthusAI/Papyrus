@@ -1,11 +1,10 @@
-"""Where each translation of a Story stands, in the six words of the Translation lifecycle (PPY-21b8c5; src/papyrus_content/lifecycles/translation.yaml).
+"""Where each translation of a Story stands, in the five words of the Translation lifecycle (PPY-21b8c5; src/papyrus_content/lifecycles/translation.yaml).
 
 The run's own record, the ``LocalizationRequest`` of one language group and language, keeps a finer state (``desired_state.STATES``). This module names what that state means for
 the lifecycle: every published Story has, for each language the site publishes, **exactly one** of
 
 * ``wanted``       no run has started for the source as it is now, or the last run failed or stopped and the dispatcher will start it again;
-* ``translating``  a run has started, or is waiting for its turn;
-* ``held``         the run needs a person (a quotation, a faithfulness error, a predicted cost above the ceiling) and raised its flag; a machine never runs it again;
+* ``translating``  a run has started, or is waiting for its turn or for budget (it resumes where it stopped); no translation is held or failed (PPY-ca4f1e);
 * ``ready``        the translation is saved for this source and nobody has published it;
 * ``published``    the translation is live for this source;
 * ``stale``        the request names an older source than the one the Story has now, so the translation no longer matches it.
@@ -18,14 +17,13 @@ from typing import Any, Iterable
 
 from . import desired_state
 
-WANTED, TRANSLATING, HELD, READY, PUBLISHED, STALE = "wanted", "translating", "held", "ready", "published", "stale"
-STATES = (WANTED, TRANSLATING, HELD, READY, PUBLISHED, STALE)
+WANTED, TRANSLATING, READY, PUBLISHED, STALE = "wanted", "translating", "ready", "published", "stale"
+STATES = (WANTED, TRANSLATING, READY, PUBLISHED, STALE)
 
-#: The request's own state, as the lifecycle names it. ``waiting`` is a run that stopped before spending past its cost ceiling: a person decides, so it is held.
+#: The request's own state, as the lifecycle names it. ``waiting`` is a run that stopped at its budget: it resumes where it stopped, so it is still translating.
 OF_REQUEST = {
     "wanted": WANTED, "failed": WANTED, "stopped": WANTED,
-    "started": TRANSLATING,
-    "held": HELD, "waiting": HELD,
+    "started": TRANSLATING, "waiting": TRANSLATING,
     "saved": READY, "unchanged": READY,
     "published": PUBLISHED,
 }

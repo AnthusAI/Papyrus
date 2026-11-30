@@ -1,8 +1,10 @@
-"""The three model calls of a translation run: translate, judge, refine (PPY-843a7c).
+"""The three kinds of model call of a translation run: translate, judge and the translator's turns of the agent loop (PPY-843a7c, PPY-ca4f1e).
 
-One client, the OpenAI Responses API with structured output, for all three: the bilingual judge has to be a Python callable (Humanus builds the
-judge's prompt and checks its answer but never calls a model), and translate and refine share the run's stored stages and its cost record, so
-every model call of a run is made and priced in one place. The model is GPT-6 Luna, the house model for general tasks. The key is the
+One client, the OpenAI Responses API, for all three: the bilingual judge has to be a Python callable (Humanus builds the judge's prompt and checks
+its answer but never calls a model), and the translator's draft and its turns share the run's stored stages and its cost record, so every model
+call of a run is made and priced in one place. The draft and the judge answer in structured output; a turn of the agent loop is a tool-calling
+call: the model is given the conversation so far (our own transcript, the Responses API's own item shapes, nothing stored on the service) and the
+five tools of ``engine`` (check, check_document, revise, dismiss, done), and answers with the tool calls it makes. The model is GPT-6 Luna, the house model for general tasks. The key is the
 ``OPENAI_API_KEY`` of the process (the procedure runner sets it from the publication's Amplify secret); it is never logged or returned.
 
 Each call's usage goes to :mod:`papyrus_content.model_usage`, so the procedure runner prices the run like any other (``model_cost``). Nothing here
@@ -23,7 +25,7 @@ from ..model_cost import estimate_cost
 MODEL = "gpt-6-luna"
 RESPONSES_URL = "https://api.openai.com/v1/responses"
 REQUEST_TIMEOUT_SECONDS = 300
-PROMPT_VERSION = "localize-prompts-4"
+PROMPT_VERSION = "localize-prompts-5"
 TRANSIENT_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 Transport = Callable[[dict[str, Any]], dict[str, Any]]
@@ -71,7 +73,10 @@ class LocalizeModels(Protocol):
 
     def translate(self, request: dict[str, Any]) -> dict[str, Any]: ...
 
-    def refine(self, request: dict[str, Any]) -> dict[str, Any]: ...
+    def agent_turn(self, request: dict[str, Any]) -> dict[str, Any]:
+        """One turn of the translator's agent loop. ``request`` holds ``languages``, ``registerNotes`` and ``input`` (the transcript so far as
+        Responses API items). Answers ``{"calls": [{"callId", "name", "arguments"}], "text": ...}``: the tool calls the model made, in order;
+        ``arguments`` is a dict, or None when the model's arguments were not valid JSON."""
 
     def judge(self, prompt: Mapping[str, Any]) -> Mapping[str, Any]: ...
 
@@ -83,15 +88,7 @@ BLOCKS_SCHEMA = {
         "properties": {"id": {"type": "string"}, "text": {"type": "string"}}}}},
 }
 
-TRANSLATE_SYSTEM = """You translate one news Story, block by block, from {source_name} ({source}) into {target_name} ({target}).
-
-Input: JSON with the blocks to translate (id, kind, text), neighbouring blocks for context only, the glossary entries that occur in the blocks,
-and the language's register notes. Reply with every block to translate, by id, and its translation.
-
-Block kinds: title and deck are the headline and the dek; field:blurb is the one-sentence summary shown in listings and on social cards; field:imageAlt is the
-cover picture's alt text for people who cannot see it. Translate each as plain text of the same kind and length; the rest are the body's blocks.
-
-Rules:
+_RULES = """Rules for the text of a block:
 - Keep every placeholder such as ⟦3⟧ exactly once, where its content belongs in the sentence. Placeholders stand for links, URLs, citations,
   code and fixed attributes; never translate, drop, repeat or invent one.
 - Keep the Markus structure of each block: heading marks, list marks, quote marks, emphasis marks (** and *), directive names and attribute
@@ -107,17 +104,65 @@ Rules:
 - Write natural {target_name} as a news editor in that language would, restructuring sentences that would read as a calque.
 {register}"""
 
-REFINE_SYSTEM = """You repair blocks of a {target_name} ({target}) translation of a {source_name} ({source}) news Story.
+TRANSLATE_SYSTEM = """You translate one news Story, block by block, from {source_name} ({source}) into {target_name} ({target}).
 
-Input: JSON with blocks (id, source text, current translation, and the problems found in it). Reply with every block, by id, and its repaired
-translation. Repair exactly the problems listed; change nothing else in the block.
+Input: JSON with the blocks to translate (id, kind, text), neighbouring blocks for context only, the glossary entries that occur in the blocks,
+and the language's register notes. Reply with every block to translate, by id, and its translation.
 
-Rules: keep every placeholder such as ⟦3⟧ exactly once; keep the Markus structure and emphasis marks; the repaired block must say exactly what
-the source block says: no claim added, dropped, softened or strengthened, every hedge and attribution kept, every number with its value, names
-as written unless the glossary approves a local form. Keep a single newline of the source as a single newline, never a blank line. Problems about meaning come first. If a problem says the translation has a paragraph (or any block) that the source does not have, delete
-every paragraph that is not in the source block, inside a container such as a note too; the repaired block has exactly the source block's paragraphs. If a problem cannot be repaired without changing
-the meaning, keep the current wording.
-{register}"""
+Block kinds: title and deck are the headline and the dek; field:blurb is the one-sentence summary shown in listings and on social cards; field:imageAlt is the
+cover picture's alt text for people who cannot see it. Translate each as plain text of the same kind and length; the rest are the body's blocks.
+
+""" + _RULES
+
+AGENT_SYSTEM = """You are the translator and the editor of one news Story's translation from {source_name} ({source}) into {target_name} ({target}). You have drafted
+it. Now you work on it against the checks, as long as it needs, and you decide when it is finished. Nobody else will fix it: nobody who can read
+{target_name} reviews it, so the translation is as good as you leave it.
+
+Each turn you call one or more tools; their results are your next observation. The first message holds your draft of each block next to its
+English, the findings the checks already made, the glossary entries that occur, and the places where a person's earlier wording was replaced
+because its English changed. Blocks are identified by their id. Placeholders such as ⟦3⟧ stand for links, URLs, citations, code and fixed
+attributes that code keeps exactly; you never see or write them.
+
+Tools:
+- check(blocks): the findings of the deterministic checks (numbers, dates, links, structure, glossary, names, untranslated words, emphasis) and
+  of the bilingual judge on the named blocks (an empty list names every block). Each finding has an id, its rule, its severity and a message.
+- check_document(): the checks that need the whole text: structure, links, citations, code and figure or image directives against the English.
+- revise(block, text): replaces the text of one block with your new text for the whole block. Code then applies the repairs that are certain
+  (typography, emphasis that would not render, approved glossary forms).
+- dismiss(finding, reason): you judge the finding wrong for this text and say why, specifically (for example "House there is the legislative
+  body, an ordinary word in a heading" or "150 万 is 1.5 million"). The dismissal and its reason are recorded. Dismiss only what is wrong;
+  fix what is right.
+- done(summary): you judge the translation finished. Code checks everything once more. Any finding you neither fixed nor dismissed comes back
+  to you as your next observation and you go on.
+
+The checks are rules and a judge. They are often right and sometimes wrong. Read each finding against the English and your wording. A finding
+marked mustFix is about what the translation must keep as the English has it (a link target, an image or figure directive, a fixed attribute,
+the blocks' structure); it cannot be dismissed, only fixed. Work on every block that has a finding that matters, then check again, and call done
+when you are satisfied, not before.
+
+""" + _RULES
+
+AGENT_TOOLS = [
+    {"type": "function", "name": "check", "strict": True,
+     "description": "Run the checks and the bilingual judge on the named blocks and return their findings. An empty list names every block.",
+     "parameters": {"type": "object", "additionalProperties": False, "required": ["blocks"],
+                    "properties": {"blocks": {"type": "array", "items": {"type": "string"}, "description": "Block ids; an empty list means every block."}}}},
+    {"type": "function", "name": "check_document", "strict": True,
+     "description": "Check the whole translated text against the English: structure, links, citations, code and image or figure directives.",
+     "parameters": {"type": "object", "additionalProperties": False, "required": [], "properties": {}}},
+    {"type": "function", "name": "revise", "strict": True,
+     "description": "Replace the text of one block with a new text for the whole block, keeping every placeholder exactly once.",
+     "parameters": {"type": "object", "additionalProperties": False, "required": ["block", "text"],
+                    "properties": {"block": {"type": "string", "description": "The block's id."}, "text": {"type": "string", "description": "The new text of the whole block."}}}},
+    {"type": "function", "name": "dismiss", "strict": True,
+     "description": "Judge a finding wrong for this text and say why. The reason is recorded. Findings marked mustFix cannot be dismissed.",
+     "parameters": {"type": "object", "additionalProperties": False, "required": ["finding", "reason"],
+                    "properties": {"finding": {"type": "string", "description": "The finding's id."}, "reason": {"type": "string", "description": "Why the finding is wrong for this text."}}}},
+    {"type": "function", "name": "done", "strict": True,
+     "description": "Declare the translation finished. Everything is checked once more; what is neither fixed nor dismissed comes back to you.",
+     "parameters": {"type": "object", "additionalProperties": False, "required": ["summary"],
+                    "properties": {"summary": {"type": "string", "description": "One or two sentences on what you changed, what you dismissed and why."}}}},
+]
 
 
 def _register(notes: list[str]) -> str:
@@ -149,9 +194,22 @@ class ResponsesModels:
         system = TRANSLATE_SYSTEM.format(register=_register(request.get("registerNotes") or []), **request["languages"])
         return self._structured("translate", system, json.dumps(_without(request, "languages", "registerNotes"), ensure_ascii=False), BLOCKS_SCHEMA, "translation")
 
-    def refine(self, request: dict[str, Any]) -> dict[str, Any]:
-        system = REFINE_SYSTEM.format(register=_register(request.get("registerNotes") or []), **request["languages"])
-        return self._structured("refine", system, json.dumps(_without(request, "languages", "registerNotes"), ensure_ascii=False), BLOCKS_SCHEMA, "repair")
+    def agent_turn(self, request: dict[str, Any]) -> dict[str, Any]:
+        system = AGENT_SYSTEM.format(register=_register(request.get("registerNotes") or []), **request["languages"])
+        payload = {"model": self.model, "instructions": system, "input": request["input"], "tools": AGENT_TOOLS, "tool_choice": "required", "store": False}
+        body = self._transport(payload)
+        self.spend.add("agent", str(body.get("model") or self.model), body.get("usage") or {})
+        calls = []
+        for item in body.get("output") or []:
+            if item.get("type") != "function_call":
+                continue
+            try:
+                arguments = json.loads(item.get("arguments") or "{}")
+            except ValueError:
+                arguments = None
+            calls.append({"callId": item.get("call_id"), "name": item.get("name"), "arguments": arguments if isinstance(arguments, dict) else None,
+                          "raw": item.get("arguments") if arguments is None else None})
+        return {"calls": calls, "text": _output_text(body)}
 
     def judge(self, prompt: Mapping[str, Any]) -> Mapping[str, Any]:
         return self._structured("judge", prompt["system"], prompt["user"], _strict(prompt["responseSchema"]), "faithfulness_issues")
