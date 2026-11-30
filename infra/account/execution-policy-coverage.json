@@ -10,7 +10,8 @@
     "app-shell:example-7",
     "app-shell:example-8",
     "app-shell:example-9",
-    "backend:provisional"
+    "backend:defaults",
+    "backend:features"
   ],
   "resourceTypes": {
     "AWS::Amplify::App": {
@@ -57,13 +58,32 @@
         "app-shell:example-9"
       ]
     },
+    "AWS::AppSync::ApiKey": {
+      "actions": [
+        "appsync:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
     "AWS::AppSync::DataSource": {
       "actions": [
         "appsync:*",
         "iam:PassRole"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "AWS::AppSync::FunctionConfiguration": {
+      "actions": [
+        "appsync:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::AppSync::GraphQLApi": {
@@ -72,7 +92,17 @@
         "iam:PassRole"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "AWS::AppSync::GraphQLSchema": {
+      "actions": [
+        "appsync:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::AppSync::Resolver": {
@@ -80,7 +110,8 @@
         "appsync:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Backup::BackupPlan": {
@@ -88,7 +119,15 @@
         "backup:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:features"
+      ]
+    },
+    "AWS::Backup::BackupSelection": {
+      "actions": [
+        "backup:*"
+      ],
+      "foundIn": [
+        "backend:features"
       ]
     },
     "AWS::Backup::BackupVault": {
@@ -96,7 +135,7 @@
         "backup:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:features"
       ]
     },
     "AWS::CDK::Metadata": {
@@ -110,8 +149,7 @@
         "app-shell:example-6",
         "app-shell:example-7",
         "app-shell:example-8",
-        "app-shell:example-9",
-        "backend:provisional"
+        "app-shell:example-9"
       ]
     },
     "AWS::CloudFormation::Stack": {
@@ -119,7 +157,8 @@
         "cloudformation:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::CloudWatch::Alarm": {
@@ -127,7 +166,8 @@
         "cloudwatch:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Cognito::IdentityPool": {
@@ -136,7 +176,8 @@
         "cognito-identity:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Cognito::IdentityPoolRoleAttachment": {
@@ -145,7 +186,8 @@
         "cognito-identity:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Cognito::UserPool": {
@@ -154,7 +196,8 @@
         "cognito-identity:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Cognito::UserPoolClient": {
@@ -163,7 +206,8 @@
         "cognito-identity:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Cognito::UserPoolDomain": {
@@ -172,7 +216,18 @@
         "cognito-identity:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "AWS::Cognito::UserPoolGroup": {
+      "actions": [
+        "cognito-idp:*",
+        "cognito-identity:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Cognito::UserPoolIdentityProvider": {
@@ -181,7 +236,8 @@
         "cognito-identity:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::DynamoDB::Table": {
@@ -189,7 +245,8 @@
         "dynamodb:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Events::Rule": {
@@ -197,7 +254,19 @@
         "events:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:features"
+      ]
+    },
+    "AWS::IAM::ManagedPolicy": {
+      "actions": [
+        "iam:CreatePolicy",
+        "iam:DeletePolicy",
+        "iam:CreatePolicyVersion",
+        "iam:AttachRolePolicy"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::IAM::Policy": {
@@ -215,7 +284,8 @@
         "app-shell:example-7",
         "app-shell:example-8",
         "app-shell:example-9",
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::IAM::Role": {
@@ -238,7 +308,8 @@
         "app-shell:example-7",
         "app-shell:example-8",
         "app-shell:example-9",
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Lambda::EventSourceMapping": {
@@ -246,7 +317,8 @@
         "lambda:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Lambda::Function": {
@@ -260,7 +332,17 @@
         "app-shell:example-7",
         "app-shell:example-8",
         "app-shell:example-9",
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "AWS::Lambda::LayerVersion": {
+      "actions": [
+        "lambda:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Lambda::Permission": {
@@ -268,7 +350,17 @@
         "lambda:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "AWS::Lambda::Url": {
+      "actions": [
+        "lambda:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Logs::LogGroup": {
@@ -276,7 +368,15 @@
         "logs:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:features"
+      ]
+    },
+    "AWS::Logs::MetricFilter": {
+      "actions": [
+        "logs:*"
+      ],
+      "foundIn": [
+        "backend:features"
       ]
     },
     "AWS::S3::Bucket": {
@@ -284,7 +384,8 @@
         "s3:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::S3::BucketPolicy": {
@@ -292,7 +393,35 @@
         "s3:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "AWS::S3Vectors::Index": {
+      "actions": [
+        "s3vectors:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "AWS::S3Vectors::VectorBucket": {
+      "actions": [
+        "s3vectors:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "AWS::S3Vectors::VectorBucketPolicy": {
+      "actions": [
+        "s3vectors:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::SES::ConfigurationSet": {
@@ -319,21 +448,12 @@
         "app-shell:example-4"
       ]
     },
-    "AWS::SES::ReceiptRule": {
-      "actions": [
-        "ses:*"
-      ],
-      "foundIn": [
-        "backend:provisional"
-      ]
-    },
     "AWS::SNS::Topic": {
       "actions": [
         "sns:*"
       ],
       "foundIn": [
-        "app-shell:example-4",
-        "backend:provisional"
+        "app-shell:example-4"
       ]
     },
     "AWS::SNS::TopicPolicy": {
@@ -349,7 +469,17 @@
         "sqs:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "AWS::SQS::QueuePolicy": {
+      "actions": [
+        "sqs:*"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::SSM::Parameter": {
@@ -357,16 +487,8 @@
         "ssm:*"
       ],
       "foundIn": [
-        "backend:provisional"
-      ]
-    },
-    "AWS::Scheduler::Schedule": {
-      "actions": [
-        "scheduler:*",
-        "iam:PassRole"
-      ],
-      "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "AWS::Scheduler::ScheduleGroup": {
@@ -374,13 +496,53 @@
         "scheduler:*"
       ],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
       ]
     },
-    "Custom::AmplifyBranchLinker": {
+    "AWS::StepFunctions::StateMachine": {
+      "actions": [
+        "states:*",
+        "iam:PassRole"
+      ],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "Custom::AmplifyBranchLinkerResource": {
       "actions": [],
       "foundIn": [
-        "backend:provisional"
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "Custom::AmplifyDynamoDBTable": {
+      "actions": [],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "Custom::AmplifySecretFetcherResource": {
+      "actions": [],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "Custom::CDKBucketDeployment": {
+      "actions": [],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
+      ]
+    },
+    "Custom::S3AutoDeleteObjects": {
+      "actions": [],
+      "foundIn": [
+        "backend:defaults",
+        "backend:features"
       ]
     },
     "Custom::SecureStringParameter": {
@@ -390,8 +552,7 @@
         "app-shell:example-5",
         "app-shell:example-7",
         "app-shell:example-8",
-        "app-shell:example-9",
-        "backend:provisional"
+        "app-shell:example-9"
       ]
     }
   }
