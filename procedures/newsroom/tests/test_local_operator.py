@@ -345,8 +345,9 @@ def deployment(repos, monkeypatch):
     git(operator, "add", "-A")
     git(operator, "commit", "-m", "config")
     git(operator, "push", "origin", "HEAD:main")
-    for var in ("GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "AWS_ACCOUNT_ID", "AWS_PROFILE"):
+    for var in ("GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "AWS_ACCOUNT_ID"):
         monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("AWS_PROFILE", "placeholder")   # main(--profile) writes AWS_PROFILE; setting it here makes monkeypatch restore the real state afterwards
     monkeypatch.setenv("PAPYRUS_AWS_ACCOUNT_ID", ACCOUNT)
     monkeypatch.setattr(sd, "ROOT", operator)    # the deployment checkout holds its own templates here; the Papyrus checkout check has its own test
     cloud = FakeCloud()
@@ -530,8 +531,9 @@ def test_first_build_run_refuses_a_stale_checkout_and_the_wrong_account(amplify)
 
 
 def test_amplify_first_build_runs_on_its_own_with_a_profile_and_no_github_environment(monkeypatch, capsys):
-    for var in ("GITHUB_OUTPUT", "GITHUB_SHA", "AWS_PROFILE"):
+    for var in ("GITHUB_OUTPUT", "GITHUB_SHA"):
         monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("AWS_PROFILE", "placeholder")   # the --profile below writes AWS_PROFILE; monkeypatch restores it afterwards
     capture_reports(monkeypatch)
     fake = FakeAmplify()
     assert afb.main(["run", "--stack-name", "demo-cms", "--commit-id", "abc1234", "--profile", "sso-demo"], cli=fake, sleeper=lambda s: None) == 0
