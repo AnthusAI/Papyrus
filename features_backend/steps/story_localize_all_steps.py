@@ -550,7 +550,7 @@ def step_unmeasured(context):
 
 @when('the whole site is queued on the automation "{automation}" for "{language}" with --publish-clean')
 def step_queue(context, automation, language):
-    jobs = backfill.survey(context.client, context.settings, [language])
+    jobs = backfill.survey(context.client, context.settings, [language], automation_id=automation)
     backfill.queue_all(context.client, jobs, automation_id=automation, publish=True)
     context.jobs = jobs
 
@@ -976,6 +976,22 @@ def step_output_rows(context, saved, failed):
 @then("the command fails saying {count:d} of {total:d} translations failed and that running it again does only what remains")
 def step_command_failed(context, count, total):
     assert context.refusal and f"{count} of {total} translations failed" in context.refusal and "does only what remains" in context.refusal, context.refusal
+
+
+@then("it is refused because --{flag} needs a value: {what}")
+def step_refused_value(context, flag, what):
+    assert context.refusal and f"--{flag} needs a value" in context.refusal and what in context.refusal, context.refusal
+
+
+@given('the Spanish request for "{story}" is queued on the automation "{automation}"')
+def step_queued_elsewhere(context, story, automation):
+    _request(context, story, "es-419", "wanted", automation=automation, updated=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+
+
+@then('the Spanish request of "{story}" is wanted on the automation "{automation}"')
+def step_wanted_on(context, story, automation):
+    row = context.client.tables["LocalizationRequest"][f"{story}#es-419"]
+    assert row["state"] == "wanted" and row["automationId"] == automation, row
 
 
 @then("it is refused saying --all translates every Story")

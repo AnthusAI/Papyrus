@@ -129,9 +129,11 @@ def _never_reported(record: dict[str, Any], now: float) -> bool:
     return started is not None and now - started > MAX_TIMEOUT_SECONDS + 120
 
 
-def survey(client, settings: dict[str, Any], languages: list[str], *, now: float | None = None, window: UpdatedWindow | None = None) -> list[Job]:
+def survey(client, settings: dict[str, Any], languages: list[str], *, now: float | None = None, window: UpdatedWindow | None = None,
+           automation_id: str | None = None) -> list[Job]:
     """Every (published primary Story, language) with its place: ``up to date`` rows carry the record's state, the others are ``to do``.
-    With ``window`` only the Stories whose source text was updated in it are listed."""
+    With ``window`` only the Stories whose source text was updated in it are listed. With ``automation_id`` (the automation the caller queues on) a request
+    queued on any other automation is not queued here: nothing of this caller's will start it, so it is remaining work and is written again."""
     import time
 
     now = time.time() if now is None else now
@@ -165,7 +167,7 @@ def survey(client, settings: dict[str, Any], languages: list[str], *, now: float
                 job.state, job.status = record["state"], UP_TO_DATE
                 job.detail = {"published": "published"}.get(record["state"], "")
                 _unreviewed_is_remaining(client, job, source_hash)
-            elif current and record.get("automationId") and (record.get("state") == "wanted" or (
+            elif current and record.get("automationId") and automation_id in (None, record["automationId"]) and (record.get("state") == "wanted" or (
                     record.get("state") == "started" and not _never_reported(record, now))):
                 job.state, job.status, job.detail = record["state"], QUEUED, f"{record['state']} on {record['automationId']}"
             elif current:   # the request names this very text, yet does not say its run finished

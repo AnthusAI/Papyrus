@@ -1308,7 +1308,7 @@ def stories_localize_all(options: dict) -> None:
     procedure = normalize_string(options.get("procedure"))
     if not automation:
         procedure = procedure or default_procedure_key(host_for(client.endpoint))
-    jobs = backfill.survey(client, settings, languages, window=window)
+    jobs = backfill.survey(client, settings, languages, window=window, automation_id=automation)
     if window is not None and not jobs:
         if as_json:
             print(json.dumps({"dryRun": dry_run, "languages": languages, "updated": window.describe(), "undated": window.undated, "rows": [], "message": window.empty_message()}, ensure_ascii=False))
@@ -1474,6 +1474,13 @@ def stories_import_translation(flags: list[str]) -> None:
         row("unchanged" if done.unchanged else f"saved {record['id']}", f"{len(done.pairs)} block(s) pinned to {written_by}", status)
 
 
+#: The flags of ``stories localize`` (one Story and ``--all``) that take a value, and what the value is: a bare one is refused when the flags are parsed.
+LOCALIZE_VALUE_FLAGS = {
+    "story": "the Story's lineage id", "language": "a language tag", "procedure": "the procedure key", "automation": "an automation ID, for example SITE.story-localize",
+    "openai-key-parameter": "the SSM parameter that holds the model key", "ceiling-usd": "a dollar amount", "concurrency": "a number of runs at a time",
+    "updated-since": "a date or a duration such as 7d", "updated-before": "a date or a duration such as 7d"}
+
+
 def stories_localize(flags: list[str]) -> None:
     """papyrus stories localize --story LINEAGE --language TAG [--procedure KEY] [--automation ID] [--openai-key-parameter SSM_PARAMETER] [--ceiling-usd N] [--dry-run] [--json]
 
@@ -1500,7 +1507,7 @@ def stories_localize(flags: list[str]) -> None:
     from .localize.record import collect
     from .story_reporting import published_story_version
 
-    options = parse_options(flags)
+    options = parse_options(flags, values=LOCALIZE_VALUE_FLAGS)
     if parse_boolean_option(options.get("all"), default=False, label="--all"):
         return stories_localize_all(options)
     if options.get("updated-since") or options.get("updated-before"):
