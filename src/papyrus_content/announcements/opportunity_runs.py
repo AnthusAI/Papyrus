@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 from uuid import uuid4
@@ -10,6 +11,10 @@ from .x_account import AnnouncementError
 
 
 RUN_RETENTION = timedelta(days=30)
+RUN_TIMEOUT = timedelta(minutes=15)
+RUN_ID_PATTERN = r"[0-9]{8}T[0-9]{12}Z-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+RECEIPT_FIELDS = ("runId", "query", "maxResults", "status", "startedAt", "completedAt", "reservedUsd")
+SUMMARY_FIELDS = ("publicPosts", "estimatedUsd", "errorCode", "providerRequestMade")
 
 
 class RunStore:
@@ -21,6 +26,35 @@ class RunStore:
 
     def key(self, run_id: str) -> dict:
         return {"pk": f"OPPORTUNITY_RUN#{self.tenant_id}", "sk": f"RUN#{run_id}"}
+
+    def list_recent(self, cursor: str | None) -> dict:
+        now = self.clock().astimezone(timezone.utc)
+        pk = f"OPPORTUNITY_RUN#{self.tenant_id}"
+        # Take advantage of the chronological sort key to exclude older pages even before TTL deletion.
+        cutoff = (now - RUN_RETENTION).strftime("%Y%m%dT%H%M%S%fZ")
+        options: dict[str, Any] = {
+            "KeyConditionExpression": "pk = :pk AND sk >= :cutoff",
+            "ExpressionAttributeValues": {":pk": pk, ":cutoff": f"RUN#{cutoff}"},
+            "ScanIndexForward": False, "Limit": 10, "ConsistentRead": True,
+        }
+        if cursor:
+            options["ExclusiveStartKey"] = self.key(cursor)
+        page = self.table.query(**options)
+        runs = []
+        for row in page["Items"]:
+            if row.get("ttl", 0) <= int(now.timestamp()):
+                continue
+            receipt = {name: row[name] for name in RECEIPT_FIELDS if name in row}
+            receipt["maxResults"] = int(receipt["maxResults"])
+            receipt["summary"] = {name: row.get("resultSummary", {})[name] for name in SUMMARY_FIELDS
+                                  if name in row.get("resultSummary", {})}
+            if "publicPosts" in receipt["summary"]:
+                receipt["summary"]["publicPosts"] = int(receipt["summary"]["publicPosts"])
+            if receipt["status"] == "running" and datetime.fromisoformat(receipt["startedAt"]) + RUN_TIMEOUT <= now:
+                receipt["status"] = "interrupted"
+            runs.append(receipt)
+        last = page.get("LastEvaluatedKey")
+        return {"runs": runs, "nextCursor": last["sk"].removeprefix("RUN#") if last else None}
 
     def stamp(self) -> str:
         return self.clock().astimezone(timezone.utc).isoformat()
@@ -51,6 +85,14 @@ class RunStore:
                                ConditionExpression="#status = :running",
                                ExpressionAttributeNames={"#status": "status"},
                                ExpressionAttributeValues=values)
+
+
+def validated_cursor(payload: dict) -> str | None:
+    cursor = payload.get("cursor")
+    if set(payload) - {"cursor"} or (cursor is not None and
+                                     (not isinstance(cursor, str) or not re.fullmatch(RUN_ID_PATTERN, cursor))):
+        raise AnnouncementError("history_invalid_input", "Use a search history cursor from the preceding page.")
+    return cursor
 
 
 def _unavailable() -> AnnouncementError:

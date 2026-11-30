@@ -24,11 +24,13 @@ import {
 import { getPublicNewsroomBasePath } from "../lib/newsroom-base-path";
 import { AnnouncementsList } from "./announcement-lines";
 
+import { OpportunitiesRunHistory } from "./opportunities-run-history";
+
 type Message = { kind: "ok" | "problem"; text: string } | null;
 type Section = { id: string; title: string };
 type OpportunityCapture = {
   runId?: string;
-  capture: Record<string, unknown>;
+  capture: Record<string, { data: { id: string; conversation_id?: string; text: string }[]; meta: { more_available?: boolean } }>;
   receipt: { publicPosts: number; postsReturnedByX: number; usersReturnedByX: number; reservedUsd: string; estimatedUsd: string };
 };
 const emptyOpportunitySettings: OpportunitySettings = { enabled: false, budget: null, postPrice: null, userPrice: null };
@@ -80,6 +82,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   const [opportunityQuery, setOpportunityQuery] = useState("");
   const [capture, setCapture] = useState<OpportunityCapture | null>(null);
   const captureInFlight = useRef(false);
+  const [historyRevision, setHistoryRevision] = useState(0);
 
   const callback = useMemo(() => callbackUrl(typeof window === "undefined" ? "https://your-site.example" : window.location.origin, getPublicNewsroomBasePath()), []);
 
@@ -219,6 +222,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     try {
       await act("opportunities", async () => {
         const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10 });
+        if (live.current) setHistoryRevision((value) => value + 1);
         if (isFailure(result)) {
           const run = result.runId ? ` Search run: ${result.runId}.` : "";
           return { kind: "problem", text: failureText(result) + run };
@@ -397,8 +401,16 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
         {capture ? <div className="announcements__actions">
           <span>{capture.receipt.publicPosts} public posts. Estimated USD {capture.receipt.estimatedUsd}; reserved USD {capture.receipt.reservedUsd}.</span>
           {capture.runId ? <span>Search run: {capture.runId}</span> : null}
-          <button type="button" className="announcements__button" onClick={downloadOpportunityCapture}>Download search results</button>
+          {Object.values(capture.capture).flatMap((page) => page.data).length ? <ul>
+            {Object.values(capture.capture).flatMap((page) => page.data).filter((post) => /^[0-9]{1,20}$/.test(post.id)).map((post) =>
+              <li key={post.id}><p>{post.text}</p>
+                <a href={`https://x.com/i/web/status/${post.id}`} target="_blank" rel="noreferrer">Open post on X</a>
+              </li>)}
+          </ul> : null}
+          {Object.values(capture.capture).some((page) => page.meta.more_available) ? <p>Showing one page. More posts may exist on X.</p> : null}
+          <button type="button" className="announcements__button" onClick={downloadOpportunityCapture}>Download for offline matching</button>
         </div> : null}
+        {savedOpportunities.enabled ? <OpportunitiesRunHistory api={api} revision={historyRevision} /> : null}
       </Card> : null}
 
       <Card title="Mode" note="Everything is off until you turn it on." id="mode">

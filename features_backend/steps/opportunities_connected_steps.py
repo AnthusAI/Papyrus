@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from contextlib import ExitStack
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from unittest.mock import Mock, patch
 from urllib.error import URLError
@@ -12,7 +12,7 @@ import boto3
 from behave import given, then, when
 from moto import mock_aws
 
-from papyrus_content.announcements.actions import PAID_SEARCH, handle_event
+from papyrus_content.announcements.actions import PAID_SEARCH, RUN_HISTORY, handle_event
 from papyrus_content.announcements.opportunity_runs import RunStore
 from papyrus_content.announcements.opportunity_search import NoRedirects
 from papyrus_content.announcements.spend import SpendLedger
@@ -40,7 +40,7 @@ def identity(role="editor", tenant="alpha", client="human-console"):
 
 def call(context, who, payload=None, operation=PAID_SEARCH):
     body = {"query": QUERY, "maxResults": 10} if payload is None else payload
-    return handle_event(amplify_function_event("Mutation", operation, {"input": json.dumps(body)}, who),
+    return handle_event(amplify_function_event("Query" if operation == RUN_HISTORY else "Mutation", operation, {"input": json.dumps(body)}, who),
                         context.opp_accounts, context.opp_settings, context.opp_ledger, account_id="123456789012",
                         run_store=getattr(context, "opportunity_run_store_factory", None))
 
@@ -252,3 +252,71 @@ def no_saved_receipt(context):
     assert "The run receipt could not be saved." in answer["message"]
     row = context.opp_table.get_item(Key=context.opportunity_run_store.key(answer["runId"]))["Item"]
     assert row["status"] == "running" and "reservedUsd" not in row
+
+
+@given("both recent and expired search receipts exist")
+def seeded_history(context):
+    now = datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc)
+    context.opportunity_run_store.clock = lambda: now
+    table = context.opp_table
+    expired = RunStore(table, "alpha", clock=lambda: now - timedelta(days=31))
+    expired.start("expired row", 10, "expired user")
+    RunStore(table, "beta", clock=lambda: now).start("other tenant", 10, "other user")
+    for i in range(12):
+        store = RunStore(table, "alpha", clock=lambda: now - timedelta(minutes=i * 3))
+        run_id = store.start(f"search {i}", 10, "editor-subject")
+        if i != 6:
+            store.reserve(run_id, "0.150")
+            store.finish(run_id, "completed", {"publicPosts": 2, "estimatedUsd": "0.010", "capture": "private fixture"})
+        else:
+            context.abandoned_key = store.key(run_id)
+
+
+@when("a signed-in editor pages through search history")
+def read_history(context):
+    first = call(context, identity(), {}, RUN_HISTORY)
+    assert first["ok"] and first["nextCursor"], first
+    second = call(context, identity(), {"cursor": first["nextCursor"]}, RUN_HISTORY)
+    assert second["ok"] and second["nextCursor"] is None, second
+    context.history = first["runs"] + second["runs"]
+    assert (len(first["runs"]), len(second["runs"])) == (10, 2)
+    assert call(context, identity(), {"tenantId": "beta"}, RUN_HISTORY)["error"] == "history_invalid_input"
+    assert call(context, identity(), {"cursor": "OPPORTUNITY_RUN#beta"}, RUN_HISTORY)["error"] == "history_invalid_input"
+
+
+@then("only unexpired site receipts appear in latest-first order")
+def history_order(context):
+    assert [row["query"] for row in context.history] == [f"search {i}" for i in range(12)]
+    assert context.history[0]["summary"] == {"publicPosts": 2, "estimatedUsd": "0.010"}
+    assert context.history[0]["reservedUsd"] == "0.150"
+
+
+@then("an abandoned run appears interrupted without changing its saved status")
+def interrupted_history(context):
+    assert context.history[6]["status"] == "interrupted"
+    assert context.opp_table.get_item(Key=context.abandoned_key)["Item"]["status"] == "running"
+
+
+@then("reading history reads no provider content and contacts no X account")
+def no_provider_history(context):
+    response = json.dumps(context.history)
+    for forbidden in ("actorSubject", "editor-subject", "capture", "private fixture"):
+        assert forbidden not in response
+    context.opp_accounts.status.assert_not_called()
+    context.opp_accounts.access_token.assert_not_called()
+    context.opp_ledger.assert_not_called()
+    context.opp_open.assert_not_called()
+
+
+@when("another site's editor, a reader and an agent try to read history")
+def history_denied(context):
+    context.opportunity_run_store_factory = Mock(return_value=context.opportunity_run_store)
+    context.history_denials = [call(context, who, {}, RUN_HISTORY) for who in (
+        identity(tenant="beta"), identity(role="member"), identity(client="agent-cli"),
+    )]
+
+
+@then("all history requests are refused before opening the store")
+def no_foreign_history(context):
+    assert [answer["error"] for answer in context.history_denials] == ["forbidden", "forbidden", "person_only"]
+    context.opportunity_run_store_factory.assert_not_called()

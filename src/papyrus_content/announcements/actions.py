@@ -18,6 +18,7 @@ READS = {"announcementsSettings", "announcementsXStatus", "announcementsXUsage",
 CHANGES = {"announcementsSaveSettings", "announcementsPause", "announcementsXSaveApp", "announcementsXBegin",
            "announcementsXComplete", "announcementsXDisconnect"}
 PAID_SEARCH = "opportunitiesXSearch"
+RUN_HISTORY = "opportunitiesRunHistory"
 OPERATIONS = sorted(READS | CHANGES | {PAID_SEARCH})
 
 
@@ -53,11 +54,19 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
         payload = _payload((event.get("arguments") or {}).get("input"))
     except ValueError:
         return {"ok": False, "error": "invalid_input", "message": "The request input must be a JSON object."}
-    if operation == PAID_SEARCH:
+    if operation in {PAID_SEARCH, RUN_HISTORY}:
         try:
             if not {"editor", "admin"}.intersection(groups):
                 raise AnnouncementError("forbidden", "Your role cannot search for this site.")
             opportunity_search.authorize(identity, credential_is_person(claims))
+            if operation == RUN_HISTORY:
+                cursor = opportunity_runs.validated_cursor(payload)
+                try:
+                    if run_store is None:
+                        raise RuntimeError("Run store not configured")
+                    return {"ok": True, **run_store().list_recent(cursor)}
+                except Exception:
+                    raise AnnouncementError("history_unavailable", "Saved search history is unavailable.") from None
             if run_store is None:
                 return {"ok": True, **opportunity_search.search(payload, accounts, settings, ledger)}
             query, limit = opportunity_search.validated_query(payload)

@@ -71,3 +71,18 @@ Feature: A newsroom editor can search X with the publication's existing connecti
     When a signed-in editor requests opportunities
     Then the editor sees that allowance was reserved without an X request
     And the response says the receipt could not be saved
+
+  Scenario: An editor can reopen recent search receipts without contacting X
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    And both recent and expired search receipts exist
+    When a signed-in editor pages through search history
+    Then only unexpired site receipts appear in latest-first order
+    And an abandoned run appears interrupted without changing its saved status
+    And reading history reads no provider content and contacts no X account
+
+  Scenario: A history request cannot read another publication's data
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When another site's editor, a reader and an agent try to read history
+    Then all history requests are refused before opening the store
