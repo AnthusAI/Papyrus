@@ -362,12 +362,14 @@ A new CodeConnections connection is created PENDING and needs a one-time console
 
 ## Deploying the app-shell stack from a checkout
 
-`infra/amplify-app-shell` is the CDK app behind `papyrus-infra`'s stack. Install once (`npm ci` there; the `aws-cdk` CLI is a pinned devDependency, so no global `cdk` is needed), then from `infra/amplify-app-shell`:
+`infra/amplify-app-shell` is the CDK app behind `papyrus-infra`'s stack. An infra change is always shown and confirmed on purpose: there is no unattended or `--yes` deploy from a checkout. From the site's repository, after `npm ci`:
 
 ```
-SITE=infra/site.json AWS_PROFILE=<profile> npm run diff
-SITE=infra/site.json AWS_PROFILE=<profile> npm run deploy
+export PAPYRUS_AWS_ACCOUNT_ID=<12-digit account id>
+python $PAPYRUS/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <stack name> --profile <profile>
 ```
+
+`$PAPYRUS` is a clean checkout of Papyrus at the release tag you pin. The command checks the account and that the checkout is current and pushed, synthesizes, refuses anything but the one expected stack, has the CDK create the change set without executing it, prints it as a table, refuses a Remove or Replace that `allowed-changes.json` does not list, and executes only after you type the change set name back. It never runs without a terminal. The steps, the operator's rights and the order in a first deployment are in [docs/account-pipeline.md](account-pipeline.md#the-app-shell-by-hand). To only look at the diff, from `infra/amplify-app-shell`: `SITE=infra/site.json AWS_PROFILE=<profile> npm run diff` (read-only); `npm run deploy` there refuses and points at the command above.
 
 `SITE` is the path to the site's own `infra/site.json`. The stack deploys to the account named by `PAPYRUS_AWS_ACCOUNT_ID` (a 12-digit id in the environment, not in a file) and the region in the file's `aws` block:
 
@@ -794,7 +796,7 @@ Every site's production build has run as `AdministratorAccess` (`infra/amplify-a
 
 ## Which account `papyrus-infra` targets
 
-`papyrus-infra synth` and `papyrus-infra deploy` never default to a fixed AWS account. The account is the first of:
+`papyrus-infra synth`, `papyrus-infra deploy` and `stack_deploy.py app-shell-local` never default to a fixed AWS account (`app-shell-local` takes it from `PAPYRUS_AWS_ACCOUNT_ID` or `AWS_ACCOUNT_ID` and asserts it with STS before anything else). The account is the first of:
 
 1. `--account <id>`
 2. `PAPYRUS_AWS_ACCOUNT_ID`, which `deploy` then checks against the credentials (a mismatch deploys nothing)
