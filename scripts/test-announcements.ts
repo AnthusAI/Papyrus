@@ -11,6 +11,7 @@ import { AttributeType, Table } from "aws-cdk-lib/aws-dynamodb";
 import { Architecture, Code, Function, Runtime } from "aws-cdk-lib/aws-lambda";
 import { schema } from "../amplify/data/schema";
 import { ANNOUNCEMENT_MUTATION_OPERATIONS, ANNOUNCEMENT_QUERY_OPERATIONS, OPPORTUNITY_MUTATION_OPERATIONS } from "../amplify/functions/announcements/operations";
+import { wireSpendLedger } from "../amplify/functions/announcements/spend-ledger-wire";
 import { announcementsParameterPrefix, wireAnnouncements, X_ENDPOINTS } from "../amplify/functions/announcements/wire";
 import { announcementOperationDocument, announcementsApi, type AnnouncementOperation } from "../lib/announcements-client";
 import {
@@ -84,6 +85,15 @@ assert.equal(variables.X_TOKEN_URL, "https://api.x.com/2/oauth2/token");
 const policy = JSON.stringify(template.findResources("AWS::IAM::Policy"));
 assert.ok(policy.includes("ssm:PutParameter") && policy.includes(`parameter${announcementsParameterPrefix("mom")}/*`), "parameters are limited to the site's announcements path");
 assert.equal(/"Fn::GetAtt":\["I"/.test(policy), false, "no other table");
+
+const opportunitiesStack = new Stack(new App(), "Opportunities", { env: { account: "123456789012", region: "us-east-1" } });
+const opportunitiesHandler = new Function(opportunitiesStack, "Newsroom", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
+const announcementsSender = new Function(opportunitiesStack, "Sender", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
+wireSpendLedger(opportunitiesHandler, "mom", true);
+wireSpendLedger(announcementsSender, "mom");
+const opportunitiesPolicies = JSON.stringify(Template.fromStack(opportunitiesStack).findResources("AWS::IAM::Policy"));
+assert.equal(opportunitiesPolicies.match(/OPPORTUNITY_RUN#mom/g)?.length, 1, "only the newsroom handler can record runs");
+assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_RUN#mom"\]\}/, "run writes are scoped to the exact tenant partition");
 
 // The page's words.
 assert.equal(callbackUrl("https://mom.example/", "/newsroom"), "https://mom.example/newsroom/settings/announcements/x/callback");

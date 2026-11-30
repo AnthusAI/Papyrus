@@ -27,6 +27,7 @@ import { AnnouncementsList } from "./announcement-lines";
 type Message = { kind: "ok" | "problem"; text: string } | null;
 type Section = { id: string; title: string };
 type OpportunityCapture = {
+  runId?: string;
   capture: Record<string, unknown>;
   receipt: { publicPosts: number; postsReturnedByX: number; usersReturnedByX: number; reservedUsd: string; estimatedUsd: string };
 };
@@ -218,9 +219,12 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     try {
       await act("opportunities", async () => {
         const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10 });
-        if (isFailure(result)) return { kind: "problem", text: failureText(result) };
-        setCapture(result);
-        return { kind: "ok", text: "Search complete. Nothing was posted." };
+        if (isFailure(result)) {
+          const run = result.runId ? ` Search run: ${result.runId}.` : "";
+          return { kind: "problem", text: failureText(result) + run };
+        }
+        if (live.current) setCapture(result);
+        return { kind: "ok", text: result.receipt.publicPosts ? "Search complete. Nothing was posted." : "Search complete. No public posts matched." };
       });
     } finally {
       captureInFlight.current = false;
@@ -392,6 +396,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
         </> : <p className="announcements__quiet">Search needs an active connection and enabled search settings.</p>}
         {capture ? <div className="announcements__actions">
           <span>{capture.receipt.publicPosts} public posts. Estimated USD {capture.receipt.estimatedUsd}; reserved USD {capture.receipt.reservedUsd}.</span>
+          {capture.runId ? <span>Search run: {capture.runId}</span> : null}
           <button type="button" className="announcements__button" onClick={downloadOpportunityCapture}>Download search results</button>
         </div> : null}
       </Card> : null}

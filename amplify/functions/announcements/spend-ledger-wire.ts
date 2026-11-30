@@ -13,7 +13,7 @@ export const SPEND_LEDGER_ACTIONS = ["dynamodb:GetItem", "dynamodb:UpdateItem"];
 
 export const spendLeadingKeys = (tenantId: string) => [`SPEND#${tenantId}#x:*`];
 
-export function wireSpendLedger(lambda: LambdaFunction, tenantId: string | undefined = process.env.PAPYRUS_TENANT_ID): void {
+export function wireSpendLedger(lambda: LambdaFunction, tenantId: string | undefined = process.env.PAPYRUS_TENANT_ID, recordOpportunityRuns = false): void {
   const tenant = (tenantId ?? "").trim();
   if (!tenant) return;
   const stack = Stack.of(lambda);
@@ -28,4 +28,12 @@ export function wireSpendLedger(lambda: LambdaFunction, tenantId: string | undef
       conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": spendLeadingKeys(tenant) } },
     }),
   );
+  if (recordOpportunityRuns) {
+    lambda.addToRolePolicy(new PolicyStatement({
+      effect: Effect.ALLOW,
+      actions: ["dynamodb:PutItem", "dynamodb:UpdateItem"],
+      resources: monitoringViewTableArns(stack.region, stack.account).slice(0, 1),
+      conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": [`OPPORTUNITY_RUN#${tenant}`] } },
+    }));
+  }
 }

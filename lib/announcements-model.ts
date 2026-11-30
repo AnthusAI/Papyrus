@@ -41,7 +41,7 @@ export type XStatus = {
 
 export type XUsage = { postsThisCycle: string | null; postCap: string | null; capResetDay: number | null };
 
-export type AnnouncementFailure = { ok: false; error: string; message?: string };
+export type AnnouncementFailure = { ok: false; error: string; message?: string; runId?: string };
 
 /** The three-star decision (PPY-0e8d66): nothing below it is public or announced. The function holds the same number. */
 export const QUALITY_FLOOR_STARS = 3;

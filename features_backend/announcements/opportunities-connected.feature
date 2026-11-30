@@ -22,3 +22,35 @@ Feature: A newsroom editor can search X with the publication's existing connecti
     Given a dedicated site has an existing connected X account and a search cap for one page
     When an admin's CLI credential tries to change the stored search settings
     Then the search allowance and price are unchanged
+
+  Scenario: A completed run leaves a receipt but not a copy of the posts
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When a signed-in editor requests opportunities
+    Then the run has status "completed" and shows no saved X content
+
+  Scenario: An empty search is a distinct outcome
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    And X returns no posts for the query
+    When a signed-in editor requests opportunities
+    Then the run has status "empty" and shows no saved X content
+
+  Scenario: A provider timeout leaves a failure and the amount already reserved
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    And X times out after the search budget was reserved
+    When a signed-in editor requests opportunities
+    Then the run has status "failed" and shows no saved X content
+
+  Scenario: A run that cannot be recorded does not incur a provider charge
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site's search run store cannot start a run
+    When a signed-in editor requests opportunities
+    Then the search stops before any budget reservation or X request
+
+  Scenario: Search history distinguishes exhaustion from a failed provider call
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When a signed-in editor requests opportunities twice
+    Then the second run records the budget refusal without making a second request

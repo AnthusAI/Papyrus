@@ -108,13 +108,18 @@ def public_page(page: Any, count: int) -> tuple[dict, int, int]:
     return {"data": allowed, "meta": {"result_count": len(allowed), "more_available": bool(meta.get("next_token")) if isinstance(meta, dict) else False}}, len(posts), len(users)
 
 
-def search(payload: dict, accounts: Any, settings: Any, ledger_factory: Any, *, fetch=x_page,
-           clock=lambda: datetime.now(timezone.utc)) -> dict:
+def validated_query(payload: dict) -> tuple[str, int]:
     if set(payload) != {"query", "maxResults"}:
         raise AnnouncementError("search_invalid_input", "Search input is only a query and maxResults.")
     query, count = payload["query"], payload["maxResults"]
     if not isinstance(query, str) or not query.strip() or len(query) > 4096 or type(count) is not int or not 10 <= count <= 100:
         raise AnnouncementError("search_invalid_input", "Enter an X query and a result limit between 10 and 100.")
+    return query.strip(), count
+
+
+def search(payload: dict, accounts: Any, settings: Any, ledger_factory: Any, *, fetch=x_page,
+           clock=lambda: datetime.now(timezone.utc), on_reserved=lambda _amount: None) -> dict:
+    query, count = validated_query(payload)
     document = settings.read()
     options = validated_settings(document.get("opportunities"))
     if not options["enabled"]:
@@ -137,6 +142,7 @@ def search(payload: dict, accounts: Any, settings: Any, ledger_factory: Any, *, 
         raise AnnouncementError("search_ledger_unavailable", "The site could not reserve the X search budget. Nothing was searched.") from None
     if reserved is None:
         raise AnnouncementError("search_budget_exhausted", "This search would exceed the site's X read budget. Nothing was searched.")
+    on_reserved(str(worst_case))
     try:
         token = accounts.access_token(expected_account_id=account)
     except AnnouncementError as error:

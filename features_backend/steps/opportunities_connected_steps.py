@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 from contextlib import ExitStack
+from datetime import datetime, timedelta
 from io import BytesIO
 from unittest.mock import Mock, patch
+from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
 import boto3
@@ -11,6 +13,7 @@ from behave import given, then, when
 from moto import mock_aws
 
 from papyrus_content.announcements.actions import PAID_SEARCH, handle_event
+from papyrus_content.announcements.opportunity_runs import RunStore
 from papyrus_content.announcements.opportunity_search import NoRedirects
 from papyrus_content.announcements.spend import SpendLedger
 from papyrus_content.appsync_event import amplify_function_event, user_pool_identity
@@ -38,7 +41,8 @@ def identity(role="editor", tenant="alpha", client="human-console"):
 def call(context, who, payload=None, operation=PAID_SEARCH):
     body = {"query": QUERY, "maxResults": 10} if payload is None else payload
     return handle_event(amplify_function_event("Mutation", operation, {"input": json.dumps(body)}, who),
-                        context.opp_accounts, context.opp_settings, context.opp_ledger, account_id="123456789012")
+                        context.opp_accounts, context.opp_settings, context.opp_ledger, account_id="123456789012",
+                        run_store=getattr(context, "opportunity_run_store_factory", None))
 
 
 @given("a dedicated site has an existing connected X account and a search cap for one page")
@@ -148,3 +152,66 @@ def search_settings_unchanged(context):
     context.opp_settings.save.assert_not_called()
     context.opp_ledger.assert_not_called()
     context.opp_open.assert_not_called()
+
+
+@given("the site records search runs")
+def record_runs(context):
+    context.opportunity_run_store = RunStore(context.opp_table, "alpha")
+    context.opportunity_run_store_factory = lambda: context.opportunity_run_store
+
+
+@given("X returns no posts for the query")
+def empty_search(context):
+    context.opp_open.side_effect = lambda *_a, **_kw: BytesIO(b'{"data":[]}')
+
+
+@given("X times out after the search budget was reserved")
+def timeout_search(context):
+    context.opp_open.side_effect = URLError("test timeout")
+
+
+@given("the site's search run store cannot start a run")
+def unavailable_run_store(context):
+    context.opportunity_run_store_factory = Mock(side_effect=RuntimeError("test storage failure"))
+
+
+@then('the run has status "{status}" and shows no saved X content')
+def check_run_receipt(context, status):
+    answer = context.opp_answer
+    assert answer["ok"] == (status in {"completed", "empty"}), answer
+    key = context.opportunity_run_store.key(answer["runId"])
+    row = context.opp_table.get_item(Key=key)["Item"]
+    assert row["status"] == status
+    assert row["query"] == QUERY and row["maxResults"] == 10 and row["actorSubject"]
+    assert row["startedAt"] <= row["completedAt"]
+    assert row["ttl"] == int((datetime.fromisoformat(row["startedAt"]) + timedelta(days=30)).timestamp())
+    assert row["reservedUsd"] == "0.150"
+    assert "capture" not in row and "text" not in row and TOKEN not in str(row)
+    other_key = RunStore(context.opp_table, "beta").key(answer["runId"])
+    assert "Item" not in context.opp_table.get_item(Key=other_key)
+    expected = {"completed": {"postsReturnedByX": 4, "usersReturnedByX": 3, "publicPosts": 1,
+                              "reservedUsd": "0.150", "estimatedUsd": "0.050"},
+                "empty": {"postsReturnedByX": 0, "usersReturnedByX": 0, "publicPosts": 0,
+                          "reservedUsd": "0.150", "estimatedUsd": "0.000"},
+                "failed": {"errorCode": "search_unreachable"}}
+    assert row["resultSummary"] == expected[status], row
+
+
+@then("the search stops before any budget reservation or X request")
+def unavailable_does_not_spend(context):
+    assert context.opp_answer["error"] == "search_run_store_unavailable"
+    assert not context.opp_open.called
+    assert not context.opp_ledger.called
+
+
+@then("the second run records the budget refusal without making a second request")
+def budget_refusal_receipt(context):
+    rows = context.opp_table.query(
+        KeyConditionExpression="pk = :partition",
+        ExpressionAttributeValues={":partition": "OPPORTUNITY_RUN#alpha"},
+        ScanIndexForward=False,
+    )["Items"]
+    assert [row["status"] for row in rows] == ["refused", "completed"]
+    assert rows[0]["resultSummary"] == {"errorCode": "search_budget_exhausted"}
+    assert "reservedUsd" not in rows[0]
+    assert context.opp_open.call_count == 1
