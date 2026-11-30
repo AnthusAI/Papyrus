@@ -14,3 +14,8 @@ Feature: Retain a private Opportunities inbox decision
     When the first site dismisses a conversation and later sees a different target in it
     Then the first decision survives and the other site can save the conversation
     And recording and reopening required no X calls
+
+  Scenario: A retried save confirms the committed decision rather than reporting a conflict
+    When the save commits but the editor loses the response and retries the same decision
+    Then the retry confirms the original decision and its timestamp without updating it
+    And recording and reopening required no X calls

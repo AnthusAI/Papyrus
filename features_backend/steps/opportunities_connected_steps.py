@@ -384,7 +384,7 @@ def records_contribution(context):
     from papyrus_content.announcements.opportunity_decisions import DecisionStore
 
     context.decision_store = DecisionStore(context.opp_table, "alpha")
-    assert context.decision_store.record(reviewed_contribution(), "editor-subject")
+    assert context.decision_store.record(reviewed_contribution(), "editor-subject").outcome == "recorded"
 
 
 @then("the saved decision reopens with the source, exact target, and editor draft")
@@ -407,18 +407,19 @@ def dismiss_and_replay(context):
 
     context.first_decision_store = DecisionStore(context.opp_table, "alpha")
     context.second_decision_store = DecisionStore(context.opp_table, "beta")
-    assert context.first_decision_store.record(reviewed_contribution("dismissed"), "alpha-editor")
-    context.replay_wrote = context.first_decision_store.record(reviewed_contribution(target="103"), "later-editor")
+    assert context.first_decision_store.record(reviewed_contribution("dismissed"), "alpha-editor").outcome == "recorded"
+    context.replay = context.first_decision_store.record(reviewed_contribution(target="103"), "later-editor")
 
 
 @then("the first decision survives and the other site can save the conversation")
 def separate_decisions(context):
-    assert not context.replay_wrote
+    assert context.replay.outcome == "conflict"
     first = context.first_decision_store.get("100")
+    assert context.replay.decision == first
     assert first["action"] == "dismissed" and first["draft"] == ""
     assert first["target_post_id"] == "102" and first["reason"] == "Already answered"
     assert context.second_decision_store.get("100") is None
-    assert context.second_decision_store.record(reviewed_contribution(target="103"), "beta-editor")
+    assert context.second_decision_store.record(reviewed_contribution(target="103"), "beta-editor").outcome == "recorded"
     assert context.second_decision_store.get("100")["target_post_id"] == "103"
     assert context.first_decision_store.get("100") == first
 
@@ -428,3 +429,36 @@ def no_x_for_decisions(context):
     context.opp_open.assert_not_called()
     context.opp_accounts.access_token.assert_not_called()
     context.opp_ledger.assert_not_called()
+
+
+@when("the save commits but the editor loses the response and retries the same decision")
+def retry_lost_response(context):
+    from papyrus_content.announcements.opportunity_decisions import DecisionStore
+
+    now = datetime(2026, 11, 30, 21, 14, tzinfo=timezone.utc)
+    store = DecisionStore(context.opp_table, "alpha", clock=lambda: now)
+    put = context.opp_table.put_item
+
+    def commit_then_timeout(**kwargs):
+        put(**kwargs)
+        raise TimeoutError("response lost after commit")
+
+    decision = reviewed_contribution()
+    with patch.object(context.opp_table, "put_item", side_effect=commit_then_timeout):
+        try:
+            store.record(decision, "editor-subject")
+        except TimeoutError:
+            pass
+        else:
+            assert False, "The first save must lose its response after Dynamo accepted it."
+    context.retried_decision = DecisionStore(
+        context.opp_table, "alpha", clock=lambda: now + timedelta(minutes=1),
+    ).record(decision, "editor-subject")
+
+
+@then("the retry confirms the original decision and its timestamp without updating it")
+def retry_confirms_original(context):
+    assert context.retried_decision.outcome == "confirmed_retry"
+    assert context.retried_decision.decision["decidedAt"] == "2026-11-30T21:14:00+00:00"
+    assert context.retried_decision.decision["target_post_id"] == "102"
+    assert context.opp_table.scan()["Count"] == 1

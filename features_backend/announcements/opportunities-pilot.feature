@@ -20,7 +20,7 @@ Feature: Find a Papyrus Reference that adds something to an X discussion
     Then it requests one Recent Search page of ten posts by GET and never sends a post
 
   Scenario: An observed reply can rule out an otherwise relevant thread
-    When I replay a search where a different result page contains a reply already citing the source
+    When I replay a search where a different result page contains a reply already making the point
     Then that conversation is omitted even though the root would have matched
     And no page beyond the capture was fetched
 
@@ -36,3 +36,13 @@ Feature: Find a Papyrus Reference that adds something to an X discussion
   Scenario: A search result without a conversation identity is not a candidate
     When I replay a matching post without a conversation ID
     Then the review queue is empty
+
+  Scenario Outline: A repeated source and a repeated point are not the same thing
+    When I replay the Renton reporting example with a captured reply about <reply>
+    Then the new suggestion remains for editorial review and source already linked is <linked>
+    And reply coverage is partial and may miss paraphrases
+
+    Examples:
+      | reply                            | linked |
+      | a separate finding in the report | yes    |
+      | the same point in other words    | no     |

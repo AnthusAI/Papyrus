@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from .opportunity_runs import RUN_ID_PATTERN
 
@@ -40,6 +40,12 @@ class ReviewDecision:
             raise ValueError("A dismissal does not retain a draft contribution.")
 
 
+@dataclass(frozen=True, slots=True)
+class RecordedDecision:
+    outcome: Literal["recorded", "confirmed_retry", "conflict"]
+    decision: dict
+
+
 class DecisionStore:
     def __init__(self, table: Any, tenant_id: str,
                  clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
@@ -52,23 +58,35 @@ class DecisionStore:
             raise ValueError("A valid conversation ID is required.")
         return {"pk": f"OPPORTUNITY_DECISION#{self.tenant_id}", "sk": f"X#{conversation_id}"}
 
-    def record(self, decision: ReviewDecision, actor_subject: str) -> bool:
-        """First decision wins. A later run or a concurrent save cannot erase a dismissal."""
+    def record(self, decision: ReviewDecision, actor_subject: str) -> RecordedDecision:
+        """Keep the first decision and distinguish a confirmed retry from a conflict."""
         if not isinstance(actor_subject, str) or not actor_subject.strip() or len(actor_subject) > 256:
             raise ValueError("An identified editor is required.")
+        key = self._key(decision.conversation_id)
+        details = asdict(decision)
+        row = {**details, "decidedAt": self.clock().astimezone(timezone.utc).isoformat()}
         try:
             self.table.put_item(
-                Item={**self._key(decision.conversation_id), **asdict(decision), "actorSubject": actor_subject,
-                      "decidedAt": self.clock().astimezone(timezone.utc).isoformat()},
+                Item={**key, **row, "actorSubject": actor_subject},
                 ConditionExpression="attribute_not_exists(pk)",
             )
         except self.table.meta.client.exceptions.ConditionalCheckFailedException:
-            return False
-        return True
+            stored = self._read(key)
+            if stored is None:
+                # Do not return success without proving what was recorded.
+                raise RuntimeError("The existing opportunity decision could not be confirmed.") from None
+            same = stored["actorSubject"] == actor_subject and all(stored[k] == v for k, v in details.items())
+            return RecordedDecision("confirmed_retry" if same else "conflict", self._visible(stored))
+        return RecordedDecision("recorded", row)
+
+    def _read(self, key: dict) -> dict | None:
+        return self.table.get_item(Key=key, ConsistentRead=True).get("Item")
+
+    @staticmethod
+    def _visible(row: dict) -> dict:
+        return {field: row[field] for field in (*ReviewDecision.__dataclass_fields__, "decidedAt")}
 
     def get(self, conversation_id: str) -> dict | None:
         """Reopen a decision from storage, with no call to X."""
-        row = self.table.get_item(Key=self._key(conversation_id), ConsistentRead=True).get("Item")
-        if row is None:
-            return None
-        return {field: row[field] for field in (*ReviewDecision.__dataclass_fields__, "decidedAt")}
+        row = self._read(self._key(conversation_id))
+        return self._visible(row) if row is not None else None

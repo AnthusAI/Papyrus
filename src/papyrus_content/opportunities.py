@@ -145,7 +145,7 @@ def rank_captured_conversations(captures, *, candidate_limit: int, decided_conve
     """Rank vetted briefs against the observed page, without fetching or implying complete coverage.
 
     Each capture is (references vetted by the caller, rows for their query, more available).
-    A veto from any observed reply applies across captures, not only to the best matching post.
+    A verbatim duplicate in any observed reply applies across captures, not only the best matching post.
     Decisions are supplied by the caller for the current site; this function does not persist them.
     """
     observations = {}
@@ -181,15 +181,15 @@ def rank_captured_conversations(captures, *, candidate_limit: int, decided_conve
                 if not matched:
                     continue
                 urls = [url for url in (ref.url, ref.public_note_url) if url]
-                if any(comparison_url(url) in seen["cited"] or
-                       any(url.casefold() in text for text in seen["texts"]) for url in urls):
-                    continue
+                source_already_linked = any(comparison_url(url) in seen["cited"] or
+                                            any(url.casefold() in text for text in seen["texts"]) for url in urls)
                 contribution = " ".join(ref.contribution.casefold().split())
                 if any(contribution in text for text in seen["texts"]):
                     continue
                 # A brief with supporting evidence beats a keyword-only match.
                 # Ties favor more specific matches, then the root, then the newer post.
-                rank = (bool(ref.evidence), len(matched), post_id == thread_id, int(post_id), ref.url, ref.title)
+                rank = (bool(ref.evidence), len(matched), not source_already_linked, post_id == thread_id,
+                        int(post_id), ref.url, ref.title)
                 if thread_id in matches and rank <= matches[thread_id][0]:
                     continue
                 matches[thread_id] = rank, {
@@ -204,6 +204,7 @@ def rank_captured_conversations(captures, *, candidate_limit: int, decided_conve
                     "share_url": ref.public_note_url or ref.url,
                     "contribution_to_review": ref.contribution,
                     "supporting_passage": ref.evidence,
+                    "source_already_linked": source_already_linked,
                     "coverage": {"scope": "search_page_only", "root_seen": seen["root_seen"],
                                  "more_available": seen["more_available"], "live_target_checked": False},
                 }
@@ -233,7 +234,7 @@ def find_opportunities(references, read_limit, candidate_limit, fetch, price=Non
         search_receipts.append({"query": query, "post_reads": len(rows), "more_available": more})
         captures.append((refs, rows, more))
     return {
-        "review_required": "Search pages are partial. Open the exact target and check its current context and replies before posting.",
+        "review_required": "Search pages are partial and paraphrases may be missed. Open the exact target and check its current context and replies before posting.",
         "post_reads": reads,
         "requested_post_limit": per_query * len(groups),
         "estimated_usd": str(price * reads) if price is not None else None,

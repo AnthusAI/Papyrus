@@ -117,12 +117,12 @@ def brief(**overrides):
     })
 
 
-@when("I replay a search where a different result page contains a reply already citing the source")
+@when("I replay a search where a different result page contains a reply already making the point")
 def observed_duplicate(context):
     refs = [brief(), brief(query="plate sharing", keywords=["different subject"])]
     pages = {
         "plate audits": {"data": [{"id": "101", "conversation_id": "101", "text": "What can a plate audit show?"}]},
-        "plate sharing": {"data": [{"id": "102", "conversation_id": "101", "text": "Already been covered.",
+        "plate sharing": {"data": [{"id": "102", "conversation_id": "101", "text": "The audit lists query reasons, not returned plates.",
                                    "entities": {"urls": [{"expanded_url": "https://example.org/audit?utm_source=x"}]}}]},
     }
     context.fetches = []
@@ -197,3 +197,33 @@ def missing_conversation_id(context):
     rows = [{"id": "101", "text": "Plate audit?"}]
     context.opportunity_result = opportunities.find_opportunities([brief()], 10, 5, lambda *_: {"data": rows})
     context.opportunity_exit = 0
+
+
+@when("I replay the Renton reporting example with a captured reply about {reply}")
+def renton_examples(context, reply):
+    url = "https://jsis.washington.edu/humanrights/2025/10/21/leaving-the-door-wide-open/"
+    ref = brief(url=url, title="UW Center for Human Rights report",
+                evidence="The Renton Network Audit showed Border Patrol searches; the corresponding sharing report did not list explicit authorization.",
+                contribution="Compare Renton's Network Sharing report with its Network Audit before inferring who searched.")
+    if reply == "a separate finding in the report":
+        response = {"text": "The report describes separate searches that Renton ran on behalf of an HSI agent.",
+                    "entities": {"urls": [{"expanded_url": url + "#side-door"}]}}
+    else:
+        assert reply == "the same point in other words"
+        response = {"text": "Check both the actual query log and the authorized-sharing list to see who searched."}
+    rows = [{"id": "367", "conversation_id": "367", "text": "How would we verify the Renton plate audit?"},
+            {"id": "368", "conversation_id": "367", **response}]
+    context.opportunity_result = opportunities.find_opportunities([ref], 10, 1, lambda *_: {"data": rows})
+
+
+@then("the new suggestion remains for editorial review and source already linked is {linked}")
+def cited_source_is_a_signal(context, linked):
+    candidate, = context.opportunity_result["opportunities"]
+    assert candidate["target_post_id"] == candidate["conversation_id"] == "367"
+    assert candidate["source_already_linked"] is (linked == "yes")
+    assert candidate["supporting_passage"].startswith("The Renton Network Audit")
+
+
+@then("reply coverage is partial and may miss paraphrases")
+def paraphrase_caveat(context):
+    assert "Search pages are partial and paraphrases may be missed" in context.opportunity_result["review_required"]
