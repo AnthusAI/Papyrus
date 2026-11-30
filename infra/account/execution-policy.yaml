@@ -138,7 +138,7 @@ Resources:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: !Sub "${Prefix}-cfn-exec-data-compute"
-      Description: CloudFormation execution, part 1 of 3 - Lambda, DynamoDB, S3, Logs, SQS, SNS, EventBridge, Scheduler, Step Functions, SSM, SES, CloudWatch on newsroom names.
+      Description: CloudFormation execution, part 1 of 3 - Lambda, DynamoDB, S3, S3 Vectors, Logs, SQS, SNS, EventBridge, Scheduler, Step Functions, SSM, SES, CloudWatch on newsroom names.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -183,6 +183,13 @@ Resources:
               - !Sub "arn:${AWS::Partition}:s3:::${Prefix}-*"
               - !Sub "arn:${AWS::Partition}:s3:::papyrus-${BrandId}-*"
               - !Sub "arn:${AWS::Partition}:s3:::amplify-${AmplifyAppId}-*"
+          - Sid: S3Vectors
+            Effect: Allow
+            Action: "s3vectors:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/amplify-${AmplifyAppId}-*"
           - Sid: Logs
             Effect: Allow
             Action: "logs:*"
