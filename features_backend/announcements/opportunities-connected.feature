@@ -86,3 +86,15 @@ Feature: A newsroom editor can search X with the publication's existing connecti
     And the site records search runs
     When another site's editor, a reader and an agent try to read history
     Then all history requests are refused before opening the store
+
+  Scenario: Disabling paid search leaves the four-run allowance history readable
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When two searches complete, a third fails after reserving, and a fourth is refused under a 45-cent cap
+    Then the editor can reopen all four receipts with paid search disabled and no additional X request
+
+  Scenario: A run with no outcome becomes interrupted after the display grace period
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When a run still has no outcome at 59 and 60 seconds
+    Then the display changes from in progress to interrupted without retrying the run

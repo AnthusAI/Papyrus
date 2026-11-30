@@ -218,7 +218,6 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   const runOpportunitySearch = async () => {
     if (captureInFlight.current) return;
     captureInFlight.current = true;
-    setCapture(null);
     try {
       await act("opportunities", async () => {
         const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10 });
@@ -399,6 +398,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           </button>
         </> : <p className="announcements__quiet">Search needs an active connection and enabled search settings.</p>}
         {capture ? <div className="announcements__actions">
+          <strong>Last successful search: {Object.keys(capture.capture)[0]}</strong>
           <span>{capture.receipt.publicPosts} public posts. Estimated USD {capture.receipt.estimatedUsd}; reserved USD {capture.receipt.reservedUsd}.</span>
           {capture.runId ? <span>Search run: {capture.runId}</span> : null}
           {Object.values(capture.capture).flatMap((page) => page.data).length ? <ul>
@@ -410,7 +410,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           {Object.values(capture.capture).some((page) => page.meta.more_available) ? <p>Showing one page. More posts may exist on X.</p> : null}
           <button type="button" className="announcements__button" onClick={downloadOpportunityCapture}>Download for offline matching</button>
         </div> : null}
-        {savedOpportunities.enabled ? <OpportunitiesRunHistory api={api} revision={historyRevision} /> : null}
+        <OpportunitiesRunHistory api={api} revision={historyRevision} searchEnabled={savedOpportunities.enabled} />
       </Card> : null}
 
       <Card title="Mode" note="Everything is off until you turn it on." id="mode">

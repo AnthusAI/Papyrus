@@ -11,7 +11,8 @@ from .x_account import AnnouncementError
 
 
 RUN_RETENTION = timedelta(days=30)
-RUN_TIMEOUT = timedelta(minutes=15)
+# Allow grace beyond the 28-second search Lambda; see announcements/resource.ts.
+RUN_TIMEOUT = timedelta(minutes=1)
 RUN_ID_PATTERN = r"[0-9]{8}T[0-9]{12}Z-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 RECEIPT_FIELDS = ("runId", "query", "maxResults", "status", "startedAt", "completedAt", "reservedUsd")
 SUMMARY_FIELDS = ("publicPosts", "estimatedUsd", "errorCode", "providerRequestMade")

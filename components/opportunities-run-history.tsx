@@ -22,7 +22,15 @@ type Run = {
   summary: { publicPosts?: number; estimatedUsd?: string; errorCode?: string; providerRequestMade?: boolean };
 };
 
-export function OpportunitiesRunHistory({ api, revision }: { api: AnnouncementsApi; revision: number }) {
+export function OpportunitiesRunHistory({ api, revision, searchEnabled }: {
+  api: AnnouncementsApi; revision: number; searchEnabled: boolean;
+}) {
+  const [opened, setOpened] = useState(searchEnabled);
+  if (!opened && !searchEnabled) return <button type="button" className="announcements__button" onClick={() => setOpened(true)}>Open search history</button>;
+  return <RunHistory api={api} revision={revision} />;
+}
+
+function RunHistory({ api, revision }: { api: AnnouncementsApi; revision: number }) {
   const [runs, setRuns] = useState<Run[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [pending, setPending] = useState(true);

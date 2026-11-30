@@ -320,3 +320,49 @@ def history_denied(context):
 def no_foreign_history(context):
     assert [answer["error"] for answer in context.history_denials] == ["forbidden", "forbidden", "person_only"]
     context.opportunity_run_store_factory.assert_not_called()
+
+
+@when("two searches complete, a third fails after reserving, and a fourth is refused under a 45-cent cap")
+def pilot_allowance_sequence(context):
+    options = context.opp_settings.read.return_value["opportunities"]
+    options["budget"] = "0.45"
+    context.sequence = [call(context, identity(), {"query": f"audit {i}", "maxResults": 10}) for i in (1, 2)]
+    context.opp_open.side_effect = URLError("test timeout")
+    context.sequence += [call(context, identity(), {"query": f"audit {i}", "maxResults": 10}) for i in (3, 4)]
+    options["enabled"] = False
+
+
+@then("the editor can reopen all four receipts with paid search disabled and no additional X request")
+def disabled_history_sequence(context):
+    result = call(context, identity(), {}, RUN_HISTORY)
+    assert result["ok"], result
+    runs = result["runs"]
+    assert [run["runId"] for run in runs] == [result["runId"] for result in reversed(context.sequence)]
+    assert [run["status"] for run in runs] == ["refused", "failed", "completed", "completed"]
+    assert [run.get("reservedUsd") for run in runs] == [None, "0.150", "0.150", "0.150"]
+    assert [run["summary"].get("errorCode") for run in runs] == ["search_budget_exhausted", "search_unreachable", None, None]
+    assert context.opp_open.call_count == context.opp_accounts.status.call_count - 1 == 3
+    assert context.opp_accounts.access_token.call_count == 3
+    spend = [row for row in context.opp_table.scan()["Items"] if row["pk"].startswith("SPEND#alpha#x:5:opportunities#")]
+    assert len(spend) == 1 and int(spend[0]["microUsd"]) == 450_000
+
+
+@when("a run still has no outcome at 59 and 60 seconds")
+def simulate_abandoned_run(context):
+    start = datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc)
+    store = context.opportunity_run_store
+    store.clock = lambda: start
+    context.grace_run = store.start("abandoned", 10, "editor-subject")
+    context.grace_reads = []
+    for seconds in (59, 60):
+        store.clock = lambda seconds=seconds: start + timedelta(seconds=seconds)
+        context.grace_reads.append(call(context, identity(), {}, RUN_HISTORY))
+
+
+@then("the display changes from in progress to interrupted without retrying the run")
+def verify_grace(context):
+    assert [result["runs"][0]["status"] for result in context.grace_reads] == ["running", "interrupted"]
+    row = context.opp_table.get_item(Key=context.opportunity_run_store.key(context.grace_run))["Item"]
+    assert row["status"] == "running"
+    context.opp_open.assert_not_called()
+    context.opp_ledger.assert_not_called()
