@@ -25,6 +25,7 @@ import { getPublicNewsroomBasePath } from "../lib/newsroom-base-path";
 import { AnnouncementsList } from "./announcement-lines";
 
 import { OpportunitiesRunHistory } from "./opportunities-run-history";
+import { OpportunityXReply } from "./opportunity-x-reply";
 
 type Message = { kind: "ok" | "problem"; text: string } | null;
 type Section = { id: string; title: string };
@@ -82,6 +83,8 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   const [opportunityQuery, setOpportunityQuery] = useState("");
   const [capture, setCapture] = useState<OpportunityCapture | null>(null);
   const captureInFlight = useRef(false);
+  const [replyTarget, setReplyTarget] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [historyRevision, setHistoryRevision] = useState(0);
 
   const callback = useMemo(() => callbackUrl(typeof window === "undefined" ? "https://your-site.example" : window.location.origin, getPublicNewsroomBasePath()), []);
@@ -404,7 +407,15 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           {Object.values(capture.capture).flatMap((page) => page.data).length ? <ul>
             {Object.values(capture.capture).flatMap((page) => page.data).filter((post) => /^[0-9]{1,20}$/.test(post.id)).map((post) =>
               <li key={post.id}><p>{post.text}</p>
-                <a href={`https://x.com/i/web/status/${post.id}`} target="_blank" rel="noreferrer">Open post on X</a>
+                <div className="announcements__reply-actions">
+                  {replyTarget !== post.id ? <a href={`https://x.com/i/web/status/${post.id}`} target="_blank" rel="noreferrer">Open post on X</a> : null}
+                  <button type="button" className="announcements__button" aria-expanded={replyTarget === post.id}
+                    onClick={() => setReplyTarget((current) => current === post.id ? null : post.id)}>
+                    {replyTarget === post.id ? "Hide reply draft" : "Prepare reply"}
+                  </button>
+                </div>
+                {replyTarget === post.id ? <OpportunityXReply key={post.id} targetPostId={post.id} draft={replyDrafts[post.id] ?? ""}
+                  onDraftChange={(next) => setReplyDrafts((current) => ({ ...current, [post.id]: next }))} /> : null}
               </li>)}
           </ul> : null}
           {Object.values(capture.capture).some((page) => page.meta.more_available) ? <p>Showing one page. More posts may exist on X.</p> : null}

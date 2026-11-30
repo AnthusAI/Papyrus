@@ -195,6 +195,11 @@ module.exports = {
     require: ["features/step_definitions/newsroom-writing-guidelines-admin.steps.js"],
     format: ["summary"],
   },
+  opportunityReply: {
+    paths: ["features/newsroom-opportunity-reply.feature"],
+    require: ["features/step_definitions/opportunity-reply.steps.js"],
+    format: ["summary"],
+  },
   newsroomAnnouncements: {
     paths: ["features/newsroom-announcements.feature"],
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
