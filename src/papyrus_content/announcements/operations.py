@@ -14,7 +14,7 @@ from papyrus_content import console_links
 from . import budget as budget_module, link_reads
 from .deliveries import Deliveries
 from .drafting import DraftRefused, draft_announcement
-from .eligibility import refusal
+from .eligibility import verdict
 from .post import tagged_link
 from .records import ATTEMPT_SENT, BLOCKED, attempt_log
 from .rules import OFF, SettingsIncomplete, money
@@ -116,8 +116,8 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
     """The exact post a Story would get, from the same drafting and checks, writing nothing and sending nothing. Spends one model call."""
     settings = current(services)
     story = services.x.story(lineage_id)
-    stopped = refusal(story, {**settings, "mode": settings["mode"] if settings["mode"] != OFF else "dry_run"})
-    eligible, reason = (True, "eligible") if stopped is None else (False, stopped[0])
+    decision = verdict(story, {**settings, "mode": settings["mode"] if settings["mode"] != OFF else "dry_run"})
+    eligible, reason = decision.eligible, decision.reason
     link = tagged_link(services.x.site_origin().rstrip("/") + story.path)
     learned = services.x.learned() if services.x.learned is not None else None
     try:
@@ -125,9 +125,9 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
                                    model=services.x.model, learned=learned.prompt if learned else "",
                                    hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None)
     except DraftRefused as refused:
-        return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "text": "", "post": "", "link": link, "weight": 0, "checks": [], "passed": False,
+        return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": "", "post": "", "link": link, "weight": 0, "checks": [], "passed": False,
                 "failures": [str(refused)], "sent": False}
-    return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "text": draft.text, "post": draft.post, "link": link,
+    return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": draft.text, "post": draft.post, "link": link,
             "weight": draft.weight, "checks": draft.checks, "passed": draft.passed, "failures": draft.failures, "sent": False, "hashtags": draft.hashtags}
 
 

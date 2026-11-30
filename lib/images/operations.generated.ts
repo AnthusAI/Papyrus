@@ -1021,6 +1021,8 @@ export type AnnouncementsDryRunResult = {
   lineageId: string;
   eligible?: boolean;
   reason?: string;
+  /** The rule that matched, or why none did, in words. */
+  ruleWords?: string;
   text?: string;
   post: string;
   link?: string;

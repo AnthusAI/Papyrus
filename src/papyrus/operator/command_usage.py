@@ -348,10 +348,13 @@ _ENTRIES = dict([
      "STORY_LINEAGE [--input-file PATH]", "editor", "reads", "announcements"),
   _e("announcements pause", "Pause announcements: nothing posts, eligible Stories wait as Blocked: paused.", "[--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
   _e("announcements resume", "Resume announcements and announce the Stories that waited.", "[--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements settings show", "Show mode, bar, Story types, sections, account, budget, prices and the pause.", "[--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements settings set", "Change announcement settings (a person only; admins save). Every rule is checked and every problem listed.",
-     "[--mode off|dry_run|on] [--min-stars N] [--story-types TEXT ...] [--sections TEXT ...] [--require-reviewed-source | --no-require-reviewed-source] [--budget TEXT] "
-     "[--billing-cycle-day N] [--label-confirmed | --no-label-confirmed] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
+  _e("announcements settings show", "Show mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause.", "[--input-file PATH]", "editor", "reads", "announcements"),
+  _e("announcements settings set", "Change announcement settings (a person only; admins save). Add, change and remove rules by number; every rule is checked and every problem listed; --dry-run shows the settings as they would be.",
+     "[--mode off|dry_run|on] [--remove-rule N ...] [--require-reviewed-source | --no-require-reviewed-source] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | --no-label-confirmed] "
+     "[--rules-file PATH] [--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
+  _e("announcements settings check", "Check a settings change and show the settings as they would be, saving nothing: what `settings set --dry-run` runs.",
+     "[--mode off|dry_run|on] [--remove-rule N ...] [--require-reviewed-source | --no-require-reviewed-source] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | --no-label-confirmed] "
+     "[--rules-file PATH] [--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--input-file PATH]", "editor", "reads", "announcements"),
   _e("announcements account status", "Show mode, pause, the cycle's spend against the budget and the connected account.", "[--input-file PATH]", "editor", "reads", "announcements"),
   _e("announcements account connect", "Print the newsroom page where the X account is connected. Connecting is a browser step; nothing is connected from here.", "[--input-file PATH]", "editor", "reads", "announcements"),
   _e("announcements account set-app", "Save the X app's client ID and secret together (a person only; admins save). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_X_CLIENT_SECRET or standard input, never a flag.",

@@ -3534,6 +3534,11 @@
             "type": "string",
             "minLength": 1
           },
+          "ruleWords": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The rule that matched, or why none did, in words."
+          },
           "text": {
             "type": "string",
             "minLength": 1
