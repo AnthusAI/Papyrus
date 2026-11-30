@@ -10,8 +10,8 @@ import pytest
 
 from papyrus_content.localize.blocks import blocks_of
 from papyrus_content.localize.checks import BlockChecker, Finding, starter_pack
-from papyrus_content.localize.engine import (INVARIANT_POLICIES, AlignedBlock, LocalizeRequest, Localizer, MemoryStageStore, RunFailed, SourceVersion, blocking,
-                                             finding_id, plan_slots)
+from papyrus_content.localize.engine import (INVARIANT_POLICIES, AlignedBlock, LocalizeRequest, Localizer, MemoryStageStore, RunFailed, SourceVersion, agent_reviewed,
+                                             blocking, finding_id, plan_slots)
 from papyrus_content.localize.models import Spend
 from papyrus_content.translation_glossary import starter_glossary
 
@@ -276,3 +276,72 @@ def test_a_wake_always_makes_progress_and_a_run_with_no_deadline_never_stops_for
     assert second.run()["outcome"] == "saved" and again.agent_calls == 1 and again.translate_calls == 0
     run, model = localizer([[check_all()], [check_all()], [done()]], clock=Clock(), step=10_000.0)
     assert run.run()["outcome"] == "saved" and model.agent_calls == 3
+
+
+# --- a finding no agent has been shown for this text is work (PPY-ca4f1e) -----------------------------------------------------------------------------
+
+NAMED = "Many Americans say the report covers 12 cities.\n"
+NAMED_SPANISH = "Muchos estadounidenses dicen que el informe abarca 12 ciudades."   # the name check warns: "Many Americans" is not in it, and that never blocks
+
+
+def kept_draft(*, reviewed: bool, paragraph: str = NAMED_SPANISH) -> list[AlignedBlock]:
+    """The previous version's alignment for NAMED: every block kept as the older version had it."""
+    return [AlignedBlock(block.id, "Bajan los choques de Waymo" if block.kind == "title" else paragraph, reviewed=reviewed)
+            for block in blocks_of(NAMED, title="Waymo crashes fall")]
+
+
+def named_run(turns, *, reviewed: bool, paragraph: str = NAMED_SPANISH):
+    spend = Spend()
+    model = Model(spend, turns)
+    request = request_for(model, source=NAMED, previous=kept_draft(reviewed=reviewed, paragraph=paragraph))
+    return Localizer(request, models=model, spend=spend, stages=MemoryStageStore()), model
+
+
+def test_a_reused_draft_whose_findings_no_agent_was_shown_goes_through_the_agent() -> None:
+    run, model = named_run([[done("Left the name as it is.")]], reviewed=False)
+    outcome = run.run()
+    assert model.translate_calls == 0 and model.agent_calls == 1   # nothing was translated, and the agent still ran
+    opening = json.loads(model.requests[0]["input"][0]["content"])
+    (block,) = [entry for entry in opening["blocks"] if entry["translation"] == NAMED_SPANISH]
+    assert [(f["policy"], f["blocking"]) for f in block["findings"]] == [("names-adapted", False)]
+    assert outcome["outcome"] == "saved" and outcome["rounds"] == 1 and outcome["provenance"]["agent"]["reviewed"] is True
+    assert outcome["provenance"]["evaluation"]["shown"] == {"names-adapted": 1}
+
+
+def test_a_text_an_agent_already_reviewed_is_not_shown_again() -> None:
+    run, model = named_run([], reviewed=True)
+    outcome = run.run()
+    assert model.agent_calls == 0 and model.translate_calls == 0 and outcome["outcome"] == "saved" and outcome["rounds"] == 0
+    assert outcome["provenance"]["agent"]["reviewed"] is True and outcome["provenance"]["remaining"]   # the findings it left stay recorded
+
+
+def test_a_kept_block_with_no_finding_needs_no_agent_whoever_reviewed_it() -> None:
+    spend = Spend()
+    model = Model(spend, [])
+    source = "Waymo cars may crash 68 percent less often, the company says.\n"
+    previous = [AlignedBlock(block.id, "Bajan los choques de Waymo" if block.kind == "title" else SPANISH_ONE) for block in blocks_of(source, title="Waymo crashes fall")]
+    outcome = Localizer(request_for(model, source=source, previous=previous), models=model, spend=spend, stages=MemoryStageStore()).run()
+    assert model.agent_calls == 0 and outcome["outcome"] == "saved" and not outcome["provenance"]["remaining"]
+
+
+def test_done_waits_for_a_finding_the_agent_was_never_shown_but_not_for_one_that_does_not_block() -> None:
+    paragraph = next(block.id for block in blocks_of(NAMED, title="Waymo crashes fall") if block.kind != "title")
+    spend = Spend()
+    # the draft keeps "Many Americans" as written, so it has no finding; the agent's revision brings the name warning, which it was never shown
+    model = Model(spend, [[("revise", {"block": paragraph, "text": NAMED_SPANISH}), done("Revised.")], [done("Left the name.")]],
+                  {NAMED.strip(): "Many Americans dicen que el informe abarca 12 ciudades."})
+    previous = [block for block in kept_draft(reviewed=True) if block.source_block != paragraph]   # the paragraph is new: it is translated
+    run = Localizer(request_for(model, source=NAMED, previous=previous), models=model, spend=spend, stages=MemoryStageStore())
+    outcome = run.run()
+    first = json.loads(model.requests[1]["input"][-1]["output"])
+    assert model.agent_calls == 2 and first["accepted"] is False and first["open"] == [] and [f["policy"] for f in first["unseen"]] == ["names-adapted"], first
+    assert outcome["outcome"] == "saved" and outcome["rounds"] == 2 and outcome["provenance"]["agent"]["reviewed"] is True
+
+
+def test_what_an_older_record_says_of_its_review() -> None:
+    assert agent_reviewed({"agent": {"turns": 0, "reviewed": True}, "remaining": [{"policy": "names-adapted"}]}) is True
+    assert agent_reviewed({"agent": {"turns": 0, "reviewed": False}, "remaining": []}) is False
+    assert agent_reviewed({"agent": {"turns": 7}, "remaining": [{"policy": "names-adapted"}]}) is True    # a run that went on to a done saw what it was shown
+    assert agent_reviewed({"agent": {"turns": 0}, "remaining": [{"policy": "names-adapted"}]}) is False   # a kept draft no agent saw
+    assert agent_reviewed({"agent": {"turns": 0}, "remaining": []}) is True                              # nothing to show
+    assert agent_reviewed({"rounds": [], "remaining": []}) is True                                       # a person's imported copy has no agent and no machine block

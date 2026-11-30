@@ -23,7 +23,7 @@ from ..item_language import localization_lineage_id, translation_original
 from ..publishing import utc_now_iso
 from ..record_helpers import compact_dict, to_aws_json
 from .blocks import FRONT_MATTER_FIELDS
-from .engine import AlignedBlock, LocalizeRequest, SourceVersion, stage_key
+from .engine import AlignedBlock, LocalizeRequest, SourceVersion, agent_reviewed, stage_key
 from .image_variants import carry_forward, images_with_text, normalize, read_variants, revert_body
 from .models import PROMPT_VERSION
 
@@ -140,9 +140,22 @@ def previous_alignment(client, lineage: str) -> tuple[dict[str, Any] | None, lis
     if is_authored(current):
         raise ValueError(f"{lineage} is independently authored; translation cannot replace it.")
     provenance = read_provenance(client, current)
+    reviewed = agent_reviewed(provenance)   # the whole version's text was reviewed or not: its blocks keep that while their English is unchanged
     return current, [AlignedBlock(entry.get("sourceBlock"), entry["text"], entry.get("owner", "machine"), bool(entry.get("pinned")),
-                                  tuple(entry.get("dismissed") or ()))
+                                  tuple(entry.get("dismissed") or ()), reviewed)
                      for entry in provenance["alignment"]]
+
+
+def version_reviewed(client, version: dict[str, Any]) -> bool:
+    """Whether a machine translation's current version had an agent shown every finding of its text (``engine.agent_reviewed``), read from the version's own row:
+    ``metadata.localization.agentReviewed`` which every save records. A version saved before that was recorded was reviewed when its agent ran (its ``rounds``);
+    one that ran no turn was reviewed only when no finding was left, which its provenance says (the one read this makes). A person's copy is not the agent's work."""
+    localization = _metadata(version).get("localization") or {}
+    if localization.get("translation", "machine") != "machine":
+        return True
+    if "agentReviewed" in localization:
+        return bool(localization["agentReviewed"])
+    return int(localization.get("rounds") or 0) > 0 or agent_reviewed(read_provenance(client, version))
 
 
 def register_notes(writing: dict[str, Any]) -> list[str]:
@@ -331,6 +344,7 @@ def save(client, request: LocalizeRequest, outcome: dict[str, Any], *, now: str 
     metadata = {"frontMatterYaml": front_matter,
                 "localization": {"runKey": request.run_key, "outcome": outcome["outcome"], "reason": outcome["reason"], "translation": "machine",
                                  "reviewed": False, "sourceContentHash": request.source.content_hash, "rounds": outcome["rounds"],
+                                 "agentReviewed": agent_reviewed(outcome["provenance"]),
                                  "costUsd": outcome["costUsd"],
                                  **({"imagesWithText": list(request.source.images_with_text)} if request.source.images_with_text else {}),
                                  **(localization or {})}}

@@ -486,6 +486,83 @@ def step_dek(context):
     assert _latest(context)["deck"] == "Un informe sobre doce ciudades, revisado.", _latest(context)["deck"]
 
 
+@given("an older release saved that translation with its findings never shown to an agent")
+def step_older_unreviewed(context):
+    """The version as the release before the agent was made to review a kept draft saved it: no turn, no record of a review, the findings left in it."""
+    row = _latest(context)
+    provenance = _provenance(context, row)
+    assert provenance["remaining"], "the scenario needs a finding left on the translation"
+    provenance["agent"].pop("reviewed")
+    provenance["agent"]["turns"], provenance["rounds"] = 0, []
+    attachment = next(value for value in context.client.tables["ModelAttachment"].values() if value["ownerId"] == row["id"] and value["role"] == "localization_provenance")
+    context.files[attachment["storagePath"]] = json.dumps(provenance).encode()
+
+
+@when("the translation is asked for again by a newer release")
+def step_asked_again_by_newer_release(context):
+    """A newer release has another procedure version, so its run key differs and the finished run of the old one does not stand in for it."""
+    stages = context.client.tables["ModelAttachment"]
+    for key in [key for key, value in stages.items() if value["role"] == "localize_stage" and str(value.get("sortKey")).startswith("run/")]:
+        del stages[key]
+    context.versions_before = len(_versions(context))
+    _run(context)
+    assert context.error is None and context.output["outcome"] == "saved", (context.output, context.error)
+
+
+@then("no block was sent to the translator")
+def step_no_block_sent(context):
+    assert not context.models.translate_requests, context.models.translate_requests
+
+
+def _second_paragraph_block(context) -> str:
+    from papyrus_content.localize.blocks import blocks_of
+
+    return next(block.id for block in blocks_of("\n\n".join(context.paragraphs) + "\n", title=TITLE, deck=DECK) if block.text == context.paragraphs[1])
+
+
+@then("the agent was shown the name finding on the second paragraph, which does not block")
+def step_shown_nonblocking(context):
+    opening = json.loads(context.models.agent_requests[0]["input"][0]["content"])
+    block = next(entry for entry in opening["blocks"] if entry["id"] == _second_paragraph_block(context))
+    assert block["findings"] and not any(finding["blocking"] for finding in block["findings"]), block["findings"]
+    assert [finding["policy"] for finding in block["findings"]] == ["names-adapted"] and block["translation"].startswith("Muchos")
+
+
+@then("the agent was asked for at least one turn and its done was accepted")
+def step_agent_ran(context):
+    assert context.models.agent_requests, "the agent was never asked"
+    last = _provenance(context)["rounds"][-1]["calls"][-1]
+    assert last["tool"] == "done" and last["accepted"] is True, last
+
+
+@then("the agent was never asked for a turn")
+def step_agent_never_asked(context):
+    assert not context.models.agent_requests and _provenance(context)["agent"]["turns"] == 0, context.models.agent_requests
+
+
+@then("the provenance says an agent reviewed the text")
+def step_reviewed(context):
+    assert _provenance(context)["agent"]["reviewed"] is True
+    assert json.loads(_latest(context)["metadata"])["localization"]["agentReviewed"] is True
+
+
+@then("the findings it left are in the provenance as they were")
+def step_findings_left(context):
+    assert _provenance(context)["remaining"], _provenance(context)
+
+
+@given('the agent revises the second paragraph to say "{text}" and declares the translation done in the same turn')
+def step_revise_and_done(context, text):
+    context.first_calls = [[("revise", {"block": _second_paragraph_block(context), "text": text}), ("done", {"summary": context.summary})]]
+
+
+@then("done was first refused only because the agent had not seen the finding of the revised text, and then accepted")
+def step_refused_unseen(context):
+    done = [call for turn in _provenance(context)["rounds"] for call in turn["calls"] if call["tool"] == "done"]
+    assert [call["accepted"] for call in done] == [False, True], done
+    assert done[0]["open"] == [] and done[0]["unseen"], done[0]
+
+
 @given('the English Story\'s second paragraph says "{text}"')
 def step_second_paragraph(context, text):
     context.paragraphs[1] = text

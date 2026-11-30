@@ -118,12 +118,14 @@ def _request(context, story, language, state, *, text=None, automation=None, pub
     return row
 
 
-def _translation(context, story, language, outcome, *, text=None, published=False) -> dict:
+def _translation(context, story, language, outcome, *, text=None, published=False, **localization) -> dict:
+    """A saved version of the translation. ``localization`` overrides what the version records of its run (a value of None leaves the key out, as an older release did)."""
     text = text or _current_text(context, story)
     lineage = f"{story}--{language}"
     version = {"id": f"{lineage}-v1", "lineageId": lineage, "versionNumber": 1, "versionState": "current", "type": "article", "status": "draft", "language": language,
                "languageGroupId": _stored_group(story), "sourceLineageId": story, "sourceVersionNumber": text, "sourceContentHash": _hash(story, text),
-               "contentHash": f"hash-{lineage}", "metadata": json.dumps({"localization": {"outcome": outcome, "runKey": "run-key", "translation": "machine"}})}
+               "contentHash": f"hash-{lineage}", "metadata": json.dumps({"localization": {key: value for key, value in {
+                   "outcome": outcome, "runKey": "run-key", "translation": "machine", "agentReviewed": True, **localization}.items() if value is not None}})}
     context.client.tables.setdefault("Item", {})[version["id"]] = version
     if published:
         context.client.tables.setdefault("PublishedItem", {})[f"published-{lineage}"] = {
@@ -140,6 +142,38 @@ def step_saved_translation(context, story):
         "id": f"published-{story}--es-419", "sourceItemId": f"{story}--es-419-v1", "itemLineageId": f"{story}--es-419", "status": "published", "type": "article",
         "language": "es-419", "languageGroupId": _stored_group(story), "metadata": json.dumps({"sourceContentHash": f"hash-{story}--es-419"})}
     context.client.tables["PublishedItem"].pop(f"published-{story}--es-419")   # saved but not live: the command may publish it
+
+
+def _saved_translation(context, story, **localization):
+    _request(context, story, "es-419", "saved")
+    _translation(context, story, "es-419", "saved", **localization)
+
+
+@given('"{story}" has a Spanish translation saved without an agent shown its findings')
+def step_saved_unreviewed(context, story):
+    _saved_translation(context, story, agentReviewed=False, rounds=0)
+
+
+@given('"{story}" has a Spanish translation saved before reviews were recorded, whose agent took {turns:d} turns')
+def step_saved_before_reviews(context, story, turns):
+    _saved_translation(context, story, agentReviewed=None, rounds=turns)
+
+
+@given('"{story}" has a Spanish translation saved before reviews were recorded, with no agent turn and {findings} left')
+def step_saved_without_turn(context, story, findings):
+    _saved_translation(context, story, agentReviewed=None, rounds=0)
+    if not hasattr(context, "provenances"):
+        context.provenances = {}
+        patcher = mock.patch("papyrus_content.localize.record.read_provenance", lambda client, version: context.provenances[version["lineageId"]])
+        patcher.start()
+        context.add_cleanup(patcher.stop)
+    left = [{"category": "faithfulness", "policy": "names", "severity": "warn", "message": "A name may be missing."}] if findings == "a finding" else []
+    context.provenances[f"{story}--es-419"] = {"agent": {"turns": 0}, "rounds": [], "remaining": left}
+
+
+@given('"{story}" has a Spanish translation a person wrote')
+def step_person_copy(context, story):
+    _saved_translation(context, story, translation="human", agentReviewed=None, rounds=0)
 
 
 @given('"{story}" has a Spanish request for an older text')
@@ -221,6 +255,12 @@ def step_todo_held(context, story):
     assert job.status == backfill.PLANNED and "held" not in (job.state or ""), job
 
 
+@then('"{story}" is to do, because no agent was shown its findings')
+def step_todo_unreviewed(context, story):
+    job = _job(context, story)
+    assert job.status == backfill.PLANNED and job.state is None and "agent shown its findings" in job.detail, job
+
+
 @then('"{story}" is to do because nothing was ever requested')
 def step_todo_none(context, story):
     job = _job(context, story)
@@ -259,7 +299,10 @@ def step_listings_once(context):
     listings = [call for call in context.client.calls if call[0] == "list"]
     assert [call[1] for call in listings] == ["PublishedItemSummary"], listings
     indexes = [call for call in context.client.calls if call[0] == "list_by_index"]
-    assert {call[1] for call in indexes} == {"localizationRequestsByState"} and len(indexes) == len(desired_state.STATES), indexes
+    assert {call[1] for call in indexes} - {"itemsByLineageAndVersion"} == {"localizationRequestsByState"}, indexes
+    assert len([call for call in indexes if call[1] == "localizationRequestsByState"]) == len(desired_state.STATES), indexes
+    lineages = [call[2] for call in indexes if call[1] == "itemsByLineageAndVersion"]   # a Story with a finished request: its translation's own lineage, one read each
+    assert len(lineages) == len(set(lineages)) and all(lineage.endswith("--es-419") for lineage in lineages), indexes
 
 
 @given("the stored language group of every published row is the tenant prefix and the Story's lineage")
