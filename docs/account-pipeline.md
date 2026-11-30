@@ -11,6 +11,8 @@ This page is for a **deployment repository** (a publication group's own repo and
 | Account baseline | `infra/account/baseline.yaml` | One CloudFormation stack, `<prefix>-github-deploy`: the GitHub OIDC provider and five roles. Seeded once by a person, afterwards changed only by the pipeline, with no person's approval. |
 | Account stacks | `infra/account/stacks/` (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`) | Templates a deployment repo references as `papyrus:infra/account/stacks/dns.yaml`. |
 | Deployer | `infra/pipeline/stack_deploy.py --config <path>` | The same deployer Papyrus releases use, with optional config for deployment repos: `root`, `papyrus:` templates, inline templates, `enabled`, `fromEnv` / `fromStackOutput` parameters, CloudFormation **import**, a name-server check, `group`, and a `changed` check. |
+| Local baseline | `infra/account/baseline-local.yaml` | The baseline for [local operator mode](#local-operator-mode-no-github-actions): the two CloudFormation service roles and nothing else (no GitHub OIDC provider, no role trusted to a repository). |
+| Local operator layer | `infra/pipeline/local_operator.py`, `stack_deploy.py local-apply`, `stack_deploy.py first-build` | The same deployer run by a person at a terminal: checks the account and the checkout, prints every change set and executes only after the operator types its name back. |
 | Workflow | `.github/workflows/account-stacks.yml` | Reusable (`workflow_call`): lint, read-only plan on pull requests, deploy on merge to `main`, apply of the baseline when it differs. |
 
 ## What a deployment repo contains
@@ -189,6 +191,83 @@ Nothing else can be automated:
 3. Creating the Google OAuth client for sign-in.
 4. The SSM String parameter `/<prefix>/budget-alert-email` with the alert address (for an adopted budget it must equal the live subscriber: `NotificationsWithSubscribers` and `BudgetName` are create-only properties of `AWS::Budgets::Budget`, so a difference would replace the budget; the deployer refuses any Replace).
 5. Secret values. `AWS::SSM::Parameter` cannot create a `SecureString`, and values never go in Git, so a person (or `papyrus site google-secrets set`) puts the value. The pipeline may manage everything around it.
+
+## Local operator mode (no GitHub Actions)
+
+Use this when the deployment repository is private and has no paid GitHub Actions minutes (story PPY-f19db3). Nothing runs in GitHub: the account is still defined in Git and applied by one repeatable command, but a person runs it from a checkout, signed in with an AWS SSO profile, and reads every change set before it runs. It is the same deployer (`stack_deploy.py`) as the workflow uses, with the same checks: the stack must be in a state that may change, a change set that would Remove or Replace anything not on `infra/allowed-changes.json` is deleted unexecuted, an IMPORT change set may only import, and every parameter is validated. The GitHub Actions mode is unchanged; a deployment can use either.
+
+What you need: a checkout of the deployment repository on a branch that tracks `origin`, a checkout of Papyrus at a release tag (the `papyrus:` templates and these scripts come from it; keep it clean), Python 3 with PyYAML, the AWS CLI, and an SSO profile (`aws sso login --profile <profile>`).
+
+### One-time seed
+
+Create the two service roles once, as a person, with an identity that may create IAM roles (this is the only hand-made apply; it replaces the GitHub baseline's seed). The template has one parameter and creates no OIDC provider:
+
+```bash
+aws cloudformation deploy --profile <profile> --stack-name <prefix>-account-roles \
+  --template-file infra/account/baseline-local.yaml \
+  --capabilities CAPABILITY_NAMED_IAM --parameter-overrides Prefix=<prefix>
+```
+
+Review first with `--no-execute-changeset`. After that this stack is changed like any other, through `local-apply` and the roles service role (below). Add it to the deployment's `infra/stacks.json` in its own group so it is applied only on purpose:
+
+```json
+{ "name": "<prefix>-account-roles", "group": "roles", "template": "papyrus:infra/account/baseline-local.yaml",
+  "capabilities": ["CAPABILITY_NAMED_IAM"], "serviceRoleName": "<prefix>-cloudformation-roles", "tags": {}, "parameters": {"Prefix": "<prefix>"} }
+```
+
+The account stacks (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`, your own) use `"serviceRoleName": "<prefix>-cloudformation"` at the top of the config, exactly as in GitHub mode. `--role-arn <arn>` overrides the service role for every stack the run selects.
+
+### The commands
+
+Set the account the profile must be signed in to (an environment variable, not Git) and run from the deployment checkout:
+
+```bash
+export PAPYRUS_AWS_ACCOUNT_ID=<12-digit account id>      # AWS_ACCOUNT_ID also works
+export AWS_PROFILE=<profile>                              # or pass --profile to each command
+PAPYRUS=/path/to/papyrus-checkout-at-a-release-tag
+
+python $PAPYRUS/infra/pipeline/stack_deploy.py plan  --config infra/stacks.json --local            # read-only
+python $PAPYRUS/infra/pipeline/stack_deploy.py local-apply --config infra/stacks.json             # the default group
+python $PAPYRUS/infra/pipeline/stack_deploy.py local-apply --config infra/stacks.json --stack <prefix>-dns   # only one stack
+python $PAPYRUS/infra/pipeline/stack_deploy.py local-apply --config infra/stacks.json --group roles        # the baseline-local stack
+```
+
+What `local-apply` does, in order:
+
+1. Needs a terminal. It never runs unattended and has no `--yes` or similar flag.
+2. Reads the caller identity (the first and only AWS call before anything else) and stops, exit 2, unless it is the account in `PAPYRUS_AWS_ACCOUNT_ID` / `AWS_ACCOUNT_ID`.
+3. Refuses a stale checkout, exit 2. It runs `git fetch`, then compares `HEAD` with the branch's upstream: **behind or diverged means "pull first"**; commits not yet pushed mean "push first" (the account is defined in Git, not on one laptop); uncommitted or untracked files under `infra/` and the config file are refused and named. The Papyrus checkout the templates come from must be clean too. `plan --local` does the same, except unpushed commits are allowed (it changes nothing).
+4. For every enabled stack of the group, in config order (all of them: `--stack NAME` narrows it; a stack that waits for delegation or on another stack is skipped with a notice, as in GitHub mode): runs the deployer's checks, creates the change set named `papyrus-release-local-<short sha>-<UTC timestamp>` (the config's `changeSetPrefix` still applies) through the service role, and prints it as a table of action, logical id, type and replacement.
+5. A change set with no changes is reported as "no changes", deleted, and the run goes on. A change set that would Remove or Replace something not on the allowed list is deleted and the run stops, **without asking you**.
+6. Otherwise it waits. Type the change set name exactly as printed and press return to execute it and watch it finish. Anything else (another name, an empty line, end of input) deletes our own unexecuted change set and stops with a non-zero exit; later stacks are not touched. Each stack asks separately, and an IMPORT change set asks before the follow-up update change set does.
+
+A run that stopped is simply run again: stale change sets of ours are deleted first and the deployer is idempotent.
+
+### The first build, by hand
+
+There is no scheduled watcher in this mode. After the Amplify repository is connected and the Google client is stored, check by hand, as often as you like, then run:
+
+```bash
+python $PAPYRUS/infra/pipeline/stack_deploy.py first-build check --config infra/stacks.json --stack-name <the app-shell stack>
+python $PAPYRUS/infra/pipeline/stack_deploy.py first-build run   --config infra/stacks.json --stack-name <the app-shell stack>   # --commit-id defaults to HEAD
+```
+
+`check` is read-only and says what is missing (no repository, no Google parameters) without printing the app id. `run` does both passes of [the first build](#the-first-build-starts-by-itself) (idempotent and resumable: run it again after a timeout or after fixing a failed pass with `--retry-failed`) and needs the same account and checkout checks, with `HEAD` pushed, because Amplify builds the commit from GitHub. It is `infra/pipeline/amplify_first_build.py`, which also runs by itself with `--profile` and reads no `GITHUB_*` variable.
+
+### What the operator's own role needs
+
+The operator's SSO role creates and executes change sets; CloudFormation does the work through the two service roles, so the operator needs **no** Route 53, SES, budget, S3 or IAM write rights for the account stacks. On the deployment's stacks (`arn:aws:cloudformation:*:<account>:stack/<prefix>-*/*`):
+
+- `cloudformation:CreateChangeSet`, `DescribeChangeSet`, `ExecuteChangeSet`, `DeleteChangeSet`, `ListChangeSets`, `DescribeStacks`, `DescribeStackEvents`, `DescribeEvents`, `GetTemplate`.
+- `iam:PassRole` on `<prefix>-cloudformation` and `<prefix>-cloudformation-roles`, with the condition `iam:PassedToService` = `cloudformation.amazonaws.com`.
+- Read-only lookups the deployer makes: `route53:ListHostedZonesByName`, `route53:GetHostedZone`, `budgets:ViewBudget`, and `ecr:DescribeRepositories` if a stack adopts an ECR repository.
+- `ssm:GetParameters` on `/<prefix>/*` when a template takes an `AWS::SSM::Parameter::Value<String>` parameter (CloudFormation resolves it with the caller's rights): the budget alert address.
+- For `first-build`: `amplify:GetApp`, `GetBranch`, `UpdateBranch`, `ListJobs`, `StartJob`, `GetJob` on the one app, `ssm:DescribeParameters`, and `cloudformation:DescribeStacks` on the app-shell stack. `UpdateBranch` can change that branch's environment variables.
+- For the one-time seed only: IAM create rights on the two `<prefix>-cloudformation*` roles with `CAPABILITY_NAMED_IAM`.
+
+Residual risk, compared with the GitHub mode: the operator's role can pass the service roles, so whoever holds it can run any change those roles allow. What holds it in check is that the operator reads every change set, the Remove/Replace refusal, and a checkout that must equal Git. The service roles' own limits (`<prefix>-*` names, no IAM on the account stacks) are the same as in GitHub mode.
+
+Not covered by `local-apply`: the app-shell CDK stack (`papyrus-infra synth`, then `aws-cdk deploy`) is deployed with the CDK's own tools under the same profile; the Remove/Replace refusal and the typed confirmation do not wrap it.
 
 ## Not covered yet
 
