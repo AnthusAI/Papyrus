@@ -35,7 +35,7 @@ export function wireAnnouncements(backend: any, siteId: string, personOnlyClient
   lambda.addEnvironment("X_CONNECTION_TABLE", connection.tableName);
   lambda.addEnvironment("X_REFRESH_LEASE_SECONDS", String(ANNOUNCEMENTS_TIMEOUT_SECONDS));
   for (const [name, value] of Object.entries(X_ENDPOINTS)) lambda.addEnvironment(name, value);
-  wireSpendLedger(lambda); // the page's budget reads what the account spent from the ledger, through this function
+  wireSpendLedger(lambda, undefined, true); // the page's budget reads what the account spent from the ledger, through this function
   lambda.addToRolePolicy(
     new PolicyStatement({
       effect: Effect.ALLOW,

@@ -24,10 +24,14 @@ import {
 import { getPublicNewsroomBasePath } from "../lib/newsroom-base-path";
 import { AnnouncementsList } from "./announcement-lines";
 
+import { OpportunitiesRunHistory } from "./opportunities-run-history";
+import { OpportunityXReply } from "./opportunity-x-reply";
+
 type Message = { kind: "ok" | "problem"; text: string } | null;
 type Section = { id: string; title: string };
 type OpportunityCapture = {
-  capture: Record<string, unknown>;
+  runId?: string;
+  capture: Record<string, { data: { id: string; conversation_id?: string; text: string }[]; meta: { more_available?: boolean } }>;
   receipt: { publicPosts: number; postsReturnedByX: number; usersReturnedByX: number; reservedUsd: string; estimatedUsd: string };
 };
 const emptyOpportunitySettings: OpportunitySettings = { enabled: false, budget: null, postPrice: null, userPrice: null };
@@ -79,6 +83,9 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   const [opportunityQuery, setOpportunityQuery] = useState("");
   const [capture, setCapture] = useState<OpportunityCapture | null>(null);
   const captureInFlight = useRef(false);
+  const [replyTarget, setReplyTarget] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [historyRevision, setHistoryRevision] = useState(0);
 
   const callback = useMemo(() => callbackUrl(typeof window === "undefined" ? "https://your-site.example" : window.location.origin, getPublicNewsroomBasePath()), []);
 
@@ -214,13 +221,16 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   const runOpportunitySearch = async () => {
     if (captureInFlight.current) return;
     captureInFlight.current = true;
-    setCapture(null);
     try {
       await act("opportunities", async () => {
         const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10 });
-        if (isFailure(result)) return { kind: "problem", text: failureText(result) };
-        setCapture(result);
-        return { kind: "ok", text: "Search complete. Nothing was posted." };
+        if (live.current) setHistoryRevision((value) => value + 1);
+        if (isFailure(result)) {
+          const run = result.runId ? ` Search run: ${result.runId}.` : "";
+          return { kind: "problem", text: failureText(result) + run };
+        }
+        if (live.current) setCapture(result);
+        return { kind: "ok", text: result.receipt.publicPosts ? "Search complete. Nothing was posted." : "Search complete. No public posts matched." };
       });
     } finally {
       captureInFlight.current = false;
@@ -394,9 +404,27 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           </button>
         </> : <p className="announcements__quiet">Search needs an active connection and enabled search settings.</p>}
         {capture ? <div className="announcements__actions">
+          <strong>Last successful search: {Object.keys(capture.capture)[0]}</strong>
           <span>{capture.receipt.publicPosts} public posts. Estimated USD {capture.receipt.estimatedUsd}; reserved USD {capture.receipt.reservedUsd}.</span>
-          <button type="button" className="announcements__button" onClick={downloadOpportunityCapture}>Download search results</button>
+          {capture.runId ? <span>Search run: {capture.runId}</span> : null}
+          {Object.values(capture.capture).flatMap((page) => page.data).length ? <ul>
+            {Object.values(capture.capture).flatMap((page) => page.data).filter((post) => /^[0-9]{1,20}$/.test(post.id)).map((post) =>
+              <li key={post.id}><p>{post.text}</p>
+                <div className="announcements__reply-actions">
+                  {replyTarget !== post.id ? <a href={`https://x.com/i/web/status/${post.id}`} target="_blank" rel="noreferrer">Open post on X</a> : null}
+                  <button type="button" className="announcements__button" aria-expanded={replyTarget === post.id}
+                    onClick={() => setReplyTarget((current) => current === post.id ? null : post.id)}>
+                    {replyTarget === post.id ? "Hide reply draft" : "Prepare reply"}
+                  </button>
+                </div>
+                {replyTarget === post.id ? <OpportunityXReply key={post.id} targetPostId={post.id} draft={replyDrafts[post.id] ?? ""}
+                  onDraftChange={(next) => setReplyDrafts((current) => ({ ...current, [post.id]: next }))} /> : null}
+              </li>)}
+          </ul> : null}
+          {Object.values(capture.capture).some((page) => page.meta.more_available) ? <p>Showing one page. More posts may exist on X.</p> : null}
+          <button type="button" className="announcements__button" onClick={downloadOpportunityCapture}>Download for offline matching</button>
         </div> : null}
+        <OpportunitiesRunHistory api={api} revision={historyRevision} searchEnabled={savedOpportunities.enabled} />
       </Card> : null}
 
       <Card title="Mode" note="Everything is off until you turn it on." id="mode">

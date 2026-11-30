@@ -1,0 +1,125 @@
+const assert = require("node:assert/strict");
+const { After, Given, Then, When } = require("@cucumber/cucumber");
+const { build } = require("esbuild");
+const { chromium } = require("playwright");
+
+const TARGET = "525001166233403399";
+const ROOT = "525001166233403391";
+const DRAFT = "Edited: compare the audit & settings.\nSource: https://example.org/report?section=2#table";
+let bundle;
+
+async function frontend() {
+  return (await build({
+    stdin: {
+      loader: "tsx", resolveDir: process.cwd(), contents: `
+        import { createRoot } from 'react-dom/client';
+        import { AnnouncementsPanel } from './components/announcements-panel';
+        createRoot(document.getElementById('test')).render(<AnnouncementsPanel isAdmin={false} isDemo={false} sections={[]} />);
+      `,
+    },
+    write: false, bundle: true, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" },
+    plugins: [{ name: "fixture-apis", setup(build) {
+      build.onResolve({ filter: /^next\/image$|announcements-client$|announcements-door-client$|announcement-review-door$|\/announcement-lines$/ },
+        ({ path }) => ({ path, namespace: "fixture" }));
+      build.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ contents:
+        path === "next/image" ? "export default () => null;" :
+        path.endsWith("announcements-client") ? `
+          export const callAnnouncements = async (operation, input) => {
+            window.calls.push({operation, input});
+            if (operation === "announcementsSettings") return {ok: true, settings: {mode: "off", budget: null, pause: {paused: false},
+              rules: {minStars: 5, storyTypes: [], sections: []}, prices: {createPost: .015, createPostWithUrl: .2, deletePost: .01, readPost: .005, asOf: "2026-11-12"}, opportunities: {enabled: true, budget: ".15", postPrice: ".005", userPrice: ".01"}}};
+            if (operation === "announcementsXStatus") return {ok: true, status: {connection: "connected", scopes: [], refreshHealth: {healthy: true}}};
+            if (operation === "announcementsXUsage") return {ok: true, usage: {}};
+            if (operation === "opportunitiesXSearch") return {ok: true, capture: {audit: {data: [
+              {id: "${ROOT}", conversation_id: "${ROOT}", text: "Original audit conversation"},
+              {id: "${TARGET}", conversation_id: "${ROOT}", text: "A recent reply in that thread"},
+            ], meta: {}}}, receipt: {publicPosts: 2, estimatedUsd: "0.03", reservedUsd: "0.15"}};
+            if (operation === "opportunitiesRunHistory") return {ok: true, runs: [], nextCursor: null};
+            throw Error(operation);
+          };` :
+        path.endsWith("announcements-door-client") ? "export const announcementsDoor = {};" :
+        path.endsWith("announcement-review-door") ? "export const callAnnouncementReview = {};" :
+        "export const readDoor = async () => { throw Error('no spend in fixture'); }; export const AnnouncementsList = () => null;",
+      }));
+    } }],
+  })).outputFiles[0].text;
+}
+
+Given("a local Opportunities search has captured a reply and its thread root", { timeout: 30000 }, async function () {
+  bundle ??= frontend();
+  this.replyBrowser = await chromium.launch();
+  this.replyPage = await this.replyBrowser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = this.replyPage;
+  this.network = [];
+  page.on("request", (request) => this.network.push(request.url()));
+  await page.route("**/*", (route) => route.abort());
+  await page.setContent("<meta name='viewport' content='width=device-width'><div id='test'></div>");
+  await page.evaluate(() => {
+    window.calls = [];
+    window.opened = [];
+    window.copied = [];
+    window.open = (...params) => { window.opened.push(params); return null; };
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => {
+      if (window.denyCopy) throw new Error("Clipboard denied");
+      window.copied.push(text);
+    } } });
+  });
+  const fatal = new Promise((_, reject) => page.once("pageerror", reject));
+  await Promise.race([fatal, (async () => {
+    await page.addScriptTag({ content: await bundle });
+    await page.getByLabel("X search query").fill("audit", { timeout: 5000 });
+  })()]);
+  await page.getByRole("button", { name: /Search X/ }).click();
+  await page.getByText("A recent reply in that thread").waitFor();
+  await page.waitForFunction(() => window.calls.filter(({ operation }) => operation === "opportunitiesRunHistory").length === 2);
+  this.callsBefore = await page.evaluate(() => window.calls);
+  assert.equal(this.callsBefore.filter(({ operation }) => operation === "opportunitiesXSearch").length, 1);
+});
+
+When("I select the captured reply and edit the draft", async function () {
+  const page = this.replyPage;
+  await page.getByRole("listitem").filter({ hasText: "A recent reply in that thread" }).getByRole("button", { name: "Prepare reply" }).click();
+  assert.equal(await page.getByRole("button", { name: "Open reply composer on X" }).isEnabled(), false);
+  await page.getByRole("textbox", { name: "Reply draft" }).fill(DRAFT);
+  assert.equal(await page.getByRole("region", { name: "Prepare a reply" }).count(), 1);
+  assert.equal(await page.locator("a[href*='/intent/tweet']").count(), 0, "draft text is not in a navigable URL before a click");
+  assert.deepEqual(await page.evaluate(() => window.opened), []);
+});
+
+Then("I can copy the exact edited text", async function () {
+  await this.replyPage.getByRole("button", { name: "Copy reply" }).click();
+  await this.replyPage.getByText("Reply copied.").waitFor();
+  assert.deepEqual(await this.replyPage.evaluate(() => window.copied), [DRAFT]);
+});
+
+Then("the composer opens for the exact reply with the edited text", async function () {
+  await this.replyPage.getByRole("button", { name: "Open reply composer on X" }).click();
+  const [[address, target, features]] = await this.replyPage.evaluate(() => window.opened);
+  const url = new URL(address);
+  assert.equal(url.origin + url.pathname, "https://x.com/intent/tweet");
+  assert.equal(url.searchParams.get("in_reply_to"), TARGET);
+  assert.equal(url.searchParams.get("text"), DRAFT);
+  assert.equal(target, "_blank");
+  assert.equal(features, "noopener,noreferrer");
+});
+
+When("permission to copy the reply is denied", async function () {
+  await this.replyPage.evaluate(() => { window.denyCopy = true; });
+  await this.replyPage.getByRole("button", { name: "Copy reply" }).click();
+});
+
+Then("the reply text is selected for manual copy and the original post remains available", async function () {
+  await this.replyPage.getByText(/Clipboard unavailable/).waitFor();
+  const selected = await this.replyPage.getByRole("textbox", { name: "Reply draft" }).evaluate(
+    (field) => field.value.slice(field.selectionStart, field.selectionEnd),
+  );
+  assert.equal(selected, DRAFT);
+  assert.equal(await this.replyPage.getByRole("link", {name: "Open original post"}).getAttribute("href"), `https://x.com/i/web/status/${TARGET}`);
+});
+
+Then("no additional API request is made", async function () {
+  assert.deepEqual(await this.replyPage.evaluate(() => window.calls), this.callsBefore);
+  assert.deepEqual(this.network, []);
+});
+
+After(async function () { await this.replyBrowser?.close(); });

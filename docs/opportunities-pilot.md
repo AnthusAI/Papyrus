@@ -17,7 +17,7 @@ PYTHONPATH=src python3 -m papyrus_content.opportunities \
   --max-reads 10
 ```
 
-The sample returns two synthetic opportunities, not live places to reply. For an existing capture, `--posts` expects the same JSON shape: exact query strings as keys, each containing the search response object (`data` and optional `meta`). Offline read counts count rows in the capture, not network reads or charges.
+The sample returns two synthetic opportunities, not live places to reply. Matching keeps the exact target separate from the thread root and checks for a verbatim duplicate contribution in the captured conversation. When someone already linked the source, the matcher flags that without assuming they made the same point. Supporting evidence takes precedence over keyword count. Even when the root is in the capture, the reply coverage is partial and the target has not been rechecked. For an existing capture, `--posts` expects the same JSON shape: exact query strings as keys, each containing the search response object (`data` and optional `meta`). Offline read counts count rows in the capture, not network reads or charges.
 
 ## Capture with the site's existing X connection
 

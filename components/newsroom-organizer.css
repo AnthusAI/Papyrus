@@ -653,7 +653,7 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
 .announcements__rule .announcements__choice[data-selected=true]{background:var(--ann-tone);box-shadow:inset 4px 0 0 var(--administration-strong)}
 .announcements__button--primary{background:var(--administration-strong);color:var(--kb-theme-paper,#fff)}
 .announcements__button:disabled,.announcements__choice:disabled,.announcements__toggle:disabled{opacity:.55;cursor:default}
-.announcements__button:focus-visible,.announcements__choice:focus-visible,.announcements__toggle:focus-visible,.announcements__field input:focus-visible,.announcements__prices input:focus-visible{outline:2px solid var(--administration-strong);outline-offset:2px}
+.announcements__button:focus-visible,.announcements__choice:focus-visible,.announcements__toggle:focus-visible,.announcements__field :is(input,textarea):focus-visible,.announcements__prices input:focus-visible{outline:2px solid var(--administration-strong);outline-offset:2px}
 .announcements__fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:start}
 .announcements__field{display:grid;gap:6px;min-width:0}
 .announcements__field--narrow{max-width:320px}
@@ -699,3 +699,7 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
 .announcements-callback p{display:flex;gap:8px;align-items:center}
 @container (max-width:640px){.announcements__pause{grid-template-columns:auto minmax(0,1fr)}.announcements__pause .announcements__button{grid-column:1/-1}}
 @media (max-width:640px){.announcements__pause{grid-template-columns:auto minmax(0,1fr)}.announcements__pause .announcements__button{grid-column:1/-1}.announcements__card{padding:16px}.announcements__toggle em{margin-left:0}}
+
+.announcements__reply-draft{display:grid;gap:12px;margin-block:12px;padding:12px;border-radius:8px;background:var(--ann-tone-soft,var(--kb-theme-paper,#fff))}
+.announcements__reply-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.announcements__reply-draft textarea{box-sizing:border-box;width:100%;padding:8px 12px;border:0;border-radius:8px;background:var(--ann-tone-strong);color:var(--administration-strong);font:400 14px/1.4 var(--kb-theme-ui-font);resize:vertical}

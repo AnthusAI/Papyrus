@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "677a27d0-503b-49e0-8adb-01c15dc5097d",
+  "issue_id": "PPY-f5ee4657-f8bc-4ceb-9e67-a9e22655ac4c",
+  "event_type": "comment_added",
+  "occurred_at": "2026-11-30T22:42:58.817Z",
+  "actor_id": "ryan",
+  "payload": {
+    "comment_id": "b7f49272-1037-486d-a5c9-f2d028594340",
+    "comment_author": "ryan",
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2",
+      "name": "the dot"
+    }
+  }
+}

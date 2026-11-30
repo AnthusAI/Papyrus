@@ -11,13 +11,14 @@ from typing import Any, Callable, Mapping
 from ..actor_identity import PERSON_CLIENT_IDS_VARIABLE, credential_is_person, person_client_ids  # noqa: F401
 from ..appsync_event import NoOperation, operation_name
 from .settings import AnnouncementSettings
-from . import opportunity_search
+from . import opportunity_runs, opportunity_search
 from .x_account import AnnouncementError, XAccounts
 
 READS = {"announcementsSettings", "announcementsXStatus", "announcementsXUsage", "announcementsXSpend"}
 CHANGES = {"announcementsSaveSettings", "announcementsPause", "announcementsXSaveApp", "announcementsXBegin",
            "announcementsXComplete", "announcementsXDisconnect"}
 PAID_SEARCH = "opportunitiesXSearch"
+RUN_HISTORY = "opportunitiesRunHistory"
 OPERATIONS = sorted(READS | CHANGES | {PAID_SEARCH})
 
 
@@ -36,7 +37,7 @@ def is_operator_of_this_account(identity: Mapping[str, Any], account_id: str | N
 
 
 def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None = None,
-                 *, account_id: str | None = None) -> dict[str, Any]:
+                 *, account_id: str | None = None, run_store: Callable[[], Any] | None = None) -> dict[str, Any]:
     """What the function does with one AppSync request: the operation is the GraphQL field (``appsync_event.operation_name``),
     the payload is the ``input`` argument, and the caller's groups and name come from the identity."""
     try:
@@ -53,12 +54,31 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
         payload = _payload((event.get("arguments") or {}).get("input"))
     except ValueError:
         return {"ok": False, "error": "invalid_input", "message": "The request input must be a JSON object."}
-    if operation == PAID_SEARCH:
+    if operation in {PAID_SEARCH, RUN_HISTORY}:
         try:
             if not {"editor", "admin"}.intersection(groups):
                 raise AnnouncementError("forbidden", "Your role cannot search for this site.")
             opportunity_search.authorize(identity, credential_is_person(claims))
-            return {"ok": True, **opportunity_search.search(payload, accounts, settings, ledger)}
+            if operation == RUN_HISTORY:
+                cursor = opportunity_runs.validated_cursor(payload)
+                try:
+                    if run_store is None:
+                        raise RuntimeError("Run store not configured")
+                    return {"ok": True, **run_store().list_recent(cursor)}
+                except Exception:
+                    raise AnnouncementError("history_unavailable", "Saved search history is unavailable.") from None
+            if run_store is None:
+                return {"ok": True, **opportunity_search.search(payload, accounts, settings, ledger)}
+            query, limit = opportunity_search.validated_query(payload)
+            try:
+                store = run_store()
+            except Exception:
+                raise AnnouncementError("search_run_store_unavailable",
+                                        "The search history is unavailable. Nothing was searched.") from None
+            return opportunity_runs.record_search(
+                store, query, limit, identity["sub"],
+                lambda reserve: opportunity_search.search(payload, accounts, settings, ledger, on_reserved=reserve),
+            )
         except AnnouncementError as error:
             return {"ok": False, "error": error.code, "message": error.message}
     person = credential_is_person(claims)

@@ -11,6 +11,7 @@ import { AttributeType, Table } from "aws-cdk-lib/aws-dynamodb";
 import { Architecture, Code, Function, Runtime } from "aws-cdk-lib/aws-lambda";
 import { schema } from "../amplify/data/schema";
 import { ANNOUNCEMENT_MUTATION_OPERATIONS, ANNOUNCEMENT_QUERY_OPERATIONS, OPPORTUNITY_MUTATION_OPERATIONS } from "../amplify/functions/announcements/operations";
+import { wireSpendLedger } from "../amplify/functions/announcements/spend-ledger-wire";
 import { announcementsParameterPrefix, wireAnnouncements, X_ENDPOINTS } from "../amplify/functions/announcements/wire";
 import { announcementOperationDocument, announcementsApi, type AnnouncementOperation } from "../lib/announcements-client";
 import {
@@ -87,6 +88,18 @@ const policy = JSON.stringify(template.findResources("AWS::IAM::Policy"));
 assert.ok(policy.includes("ssm:PutParameter") && policy.includes(`parameter${announcementsParameterPrefix("mom")}/*`), "parameters are limited to the site's announcements path");
 assert.equal(/"Fn::GetAtt":\["I"/.test(policy), false, "no other table");
 
+const opportunitiesStack = new Stack(new App(), "Opportunities", { env: { account: "123456789012", region: "us-east-1" } });
+const opportunitiesHandler = new Function(opportunitiesStack, "Newsroom", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
+const announcementsSender = new Function(opportunitiesStack, "Sender", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
+wireSpendLedger(opportunitiesHandler, "mom", true);
+wireSpendLedger(announcementsSender, "mom");
+const opportunitiesPolicies = JSON.stringify(Template.fromStack(opportunitiesStack).findResources("AWS::IAM::Policy"));
+assert.equal(opportunitiesPolicies.match(/OPPORTUNITY_RUN#mom/g)?.length, 1, "only the newsroom handler can record runs");
+assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_RUN#mom"\]\}/, "receipt reads and writes are scoped to the exact tenant partition");
+
+assert.equal(opportunitiesPolicies.match(/dynamodb:Query/g)?.length, 1, "only the newsroom handler can query the run partition");
+assert.match(announcementOperationDocument("opportunitiesRunHistory"), /^query /);
+
 // The page's words.
 assert.equal(callbackUrl("https://mom.example/", "/newsroom"), "https://mom.example/newsroom/settings/announcements/x/callback");
 assert.equal(callbackUrl("https://news.example", ""), "https://news.example/settings/announcements/x/callback");
@@ -145,7 +158,7 @@ const pageCalls: [AnnouncementOperation, Record<string, unknown>][] = [
   ["announcementsXComplete", { code: "c", state: "s", redirectUri: "https://mom.example/cb" }], ["announcementsXDisconnect", {}],
 ];
 const COMMAND_LINE_ONLY: readonly string[] = ["announcementsXSpend"]; // the budget's spend reads, asked by `papyrus announcements` through the function, never by the page
-assert.deepEqual(pageCalls.map(([name]) => name).sort(), [...ANNOUNCEMENT_QUERY_OPERATIONS, ...ANNOUNCEMENT_MUTATION_OPERATIONS].filter((name) => !COMMAND_LINE_ONLY.includes(name)).sort(), "every operation but the command line's is a page call");
+assert.deepEqual(pageCalls.map(([name]) => name).sort(), [...ANNOUNCEMENT_QUERY_OPERATIONS, ...ANNOUNCEMENT_MUTATION_OPERATIONS].filter((name) => !COMMAND_LINE_ONLY.includes(name) && name !== "opportunitiesRunHistory").sort(), "every legacy operation but the command line's is a page call");
 // The function's side (src/papyrus_content/announcements/actions_test.py) feeds this same file to handle_event, so the two sides are
 // held to one contract: the requests the page's calls become on the way to the Lambda.
 const PAGE_REQUESTS = "features_backend/fixtures/announcements-page-requests.json";
@@ -154,6 +167,9 @@ async function pageCallsReachTheirOperations(): Promise<void> {
   assert.deepEqual(delivered.map((event) => event.fieldName), pageCalls.map(([name]) => name), "each page call names its operation as the field");
   assert.ok(delivered.every((event) => !("info" in event)), "Amplify sends no info object");
   assert.deepEqual(delivered, JSON.parse(readFileSync(PAGE_REQUESTS, "utf8")), `${PAGE_REQUESTS} is what the page sends`);
+  assert.deepEqual(await amplifyLike("opportunitiesRunHistory", { cursor: "example-cursor" }), { ok: true });
+  assert.equal(delivered.at(-1)?.typeName, "Query");
+  assert.deepEqual(delivered.at(-1)?.arguments, { input: '{"cursor":"example-cursor"}' });
 }
 
 // The rule list: plain words, the new-rule default, and the fixture API that mirrors the function's save rules (stamping, validation codes, rules_needed).

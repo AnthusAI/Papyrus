@@ -155,6 +155,7 @@ export const announcementsSchemaDefinitions = {
   announcementsXStatus: query(),
   announcementsXUsage: query(),
   announcementsXSpend: query(),
+  opportunitiesRunHistory: query(),
   announcementsSaveSettings: mutation(),
   announcementsPause: mutation(),
   announcementsXSaveApp: mutation(),

@@ -6,7 +6,7 @@
     "modelCases": 505,
     "indexCases": 232,
     "subscriptionCases": 9,
-    "operationCases": 146,
+    "operationCases": 147,
     "functionCases": 78,
     "surfaceCases": 9
   },
@@ -6793,6 +6793,14 @@
       "subject": "newsletterTestSend",
       "operation": "call-scope",
       "probe": "alpha calls newsletterTestSend with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:opportunitiesRunHistory",
+      "kind": "operation",
+      "subject": "opportunitiesRunHistory",
+      "operation": "call-scope",
+      "probe": "alpha calls opportunitiesRunHistory with input chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
