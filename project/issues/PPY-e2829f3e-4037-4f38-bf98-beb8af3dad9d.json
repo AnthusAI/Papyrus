@@ -95,10 +95,17 @@
         "model": "claude-opus-5-5",
         "name": "claude"
       }
+    },
+    {
+      "id": "48e11860-72e4-4ca0-a6fc-79ed051aff50",
+      "author": "home",
+      "text": "Second live run 2026-11-30 (MoM): Ryan approved a five-star Story ('The Danger of AI and Biological Weapons Is Becoming Real'). The announce agent made announcement-b2b10eaddd26493eb37ee9f2 (trigger rating_changed); release 03:37:53Z, sent by attempt 1 at 03:38:36Z, approval 'Released automatically', nobody touched it. Note: resultUrl is empty on the sent Delivery (the post's address is not recorded). Remaining for the exit test: the budget check (person-only; after the translation batch so it does not pause translations).",
+      "created_at": "2026-11-30T04:42:17.786742Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-22T19:02:56.071717Z",
-  "updated_at": "2026-11-23T22:46:35.572192Z",
+  "updated_at": "2026-11-30T04:42:17.787833Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

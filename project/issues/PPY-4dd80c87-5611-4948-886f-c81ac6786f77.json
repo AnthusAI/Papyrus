@@ -1,0 +1,20 @@
+{
+  "id": "PPY-4dd80c87-5611-4948-886f-c81ac6786f77",
+  "title": "stories localize --story X --automation ID on the operator lane gets no answer from runAutomation",
+  "description": "Seen 2026-11-30 on Machines on Machines, 5.155.0: `papyrus --auth iam stories localize --story item-gaming-cinderbelt-test-bot-and-human-playtesting --language es-419 --automation newsroom.machines-on-machines.anth.us.story-localize` printed 'the automation ... did not start: no answer' twice. `papyrus --auth iam automations run --id <same> --input {...}` started it at once, and `stories localize --all --language es-419 --automation <same>` queued 19.\n\nCause (story_commands.py, single-story --automation branch): it always calls the signed-in GraphQL mutation `runAutomation` through `client.graphql`; on the operator lane that answer is empty. `automations run` on the operator lane calls `run_now` instead (automations.py).\n\nFix: the single-story path starts the run the same way per lane as `automations run` (one shared start function, no second path).\n\n```gherkin\nFeature: Starting one translation through the site's automation\n  Scenario: An operator starts one translation\n    Given an operator signed in with AWS credentials\n    When they run stories localize for one Story with --automation\n    Then the automation starts the run\n    And the command prints the run key\n\n  Scenario: An editor starts one translation\n    Given an editor signed in with papyrus login\n    When they run stories localize for one Story with --automation\n    Then the automation starts the run through runAutomation\n```",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-25115792-da24-43d7-993a-ffec69adff32",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-11-30T04:33:29.100104Z",
+  "updated_at": "2026-11-30T04:33:29.100198Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
