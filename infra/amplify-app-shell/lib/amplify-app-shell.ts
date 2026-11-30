@@ -9,6 +9,7 @@ import { GITHUB_OIDC_PROVIDER_HOST } from "./github-oidc-provider";
 import { cmsProductionBuildSpec, cmsStagingBuildSpec, readerBuildSpec } from "./build-specs";
 import { applySiteCostTags } from "./cost-attribution";
 import { addSharedStackDeny } from "./shared-stack-deny";
+import { PERMISSIONS_BOUNDARY_ENV, addPermissionsBoundary } from "./permissions-boundary";
 import { SCOPED_BUILD_ROLE_GRANTS_POLICY_ID, buildRoleDescription, buildRoleManagedPolicies, resolveBuildRoleKind, scopedBuildRoleStatements } from "./build-role";
 import { AmplifyAppShellSiteConfig, PROSPECTUS_PAPYRUS_SITE_ROUTES, ReaderCustomHeaderRule, hasCmsApp, hasReceiptGate, resolveGithubStatusTokenParameterName, isStagingEnabled, resolveRedirectSubDomainPrefix, resolveCmsHostName, resolveSiteOrigin, githubOidcSubjects, resolveGithubRepository, resolveProspectusAccountsEndpoint, resolveProspectusSessionSealingParameterName, resolveReaderPollSecretParameterName, resolveRevalidateSecretParameterName, resolveStackName, resolveStagingDomainName, resolveChatStackName, chatExportName, CHAT_EXPORTED_RESOURCES, CHAT_ENVIRONMENT_NAMES, CHAT_PRIVATE_ASSISTANT_ID, CHAT_PRIVATE_ASSISTANT_NAME, resolveStoragePreviewPrefix, resolveBuildTimeoutMinutes } from "./site-config";
 
@@ -113,6 +114,8 @@ export class AmplifyAppShellStack extends Stack {
     super(scope, id, props);
     // Every role of a dedicated site denies the shared tier's resources (PPY-daf673); no resource is added.
     addSharedStackDeny(this, options.sharedStackDeny);
+    // A newsroom in an account with the narrowed CDK execution policy: every role carries that policy's boundary (PPY-61e96f). Off when site.json has no name.
+    addPermissionsBoundary(this, config.aws?.permissionsBoundaryName);
     // Prospectus cost accounting: every resource carries the site's owner Account, app papyrus and the site ID.
     // On unless site.json says costAccounting false. These stacks are small; the backend's tags go in waves.
     if (config.costAccounting) applySiteCostTags(this, config.siteId);
@@ -227,7 +230,11 @@ export class AmplifyAppShellStack extends Stack {
       jobConfig: config.cms.buildComputeType ? { buildComputeType: config.cms.buildComputeType } : undefined,
       // Amplify's only build timeout control; on the app, so every branch gets it. The branch sets no _BUILD_TIMEOUT of its own,
       // because a branch's variable would override this one (docs/site-hosting.md, "Build timeout").
-      environmentVariables: [{ name: "_BUILD_TIMEOUT", value: String(resolveBuildTimeoutMinutes(config.cms)) }],
+      // The backend synth in the build reads the boundary's name from the app, so its roles carry the boundary too (amplify/permissions-boundary.ts).
+      environmentVariables: [
+        { name: "_BUILD_TIMEOUT", value: String(resolveBuildTimeoutMinutes(config.cms)) },
+        ...(config.aws?.permissionsBoundaryName ? [{ name: PERMISSIONS_BOUNDARY_ENV, value: config.aws.permissionsBoundaryName }] : []),
+      ],
       customRules: [
         ...(config.cms.redirects ?? []).map((redirect) => ({
           source: `https://${redirect.source}`,

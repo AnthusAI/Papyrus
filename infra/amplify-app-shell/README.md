@@ -121,6 +121,11 @@ Optional `stackName` (default `amplify-app-shell-<siteId>`) names the CloudForma
 stack, so a new stack for the same `siteId` can coexist with an older one until the
 older stack is deleted. Existing sites that omit it synthesize identically.
 
+Optional `aws.permissionsBoundaryName` puts the permissions boundary managed policy of the account's narrowed CDK
+execution policy on every IAM role the stack and the private chat stack make, and on the backend's roles through
+`PAPYRUS_PERMISSIONS_BOUNDARY_NAME` on the Amplify app (docs/account-pipeline.md, "Narrowed execution policy").
+Absent, the templates are unchanged.
+
 Optional `aws` (`profile`, `region`, and the legacy `accountId`) tells operator tooling where the site
 lives. The account is better kept out of Git: set `PAPYRUS_AWS_ACCOUNT_ID` in the deploy environment
 and it wins over `aws.accountId`, which stays a working fallback. `papyrus site google-secrets` asserts the

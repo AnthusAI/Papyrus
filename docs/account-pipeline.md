@@ -222,7 +222,16 @@ cdk bootstrap aws://<account>/<region> \
       --query "Stacks[0].Outputs[?OutputKey=='ExecutionPolicyArns'].OutputValue" --output text)"
 ```
 
-Roles the deploy creates must carry the boundary (output `BoundaryPolicyArn`): the policy denies `iam:CreateRole` without it. The Papyrus CDK apps do not set it yet on a dedicated newsroom (the shared tier does, `amplify/shared-stack/isolation.ts`); until they do, the first deploy through this policy stops at the first role with a permission error. That is a gap to close before the first real deploy, not something to loosen here.
+Roles the deploy creates must carry the boundary: the policy denies `iam:CreateRole` without it, and allows `iam:CreateRole`, `iam:PutRolePolicy` and `iam:AttachRolePolicy` only with it (story PPY-61e96f). The Papyrus CDK apps put it on every role they create when the site opts in:
+
+1. **Name the boundary in `site.json`**: `"aws": { "permissionsBoundaryName": "<prefix>-boundary" }`. It is the policy's *name* (the stack's `${Prefix}-boundary`; the output `BoundaryPolicyArn` ends with it), never an ARN, so no account id is in Git. A name that is empty, has a path or a character IAM does not allow (`A-Za-z0-9+=,.@_-`, at most 128) fails validation, and so does a `PAPYRUS_PERMISSIONS_BOUNDARY_NAME` written by hand in `cms.environment`.
+2. **App shell and private chat stack**: `PermissionsBoundary.of(stack).apply(...)`, CDK's own aspect, writes `PermissionsBoundary` on every `AWS::IAM::Role` of the stack, whether it is an L2 `Role`, an L1 `CfnRole` or a raw custom resource provider role (the secure-string parameter provider and its framework role are in the app shell). The ARN is `arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/<name>`, built from the pseudo parameters.
+3. **Amplify backend**: the app shell sets `PAPYRUS_PERMISSIONS_BOUNDARY_NAME` on the CMS Amplify app (app-level, like `_BUILD_TIMEOUT`, so every branch's build has it), and `defineSiteBackend` (`amplify/permissions-boundary.ts`) applies the same aspect to the whole CDK app. The aspect is on the app, not on one stack, so the nested stacks (auth, data, functions, storage), the stacks plugins add, the Cognito and AppSync roles, the Lambda execution roles, the custom resource provider roles (`Custom::*`, auto-delete objects, log retention, bucket deployment) and the CDK-generated roles all get it. Set on a shared-tier backend it fails the synth: the shared tier has its own boundary (`amplify/shared-stack/isolation.ts`).
+4. **Off by default.** With no `aws.permissionsBoundaryName` the stacks add no resource and no property: every existing site's templates are exactly what they were. An invalid value fails the synth with a message; nothing falls back to no boundary.
+
+What the aspect cannot reach: a role that something creates at run time through the IAM API (a Lambda that calls `iam:CreateRole`) is not a template resource. The Papyrus backend has none; the pipeline roles in `infra/` are separate account templates, made once by a person. The CDK bootstrap roles are made by `cdk bootstrap`, not by a deploy. Adding the field to a site that is already deployed is a CloudFormation Modify of each role (the boundary is an in-place update, no replacement), and it needs the execution policy stack applied first so the boundary policy exists.
+
+Tests: `infra/amplify-app-shell/features/permissions-boundary.feature`, run by `npm run test:permissions-boundary` (the app shell and chat templates of every example site, and a tree that has every kind of role) and `npm run test:permissions-boundary-backend-synth` (the full backend synthesized with the variable on and off, a CI step of its own because it takes minutes). `python infra/account/execution_policy_coverage.py check` still holds: the setting adds no resource type.
 
 ### How it stays current
 
@@ -349,7 +358,6 @@ GitHub Actions mode is unchanged: `app-shell-deploy.yml` still deploys the check
 
 ## Not covered yet
 
-- Papyrus's own CDK apps do not yet put the permissions boundary on the roles they create in a dedicated newsroom (see "Narrowed execution policy").
 - The CDK bootstrap stack (`CDKToolkit`) is CDK's own template, usually made by `cdk bootstrap`. It is a hand-made resource in most accounts. Adopting it means importing it with the template version the CDK CLI ships; see the epic.
 - The Anthus accounts' hand-made roles, zones and providers (story PPY-b5ddec): design and dry-run only, each import read by Ryan first.
 - Seeding accounts from the organisation level with StackSets (story PPY-a41df9) and the client-owned-account access stack (story PPY-1f6e73): designs in the Humorus epic HUM-be87f4.

@@ -29,6 +29,7 @@ import { enablePointInTimeRecoveryOnDataTables } from "./data-table-recovery";
 import { applySiteBackendCostTags, sharedStackCostAttribution, siteCostAttribution, wireSiteUsageSender } from "./cost-attribution";
 import { addSharedStackAlarms } from "./shared-stack/alarms";
 import { addSharedStackDeny, isModelDataStack } from "./shared-stack/deny";
+import { applyPermissionsBoundary, PERMISSIONS_BOUNDARY_ENV, resolvePermissionsBoundaryName } from "./permissions-boundary";
 import { isInfrastructureConstructId } from "./shared-stack/inline-policy";
 import { applySharedStackIsolation } from "./shared-stack/isolation";
 import { sharedTierPlan } from "./shared-stack/names";
@@ -1081,6 +1082,14 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     const modelNames = new Set(Object.keys(backend.data.resources.tables));
     addSharedStackDeny(backend.stack, (stack) => isModelDataStack(stack, modelNames));
   }
+
+  // A dedicated newsroom in an account with the narrowed CDK execution policy: every role carries that policy's boundary (PPY-61e96f).
+  // Off unless PAPYRUS_PERMISSIONS_BOUNDARY_NAME is set (the app shell sets it from site.json `aws.permissionsBoundaryName`).
+  const permissionsBoundaryName = resolvePermissionsBoundaryName();
+  if (permissionsBoundaryName !== undefined && sharedTier) {
+    throw new Error(`${PERMISSIONS_BOUNDARY_ENV} is for a dedicated newsroom; the shared tier already puts its own boundary on every role (amplify/shared-stack/isolation.ts).`);
+  }
+  applyPermissionsBoundary(backend.stack, permissionsBoundaryName);
 
   return backend;
 }
