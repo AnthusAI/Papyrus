@@ -17,6 +17,9 @@ from typing import Any, Mapping
 from papyrus_content.agent_policy.resolve import PolicyState
 
 ENVIRONMENT_KEY = "PAPYRUS_AGENT_RUN"
+#: The moment the runner stops the child of any run (an agent's or a person's), as seconds since the epoch. A procedure that can be told to stop itself safely reads it
+#: (the translation run pauses before it, with every turn stored, and continues in a new wake).
+DEADLINE_KEY = "PAPYRUS_RUN_DEADLINE"
 
 
 @dataclass(frozen=True)
@@ -31,6 +34,17 @@ def to_environment(run_id: str, responsibility: str, policy: PolicyState, deadli
     """The one environment entry the runner adds to the child of an agent's run."""
     return {ENVIRONMENT_KEY: json.dumps({"runId": run_id, "responsibility": responsibility, "deadline": deadline,
                                          "policy": {"version": policy.version, "document": policy.document}})}
+
+
+def deadline_from_environment(environ: Mapping[str, str]) -> float | None:
+    """The moment the runner stops this process, or None when nothing limits it."""
+    text = environ.get(DEADLINE_KEY)
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError as error:
+        raise ValueError(f"{DEADLINE_KEY} is not a time the runner wrote: {text!r}") from error
 
 
 def from_environment(environ: Mapping[str, str]) -> AgentRun | None:
