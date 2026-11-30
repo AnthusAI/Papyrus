@@ -167,9 +167,8 @@ def save(context, **changes):
 
 
 def mom(context, *, mode, stars=5, sections=None, budget_amount="10.00"):
-    changes = {"mode": mode, "minStars": stars, "storyTypes": ["article"], "budget": budget_amount, "billingCycleDay": 1, "prices": PRICES, "labelConfirmed": True}
-    if sections:
-        changes["sections"] = list(sections)
+    changes = {"mode": mode, "rules": [{"storyTypes": ["article"], "sections": list(sections or []), "minStars": stars}], "budget": budget_amount, "billingCycleDay": 1,
+               "prices": PRICES, "labelConfirmed": True}
     save(context, **changes)
     if context.edit_windows:
         save(context, editWindows=list(context.edit_windows))
@@ -582,7 +581,7 @@ def _clock(context, when):
 
 @when("the owner sets the announcement minimum to {stars:d} stars")
 def _low(context, stars):
-    _try_save(context, minStars=stars)
+    _try_save(context, rules=[{"storyTypes": ["article"], "minStars": stars}])
 
 
 def _try_save(context, **changes):
@@ -595,12 +594,12 @@ def _try_save(context, **changes):
 
 @when("the owner turns the mode On without confirming the Automated label")
 def _no_label(context):
-    _try_save(context, mode="on", minStars=5, storyTypes=["article"], prices=PRICES, budget="10.00", billingCycleDay=1)
+    _try_save(context, mode="on", rules=[{"storyTypes": ["article"], "minStars": 5}], prices=PRICES, budget="10.00", billingCycleDay=1)
 
 
 @when("the owner turns the mode On without a budget")
 def _no_budget(context):
-    _try_save(context, mode="on", minStars=5, storyTypes=["article"], prices=PRICES, labelConfirmed=True)
+    _try_save(context, mode="on", rules=[{"storyTypes": ["article"], "minStars": 5}], prices=PRICES, labelConfirmed=True)
 
 
 @when("the owner pauses announcements")
@@ -1399,7 +1398,7 @@ def _save_cli(context, stars, amount):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "prices.json"
         path.write_text(json.dumps({"prices": PRICES}))
-        run_cli(context, f"papyrus announcements settings set --mode dry_run --min-stars {stars} --story-types article --budget {amount} "
+        run_cli(context, f"papyrus announcements settings set --mode dry_run --add-rule types=article min-stars={stars} --budget {amount} "
                          f"--billing-cycle-day 1 --label-confirmed --input-file {path}")
 
 
@@ -1424,10 +1423,10 @@ def _cli_says(context, message):
     assert message in context.cli_answer["error"]["message"], context.cli_answer
 
 
-@then('"{line}" shows mode "{mode}" and minStars {stars:d}')
+@then('"{line}" shows mode "{mode}" and the first rule\'s bar {stars:d}')
 def _cli_shows(context, line, mode, stars):
     answer = run_cli(context, line)
-    assert answer["result"]["settings"]["mode"] == mode and answer["result"]["settings"]["rules"]["minStars"] == stars, answer
+    assert answer["result"]["settings"]["mode"] == mode and answer["result"]["settings"]["rules"][0]["minStars"] == stars, answer
 
 
 @then('"{line}" shows paused {value}')

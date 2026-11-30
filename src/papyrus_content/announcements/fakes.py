@@ -10,6 +10,10 @@ from .channel import FAILED, QUEUED, REFUSED, SENT, WITHDRAWN, DeliveryView
 from .records_fakes import RecordsBackend
 
 
+#: When a fixture Story went live and was rated unless a spec says otherwise: after every rule the specs write (their clocks are all earlier).
+STORY_AT = "2026-11-20T09:30:00Z"
+
+
 class StoryFixtures:
     """Story versions and their published copies, for a backend whose ``items`` and ``published`` are the ``Item`` and ``PublishedItem`` tables."""
 
@@ -18,17 +22,21 @@ class StoryFixtures:
 
     def add_story(self, lineage: str, *, stars: int | None = None, published: bool = True, story_type: str = "article", section: str | None = None,
                   title: str = "Can a system keep a secret from itself?", deck: str = "A look at non-interference.", body: str = "A system can keep a secret.",
-                  summary: str = "") -> None:
+                  summary: str = "", published_at: str | None = STORY_AT, rated_at: str | None = STORY_AT) -> None:
+        """A Story as the records hold it. ``published_at`` is when its version went live (``versionPublishedAt``) and ``rated_at`` when its rating was given (``starRatedAt``); by default
+        both are ``STORY_AT``, after the rules the specs set (those take effect at the specs' own clocks, all earlier), so a Story the spec adds comes after its rules unless the spec says
+        otherwise."""
         metadata = f"{{\"frontMatterYaml\": \"summary: {summary}\\n\"}}" if summary else "{}"
         row = {"id": f"{lineage}-v1", "lineageId": lineage, "versionNumber": 1, "versionState": "current", "type": story_type, "section": section, "slug": lineage,
                "title": title, "deck": deck, "bodyMarkus": body, "status": "published" if published else "draft", "stage": "published" if published else "draft",
-               "starRating": stars, "metadata": metadata}
+               "starRating": stars, "starRatedAt": rated_at if stars else None, "versionPublishedAt": published_at if published else None, "metadata": metadata}
         self.items[row["id"]] = row
         if published:
             self.published[f"published-{lineage}"] = {**row, "id": f"published-{lineage}", "sourceItemId": row["id"]}
 
-    def rate(self, lineage: str, stars: int | None, by: str | None = None) -> None:
+    def rate(self, lineage: str, stars: int | None, by: str | None = None, at: str | None = STORY_AT) -> None:
         self.items[f"{lineage}-v1"]["starRating"] = stars
+        self.items[f"{lineage}-v1"]["starRatedAt"] = at if stars else None
         if by is not None:
             self.items[f"{lineage}-v1"]["starRatedBy"] = by
 
@@ -154,6 +162,9 @@ class FakeFunctions:
 
     def save(self, proposed: dict, connection_status: str) -> dict:
         return self.settings.save(proposed, connection_status)
+
+    def checked(self, proposed: dict, connection_status: str) -> dict:
+        return self.settings.checked(proposed, connection_status)
 
     def manual_pause(self, paused: bool, by: str) -> dict:
         return self.settings.manual_pause(paused, by)

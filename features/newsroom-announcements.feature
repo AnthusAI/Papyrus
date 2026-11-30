@@ -50,6 +50,54 @@ Feature: The Announcements page lets the site owner connect X and decide what is
     And "5 stars" should be selected with the word Selected
 
   @brand-agnostic
+  Scenario: The owner adds a rule for Posts at 4 stars and saves
+    Given I open the announcements page at 1440 by 1000
+    Then the page should show 1 rule
+    When I add a rule
+    And in rule 2 I choose Story types "Posts" only and "4 stars"
+    And I save the settings
+    Then the page should say "Saved."
+    And the page should show 2 rules
+    And rule 2 should read "Posts, 4 stars or more"
+
+  @brand-agnostic
+  Scenario: The owner removes a rule
+    Given I open the announcements page at 1440 by 1000
+    When I add a rule
+    And in rule 2 I choose Story types "Posts" only and "4 stars"
+    And I save the settings
+    And I remove rule 2
+    And I save the settings
+    Then the page should show 1 rule
+    And rule 1 should read "Articles, 5 stars"
+
+  @brand-agnostic
+  Scenario: A new rule shows that it takes effect when saved, a saved rule shows its date
+    Given I open the announcements page at 1440 by 1000
+    Then rule 1 should say "In effect since 12 Nov 00:00 UTC"
+    When I add a rule
+    Then rule 2 should say "Takes effect when you save"
+    When in rule 2 I choose Story types "Posts" only and "4 stars"
+    And I save the settings
+    Then rule 2 should say "In effect since"
+    And rule 1 should say "In effect since 12 Nov 00:00 UTC"
+
+  @brand-agnostic
+  Scenario: A rule with no Story types is refused with a clear sentence
+    Given I open the announcements page at 1440 by 1000
+    When I add a rule
+    And in rule 2 I turn off the Story type "Articles"
+    And I save the settings
+    Then the page should say "Rule 2 has no Story types. Choose Articles, Posts or both."
+
+  @brand-agnostic
+  Scenario: With no rules a mode that announces says a rule is needed
+    Given I open the announcements page at 1440 by 1000
+    When I remove rule 1
+    And I choose the mode "Dry run"
+    Then the page should say "Add at least one rule before choosing Dry run or On."
+
+  @brand-agnostic
   Scenario: Pausing shows who and why, and resuming clears it
     Given I open the announcements page at 1440 by 1000
     When I choose Pause announcements

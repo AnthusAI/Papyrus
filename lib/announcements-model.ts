@@ -10,10 +10,24 @@ export type OpportunitySettings = {
   userPrice: string | null;
 };
 
+export type StoryTypeChoice = "article" | "post";
+
+/** One announcement rule. A Story is announced when ANY rule of the list matches. `effectiveFrom` is stamped by the function and read-only here. */
+export type AnnouncementRule = {
+  storyTypes: StoryTypeChoice[];
+  /** Empty means every section. */
+  sections: string[];
+  minStars: number;
+  effectiveFrom?: string | null;
+};
+
 export type AnnouncementSettings = {
   mode: AnnouncementMode;
   pause: { paused: boolean; reason: PauseReason | null; detail: string | null; by: string | null; at: string | null };
-  rules: { minStars: number; storyTypes: ("article" | "post")[]; sections: string[] };
+  /** Ordered; may be empty (nothing is announced while it is). Rules are numbered from 1 in this order. */
+  rules: AnnouncementRule[];
+  /** Site-wide; the page does not edit it and sends it back unchanged. */
+  requireReviewedSource?: boolean;
   budget: number | null;
   billingCycleDay?: number | null;
   opportunities?: OpportunitySettings;
@@ -57,6 +71,42 @@ export const STORY_TYPE_OPTIONS: { value: "article" | "post"; label: string }[] 
   { value: "article", label: "Articles" },
   { value: "post", label: "Posts" },
 ];
+
+/** The rule a new row starts as. */
+export function newRule(): AnnouncementRule {
+  return { storyTypes: ["article"], sections: [], minStars: 5 };
+}
+
+const starsWords = (stars: number) => `${stars} stars`;
+
+/** A rule in plain words: "Posts, 4 stars or more" / "Articles and Posts in Security, 5 stars". `sectionTitle` turns a section id into its title. */
+export function ruleWords(rule: AnnouncementRule, sectionTitle: (id: string) => string = (id) => id): string {
+  const kinds = STORY_TYPE_OPTIONS.filter((option) => rule.storyTypes.includes(option.value)).map((option) => option.label);
+  const types = kinds.length === 0 ? "No Story types" : kinds.join(" and ");
+  const where = rule.sections.length ? ` in ${rule.sections.map(sectionTitle).join(", ")}` : "";
+  return `${types}${where}, ${starsWords(rule.minStars)}${rule.minStars < 5 ? " or more" : ""}`;
+}
+
+const sameSet = (a: readonly string[], b: readonly string[]) => {
+  const left = new Set(a), right = new Set(b);
+  return left.size === right.size && [...left].every((value) => right.has(value));
+};
+
+/** The saved rule a proposed rule keeps its date from: same Story types, sections and bar (each as a set). Undefined means the function stamps it new when saved. */
+export function matchingSavedRule(rule: AnnouncementRule, saved: readonly AnnouncementRule[]): AnnouncementRule | undefined {
+  return saved.find((other) => other.minStars === rule.minStars && sameSet(other.storyTypes, rule.storyTypes) && sameSet(other.sections, rule.sections));
+}
+
+/** "In effect since 12 Nov 00:00 UTC", or "Takes effect when you save" for a rule that is new or changed since the last save. */
+export function effectiveFromWords(rule: AnnouncementRule, saved: readonly AnnouncementRule[], earlier: readonly AnnouncementRule[] = []): string {
+  // A copy of an earlier rule is a repeat the function refuses, so it never shows the original's date.
+  const kept = matchingSavedRule(rule, earlier) ? undefined : matchingSavedRule(rule, saved);
+  return kept?.effectiveFrom ? `In effect since ${formatWhen(kept.effectiveFrom)}` : "Takes effect when you save";
+}
+
+export const NO_BACKLOG_WORDS = "Only Stories published, or rated up to the bar, on or after this time are announced under a rule; nothing before it is announced as a backlog.";
+export const ANY_RULE_WORDS = "A Story is announced when any rule matches. References never are. Unrated Stories and model predictions never qualify.";
+export const RULES_NEEDED_WORDS = "Add at least one rule before choosing Dry run or On.";
 
 /** The browser keeps the OAuth state here between leaving for X and coming back to the callback page. */
 export const X_STATE_STORAGE_KEY = "papyrus.announcements.x.state";

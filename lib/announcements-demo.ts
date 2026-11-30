@@ -64,7 +64,7 @@ export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[]
       id: posted, kind: "story_published", state: "released", releaseAt: at(-30, now), createdBy: "announce", trigger: "story published", versionLookedAt: 1, reviewFlag: null, stories: [HARBOR],
       deliveries: [
         line(posted, "email", "site-one", {
-          state: "sent", words: "Sent", mark: "circle-check", approval: REVIEW.person, releaseAt: at(-30, now), lockAt: at(-30, now), attempts: 1,
+          state: "sent", words: "Sent", mark: "circle-check", approval: REVIEW.person, rule: "Matched the rule for posts: 4 stars or more.", releaseAt: at(-30, now), lockAt: at(-30, now), attempts: 1,
           lastAttempt: { number: 1, at: at(-29.9, now), outcome: "sent", words: "Sent", mark: "✓" },
         }),
         line(posted, "x", "handle-demo", { state: "dry_run", words: "Dry run: not sent", mark: "flask-conical", releaseAt: at(-30, now), lockAt: at(-30, now) }),

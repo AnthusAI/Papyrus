@@ -31,12 +31,23 @@ def money(value: Any) -> Decimal | None:
     return amount if amount.is_finite() and amount >= 0 else None
 
 
+def rule_list(document: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The document's rules as the list they are, each with the time it took effect. A document that is not in this shape (a rule object from before the list, a rule with no
+    ``effectiveFrom``) is refused in words: there is no second reading, the deploy's migration (``rules_migration.py``) is what changes old documents."""
+    rules = document.get("rules", [])
+    if not isinstance(rules, list):
+        raise SettingsIncomplete("The announcement rules are still the old single rule: this site's deploy has not moved them to the list yet.")
+    for number, rule in enumerate(rules, 1):
+        if not isinstance(rule, Mapping) or not rule.get("effectiveFrom") or not rule.get("storyTypes") or rule.get("minStars") is None:
+            raise SettingsIncomplete(f"Rule {number} of the announcement rules is missing its Story types, its bar or the time it took effect.")
+    return [dict(rule) for rule in rules]
+
+
 def view(document: Mapping[str, Any], connection: Mapping[str, Any]) -> dict[str, Any]:
-    """The flat view: mode, the bar, Story types, sections, the connected account, budget, cycle day, prices and the pause."""
-    rules, pause = document.get("rules") or {}, document.get("pause") or {}
+    """The flat view: mode, the rules (a list; each with Story types, sections, bar and effective-from time), reviewed-only, the connected account, budget, cycle day, prices and the pause."""
+    pause = document.get("pause") or {}
     return {
-        "mode": document.get("mode", OFF), "minStars": rules.get("minStars"), "storyTypes": rules.get("storyTypes") or [], "sections": rules.get("sections") or [],
-        "requireReviewedSource": bool(rules.get("requireReviewedSource")),
+        "mode": document.get("mode", OFF), "rules": rule_list(document), "requireReviewedSource": bool(document.get("requireReviewedSource")),
         "accountId": connection.get("accountId"), "accountHandle": connection.get("handle"), "connected": connection.get("connection") == CONNECTED,
         "connectionStatus": connection.get("connection"), "budget": document.get("budget"), "billingCycleDay": document.get("billingCycleDay"),
         "prices": document.get("prices") or {}, "labelConfirmed": bool(document.get("labelConfirmed")),

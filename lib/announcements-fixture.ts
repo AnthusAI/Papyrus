@@ -1,5 +1,5 @@
 import type { AnnouncementsApi } from "./announcements-client";
-import type { AnnouncementSettings, XStatus } from "./announcements-model";
+import { matchingSavedRule, type AnnouncementRule, type AnnouncementSettings, type XStatus } from "./announcements-model";
 
 /** Demo data for `?demo=1` and the local preview only. Nothing here is read by a signed-in site. */
 const DEMO_REDIRECT_HANDLE = "mom_test";
@@ -8,7 +8,8 @@ export function createFixtureApi(initial?: { connected?: boolean }): Announcemen
   let settings: AnnouncementSettings = {
     mode: "off",
     pause: { paused: false, reason: null, detail: null, by: null, at: null },
-    rules: { minStars: 5, storyTypes: ["article", "post"], sections: [] },
+    rules: [{ storyTypes: ["article"], sections: [], minStars: 5, effectiveFrom: "2026-11-12T00:00:00Z" }],
+    requireReviewedSource: true,
     budget: null,
     prices: { createPost: 0.015, createPostWithUrl: 0.2, deletePost: 0.01, readPost: 0.005, asOf: "2026-11-12" },
     labelConfirmed: false,
@@ -37,14 +38,37 @@ export function createFixtureApi(initial?: { connected?: boolean }): Announcemen
         return { ok: true, settings };
       case "announcementsSaveSettings": {
         const proposed = input.settings as AnnouncementSettings;
-        if (proposed.rules.minStars < 3) return { ok: false, error: "below_quality_floor", message: "Announcements can't go below your quality floor of 3 stars." };
-        settings = { ...settings, ...proposed, pause: settings.pause };
+        const checked = checkRules(proposed.rules, proposed.mode, settings.rules);
+        if ("failure" in checked) return { ok: false, ...checked.failure };
+        settings = { ...settings, ...proposed, rules: checked.rules, pause: settings.pause };
         return { ok: true, settings };
       }
       default: return { ok: false, error: "unknown_operation" };
     }
   }) as unknown as AnnouncementsApi;
   return api;
+}
+
+/** Mirrors the function's rule checks and stamping: an unchanged rule keeps its date, a new or changed one gets now. Rules are numbered from 1. */
+function checkRules(proposed: unknown, mode: string, stored: AnnouncementRule[]): { rules: AnnouncementRule[] } | { failure: { error: string; message: string } } {
+  const fail = (error: string, message: string) => ({ failure: { error, message } });
+  if (!Array.isArray(proposed)) return fail("rules_invalid", "Rules must be a list.");
+  const rules: AnnouncementRule[] = [];
+  for (const [index, entry] of (proposed as Partial<AnnouncementRule>[]).entries()) {
+    const n = index + 1;
+    const types = Array.isArray(entry?.storyTypes) ? entry.storyTypes : [];
+    if (types.length === 0 || types.some((type) => type !== "article" && type !== "post")) return fail("types_invalid", `Rule ${n} has no Story types. Choose Articles, Posts or both.`);
+    const stars = entry.minStars;
+    if (typeof stars !== "number" || !Number.isInteger(stars) || stars > 5) return fail("stars_invalid", `Rule ${n} needs a minimum star rating from 3 to 5.`);
+    if (stars < 3) return fail("below_quality_floor", `Rule ${n} can't go below your quality floor of 3 stars.`);
+    if (entry.sections !== undefined && !Array.isArray(entry.sections)) return fail("sections_invalid", `Rule ${n} has sections that are not a list.`);
+    const rule: AnnouncementRule = { storyTypes: [...new Set(types)], sections: [...new Set(entry.sections ?? [])], minStars: stars };
+    const repeated = rules.findIndex((earlier) => matchingSavedRule(rule, [earlier]));
+    if (repeated >= 0) return fail("rule_repeated", `Rule ${n} repeats rule ${repeated + 1}.`);
+    rules.push({ ...rule, effectiveFrom: matchingSavedRule(rule, stored)?.effectiveFrom ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
+  }
+  if (rules.length === 0 && mode !== "off") return fail("rules_needed", "Add at least one rule before choosing Dry run or On.");
+  return { rules };
 }
 
 function connectedStatus(base: XStatus): XStatus {

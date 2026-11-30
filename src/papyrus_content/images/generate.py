@@ -114,6 +114,11 @@ def cli_command(item: Operation) -> dict:
                 entry["enum"] = schema["enum"]
             flags.append(entry)
         # other objects are given with --input-file
+    for field, flag in item.document_flags:
+        flags.append({"field": field, "flag": flag, "kind": "document"})
+    for field, flag, words, numbered in item.pairs:
+        flags.append({"field": field, "flag": flag, "kind": "pairs", "numbered": numbered, "keys": {word: name for word, name in words},
+                      "types": {name: item.input["properties"][field]["items"]["properties"][name].get("type") for _, name in words}})
     words = " ".join(item.cli)
     parts = [f"papyrus {item.group} {words}"] + [f"<{kebab(field)}>" if field in required else f"[{kebab(field)}]" for field in item.positional]
     if item.file_field:
@@ -122,7 +127,11 @@ def cli_command(item: Operation) -> dict:
         parts.append("[--file PICTURE]")
     seen_target = False
     for entry in flags:
-        shown = {"string": "TEXT", "integer": "N", "boolean": "", "array": "TEXT ..."}.get(entry["kind"], "ID")
+        shown = {"string": "TEXT", "integer": "N", "boolean": "", "array": f"{'N' if entry.get('item') == 'integer' else 'TEXT'} ...", "document": "PATH"}.get(entry["kind"], "ID")
+        if entry["kind"] == "pairs":
+            keys = " ".join(f"[{word}=VALUE]" for word in entry["keys"])
+            parts.append(f"[{entry['flag']} {'N ' if entry['numbered'] else ''}{keys}]")
+            continue
         if entry["kind"] == "target":
             if seen_target:
                 continue

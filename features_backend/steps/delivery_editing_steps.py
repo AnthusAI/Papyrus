@@ -122,7 +122,7 @@ def windows_are_data(context, key):
             store.update(document)
 
     settings = AnnouncementSettings(Store(), lambda: 0.0)
-    saved = settings.save({"mode": "off", "rules": {"minStars": 5, "storyTypes": ["article"], "sections": []}, "budget": None, "billingCycleDay": None, key: context.settings[edit_windows.KEY]}, "connected")
+    saved = settings.save({"mode": "off", "rules": [{"storyTypes": ["article"], "sections": [], "minStars": 5}], "budget": None, "billingCycleDay": None, key: context.settings[edit_windows.KEY]}, "connected")
     assert saved[key] == context.settings[edit_windows.KEY] and settings.read()[key] == context.settings[edit_windows.KEY]
 
 

@@ -2,7 +2,7 @@
 import "./announcement-lines.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Megaphone, TriangleAlert } from "lucide-react";
+import { ListChecks, Megaphone, TriangleAlert } from "lucide-react";
 import { channelName, kindName, readDoor, waitingWords, type AnnouncementEntry, type AnnouncementsDoor, type AnnouncementsRecent, type DeliveryLine } from "../lib/announcement-lines";
 import { formatWhen } from "../lib/announcements-model";
 import { MarkIcon } from "./announcement-marks";
@@ -25,6 +25,7 @@ export function DeliveryLineView({ line }: { line: DeliveryLine }) {
         ))}
       </p>
       {line.approval ? <p className="ann-line__review" data-delivery-review><MarkIcon mark={line.approval.mark} /> {line.approval.words}</p> : null}
+      {line.rule ? <p className="ann-line__review" data-delivery-rule><ListChecks aria-hidden="true" size={14} /> {line.rule}</p> : null}
       {waiting ? <p className="ann-line__quiet" data-delivery-waiting>{waiting}</p> : null}
       {line.lastAttempt ? (
         <p className="ann-line__quiet" data-delivery-attempt={line.lastAttempt.outcome}>

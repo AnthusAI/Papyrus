@@ -4,8 +4,8 @@
 made for a thing that did not happen. The rules are the ones the announce path runs, in the order it runs them, and each answer names its rule by a short code:
 
 1. ``announced``: the Story already has a live Delivery on the channel (the answer says its state and which Announcement).
-2. The channel's own rules (``CHANNEL_RULES``): for X, ``eligibility.verdict`` over the site's announcement settings (off, not a Story, retired, not published, type or
-   section not announced, below the bar).
+2. The channel's own rules (``CHANNEL_RULES``): for X, ``eligibility.verdict`` over the site's announcement rules, a list (off, not a Story, retired, not published, no rules, type or
+   section in no rule, below the bar of the rule that is for it, or came before that rule took effect). When a rule matches, the answer names it (``matchedRule``, its number, and ``ruleWords``); an announced Story's answer repeats the rule that announced it, as recorded with its Delivery.
 3. The floors under every policy (``intake.floor_refusal``): nothing under three stars, and a five only from a person.
 4. The source rule (``requireReviewedSource``): a person must have reviewed the Story on its current version.
 5. The review policy of the channel (``review_policy.choose``): a rung below ``prepare`` prepares no Delivery.
@@ -19,7 +19,7 @@ from typing import Any, Callable, Mapping
 
 from papyrus_content.agent_policy.resolve import PolicyState
 
-from .eligibility import StoryFacts, refusal
+from .eligibility import StoryFacts, refusal, verdict
 from .intake import NOT_REVIEWED, ReviewStamps, floor_refusal
 from .lines import STATE_SHOWN
 from .review_policy import choose
@@ -53,7 +53,10 @@ def explain(story: StoryFacts, settings: Mapping[str, Any], policy: PolicyState,
 def _answer(channel: str, story: StoryFacts, settings: Mapping[str, Any], policy: PolicyState, stamps: ReviewStamps, delivery: Mapping[str, Any] | None) -> dict[str, Any]:
     if delivery is not None:
         _, state = STATE_SHOWN.get(delivery["state"], ("", delivery["state"]))
-        return {"announced": True, "rule": ANNOUNCED, "words": f"Announced on {channel}: {state.lower()} (Announcement {delivery['announcement']}).", "delivery": delivery["id"]}
+        answer = {"announced": True, "rule": ANNOUNCED, "words": f"Announced on {channel}: {state.lower()} (Announcement {delivery['announcement']}).", "delivery": delivery["id"]}
+        if delivery.get("rule"):
+            answer.update({"ruleWords": delivery["rule"], "words": f"{answer['words']} {delivery['rule']}"})
+        return answer
     rule = CHANNEL_RULES.get(channel)
     stopped = rule(story, settings) if rule else None
     if stopped:
@@ -67,7 +70,11 @@ def _answer(channel: str, story: StoryFacts, settings: Mapping[str, Any], policy
     choice = choose(policy, channel=channel, kind=STORY_PUBLISHED)
     if not choice.prepares:
         return {"announced": False, "rule": "no_delivery", "words": str(choice.reason)}
-    return {"announced": False, "rule": WOULD_ANNOUNCE, "words": f"Nothing stops it: it is announced on {channel} when the announce agent next runs ({choice.approval} review)."}
+    matched = verdict(story, settings) if channel == X else None
+    answer = {"announced": False, "rule": WOULD_ANNOUNCE, "words": f"Nothing stops it: it is announced on {channel} when the announce agent next runs ({choice.approval} review)."}
+    if matched is not None and matched.eligible:
+        answer.update({"matchedRule": matched.rule, "ruleWords": matched.words, "words": f"{matched.words} {answer['words']}"})
+    return answer
 
 
 def explain_delivery(row: Mapping[str, Any], examples: list[Mapping[str, Any]]) -> dict[str, Any]:

@@ -15,6 +15,9 @@ from papyrus_content.actor_identity import ACTOR_KIND_VARIABLE, actor_kind
 
 from .cli_generated import COMMANDS
 from .handlers import Caller, Handler, Outcome, error_envelope, execute
+from .operations import OPERATIONS
+
+OPERATION_BY_NAME = {operation.name: operation for operation in OPERATIONS}
 
 ERROR_EXIT_CODE = 2
 PICTURE_KEY = "_picture"   # parse() keeps the path --file names here for an operation that uploads a picture; command() replaces it with the attachment id
@@ -61,12 +64,45 @@ def _read_document(path: str, flag: str) -> Any:
 
 
 def _convert(entry: dict, raw: str) -> Any:
-    if entry["kind"] == "integer":
+    if entry["kind"] == "integer" or (entry["kind"] == "array" and entry.get("item") == "integer"):
         try:
             return int(raw)
         except ValueError:
             raise _BadFlags(f"{entry['flag']} needs a whole number, not {raw!r}.", entry["flag"]) from None
     return raw
+
+
+def _pairs(entry: dict, tokens: list[str]) -> dict:
+    """One record from ``key=value`` words (``--add-rule types=post min-stars=4``): a numbered flag starts with the record's number (``--change-rule 2 min-stars=4``). A list field takes a
+    comma list (``types=article,post``); an empty value is an empty list (``sections=``)."""
+    flag, record = entry["flag"], {}
+    if entry["numbered"]:
+        if not tokens or "=" in tokens[0]:
+            raise _BadFlags(f"{flag} starts with the number of the rule, as `settings show` lists it, then key=value words.", flag)
+        try:
+            record["rule"] = int(tokens.pop(0))
+        except ValueError:
+            raise _BadFlags(f"{flag} starts with the number of the rule, a whole number.", flag) from None
+    for token in tokens:
+        word, found, value = token.partition("=")
+        if not found or word not in entry["keys"]:
+            raise _BadFlags(f"{flag} takes {', '.join(f'{key}=VALUE' for key in entry['keys'])}; not {token!r}.", flag)
+        field = entry["keys"][word]
+        kind = entry["types"].get(field)
+        if kind == "array":
+            record[field] = [part for part in value.split(",") if part]
+        elif kind == "integer":
+            try:
+                record[field] = int(value)
+            except ValueError:
+                raise _BadFlags(f"{flag} {word}= needs a whole number, not {value!r}.", flag) from None
+        else:
+            record[field] = value
+    if not entry["numbered"] and not record:
+        raise _BadFlags(f"{flag} needs key=value words: {', '.join(f'{key}=VALUE' for key in entry['keys'])}.", flag)
+    if entry["numbered"] and len(record) == 1:
+        raise _BadFlags(f"{flag} {record['rule']} changes nothing: name what to change, such as {next(iter(entry['keys']))}=VALUE.", flag)
+    return record
 
 
 def parse(spec: dict, tokens: list[str]) -> tuple[dict, bool]:
@@ -108,13 +144,20 @@ def parse(spec: dict, tokens: list[str]) -> tuple[dict, bool]:
             values[booleans[flag[5:]]["field"]] = False
         elif flag in by_flag and by_flag[flag]["kind"] == "boolean":
             values[by_flag[flag]["field"]] = True
+        elif flag in by_flag and by_flag[flag]["kind"] == "document":
+            values[by_flag[flag]["field"]] = _read_document(take(flag, inline), flag)
+        elif flag in by_flag and by_flag[flag]["kind"] == "pairs":
+            words = [] if inline is None else [inline]
+            while pending and not pending[0].startswith("--"):
+                words.append(pending.pop(0))
+            values.setdefault(by_flag[flag]["field"], []).append(_pairs(by_flag[flag], words))
         elif flag in by_flag:
             entry = by_flag[flag]
             raw = take(flag, inline)
             if entry["kind"] == "target":
                 values[entry["field"]] = {"kind": entry["targetKind"], "lineageId": raw}
             elif entry["kind"] == "array":
-                values.setdefault(entry["field"], []).append(raw)
+                values.setdefault(entry["field"], []).append(_convert(entry, raw))
             else:
                 values[entry["field"]] = _convert(entry, raw)
         else:
@@ -222,7 +265,8 @@ def command(argv: list[str], *, group: str = "images", handlers: dict[str, Handl
         envelope = execute(spec["op"], arguments, caller, handlers={spec["op"]: _dry_run_handler})
         preview = (previews or {}).get(spec["op"])
         if preview and envelope["ok"]:
-            asked = {name: arguments[name] for name in ("kind", "section", "language", "document") if name in arguments}
+            accepted = {"kind", "section", "language", "document", *OPERATION_BY_NAME[preview].input.get("properties", {})}
+            asked = {name: arguments[name] for name in accepted if name in arguments}
             shown = execute(preview, asked, caller, handlers)
             if not shown["ok"]:
                 return finish(shown)

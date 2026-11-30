@@ -32,7 +32,7 @@ class Site:
         self.timers = DeliveryTimers.from_environment(ENVIRONMENT, appsync_endpoint=ENDPOINT, client=self.api)
         self.deliveries = Deliveries(self.backend, MemoryDeliveryFiles(self.backend), self.timers)
         self.functions = FakeFunctions(lambda: NOW.timestamp())
-        self.functions.save({"mode": mode, "rules": {"minStars": 5, "storyTypes": ["article"]}, "budget": 10.0, "billingCycleDay": 1, "prices": PRICES, "labelConfirmed": True},
+        self.functions.save({"mode": mode, "rules": [{"storyTypes": ["article"], "minStars": 5}], "budget": 10.0, "billingCycleDay": 1, "prices": PRICES, "labelConfirmed": True},
                             "connected")
         self.control = SpendControl(settings=self.functions, connection=self.functions.status, ledger=SpendLedger(FakeLedgerTable(), "site"), now=lambda: NOW)
         self.x = FakeX()
