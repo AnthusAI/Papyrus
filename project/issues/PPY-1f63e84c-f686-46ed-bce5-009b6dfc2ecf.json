@@ -17,13 +17,13 @@
       "type": "blocked-by"
     },
     {
-      "target": "PPY-f19db383-344a-4971-9182-0cf103571896",
+      "target": "PPY-9f3e3665-3d2c-428e-addc-aebf1540fbb4",
       "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-11-30T18:17:10.216776Z",
-  "updated_at": "2026-11-30T18:23:36.072712Z",
+  "updated_at": "2026-11-30T19:45:27.709577Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

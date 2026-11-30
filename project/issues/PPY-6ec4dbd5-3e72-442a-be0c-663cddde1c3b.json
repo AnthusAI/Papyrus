@@ -12,9 +12,22 @@
     "m6"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c14c1d24-96aa-4598-8b11-f02b54217cf6",
+      "author": "home",
+      "text": "M0 finding: the router entry for data-parade holds the AppSync endpoint, media bucket name, an S3 Vectors index ARN and an OpenAI key parameter path under the old app. The new backend needs its own S3 Vectors index (derived, rebuilt) and a cross-account grant. Also change: Papyrus config/newsletter-sending-identities.json (mail.dataparade.anth.us to news.dataparade.io), infra/monitoring/router-config/hn.json, the dataparade example site.json, docs/site-hosting.md and docs/knowledge-runs-rollout.md mentions, and landing/next.config.ts in DataParade-io/dataparade.",
+      "created_at": "2026-11-30T19:45:11.689739Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    }
+  ],
   "created_at": "2026-11-30T18:17:48.893217Z",
-  "updated_at": "2026-11-30T18:17:48.893260Z",
+  "updated_at": "2026-11-30T19:45:11.690002Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

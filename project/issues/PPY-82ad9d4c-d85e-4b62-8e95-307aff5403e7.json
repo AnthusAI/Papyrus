@@ -26,10 +26,22 @@
       "text": "All decisions answered; the one open question moved to PPY-815ed7.",
       "created_at": "2026-11-30T18:23:36.638735Z",
       "comment_type": "default"
+    },
+    {
+      "id": "be5b576c-ec23-44ef-aaf4-f5bdbcdbfda5",
+      "author": "home",
+      "text": "Correction: the local-CI story is PPY-9f3e36 and the local-mode account pipeline gap is PPY-f19db3 (ids were swapped in the answer above).",
+      "created_at": "2026-11-30T19:45:37.199583Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
     }
   ],
   "created_at": "2026-11-30T18:17:50.960092Z",
-  "updated_at": "2026-11-30T18:23:36.753641Z",
+  "updated_at": "2026-11-30T19:45:37.199883Z",
   "closed_at": "2026-11-30T18:23:36.753310Z",
   "agent": {
     "platform": "claude-code",
