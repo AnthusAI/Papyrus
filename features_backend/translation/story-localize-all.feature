@@ -37,18 +37,22 @@ Feature: A whole site is translated by one command, and only what remains is don
     A translation is finished when an agent was shown every finding of its text, not only when a run saved it. A version an older release saved from a draft it
     kept (the English unchanged) never reached the agent, though findings were left. Its own record says so, so the survey plans it again, with no list of
     Stories and no migration. The version's own row is read through the lineage index, one read for each Story with a finished request.
-    Given the published English Stories "story-j", "story-k", "story-l", "story-m" and "story-n"
+    A version with no provenance record at all was made by the old pipeline, before the agent loop existed: no agent reviewed it, and it does not stop the plan
+    for the others. A person's copy is never planned again.
+    Given the published English Stories "story-j", "story-k", "story-l", "story-m", "story-n" and "story-o"
     And "story-j" has a Spanish translation saved without an agent shown its findings
     And "story-k" has a Spanish translation saved before reviews were recorded, whose agent took 7 turns
     And "story-l" has a Spanish translation saved before reviews were recorded, with no agent turn and a finding left
     And "story-m" has a Spanish translation saved before reviews were recorded, with no agent turn and no finding left
     And "story-n" has a Spanish translation a person wrote
+    And "story-o" has a Spanish translation the old pipeline saved, with no provenance record
     When the whole site is surveyed for "es-419"
     Then "story-j" is to do, because no agent was shown its findings
     And "story-k" is up to date
     And "story-l" is to do, because no agent was shown its findings
     And "story-m" is up to date
     And "story-n" is up to date
+    And "story-o" is to do, because no agent was shown its findings
     And the survey read the published summaries once and the requests through their state index, never a table per Story
 
   Scenario: Stories whose stored language group carries the tenant prefix are found

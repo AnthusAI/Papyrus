@@ -151,29 +151,42 @@ def _saved_translation(context, story, **localization):
 
 @given('"{story}" has a Spanish translation saved without an agent shown its findings')
 def step_saved_unreviewed(context, story):
-    _saved_translation(context, story, agentReviewed=False, rounds=0)
+    _saved_translation(context, story, agentReviewed=False)
+
+
+def _provenance_for(context, story, **provenance):
+    """The provenance record a saved version has, as the site's attachment store would give it; a version with none is simply not listed."""
+    if not hasattr(context, "provenances"):
+        context.provenances = {}
+        patcher = mock.patch("papyrus_content.localize.record.find_provenance", lambda client, version: context.provenances.get(version["lineageId"]))
+        patcher.start()
+        context.add_cleanup(patcher.stop)
+    context.provenances[f"{story}--es-419"] = provenance
 
 
 @given('"{story}" has a Spanish translation saved before reviews were recorded, whose agent took {turns:d} turns')
 def step_saved_before_reviews(context, story, turns):
-    _saved_translation(context, story, agentReviewed=None, rounds=turns)
+    _saved_translation(context, story, agentReviewed=None)
+    _provenance_for(context, story, agent={"turns": turns}, rounds=[], remaining=[{"policy": "names-adapted"}])
 
 
 @given('"{story}" has a Spanish translation saved before reviews were recorded, with no agent turn and {findings} left')
 def step_saved_without_turn(context, story, findings):
-    _saved_translation(context, story, agentReviewed=None, rounds=0)
-    if not hasattr(context, "provenances"):
-        context.provenances = {}
-        patcher = mock.patch("papyrus_content.localize.record.read_provenance", lambda client, version: context.provenances[version["lineageId"]])
-        patcher.start()
-        context.add_cleanup(patcher.stop)
-    left = [{"category": "faithfulness", "policy": "names", "severity": "warn", "message": "A name may be missing."}] if findings == "a finding" else []
-    context.provenances[f"{story}--es-419"] = {"agent": {"turns": 0}, "rounds": [], "remaining": left}
+    _saved_translation(context, story, agentReviewed=None)
+    left = [{"category": "faithfulness", "policy": "names-adapted", "severity": "warn", "message": "A name may be missing."}] if findings == "a finding" else []
+    _provenance_for(context, story, agent={"turns": 0}, rounds=[], remaining=left)
+
+
+@given('"{story}" has a Spanish translation the old pipeline saved, with no provenance record')
+def step_saved_without_provenance(context, story):
+    _saved_translation(context, story, agentReviewed=None)
+    _provenance_for(context, story)
+    del context.provenances[f"{story}--es-419"]
 
 
 @given('"{story}" has a Spanish translation a person wrote')
 def step_person_copy(context, story):
-    _saved_translation(context, story, translation="human", agentReviewed=None, rounds=0)
+    _saved_translation(context, story, translation="human", agentReviewed=None)
 
 
 @given('"{story}" has a Spanish request for an older text')

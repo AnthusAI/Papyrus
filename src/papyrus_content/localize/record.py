@@ -118,14 +118,25 @@ def run_key(source: SourceVersion, language: str, *, procedure_version: str, che
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:32]
 
 
-def read_provenance(client, version: dict[str, Any]) -> dict[str, Any]:
-    """The provenance record of one localization version (its alignment included). Raises when the version has none."""
+def find_provenance(client, version: dict[str, Any]) -> dict[str, Any] | None:
+    """The provenance record of one localization version (its alignment included), or None when it has none: a version the pipeline made before provenance existed."""
     from ..model_attachments import download_attachment_buffer, model_attachment_id
 
     row = client.get_record("ModelAttachment", model_attachment_id("item", version["id"], PROVENANCE_ROLE, PROVENANCE_ROLE))
-    if row is None:
+    return None if row is None else json.loads(download_attachment_buffer(client, row))
+
+
+def read_provenance(client, version: dict[str, Any]) -> dict[str, Any]:
+    """The provenance record of one localization version (its alignment included). Raises when the version has none."""
+    provenance = find_provenance(client, version)
+    if provenance is None:
         raise ValueError(f"Localization version {version['id']} has no provenance record; its alignment cannot be read.")
-    return json.loads(download_attachment_buffer(client, row))
+    return provenance
+
+
+def _machine_made(version: dict[str, Any]) -> bool:
+    """Whether the version's text is the machine's: a person's imported or corrected copy says so in its own record."""
+    return (_metadata(version).get("localization") or {}).get("translation", "machine") == "machine"
 
 
 def previous_alignment(client, lineage: str) -> tuple[dict[str, Any] | None, list[AlignedBlock] | None]:
@@ -139,7 +150,9 @@ def previous_alignment(client, lineage: str) -> tuple[dict[str, Any] | None, lis
     from ..authored_editions import is_authored
     if is_authored(current):
         raise ValueError(f"{lineage} is independently authored; translation cannot replace it.")
-    provenance = read_provenance(client, current)
+    provenance = find_provenance(client, current) if _machine_made(current) else read_provenance(client, current)
+    if provenance is None:
+        return current, None   # made before provenance existed: there is no alignment to keep, so the run translates every block fresh
     reviewed = agent_reviewed(provenance)   # the whole version's text was reviewed or not: its blocks keep that while their English is unchanged
     return current, [AlignedBlock(entry.get("sourceBlock"), entry["text"], entry.get("owner", "machine"), bool(entry.get("pinned")),
                                   tuple(entry.get("dismissed") or ()), reviewed)
@@ -148,14 +161,15 @@ def previous_alignment(client, lineage: str) -> tuple[dict[str, Any] | None, lis
 
 def version_reviewed(client, version: dict[str, Any]) -> bool:
     """Whether a machine translation's current version had an agent shown every finding of its text (``engine.agent_reviewed``), read from the version's own row:
-    ``metadata.localization.agentReviewed`` which every save records. A version saved before that was recorded was reviewed when its agent ran (its ``rounds``);
-    one that ran no turn was reviewed only when no finding was left, which its provenance says (the one read this makes). A person's copy is not the agent's work."""
-    localization = _metadata(version).get("localization") or {}
-    if localization.get("translation", "machine") != "machine":
+    ``metadata.localization.agentReviewed`` which every save records. A version saved before that was recorded says so in its provenance (the one read this
+    makes); a version with no provenance record was made before the agent loop existed, so no agent reviewed it. A person's copy is not the agent's work."""
+    if not _machine_made(version):
         return True
+    localization = _metadata(version).get("localization") or {}
     if "agentReviewed" in localization:
         return bool(localization["agentReviewed"])
-    return int(localization.get("rounds") or 0) > 0 or agent_reviewed(read_provenance(client, version))
+    provenance = find_provenance(client, version)
+    return provenance is not None and agent_reviewed(provenance)
 
 
 def register_notes(writing: dict[str, Any]) -> list[str]:
