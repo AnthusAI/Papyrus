@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import sys
+import types
 from pathlib import Path
 
 import parse
@@ -136,7 +137,7 @@ def graphql_over(context):
         store.put(json.loads(variables["input"]["settings"]))
         return {"updateAnnouncementSettings": {"id": "settings"}}
 
-    return call
+    return types.SimpleNamespace(graphql=call)
 
 
 @given("the site's stored settings are still the one rules object with a bar of {stars:d} stars for Articles, reviewed only {review}")

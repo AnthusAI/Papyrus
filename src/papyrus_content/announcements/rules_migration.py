@@ -49,11 +49,11 @@ def migrate(graphql: Callable[[str, dict[str, Any]], dict[str, Any]], *, now: Ca
     return {"announcementRules": "moved", "rules": len(migrated["rules"])}
 
 
-def ensure_rules_are_a_list(graphql: Callable[[str, dict[str, Any]], dict[str, Any]], store, *, now: Callable[[], str]) -> dict[str, Any]:
-    """The deploy's step: move the stored rules to the list shape, once per site. ``store`` is the site store; its marker says the site is done. A failure raises and the next deploy
-    finishes it."""
+def ensure_rules_are_a_list(client, store, *, now: Callable[[], str]) -> dict[str, Any]:
+    """The deploy's step: move the stored rules to the list shape, once per site. ``client`` is the deploy's data API client (``graphql``); ``store`` is the site store, whose marker says
+    the site is done. A failure raises and the next deploy finishes it."""
     if store.get(MARKER_KEY) is not None:
         return {"announcementRules": "already moved"}
-    summary = migrate(graphql, now=now)
+    summary = migrate(client.graphql, now=now)
     store.put(MARKER_KEY, json.dumps({**summary, "at": now()}).encode("utf-8"))
     return summary
