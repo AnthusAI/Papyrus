@@ -12,9 +12,22 @@
     "m3"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "330f23a8-c966-4fb4-b44b-1e5206795f15",
+      "author": "home",
+      "text": "M0 input for G6: product resources in dataparade-prod are UNTAGGED, so a tag-based deny is impossible; exclude by name and service. Product prefixes: dataparade-backend-sam-*, dataparade-backend-dev-*, dataparade-landing-*, dataparade-frontend-*, dataparade-docs-edge-sam-*, dataparade-realtime*, dataparade-prod-*, dataparade-lambda-role, rds-monitoring-role; buckets dataparade-code-uploads-*, dataparade-scan-results-*, dataparade-landing-media-*, docs and SAM buckets; ECR repos; SES identity dataparade.io and config set dataparade-auth-prod; Aurora database-1; EC2 dataparade-realtime and its VPC; the Route 53 zones; three CloudFront distributions; Cognito pool dataparade-users-prod. The newsroom prefix must be exactly dataparade-news-* (never dataparade-*). Amplify generated names are not prefix-controllable: scope by app id and stack tag. No CDK bootstrap exists yet, so there is no administrator execution role to replace. Route 53 permission only to create the listed records in the zone.",
+      "created_at": "2026-11-30T19:45:11.326488Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    }
+  ],
   "created_at": "2026-11-30T18:23:12.889600Z",
-  "updated_at": "2026-11-30T18:23:12.889651Z",
+  "updated_at": "2026-11-30T19:45:11.326790Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

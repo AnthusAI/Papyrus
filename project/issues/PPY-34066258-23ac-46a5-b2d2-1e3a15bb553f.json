@@ -25,9 +25,22 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ba09c100-2b1d-40aa-a7cc-7b83166d9606",
+      "author": "home",
+      "text": "M0 finding for M1: dataparade-prod has no budget and no CloudTrail trail (nor an org trail), so M1 creates both; SES production access is already on (drop it from person-only steps); CDK is not bootstrapped (first bootstrap can be narrowed); Lambda concurrency is 1000.",
+      "created_at": "2026-11-30T19:45:11.812097Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    }
+  ],
   "created_at": "2026-11-30T18:17:10.046111Z",
-  "updated_at": "2026-11-30T18:23:35.891154Z",
+  "updated_at": "2026-11-30T19:45:11.812366Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
