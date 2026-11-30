@@ -6,7 +6,11 @@ record, the original paper, the organization's own report) in place of a blog or
 prints the worklist; ``--record FILE`` checks the agent's answers against the draft and against the sources themselves, and only a check that
 passes is recorded on the version (metadata ``citationCheck``) and closes the step. The record is tied to the text it checked by a digest, so any
 change to the text leaves the step open until the check is run again. Code never decides that a source supports a claim: it proves that the quoted
-line is in the source the agent named, that the source answers at its address, and that every cited passage and every source was answered."""
+line is in the source the agent named, that the source answers at its address, and that every cited passage and every source was answered.
+
+A Story cites a source in either of two ways, and both are checked the same way: a ``[@key]`` marker naming an entry in the front matter
+``citations``, or an ordinary inline link to an outside address (``[words](https://...)``), where the sentence holding the link is the cited passage.
+Which way a publication uses is its own editorial choice; the check does not depend on the Story's type."""
 
 from __future__ import annotations
 
@@ -43,6 +47,8 @@ SOURCE_MISSING_HTTP_STATUSES = (404, 410)
 CITATION_MARKER_PATTERN = re.compile(r"\[((?:[^\[\]]*?)@[^\[\]]+)\]")
 CITATION_KEY_PATTERN = re.compile(r"@([A-Za-z0-9_][\w:.#$%&+?<>~/-]*)")
 SENTENCE_BOUNDARY_PATTERN = re.compile(r"(?<=[.!?])[\"”’')\]]*\s+")
+INLINE_LINK_PATTERN = re.compile(r"(?<!!)\[([^\[\]]*)\]\((https?://[^)\s]+)(?:\s+\"[^\"]*\")?\)")
+INLINE_LINK_KEY_PREFIX = "inline-link-"
 
 
 class CitationCheckError(ValueError):
@@ -98,6 +104,40 @@ def citation_entries_of_metadata(metadata: Mapping[str, Any]) -> dict[str, dict[
     return {str(key): dict(value) for key, value in entries.items() if isinstance(value, Mapping)} if isinstance(entries, Mapping) else {}
 
 
+def is_inline_link_key(key: str) -> bool:
+    return str(key).startswith(INLINE_LINK_KEY_PREFIX)
+
+
+def citation_label(key: str, entries: Mapping[str, Mapping[str, Any]]) -> str:
+    """How a source is named to the checker: its ``[@key]`` marker, or the address an inline link points to."""
+    if is_inline_link_key(key):
+        return f"the link to {source_address(entries.get(key) or {}) or key}"
+    return f"[@{key}]"
+
+
+def inline_link_entries(body: str) -> dict[str, dict[str, Any]]:
+    """Every outside address the prose links to, as citation entries keyed in reading order (``inline-link-1`` ...), one per distinct address."""
+    entries: dict[str, dict[str, Any]] = {}
+    key_by_address: dict[str, str] = {}
+    for paragraph in _paragraphs_of(body):
+        for link in INLINE_LINK_PATTERN.finditer(paragraph):
+            address = link.group(2)
+            if address in key_by_address:
+                continue
+            key = f"{INLINE_LINK_KEY_PREFIX}{len(key_by_address) + 1}"
+            key_by_address[address] = key
+            entries[key] = {"title": _plain_passage_text(link.group(1)), "URL": address}
+    return entries
+
+
+def entries_with_inline_links(body: str, entries: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    return {**{str(key): dict(value) for key, value in (entries or {}).items()}, **inline_link_entries(body)}
+
+
+def _sentences_of(paragraph: str) -> list[str]:
+    return [sentence for sentence in SENTENCE_BOUNDARY_PATTERN.split(paragraph) if sentence.strip()]
+
+
 def _plain_passage_text(markdown: str) -> str:
     without_links = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
     without_emphasis = re.sub(r"[*_`]+", "", without_links)
@@ -125,23 +165,35 @@ def _paragraphs_of(body: str) -> list[str]:
 
 
 def cited_passages(body: str) -> list[CitedPassage]:
-    """Each run of prose that a citation marker supports, in reading order: the text of the paragraph from the previous marker (or the paragraph's
-    start) up to the marker. ``[@a; @b]`` after two sentences makes one passage of both sentences, cited to both sources."""
+    """Each run of prose that a source supports, in reading order. For a citation marker it is the text of the paragraph from the previous marker (or
+    the paragraph's start) up to the marker; ``[@a; @b]`` after two sentences makes one passage of both sentences, cited to both sources. For an inline
+    link to an outside address it is the sentence holding the link, cited to every address linked in that sentence."""
     passages: list[CitedPassage] = []
+    key_by_address = {entry["URL"]: key for key, entry in inline_link_entries(body).items()}
     for paragraph in _paragraphs_of(body):
-        position = 0
-        for marker in CITATION_MARKER_PATTERN.finditer(paragraph):
-            keys = tuple(dict.fromkeys(CITATION_KEY_PATTERN.findall(marker.group(1))))
-            if not keys:
-                continue
-            text = _plain_passage_text(CITATION_MARKER_PATTERN.sub("", paragraph[position:marker.start()]))
-            position = marker.end()
-            if not text and passages and passages[-1].text:
-                previous = passages[-1]
-                passages[-1] = CitedPassage(previous.passage_id, previous.text, tuple(dict.fromkeys(previous.citation_keys + keys)))
-                continue
-            passages.append(CitedPassage(f"p{len(passages) + 1}", text, keys))
+        _append_marker_passages(paragraph, passages)
+        for sentence in _sentences_of(paragraph):
+            keys = tuple(dict.fromkeys(key_by_address[link.group(2)] for link in INLINE_LINK_PATTERN.finditer(sentence)))
+            if keys:
+                text = _plain_passage_text(CITATION_MARKER_PATTERN.sub("", sentence))
+                passages.append(CitedPassage(f"p{len(passages) + 1}", text, keys))
     return passages
+
+
+def _append_marker_passages(paragraph: str, passages: list[CitedPassage]) -> None:
+    position = 0
+    for marker in CITATION_MARKER_PATTERN.finditer(paragraph):
+        keys = tuple(dict.fromkeys(CITATION_KEY_PATTERN.findall(marker.group(1))))
+        if not keys:
+            continue
+        text = _plain_passage_text(CITATION_MARKER_PATTERN.sub("", paragraph[position:marker.start()]))
+        position = marker.end()
+        previous_passage_was_cited_by_marker = bool(passages) and not any(is_inline_link_key(key) for key in passages[-1].citation_keys)
+        if not text and previous_passage_was_cited_by_marker and passages[-1].text:
+            previous = passages[-1]
+            passages[-1] = CitedPassage(previous.passage_id, previous.text, tuple(dict.fromkeys(previous.citation_keys + keys)))
+            continue
+        passages.append(CitedPassage(f"p{len(passages) + 1}", text, keys))
 
 
 def source_address(entry: Mapping[str, Any]) -> str | None:
@@ -159,6 +211,7 @@ def worklist(*, lineage: str, version_id: str, version_number: int, body: str, e
     """The answers file an agent fills in: one entry per cited source and one per cited passage, every answer left empty."""
     passages = cited_passages(body)
     cited_keys = list(dict.fromkeys(key for passage in passages for key in passage.citation_keys))
+    sources_by_key = entries_with_inline_links(body, entries)
     return {
         "contract": CITATION_CHECK_CONTRACT,
         "story": lineage,
@@ -167,8 +220,8 @@ def worklist(*, lineage: str, version_id: str, version_number: int, body: str, e
         "textDigest": checked_text_digest(body, entries),
         "sources": {
             key: {
-                "title": str((entries.get(key) or {}).get("title") or ""),
-                "address": source_address(entries.get(key) or {}),
+                "title": str((sources_by_key.get(key) or {}).get("title") or ""),
+                "address": source_address(sources_by_key.get(key) or {}),
                 "exists": None,
                 "sourceKind": None,
                 "primary": None,
@@ -279,6 +332,7 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
         return CitationCheckOutcome(False, findings)
     passages = cited_passages(body)
     cited_keys = list(dict.fromkeys(key for passage in passages for key in passage.citation_keys))
+    sources_by_key = entries_with_inline_links(body, entries)
     answered_sources = answers.get("sources") if isinstance(answers.get("sources"), Mapping) else {}
     answered_passages = {(_text(row.get("passage"))): row for row in answers.get("passages") or [] if isinstance(row, Mapping)}
 
@@ -286,7 +340,7 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     recorded_sources: dict[str, dict[str, Any]] = {}
     for key in cited_keys:
         scope = f"source {key}"
-        entry = entries.get(key)
+        entry = sources_by_key.get(key)
         if entry is None:
             findings.append(_finding(scope, "exists", f"[@{key}] is cited in the text but has no entry in the front matter citations."))
             continue
@@ -337,15 +391,15 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
         for key in passage.citation_keys:
             quote = _text(support.get(key))
             if not quote:
-                findings.append(_finding(scope, "supports", f"No supporting line is quoted from [@{key}] for: \"{passage.text[:160]}\". Quote it, or fix or cut the claim."))
+                findings.append(_finding(scope, "supports", f"No supporting line is quoted from {citation_label(key, sources_by_key)} for: \"{passage.text[:160]}\". Quote it, or fix or cut the claim."))
                 continue
             if not _long_enough_to_show_support(quote):
-                findings.append(_finding(scope, "supports", f"The line quoted from [@{key}] is too short to show support ({MINIMUM_SUPPORTING_QUOTE_LETTERS} letters at least, "
+                findings.append(_finding(scope, "supports", f"The line quoted from {citation_label(key, sources_by_key)} is too short to show support ({MINIMUM_SUPPORTING_QUOTE_LETTERS} letters at least, "
                                          f"or {MINIMUM_SUPPORTING_QUOTE_CHARACTERS_IN_UNSPACED_SCRIPT} characters of Chinese or Japanese): \"{quote}\"."))
                 continue
             source = source_texts.get(key)
             if source is not None and not all(source.has_phrase(piece) for piece in quote_pieces(quote)):
-                findings.append(_finding(scope, "supports", f"The line quoted from [@{key}] is not in the source's text: \"{quote[:200]}\". Quote it word for word."))
+                findings.append(_finding(scope, "supports", f"The line quoted from {citation_label(key, sources_by_key)} is not in the source's text: \"{quote[:200]}\". Quote it word for word."))
                 continue
             quotes[key] = quote
         recorded_passages.append({"passage": passage.passage_id, "text": passage.text, "citations": list(passage.citation_keys), "quotes": quotes})
@@ -374,15 +428,20 @@ def citation_check_evidence(metadata: Mapping[str, Any], body: str) -> tuple[str
                   f"{counts.get('sources', 0)} sources, {counts.get('primarySources', 0)} primary")
 
 
+def _recorded_source_label(key: str, record: Mapping[str, Any]) -> str:
+    source = (record.get("sources") or {}).get(key) or {}
+    return f"<{source.get('address')}>" if is_inline_link_key(key) and source.get("address") else f"[@{key}]"
+
+
 def step_note(record: Mapping[str, Any]) -> str:
     """The findings note for the checklist: each cited passage with the line quoted from each source, and each source's kind."""
     lines = []
     for passage in record.get("passages") or []:
         for key, quote in (passage.get("quotes") or {}).items():
-            lines.append(f"{passage['passage']} [@{key}] \"{quote}\"")
+            lines.append(f"{passage['passage']} {_recorded_source_label(key, record)} \"{quote}\"")
     for key, source in (record.get("sources") or {}).items():
         kind = source.get("sourceKind") or "?"
-        lines.append(f"[@{key}] {kind}, " + ("primary" if source.get("primary") else f"not primary: {source.get('primarySearch')}"))
+        lines.append(f"{_recorded_source_label(key, record)} {kind}, " + ("primary" if source.get("primary") else f"not primary: {source.get('primarySearch')}"))
     return "\n".join(lines) if lines else "The draft cites no sources."
 
 
