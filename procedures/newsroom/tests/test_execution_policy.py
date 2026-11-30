@@ -1,0 +1,426 @@
+"""The narrowed CDK execution policy (infra/account/execution-policy.yaml, features/execution-policy.feature; PPY-5d24eb, gap G6).
+
+The release test: the template's allow statements must cover every CloudFormation resource type in the committed inventory of the
+synthesized reference newsroom (infra/account/execution-policy-coverage.json, made by infra/account/execution_policy_coverage.py), and the
+template must hold its limits (the permissions boundary on roles, no IAM wildcard, Route 53 only in the named zone and the listed records, an
+explicit deny on the product's names, no account id). Editing the statements without bumping PolicyVersion fails here too. Nothing calls AWS.
+"""
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+cov = load("execution_policy_coverage", ROOT / "infra" / "account" / "execution_policy_coverage.py")
+ver = load("execution_policy_version", ROOT / "infra" / "pipeline" / "execution_policy_version.py")
+
+TEMPLATE_TEXT = cov.TEMPLATE.read_text(encoding="utf-8")
+TEMPLATE = cov.load_template()
+PARAMS = cov.sample_parameters()
+ALLOW_POLICIES = ["AllowDataAndCompute", "AllowEdgeIdentityAndIam"]
+DENY_POLICY = "DenyNotTheNewsroom"
+ACCOUNT = cov.PSEUDO["AWS::AccountId"]
+
+
+def as_list(value):
+    return value if isinstance(value, list) else [value]
+
+
+def statements(*names: str, effect: str | None = None, template: dict | None = None) -> list[dict]:
+    """Resolved statements of the named policies (every policy when none is named)."""
+    template = template or TEMPLATE
+    documents = cov.policy_documents(template)
+    out = []
+    for name in names or sorted(documents):
+        for statement in cov.resolve(documents[name]["Statement"], template, PARAMS):
+            if effect is None or statement["Effect"] == effect:
+                out.append(statement)
+    return out
+
+
+def glob(pattern: str, text: str) -> bool:
+    """IAM matching: `*` is any run of characters (slashes and colons included), `?` is one character, case-sensitive."""
+    return re.fullmatch("".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in pattern), text) is not None
+
+
+def action_matches(patterns, action: str) -> bool:
+    return any(glob(p.lower(), action.lower()) for p in as_list(patterns))
+
+
+def applies(statement: dict, action: str, arn: str) -> bool:
+    if "Action" in statement and not action_matches(statement["Action"], action):
+        return False
+    if "Resource" in statement:
+        return any(glob(p, arn) for p in as_list(statement["Resource"]))
+    return not any(glob(p, arn) for p in as_list(statement["NotResource"]))
+
+
+def allowed(action: str, arn: str, template: dict | None = None) -> bool:
+    """Conditions are ignored (a conditional allow counts as allowed); an explicit deny without a condition wins."""
+    allows = statements(*ALLOW_POLICIES, effect="Allow", template=template)
+    denies = [s for s in statements(DENY_POLICY, effect="Deny", template=template) if "Condition" not in s]
+    return any(applies(s, action, arn) for s in allows) and not any(applies(s, action, arn) for s in denies)
+
+
+def explicitly_denied(action: str, arn: str) -> bool:
+    return any(applies(s, action, arn) for s in statements(DENY_POLICY, effect="Deny") if "Condition" not in s)
+
+
+def uncovered(inventory: dict, template: dict) -> dict[str, list[str]]:
+    """Resource type -> the actions of it that no allow statement of the execution policies covers."""
+    patterns = [a for s in statements(*ALLOW_POLICIES, effect="Allow", template=template) for a in as_list(s["Action"])]
+    missing: dict[str, list[str]] = {}
+    for resource_type, entry in inventory["resourceTypes"].items():
+        for action in entry["actions"]:
+            if action.endswith(":*"):
+                covered = action in patterns  # a service wildcard needs the service wildcard
+            else:
+                covered = action_matches(patterns, action)
+            if not covered:
+                missing.setdefault(resource_type, []).append(action)
+    return missing
+
+
+def arn(service: str, resource: str, region: str = "us-east-1", account: str = ACCOUNT) -> str:
+    return f"arn:aws:{service}:{region}:{account}:{resource}"
+
+
+# ---- the template ----
+
+
+def test_the_template_makes_three_exec_policies_and_a_boundary_and_names_only_the_three_in_the_output():
+    assert set(cov.policy_documents(TEMPLATE)) == {"Boundary", *ALLOW_POLICIES, DENY_POLICY}
+    outputs = TEMPLATE["Outputs"]
+    listed = outputs["ExecutionPolicyArns"]["Value"]["Fn::Join"][1]
+    assert sorted(item["Ref"] for item in listed) == sorted([*ALLOW_POLICIES, DENY_POLICY])
+    assert outputs["BoundaryPolicyArn"]["Value"] == {"Ref": "Boundary"}
+    assert re.fullmatch(r"\d+", outputs["PolicyVersion"]["Value"])
+
+
+def test_each_policy_fits_the_iam_size_limit_even_with_a_long_list_of_product_names():
+    # IAM counts the document without white space and caps a managed policy at 6144 characters.
+    params = dict(PARAMS, ProductNamePrefixes=[f"product-service-{n:02d}-name-*" for n in range(30)], Prefix="a-very-long-prefix-name-here")
+    for name, document in cov.policy_documents(TEMPLATE).items():
+        size = len(re.sub(r"\s", "", json.dumps(cov.resolve(document, TEMPLATE, params))))
+        assert size <= 6144, f"{name} resolves to {size} characters; IAM allows 6144"
+
+
+def test_no_account_id_is_written_in_the_template():
+    assert not re.search(r"(?<!\d)\d{12}(?!\d)", TEMPLATE_TEXT)
+    assert "${AWS::AccountId}" in TEMPLATE_TEXT
+
+
+def test_the_prefix_is_required_has_two_parts_and_is_never_a_bare_product_prefix():
+    prefix = TEMPLATE["Parameters"]["Prefix"]
+    assert "Default" not in prefix
+    pattern = prefix["AllowedPattern"]
+    for bad in ["dataparade", "acme", "acme-", "-acme", "Acme-news", "acme_news"]:
+        assert not re.fullmatch(pattern, bad), bad
+    for good in ["acme-news", "dataparade-news", "a1-b2-c3"]:
+        assert re.fullmatch(pattern, good), good
+    for name in ["ProductNamePrefixes", "ProductDistributionIds", "ProductUserPoolIds", "ZoneId", "RecordNamePatterns", "SesIdentityDomain", "BrandId"]:
+        assert "Default" not in TEMPLATE["Parameters"][name], f"{name} must be given, not defaulted"
+    assert TEMPLATE["Parameters"]["AmplifyAppId"]["Default"] == "*"
+
+
+def test_every_allowed_name_is_one_of_the_three_stems_never_a_bare_product_prefix():
+    stems = ("acme-news-", "papyrus-acme-", "amplify-exampleapp1-")
+    for statement in statements(*ALLOW_POLICIES, effect="Allow"):
+        for resource in as_list(statement.get("Resource", [])):
+            name = re.split(r"[:/]", resource)
+            tail = resource.split(":")[-1] if ":" in resource else resource
+            if "dynamodb" in resource and resource.endswith("-NONE"):
+                continue  # Amplify's own table names, <Model>-<api id>-NONE; the explicit deny names the product's tables
+            named = [part for part in re.split(r"[:/]", tail) if part]
+            for part in named:
+                if part.endswith("*") and part != "*" and "-" in part:
+                    assert part.startswith(stems), f"{resource} allows a name that is not the newsroom's: {part}"
+
+
+@pytest.mark.parametrize(
+    "service,resource",
+    [
+        ("lambda", "function:acme-backend-sam-send"), ("lambda", "function:acme-lambda-role"),
+        ("dynamodb", "table/acme-prod-magic-link"), ("dynamodb", "table/acme-landing-things"),
+        ("s3", None), ("sns", "acme-prod-events"), ("sqs", "acme-backend-dev-queue"), ("iam", None),
+    ],
+)
+def test_the_products_names_are_explicitly_denied_and_so_never_allowed(service, resource):
+    # Bare names a product might use: not allowed by any allow statement, and an explicit deny stops a wider future allow.
+    if service == "s3":
+        target = "arn:aws:s3:::acme-code-uploads-1"
+        actions = ["s3:DeleteBucket", "s3:PutObject", "s3:PutBucketPolicy"]
+    elif service == "iam":
+        target = arn("iam", "role/rds-monitoring-role", region="")
+        actions = ["iam:DeleteRole", "iam:PutRolePolicy"]
+    else:
+        target = arn(service, resource)
+        actions = {"lambda": ["lambda:UpdateFunctionCode", "lambda:DeleteFunction"], "dynamodb": ["dynamodb:DeleteTable", "dynamodb:UpdateTable"],
+                   "sns": ["sns:DeleteTopic"], "sqs": ["sqs:DeleteQueue"]}[service]
+    for action in actions:
+        assert explicitly_denied(action, target), f"{action} on {target} is not explicitly denied"
+        assert not allowed(action, target)
+
+
+def test_a_product_cloudfront_distribution_user_pool_function_and_ses_identity_are_denied():
+    assert explicitly_denied("cloudfront:UpdateDistribution", "arn:aws:cloudfront::" + ACCOUNT + ":distribution/E1PRODUCTDIST1")
+    assert explicitly_denied("cloudfront:DeleteDistribution", "arn:aws:cloudfront::" + ACCOUNT + ":distribution/E2PRODUCTDIST2")
+    assert explicitly_denied("cloudfront:UpdateFunction", "arn:aws:cloudfront::" + ACCOUNT + ":function/acme-landing-rewrite")
+    assert explicitly_denied("cognito-idp:UpdateUserPool", arn("cognito-idp", "userpool/product-pool-one"))
+    assert explicitly_denied("ses:DeleteEmailIdentity", arn("ses", "identity/product.example.com"))
+    assert explicitly_denied("ses:PutConfigurationSetDeliveryOptions", arn("ses", "configuration-set/acme-auth-prod"))
+    assert not explicitly_denied("ses:CreateEmailIdentity", arn("ses", "identity/news.example.com"))
+
+
+def test_a_normal_newsroom_deploy_is_allowed_on_the_newsroom_names():
+    zone = "arn:aws:route53:::hostedzone/" + PARAMS["ZoneId"]
+    cases = [
+        ("lambda:CreateFunction", arn("lambda", "function:acme-news-publisher")),
+        ("lambda:CreateFunction", arn("lambda", "function:papyrus-acme-agent-wake")),
+        ("lambda:UpdateFunctionCode", arn("lambda", "function:amplify-exampleapp1-main-branch-1a2b3c4d5e-fn")),
+        ("dynamodb:CreateTable", arn("dynamodb", "table/Story-abcdefghijklmnopqrstuvwxyz-NONE")),
+        ("dynamodb:CreateTable", arn("dynamodb", "table/acme-news-cache")),
+        ("s3:CreateBucket", "arn:aws:s3:::acme-news-media"),
+        ("s3:PutBucketPolicy", "arn:aws:s3:::amplify-exampleapp1-main-storage"),
+        ("sqs:CreateQueue", arn("sqs", "papyrus-acme-agent-wakes.fifo")),
+        ("sns:CreateTopic", arn("sns", "acme-news-mail-events")),
+        ("scheduler:CreateScheduleGroup", arn("scheduler", "schedule-group/papyrus-acme-agent-schedules")),
+        ("events:PutRule", arn("events", "rule/acme-news-nightly")),
+        ("ses:CreateEmailIdentity", arn("ses", "identity/news.example.com")),
+        ("ses:CreateConfigurationSet", arn("ses", "configuration-set/acme-news-mail")),
+        ("iam:CreateRole", arn("iam", "role/acme-news-app-shell-AmplifyServiceRole-ABC", region="")),
+        ("iam:CreateRole", arn("iam", "role/amplify-exampleapp1-main-branch-1a2b3c4d5e-Role", region="")),
+        ("route53:ChangeResourceRecordSets", zone),
+        ("cloudformation:CreateStack", arn("cloudformation", "stack/amplify-exampleapp1-main-branch-1a2b3c4d5e/uuid")),
+        ("amplify:CreateBranch", arn("amplify", "apps/exampleapp1/branches/main")),
+        ("appsync:CreateGraphqlApi", arn("appsync", "apis/abcdefghijklmnopqrstuvwxyz")),
+        ("cognito-idp:CreateUserPool", arn("cognito-idp", "userpool/new-pool-one")),
+        ("cloudfront:CreateDistribution", "arn:aws:cloudfront::" + ACCOUNT + ":distribution/ENEWDIST"),
+    ]
+    for action, target in cases:
+        assert allowed(action, target), f"{action} on {target} is not allowed"
+
+
+def test_what_is_not_the_newsroom_is_not_allowed():
+    other_zone = "arn:aws:route53:::hostedzone/Z9999999999OTHERZONE"
+    cases = [
+        ("lambda:UpdateFunctionCode", arn("lambda", "function:some-other-function")),
+        ("lambda:UpdateFunctionCode", arn("lambda", "function:acme-send")),          # a bare product-style prefix
+        ("dynamodb:DeleteTable", arn("dynamodb", "table/acme-users")),
+        ("s3:DeleteBucket", "arn:aws:s3:::acme-logs"),
+        ("sns:Publish", arn("sns", "acme-alerts")),
+        ("iam:CreateRole", arn("iam", "role/acme-admin", region="")),
+        ("iam:CreateUser", arn("iam", "user/anyone", region="")),
+        ("iam:AttachRolePolicy", arn("iam", "role/OrganizationAccountAccessRole", region="")),
+        ("route53:ChangeResourceRecordSets", other_zone),
+        ("route53:DeleteHostedZone", "arn:aws:route53:::hostedzone/" + PARAMS["ZoneId"]),
+        ("route53:CreateHostedZone", "*"),
+        ("rds:DeleteDBCluster", arn("rds", "cluster:database-1")),
+        ("ec2:TerminateInstances", arn("ec2", "instance/i-0123456789abcdef0")),
+        ("ecr:DeleteRepository", arn("ecr", "repository/acme-frontend")),
+        ("ses:DeleteEmailIdentity", arn("ses", "identity/acme.example.com")),
+    ]
+    for action, target in cases:
+        assert not allowed(action, target), f"{action} on {target} is allowed"
+
+
+# ---- the limits ----
+
+
+def test_no_allow_statement_gives_iam_on_every_resource_or_an_iam_wildcard():
+    for statement in statements(*ALLOW_POLICIES, effect="Allow"):
+        actions = as_list(statement["Action"])
+        assert "*" not in actions, statement.get("Sid")
+        iam = [a for a in actions if a.lower().startswith("iam:")]
+        assert "iam:*" not in iam, statement.get("Sid")
+        if iam:
+            assert "*" not in as_list(statement["Resource"]), f"{statement.get('Sid')} allows IAM on every resource"
+
+
+def test_roles_are_created_and_given_policy_only_with_the_permissions_boundary():
+    boundary = cov.resolve({"Ref": "Boundary"}, TEMPLATE, PARAMS)
+    guarded = [s for s in statements(*ALLOW_POLICIES, effect="Allow") if {"iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy"} & set(as_list(s["Action"]))]
+    assert guarded
+    for statement in guarded:
+        assert statement["Condition"] == {"StringEquals": {"iam:PermissionsBoundary": boundary}}, statement.get("Sid")
+        assert not {"iam:DeleteRole", "iam:PassRole"} & set(as_list(statement["Action"]))  # the actions with no boundary key are in their own statement
+        for resource in as_list(statement["Resource"]):
+            assert re.search(r":role/(acme-news-|papyrus-acme-|amplify-exampleapp1-)\*$", resource), resource
+    deny = [s for s in statements(DENY_POLICY, effect="Deny") if s.get("Action") == "iam:CreateRole"]
+    assert deny and deny[0]["Condition"] == {"StringNotEquals": {"iam:PermissionsBoundary": boundary}}
+    # a role cannot lose its boundary, and the boundary and the execution policies cannot be edited by the deploy
+    blocked = {a for s in statements(DENY_POLICY, effect="Deny") for a in as_list(s.get("Action", []))}
+    assert {"iam:DeleteRolePermissionsBoundary", "iam:PutRolePermissionsBoundary", "iam:CreatePolicyVersion", "iam:DeletePolicy"} <= blocked
+    assert not allowed("iam:CreatePolicyVersion", boundary)
+    assert not allowed("iam:DeleteRolePermissionsBoundary", arn("iam", "role/acme-news-x", region=""))
+
+
+def test_route_53_is_only_the_named_zone_and_the_listed_records_and_never_zone_administration():
+    zone = "arn:aws:route53:::hostedzone/" + PARAMS["ZoneId"]
+    for statement in statements(*ALLOW_POLICIES, effect="Allow"):
+        route53 = [a for a in as_list(statement["Action"]) if a.lower().startswith("route53:")]
+        if not route53:
+            continue
+        assert "route53:*" not in route53
+        assert as_list(statement["Resource"]) in ([zone], ["arn:aws:route53:::change/*"]), statement.get("Sid")
+        assert not {a for a in route53 if re.search(r"Create|Delete|Associate|Disassociate|Update|DNSSEC|KeySigning|Tags", a)} - {"route53:ChangeResourceRecordSets"}
+    denies = {s["Sid"]: s for s in statements(DENY_POLICY, effect="Deny")}
+    assert denies["DenyRoute53OutsideTheZone"]["NotResource"] == [zone, "arn:aws:route53:::change/*"]
+    records = denies["DenyRecordNamesThatAreNotTheNewsrooms"]
+    assert records["Resource"] == zone
+    assert records["Condition"] == {"ForAnyValue:StringNotLike": {"route53:ChangeResourceRecordSetsNormalizedRecordNames": PARAMS["RecordNamePatterns"]}}
+    assert {"route53:CreateHostedZone", "route53:DeleteHostedZone"} <= set(denies["DenyZoneAdministration"]["Action"])
+
+
+def test_rds_ec2_ecr_vpc_and_the_account_are_granted_nowhere_and_are_denied():
+    prefixes = {a.split(":")[0].lower() for s in statements(*ALLOW_POLICIES, effect="Allow") for a in as_list(s["Action"])}
+    assert not prefixes & {"rds", "ec2", "ecr", "ecr-public", "vpc", "elasticloadbalancing", "organizations", "account", "route53domains"}, prefixes
+    denied = {a for s in statements(DENY_POLICY, effect="Deny") for a in as_list(s.get("Action", []))}
+    assert {"rds:*", "ec2:*", "ecr:*"} <= denied
+
+
+def test_the_deny_block_names_every_shared_service_the_allow_list_opens():
+    denied = {a.split(":")[0] for s in statements(DENY_POLICY, effect="Deny") for a in as_list(s.get("Action", []))}
+    assert {"lambda", "s3", "dynamodb", "cloudfront", "ses", "iam", "sns", "route53"} <= denied
+    for statement in statements(DENY_POLICY, effect="Deny"):
+        assert statement["Effect"] == "Deny" and ("Resource" in statement) != ("NotResource" in statement)
+
+
+def test_the_boundary_has_no_iam_ec2_rds_or_route_53_and_denies_the_product():
+    boundary = statements("Boundary")
+    allowed_actions = {a for s in boundary if s["Effect"] == "Allow" for a in as_list(s["Action"])}
+    assert not {a for a in allowed_actions if re.match(r"(?i)(iam:(?!PassRole)|ec2:|rds:|ecr|route53|organizations|account)", a)}, allowed_actions
+    assert any(s["Effect"] == "Deny" and glob(s["Resource"][0], arn("lambda", "function:acme-backend-sam-send")) for s in boundary)
+    pass_role = next(s for s in boundary if s.get("Action") == "iam:PassRole")
+    assert all(re.search(r":role/(acme-news-|papyrus-acme-|amplify-)", r) for r in pass_role["Resource"])
+
+
+# ---- the release test: a type the policy does not allow is named ----
+
+
+def inventory() -> dict:
+    return json.loads(cov.INVENTORY.read_text(encoding="utf-8"))
+
+
+def test_every_resource_type_of_the_synthesized_newsroom_is_covered_by_an_allow_statement():
+    missing = uncovered(inventory(), TEMPLATE)
+    assert not missing, "execution-policy.yaml does not allow: " + "; ".join(f"{t} needs {a}" for t, a in sorted(missing.items()))
+
+
+def test_the_inventory_is_made_from_both_the_app_shell_and_the_backend_and_every_action_is_mapped():
+    data = inventory()
+    assert any(s.startswith("app-shell:") for s in data["sources"]) and any(s.startswith("backend:") for s in data["sources"])
+    assert {"AWS::Amplify::App", "AWS::AppSync::GraphQLApi", "AWS::DynamoDB::Table", "AWS::Lambda::Function", "AWS::Cognito::UserPool"} <= set(data["resourceTypes"])
+    for resource_type in data["resourceTypes"]:
+        assert data["resourceTypes"][resource_type]["actions"] == cov.actions_for(resource_type), resource_type
+
+
+def test_a_resource_type_the_policy_does_not_allow_is_reported_and_named():
+    fixture = {"resourceTypes": {"AWS::RDS::DBInstance": {"actions": ["rds:*"]}, "AWS::Lambda::Function": {"actions": ["lambda:*", "iam:PassRole"]}}}
+    assert uncovered(fixture, TEMPLATE) == {"AWS::RDS::DBInstance": ["rds:*"]}
+
+
+def test_removing_a_service_from_the_template_makes_its_types_uncovered():
+    broken = copy.deepcopy(TEMPLATE)
+    document = broken["Resources"]["AllowDataAndCompute"]["Properties"]["PolicyDocument"]
+    document["Statement"] = [s for s in document["Statement"] if s["Sid"] != "DynamoDb"]
+    missing = uncovered(inventory(), broken)
+    assert "AWS::DynamoDB::Table" in missing and missing["AWS::DynamoDB::Table"] == ["dynamodb:*"]
+
+
+def test_a_service_wildcard_is_not_covered_by_a_narrower_action_of_the_same_service():
+    broken = copy.deepcopy(TEMPLATE)
+    for statement in broken["Resources"]["AllowDataAndCompute"]["Properties"]["PolicyDocument"]["Statement"]:
+        if statement["Sid"] == "DynamoDb":
+            statement["Action"] = "dynamodb:CreateTable"
+    assert "AWS::DynamoDB::Table" in uncovered(inventory(), broken)
+
+
+def test_an_unmapped_resource_type_stops_the_inventory_and_names_it():
+    with pytest.raises(cov.UnmappedType, match=r"AWS::Brand::NewThing"):
+        cov.build_inventory({"backend:defaults": {"AWS::Brand::NewThing"}})
+    assert cov.build_inventory({"backend:defaults": {"Custom::Whatever", "AWS::CDK::Metadata"}})["resourceTypes"]["Custom::Whatever"]["actions"] == []
+
+
+def test_resource_types_are_read_from_every_template_of_an_assembly_including_nested(tmp_path):
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "A.template.json").write_text(json.dumps({"Resources": {"X": {"Type": "AWS::SQS::Queue"}}}))
+    (tmp_path / "nested" / "B.nested.template.json").write_text(json.dumps({"Resources": {"Y": {"Type": "AWS::SNS::Topic"}}}))
+    assert cov.resource_types(tmp_path) == {"AWS::SQS::Queue", "AWS::SNS::Topic"}
+
+
+# ---- kept current: the version moves with the statements ----
+
+
+def test_policy_version_changes_whenever_the_statements_change():
+    history = cov.read_seal()
+    versions = [v for v, _ in history]
+    digests = [d for _, d in history]
+    assert versions == sorted(set(versions)) and len(set(digests)) == len(digests), "execution-policy.sha256 lists each version once, each with its own digest"
+    assert history[-1][1] == cov.statements_digest(TEMPLATE), (
+        "the statements of execution-policy.yaml changed: run `python infra/account/execution_policy_coverage.py seal`, "
+        "then set the PolicyVersion output to the version it prints"
+    )
+    assert history[-1][0] == ver.required_version(), "PolicyVersion in execution-policy.yaml must equal the last version in execution-policy.sha256"
+
+
+def test_editing_a_statement_changes_the_digest_and_editing_a_description_does_not():
+    edited = copy.deepcopy(TEMPLATE)
+    edited["Resources"]["AllowDataAndCompute"]["Properties"]["PolicyDocument"]["Statement"][0]["Action"] = "lambda:Invoke*"
+    assert cov.statements_digest(edited) != cov.statements_digest(TEMPLATE)
+    described = copy.deepcopy(TEMPLATE)
+    described["Description"] = "words only"
+    described["Resources"]["AllowDataAndCompute"]["Properties"]["Description"] = "other words"
+    assert cov.statements_digest(described) == cov.statements_digest(TEMPLATE)
+
+
+def test_the_required_version_is_read_from_the_template():
+    assert ver.required_version() == int(TEMPLATE["Outputs"]["PolicyVersion"]["Value"])
+
+
+def test_an_older_deployed_policy_blocks_the_build_with_a_message_to_apply_it_first(tmp_path):
+    template = tmp_path / "t.yaml"
+    template.write_text('Outputs:\n  PolicyVersion:\n    Description: x\n    Value: "5"\n  Other:\n    Value: "9"\n')
+    assert ver.required_version(template) == 5
+    assert ver.check_deployed(5, template) is None and ver.check_deployed(6, template) is None
+    message = ver.check_deployed(4, template)
+    assert "version 4" in message and "needs 5" in message and "Apply infra/account/execution-policy.yaml first" in message
+
+
+def run_cli(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(ROOT / "infra" / "pipeline" / "execution_policy_version.py"), *args], capture_output=True, text=True)
+
+
+def test_the_check_command_exits_2_when_older_and_0_when_current():
+    needed = ver.required_version()
+    current = run_cli("check", "--deployed", str(needed))
+    assert current.returncode == 0 and "current enough" in current.stdout
+    older = run_cli("check", "--deployed", str(needed - 1))
+    assert older.returncode == 2 and "Apply infra/account/execution-policy.yaml first" in older.stderr
+    garbage = run_cli("check", "--deployed", "None")
+    assert garbage.returncode == 2 and "whole number" in garbage.stderr
+    assert run_cli("required").stdout.strip() == str(needed)
+
+
+def test_a_template_without_one_policy_version_output_is_refused(tmp_path):
+    bad = tmp_path / "t.yaml"
+    bad.write_text("Outputs: {}\n")
+    with pytest.raises(ver.PolicyVersionError, match="exactly one PolicyVersion"):
+        ver.required_version(bad)

@@ -182,6 +182,61 @@ A zone, budget or role made by hand is **imported**, never replaced:
 - For a zone, the deploy then compares the zone's name servers to `infra/expected-nameservers.json` and fails if they differ. Pull requests show the same check in the read-only plan.
 - Imports into a live account are read by a person (the change set is in the job summary) before the first merge that triggers them.
 
+## Narrowed execution policy
+
+Story PPY-5d24eb (gap G6 of the DataParade move). `cdk bootstrap` gives CloudFormation an execution role with `AdministratorAccess` unless told otherwise, so a push that deploys the app shell or the Amplify backend could change anything in the account. In an account that also runs a product that is not acceptable. `infra/account/execution-policy.yaml` makes the policies that replace administrator: **only what a Papyrus newsroom deployment creates**, by service and by name, with an explicit deny on the product's names.
+
+What it makes (stack `<prefix>-execution-policy`):
+
+| Policy | What it is |
+| --- | --- |
+| `<prefix>-cfn-exec-data-compute` | Allow: Lambda, DynamoDB, S3, Logs, SQS, SNS, EventBridge, Scheduler, Step Functions, SSM, SES, CloudWatch, on the newsroom's names only |
+| `<prefix>-cfn-exec-edge-iam` | Allow: nested stacks, AppSync, Cognito, Amplify, CloudFront, ACM, Route 53 records in one zone, Backup, and IAM roles under the newsroom's names **only with the permissions boundary** |
+| `<prefix>-cfn-exec-deny` | Explicit deny, which no allow overrides: the product's names (Lambda, S3, DynamoDB, IAM, CloudFront, SES, SNS, SQS and the rest), its CloudFront distributions and Cognito pools by id, SES beyond the one identity, Route 53 outside the zone and the listed record names, zone administration, RDS, EC2, ECR, role creation without the boundary, and changes to the boundary or to these policies |
+| `<prefix>-boundary` | The permissions boundary every role the deploy creates must carry. Attached to nothing by this stack |
+
+There are three execution policies and not one because IAM caps a managed policy at 6144 characters; `cdk bootstrap` takes a comma-separated list, and the stack's `ExecutionPolicyArns` output is that list.
+
+The newsroom owns three name stems and nothing else: `<Prefix>-*` (what the deployment names, for example `acme-news`), `papyrus-<BrandId>-*` (what Papyrus names from the brand id) and `amplify-<AmplifyAppId>-*` (what Amplify Gen 2 names; `*` until the app exists, then set the id on the next apply). Amplify's data tables are named `<Model>-<api id>-NONE`, which no prefix controls, so `table/*-NONE` is allowed and the explicit deny names the product's tables. The prefix has two or more parts and is never a bare product prefix: `Prefix` has a pattern that refuses `acme`, and the template never allows `acme-*`. The newsroom's site id should equal the prefix so that the app shell stack and its roles (`<siteId>-app-shell-...`, `<siteId>-papyrus-authoring`) fall under it.
+
+What is not granted at all: RDS, EC2, ECR, VPC, Route 53 hosted-zone administration, Organizations, the account. IAM is never `iam:*` and never on every resource.
+
+### Apply it first, from code
+
+The policy cannot come from a pipeline that has no role yet, so a person applies it once, before `cdk bootstrap`, with the product's names read first (read-only AWS calls: Lambda, S3, DynamoDB, CloudFront, Cognito, IAM names and ids):
+
+```bash
+aws cloudformation deploy --stack-name <prefix>-execution-policy \
+  --template-file infra/account/execution-policy.yaml --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides Prefix=<prefix> BrandId=<brand id> ZoneId=<zone id> \
+    RecordNamePatterns='<newsroom host>,*.<newsroom host>,<mail domain>,*.<mail domain>' SesIdentityDomain=<mail domain> \
+    ProductNamePrefixes='<product name patterns, each ending in *>' \
+    ProductDistributionIds='<ids or none>' ProductUserPoolIds='<ids or none>'
+```
+
+The ids and names are parameters, so none is written in Git. Read the change set before executing it, as for every account change. Then bootstrap with the three policies (a person step; the roles do not exist before it):
+
+```bash
+cdk bootstrap aws://<account>/<region> \
+  --cloudformation-execution-policies "$(aws cloudformation describe-stacks --stack-name <prefix>-execution-policy \
+      --query "Stacks[0].Outputs[?OutputKey=='ExecutionPolicyArns'].OutputValue" --output text)"
+```
+
+Roles the deploy creates must carry the boundary (output `BoundaryPolicyArn`): the policy denies `iam:CreateRole` without it. The Papyrus CDK apps do not set it yet on a dedicated newsroom (the shared tier does, `amplify/shared-stack/isolation.ts`); until they do, the first deploy through this policy stops at the first role with a permission error. That is a gap to close before the first real deploy, not something to loosen here.
+
+### How it stays current
+
+1. **A release test** (`procedures/newsroom/tests/test_execution_policy.py`) loads the template and the inventory `infra/account/execution-policy-coverage.json`, which `infra/account/execution_policy_coverage.py generate` makes by synthesizing the reference newsroom (the app shell for every example site, and the Amplify backend) and listing every CloudFormation resource type with the IAM actions it needs. The test fails, naming the type, when an allow statement does not cover one. It also holds the limits: the boundary on roles, no IAM wildcard, Route 53 only in the zone, the deny block, no account id. `python infra/account/execution_policy_coverage.py check` synthesizes again and fails when the committed inventory is out of date, so a Papyrus change that adds a resource type cannot reach a release unseen.
+2. **A version** `PolicyVersion` (an output of the template). Any change to a statement needs a new version in the same pull request: `infra/account/execution-policy.sha256` lists each version with the digest of the statements, `python infra/account/execution_policy_coverage.py seal` appends the next one, and the test fails when the statements and the last line disagree or when `PolicyVersion` is not the last line's version. The release notes of a release that bumps it say "execution policy changed".
+3. **A build that refuses to run on an old policy.** `python infra/pipeline/execution_policy_version.py check --deployed N` exits 2, with a message to apply the new policy first, when `N` is older than the template of the pinned Papyrus needs. `N` is the deployed stack's output:
+
+   ```bash
+   aws cloudformation describe-stacks --stack-name <prefix>-execution-policy \
+     --query "Stacks[0].Outputs[?OutputKey=='PolicyVersion'].OutputValue" --output text
+   ```
+
+   A site's build runs that first. The operator therefore applies the new policy version (a change set, read) **before** bumping the Papyrus pin.
+
 ## What a person still does
 
 Nothing else can be automated:
@@ -271,7 +326,7 @@ Not covered by `local-apply`: the app-shell CDK stack (`papyrus-infra synth`, th
 
 ## Not covered yet
 
-- A tighter CloudFormation execution policy for the app shell (see "The app shell").
+- Papyrus's own CDK apps do not yet put the permissions boundary on the roles they create in a dedicated newsroom (see "Narrowed execution policy").
 - The CDK bootstrap stack (`CDKToolkit`) is CDK's own template, usually made by `cdk bootstrap`. It is a hand-made resource in most accounts. Adopting it means importing it with the template version the CDK CLI ships; see the epic.
 - The Anthus accounts' hand-made roles, zones and providers (story PPY-b5ddec): design and dry-run only, each import read by Ryan first.
 - Seeding accounts from the organisation level with StackSets (story PPY-a41df9) and the client-owned-account access stack (story PPY-1f6e73): designs in the Humorus epic HUM-be87f4.
