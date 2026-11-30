@@ -78,10 +78,22 @@
         "model": "claude-opus-5-5",
         "name": "builder"
       }
+    },
+    {
+      "id": "c6e94513-b1d9-4efe-a45d-d7e9aef9a36c",
+      "author": "home",
+      "text": "Decisions 2026-11-30 (Ryan, via coordinator): (1) local-apply keeps refusing unpushed commits: a deploy must match a pushed, receipted commit. (2) The CDK app-shell deploy is gated with the same typed confirmation (PPY-c22f15, built, PR 1970, da9ad1640). (3) Site id and execution-policy Prefix are both dataparade-news. Boundary on roles built (PPY-61e96f, PR 1971, 8b3b1ff7c).",
+      "created_at": "2026-11-30T22:24:28.525828Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
     }
   ],
   "created_at": "2026-11-30T18:16:22.325232Z",
-  "updated_at": "2026-11-30T21:40:00.738351Z",
+  "updated_at": "2026-11-30T22:24:28.529432Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
