@@ -1,0 +1,3 @@
+# PolicyVersion and the SHA-256 of the template's statements at that version, oldest first. Appended by
+# `python infra/account/execution_policy_coverage.py seal`; the release test fails when the statements change without a new line here.
+1 678892bd38166aebfcf805c0daf8c1f84d307938510c725bfbb83e650a056969

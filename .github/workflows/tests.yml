@@ -72,6 +72,14 @@ jobs:
       # The app-shell CDK app must type-check cleanly with no TS_NODE_TRANSPILE_ONLY escape hatch.
       - run: npm run build
         working-directory: infra/amplify-app-shell
+      # The CDK execution policy covers what the synthesized reference newsroom needs (infra/account/execution-policy.yaml, PPY-5d24eb): the committed
+      # inventory is current. The release test (test_execution_policy.py) holds the template to that inventory.
+      - name: Execution policy inventory matches the synthesized newsroom
+        run: python3 infra/account/execution_policy_coverage.py check
+      - name: Execution policy template lints
+        run: |
+          python3 -m pip install --disable-pip-version-check cfn-lint==1.57.1
+          cfn-lint infra/account/execution-policy.yaml
 
   ts-build:
     needs: reuse

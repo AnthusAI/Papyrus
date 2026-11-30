@@ -1,0 +1,40 @@
+Feature: A newsroom deploy cannot change what is not Papyrus
+  Ryan's decision (2026-11-30): an account that also runs a product is bootstrapped with a narrowed CDK execution policy, never administrator.
+  infra/account/execution-policy.yaml creates the managed policies (allow-list, explicit deny, permissions boundary); `cdk bootstrap` then names
+  them in --cloudformation-execution-policies. The inventory infra/account/execution-policy-coverage.json is generated from the synthesized
+  reference newsroom by infra/account/execution_policy_coverage.py, and the release test keeps the template and the inventory in step.
+  These scenarios are checked by procedures/newsroom/tests/test_execution_policy.py and, for the template, by cfn-lint in CI. The scenarios
+  that need a real account (a denied deploy, a normal deploy) are checked by the person who applies the policy, with a read of the change set.
+
+  Scenario: A deploy that tries to change a non-Papyrus resource is refused
+    Given the account is bootstrapped with the narrowed execution policy
+    When a deploy tries to modify or delete a table, bucket, function or distribution that is not a Papyrus newsroom resource
+    Then CloudFormation is denied and the stack rolls back
+    And the product resource is unchanged
+    And the template carries an explicit deny, which no allow can override, on the product's name prefixes
+    And the newsroom prefix is never a bare product prefix
+
+  Scenario: A normal newsroom deploy succeeds
+    Given the narrowed policy
+    When the app shell and the Amplify backend deploy
+    Then every resource is created or updated without a permission error
+    And every resource type of the synthesized reference newsroom has an allow statement for its service
+
+  Scenario: A new service is caught before release
+    Given a Papyrus change adds a resource type the policy does not allow
+    When the release test synthesizes the reference newsroom
+    Then the test fails and names the missing type
+    And editing the template without bumping PolicyVersion also fails the test
+
+  Scenario: An old policy blocks a newer pin
+    Given the deployed policy version is older than the Papyrus pin requires
+    When a build starts
+    Then it stops with a message to apply the new policy first
+
+  Scenario: The policy cannot be used to escape its own limits
+    Given the narrowed policy
+    Then IAM roles can be created only with the permissions boundary and only under the prefix or an Amplify name
+    And no statement allows IAM on every resource
+    And Route 53 changes are limited to the named zone and the listed record names
+    And RDS, EC2, ECR, VPC and Route 53 zone administration are not granted
+    And no account id is written in the template
