@@ -424,7 +424,7 @@ def run_deploy_render_task(client) -> dict:
     # The flags an older release raised for held translations have no purpose (no translation is held), once per site (localize/legacy_flags.py).
     print(json.dumps(ensure_localize_flags_closed(client, context.writer, now=utc_now_iso, echo=lambda line: None)))
     # The announcement rules were one object and are a list now (announcements/rules_migration.py): the stored document moves once per site, taking effect now, so no old Story is newly announceable.
-    print(json.dumps(ensure_rules_are_a_list(client.graphql, context.writer, now=utc_now_iso)))
+    print(json.dumps(ensure_rules_are_a_list(client, context.writer, now=utc_now_iso)))
     ensure_default_editorial_policies(client)
     if targeted_invalidation(os.environ):
         context.invalidate = None  # the default, "targeted": a deploy never purges; pages age out with the HTML lifetime (PPY-2745c1)
