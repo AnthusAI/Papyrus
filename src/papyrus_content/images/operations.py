@@ -132,6 +132,8 @@ class Operation:
     audience: Literal["staff"] = "staff"   # readers get no image operations
     positional: tuple[str, ...] = ()       # input properties the CLI takes as plain words, in order
     flags: tuple[tuple[str, str], ...] = ()    # (input property, CLI flag name) where the flag is not the property in kebab-case
+    pairs: tuple[tuple[str, str, tuple[tuple[str, str], ...], bool], ...] = ()   # (list-of-records property, CLI flag, (key word, record field) pairs, numbered): `--flag key=value key=value` makes one record; numbered flags start with the record's number
+    document_flags: tuple[tuple[str, str], ...] = ()   # (input property, CLI flag): the flag names a JSON or YAML file that fills the property
     file_field: str | None = None          # the property the CLI fills from --file (a JSON or YAML document)
     picture_field: str | None = None       # the property the CLI fills by uploading the picture --file names (an id the upload step returns)
     notes: str = ""                        # anything a reader needs that the schemas cannot say
@@ -628,24 +630,53 @@ STORY_LINEAGE = text("The lineage id of the Story.")
 EDIT_WINDOW = record({"kind": text("The kind of Announcement, such as story_published or roundup. Absent: every kind."), "channel": text("The channel, such as x or email. Absent: every channel."),
                       "windowMinutes": whole("Minutes from the Delivery's creation to its release: how long it stays a draft that people edit.", minimum=0),
                       "lockLeadMinutes": whole("Minutes before the release that the Delivery locks for the send job. At most the window; 0 is no separate lock.", minimum=0)}, ("windowMinutes",))
+RULE = record({"storyTypes": many(choice("article", "post"), "The Story types the rule announces: article, post. References are never announced."),
+               "sections": many(text(), "Limit the rule to these sections. Empty: every section."),
+               "minStars": whole("The lowest star rating the rule announces, 3 to 5 (never below the quality floor of 3 stars; the floors still apply on top: a 5 counts only from a person)."),
+               "effectiveFrom": text("Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time.")},
+              ("storyTypes", "minStars"))
+RULE_CHANGE = record({"rule": whole("The rule's number, from 1, as `settings show` lists them."),
+                      "storyTypes": many(choice("article", "post"), "Replace the rule's Story types."), "sections": many(text(), "Replace the rule's sections (an empty list: every section)."),
+                      "minStars": whole("Replace the rule's bar, 3 to 5.")}, ("rule",))
+#: How the command line spells a rule: `--add-rule types=post min-stars=4 sections=security,ai`. (key word, rule field)
+RULE_WORDS = (("types", "storyTypes"), ("sections", "sections"), ("min-stars", "minStars"))
 SETTINGS = record({
-    "mode": choice("off", "dry_run", "on"), "rules": {"type": "object", "description": "minStars, storyTypes, sections and requireReviewedSource: what is announced."},
+    "mode": choice("off", "dry_run", "on"), "rules": many(RULE, "The announcement rules, in order. A Story is announced when any rule matches; each rule has its own bar for the Story types it names."),
+    "requireReviewedSource": flag("On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule."),
     "budget": {"type": ["number", "null"], "description": "Dollars for each X billing cycle. No default."}, "billingCycleDay": {"type": ["integer", "null"]},
     "prices": {"type": "object", "description": "X's price list: createPost, createPostWithUrl, deletePost, readPost in dollars, and asOf, the date it was copied."},
     "labelConfirmed": flag(), "spacing": {"type": "object", "description": "Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing."},
     "pause": {"type": "object", "description": "paused, reason (budget, disconnected or manual), detail, by and at."},
     "editWindows": many(EDIT_WINDOW),
 }, ("mode",))
-_EX_SETTINGS = {"mode": "dry_run", "rules": {"minStars": 5, "storyTypes": ["article"], "sections": [], "requireReviewedSource": False}, "budget": 10, "billingCycleDay": 1,
+_EX_SETTINGS = {"mode": "dry_run", "rules": [{"storyTypes": ["article"], "sections": [], "minStars": 5, "effectiveFrom": "2026-11-12T10:00:00Z"}], "requireReviewedSource": False, "budget": 10, "billingCycleDay": 1,
                 "prices": {"createPost": 0.015, "createPostWithUrl": 0.2, "deletePost": 0.01, "readPost": 0.005, "asOf": "2026-11-12"}, "labelConfirmed": True,
                 "editWindows": [{"kind": "story_published", "channel": "x", "windowMinutes": 20, "lockLeadMinutes": 5}],
                 "pause": {"paused": False, "reason": None, "detail": None, "by": None, "at": None}}
+
+_RULE_PAIRS = (("addRules", "--add-rule", RULE_WORDS, False), ("changeRules", "--change-rule", RULE_WORDS, True))
+_SETTINGS_CHANGES = {
+    "mode": choice("off", "dry_run", "on", description="Off (default), Dry run (builds the post, sends nothing) or On."),
+    "rules": many(RULE, "Replace the whole list of rules (`--rules-file`). Give it on its own, without the changes below. Each rule's `effectiveFrom` is set by the server."),
+    "addRules": many(RULE, "Rules to add at the end: storyTypes, optional sections and minStars (3 to 5). They take effect now."),
+    "changeRules": many(RULE_CHANGE, "Changes to existing rules by number. A rule whose types, sections or bar change takes effect now."),
+    "removeRules": many(whole("A rule's number, from 1, as `settings show` lists them."), "Rules to remove, by number."),
+    "requireReviewedSource": flag("On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent "
+                                  "on a person's recorded instruction). Off by default. One setting for the whole site."),
+    "budget": text("Dollars for each X billing cycle, such as 10.00. No default."), "billingCycleDay": whole("The day of the month your X billing cycle starts."),
+    "prices": {"type": "object", "description": "X's price list in dollars: createPost, createPostWithUrl, deletePost, readPost, and asOf (YYYY-MM-DD, the date you copied it)."},
+    "labelConfirmed": flag("The account shows X's Automated label, managed by a person's account."),
+    "spacing": {"type": "object", "description": "Minutes between one post and the next on a channel account, by account (<channel>#<account>, such as x#handle). A number sets it, null takes it away; "
+                                                  "an account that is not named keeps what it has. Empty by default: no spacing."},
+    "editWindows": many(EDIT_WINDOW, "How long a Delivery stays a draft that people edit, and how long before its release it locks, for each kind of Announcement and channel. "
+                                     "The narrowest entry that fits wins. This replaces the whole list; an empty list means no window."),
+}
 
 ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "announcements_dry_run", ("dry-run",), "Build the exact post a Story would get (text, link with its UTM tags, length, every check) without sending or recording anything.", "read",
         obj({"story": STORY_LINEAGE}, ("story",)),
-        record({"lineageId": text(), "eligible": flag(), "reason": text(), "text": text(), "post": text(), "link": text(), "weight": whole(minimum=0),
+        record({"lineageId": text(), "eligible": flag(), "reason": text(), "ruleWords": text("The rule that matched, or why none did, in words."), "text": text(), "post": text(), "link": text(), "weight": whole(minimum=0),
                 "checks": many({"type": "object"}), "passed": flag(), "failures": many(text()), "sent": flag()}, ("lineageId", "post", "weight", "passed", "sent")),
         ("not_found",), (Example({"story": "story-1"}, {"lineageId": "story-1", "eligible": True, "reason": "eligible", "text": "A look at secrets.", "post": "A look at secrets.\n\nhttps://example.org/s?utm_source=x",
                                                           "link": "https://example.org/s?utm_source=x", "weight": 45, "checks": [], "passed": True, "failures": [], "sent": False}),),
@@ -667,29 +698,30 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         agent_rung=PERSON_ONLY,
     ),
     Operation(
-        "announcements_settings_show", ("settings", "show"), "Show the site's announcement settings: mode, bar, Story types, sections, account, budget, prices and the pause.", "read",
+        "announcements_settings_show", ("settings", "show"), "Show the site's announcement settings: mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause.", "read",
         obj({}), record({"settings": SETTINGS, "connection": {"type": "object", "description": "The X connection's status: connection, handle, accountId and refresh health. Never a secret."}}, ("settings", "connection")), (),
         (Example({}, {"settings": _EX_SETTINGS, "connection": {"connection": "connected", "handle": "@mom_test", "accountId": "mom"}}),), group="announcements",
     ),
     Operation(
         "announcements_settings_set", ("settings", "set"), "Change announcement settings. Every rule is checked and every problem listed; nothing is saved when any fails.", "write",
-        obj({"mode": choice("off", "dry_run", "on", description="Off (default), Dry run (builds the post, sends nothing) or On."),
-             "minStars": whole("The lowest star rating that is announced, 1 to 5, never below the quality floor (3 stars)."),
-             "storyTypes": many(text(), "Story types that are announced: article, post. References are never announced."), "sections": many(text(), "Limit to these sections."),
-             "requireReviewedSource": flag("On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent "
-                                          "on a person's recorded instruction). Off by default."),
-             "budget": text("Dollars for each X billing cycle, such as 10.00. No default."), "billingCycleDay": whole("The day of the month your X billing cycle starts."),
-             "prices": {"type": "object", "description": "X's price list in dollars: createPost, createPostWithUrl, deletePost, readPost, and asOf (YYYY-MM-DD, the date you copied it)."},
-             "labelConfirmed": flag("The account shows X's Automated label, managed by a person's account."),
-             "spacing": {"type": "object", "description": "Minutes between one post and the next on a channel account, by account (<channel>#<account>, such as x#handle). A number sets it, null takes it away; "
-                                                           "an account that is not named keeps what it has. Empty by default: no spacing."},
-             "editWindows": many(EDIT_WINDOW, "How long a Delivery stays a draft that people edit, and how long before its release it locks, for each kind of Announcement and channel. "
-                                                "The narrowest entry that fits wins. This replaces the whole list; an empty list means no window.")}),
-        record({"settings": SETTINGS, "released": many({"type": "object"})}, ("settings", "released")), ("settings_refused", "blocked"),
-        (Example({"minStars": 5}, {"settings": _EX_SETTINGS, "released": []}),), group="announcements",
+        obj(_SETTINGS_CHANGES), record({"settings": SETTINGS, "released": many({"type": "object"})}, ("settings", "released")), ("settings_refused", "blocked"),
+        (Example({"addRules": [{"storyTypes": ["post"], "minStars": 4}]}, {"settings": _EX_SETTINGS, "released": []}),), group="announcements",
+        pairs=_RULE_PAIRS, document_flags=(("rules", "--rules-file"),), flags=(("removeRules", "remove-rule"),),
         notes="A person only: it sets what the publication says in public and how much it may spend. Human review is not here: it is the announce rung of the agent policy (announcements_review_set). "
-              "prices, spacing and editWindows are given with --input-file. The X account is connected in the browser, never here. Raising the budget, or any change while Deliveries wait on a guard, puts the Deliveries that waited back to ready.",
+              "Rules are numbered from 1 as `settings show` lists them. `--add-rule types=post min-stars=4` adds a rule (types and sections are comma lists: `types=article,post sections=ai,security`); "
+              "`--change-rule 2 min-stars=4` changes the keys it names and keeps the rest; `--remove-rule 2` removes it; `--rules-file rules.json` replaces the whole list with the rules in the file. "
+              "Changes use the numbers as they were before this command, and apply as changes, then removals, then additions. A new rule, or a rule whose types, sections or bar change, takes effect now: "
+              "only Stories published, or rated up to its bar, from then on are announced under it (no backlog). A rule you leave alone keeps its time. "
+              "`--dry-run` checks everything and shows the rules as they would be (`settings check`), saving nothing. prices, spacing and editWindows are given with --input-file. "
+              "The X account is connected in the browser, never here. Raising the budget, or any change while Deliveries wait on a guard, puts the Deliveries that waited back to ready.",
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
+    ),
+    Operation(
+        "announcements_settings_check", ("settings", "check"), "Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings set`, the same refusals.", "read",
+        obj(_SETTINGS_CHANGES), record({"settings": SETTINGS}, ("settings",)), ("settings_refused",),
+        (Example({"addRules": [{"storyTypes": ["post"], "minStars": 4}]}, {"settings": _EX_SETTINGS}),), group="announcements",
+        pairs=_RULE_PAIRS, document_flags=(("rules", "--rules-file"),), flags=(("removeRules", "remove-rule"),),
+        notes="What `settings set --dry-run` runs. A new rule's `effectiveFrom` shows the time it would take effect if saved now.",
     ),
     Operation(
         "announcements_account_status", ("account", "status"), "Show mode, pause, the cycle's spend against the budget, and the connected account.", "read",
@@ -986,15 +1018,17 @@ LIST_OPERATIONS: tuple[Operation, ...] = (
         "announcements_explain", ("explain",), "Why a Story was or was not announced, for each channel, naming the rule; or what a Delivery's draft read. Reads the rules; writes nothing.", "read",
         obj({"story": STORY_LINEAGE, "delivery": text("Ask instead about a Delivery: the guideline layers (scope, item, version, hash) and the examples its draft read.")}),
         record({"story": text(), "title": text(), "stars": whole(minimum=0),
-                "channels": many(record({"channel": text(), "announced": flag(), "rule": text("The rule: announced, off, not_published, type_not_announced, section_not_announced, below_bar, "
+                "channels": many(record({"channel": text(), "announced": flag(), "rule": text("The answer's code: announced, off, not_published, no_rules, type_not_announced, section_not_announced, below_bar, before_rule, time_unknown, "
                                                                                                  "below_floor, machine_five, story_not_reviewed, no_delivery or would_announce."),
-                                         "words": text(), "delivery": text()}, ("channel", "announced", "rule", "words"))),
+                                         "words": text(), "delivery": text(),
+                                         "matchedRule": whole("The number of the announcement rule that matched the Story (from 1), when one did."),
+                                         "ruleWords": text("The matching rule in words, such as Matched the rule for posts: 4 stars or more.")}, ("channel", "announced", "rule", "words"))),
                 "delivery": text("The Delivery asked about."), "recorded": flag(), "words": text(), "storyVersion": {"type": ["integer", "null"]}, "model": {"type": ["string", "null"]},
                 "guidelineLayers": many({"type": "object"}, "Each guideline layer the draft read: scope, itemId, versionNumber, contentHash."),
                 "examples": many(record({"delivery": text(), "state": text(), "scope": {"type": ["string", "null"]}}, ("delivery", "state")), "The examples the draft read, and whether each is still on.")}, ()),
         ("not_found", "invalid_input"),
         (Example({"story": "slow-water"}, {"story": "slow-water", "title": "Slow water", "stars": 2,
-                                           "channels": [{"channel": "x", "announced": False, "rule": "below_bar", "words": "It has 2 stars, and the bar for announcements is 3 stars."}]}),
+                                           "channels": [{"channel": "x", "announced": False, "rule": "below_bar", "words": "Its rating is below the bar of the rule for articles: 2 stars, and the bar is 5."}]}),
          Example({"delivery": "announcement-1#x#handle#g1"}, {"delivery": "announcement-1#x#handle#g1", "recorded": True, "storyVersion": 3, "model": "gpt-6-luna",
                                                                 "guidelineLayers": [{"scope": "publication", "itemId": "item-1", "versionNumber": 4, "contentHash": "ab12"}],
                                                                 "examples": [{"delivery": "announcement-0#x#handle#g1", "state": "active", "scope": "channel"}],

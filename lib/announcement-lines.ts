@@ -29,6 +29,8 @@ export type DeliveryLine = Marked & {
   waitingFor?: string | null;
   nextAttemptAt?: string | null;
   blockedReason?: string | null;
+  /** Which announcement rule matched, in plain words (for example "Matched the rule for posts: 4 stars or more."). */
+  rule?: string | null;
   attempts: number;
   lastAttempt?: AttemptLine | null;
   resultUrl?: string | null;

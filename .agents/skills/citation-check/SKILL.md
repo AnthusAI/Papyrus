@@ -9,6 +9,8 @@ description: Do the Fact-check step of a Papyrus Story — for every citation, c
 
 Every Story publishes only after every citation has been checked. You do the reading and the judging; the command proves what code can (the source answers at its address, each quote is in its source, every source and passage is answered) and refuses anything less. It never judges support for you, so the honesty of the answers is yours.
 
+A Story cites a source in either of two ways, and both are checked: a `[@key]` marker naming an entry in the front matter `citations`, or an ordinary inline link to an outside address (`[words](https://...)`). An inline link becomes a source keyed `inline-link-N` in the worklist, and the sentence holding it is its cited passage. Links within the site and pictures are not sources. Which way a Story cites is the publication's editorial choice; the check is the same.
+
 ## The three questions, for every source
 
 1. **Does it exist?** Open the citation's address yourself. A citation you cannot find at its address, by its title, or by its DOI is not a source: find where it lives now, or replace it, or cut the claim. Never invent a URL, a title, an author or a date.
@@ -19,7 +21,7 @@ Every Story publishes only after every citation has been checked. You do the rea
 
 1. `papyrus stories next --story LINEAGE` shows whether `fact_check` is open. Pull the version you are checking (`papyrus stories versions`, then `stories pull --version N` if the current one is not the one to publish).
 2. Get the worklist: `papyrus stories fact-check --story LINEAGE --worklist-file answers.yaml`.
-3. Read every source and fix the draft before answering: rewrite or cut unsupported claims, swap in primary sources in the front matter `citations`, and save the new version with `stories save-version`. Every edit makes a new version, so get a fresh worklist after the last edit and fill that one in.
+3. Read every source and fix the draft before answering: rewrite or cut unsupported claims, swap in primary sources (in the front matter `citations`, or in the inline link's address), and save the new version with `stories save-version`. Every edit makes a new version, so get a fresh worklist after the last edit and fill that one in.
 4. Fill in each source: `exists: confirmed`, `sourceKind`, `primary: true|false`, and `primarySearch` for any source that is not primary. Fill in each passage's `support.KEY` with the exact line. A site that will not give its text to a program (paywall, bot block, a PDF behind a form) needs its text saved from a browser to a file beside the answers, named in `sourceTextFile`.
 5. Dry run, then record: `papyrus stories fact-check --story LINEAGE --record answers.yaml --agent "YOUR NAME" --dry-run`, fix every `finding` row, and run it again without `--dry-run`. The step closes with your quotes in its note.
 

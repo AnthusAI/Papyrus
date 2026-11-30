@@ -3,6 +3,12 @@
 Stored as one JSON document (the ``AnnouncementSettings`` model, id ``settings``), like the editorial check settings.
 Only the ``announcements`` function writes it, so every rule below is enforced on the server. Nothing is announced until
 the owner turns the mode on.
+
+**The rules are an ordered list.** Each rule says which Stories it announces: ``storyTypes`` (at least one), ``sections`` (empty: every section) and ``minStars`` (3 to 5; the floors
+in ``intake.py`` still apply on top of every rule). A Story is announced when ANY rule matches, so for one type the lowest matching bar wins. Each rule also carries
+``effectiveFrom``, a UTC time the server sets (never the client): when the rule was created, or when its types, sections or bar last changed. A Story is announced under a rule
+only if it was published, or reached the rule's bar, at or after that time (``eligibility.py``), so turning a rule on announces no backlog. ``requireReviewedSource`` is not part of a
+rule: it is a condition on the input for the whole site (``intake.py``), the same for every rule, so it is a setting of its own beside ``rules``.
 """
 
 from __future__ import annotations
@@ -26,7 +32,9 @@ DEFAULT_PRICES = {"createPost": 0.015, "createPostWithUrl": 0.2, "deletePost": 0
 DEFAULT_SETTINGS: dict[str, Any] = {
     "mode": "off",
     "pause": {"paused": False, "reason": None, "detail": None, "by": None, "at": None},
-    "rules": {"minStars": MAX_STARS, "storyTypes": list(STORY_TYPES), "sections": [], "requireReviewedSource": False},
+    # No rule announces nothing: the owner adds the rules (``validate`` asks for one before Dry run or On).
+    "rules": [],
+    "requireReviewedSource": False,
     "budget": None,
     # The day of the month the owner's X billing cycle starts (1 to 31): the budget is per cycle, so the spend counter needs to know where a cycle begins.
     "billingCycleDay": None,
@@ -51,26 +59,72 @@ def _fail(code: str, message: str) -> AnnouncementError:
     return AnnouncementError(code, message)
 
 
+RULE_KEYS = ("storyTypes", "sections", "minStars", "effectiveFrom")
+
+
+def validate_rules(value: Any) -> list[dict[str, Any]]:
+    """The rule list checked, each rule in its stored shape but without ``effectiveFrom`` (the server stamps that: ``AnnouncementSettings.save``). Rules are numbered from 1 in every message,
+    the way ``papyrus announcements settings show`` and the console number them. An empty list is allowed (nothing is announced); ``validate`` asks for a rule before Dry run or On."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise _fail("rules_invalid", "Rules are a list: each rule has Story types and a star minimum.")
+    checked: list[dict[str, Any]] = []
+    for number, rule in enumerate(value, 1):
+        checked.append(_rule(number, rule))
+    for number, rule in enumerate(checked, 1):
+        for earlier, other in enumerate(checked[: number - 1], 1):
+            if rule_key(rule) == rule_key(other):
+                raise _fail("rule_repeated", f"Rule {number} repeats rule {earlier}.")
+    return checked
+
+
+def _rule(number: int, rule: Any) -> dict[str, Any]:
+    if not isinstance(rule, dict):
+        raise _fail("rules_invalid", f"Rule {number} is not a rule: give its Story types and a star minimum.")
+    for key in rule:
+        if key == "requireReviewedSource":
+            raise _fail("rule_field_unknown", f"Rule {number} has reviewed only. That is one setting for the whole site, not a rule.")
+        if key not in RULE_KEYS:
+            raise _fail("rule_field_unknown", f"Rule {number} has a setting this site does not know: {key!r}. A rule has storyTypes, sections and minStars.")
+    types = rule.get("storyTypes")
+    if not isinstance(types, list) or not types:
+        raise _fail("types_invalid", f"Rule {number} has no Story types. Choose Articles, Posts or both.")
+    for kind in types:
+        if kind not in STORY_TYPES:
+            raise _fail("types_invalid", f"Rule {number} names {kind!r}, which is not a Story type that is announced. Choose Articles or Posts; References are never announced.")
+    stars = rule.get("minStars")
+    if not isinstance(stars, int) or isinstance(stars, bool):
+        raise _fail("stars_invalid", f"Rule {number} needs a minimum star rating from {QUALITY_FLOOR_STARS} to {MAX_STARS}.")
+    if stars < QUALITY_FLOOR_STARS:
+        raise _fail("below_quality_floor", f"Rule {number} can't go below your quality floor of {QUALITY_FLOOR_STARS} stars.")
+    if stars > MAX_STARS:
+        raise _fail("stars_invalid", f"Star ratings stop at {MAX_STARS} (rule {number}).")
+    sections = rule.get("sections", [])
+    if not isinstance(sections, list) or any(not isinstance(item, str) or not item for item in sections):
+        raise _fail("sections_invalid", f"Rule {number}: sections must be a list of section names.")
+    return {"storyTypes": [kind for kind in STORY_TYPES if kind in types], "sections": list(dict.fromkeys(sections)), "minStars": stars}
+
+
+def rule_key(rule: dict[str, Any]) -> tuple[frozenset[str], frozenset[str], int]:
+    """What a rule means: the types and sections as sets, and the bar. Two rules with the same key announce the same Stories."""
+    return frozenset(rule.get("storyTypes") or []), frozenset(rule.get("sections") or []), int(rule.get("minStars") or 0)
+
+
+def stamp_effective_from(checked: list[dict[str, Any]], stored: Any, now: str) -> list[dict[str, Any]]:
+    """Each checked rule with its ``effectiveFrom``: the stored time of the rule it still is (same types, sections and bar), or ``now`` for a new rule or one whose meaning changed.
+    Order and removals never change a time; a client's own ``effectiveFrom`` is never read."""
+    kept = {rule_key(rule): rule["effectiveFrom"] for rule in stored if isinstance(rule, dict) and rule.get("effectiveFrom")} if isinstance(stored, list) else {}
+    return [{**rule, "effectiveFrom": kept.get(rule_key(rule), now)} for rule in checked]
+
+
 def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]:
     """The owner's choices checked against the rules; returns the settings to store, or raises with a plain sentence."""
     mode = proposed.get("mode")
     if mode not in MODES:
         raise _fail("mode_invalid", "Choose Off, Dry run or On.")
-    rules = proposed.get("rules") or {}
-    stars = rules.get("minStars")
-    if not isinstance(stars, int) or isinstance(stars, bool):
-        raise _fail("stars_invalid", "Choose a minimum star rating.")
-    if stars < QUALITY_FLOOR_STARS:
-        raise _fail("below_quality_floor", f"Announcements can't go below your quality floor of {QUALITY_FLOOR_STARS} stars.")
-    if stars > MAX_STARS:
-        raise _fail("stars_invalid", f"Star ratings stop at {MAX_STARS}.")
-    types = rules.get("storyTypes")
-    if not isinstance(types, list) or not types or any(item not in STORY_TYPES for item in types):
-        raise _fail("types_invalid", "Choose at least one kind of Story to announce (Articles or Posts). References are never announced.")
-    sections = rules.get("sections", [])
-    if not isinstance(sections, list) or any(not isinstance(item, str) or not item for item in sections):
-        raise _fail("sections_invalid", "Sections must be a list of section names.")
-    require_reviewed = rules.get("requireReviewedSource", False)
+    rules = validate_rules(proposed.get("rules"))
+    require_reviewed = proposed.get("requireReviewedSource", False)
     if not isinstance(require_reviewed, bool):
         raise _fail("require_reviewed_source_invalid", "Reviewed only is on or off.")
     spacing = _spacing(proposed.get("spacing"))
@@ -94,6 +148,8 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     windows = edit_windows.validate(proposed.get(edit_windows.KEY))
     if opportunities["enabled"] and (cycle_day is None or connection_status != CONNECTED):
         raise _fail("search_not_configured", "A connected X account and billing cycle day are required to enable opportunity searches.")
+    if mode in ("dry_run", "on") and not rules:
+        raise _fail("rules_needed", "Add at least one rule before choosing Dry run or On.")
     if mode in ("dry_run", "on") and connection_status != CONNECTED:
         raise _fail("account_needed", "Connect an X account before choosing Dry run or On.")
     if mode == "on":
@@ -103,7 +159,8 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
             raise _fail("budget_needed", "Enter a budget per X billing cycle before turning announcements on.")
     return {
         "mode": mode,
-        "rules": {"minStars": stars, "storyTypes": list(types), "sections": list(sections), "requireReviewedSource": require_reviewed},
+        "rules": rules,
+        "requireReviewedSource": require_reviewed,
         "budget": budget,
         "billingCycleDay": cycle_day,
         "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "asOf")},
@@ -134,6 +191,19 @@ def spacing_minutes(document: dict[str, Any], channel: str, account_id: str) -> 
     return (document.get("spacing") or {}).get(f"{channel}#{account_id}")
 
 
+class Snapshot:
+    """A settings document already read, as a store that cannot be written: what a check of a change (a dry run) is run over, so it saves nothing by construction."""
+
+    def __init__(self, document: dict[str, Any]) -> None:
+        self.document = document
+
+    def get(self) -> dict[str, Any]:
+        return copy.deepcopy(self.document)
+
+    def put(self, settings: dict[str, Any]) -> None:
+        raise RuntimeError("A snapshot of the settings is read-only.")
+
+
 class AnnouncementSettings:
     """The settings document plus the pause switch. ``store`` has ``get()`` and ``put(dict)``."""
 
@@ -142,12 +212,21 @@ class AnnouncementSettings:
         self.clock = clock
 
     def read(self) -> dict[str, Any]:
-        return with_defaults(self.store.get())
+        document = with_defaults(self.store.get())
+        if not isinstance(document["rules"], list):
+            # The one release that made rules a list also migrates the stored document (``rules_migration.py``, run by the deploy). Until it has, nothing reads the old shape.
+            raise _fail("settings_not_migrated", "The announcement rules are being moved to the new list shape by this site's deploy. Try again when the deploy has finished.")
+        return document
 
-    def save(self, proposed: dict[str, Any], connection_status: str) -> dict[str, Any]:
+    def checked(self, proposed: dict[str, Any], connection_status: str) -> dict[str, Any]:
+        """What ``save`` would store, with every rule checked and each rule's ``effectiveFrom`` set; nothing is written (a dry run reads this)."""
         current = self.read()
         checked = validate({**current, **proposed}, connection_status)
-        updated = {**current, **checked}
+        checked["rules"] = stamp_effective_from(checked["rules"], current["rules"], utc_iso(self.clock()))
+        return {**current, **checked}
+
+    def save(self, proposed: dict[str, Any], connection_status: str) -> dict[str, Any]:
+        updated = self.checked(proposed, connection_status)
         self.store.put(updated)
         return updated
 

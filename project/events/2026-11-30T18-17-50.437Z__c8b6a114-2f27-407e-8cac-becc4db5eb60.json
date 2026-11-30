@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "c8b6a114-2f27-407e-8cac-becc4db5eb60",
+  "issue_id": "PPY-e6c5a2c0-2ca0-4dcd-8466-d1461e4df102",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:50.437Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Find every consumer of the old host and the old app id",
+    "description": "Search the DataParade repositories, the Papyrus docs, Codex and Claude agent environments, the knowledge-base pod config and CI for the old console host, the old Amplify app id, the old Cognito domain and the old SES identity. List them on this issue (hosts only; no ids in text where a variable exists) and change each in its own repo.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m6"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

@@ -135,6 +135,25 @@ Feature: A whole site is translated by one command, and only what remains is don
     Then the Spanish requests of "story-b", "story-c" and "story-d" are wanted, name that automation and ask for a clean result to be published
     And no procedure was run here
 
+  Scenario: A flag that takes a value is refused when it is given none, before anything is written
+    `--automation` with no ID once parsed as a switch and queued every request on the automation "True", which nothing ever starts. The parser refuses a flag of
+    the command that takes a value when none follows, and says what it expects.
+    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --automation"
+    Then it is refused because --automation needs a value: an automation ID
+    And no request was written by the command
+    When an operator signed in with AWS credentials runs "papyrus stories localize --story story-b --language es-419 --automation"
+    Then it is refused because --automation needs a value: an automation ID
+    And no request was written by the command
+    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language --automation mom.story-localize"
+    Then it is refused because --language needs a value: a language tag
+
+  Scenario: A request queued on another automation than the one named is queued again
+    A request an earlier call left queued on an automation that is not the one named now (for example "True") is started by nothing of this call's, so it is
+    remaining work and is written again with the right automation.
+    Given the Spanish request for "story-b" is queued on the automation "True"
+    When the whole site is queued on the automation "mom.story-localize" for "es-419" with --publish-clean
+    Then the Spanish request of "story-b" is wanted on the automation "mom.story-localize"
+
   Scenario: A Story whose lineage id contains the separator is surveyed and planned like any other
     The ids the site gives a Story with a long headline end in a hash after a double hyphen. Such a Story is a primary Story: its translation is
     the same id with the language after one more double hyphen, and neither the survey nor the plan treats it as anything else.

@@ -34,7 +34,7 @@ Feature: X is one channel of an Announcement, and the channel's own rules decide
 
   Scenario: The bar cannot go below the quality floor
     When the owner sets the announcement minimum to 2 stars
-    Then the announcement settings are refused with "Announcements can't go below your quality floor of 3 stars."
+    Then the announcement settings are refused with "Rule 1 can't go below your quality floor of 3 stars."
 
   Scenario: Unrated Stories never qualify
     Given the site announces Articles rated 3 stars, in Dry run

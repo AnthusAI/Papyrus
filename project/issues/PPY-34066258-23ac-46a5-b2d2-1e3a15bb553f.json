@@ -1,0 +1,53 @@
+{
+  "id": "PPY-34066258-23ac-46a5-b2d2-1e3a15bb553f",
+  "title": "M1: The new account is code, applied from a local checkout",
+  "description": "As the engineer, I want DataParade main account defined in Git and applied by one local operator command that shows and requires reading every change set, so that every resource there comes from code with no GitHub Actions minutes and no hand-made resource.\n\nRevised 2026-11-30 (Ryan: private repo, no paid Actions minutes, CI local). Plan section 3. Prefix dataparade-news; config in AnthusAI/DataParade-newsroom infra/stacks.json; no account id in Git (PAPYRUS_AWS_ACCOUNT_ID in the shell); budget alert address in an SSM parameter; new sending identity news.dataparade.io; the dataparade.io zone is referenced, never imported. Needs gaps PPY-f19db3 (local mode) and PPY-5d24eb (narrowed bootstrap policy) and the local CI story PPY-9f3e36. Precedent: Humorus infra/README.md.\n\nFeature: The new account is changed only from code\n  Scenario: Plan changes nothing\n    Given the site repository has infra/stacks.json and a clean up-to-date checkout\n    When the operator runs the plan command\n    Then the change sets are created and printed and no resource is changed\n  Scenario: Apply requires reading the change set\n    Given a reviewed change to infra/stacks.json is merged to main locally\n    When the operator runs apply\n    Then each change set is shown and executes only after the operator types its name back\n    And a Remove or Replace not listed in allowed-changes.json stops the run\n  Scenario: The bootstrap is narrowed\n    Given the account is bootstrapped with the Papyrus execution policy\n    Then a deploy cannot change a resource that is not a Papyrus newsroom resource\n  Scenario: No identifier is in Git\n    When the repository is scanned by LeftBlock\n    Then it holds no account id, resource id or email address\nDependencies:\n  blocked-by: PPY-815ed70e-5626-4c89-b451-2fc069806633\n  blocked-by: PPY-5d24eb30-cfc0-421f-8061-7ec325cb8ee2\n  blocked-by: PPY-f19db383-344a-4971-9182-0cf103571896",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m1"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-815ed70e-5626-4c89-b451-2fc069806633",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-5d24eb30-cfc0-421f-8061-7ec325cb8ee2",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-f19db383-344a-4971-9182-0cf103571896",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "ba09c100-2b1d-40aa-a7cc-7b83166d9606",
+      "author": "home",
+      "text": "M0 finding for M1: dataparade-prod has no budget and no CloudTrail trail (nor an org trail), so M1 creates both; SES production access is already on (drop it from person-only steps); CDK is not bootstrapped (first bootstrap can be narrowed); Lambda concurrency is 1000.",
+      "created_at": "2026-11-30T19:45:11.812097Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    }
+  ],
+  "created_at": "2026-11-30T18:17:10.046111Z",
+  "updated_at": "2026-11-30T19:45:36.872871Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

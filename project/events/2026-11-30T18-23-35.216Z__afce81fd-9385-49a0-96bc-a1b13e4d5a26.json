@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "afce81fd-9385-49a0-96bc-a1b13e4d5a26",
+  "issue_id": "PPY-69c596fc-58b2-43ee-8d24-14af3fc5db9f",
+  "event_type": "field_updated",
+  "occurred_at": "2026-11-30T18:23:35.216Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "GitHub setup for the site repo: variable, environment, OIDC subject, Actions minutes decision",
+        "to": "GitHub setup for the site repo: commit-status token and local merge rule (no Actions)"
+      },
+      "description": {
+        "from": "Repository variable AWS_ACCOUNT_ID; environment pipeline-roles with main-only branch policy and no required reviewers; read gh api repos/AnthusAI/DataParade-newsroom/actions/oidc/customization/sub and set GithubSubjectPrefix; confirm Ryan decision on private repo and Actions minutes (or Amplify auto-build with the LeftBlock receipt gate).",
+        "to": "Revised 2026-11-30: no GitHub Actions minutes. No workflows, no pipeline-roles environment, no OIDC provider for this repo. Needed: a fine-grained read-only commit-status token stored as SSM SecureString for the Amplify build (person-only); confirm leftblock ci posts leftblock/ci; document merging locally (never the GitHub merge button); confirm the repo stays private."
+      }
+    }
+  }
+}

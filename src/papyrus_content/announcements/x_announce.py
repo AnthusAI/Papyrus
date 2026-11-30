@@ -7,8 +7,9 @@ rating that reaches the floor adds the X Delivery to the Announcement that alrea
 **What decides whether X gets a Delivery, in this order** (the answer is a short code and plain words, never a row):
 
 1. the site's mode (``off`` is the default and makes nothing; X is off everywhere until the owner turns it on);
-2. the channel's own rules: published, not retired, a Story, its type and section, and the bar (``eligibility.refusal``; the bar is never under three stars, and an unrated Story or a
-   model's prediction never qualifies, because only the effective human rating counts);
+2. the channel's own rules: published, not retired, a Story, and one of the site's rules (a list) matching its type, section and bar after the rule took effect (``eligibility.verdict``;
+   a bar is never under three stars, and an unrated Story or a model's prediction never qualifies, because only the effective human rating counts). The rule that matched is recorded
+   with the draft's inputs and the Announcements list says it;
 3. the floors under every policy: nothing under three stars, and a five only when a person gave it (``intake.floor_refusal``);
 4. the account: a Delivery names its account, so a site with no connected X account gets none;
 5. the source rule (``requireReviewedSource``) and the review policy of the channel (``review_policy.choose``): below ``prepare`` prepares nothing.
@@ -33,7 +34,7 @@ from .decisions import Outcome
 from .deliveries import Deliveries, Plan
 from .delivery_versions import Versions
 from .drafting import Draft, DraftRefused, Llm, RuleLane, draft_announcement
-from .eligibility import StoryFacts, refusal
+from .eligibility import StoryFacts, Verdict, verdict
 from .learned_examples import Read
 from .intake import NOT_REVIEWED, NO_DELIVERY, Held, ReviewStamps, floor_refusal
 from .post import tagged_link
@@ -91,11 +92,14 @@ def settings_view(services: XServices) -> dict[str, Any]:
     return view(services.settings(), services.connection())
 
 
-def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[dict[str, Any]] | None = None, learned: Read | None = None) -> dict[str, Any]:
+def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[dict[str, Any]] | None = None, learned: Read | None = None, matched: Verdict | None = None) -> dict[str, Any]:
     """What a draft is written under: the Story's version, a fingerprint of the guidelines, the guideline layers it read (id, version and hash of each) and the examples it read (the
     Delivery of each). When the Story, the guidelines or the examples change, a blocked draft is drafted again; otherwise it never is. ``papyrus announcements explain --delivery`` prints this."""
-    return {"name": INPUTS, "passed": True, "storyVersion": story.version_number, "guidelines": hashlib.sha256(guidelines.encode("utf-8")).hexdigest()[:16], "model": model,
-            "guidelineLayers": list(layers or []), "examples": learned.ids if learned else []}
+    entry = {"name": INPUTS, "passed": True, "storyVersion": story.version_number, "guidelines": hashlib.sha256(guidelines.encode("utf-8")).hexdigest()[:16], "model": model,
+             "guidelineLayers": list(layers or []), "examples": learned.ids if learned else []}
+    if matched is not None and matched.eligible:
+        entry.update({"rule": matched.recorded})   # the rule that announced it, as the Announcements list says it
+    return entry
 
 
 def _read(services: XServices) -> Read:
@@ -136,9 +140,9 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
     settings = settings_view(services)
     if settings["mode"] == OFF:
         return Prepared(held=Held("off", "Announcements are off for this publication, so nothing is announced on X.", CHANNEL))
-    stopped = refusal(story, settings)
-    if stopped:
-        return Prepared(held=Held(stopped[0], stopped[1], CHANNEL))
+    matched = verdict(story, settings)
+    if not matched.eligible:
+        return Prepared(held=Held(matched.reason, matched.words, CHANNEL))
     floor = floor_refusal(story)
     if floor:
         return Prepared(held=Held(floor.code, floor.reason, CHANNEL))
@@ -153,7 +157,7 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
     guidelines = services.guidelines_for(story)
     learned = _read(services)
     draft, problems = _draft(services, story, link, guidelines, learned)
-    checks = _checks(draft, inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned))
+    checks = _checks(draft, inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned, matched=matched))
     text = draft.post if draft is not None and draft.text else ""
     plan = Plan(channel=CHANNEL, account_id=str(settings["accountId"]), approval=str(choice.approval), approval_policy=choice.policy, text=text, drafted_by="machine", checks=checks,
                 state=READY if not problems else DRAFTED)
@@ -195,7 +199,7 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     link = tagged_link(services.site_origin().rstrip("/") + story.path)
     guidelines = services.guidelines_for(story)
     learned = _read(services)
-    inputs = inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned)
+    inputs = inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned, matched=verdict(story, settings_view(services)))
     earlier = recorded_inputs(row) or {}
     if (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or []) == (inputs["storyVersion"], inputs["guidelines"], inputs["examples"]):
         return dict(row), "unchanged"

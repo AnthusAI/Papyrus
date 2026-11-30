@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "1a482ea7-9ca0-4d0c-b4a7-49936d490c14",
+  "issue_id": "PPY-70050154-8eae-4c4f-b1df-6486ae5eef02",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:50.095Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Crawl-compare script: old origin against new origin",
+    "description": "Read-only script in the site repo tests/ (or scripts/) that takes the old sitemap and /articles/_data/latest.json and compares two origins: status, body hash modulo host, canonical, hreflang, Markdown twins and Accept negotiation, RSS and Atom, sitemap, robots.txt, /posts redirects, the styled 404 status. Exits non-zero on any difference. Used in M4 and M5.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m4"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

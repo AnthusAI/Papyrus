@@ -1,0 +1,36 @@
+{
+  "id": "PPY-1f63e84c-f686-46ed-bce5-009b6dfc2ecf",
+  "title": "M2: An empty DataParade newsroom runs on the current Papyrus release in the new account",
+  "description": "As an editor, I want the newsroom console and the public articles host running in the new account on the current Papyrus release, so that the copy and the cutover have a real target.\n\nPlan sections 1 to 3. Deploy the newest stable release (5.156.2 at planning time) in one jump on fresh tables; pin all four places together (package.json, infra/package.json, infra/site.json papyrusVersion, requirements-publication.txt). App shell stack and first build by the local operator command (no GitHub Actions). The app builds and deploys on Amplify own build (autoDeploy false, ci gate leftblock-receipt) with the owning-app guard in amplify.yml. Hosts (decided 2026-11-30): console newsroom.dataparade.io, articles origin articles.dataparade.io, sending identity news.dataparade.io.\n\nFeature: The new newsroom is up and the old one is not disturbed\n  Scenario: The newsroom deploys on the current release\n    Given the account is applied from code and the person-only steps are done\n    When the first build runs both passes\n    Then the newsroom app builds on the pinned current Papyrus release\n    And the console, AppSync, Cognito, buckets and the public distribution exist in the new account\n  Scenario: The old app cannot deploy new code\n    Given both Amplify apps track the same repository and branch\n    When a checked commit is pushed to main\n    Then the old apps build stops at the owning-app guard before ampx pipeline-deploy\n    And the old backend is unchanged\n  Scenario: An unchecked commit builds nowhere\n    Given a commit with no leftblock/ci success status\n    When either app starts a build\n    Then the build stops before npm ci\n  Scenario: The public host serves a page\n    Given a fixture article is projected into the new site bucket\n    When a reader requests articles.dataparade.io over HTTPS\n    Then the page is served with the dataparade.io canonical and a Markdown twin\n    And a missing page returns the styled 404 with status 404",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m2"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-34066258-23ac-46a5-b2d2-1e3a15bb553f",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-9f3e3665-3d2c-428e-addc-aebf1540fbb4",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-11-30T18:17:10.216776Z",
+  "updated_at": "2026-11-30T19:45:27.709577Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

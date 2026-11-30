@@ -78,13 +78,45 @@ Then("the page should list the blocker {string}", async function (words) {
   assert.ok((await page(this).locator("[data-announcements-blockers]").innerText()).includes(words));
 });
 Then("the minimum rating choices should be {string}", async function (list) {
-  const labels = await page(this).locator("[data-announcements-stars] strong").allInnerTexts();
+  const labels = await page(this).locator("[data-announcements-stars]").first().locator("strong").allInnerTexts();
   assert.equal(labels.join(", "), list);
 });
 Then("{string} should be selected with the word Selected", async function (label) {
-  const choice = page(this).locator("[data-announcements-stars] [role=radio][aria-checked=true]");
+  const choice = page(this).locator("[data-announcements-stars] [role=radio][aria-checked=true]").first();
   const found = await choice.innerText();
   assert.ok(found.includes(label) && found.includes("Selected"), found);
+});
+
+const ruleOf = (world, n) => page(world).locator(`[data-announcements-rule='${n}']`);
+Then("the page should show {int} rule(s)", async function (count) {
+  await page(this).waitForFunction((wanted) => document.querySelectorAll("[data-announcements-rule]").length === wanted, count, { timeout: 10_000 });
+});
+When("I add a rule", async function () {
+  await page(this).locator("[data-announcements-rule-add]").click();
+});
+When("I remove rule {int}", async function (n) {
+  await page(this).getByRole("button", { name: `Remove rule ${n}` }).click();
+});
+When("in rule {int} I choose Story types {string} only and {string}", async function (n, type, stars) {
+  const rule = ruleOf(this, n);
+  const types = rule.locator("[data-announcements-types] [aria-pressed]");
+  for (const button of await types.all()) {
+    const wanted = (await button.innerText()).includes(type);
+    if ((await button.getAttribute("aria-pressed")) !== String(wanted)) await button.click();
+  }
+  await rule.locator("[data-announcements-stars] [role=radio]").filter({ hasText: stars }).click();
+});
+When("in rule {int} I turn off the Story type {string}", async function (n, type) {
+  await ruleOf(this, n).locator("[data-announcements-types] [aria-pressed=true]").filter({ hasText: type }).click();
+});
+When("I save the settings", async function () {
+  await page(this).locator("[data-announcements-save]").click();
+});
+Then("rule {int} should read {string}", async function (n, words) {
+  assert.equal(await ruleOf(this, n).locator("[data-announcements-rule-words]").innerText(), words);
+});
+Then("rule {int} should say {string}", async function (n, words) {
+  await page(this).waitForFunction(([selector, wanted]) => document.querySelector(selector)?.innerText.includes(wanted), [`[data-announcements-rule='${n}'] [data-announcements-rule-effective]`, words], { timeout: 10_000 });
 });
 
 When("I choose Pause announcements", async function () {

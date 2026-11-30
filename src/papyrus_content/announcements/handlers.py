@@ -52,6 +52,14 @@ class Functions:
     def save(self, proposed: dict, connection_status: str) -> dict:
         return self._call("announcementsSaveSettings", {"settings": proposed}, mutation=True)["settings"]
 
+    def checked(self, proposed: dict, connection_status: str) -> dict:
+        """What ``save`` would store, every rule checked and each rule's ``effectiveFrom`` set, nothing written: the same checks, run over the settings as read (``settings.Snapshot``)."""
+        import time
+
+        from .settings import AnnouncementSettings, Snapshot
+
+        return AnnouncementSettings(Snapshot(self.read()), time.time).checked(proposed, connection_status)
+
     def manual_pause(self, paused: bool, by: str) -> dict:
         return self._call("announcementsPause", {"paused": paused}, mutation=True)["settings"]
 
@@ -188,6 +196,10 @@ def settings_set(client, arguments: dict, caller: Caller, services: Services) ->
     return Outcome({"settings": done["settings"], "released": done["released"]}, _publication(client))
 
 
+def settings_check(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    return Outcome({"settings": _refusal(lambda: operations.check_settings(services, arguments))}, _publication(client))
+
+
 def _refusal(action):
     try:
         return action()
@@ -235,7 +247,7 @@ def retry(client, arguments: dict, caller: Caller, services: Services) -> Outcom
 #: operation name -> (function, whether it drafts with a model)
 ANNOUNCEMENT_HANDLERS: dict[str, tuple[Callable[..., Outcome], bool]] = {
     "announcements_dry_run": (dry_run, True), "announcements_pause": (pause, False), "announcements_resume": (resume, False),
-    "announcements_settings_show": (settings_show, False), "announcements_settings_set": (settings_set, False), "announcements_account_status": (account_status, False),
+    "announcements_settings_show": (settings_show, False), "announcements_settings_set": (settings_set, False), "announcements_settings_check": (settings_check, False), "announcements_account_status": (account_status, False),
     "announcements_account_connect": (account_connect, False), "announcements_account_set_app": (account_set_app, False), "announcements_hashtags": (hashtags_of, False), "announcements_blocked": (blocked, False), "announcements_retry": (retry, False),
 }
 
