@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "08dbe4d8-6ce3-4194-b4ce-19fb2a339371",
+  "issue_id": "PPY-1156e6ee-92ea-41e1-b980-55b588e546d2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-29T21:17:10.292Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Agents can read a Reference PDF's figures, not just its text",
+    "description": "Asked by Ryan 2026-11-29 (Machines on Machines). An article's PDF often carries its argument in figures (architecture diagrams, charts, result tables); today the newsroom keeps only the PDF's text (reference_capture.pdf_to_text, pypdf), so curation and research agents never see them.\n\n**Proposal.** When a Reference has a stored PDF (the editor upload, role curation-upload-pdf, PPY-beb037, or a PDF the router fetched), extract each figure as an image with its caption and page number and store them as attachments of the Reference (one image and one small JSON record per figure). Let curation and research agents read them (the figure list, then any image) through the same signed-in paths that read the captured text, and expose them in the Reference's capture panel. Have a vision model write a short text description of each figure, stored with it and indexed for search, so a figure is findable by what it shows.\n\n**Open questions.** Extractor (embedded raster images vs rendering figure regions; GROBID gives figure boxes and captions for papers); a new image role versus image_record; size and count limits per Reference; re-running on a replaced PDF; cost ceiling for the vision descriptions.\n\n**Gherkin.** A Reference with a PDF of three figures gets three figure attachments with captions and pages; an agent lists and reads them; a figure is found by searching words from its description; a PDF with no figures adds none.\n\nDepends on PPY-beb037 (the PDF must be storable first).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
