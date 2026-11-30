@@ -107,3 +107,93 @@ def get_only(context):
     assert (url.scheme, url.hostname, url.path) == ("https", "api.x.com", "/2/tweets/search/recent")
     assert parse_qs(url.query)["max_results"] == ["10"]
     assert request.get_header("Authorization") == "Bearer test-only"
+
+
+def brief(**overrides):
+    return opportunities.Reference.parse({
+        "title": "Audit guidance", "url": "https://example.org/audit", "query": "plate audits",
+        "keywords": ["plate audit", "retention"], "contribution": "The audit lists query reasons, not returned plates.",
+        **overrides,
+    })
+
+
+@when("I replay a search where a different result page contains a reply already citing the source")
+def observed_duplicate(context):
+    refs = [brief(), brief(query="plate sharing", keywords=["different subject"])]
+    pages = {
+        "plate audits": {"data": [{"id": "101", "conversation_id": "101", "text": "What can a plate audit show?"}]},
+        "plate sharing": {"data": [{"id": "102", "conversation_id": "101", "text": "Already been covered.",
+                                   "entities": {"urls": [{"expanded_url": "https://example.org/audit?utm_source=x"}]}}]},
+    }
+    context.fetches = []
+
+    def fetch(query, count):
+        context.fetches.append((query, count))
+        return pages[query]
+
+    context.opportunity_result = opportunities.find_opportunities(refs, 20, 5, fetch)
+
+
+@then("that conversation is omitted even though the root would have matched")
+def omitted(context):
+    assert context.opportunity_result["opportunities"] == []
+
+
+@then("no page beyond the capture was fetched")
+def captured_pages_only(context):
+    assert context.fetches == [("plate audits", 10), ("plate sharing", 10)]
+
+
+@when("I replay a search containing a recent reply to an older root and a keyword-only match")
+def older_root(context):
+    refs = [brief(), brief(keywords=["exports"], url="https://example.org/export",
+                          evidence="The report logs only direct searches.",
+                          contribution="Direct query totals do not measure onward sharing.")]
+    data = [
+        {"id": "201", "conversation_id": "201", "text": "Plate audit and retention?"},
+        {"id": "202", "conversation_id": "100", "text": "Does that include exports?"},
+    ]
+    context.opportunity_result = opportunities.find_opportunities(
+        refs, 10, 5, lambda *_: {"data": data, "meta": {"more_available": True}},
+    )
+
+
+@then("the first candidate identifies the exact reply and the separate root")
+def exact_target_and_root(context):
+    reply, root = context.opportunity_result["opportunities"]
+    assert (reply["target_post_id"], reply["conversation_id"]) == ("202", "100")
+    assert reply["source_url"] == "https://example.org/export"
+    assert reply["target_url"].endswith("/202") and reply["thread_url"].endswith("/100")
+    assert (root["target_post_id"], root["conversation_id"]) == ("201", "201")
+
+
+@then("the candidate notes only partial coverage and no live check")
+def partial_coverage(context):
+    reply, _ = context.opportunity_result["opportunities"]
+    assert reply["coverage"] == {"scope": "search_page_only", "root_seen": False,
+                                 "more_available": True, "live_target_checked": False}
+    assert "Search pages are partial" in context.opportunity_result["review_required"]
+
+
+@when("I rank the same captured thread in two publications with separate decision sets")
+def publication_decisions(context):
+    capture = [([brief()], [{"id": "101", "conversation_id": "101", "text": "Plate audit?"}], False)]
+    context.first_publication = opportunities.rank_captured_conversations(
+        capture, candidate_limit=1, decided_conversations={"101"},
+    )
+    context.second_publication = opportunities.rank_captured_conversations(
+        capture, candidate_limit=1, decided_conversations={"205"},
+    )
+
+
+@then("the dismissed conversation is absent for the first publication only")
+def site_decisions(context):
+    assert context.first_publication == []
+    assert [row["conversation_id"] for row in context.second_publication] == ["101"]
+
+
+@when("I replay a matching post without a conversation ID")
+def missing_conversation_id(context):
+    rows = [{"id": "101", "text": "Plate audit?"}]
+    context.opportunity_result = opportunities.find_opportunities([brief()], 10, 5, lambda *_: {"data": rows})
+    context.opportunity_exit = 0

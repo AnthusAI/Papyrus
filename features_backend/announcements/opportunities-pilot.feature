@@ -18,3 +18,21 @@ Feature: Find a Papyrus Reference that adds something to an X discussion
   Scenario: Live discovery uses only an authenticated GET and does not follow pagination
     When I run the live Opportunities command with a fake X transport
     Then it requests one Recent Search page of ten posts by GET and never sends a post
+
+  Scenario: An observed reply can rule out an otherwise relevant thread
+    When I replay a search where a different result page contains a reply already citing the source
+    Then that conversation is omitted even though the root would have matched
+    And no page beyond the capture was fetched
+
+  Scenario: Evidence beats keyword count without mistaking a recent reply for an old root
+    When I replay a search containing a recent reply to an older root and a keyword-only match
+    Then the first candidate identifies the exact reply and the separate root
+    And the candidate notes only partial coverage and no live check
+
+  Scenario: Existing editor decisions suppress suggestions only in the current site
+    When I rank the same captured thread in two publications with separate decision sets
+    Then the dismissed conversation is absent for the first publication only
+
+  Scenario: A search result without a conversation identity is not a candidate
+    When I replay a matching post without a conversation ID
+    Then the review queue is empty

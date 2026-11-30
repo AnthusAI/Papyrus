@@ -366,3 +366,65 @@ def verify_grace(context):
     assert row["status"] == "running"
     context.opp_open.assert_not_called()
     context.opp_ledger.assert_not_called()
+
+
+def reviewed_contribution(action="saved", target="102"):
+    from papyrus_content.announcements.opportunity_decisions import ReviewDecision
+
+    return ReviewDecision(
+        "100", target, "reference-independent-audit",
+        "20261130T211300123456Z-29f9d077-652d-42f1-9818-276605553a4c",
+        action, "" if action == "dismissed" else "This audit lists query reasons, not returned plates.",
+        "Already answered" if action == "dismissed" else "Check the limits described in the report.",
+    )
+
+
+@when("an editor records a sourced contribution against a ranked X target")
+def records_contribution(context):
+    from papyrus_content.announcements.opportunity_decisions import DecisionStore
+
+    context.decision_store = DecisionStore(context.opp_table, "alpha")
+    assert context.decision_store.record(reviewed_contribution(), "editor-subject")
+
+
+@then("the saved decision reopens with the source, exact target, and editor draft")
+def reopens_decision(context):
+    row = context.decision_store.get("100")
+    assert row["action"] == "saved"
+    assert row["target_post_id"] == "102" and row["conversation_id"] == "100"
+    assert row["reference_id"] == "reference-independent-audit"
+    assert row["draft"] == "This audit lists query reasons, not returned plates."
+    assert set(row) == {"action", "target_post_id", "conversation_id", "reference_id",
+                        "draft", "reason", "run_id", "decidedAt"}
+    stored = context.opp_table.scan()["Items"]
+    assert len(stored) == 1 and stored[0]["actorSubject"] == "editor-subject"
+    assert set(stored[0]) == set(row) | {"pk", "sk", "actorSubject"}
+
+
+@when("the first site dismisses a conversation and later sees a different target in it")
+def dismiss_and_replay(context):
+    from papyrus_content.announcements.opportunity_decisions import DecisionStore
+
+    context.first_decision_store = DecisionStore(context.opp_table, "alpha")
+    context.second_decision_store = DecisionStore(context.opp_table, "beta")
+    assert context.first_decision_store.record(reviewed_contribution("dismissed"), "alpha-editor")
+    context.replay_wrote = context.first_decision_store.record(reviewed_contribution(target="103"), "later-editor")
+
+
+@then("the first decision survives and the other site can save the conversation")
+def separate_decisions(context):
+    assert not context.replay_wrote
+    first = context.first_decision_store.get("100")
+    assert first["action"] == "dismissed" and first["draft"] == ""
+    assert first["target_post_id"] == "102" and first["reason"] == "Already answered"
+    assert context.second_decision_store.get("100") is None
+    assert context.second_decision_store.record(reviewed_contribution(target="103"), "beta-editor")
+    assert context.second_decision_store.get("100")["target_post_id"] == "103"
+    assert context.first_decision_store.get("100") == first
+
+
+@then("recording and reopening required no X calls")
+def no_x_for_decisions(context):
+    context.opp_open.assert_not_called()
+    context.opp_accounts.access_token.assert_not_called()
+    context.opp_ledger.assert_not_called()
