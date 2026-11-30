@@ -67,7 +67,7 @@ Feature: The person who reviewed a published version is on the published record,
 
   Scenario: A translation's own review names its reviewer; the original's review does not
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
     And the English Story is served by a site that publishes Spanish under "es"
     And the translation run for "es-419" has finished

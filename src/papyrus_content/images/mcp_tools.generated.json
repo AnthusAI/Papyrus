@@ -6505,7 +6505,7 @@
     {
       "name": "translations_save",
       "audience": "staff",
-      "description": "Save a translation of a published Story into one language as an unpublished version, or save it held with one flag for a person.",
+      "description": "Save a translation of a published Story into one language as an unpublished version: the translation the translator agent declared done.",
       "agentAllowed": true,
       "agentRung": "draft",
       "agentRefusal": "human_required",
@@ -6546,14 +6546,13 @@
             "type": "string",
             "enum": [
               "saved",
-              "held",
               "unchanged"
             ]
           },
           "reason": {
             "type": "string",
             "minLength": 1,
-            "description": "Why it is held, when it is."
+            "description": "The translator agent's summary of what it changed and what it dismissed, and why."
           }
         },
         "required": [

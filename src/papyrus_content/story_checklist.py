@@ -110,7 +110,7 @@ TRANSLATION_STEPS: tuple[Step, ...] = (
     Step(TRANSLATE_KEY, "copywriting", "Translation run", "Translated", "papyrus stories localize --story <original story> --language <language>", LIVE, False,
          "Proved by the run (or the finished copy a person imported) that saved the version: its provenance names the source version."),
     Step(FAITHFULNESS_KEY, "copywriting", "Translation run", "Checked against the original", "papyrus stories localize --story <original story> --language <language>", LIVE, False,
-         "Proved by the run's parity rules and bilingual judge. A finding that changes the meaning holds the translation: a person answers the review request the run raised."),
+         "Proved by the run's parity rules and bilingual judge. The translator agent fixes or dismisses (with a recorded reason) every finding that blocks before the run ends; finished copy a person imported with an error finding left keeps this step open."),
     Step(COPY_EDIT_KEY, "copywriting", "Translation run", "Copy-edited in its language", "papyrus stories localize --story <original story> --language <language>", LIVE, False,
          "Proved by the run's final copy-edit check of every block."),
     Step(HUMAN_REVIEW_KEY, "copywriting", "A person", "Reviewed by a person",
@@ -810,16 +810,12 @@ def require_checklist_closed(client, item: dict[str, Any]) -> None:
 def _require_language_checklist_closed(client, item: dict[str, Any], lineage: str, procedure: Procedure) -> None:
     """The publish rule for a translation: the checklist of its own lineage, read at the version being published. A required step that is open, or has no row
     (a translation saved before language checklists), blocks; so does a ``human_review`` done for an earlier version, because an edit drops the review.
-    A faithfulness finding the run left (a held translation) is cleared by the person's answer to the hold, which ``localization_publish.require_publishable``
-    has already required, so it does not block twice. Rating and the cover are the original's and are not asked here."""
+    Rating and the cover are the original's and are not asked here."""
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
     version = int(item.get("versionNumber") or 0)
-    held = (_metadata_of(item).get("localization") or {}).get("outcome") == "held"
     blocking: list[tuple[str, str]] = []
     for key in required_keys(procedure):
         row = rows.get(key)
-        if key == FAITHFULNESS_KEY and held:
-            continue
         if row is None or row.get("state") == OPEN:
             blocking.append((key, ""))
         elif procedure.by_key[key].versioned and row.get("state") == STEP_DONE and int(row.get("storyVersion") or 0) != version:
@@ -856,7 +852,7 @@ def record_translation_steps(client, record: dict[str, Any], checklist: dict[str
                 continue
             row = _apply(existing or _new_row(lineage, step.key, procedure), STEP_DONE if done else OPEN, TRANSLATION_RUN_ACTOR if done else TEMPLATE_ACTOR, now,
                          evidence=proof.get("proof") if done else None,
-                         note=None if done else "The run left a finding at error severity; a person clears the translation's hold.", story_version=version)
+                         note=None if done else "A finding at error severity is left in the text: fix it and import the copy again, or record this step skipped with the reason.", story_version=version)
         elif existing is None:
             row = _apply(_new_row(lineage, step.key, procedure), OPEN, TEMPLATE_ACTOR, now, story_version=version)
         else:

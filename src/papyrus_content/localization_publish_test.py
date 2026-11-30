@@ -13,7 +13,7 @@ import pytest
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 from papyrus_content import review_requests
 from papyrus_content.item_language import localization_original
-from papyrus_content.localization_publish import ORIGINAL_UNPUBLISHED, TRANSLATION_HELD, hold_request_id, require_publishable
+from papyrus_content.localization_publish import ORIGINAL_UNPUBLISHED, require_publishable
 from papyrus_content.localize import record
 from papyrus_content.projection.model import ItemSummary
 from papyrus_content.projection.source import served
@@ -41,11 +41,11 @@ def translation(client: FakeAuthoringClient, *, outcome: str = "saved") -> dict:
     return row
 
 
-def held(client: FakeAuthoringClient) -> dict:
+def held_by_an_older_release(client: FakeAuthoringClient) -> dict:
+    """A version an older release saved as held, with the open flag review request it raised for a person (id: ``localize-`` and the first 24 characters of the run key)."""
     row = translation(client, outcome="held")
-    request = SimpleNamespace(run_key=RUN_KEY, language="es-419", localization_lineage=LINEAGE)
-    review_requests.raise_review(client, subject={"type": "story", "id": LINEAGE}, mode="flag", reason="held", raised_by=record.RAISED_BY,
-                                 request_id=hold_request_id(request.run_key))
+    review_requests.raise_review(client, subject={"type": "story", "id": LINEAGE}, mode="flag", reason="held", raised_by="papyrus.story.localize",
+                                 request_id=f"{record.LEGACY_HOLD_PREFIX}{RUN_KEY[:24]}")
     return row
 
 
@@ -78,28 +78,29 @@ def test_a_translation_is_refused_while_its_original_is_not_published(client) ->
     assert "published-" + LINEAGE not in client.tables.get("PublishedItem", {})
 
 
-@pytest.mark.parametrize("decision, may_publish", [("approve", True), ("acknowledge", True), ("reject", False)])
-def test_a_held_translation_publishes_only_after_a_person_approves_or_acknowledges_its_review_request(client, decision, may_publish) -> None:
-    english(client)
-    row = held(client)
-    with pytest.raises(PublishError) as refused:
-        publish_item(client, row["id"], actor="An Editor")
-    assert refused.value.code == TRANSLATION_HELD and hold_request_id(RUN_KEY) in refused.value.message
-    review_requests.answer_review(client, hold_request_id(RUN_KEY), decision=decision, by="An Editor")
-    if may_publish:
-        assert publish_item(client, row["id"], actor="An Editor").changed
-    else:
-        with pytest.raises(PublishError) as still:
-            publish_item(client, row["id"], actor="An Editor")
-        assert still.value.code == TRANSLATION_HELD and "rejected" in still.value.message
-
-
-def test_a_held_translation_whose_review_request_is_missing_is_refused(client) -> None:
+def test_no_translation_waits_for_a_person_to_clear_a_hold(client) -> None:
+    """There is no held state any more (PPY-ca4f1e): publishing asks only that the original is published, and raises no review request."""
     english(client)
     row = translation(client, outcome="held")
-    with pytest.raises(PublishError) as refused:
-        publish_item(client, row["id"], actor="An Editor")
-    assert refused.value.code == TRANSLATION_HELD and "missing" in refused.value.message
+    assert publish_item(client, row["id"], actor="An Editor").changed
+    assert not client.tables.get("ReviewRequest")
+
+
+def test_a_run_that_replaces_a_held_version_closes_the_flag_an_older_release_raised(client) -> None:
+    english(client)
+    row = held_by_an_older_release(client)
+    new_version = {"id": LINEAGE + "-v2", "lineageId": LINEAGE, "versionNumber": 2}
+    assert record.close_superseded_flags(client, [row], new_version, now="2026-11-29T10:00:00Z") == [f"localize-{RUN_KEY[:24]}"]
+    closed = review_requests.get_review(client, f"localize-{RUN_KEY[:24]}")
+    assert closed["state"] == "withdrawn" and "Superseded by version 2" in json.dumps(closed["history"])
+    assert record.close_superseded_flags(client, [row], new_version) == []   # closed once: a second save finds nothing open
+
+
+def test_a_version_without_a_flag_or_a_run_key_closes_nothing(client) -> None:
+    english(client)
+    new_version = {"id": LINEAGE + "-v2", "lineageId": LINEAGE, "versionNumber": 2}
+    assert record.close_superseded_flags(client, [translation(client)], new_version) == []
+    assert record.close_superseded_flags(client, [{"id": "x", "metadata": "{}"}], new_version) == []
 
 
 def test_the_rating_requirement_is_the_originals_and_never_blocks_a_translation(client) -> None:

@@ -6,9 +6,9 @@ Feature: A translation is published as a person's act, with its own gates, and i
 
   A translation is not written the way an English Story is, so it has a checklist of its own (translate, faithfulness, copy edit, human review, publish; see
   [translation-language-checklist.feature](translation-language-checklist.feature)). The run that saved it records the first three. The scenarios here are about
-  the pages a published translation produces, so they run on a site that does not require a person's review of its translations. It has two gates. A translation the procedure held (a finding
-  that changes the meaning remains, or the run's cost reached its ceiling) publishes only after a person clears the review request the run raised.
-  And it publishes only while its original is published: the page is served beside the original's, so taking the original down takes the
+  the pages a published translation produces, so they run on a site that does not require a person's review of its translations. It has one gate of its own.
+  No translation is held: the run ends with the translation its agent declared done, after every finding that blocks was fixed or dismissed with a recorded reason, so
+  nobody has to clear a flag before publishing it. A translation publishes only while its original is published: the page is served beside the original's, so taking the original down takes the
   translation off the site, and publishing it again brings the translation back. A translation has no rating of its own; one rating serves every
   language of a Story, and a machine never creates one.
 
@@ -18,7 +18,7 @@ Feature: A translation is published as a person's act, with its own gates, and i
 
   Background:
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
     And the site does not require a person's review of its translations
     And the English Story is served by a site that publishes Spanish under "es"
@@ -39,30 +39,19 @@ Feature: A translation is published as a person's act, with its own gates, and i
     Then the Spanish page's JSON-LD says inLanguage "es-419" and is a translationOfWork of the English page in "en"
     And the Spanish Markdown twin says language "es-419", translation "machine" and the English page it was translated from
 
-  Scenario: A held translation does not publish until a person clears it
+  Scenario: A translation the agent had to fix publishes with no flag to clear
     Given the translator writes "varias ciudades" where the English says "12 cities"
-    And the repairer keeps the wrong wording
-    And the translation run for "es-419" has finished held
+    And the agent restores the number when the finding comes back
+    And the translation run for "es-419" has finished
     When a person publishes the translation
-    Then publishing is refused as "translation-held" naming the review request
-    And no Spanish page is served
-    When a person answers the review request with "approve"
-    And a person publishes the translation
     Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"
+    And no review request is about the translation
+    And no review request is about the English Story
 
-  Scenario: A person who rejects the held translation keeps it back
+  Scenario: A translation never holds the English Story
     Given the translator writes "varias ciudades" where the English says "12 cities"
-    And the repairer keeps the wrong wording
-    And the translation run for "es-419" has finished held
-    When a person answers the review request with "reject"
-    And a person publishes the translation
-    Then publishing is refused as "translation-held" naming the review request
-    And no Spanish page is served
-
-  Scenario: A held translation never holds the English Story
-    Given the translator writes "varias ciudades" where the English says "12 cities"
-    And the repairer keeps the wrong wording
-    And the translation run for "es-419" has finished held
+    And the agent restores the number when the finding comes back
+    And the translation run for "es-419" has finished
     Then the Waymo English page is published and has no Spanish alternate
     And no review request is about the English Story
 

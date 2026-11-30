@@ -9,21 +9,21 @@ Feature: A translated Story may show a localized picture, and never needs to
 
   Background:
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
 
   Scenario: Without a variant the translation shows the original picture with its alt text translated
     Given the English Story has the stored picture "assets/waymo.png"
     When the translation run for "es-419" runs
-    Then the run is saved, not held
+    Then the run is saved
     And the translation's figure shows "assets/waymo.png" with the alt text "Un auto sin conductor"
     And the translation records no picture variant
     And the run reports 0 pictures that hold words
 
-  Scenario: A figure that holds words is reported as advice, and the run is not held
+  Scenario: A figure that holds words is reported as advice, and nothing stops the run
     Given the English Story has the stored picture "assets/waymo.png" that its figure record says holds 3 labels
     When the translation run for "es-419" runs
-    Then the run is saved, not held
+    Then the run is saved
     And the run reports 1 picture that holds words
     And the translation's record names "assets/waymo.png" as holding words and not localized
 
@@ -39,6 +39,6 @@ Feature: A translated Story may show a localized picture, and never needs to
     And an editor saves the pictures "assets/es/waymo-es.png" and "assets/es/waymo-es.dark.png" as the "es-419" variant of "assets/waymo.png"
     When the English Story is republished as version 4 with one paragraph changed and the translation asked for again
     And the translation run for "es-419" runs
-    Then the run is saved, not held
+    Then the run is saved
     And the translation's figure shows "assets/es/waymo-es.png" with the dark picture "assets/es/waymo-es.dark.png"
     And the run reports 0 pictures that hold words

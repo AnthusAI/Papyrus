@@ -221,11 +221,11 @@ A localization's checklist comes from a **translation procedure** stored as data
 | 3. Rule checks | Numbers, dates, units, URLs, citation keys, quotation count and markers, Markus structure, glossary and do-not-translate names | none |
 | 4. Bilingual judge | Block by block against the exact source version: meaning, certainty, omissions, additions, fluency | about $0.0006 |
 | 5. Target-language copy-edit | Humanus with the language's policies (rule lane free; judgment lane as configured) | about $0.0005 |
-| 6. Repair | If steps 3 to 5 found high-severity problems, one re-translation of those blocks with the findings; if they persist, **hold**: the localization is not published and subscribers are told it needs a person | about $0.0003 when needed |
+| 6. Revise (amended 2026-11-29, PPY-ca4f1e) | The translator is a ReAct agent: steps 3 to 5 are its tools and its feedback. It revises the blocks with findings, may dismiss a finding it judges wrong for the text (with a recorded reason; never one about a link target, an image or figure directive, a protected attribute or the block structure), checks again, and decides itself when it is done; on done the code checks everything again and gives back what is neither fixed nor dismissed. There is no hold and no number of rounds | about $0.0003 to $0.002 a Story, as the agent needs |
 | 7. Render and publish | Projection of the localization and its siblings (hreflang, switcher), targeted invalidation | none |
 | 8. Notify | Translation notification to the language's subscribers with the correction link | none |
 
-Estimated total: about $0.002 to $0.003 per Story per language, before reasoning tokens. Step 6's hold is the fact-checking gate: a page whose numbers or claims differ from the source is never published automatically.
+Estimated total: about $0.002 to $0.003 per Story per language, before reasoning tokens. Step 6 is the fact-checking gate: a finding that a number or a claim differs from the source goes back to the agent until it is fixed or dismissed with a reason, and every dismissal is in the provenance for review. (The first design held such a translation for a person; nobody in-house can review Spanish or Chinese, and 49 translations sat held with 101 unanswered flags before PPY-ca4f1e replaced the hold and the convergence stop rule of PPY-f81843 with this loop.)
 
 ### Labels for readers and agents
 

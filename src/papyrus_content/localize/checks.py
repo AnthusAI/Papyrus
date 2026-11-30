@@ -4,16 +4,17 @@ Two checks per block, both Humanus:
 
 * **faithfulness**: the translated block against its source block with the ``translation-faithfulness`` pack: the parity rules (structure,
   links, citations, directives, numbers as values, names, glossary, quotations, emphasis, hedges, attributions) and the bilingual judge
-  (span-level, quoting both sides, repeated passes must agree). Findings have category ``faithfulness``; at error severity they hold
-  publication.
+  (span-level, quoting both sides, repeated passes must agree). Findings have category ``faithfulness``; at error severity they block the agent's
+  ``done`` until it has fixed them or, where the rule allows, dismissed them with a reason.
 * **copy edit**: the translated block alone with the language's own policies (typography, translationese, AI-writing tells, house words).
 
-What a finding may do:
+What a finding may do (the agent loop, ``engine``; PPY-ca4f1e):
 
 * a finding with a certain repair (a ``replacement`` from a typography rule, a fixed attribute put back) is applied by code (:func:`apply_fixes`),
   and the block is checked against the source again;
-* a faithfulness finding at error severity asks the model to repair the block (each repair is checked against the source again);
-* any other finding asks for a rewrite only when its rule has been measured right about nine times in ten on held-out examples in that
+* a faithfulness finding at error severity is shown to the translator agent, which fixes the block or, unless the rule is a structural invariant
+  (``engine.INVARIANT_POLICIES``), dismisses the finding with a reason; its ``done`` is not accepted while one is neither;
+* any other finding blocks only when its rule has been measured right about nine times in ten on held-out examples in that
   language (Ryan, 2026-11-13; ``evidence.precision`` on the policy); below that, and while unmeasured, it is advice only.
 
 A block a person corrected (``owner: human``) is never rewritten: its findings are advice only.
@@ -64,30 +65,6 @@ class Finding:
         if self.drives_rewrite:
             out["drivesRewrite"] = True
         return out
-
-
-def tally(findings: Iterable[Finding]) -> tuple[int, int, int, int]:
-    """What the loop must strictly reduce, compared in order: faithfulness errors, faithfulness warnings, other findings that drive a rewrite,
-    and findings with a certain repair. A strictly decreasing tuple of whole numbers cannot decrease forever, so the loop always ends."""
-    findings = list(findings)
-    return (sum(1 for f in findings if f.category == "faithfulness" and f.severity == "error"),
-            sum(1 for f in findings if f.category == "faithfulness" and f.severity == "warn"),
-            sum(1 for f in findings if f.category != "faithfulness" and f.drives_rewrite),
-            sum(1 for f in findings if f.replacement is not None))
-
-
-ADVISORY_POLICIES = frozenset({"names-adapted"})
-
-
-def faithfulness_worse(before: Iterable[Finding], after: Iterable[Finding]) -> bool:
-    """Whether a rewrite made faithfulness worse: it added a faithfulness finding the earlier text did not have, or more errors."""
-    old = {f.key() for f in before if f.category == "faithfulness"}
-    new = [f for f in after if f.category == "faithfulness"]
-    # ``names-adapted`` is advice, not a loss: it says a capitalized name was written the target language's way and leaves it to the glossary and the judge. A repair that
-    # puts "Ejército de EE. UU." where the translation kept "U.S. Army" adds it by being right, so it never makes a rewrite worse by itself.
-    added = [f for f in new if f.key() not in old and f.severity in ("error", "warn") and f.policy not in ADVISORY_POLICIES]
-    errors = lambda findings: sum(1 for f in findings if f.category == "faithfulness" and f.severity == "error")  # noqa: E731
-    return bool(added) or errors(new) > errors(before)
 
 
 # Papyrus's own rules on top of Humanus's name findings (reconsider_name_findings). A change to them re-checks stored results.

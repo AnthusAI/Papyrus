@@ -92,7 +92,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
 
   Scenario: A translation's stamp is read from its own lineage, not from the original's
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
     And the English Story is served by a site that publishes Spanish under "es"
     And the translation run for "es-419" has finished
@@ -104,7 +104,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
 
   Scenario: An agent alone cannot tick a translation's review, so the translation does not publish
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
     And the English Story is served by a site that publishes Spanish under "es"
     And the translation run for "es-419" has finished
@@ -116,7 +116,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
 
   Scenario: An agent ticks a translation's review on a person's instruction, and it publishes with a delegated stamp
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
     And the English Story is served by a site that publishes Spanish under "es"
     And the translation run for "es-419" has finished
@@ -127,7 +127,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
 
   Scenario: A correction after the review drops the translation's stamp
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
     And the English Story is served by a site that publishes Spanish under "es"
     And the translation run for "es-419" has finished
