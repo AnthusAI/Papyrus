@@ -498,6 +498,35 @@ def step_older_unreviewed(context):
     context.files[attachment["storagePath"]] = json.dumps(provenance).encode()
 
 
+@given("the same release recorded its run as finished the same way")
+def step_run_recorded_same(context):
+    for value in context.client.tables["ModelAttachment"].values():
+        if value["role"] == "localize_stage" and str(value.get("sortKey")).startswith("run/"):
+            finished = json.loads(context.files[value["storagePath"]])
+            finished["provenance"]["agent"].pop("reviewed")
+            finished["provenance"]["agent"]["turns"] = 0
+            context.files[value["storagePath"]] = json.dumps(finished).encode()
+
+
+@given("the pipeline before provenance saved that translation with no provenance record")
+def step_no_provenance(context):
+    row = _latest(context)
+    attachments = context.client.tables["ModelAttachment"]
+    for key in [key for key, value in attachments.items() if value["ownerId"] == row["id"] and value["role"] == "localization_provenance"]:
+        del attachments[key]
+
+
+@then("every block was translated again")
+def step_every_block_sent(context):
+    blocks = _provenance(context)["blocks"]   # the drafts themselves may be answered from the stored stages of the run that made them
+    assert blocks["translated"] >= 3 and blocks["reused"] == 0, blocks
+
+
+@then("a new version of the translation is saved")
+def step_new_version(context):
+    assert len(_versions(context)) == context.versions_before + 1, (len(_versions(context)), context.versions_before)
+
+
 @when("the translation is asked for again by a newer release")
 def step_asked_again_by_newer_release(context):
     """A newer release has another procedure version, so its run key differs and the finished run of the old one does not stand in for it."""

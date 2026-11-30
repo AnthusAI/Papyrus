@@ -307,6 +307,30 @@ Feature: A published Story is translated by an agent that revises it against the
     Then done was first refused only because the agent had not seen the finding of the revised text, and then accepted
     And the saved translation says "Muchos estadounidenses dicen que el informe abarca 12 ciudades."
 
+  Scenario: A finished run whose translation no agent reviewed runs again, though its run key has not changed
+    The run key names the procedure's version, and a Lambda bundle can report the same version in every release. A run that saved a translation no agent
+    reviewed is therefore not finished: started again with the very same key, it reviews the translation instead of answering with the stored result.
+    Given the English Story's second paragraph says "Many Americans say the report covers 12 cities."
+    And the translator writes "Muchos estadounidenses dicen que el informe abarca 12 ciudades." for the second paragraph
+    And the translation run for "es-419" has finished
+    And an older release saved that translation with its findings never shown to an agent
+    And the same release recorded its run as finished the same way
+    When the same run is started again
+    Then no block was sent to the translator
+    And the agent was asked for at least one turn and its done was accepted
+    And a new version of the translation is saved
+    And the provenance says an agent reviewed the text
+
+  Scenario: A previous version with no provenance record is translated fresh
+    The pipeline before the agent loop saved versions with no provenance record, so there is no alignment to keep and no agent reviewed them. The run translates
+    every block again and ends with the translation the agent declared done; it never stops on the missing record.
+    Given the translation run for "es-419" has finished
+    And the pipeline before provenance saved that translation with no provenance record
+    When the translation is asked for again by a newer release
+    Then every block was translated again
+    And the run's outcome is the translation the agent declared done
+    And the provenance says an agent reviewed the text
+
   Scenario: Running it twice does nothing the second time
     Given the translation run for "es-419" has finished
     When the same run is started again

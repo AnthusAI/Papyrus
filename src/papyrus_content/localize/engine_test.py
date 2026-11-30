@@ -345,3 +345,16 @@ def test_what_an_older_record_says_of_its_review() -> None:
     assert agent_reviewed({"agent": {"turns": 0}, "remaining": [{"policy": "names-adapted"}]}) is False   # a kept draft no agent saw
     assert agent_reviewed({"agent": {"turns": 0}, "remaining": []}) is True                              # nothing to show
     assert agent_reviewed({"rounds": [], "remaining": []}) is True                                       # a person's imported copy has no agent and no machine block
+
+
+def test_a_finished_run_stands_only_when_its_translation_was_reviewed() -> None:
+    stages = MemoryStageStore()
+    stages.put("run/key", {"outcome": "saved", "provenance": {"agent": {"turns": 0}, "remaining": [{"policy": "names-adapted"}]}})
+    run, model = named_run([[done("Reviewed now.")]], reviewed=False)
+    run.stages = stages
+    outcome = run.run()
+    assert "repeated" not in outcome and model.agent_calls == 1 and outcome["provenance"]["agent"]["reviewed"] is True
+    stages.put("run/key", {"outcome": "saved", "provenance": {"agent": {"turns": 1, "reviewed": True}, "remaining": [{"policy": "names-adapted"}]}})
+    again, other = named_run([], reviewed=False)
+    again.stages = stages
+    assert again.run()["repeated"] is True and other.agent_calls == 0
