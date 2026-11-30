@@ -38,6 +38,7 @@ export type ImageOperationName =
   | "announcements_resume"
   | "announcements_settings_show"
   | "announcements_settings_set"
+  | "announcements_settings_check"
   | "announcements_account_status"
   | "announcements_account_connect"
   | "announcements_account_set_app"
@@ -1048,14 +1049,25 @@ export type AnnouncementsResumeResult = {
   paused: boolean;
 };
 
-/** Show the site's announcement settings: mode, bar, Story types, sections, account, budget, prices and the pause. */
+/** Show the site's announcement settings: mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause. */
 export type AnnouncementsSettingsShowInput = Record<string, unknown>;
 
 export type AnnouncementsSettingsShowResult = {
   settings: {
     mode: "off" | "dry_run" | "on";
-    /** minStars, storyTypes, sections and requireReviewedSource: what is announced. */
-    rules?: Record<string, unknown>;
+    /** The announcement rules, in order. A Story is announced when any rule matches; each rule has its own bar for the Story types it names. */
+    rules?: ({
+      /** The Story types the rule announces: article, post. References are never announced. */
+      storyTypes: ("article" | "post")[];
+      /** Limit the rule to these sections. Empty: every section. */
+      sections?: string[];
+      /** The lowest star rating the rule announces, 3 to 5 (never below the quality floor of 3 stars; the floors still apply on top: a 5 counts only from a person). */
+      minStars: number;
+      /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
+      effectiveFrom?: string;
+    })[];
+    /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
+    requireReviewedSource?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1085,13 +1097,42 @@ export type AnnouncementsSettingsShowResult = {
 export type AnnouncementsSettingsSetInput = {
   /** Off (default), Dry run (builds the post, sends nothing) or On. */
   mode?: "off" | "dry_run" | "on";
-  /** The lowest star rating that is announced, 1 to 5, never below the quality floor (3 stars). */
-  minStars?: number;
-  /** Story types that are announced: article, post. References are never announced. */
-  storyTypes?: string[];
-  /** Limit to these sections. */
-  sections?: string[];
-  /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. */
+  /** Replace the whole list of rules (`--rules-file`). Give it on its own, without the changes below. Each rule's `effectiveFrom` is set by the server. */
+  rules?: ({
+    /** The Story types the rule announces: article, post. References are never announced. */
+    storyTypes: ("article" | "post")[];
+    /** Limit the rule to these sections. Empty: every section. */
+    sections?: string[];
+    /** The lowest star rating the rule announces, 3 to 5 (never below the quality floor of 3 stars; the floors still apply on top: a 5 counts only from a person). */
+    minStars: number;
+    /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
+    effectiveFrom?: string;
+  })[];
+  /** Rules to add at the end: storyTypes, optional sections and minStars (3 to 5). They take effect now. */
+  addRules?: ({
+    /** The Story types the rule announces: article, post. References are never announced. */
+    storyTypes: ("article" | "post")[];
+    /** Limit the rule to these sections. Empty: every section. */
+    sections?: string[];
+    /** The lowest star rating the rule announces, 3 to 5 (never below the quality floor of 3 stars; the floors still apply on top: a 5 counts only from a person). */
+    minStars: number;
+    /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
+    effectiveFrom?: string;
+  })[];
+  /** Changes to existing rules by number. A rule whose types, sections or bar change takes effect now. */
+  changeRules?: ({
+    /** The rule's number, from 1, as `settings show` lists them. */
+    rule: number;
+    /** Replace the rule's Story types. */
+    storyTypes?: ("article" | "post")[];
+    /** Replace the rule's sections (an empty list: every section). */
+    sections?: string[];
+    /** Replace the rule's bar, 3 to 5. */
+    minStars?: number;
+  })[];
+  /** Rules to remove, by number. */
+  removeRules?: number[];
+  /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
   requireReviewedSource?: boolean;
   /** Dollars for each X billing cycle, such as 10.00. No default. */
   budget?: string;
@@ -1119,8 +1160,19 @@ export type AnnouncementsSettingsSetInput = {
 export type AnnouncementsSettingsSetResult = {
   settings: {
     mode: "off" | "dry_run" | "on";
-    /** minStars, storyTypes, sections and requireReviewedSource: what is announced. */
-    rules?: Record<string, unknown>;
+    /** The announcement rules, in order. A Story is announced when any rule matches; each rule has its own bar for the Story types it names. */
+    rules?: ({
+      /** The Story types the rule announces: article, post. References are never announced. */
+      storyTypes: ("article" | "post")[];
+      /** Limit the rule to these sections. Empty: every section. */
+      sections?: string[];
+      /** The lowest star rating the rule announces, 3 to 5 (never below the quality floor of 3 stars; the floors still apply on top: a 5 counts only from a person). */
+      minStars: number;
+      /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
+      effectiveFrom?: string;
+    })[];
+    /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
+    requireReviewedSource?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1143,6 +1195,109 @@ export type AnnouncementsSettingsSetResult = {
     }[];
   };
   released: Record<string, unknown>[];
+};
+
+/** Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings set`, the same refusals. */
+export type AnnouncementsSettingsCheckInput = {
+  /** Off (default), Dry run (builds the post, sends nothing) or On. */
+  mode?: "off" | "dry_run" | "on";
+  /** Replace the whole list of rules (`--rules-file`). Give it on its own, without the changes below. Each rule's `effectiveFrom` is set by the server. */
+  rules?: ({
+    /** The Story types the rule announces: article, post. References are never announced. */
+    storyTypes: ("article" | "post")[];
+    /** Limit the rule to these sections. Empty: every section. */
+    sections?: string[];
+    /** The lowest star rating the rule announces, 3 to 5 (never below the quality floor of 3 stars; the floors still apply on top: a 5 counts only from a person). */
+    minStars: number;
+    /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
+    effectiveFrom?: string;
+  })[];
+  /** Rules to add at the end: storyTypes, optional sections and minStars (3 to 5). They take effect now. */
+  addRules?: ({
+    /** The Story types the rule announces: article, post. References are never announced. */
+    storyTypes: ("article" | "post")[];
+    /** Limit the rule to these sections. Empty: every section. */
+    sections?: string[];
+    /** The lowest star rating the rule announces, 3 to 5 (never below the quality floor of 3 stars; the floors still apply on top: a 5 counts only from a person). */
+    minStars: number;
+    /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
+    effectiveFrom?: string;
+  })[];
+  /** Changes to existing rules by number. A rule whose types, sections or bar change takes effect now. */
+  changeRules?: ({
+    /** The rule's number, from 1, as `settings show` lists them. */
+    rule: number;
+    /** Replace the rule's Story types. */
+    storyTypes?: ("article" | "post")[];
+    /** Replace the rule's sections (an empty list: every section). */
+    sections?: string[];
+    /** Replace the rule's bar, 3 to 5. */
+    minStars?: number;
+  })[];
+  /** Rules to remove, by number. */
+  removeRules?: number[];
+  /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
+  requireReviewedSource?: boolean;
+  /** Dollars for each X billing cycle, such as 10.00. No default. */
+  budget?: string;
+  /** The day of the month your X billing cycle starts. */
+  billingCycleDay?: number;
+  /** X's price list in dollars: createPost, createPostWithUrl, deletePost, readPost, and asOf (YYYY-MM-DD, the date you copied it). */
+  prices?: Record<string, unknown>;
+  /** The account shows X's Automated label, managed by a person's account. */
+  labelConfirmed?: boolean;
+  /** Minutes between one post and the next on a channel account, by account (<channel>#<account>, such as x#handle). A number sets it, null takes it away; an account that is not named keeps what it has. Empty by default: no spacing. */
+  spacing?: Record<string, unknown>;
+  /** How long a Delivery stays a draft that people edit, and how long before its release it locks, for each kind of Announcement and channel. The narrowest entry that fits wins. This replaces the whole list; an empty list means no window. */
+  editWindows?: {
+    /** The kind of Announcement, such as story_published or roundup. Absent: every kind. */
+    kind?: string;
+    /** The channel, such as x or email. Absent: every channel. */
+    channel?: string;
+    /** Minutes from the Delivery's creation to its release: how long it stays a draft that people edit. */
+    windowMinutes: number;
+    /** Minutes before the release that the Delivery locks for the send job. At most the window; 0 is no separate lock. */
+    lockLeadMinutes?: number;
+  }[];
+};
+
+export type AnnouncementsSettingsCheckResult = {
+  settings: {
+    mode: "off" | "dry_run" | "on";
+    /** The announcement rules, in order. A Story is announced when any rule matches; each rule has its own bar for the Story types it names. */
+    rules?: ({
+      /** The Story types the rule announces: article, post. References are never announced. */
+      storyTypes: ("article" | "post")[];
+      /** Limit the rule to these sections. Empty: every section. */
+      sections?: string[];
+      /** The lowest star rating the rule announces, 3 to 5 (never below the quality floor of 3 stars; the floors still apply on top: a 5 counts only from a person). */
+      minStars: number;
+      /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
+      effectiveFrom?: string;
+    })[];
+    /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
+    requireReviewedSource?: boolean;
+    /** Dollars for each X billing cycle. No default. */
+    budget?: number | null;
+    billingCycleDay?: number | null;
+    /** X's price list: createPost, createPostWithUrl, deletePost, readPost in dollars, and asOf, the date it was copied. */
+    prices?: Record<string, unknown>;
+    labelConfirmed?: boolean;
+    /** Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing. */
+    spacing?: Record<string, unknown>;
+    /** paused, reason (budget, disconnected or manual), detail, by and at. */
+    pause?: Record<string, unknown>;
+    editWindows?: {
+      /** The kind of Announcement, such as story_published or roundup. Absent: every kind. */
+      kind?: string;
+      /** The channel, such as x or email. Absent: every channel. */
+      channel?: string;
+      /** Minutes from the Delivery's creation to its release: how long it stays a draft that people edit. */
+      windowMinutes: number;
+      /** Minutes before the release that the Delivery locks for the send job. At most the window; 0 is no separate lock. */
+      lockLeadMinutes?: number;
+    }[];
+  };
 };
 
 /** Show mode, pause, the cycle's spend against the budget, and the connected account. */
@@ -1723,10 +1878,14 @@ export type AnnouncementsExplainResult = {
   channels?: {
     channel: string;
     announced: boolean;
-    /** The rule: announced, off, not_published, type_not_announced, section_not_announced, below_bar, below_floor, machine_five, story_not_reviewed, no_delivery or would_announce. */
+    /** The answer's code: announced, off, not_published, no_rules, type_not_announced, section_not_announced, below_bar, before_rule, time_unknown, below_floor, machine_five, story_not_reviewed, no_delivery or would_announce. */
     rule: string;
     words: string;
     delivery?: string;
+    /** The number of the announcement rule that matched the Story (from 1), when one did. */
+    matchedRule?: number;
+    /** The matching rule in words, such as Matched the rule for posts: 4 stars or more. */
+    ruleWords?: string;
   }[];
   /** The Delivery asked about. */
   delivery?: string;
@@ -2000,6 +2159,7 @@ export interface ImageOperations {
   announcements_resume: { input: AnnouncementsResumeInput; result: AnnouncementsResumeResult };
   announcements_settings_show: { input: AnnouncementsSettingsShowInput; result: AnnouncementsSettingsShowResult };
   announcements_settings_set: { input: AnnouncementsSettingsSetInput; result: AnnouncementsSettingsSetResult };
+  announcements_settings_check: { input: AnnouncementsSettingsCheckInput; result: AnnouncementsSettingsCheckResult };
   announcements_account_status: { input: AnnouncementsAccountStatusInput; result: AnnouncementsAccountStatusResult };
   announcements_account_connect: { input: AnnouncementsAccountConnectInput; result: AnnouncementsAccountConnectResult };
   announcements_account_set_app: { input: AnnouncementsAccountSetAppInput; result: AnnouncementsAccountSetAppResult };
@@ -2073,6 +2233,7 @@ export const IMAGE_OPERATIONS = {
   announcements_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements resume" },
   announcements_settings_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements settings show" },
   announcements_settings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements settings set" },
+  announcements_settings_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements settings check" },
   announcements_account_status: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements account status" },
   announcements_account_connect: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements account connect" },
   announcements_account_set_app: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements account set-app" },

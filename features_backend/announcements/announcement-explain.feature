@@ -15,14 +15,14 @@ Feature: "Why was this Story not announced?" is a question, not a row
     When a person types "papyrus announcements explain --story slow-water"
     Then the explain command succeeded
     And the explanation names the rule "below_bar" for the channel "x"
-    And the explanation for the channel "x" says "It has 2 stars, and the bar for announcements is 3 stars."
+    And the explanation for the channel "x" says "Its rating is below the bar of the rule for articles: 2 stars, and the bar is 3."
     And the question wrote nothing
 
   Scenario: An unrated Story is never announced
     Given the Story "slow-water" is published and titled "Slow water" and unrated
     When a person types "papyrus announcements explain --story slow-water"
     Then the explanation names the rule "below_bar" for the channel "x"
-    And the explanation for the channel "x" says "It has no stars"
+    And the explanation for the channel "x" says "Its rating is below the bar of the rule for articles: no stars, and the bar is 3."
 
   Scenario: A Story that is not published yet
     Given the Story "slow-water" is a draft with 4 stars given by "ellie"
@@ -35,6 +35,7 @@ Feature: "Why was this Story not announced?" is a question, not a row
     And the Story "slow-water" is a "post"
     When a person types "papyrus announcements explain --story slow-water"
     Then the explanation names the rule "type_not_announced" for the channel "x"
+    And the explanation for the channel "x" says "No announcement rule is for this kind of Story."
 
   Scenario: Announcements are off
     Given the Story "slow-water" is published and titled "Slow water" with 4 stars given by "ellie"
@@ -69,7 +70,70 @@ Feature: "Why was this Story not announced?" is a question, not a row
     When a person types "papyrus announcements explain --story slow-water"
     Then the explanation names the rule "would_announce" for the channel "x"
     And the explanation for the channel "x" says "soft review"
+    And the explanation for the channel "x" says "Matches rule 1, the rule for articles: 3 stars or more."
     And the question wrote nothing
+
+  Scenario: A Story that came before the rule that is for it took effect
+    Given the publication announces in "dry_run" mode by these rules:
+      | types | sections | min stars | since                |
+      | post  |          | 4         | 2026-11-16T00:00:00Z |
+    And the Story "slow-water" is published and titled "Slow water" with 4 stars given by "ellie"
+    And the Story "slow-water" is a "post"
+    And the Story "slow-water" went live at "2026-11-10T09:00:00Z" and was rated at "2026-11-12T09:00:00Z"
+    When a person types "papyrus announcements explain --story slow-water"
+    Then the explanation names the rule "before_rule" for the channel "x"
+    And the explanation for the channel "x" says "It was published, and rated up to the bar, before the rule for posts took effect (16 Nov 2026 00:00 UTC), so it is not announced."
+
+  Scenario: A rating that reaches the bar after the rule took effect counts, however old the Story is
+    Given the publication announces in "dry_run" mode by these rules:
+      | types | sections | min stars | since                |
+      | post  |          | 4         | 2026-11-16T00:00:00Z |
+    And the Story "slow-water" is published and titled "Slow water" with 4 stars given by "ellie"
+    And the Story "slow-water" is a "post"
+    And the Story "slow-water" went live at "2026-11-10T09:00:00Z" and was rated at "2026-11-16T09:00:00Z"
+    When a person types "papyrus announcements explain --story slow-water"
+    Then the explanation names the rule "would_announce" for the channel "x"
+    And the explanation for the channel "x" says "Matches rule 1, the rule for posts: 4 stars or more."
+
+  Scenario: A Story with no record of when it was published cannot be placed after a rule
+    Given the publication announces in "dry_run" mode by these rules:
+      | types | sections | min stars | since                |
+      | post  |          | 4         | 2026-11-16T00:00:00Z |
+    And the Story "slow-water" is published and titled "Slow water" with 4 stars given by "ellie"
+    And the Story "slow-water" is a "post"
+    And the Story "slow-water" went live at "" and was rated at "2026-11-17T09:00:00Z"
+    When a person types "papyrus announcements explain --story slow-water"
+    Then the explanation names the rule "time_unknown" for the channel "x"
+
+  Scenario: A publication with no rules announces nothing
+    Given the publication announces in "dry_run" mode by these rules:
+      | types | sections | min stars | since |
+    And the Story "slow-water" is published and titled "Slow water" with 4 stars given by "ellie"
+    When a person types "papyrus announcements explain --story slow-water"
+    Then the explanation names the rule "no_rules" for the channel "x"
+    And the explanation for the channel "x" says "no announcement rules"
+
+  Scenario: The lowest bar among the rules that are for a Story is the one it is announced under
+    Given the publication announces in "dry_run" mode by these rules:
+      | types   | sections | min stars | since                |
+      | article |          | 5         | 2026-11-01T00:00:00Z |
+      | article | Security | 4         | 2026-11-01T00:00:00Z |
+    And the Story "slow-water" is published and titled "Slow water" with 4 stars given by "ellie"
+    And the Story "slow-water" is in the section "Security"
+    When a person types "papyrus announcements explain --story slow-water"
+    Then the explanation names the rule "would_announce" for the channel "x"
+    And the explanation for the channel "x" says "Matches rule 2, the rule for articles in Security: 4 stars or more."
+
+  Scenario: A Story below the lowest bar says which rule it fell short of
+    Given the publication announces in "dry_run" mode by these rules:
+      | types   | sections | min stars | since                |
+      | article |          | 5         | 2026-11-01T00:00:00Z |
+      | post    |          | 4         | 2026-11-01T00:00:00Z |
+    And the Story "slow-water" is published and titled "Slow water" with 3 stars given by "ellie"
+    And the Story "slow-water" is a "post"
+    When a person types "papyrus announcements explain --story slow-water"
+    Then the explanation names the rule "below_bar" for the channel "x"
+    And the explanation for the channel "x" says "Its rating is below the bar of the rule for posts: 3 stars, and the bar is 4."
 
   Scenario: A Story that was announced says where
     Given the Story "slow-water" is published and titled "Slow water" with 4 stars given by "ellie"

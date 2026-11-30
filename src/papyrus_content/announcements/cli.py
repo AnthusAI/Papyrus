@@ -32,7 +32,8 @@ def command(argv: list[str], *, handlers: dict[str, Handler] | None = None, envi
     if handlers is None:
         handlers = default_handlers()
         preflight = preflight or signed_in_preflight
-    return images_cli.command(argv, group=GROUP, handlers=handlers, environ=environ, stdout=stdout, stdin=stdin, preflight=preflight)
+    # `settings set --dry-run` shows the settings as they would be, through every check a save makes (`settings check`), instead of echoing the input.
+    return images_cli.command(argv, group=GROUP, handlers=handlers, environ=environ, stdout=stdout, stdin=stdin, preflight=preflight, previews={"announcements_settings_set": "announcements_settings_check"})
 
 
 def signed_in_preflight() -> None:

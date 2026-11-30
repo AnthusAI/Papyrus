@@ -321,8 +321,17 @@ def propose(context, who, **changes):
     call(context, who, "announcementsSaveSettings", settings=proposed)
 
 
+BASE_RULE = {"storyTypes": ["article"], "sections": [], "minStars": 5}
+
+
 def rules(context, **changes):
-    return {**context.settings.read()["rules"], **changes}
+    """The site's rules with the first one changed (a first rule is made when there is none): what the one-rule steps of this file save."""
+    current = context.settings.read()["rules"]
+    return [{**(current[0] if current else BASE_RULE), **changes}, *current[1:]]
+
+
+def table_rules(table):
+    return [{"storyTypes": row["types"].split(","), "sections": [part for part in row["sections"].split(",") if part], "minStars": int(row["min stars"])} for row in table]
 
 
 @step("ellie reads the announcement settings")
@@ -339,7 +348,83 @@ def mode_is(context, mode):
 @step("the minimum rating is {stars:d} stars")
 def stars_is(context, stars):
     settings = context.answer.get("settings") or context.settings.read()
-    assert settings["rules"]["minStars"] == stars, settings
+    assert settings["rules"][0]["minStars"] == stars, settings
+
+
+@step("no announcement rules are set")
+def no_rules(context):
+    settings = context.answer.get("settings") or context.settings.read()
+    assert settings["rules"] == [], settings
+
+
+@step('the clock reads "{when}" on the site')
+def site_clock(context, when):
+    from datetime import datetime
+
+    context.clock.now = datetime.fromisoformat(when.replace("Z", "+00:00")).timestamp()
+
+
+@step("ryan saves these announcement rules:")
+def save_rules(context):
+    propose(context, "ryan", rules=table_rules(context.table))
+
+
+@step("ryan saves a rule with no Story types")
+def save_rule_without_types(context):
+    propose(context, "ryan", rules=[{"storyTypes": [], "minStars": 5}])
+
+
+@step('ryan saves a rule with the bar "{bar}"')
+def save_rule_with_bar(context, bar):
+    propose(context, "ryan", rules=[{"storyTypes": ["article"], "minStars": bar}])
+
+
+@step("ryan saves rules that are one object")
+def save_rules_object(context):
+    propose(context, "ryan", rules={"storyTypes": ["article"], "minStars": 5})
+
+
+@step("ryan saves a rule that carries reviewed only")
+def save_rule_with_review(context):
+    propose(context, "ryan", rules=[{"storyTypes": ["article"], "minStars": 5, "requireReviewedSource": True}])
+
+
+@step('ryan saves a rule for posts at {stars:d} stars that claims it took effect "{when}"')
+def save_rule_claiming_time(context, stars, when):
+    propose(context, "ryan", rules=[{"storyTypes": ["post"], "minStars": stars, "effectiveFrom": when}])
+
+
+@step('the announcement rules are:')
+def rules_are(context):
+    found = context.settings.read()["rules"]
+    expected = context.table
+    assert len(found) == len(list(expected)), found
+    for number, row in enumerate(expected, 1):
+        rule = found[number - 1]
+        assert int(row["rule"]) == number
+        assert rule["storyTypes"] == row["types"].split(","), (number, rule)
+        assert rule["sections"] == [part for part in row["sections"].split(",") if part], (number, rule)
+        assert rule["minStars"] == int(row["min stars"]), (number, rule)
+
+
+@step('rule {number:d} took effect at "{when}"')
+def rule_took_effect(context, number, when):
+    assert context.settings.read()["rules"][number - 1]["effectiveFrom"] == when, context.settings.read()["rules"]
+
+
+@step('the rule for "{kind}" took effect at "{when}"')
+def rule_for_kind_took_effect(context, kind, when):
+    rule = next(rule for rule in context.settings.read()["rules"] if rule["storyTypes"] == [kind])
+    assert rule["effectiveFrom"] == when, rule
+
+
+@step("reviewed Stories are required for every rule alike")
+def review_is_site_wide(context):
+    from papyrus_content.announcements import rules as pipeline_rules
+
+    document = context.settings.read()
+    assert all("requireReviewedSource" not in rule for rule in document["rules"]), document
+    assert pipeline_rules.view(document, {})["requireReviewedSource"] is True
 
 
 @step("the budget is not set")
@@ -379,23 +464,23 @@ def label_budget_mode(context, amount, mode):
 
 @step("ryan saves the announcement settings requiring reviewed Stories")
 def save_require_reviewed(context):
-    propose(context, "ryan", rules=rules(context, requireReviewedSource=True))
+    propose(context, "ryan", requireReviewedSource=True)
 
 
 @step('ryan saves the announcement settings with reviewed Stories required set to "{value}"')
 def save_require_reviewed_value(context, value):
-    propose(context, "ryan", rules=rules(context, requireReviewedSource=value))
+    propose(context, "ryan", requireReviewedSource=value)
 
 
 @step("reviewed Stories are not required")
 def reviewed_not_required(context):
     settings = context.answer.get("settings") or context.settings.read()
-    assert settings["rules"].get("requireReviewedSource", False) is False, settings
+    assert settings.get("requireReviewedSource", False) is False, settings
 
 
 @step("reviewed Stories are required")
 def reviewed_required(context):
-    assert context.settings.read()["rules"]["requireReviewedSource"] is True
+    assert context.settings.read()["requireReviewedSource"] is True
 
 
 @step('ryan saves the announcement settings with the story types "{types}"')
@@ -410,7 +495,7 @@ def save_sections(context, stars, sections):
 
 @step('the sections are "{sections}"')
 def sections_are(context, sections):
-    assert context.settings.read()["rules"]["sections"] == sections.split(",")
+    assert context.settings.read()["rules"][0]["sections"] == sections.split(",")
 
 
 @step('ryan saves the price of a post with a link as {price:f} as of "{date}"')

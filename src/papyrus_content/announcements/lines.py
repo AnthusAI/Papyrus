@@ -78,9 +78,17 @@ def delivery_line(row: Mapping[str, Any], now: str) -> dict[str, Any]:
         "releaseAt": row.get("releaseAt"), "lockAt": row.get("lockAt"), "dueAt": row.get("dueAt"),
         "waitingFor": row.get("waitingFor"), "nextAttemptAt": row.get("nextAttemptAt"), "blockedReason": row.get("blockedReason"),
         "attempts": len(log), "lastAttempt": _attempt(last) if last else None,
-        "resultUrl": row.get("resultUrl"), "attention": attention,
+        "resultUrl": row.get("resultUrl"), "attention": attention, "rule": matched_rule(row),
     }
     return line
+
+
+def matched_rule(row: Mapping[str, Any]) -> str | None:
+    """The rule that announced this Delivery's Story, in words, as the draft's inputs recorded it (``x_announce.inputs_of``); None for a Delivery drafted before it was recorded or one
+    no rule decided."""
+    from .x_announce import recorded_inputs
+
+    return (recorded_inputs(row) or {}).get("rule")
 
 
 def _attempt(entry: Mapping[str, Any]) -> dict[str, Any]:

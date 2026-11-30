@@ -72,9 +72,9 @@ def _current_of(versions: list[dict[str, Any]]) -> dict[str, Any]:
     return max(pool, key=lambda row: (str(row.get("versionCreatedAt") or ""), int(row.get("versionNumber") or 0)))
 
 
-def current_story_version(client, lineage_id: str) -> dict[str, Any]:
-    """The working (latest draft) record of the story: the one marked current, not the highest version number."""
-    versions = story_versions(client, lineage_id)
+def current_story_version(client, lineage_id: str, versions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """The working (latest draft) record of the story: the one marked current, not the highest version number. ``versions`` is the story's versions when the caller has already read them."""
+    versions = story_versions(client, lineage_id) if versions is None else versions
     if not versions:
         raise ValueError(f"No story found for lineage {lineage_id}.")
     return _current_of(versions)
@@ -85,13 +85,13 @@ def latest_story_version(client, lineage_id: str) -> dict[str, Any]:
     return current_story_version(client, lineage_id)
 
 
-def published_story_version(client, lineage_id: str) -> dict[str, Any] | None:
-    """The record whose text is live (the source of the lineage's PublishedItem), or None when it is not published."""
+def published_story_version(client, lineage_id: str, versions: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+    """The record whose text is live (the source of the lineage's PublishedItem), or None when it is not published. ``versions`` is the story's versions when the caller has already read them."""
     published = client.get_record("PublishedItem", published_item_id_for(lineage_id))
     if published is None:
         return None
     source_id = published.get("sourceItemId")
-    return next((row for row in story_versions(client, lineage_id) if row["id"] == source_id), None)
+    return next((row for row in (story_versions(client, lineage_id) if versions is None else versions) if row["id"] == source_id), None)
 
 
 def plan_version_repair(client, lineage_id: str) -> list[dict[str, Any]]:

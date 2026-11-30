@@ -42,15 +42,36 @@ def _release(services: Services, by: str) -> list[dict[str, Any]]:
     return resume_blocked(services.deliveries, services.control, by=by)
 
 
-def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) -> dict[str, Any]:
-    """Apply flat changes to the settings document, which checks every rule (``settings.AnnouncementSettings.save``) and raises ``AnnouncementError`` with a plain
-    sentence. Deliveries that waited on a guard are put back when the change lifts it (a bigger budget, a connected account, a billing cycle day)."""
+def edited_rules(current: list[dict[str, Any]], changes: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The rule list after the changes. ``rules`` replaces the whole list and is given alone; otherwise ``changeRules`` and ``removeRules`` name rules by their number in ``current``
+    (as ``settings show`` lists them), and are applied as changes, then removals, then ``addRules`` at the end. A number that is not a rule is refused in words, nothing is guessed."""
+    if "rules" in changes:
+        if any(name in changes for name in ("addRules", "changeRules", "removeRules")):
+            raise AnnouncementError("rules_invalid", "Give the whole list of rules on its own, or give changes to it (add, change, remove), not both.")
+        return list(changes["rules"] or [])
+    rules = [dict(rule) for rule in current]
+
+    def numbered(value: Any) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= len(current):
+            known = f"the rules are numbered 1 to {len(current)}" if current else "there are no rules yet"
+            raise AnnouncementError("rule_not_found", f"There is no rule {value!r}: {known}.")
+        return value
+
+    for change in changes.get("changeRules") or []:
+        number = numbered(change.get("rule"))
+        rules[number - 1] = {**rules[number - 1], **{name: value for name, value in change.items() if name != "rule"}}
+    removed = {numbered(number) for number in changes.get("removeRules") or []}
+    kept = [rule for number, rule in enumerate(rules, 1) if number not in removed]
+    return kept + [dict(rule) for rule in changes.get("addRules") or []]
+
+
+def proposed_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
+    """The whole settings document the changes ask for, not yet checked or saved."""
     document = services.control.settings.read()
-    proposed = {**document, "rules": dict(document["rules"])}
-    for name in ("minStars", "storyTypes", "sections", "requireReviewedSource"):
-        if name in changes:
-            proposed["rules"][name] = changes[name]
-    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows"):
+    proposed = dict(document)
+    if any(name in changes for name in ("rules", "addRules", "changeRules", "removeRules")):
+        proposed["rules"] = edited_rules(document["rules"], changes)
+    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource"):
         if name in changes:
             proposed[name] = changes[name]
     if "spacing" in changes:
@@ -67,7 +88,18 @@ def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) 
         if amount is None:
             raise AnnouncementError("budget_invalid", "The budget is an amount of money, zero or more, per X billing cycle.")
         proposed["budget"] = float(amount)
-    services.control.settings.save(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
+    return proposed
+
+
+def check_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
+    """The settings the changes would make, every rule checked and each rule's ``effectiveFrom`` set as a save would set it; nothing is written (``settings check``, ``settings set --dry-run``)."""
+    return services.control.settings.checked(proposed_settings(services, changes), services.control.connection().get("connection") or NOT_CONNECTED)
+
+
+def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) -> dict[str, Any]:
+    """Apply flat changes to the settings document, which checks every rule (``settings.AnnouncementSettings.save``) and raises ``AnnouncementError`` with a plain
+    sentence. Deliveries that waited on a guard are put back when the change lifts it (a bigger budget, a connected account, a billing cycle day)."""
+    services.control.settings.save(proposed_settings(services, changes), services.control.connection().get("connection") or NOT_CONNECTED)
     return {"settings": services.control.settings.read(), "released": _release(services, by)}
 
 

@@ -13,18 +13,18 @@ Feature: People and agents at a terminal manage announcements
     And the announcement answer shows mode "off" and the account "mom"
 
   Scenario: A rule the site enforces is refused with its sentence
-    When a person types "papyrus announcements settings set --mode dry_run --min-stars 2 --story-types article"
+    When a person types "papyrus announcements settings set --mode dry_run --add-rule types=article min-stars=2"
     Then the announcement command fails with "settings_refused"
-    And the announcement answer says "Announcements can't go below your quality floor of 3 stars."
+    And the announcement answer says "Rule 1 can't go below your quality floor of 3 stars."
 
   Scenario: An agent may not change the settings, at any rung
-    When an AI agent types "papyrus announcements settings set --mode dry_run --min-stars 5"
+    When an AI agent types "papyrus announcements settings set --mode dry_run --add-rule types=article min-stars=5"
     Then the announcement command fails with "blocked"
 
   Scenario: Settings are saved and shown
     When a person saves the announcement settings in Dry run at 5 stars with a budget of $10.00
     Then the announcement command succeeds
-    And "papyrus announcements settings show" shows mode "dry_run" and minStars 5
+    And "papyrus announcements settings show" shows mode "dry_run" and the first rule's bar 5
 
   Scenario: Previewing a Story's announcement sends and records nothing
     Given the announcement settings are saved for the account "mom" in Dry run at 5 stars

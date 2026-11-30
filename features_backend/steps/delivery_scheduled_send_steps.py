@@ -82,7 +82,7 @@ def x_is_on(context, account, amount):
     context.files = MemoryDeliveryFiles(context.records)
     context.functions = FakeFunctions(lambda: NOW.timestamp())
     context.functions.connected = {"connection": "connected", "accountId": account, "handle": f"@{account}_test"}
-    context.functions.save({"mode": "on", "rules": {"minStars": 5, "storyTypes": ["article"]}, "budget": float(amount), "billingCycleDay": 1, "prices": PRICES,
+    context.functions.save({"mode": "on", "rules": [{"storyTypes": ["article"], "minStars": 5}], "budget": float(amount), "billingCycleDay": 1, "prices": PRICES,
                             "labelConfirmed": True}, "connected")
     context.ledger = SpendLedger(FakeLedgerTable(), "site")
     context.control = SpendControl(settings=context.functions, connection=context.functions.status, ledger=context.ledger, now=lambda: NOW)

@@ -79,7 +79,7 @@ def test_a_site_with_no_budget_or_billing_day_sends_nothing():
     owner, functions = control()
     document = functions.read()
     functions.settings.store.put({**document, "mode": "on", "budget": None, "billingCycleDay": None, "labelConfirmed": True,
-                                  "rules": {**document["rules"], "minStars": 5, "storyTypes": ["article"]}})
+                                  "rules": [{"storyTypes": ["article"], "sections": [], "minStars": 5, "effectiveFrom": "2026-11-01T00:00:00Z"}]})
     with pytest.raises(NotSendable) as refused:
         owner.ready_to_send()
     assert refused.value.code == "settings_incomplete" and "Enter a budget" in str(refused.value)

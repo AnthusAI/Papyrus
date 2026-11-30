@@ -129,11 +129,11 @@ def test_review_is_set_only_for_the_scopes_it_has():
 
 
 def test_requiring_a_reviewed_source_is_off_unless_set_and_must_be_a_flag():
-    settings = {"mode": "off", "rules": {"minStars": 5, "storyTypes": ["article"], "sections": []}, "prices": {"createPost": 1, "createPostWithUrl": 1, "deletePost": 1, "readPost": 1, "asOf": "2026-11-12"}}
-    assert validate(settings, "connected")["rules"]["requireReviewedSource"] is False
-    settings["rules"]["requireReviewedSource"] = True
-    assert validate(settings, "connected")["rules"]["requireReviewedSource"] is True
-    settings["rules"]["requireReviewedSource"] = "yes"
+    settings = {"mode": "off", "rules": [{"minStars": 5, "storyTypes": ["article"], "sections": []}], "prices": {"createPost": 1, "createPostWithUrl": 1, "deletePost": 1, "readPost": 1, "asOf": "2026-11-12"}}
+    assert validate(settings, "connected")["requireReviewedSource"] is False
+    settings["requireReviewedSource"] = True
+    assert validate(settings, "connected")["requireReviewedSource"] is True
+    settings["requireReviewedSource"] = "yes"
     try:
         validate(settings, "connected")
     except Exception as error:   # noqa: BLE001
@@ -146,7 +146,7 @@ def test_post_spacing_is_empty_by_default_and_a_whole_number_of_minutes_for_a_na
     from papyrus_content.announcements.settings import DEFAULT_SETTINGS, spacing_minutes, with_defaults
 
     assert DEFAULT_SETTINGS["spacing"] == {} and spacing_minutes(with_defaults(None), "x", "handle") is None
-    base = {**DEFAULT_SETTINGS, "rules": {**DEFAULT_SETTINGS["rules"]}}
+    base = {**DEFAULT_SETTINGS}
     kept = validate({**base, "spacing": {"x#handle": 30}}, "connected")
     assert spacing_minutes(kept, "x", "handle") == 30 and spacing_minutes(kept, "x", "other") is None
     for bad in ({"x#handle": 0}, {"x#handle": "30"}, {"x#handle": True}, {"handle": 30}, {"#handle": 30}, "30"):

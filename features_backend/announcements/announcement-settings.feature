@@ -1,6 +1,8 @@
 Feature: The site owner decides what is announced
   Announcing is the most public thing a site does, so it is off until the owner turns it on, and the owner sets
-  the bar, the budget and the pause. Every rule is enforced where the settings are saved, not only on the page.
+  the rules, the budget and the pause. The rules are a list: each rule names the Story types it announces and the star bar for them,
+  so a site can announce Articles at 5 stars and Posts at 4. A Story is announced when any rule matches. Every rule is enforced where
+  the settings are saved, not only on the page. (Which Stories a rule announces is in announcement-rule-list.feature.)
 
   Background:
     Given a site "mom" with a fake X and encrypted parameter storage
@@ -9,25 +11,33 @@ Feature: The site owner decides what is announced
   Scenario: Everything is off until the owner turns it on
     When ellie reads the announcement settings
     Then the mode is "off"
-    And the minimum rating is 5 stars
+    And no announcement rules are set
     And the budget is not set
     And announcements are not paused
 
-  Scenario: The floor cannot go below the site's quality floor
+  Scenario: A rule cannot go below the site's quality floor
     When ryan saves the announcement settings with a minimum of 2 stars
-    Then the announcement request is refused with "Announcements can't go below your quality floor of 3 stars."
+    Then the announcement request is refused with "Rule 1 can't go below your quality floor of 3 stars."
+
+  Scenario: Dry run needs a rule to announce by
+    Given ryan connected the X account "mom_test"
+    When ryan saves the announcement settings with the mode "dry_run"
+    Then the announcement request is refused with "Add at least one rule before choosing Dry run or On."
 
   Scenario: Dry run needs a connected account
+    Given ryan saves the announcement settings with a minimum of 5 stars
     When ryan saves the announcement settings with the mode "dry_run"
     Then the announcement request is refused with "Connect an X account before choosing Dry run or On."
 
   Scenario: Dry run is allowed once the account is connected
-    Given ryan connected the X account "mom_test"
+    Given ryan saves the announcement settings with a minimum of 5 stars
+    And ryan connected the X account "mom_test"
     When ryan saves the announcement settings with the mode "dry_run"
     Then the mode is "dry_run"
 
   Scenario: On also needs the label confirmation and a budget
-    Given ryan connected the X account "mom_test"
+    Given ryan saves the announcement settings with a minimum of 5 stars
+    And ryan connected the X account "mom_test"
     When ryan saves the announcement settings with the mode "on"
     Then the announcement request is refused with "Confirm that the account shows X's Automated label before turning announcements on."
     When ryan confirms the Automated label and saves the mode "on"
@@ -38,12 +48,82 @@ Feature: The site owner decides what is announced
 
   Scenario: Only Articles and Posts can be announced, never References
     When ryan saves the announcement settings with the story types "reference"
-    Then the announcement request is refused with "Choose at least one kind of Story to announce (Articles or Posts). References are never announced."
+    Then the announcement request is refused with "Rule 1 names 'reference', which is not a Story type that is announced. Choose Articles or Posts; References are never announced."
+
+  Scenario: A rule must name at least one Story type
+    When ryan saves a rule with no Story types
+    Then the announcement request is refused with "Rule 1 has no Story types. Choose Articles, Posts or both."
+
+  Scenario: A rule's bar is a whole number of stars from 3 to 5
+    When ryan saves the announcement settings with a minimum of 6 stars
+    Then the announcement request is refused with "Star ratings stop at 5 (rule 1)."
+    When ryan saves a rule with the bar "four"
+    Then the announcement request is refused with "Rule 1 needs a minimum star rating from 3 to 5."
+
+  Scenario: Rules are a list, never a single object
+    When ryan saves rules that are one object
+    Then the announcement request is refused with "Rules are a list: each rule has Story types and a star minimum."
+
+  Scenario: Reviewed only is a setting for the whole site, not for one rule
+    When ryan saves a rule that carries reviewed only
+    Then the announcement request is refused with "Rule 1 has reviewed only. That is one setting for the whole site, not a rule."
 
   Scenario: Limiting to sections and raising the bar are saved
     When ryan saves the announcement settings with a minimum of 4 stars in the sections "Security"
     Then the minimum rating is 4 stars
     And the sections are "Security"
+
+  Scenario: A site can have a different bar for each Story type
+    When ryan saves these announcement rules:
+      | types   | sections | min stars |
+      | article |          | 5         |
+      | post    |          | 4         |
+    Then the announcement rules are:
+      | rule | types   | sections | min stars |
+      | 1    | article |          | 5         |
+      | 2    | post    |          | 4         |
+
+  Scenario: The same rule twice is refused, naming both
+    When ryan saves these announcement rules:
+      | types   | sections | min stars |
+      | article |          | 5         |
+      | article |          | 5         |
+    Then the announcement request is refused with "Rule 2 repeats rule 1."
+
+  Scenario: Two rules for the same type are allowed, and the lower bar is the one that matters
+    When ryan saves these announcement rules:
+      | types   | sections | min stars |
+      | article |          | 5         |
+      | article | Security | 4         |
+    Then the announcement rules are:
+      | rule | types   | sections | min stars |
+      | 1    | article |          | 5         |
+      | 2    | article | Security | 4         |
+
+  Scenario: The server sets the time a rule took effect, and a client cannot choose it
+    Given the clock reads "2026-12-01T09:00:00Z" on the site
+    When ryan saves a rule for posts at 4 stars that claims it took effect "2020-01-01T00:00:00Z"
+    Then rule 1 took effect at "2026-12-01T09:00:00Z"
+
+  Scenario: A rule that is left alone keeps the time it took effect, and a rule that changes starts again
+    Given the clock reads "2026-12-01T09:00:00Z" on the site
+    And ryan saves these announcement rules:
+      | types   | sections | min stars |
+      | article |          | 5         |
+    When the clock reads "2026-12-05T10:00:00Z" on the site
+    And ryan saves these announcement rules:
+      | types   | sections | min stars |
+      | article |          | 5         |
+      | post    |          | 4         |
+    Then rule 1 took effect at "2026-12-01T09:00:00Z"
+    And rule 2 took effect at "2026-12-05T10:00:00Z"
+    When the clock reads "2026-12-09T11:00:00Z" on the site
+    And ryan saves these announcement rules:
+      | types   | sections | min stars |
+      | post    |          | 4         |
+      | article |          | 4         |
+    Then the rule for "post" took effect at "2026-12-05T10:00:00Z"
+    And the rule for "article" took effect at "2026-12-09T11:00:00Z"
 
   Scenario: Reviewed Stories are not required until the owner turns it on
     When ellie reads the announcement settings
@@ -55,6 +135,7 @@ Feature: The site owner decides what is announced
     Then reviewed Stories are required
     When ryan saves the announcement settings with a minimum of 4 stars
     Then reviewed Stories are required
+    And reviewed Stories are required for every rule alike
 
   Scenario: Reviewed Stories required is on or off and nothing else
     When ryan saves the announcement settings with reviewed Stories required set to "sometimes"
