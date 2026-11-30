@@ -35,10 +35,17 @@
         "model": "claude-opus-5-5",
         "name": "planning-session"
       }
+    },
+    {
+      "id": "0ae32667-c31f-4c4b-a024-e0ca8261b056",
+      "author": "home",
+      "text": "2026-11-30 revision 2: Ryan's decisions folded into plan PR 1955 (commit 26f1937c2). New: PPY-9f3e36 (local-operator account pipeline, G5), PPY-5d24eb (narrowed execution policy, G6), PPY-f19db3 (local CI and merge receipt). Changed: M1 PPY-340662, M2 PPY-1f63e8, PPY-e8255e, PPY-69c596, PPY-71a472, PPY-5dc555.",
+      "created_at": "2026-11-30T18:23:36.875516Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:16:22.325232Z",
-  "updated_at": "2026-11-30T18:18:11.062419Z",
+  "updated_at": "2026-11-30T18:23:36.875783Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

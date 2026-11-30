@@ -1,7 +1,7 @@
 {
   "id": "PPY-34066258-23ac-46a5-b2d2-1e3a15bb553f",
-  "title": "M1: Account pipeline stands in DataParade's main account",
-  "description": "As the engineer, I want DataParade main account managed by the account pipeline (epic PPY-9bd776), so that every resource there comes from Git and a merge, with GitHub sign-in and no stored keys.\n\nPlan section 3. Prefix dataparade-news; config in AnthusAI/DataParade-newsroom infra/stacks.json; no account id in Git (repository variable AWS_ACCOUNT_ID); budget alert address in an SSM parameter; new sending identity for mail; the dataparade.io zone is referenced, never imported. Precedent: Humorus infra/README.md and state.md.\n\nFeature: The new account is changed only by the pipeline\n  Scenario: A pull request shows a plan and changes nothing\n    Given the site repository has the Infrastructure workflow\n    When a pull request changes infra/stacks.json\n    Then the workflow signs in as the read-only plan role and prints the change sets\n    And no resource is created\n  Scenario: A merge to main applies the plan\n    Given a reviewed change to infra/stacks.json is merged to main\n    When the Infrastructure workflow runs\n    Then the stacks are applied through the service role and no person approves anything\n    And a Replace or Remove not listed in allowed-changes.json fails the run\n  Scenario: No identifier is in Git\n    When the repository is scanned by LeftBlock\n    Then it holds no account id, resource id or email address",
+  "title": "M1: The new account is code, applied from a local checkout",
+  "description": "As the engineer, I want DataParade main account defined in Git and applied by one local operator command that shows and requires reading every change set, so that every resource there comes from code with no GitHub Actions minutes and no hand-made resource.\n\nRevised 2026-11-30 (Ryan: private repo, no paid Actions minutes, CI local). Plan section 3. Prefix dataparade-news; config in AnthusAI/DataParade-newsroom infra/stacks.json; no account id in Git (PAPYRUS_AWS_ACCOUNT_ID in the shell); budget alert address in an SSM parameter; new sending identity news.dataparade.io; the dataparade.io zone is referenced, never imported. Needs gaps PPY-9f3e36 (local mode) and PPY-5d24eb (narrowed bootstrap policy) and the local CI story PPY-f19db3. Precedent: Humorus infra/README.md.\n\nFeature: The new account is changed only from code\n  Scenario: Plan changes nothing\n    Given the site repository has infra/stacks.json and a clean up-to-date checkout\n    When the operator runs the plan command\n    Then the change sets are created and printed and no resource is changed\n  Scenario: Apply requires reading the change set\n    Given a reviewed change to infra/stacks.json is merged to main locally\n    When the operator runs apply\n    Then each change set is shown and executes only after the operator types its name back\n    And a Remove or Replace not listed in allowed-changes.json stops the run\n  Scenario: The bootstrap is narrowed\n    Given the account is bootstrapped with the Papyrus execution policy\n    Then a deploy cannot change a resource that is not a Papyrus newsroom resource\n  Scenario: No identifier is in Git\n    When the repository is scanned by LeftBlock\n    Then it holds no account id, resource id or email address",
   "type": "story",
   "status": "open",
   "priority": 1,
@@ -15,11 +15,19 @@
     {
       "target": "PPY-815ed70e-5626-4c89-b451-2fc069806633",
       "type": "blocked-by"
+    },
+    {
+      "target": "PPY-9f3e3665-3d2c-428e-addc-aebf1540fbb4",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-5d24eb30-cfc0-421f-8061-7ec325cb8ee2",
+      "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-11-30T18:17:10.046111Z",
-  "updated_at": "2026-11-30T18:18:10.181101Z",
+  "updated_at": "2026-11-30T18:23:35.891154Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
