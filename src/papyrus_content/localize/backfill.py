@@ -5,7 +5,8 @@ group and the source text's hash, the named sweep ``localize-all``) and the desi
 through the ``localizationRequestsByState`` index, one query per state of its closed set. A Story written in the primary language has an up-to-date translation in a language when its record there names this very text (the same
 content hash) and its run finished (saved, unchanged or published). Everything else is remaining work: no record, a record for older text, a run that failed,
 stopped or is waiting for budget, a run that never started; a request an older release left in the state ``held`` is no state any more and is remaining work too (PPY-ca4f1e:
-no translation is held, every one ends with the translation the translator agent declared done). Running it again does only what remains.
+no translation is held, every one ends with the translation the translator agent declared done). So is a translation saved with findings no agent was shown (``record.version_reviewed``), whatever its record says: the translation's own row
+says so, read through its lineage index, one read for each Story with a finished request. Running it again does only what remains.
 
 Two ways to run the remaining work, as for one Story:
 
@@ -163,6 +164,7 @@ def survey(client, settings: dict[str, Any], languages: list[str], *, now: float
             if current and record.get("state") in desired_state.DONE_STATES:
                 job.state, job.status = record["state"], UP_TO_DATE
                 job.detail = {"published": "published"}.get(record["state"], "")
+                _unreviewed_is_remaining(client, job, source_hash)
             elif current and record.get("automationId") and (record.get("state") == "wanted" or (
                     record.get("state") == "started" and not _never_reported(record, now))):
                 job.state, job.status, job.detail = record["state"], QUEUED, f"{record['state']} on {record['automationId']}"
@@ -174,17 +176,39 @@ def survey(client, settings: dict[str, Any], languages: list[str], *, now: float
     return jobs
 
 
+def _current_translation(client, job: Job, source_hash: str) -> dict[str, Any] | None:
+    """The current version of the translation of exactly this text, or None. One lineage read through its index, for a Story that has a record."""
+    versions = story_versions(client, localization_lineage_id(job.story, job.language))
+    version = next((row for row in versions if row.get("versionState") == "current"), versions[0] if versions else None)
+    return version if version is not None and str(version.get("sourceContentHash") or "") == source_hash else None
+
+
+def _unreviewed_is_remaining(client, job: Job, source_hash: str) -> None:
+    """A request record that says its run finished is not the whole story either: a translation saved with findings no agent was ever shown (a draft kept from
+    an older version whose findings did not block, saved before the agent was made to review them) is not finished and is planned again, as one an older release
+    held. The translation says so itself (``record.version_reviewed``), so there is no list of Stories and nothing to migrate."""
+    from .record import version_reviewed
+
+    version = _current_translation(client, job, source_hash)
+    if version is not None and not version_reviewed(client, version):
+        job.state, job.status, job.detail = None, PLANNED, "saved without an agent shown its findings"
+
+
 def _vouched_by_translation(client, job: Job, record: dict[str, Any], source_hash: str) -> None:
     """A request record that does not say its run finished (a run that crashed after saving, or a newer request that never ran) is not the whole story:
     the translation itself says which text it was made from and how its run ended. When the translation of exactly this text exists and its run saved it,
-    there is nothing for a machine to do. A translation an older release saved as ``held`` is not a finished translation and is run again.
-    Only Stories that have a record are read, one lineage each, so this is not a read per Story."""
-    versions = story_versions(client, localization_lineage_id(job.story, job.language))
-    version = next((row for row in versions if row.get("versionState") == "current"), versions[0] if versions else None)
-    if version is None or str(version.get("sourceContentHash") or "") != source_hash:
+    there is nothing for a machine to do. A translation an older release saved as ``held`` is not a finished translation and is run again, nor is one saved
+    without an agent shown its findings. Only Stories that have a record are read, one lineage each, so this is not a read per Story."""
+    from .record import version_reviewed
+
+    version = _current_translation(client, job, source_hash)
+    if version is None:
         return
     outcome = _metadata(version).get("localization", {}).get("outcome")
     if outcome != "saved":
+        return
+    if not version_reviewed(client, version):
+        job.detail = "saved without an agent shown its findings"
         return
     job.state, job.status = outcome, UP_TO_DATE
     job.detail = f"saved (its request record says {record.get('state')})"

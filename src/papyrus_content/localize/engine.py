@@ -18,7 +18,9 @@ Stages, each stored under a key made of its inputs so a re-run of an interrupted
    judges a finding wrong for this text and says why; recorded) and ``done(summary)``. On ``done`` the code re-runs every check; any finding
    that blocks (an error-severity faithfulness finding, or a finding of a rule measured precise) and was neither fixed nor dismissed goes back to
    the agent as its next observation. A finding about what the translation must keep as the English has it (a link target, an image or figure
-   directive, a protected attribute, the block structure: ``INVARIANT_POLICIES``) cannot be dismissed. There is no number of rounds: the loop ends
+   directive, a protected attribute, the block structure: ``INVARIANT_POLICIES``) cannot be dismissed. The loop also runs when nothing was translated, if any
+   finding (blocking or not) was never shown to an agent for its current text (a draft kept from a version saved without one), and a ``done`` that comes before the agent
+   has seen every finding is answered with the ones it has not seen (it may leave them; it must have seen them). There is no number of rounds: the loop ends
    when the agent's ``done`` is accepted, when the run's budget is reached and it waits, or when the runner's time window is nearly used: the run then stops
    itself with every turn stored and asks for its own next wake (``deadline``, ``_window_closing``).
 6. **record**: the translation is assembled and checked whole against the source, and the provenance is built: every turn (the findings shown, the
@@ -97,6 +99,8 @@ class AlignedBlock:
     pinned: bool = False
     #: Findings the agent dismissed for this very text, each ``{"policy", "key", "reason"}``; they stand while the block's text does (``Localizer._dismissed``).
     dismissed: tuple[dict[str, Any], ...] = ()
+    #: An agent was shown every finding of this text and ended its run (``agent_reviewed``); False when that is not known. It stands while the block's text does.
+    reviewed: bool = False
 
 
 @dataclass
@@ -145,6 +149,8 @@ class _Slot:
     findings: list[Finding] = field(default_factory=list)
     checked: bool = False
     dismissed: list[dict[str, Any]] = field(default_factory=list)
+    #: An agent has already been shown every finding of this very text (a block kept from a version whose agent finished). A translated block never is.
+    reviewed: bool = False
 
 
 def _slot_at(body_slots: list[_Slot], body: str, finding: Finding) -> _Slot | None:
@@ -192,7 +198,7 @@ def plan_slots(source_blocks: list[Block], previous: list[AlignedBlock] | None) 
         if tag == "equal":
             for old, block in zip(previous[i1:i2], source_blocks[j1:j2]):
                 slots.append(_Slot(block, protect(block.text) if block.translated else None, old.text, owner=old.owner, pinned=old.pinned,
-                                   dismissed=[dict(entry) for entry in old.dismissed]))
+                                   dismissed=[dict(entry) for entry in old.dismissed], reviewed=old.reviewed))
             continue
         people = [entry for entry in previous[i1:i2] if entry.owner == "human" and entry.pinned]
         new_blocks = source_blocks[j1:j2]
@@ -208,6 +214,15 @@ def blocking(finding: Finding) -> bool:
     """Whether a finding must be fixed or dismissed before the agent's ``done`` is accepted: an error-severity faithfulness violation, or a finding of a
     rule measured right nine times in ten (``drives_rewrite``). Everything else is advice the agent may act on."""
     return finding.drives_rewrite or (finding.category == "faithfulness" and finding.severity == "error" and finding.status == "violation")
+
+
+def agent_reviewed(provenance: Mapping[str, Any]) -> bool:
+    """Whether the agent of the run that made this provenance was shown every finding of its text. A run records it (``agent.reviewed``); an older record does
+    not, and its agent had reviewed the text when it ran at all (it ended with the ``done`` it needed to be saved), or when there was nothing to show it."""
+    agent = provenance.get("agent") or {}
+    if "reviewed" in agent:
+        return bool(agent["reviewed"])
+    return bool(agent.get("turns")) or not provenance.get("remaining")
 
 
 def finding_id(block_id: str, finding: Finding) -> str:
@@ -249,6 +264,7 @@ class Localizer:
         self.revisions: list[dict[str, Any]] = []    # each revise: the block before and after, in the placeholders the agent sees
         self.dismissals: list[dict[str, Any]] = []   # each dismissed finding with the agent's reason
         self.shown: dict[str, tuple[str, str]] = {}  # every finding the agent was shown: id -> (rule, block)
+        self.known: set[str] = set()                 # the findings of blocks kept from a version whose agent had been shown them: nobody needs to show them again
         self.summary = ""
         self.dropped: list[AlignedBlock] = []
 
@@ -380,18 +396,24 @@ class Localizer:
         document, _ = self.request.checker.faithfulness_document(self.request.source.body, body)
         return [(f, _slot_at(body_slots, body, f)) for f in document]
 
-    def _open_document(self, slots: list[_Slot]) -> list[tuple[Finding, _Slot | None]]:
+    def _open_document(self, slots: list[_Slot], document: list[tuple[Finding, _Slot | None]] | None = None) -> list[tuple[Finding, _Slot | None]]:
         """The whole-text findings that block ``done``: errors the agent can act on, in a block it owns (or that cannot be placed in any block)."""
-        return [(f, slot) for f, slot in self._document(slots) if f.severity == "error" and f.status == "violation"
+        return [(f, slot) for f, slot in (self._document(slots) if document is None else document) if f.severity == "error" and f.status == "violation"
                 and (slot is None or (slot.owner == "machine" and slot.source.translated))]
 
     # --- the agent loop ------------------------------------------------------------------------------------------------------------------------
 
     def _agent(self, slots: list[_Slot]) -> None:
         machine = [slot for slot in slots if slot.owner == "machine" and slot.source.translated]
-        work = [slot for slot in machine if slot.translate or any(blocking(f) and self._dismissal(slot, f) is None for f in slot.findings)]
-        if not work and not self._open_document(slots):
-            return   # nothing was translated and no check has a finding that blocks: there is no draft for the agent to improve
+        # A finding no agent has been shown for this text is work, whether it blocks or not: a block kept from an earlier version is reviewed only when that
+        # version's agent was shown its findings. Findings that do not block stay advice (done does not wait for them), but the agent always sees them.
+        work = [slot for slot in machine if slot.translate or (not slot.reviewed and self._shown_findings(slot, show=False))
+                or any(blocking(f) and self._dismissal(slot, f) is None for f in slot.findings)]
+        document = self._document(slots)
+        unreviewed = any(not slot.reviewed for slot in machine)
+        if not work and not self._open_document(slots, document) and not (unreviewed and any(f.severity != "info" for f, _ in document)):
+            return   # nothing was translated, no finding blocks and every finding was shown to an agent already (or there is none): nothing for the agent to improve
+        self.known = {entry["id"] for slot in machine if slot not in work for entry in self._shown_findings(slot, show=False)}
         transcript: list[dict[str, Any]] = [{"role": "user", "content": json.dumps(self._opening(slots, machine, work), ensure_ascii=False)}]
         self.longest = max(self.longest, self.clock() - self.began)   # the draft and the first checks are a step too
         while True:
@@ -472,13 +494,16 @@ class Localizer:
     def _shown_text(self, slot: _Slot) -> str:
         return protect_like(slot.protected, slot.text).text
 
-    def _shown_findings(self, slot: _Slot) -> list[dict[str, Any]]:
+    def _shown_findings(self, slot: _Slot, *, show: bool = True) -> list[dict[str, Any]]:
+        """The findings of a block as the agent reads them. ``show`` records that the agent is being given them; a caller that only needs to know what there is to
+        show passes False."""
         out = []
         for f in slot.findings:
             if f.severity == "info" and not blocking(f) and f.replacement is None:
                 continue   # information the checks give and nobody needs to act on
             identity = finding_id(slot.source.id, f)
-            self.shown.setdefault(identity, (f.policy, slot.source.id))
+            if show:
+                self.shown.setdefault(identity, (f.policy, slot.source.id))
             mask = slot.protected.mask
             entry: dict[str, Any] = {"id": identity, "block": slot.source.id, "policy": f.policy, "severity": f.severity, "message": mask(f.message),
                                      "mustFix": f.policy in INVARIANT_POLICIES, "blocking": blocking(f)}
@@ -494,10 +519,11 @@ class Localizer:
             out.append(entry)
         return out
 
-    def _shown_document(self, finding: Finding, slot: _Slot | None) -> dict[str, Any]:
+    def _shown_document(self, finding: Finding, slot: _Slot | None, *, show: bool = True) -> dict[str, Any]:
         mask = (lambda text: slot.protected.mask(text)) if slot is not None and slot.protected is not None else (lambda text: text)
         identity = _document_finding_id(finding)
-        self.shown.setdefault(identity, (finding.policy, slot.source.id if slot is not None else "document"))
+        if show:
+            self.shown.setdefault(identity, (finding.policy, slot.source.id if slot is not None else "document"))
         entry = {"id": identity, "policy": finding.policy, "severity": finding.severity, "message": mask(finding.message), "mustFix": True,
                  "blocking": finding.severity == "error" and finding.status == "violation"}
         if slot is not None:
@@ -525,7 +551,8 @@ class Localizer:
         elif name == "done":
             output, finished = self._tool_done(slots, machine, arguments)
             record.update({"summary": str(arguments.get("summary") or "")[:2000], "accepted": finished,
-                           **({} if finished else {"open": [{"id": entry["id"], "policy": entry["policy"]} for entry in output["open"]]})})
+                           **({} if finished else {"open": [{"id": entry["id"], "policy": entry["policy"]} for entry in output["open"]],
+                                                                    "unseen": [{"id": entry["id"], "policy": entry["policy"]} for entry in output["unseen"]]})})
             return output, record, finished
         else:
             output = {"error": f"there is no tool {name!r}; the tools are check, check_document, revise, dismiss and done"}
@@ -607,13 +634,22 @@ class Localizer:
         for slot in slots:
             if slot.source.translated:
                 self._check(slot)   # every check again, on every block: whatever the agent changed, and whatever it did not
-        remaining = [self._shown_findings(slot) for slot in machine]
+        remaining = [self._shown_findings(slot, show=False) for slot in machine]
+        document = self._document(slots)
         open_blocks = [entry for findings in remaining for entry in findings if entry["blocking"] and "dismissed" not in entry]
-        open_document = [self._shown_document(f, slot) for f, slot in self._open_document(slots)]
-        if open_blocks or open_document:
-            return {"accepted": False, "open": open_blocks + open_document,
-                    "note": "done is not accepted yet: these findings are neither fixed nor dismissed. Fix them with revise (mustFix ones can only be fixed), "
-                            "or dismiss the ones that are wrong for this text with your reason, then call done again."}, False
+        open_document = [self._shown_document(f, slot, show=False) for f, slot in self._open_document(slots, document)]
+        # Whatever the agent was never shown for the text as it is now (a block it revised and did not check) is shown with this answer: done is accepted
+        # once it has seen every finding, and a finding that does not block is one it may leave.
+        unseen = [entry for findings in remaining for entry in findings if entry["id"] not in self.shown and entry["id"] not in self.known]
+        unseen += [entry for entry in (self._shown_document(f, slot, show=False) for f, slot in document if f.severity != "info") if entry["id"] not in self.shown]
+        if open_blocks or open_document or unseen:
+            for entry in unseen:
+                self.shown.setdefault(entry["id"], (entry["policy"], entry.get("block", "document")))
+            note = ("done is not accepted yet: " + ("these findings are neither fixed nor dismissed. Fix them with revise (mustFix ones can only be fixed), "
+                    "or dismiss the ones that are wrong for this text with your reason" if open_blocks or open_document else
+                    "these findings are new for the text as it is now and you have not seen them. They do not block done: fix the ones worth fixing, leave the rest") +
+                    ", then call done again.")
+            return {"accepted": False, "open": open_blocks + open_document, "unseen": unseen, "note": note}, False
         self.summary = summary
         return {"accepted": True}, True
 
@@ -656,7 +692,7 @@ class Localizer:
             "models": {"translate": self.models.model, "judge": self.models.model, "agent": self.models.model, "promptVersion": PROMPT_VERSION},
             "versions": request.checker.versions,
             "rounds": self.turns,
-            "agent": {"summary": self.summary, "turns": len(self.turns), "revisions": self.revisions, "dismissals": self.dismissals,
+            "agent": {"summary": self.summary, "turns": len(self.turns), "reviewed": outcome == "saved", "revisions": self.revisions, "dismissals": self.dismissals,
                       "replacedHumanWording": [{"block": slot.source.id, "wording": slot.replaced} for slot in slots if slot.replaced]
                       + [{"block": entry.source_block, "wording": entry.text, "removed": True} for entry in self.dropped]},
             "evaluation": _evaluation(request.language, self.shown, self.dismissals),
