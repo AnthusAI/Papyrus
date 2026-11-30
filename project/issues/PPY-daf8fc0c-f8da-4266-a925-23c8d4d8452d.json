@@ -10,9 +10,22 @@
   "parent": "PPY-a3649276-9382-47de-8155-ed4be27dd791",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "832aeacf-6e16-4d3b-b86f-156ad8416a0a",
+      "author": "home",
+      "text": "Merged to develop, not released. PR #1963 (squash a4e2a9ba092b4c9e418ab05176c185f47bb39f97), branch feat/announcement-rule-list. CI green (python-behave x3, python-unit x2, ts-test x3, ts-check, ts-build, ts-misc). Verified locally: announcement features + CLI/guide/operation-table features 97 features 1222 scenarios pass; pytest of touched packages 1353 pass; scripts/test-announcements.ts ok; console cucumber profile newsroomAnnouncements 26 scenarios pass; console page checked in the browser on the local preview (demo mode). The migration of live settings runs in the deploy after release; the Post rule is added by a person after release: papyrus announcements settings set --add-rule types=post min-stars=4.",
+      "created_at": "2026-11-30T20:55:44.802603Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "announcement-rules-lead"
+      }
+    }
+  ],
   "created_at": "2026-11-30T20:23:42.090605Z",
-  "updated_at": "2026-11-30T20:23:54.352351Z",
+  "updated_at": "2026-11-30T20:55:44.803118Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
