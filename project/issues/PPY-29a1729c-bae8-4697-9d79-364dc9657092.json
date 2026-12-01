@@ -11,12 +11,7 @@
   "labels": [
     "account-operator"
   ],
-  "dependencies": [
-    {
-      "target": "PPY-48f19165-5f9b-4f35-a795-e746ac56fdb3",
-      "type": "blocked-by"
-    }
-  ],
+  "dependencies": [],
   "comments": [
     {
       "id": "39eceb8a-de9a-464a-b2ef-acedc5a5aea3",
@@ -27,7 +22,7 @@
     }
   ],
   "created_at": "2026-12-01T14:46:14.442433Z",
-  "updated_at": "2026-12-01T15:49:49.546208Z",
+  "updated_at": "2026-12-01T15:55:11.705893Z",
   "closed_at": "2026-12-01T15:49:26.250751Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
