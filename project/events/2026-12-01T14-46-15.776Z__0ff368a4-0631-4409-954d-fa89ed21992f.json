@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "0ff368a4-0631-4409-954d-fa89ed21992f",
+  "issue_id": "PPY-f2ad38da-3940-46bb-b384-8f72820ac8ca",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-01T14:46:15.776Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "T1: Document account setup on p.apyr.us and rewrite docs/account-pipeline.md around the commands",
+    "description": "Every Papyrus feature epic documents itself on the marketing site. After S5 to S9 ship: a public operator guide on p.apyr.us (setup, the approval modes, what is recorded, secrets, what a person still does), docs/account-pipeline.md rewritten around papyrus account with the stack_deploy.py path kept for GitHub mode, AGENTS.md and docs/agent-cli-guide.md updated. Verify every command against the released CLI. No account ids, emails or customer names in the public copy.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+    "labels": [
+      "account-operator"
+    ]
+  }
+}

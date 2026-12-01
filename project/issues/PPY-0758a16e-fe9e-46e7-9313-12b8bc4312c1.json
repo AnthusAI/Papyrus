@@ -1,0 +1,55 @@
+{
+  "id": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+  "title": "Standing up a newsroom in a customer's AWS account is one repeatable, recorded Papyrus command",
+  "description": "Ryan, 2026-12-01, after the first real apply of the DataParade account (M1 of PPY-d48881): \"this is not a great experience and we need to consider how we could build features into the Papyrus CLI or whatever to make this process smoother and more repeatable and documentable because this is just ad-hoc garbage right now... this is not going to work for a product.\"\n\nGoal: standing up a newsroom in a customer's own AWS account is one Papyrus CLI path (papyrus account plan, up and status) driven by a checked-in declarative account config. Nothing is typed by hand except secrets. One mechanism covers every stack including the account seeds and the CDK bootstrap, with review, approve, execute and verify, resumable after a failure or an expired login. A person, not an agent, still approves each change to the account, with a confirmation that is easy for a person. Every apply leaves a durable record, and the account's documentation is generated.\n\nPlan: docs/plans/account-operator-experience.md (Papyrus pull request on branch docs/account-operator-experience). It lists the eight things that went wrong in M1, the reuse of infra/pipeline/stack_deploy.py, local_operator.py, docs/account-pipeline.md and infra/account/*.yaml, the confirmation options with a recommendation, and the slices below in delivery order.\n\nReuse, not replace: stack_deploy.py stays the engine and keeps its GitHub Actions mode (the Humorus precedent). Local operator mode, the narrowed execution policy and the typed-at-apply-time budget address (PPY-f19db3, PPY-5d24eb, PPY-f412bb) are the base. Standing rules: no account ids, emails or secrets in Git or on the board; no workarounds or fallbacks; Gherkin on every behaviour story; Papyrus CLI over raw AWS CLI.\n\nDefinition of Done: a fresh customer account is stood up by papyrus account up from a site repo with no hand-typed values except secrets; a failed first create, an expired SSO session and a stale checkout each resume without hand-repair; each stack's change is approved by a person with a short confirmation an agent cannot supply from the same session; every apply has a record in Git; the account runbook is generated, not hand-written; DataParade runs on it.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "account-operator"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-9bd776ab-8690-4a0a-8007-ad062adbefa8",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-f19db383-344a-4971-9182-0cf103571896",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-5d24eb30-cfc0-421f-8061-7ec325cb8ee2",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-f412bbae-cd15-40af-849b-c9d059ea5b12",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-2345db7d-4e79-4329-88a7-7ad48c8e17bc",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [
+    {
+      "id": "68a634f3-b210-4feb-9662-4b2c8a5e423d",
+      "author": "home",
+      "text": "2026-12-01: plan filed as docs/plans/account-operator-experience.md, Papyrus PR #1991 (branch docs/account-operator-experience), planning only. Children PPY-276f34 (S1) to PPY-4a55bf (S11), tasks PPY-f2ad38 and PPY-23608b, with blocked-by order. Recommended confirmation: passkey tap bound to a digest of the stage's change sets, with a short typed code shipped first as an explicit lower-assurance mode.",
+      "created_at": "2026-12-01T14:48:23.823457Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-01T14:45:16.864759Z",
+  "updated_at": "2026-12-01T14:48:38.299435Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
