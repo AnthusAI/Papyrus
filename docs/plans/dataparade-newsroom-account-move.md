@@ -266,13 +266,13 @@ aws cloudformation deploy --stack-name dataparade-news-account-roles --template-
 aws cloudformation deploy --stack-name dataparade-news-account-roles --template-file $PAPYRUS/infra/account/baseline-local.yaml --capabilities CAPABILITY_NAMED_IAM --parameter-overrides Prefix=dataparade-news ZoneId=$DATAPARADE_ZONE_ID RecordNamePatterns='news.dataparade.io,*.news.dataparade.io' AllowPlaceholderSite=false SesIdentityDomains=news.dataparade.io
 ```
 
-**3. The budget alert address: typed at apply time, nothing created by hand.** There is no separate step that creates an SSM parameter. The site's budget stack (`infra/templates/budget.yaml` in the site repo, the same budget as Papyrus's `budget.yaml`) takes the address as a **NoEcho CloudFormation parameter**: the deployer reads it from the environment variable `DATAPARADE_BUDGET_ALERT_EMAIL` when it creates the change set (NoEcho keeps it out of the console, the API and the printed change set), so it is written to no file, no Git and no board. Ryan types it silently in step 5, just before applying the budget stack:
+**3. The budget alert address: typed at apply time, nothing created by hand.** No step creates an SSM parameter. Papyrus's own `infra/account/stacks/budget.yaml` now takes the address as a **NoEcho CloudFormation parameter** (PPY-f412bb, PR 1981, `4e2e73a85`): the site's `infra/stacks.json` passes `{"fromEnv": "DATAPARADE_BUDGET_ALERT_EMAIL", "keepPrevious": true}`, so the deployer reads the value from that environment variable when it builds the change set, and a later apply with the variable unset keeps the stored value (CloudFormation `UsePreviousValue`) instead of asking again. The value is written to no file, no Git and no board, and the deployer never prints it (CloudFormation shows `****`). There is no copy of the template in the site repo. **This needs the Papyrus release that contains `4e2e73a85` (5.159.0 or later); 5.158.0 does not have `keepPrevious`**, so use that release's checkout for steps 5 to 7. Ryan types the address silently just before applying the budget stack in step 5:
 
 ```bash
 read -rs DATAPARADE_BUDGET_ALERT_EMAIL && export DATAPARADE_BUDGET_ALERT_EMAIL     # prompts; nothing is echoed or kept in history
 ```
 
-(How Humorus and Machines on Machines did it: a person created the SSM String parameter `/<prefix>/budget-alert-email` by hand, which `docs/account-pipeline.md` lists as a person-only step. No Papyrus command writes that parameter. That route is dropped here because it is a hand-made resource.) Applying the budget stack again later needs the variable set again.
+Humorus and Machines on Machines used a hand-made SSM String parameter for this; Papyrus no longer lists it as a person-only step (the legacy read right stays in the baselines until those deployments migrate).
 
 **4. CDK bootstrap with the narrowed policy.** CDK's own `CDKToolkit` stack: a staging bucket, an image repository and five roles (`cdk-hnb659fds-*`); its CloudFormation execution role gets the three policies of step 1 instead of administrator. Read first, then apply:
 
