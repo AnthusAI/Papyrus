@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   Papyrus account stack: the monthly cost budget for the account.
   Made by hand before the pipeline existed and adopted by import. The alert
-  address is read from an SSM parameter at deploy time, never from Git.
+  address is typed at apply time (a NoEcho parameter the deployer takes from an
+  environment variable and afterwards keeps), never from Git.
 
 Parameters:
   BudgetName:
@@ -12,13 +13,15 @@ Parameters:
     Default: "200"
     AllowedPattern: "^[0-9]+$"
   AlertEmail:
-    Type: AWS::SSM::Parameter::Value<String>
+    Type: String
     NoEcho: true
+    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+    ConstraintDescription: must be an email address
     Description: >-
-      The NAME of an SSM String parameter (for example /<prefix>/budget-alert-email) that holds the alert address. CloudFormation
-      resolves it at deploy time, so the address is never in Git, in a GitHub variable or in a workflow log. A person creates the
-      parameter once. For an adopted budget its value must equal the live subscriber: NotificationsWithSubscribers cannot be updated
-      in place (a difference replaces the budget, which the deployer refuses).
+      The alert address, typed at apply time (the deployer reads it from an environment variable named in the config and keeps the
+      stored value on later applies). It is never in Git, in a GitHub variable or in a workflow log. For an adopted budget its value
+      must equal the live subscriber: NotificationsWithSubscribers cannot be updated in place (a difference replaces the budget, which
+      the deployer refuses).
 
 Resources:
   MonthlyBudget:
