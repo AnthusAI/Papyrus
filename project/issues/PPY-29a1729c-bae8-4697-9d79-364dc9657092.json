@@ -3,7 +3,7 @@
   "title": "S6: A checked-in account config with discovery replaces the export block",
   "description": "As the operator, I want one declarative account config in the site repo, so that no account id, zone id, distribution id, Cognito pool id or name list is read into shell variables by hand (M1 step 0).\n\nPlan section 4, slice 6. infra/account.yaml holds the pinned facts (prefix, brand id, region, SSO profile and session names, zone name, record names, product-protection name patterns, SES domain, budget amount, pinned Papyrus and CDK versions, approvers) and declares which values are discovered at run time and which are secrets. It never holds secrets, emails or account ids. New parameter sources next to fromEnv and fromStackOutput: fromAccount, fromDiscovery, fromSecret.\n\nFeature: The account config is the only input\n  Scenario: Discovered values are read, not typed\n    Given a config that names the zone and the product protection\n    When the command plans\n    Then the zone id, the product's CloudFront distributions and Cognito pools are read from the account and shown\n  Scenario: The config holds no secret, email or account id\n    When the config is validated\n    Then a value shaped like an email, a 12-digit account id, an ARN or a key is refused\n  Scenario: The M1 parameter sets are reproduced\n    Given the DataParade config\n    Then the generated parameters of the execution policy, roles, budget, CloudTrail and SES stacks equal the M1 runbook's\n  Scenario: Discovery drift is reported\n    Given a product distribution created after the execution policy was applied\n    Then status says the policy no longer names it and a new apply is needed\n\nAcceptance: schema and validator with tests; a LeftBlock scan of a sample config; golden comparison with the M1 runbook parameters.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,10 +17,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "39eceb8a-de9a-464a-b2ef-acedc5a5aea3",
+      "author": "home",
+      "text": "Done in PR 1994 (merge 3de4b918f): infra/account.yaml, papyrus account plan|up|render, discovery code, fromDiscovery, vendored CDK 2.1146.0 bootstrap template, Gherkin and fake-cloud tests. The DataParade definition is on DataParade-newsroom PR 66. Run against the live account (read-only), papyrus account plan reports no changes for all six stacks, exit 0.",
+      "created_at": "2026-12-01T15:49:31.679531Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-01T14:46:14.442433Z",
-  "updated_at": "2026-12-01T14:46:23.452880Z",
-  "closed_at": null,
+  "updated_at": "2026-12-01T15:49:49.546208Z",
+  "closed_at": "2026-12-01T15:49:26.250751Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
