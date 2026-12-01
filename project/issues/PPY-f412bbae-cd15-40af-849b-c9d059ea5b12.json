@@ -1,0 +1,27 @@
+{
+  "id": "PPY-f412bbae-cd15-40af-849b-c9d059ea5b12",
+  "title": "Account budget stack takes the alert address typed at apply time (no hand-made SSM parameter)",
+  "description": "Ryan rule: nothing in AWS is created by hand. Papyrus infra/account/stacks/budget.yaml reads the alert address from an SSM String parameter that a person must create by hand (docs/account-pipeline.md, person-only list). DataParade now carries its own copy of the template with the address as a NoEcho parameter read by the deployer from an environment variable (site PR 66, infra/templates/budget.yaml). Move this into Papyrus so no site copies it, and so a later apply need not retype the address.\n\nFeature: The budget alert address is typed at apply time\n  Scenario: The address is a NoEcho parameter\n    Given the account budget stack\n    Then the alert address is a NoEcho parameter and no SSM parameter has to exist\n  Scenario: It is never stored in Git\n    When the stack is applied with the address from an environment variable\n    Then the printed change set and the repository do not show it\n  Scenario: A later apply keeps it\n    Given the budget stack exists\n    When it is applied again without the variable\n    Then the previous value is kept",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m1"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-01T01:10:16.607234Z",
+  "updated_at": "2026-12-01T01:10:16.607333Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "builder"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
