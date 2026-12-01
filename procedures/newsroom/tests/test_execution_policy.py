@@ -469,6 +469,8 @@ def account_policy_documents():
     import account_baseline_support as base
 
     for path in sorted((ROOT / "infra" / "account").rglob("*.yaml")):
+        if "cdk-bootstrap" in path.parts:
+            continue   # the CDK's own template, vendored byte for byte (PPY-29a172): not ours to hold to the narrowed-policy rules
         template = cov.load_template(path)
         params = {name: spec.get("Default", ["x-*"] if spec.get("Type") == "CommaDelimitedList" else "x-x") for name, spec in template.get("Parameters", {}).items()}
         params = {**params, **(PARAMS if path.name == "execution-policy.yaml" else {})}

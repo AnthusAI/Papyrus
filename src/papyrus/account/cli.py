@@ -73,7 +73,7 @@ def command(argv: list[str], *, stdout: TextIO | None = None, cloud=None, checko
         raise ValueError("papyrus account requires <command>: plan, up or render.")
     name, rest = argv[0], argv[1:]
     options = _options(rest, name, {"--check"} if name != "up" else set())
-    ad, sd = _engine()
+    ad, _ = _engine()
     try:
         definition = ad.load(options["definition"])
     except ad.DefinitionError as error:
@@ -83,7 +83,7 @@ def command(argv: list[str], *, stdout: TextIO | None = None, cloud=None, checko
         return 2
     if name == "render":
         return _render(ad, definition, options, out)
-    return _plan(ad, sd, definition, options, name, out, cloud, checkout, environ)
+    return _plan(ad, ad.stack_deploy, definition, options, name, out, cloud, checkout, environ)
 
 
 def _render(ad, definition: dict, options: dict, out: TextIO) -> int:

@@ -23,7 +23,7 @@ sys.path.insert(0, str(PIPELINE))
 sys.path.insert(0, str(ROOT / "src"))
 import account_definition as ad  # noqa: E402
 import account_discovery as disc  # noqa: E402
-import stack_deploy as sd  # noqa: E402
+sd = ad.stack_deploy   # the engine's own copy: other tests load stack_deploy again under the same name, and an exception class must be the engine's
 from papyrus.account import cli as account_cli  # noqa: E402
 from papyrus_content.operator_errors import OperatorError  # noqa: E402
 
