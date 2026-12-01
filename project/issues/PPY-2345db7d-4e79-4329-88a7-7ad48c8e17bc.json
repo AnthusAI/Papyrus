@@ -1,0 +1,25 @@
+{
+  "id": "PPY-2345db7d-4e79-4329-88a7-7ad48c8e17bc",
+  "title": "Console control for the site's AI budget",
+  "description": "Admins set the AI budget (amount, period, reason) from Administration, Automation, with a preview and the waiting wakes released on save; the CLI --apply from a CLI login stays refused.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-01T03:15:35.131537Z",
+  "updated_at": "2026-12-01T03:15:38.599656Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

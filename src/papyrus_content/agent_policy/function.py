@@ -5,7 +5,7 @@ or ``{"ok": false, "error": code, "message": words}``.
 
 It is also the newsroom console's door to the rung board (``agents_rungs``, ``agents_set_rung``: ``console_rungs``) and to the announcement review (``announcements_review_show`` and ``announcements_review_set``, PPY-e2829f): the review is the ``announce``
 rung of this same document, so the console reads and sets it here, behind the same two checks, with the same code the command line runs
-(``announcements.review_handlers.show_review`` and ``set_review_by_person``). Those two answer ``{"ok": true, "result": {...}}``; their tenant is the caller's own.
+(``announcements.review_handlers.show_review`` and ``set_review_by_person``), and to the site's AI budget (``agents_budget``, ``agents_set_budget``: ``console_budget``). Those answer ``{"ok": true, "result": {...}}``; their tenant is the caller's own.
 """
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ from papyrus_content.actor_identity import credential_is_person
 from papyrus_content.images.handlers import Caller
 from papyrus_content.tenancy import TenantError, validate_tenant_id
 
-from . import console_rungs
+from . import console_budget, console_rungs
+from .console_budget import CONSOLE_BUDGET_OPERATIONS
 from .console_rungs import CONSOLE_RUNG_OPERATIONS
 from .document import PolicyError
 from .remote import apply_request
@@ -39,8 +40,9 @@ class PokeInServices:
     """What a resume needs beyond the policy: the listener index (which agents listen for changes), the run index (the wakes a pause stopped) and the site's
     wake queue. The function's handler builds them from its own role; a test passes fakes."""
 
-    def __init__(self, listeners, ledger, send, definitions=None):
+    def __init__(self, listeners, ledger, send, definitions=None, site_client=None):
         self.listeners, self.ledger, self.send = listeners, ledger, send
+        self.site_client = site_client   # the site's API with the function's own role, for the runs waiting for the budget cycle (console_budget); None: the budget is not offered
         self.definitions = definitions   # the site's registered agent definitions, for the rung board (console_rungs); None: the engine's core ones
 
 
@@ -65,6 +67,8 @@ def handle(event: dict[str, Any], store: AgentPolicyStore, environ: Mapping[str,
             return poke_in(store, site_tenant_id, caller, request, services)
         if request.get("op") in CONSOLE_RUNG_OPERATIONS:
             return console_rungs.handle_request(store, site_tenant_id, caller, request, services.definitions if services is not None else None)
+        if request.get("op") in CONSOLE_BUDGET_OPERATIONS:
+            return console_budget.handle_request(store, site_tenant_id, caller, request, services)
         tenant_id = validate_tenant_id(str(request.get("tenantId") or ""))
         if tenant_id != site_tenant_id:
             return refusal("not_authorized", "That tenant is not this site's.")
