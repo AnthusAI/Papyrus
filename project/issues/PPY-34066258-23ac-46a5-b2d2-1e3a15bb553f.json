@@ -61,10 +61,34 @@
         "model": "claude-opus-5-5",
         "name": "builder"
       }
+    },
+    {
+      "id": "ec529499-f05f-4192-bf8e-9672ca63ca9f",
+      "author": "home",
+      "text": "M1 runbook ready 2026-11-30 (nothing applied). Papyrus 5.158.0. Read-only checks of dataparade-prod: no dataparade-news stack, policy or SSM parameter exists; no CDKToolkit; plan --local on the site PR (AnthusAI/DataParade-newsroom PR 66) says roles 2 resources, budget 1, CloudTrail 3, SES 11, all would-create, nothing of the product or the zone touched. Seven steps for Ryan, in order, with exact commands, in plan PR 1955 (section M1 apply runbook, commit 4207b43f7): 1 execution-policy seed (4 IAM managed policies), 2 baseline-local seed (2 service roles), 3 SSM budget alert address, 4 CDK bootstrap with the narrowed policies, 5 budget, 6 CloudTrail, 7 SES news.dataparade.io. Ids (zone, distributions, pool, account) are read at run time into shell variables, not written anywhere. Unverified until it runs: the Route 53 normalized record-name condition, the deny/boundary statements. Keep M1 open until the stacks exist.",
+      "created_at": "2026-12-01T01:06:38.632971Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
+    },
+    {
+      "id": "8c4c3d24-1f17-4b8a-9d32-39dd1fecc885",
+      "author": "home",
+      "text": "Runbook step 3 corrected (plan PR 1955, commit 2225b3e39): no hand-made SSM parameter. The site budget stack takes the alert address as a NoEcho parameter, read from DATAPARADE_BUDGET_ALERT_EMAIL (typed with read -rs just before applying the budget stack). Site PR 66 updated (infra/templates/budget.yaml; plan --local reports the variable unset, as expected; local CI passed, receipt for head 86f63009). Humorus and MoM used a hand-made SSM parameter and no Papyrus command writes it, so that route is dropped. Papyrus follow-up filed so sites need not copy the template.",
+      "created_at": "2026-12-01T01:10:16.733262Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
     }
   ],
   "created_at": "2026-11-30T18:17:10.046111Z",
-  "updated_at": "2026-11-30T22:43:42.251568Z",
+  "updated_at": "2026-12-01T01:10:16.733545Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

@@ -150,6 +150,8 @@ Resources:
                   - SharedAccount
                   - !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/${Prefix}-*"
                   - !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/*"
+              # LEGACY (PPY-f412bb): the budget alert address is now typed at apply time, so nothing reads this SSM parameter. Kept only for deployments
+              # that still pass the old SSM parameter name; removed one release after the known deployments (Humorus) migrate. See docs/account-pipeline.md.
               - Sid: ReadTheBudgetAlertAddress
                 Effect: Allow
                 Action: [ssm:GetParameter, ssm:GetParameters]
