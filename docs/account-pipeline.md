@@ -34,7 +34,7 @@ jobs:
       aws-account-id: ${{ vars.AWS_ACCOUNT_ID }}
 ```
 
-The repository variable is `AWS_ACCOUNT_ID` (a variable, not Git). The budget alert address is never a GitHub variable or secret either: workflow logs on a public repository are public. The budget stack reads it from an SSM String parameter, `/<prefix>/budget-alert-email`, at deploy time (`AWS::SSM::Parameter::Value<String>`), and a person creates that parameter once.
+The repository variable is `AWS_ACCOUNT_ID` (a variable, not Git). The budget alert address is never in Git, on the board or in a GitHub variable. The budget stack takes it as a `NoEcho` parameter that the deployer reads from an environment variable named in the config and then keeps; see [The budget alert address](#the-budget-alert-address).
 
 A stack that must wait is `"enabled": false` with a `reason`. A stack that can only succeed after the registrar delegates the domain (a DNS-validated certificate, and the placeholder site that needs it) is enabled with `"when": {"delegated": {"zone": "<domain>", "expectedFile": "expected-nameservers.json"}}`: until the public name-server answers for the domain equal the expected set, the deployer skips it with a notice (not an error), and the next run after delegation creates it. This avoids a CloudFormation stack that sits in progress for hours waiting for ACM validation and may roll back. `stack_deploy.py delegation --config <path>` reports the state with no AWS credentials and writes `delegated=true|false` to `$GITHUB_OUTPUT`, which a scheduled watcher can use.
 
@@ -173,6 +173,40 @@ The baseline's `AmplifyAppId` parameter sets which Amplify app the deploy and fi
 
 Signing in with Google also needs a person once: the Cognito domain prefix, the two redirect URIs in the Google console, and `papyrus site google-secrets set`. Follow [google-oauth-setup.md](google-oauth-setup.md).
 
+## The budget alert address
+
+`infra/account/stacks/budget.yaml` takes `AlertEmail` as a plain `String` parameter with `NoEcho: true` and an email-shaped `AllowedPattern`. No SSM parameter has to exist and nobody makes anything by hand. The deployment config reads the address from an environment variable and keeps it afterwards:
+
+```json
+"parameters": { "BudgetName": "<budget name>", "AlertEmail": { "fromEnv": "BUDGET_ALERT_EMAIL", "keepPrevious": true } }
+```
+
+- **Variable set**: its value is passed (the first apply, or to change the address).
+- **Variable unset, stack holds the parameter**: the change set says `UsePreviousValue`, so a later apply does not retype it.
+- **Variable unset, stack missing or without the parameter**: the deploy stops before any change set and names the variable; `plan` prints a note instead.
+
+For an adopted budget the typed value must equal the live subscriber: `NotificationsWithSubscribers` and `BudgetName` are create-only properties of `AWS::Budgets::Budget`, so a difference would replace the budget and the deployer refuses any Replace.
+
+**Local operator**: type it without echo, never on the command line or in shell history, then apply:
+
+```bash
+read -rs BUDGET_ALERT_EMAIL && export BUDGET_ALERT_EMAIL
+python $PAPYRUS/infra/pipeline/stack_deploy.py local-apply --config infra/stacks.json
+```
+
+**GitHub mode**: pass the same environment variable to the job from a secret store of your choice. What is true: the deployer never prints the value (not in the plan, the change set tables, the job summary or an error), and CloudFormation masks a `NoEcho` parameter as `****`. Beyond that, a GitHub repository secret is acceptable only in a private repository; in a public repository the workflow logs are public, so use an external secret store and keep the value out of the repository's secrets and variables.
+
+### Migrating an existing budget stack
+
+The old value of `AlertEmail` was the *name* of an SSM parameter (for example `/<prefix>/budget-alert-email`). That is not an address, so a deployment that still passes it fails the new `AllowedPattern` when the change set is created (loud, nothing is changed). To migrate:
+
+1. Set the config as above (`fromEnv` with `keepPrevious`).
+2. Type the address once (`read -rs`, as above) and apply. It must equal the live subscriber, so the change set shows no Replace.
+3. From then on the stack keeps the value; later applies need no variable.
+4. The old SSM parameter can then be deleted by its owner, and the person-only step disappears.
+
+The baselines still carry the statement `ReadTheBudgetAlertAddress` (`ssm:GetParameter(s)` on `/<prefix>/budget-alert-email`), marked legacy in `baseline.yaml` and `baseline-local.yaml`, for deployments that have not migrated. It is removed one release after the known deployments have migrated.
+
 ## Adopting what already exists
 
 A zone, budget or role made by hand is **imported**, never replaced:
@@ -253,8 +287,7 @@ Nothing else can be automated:
 1. The one baseline apply above, and creating the `pipeline-roles` environment with its branch policy (no reviewers).
 2. Giving the registrar the zone's four name servers.
 3. Creating the Google OAuth client for sign-in.
-4. The SSM String parameter `/<prefix>/budget-alert-email` with the alert address (for an adopted budget it must equal the live subscriber: `NotificationsWithSubscribers` and `BudgetName` are create-only properties of `AWS::Budgets::Budget`, so a difference would replace the budget; the deployer refuses any Replace).
-5. Secret values. `AWS::SSM::Parameter` cannot create a `SecureString`, and values never go in Git, so a person (or `papyrus site google-secrets set`) puts the value. The pipeline may manage everything around it.
+4. Secret values. `AWS::SSM::Parameter` cannot create a `SecureString`, and values never go in Git, so a person (or `papyrus site google-secrets set`) puts the value. The pipeline may manage everything around it.
 
 ## Local operator mode (no GitHub Actions)
 
@@ -327,7 +360,7 @@ The operator's SSO role creates and executes change sets; CloudFormation does th
 - `cloudformation:CreateChangeSet`, `DescribeChangeSet`, `ExecuteChangeSet`, `DeleteChangeSet`, `ListChangeSets`, `DescribeStacks`, `DescribeStackEvents`, `DescribeEvents`, `GetTemplate`.
 - `iam:PassRole` on `<prefix>-cloudformation` and `<prefix>-cloudformation-roles`, with the condition `iam:PassedToService` = `cloudformation.amazonaws.com`.
 - Read-only lookups the deployer makes: `route53:ListHostedZonesByName`, `route53:GetHostedZone`, `budgets:ViewBudget`, and `ecr:DescribeRepositories` if a stack adopts an ECR repository.
-- `ssm:GetParameters` on `/<prefix>/*` when a template takes an `AWS::SSM::Parameter::Value<String>` parameter (CloudFormation resolves it with the caller's rights): the budget alert address.
+- Nothing on SSM for the budget: the alert address is typed at apply time ([The budget alert address](#the-budget-alert-address)). A deployment that still passes the old SSM parameter name (legacy) needs `ssm:GetParameters` on `/<prefix>/budget-alert-email` until it migrates.
 - For `first-build`: `amplify:GetApp`, `GetBranch`, `UpdateBranch`, `ListJobs`, `StartJob`, `GetJob` on the one app, `ssm:DescribeParameters`, and `cloudformation:DescribeStacks` on the app-shell stack. `UpdateBranch` can change that branch's environment variables.
 - For the one-time seed only: IAM create rights on the two `<prefix>-cloudformation*` roles with `CAPABILITY_NAMED_IAM`.
 

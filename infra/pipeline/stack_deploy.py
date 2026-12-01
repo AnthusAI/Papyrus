@@ -29,7 +29,7 @@ Safety, in this file and nowhere else:
 A deployment repository (another organisation, a client account) uses the same file with its own config: `--config PATH`, optional
 `--allowed PATH`. The config may set `root` (where templates and paths resolve; a template `papyrus:<path>` resolves in this repository),
 `pipelineCheck`, `changeSetPrefix`; omit `templateBucketFrom` to pass templates inline; and per stack `enabled`/`reason`, parameters from the
-environment (`fromEnv`) or another stack's output (`fromStackOutput`), `import` (adopt a hand-made resource by CloudFormation IMPORT, then
+environment (`fromEnv`; with `"keepPrevious": true` a later apply without the variable keeps the stack's stored value) or another stack's output (`fromStackOutput`), `import` (adopt a hand-made resource by CloudFormation IMPORT, then
 update, never replace) and `checks` (name servers of a zone against an expected file) and `when` (see below). Nothing here changes for a config without them.
 
 A stack may be held: `"hold": "<reason>"`. A held stack is planned (a pull request still prints its dry run, headed "HELD") but never created or changed:
@@ -128,14 +128,20 @@ def classify_stack(stack: dict | None) -> tuple[str, str]:
     raise Stop(f"stack is {status} ({stack.get('StackStatusReason') or 'no reason given'}); a person must repair it before any deploy")
 
 
-def parameter_plan(template_parameters: dict, current: dict[str, str] | None, overrides: dict[str, str], keep_previous: bool) -> list[dict]:
-    """Parameters for CreateChangeSet. Overrides win; with `keep_previous`, a parameter the stack already has stays at its value;
+def kept_parameters(cfg: dict) -> frozenset[str]:
+    """Names whose spec is {"fromEnv": NAME, "keepPrevious": true}: a value typed once (a NoEcho address) that a later apply need not retype."""
+    return frozenset(n for n, spec in cfg.get("parameters", {}).items() if isinstance(spec, dict) and spec.get("keepPrevious"))
+
+
+def parameter_plan(template_parameters: dict, current: dict[str, str] | None, overrides: dict[str, str], keep_previous: bool,
+                   keep: frozenset[str] = frozenset()) -> list[dict]:
+    """Parameters for CreateChangeSet. Overrides win; with `keep_previous` (or the name in `keep`), a parameter the stack already has stays at its value;
     anything else takes the template default. A required parameter with no value is an error, not a guess."""
     result = []
     for name, spec in template_parameters.items():
         if name in overrides:
             result.append({"ParameterKey": name, "ParameterValue": overrides[name]})
-        elif keep_previous and current is not None and name in current:
+        elif (keep_previous or name in keep) and current is not None and name in current:
             result.append({"ParameterKey": name, "UsePreviousValue": True})
         elif "Default" in spec:
             continue
@@ -548,13 +554,25 @@ def template_file(ctx: Context, cfg: dict) -> Path:
 
 
 def resolve_parameters(ctx: Context, cfg: dict, strict: bool) -> tuple[dict[str, str], list[str]]:
-    """Configured parameter values: a string, {"fromEnv": NAME} or {"fromStackOutput": {"stack", "output", "default"?}}; with a "default" a missing stack or output yields the default instead of a Stop (a fresh account whose source stack is not deployed yet).
+    """Configured parameter values: a string, {"fromEnv": NAME} (add "keepPrevious": true to keep the stack's stored value when the variable is unset) or {"fromStackOutput": {"stack", "output", "default"?}}; with a "default" a missing stack or output yields the default instead of a Stop (a fresh account whose source stack is not deployed yet).
     strict (deploy): an unset or empty variable, a missing stack or output is a Stop. Not strict (plan): it becomes a note and the parameter is left out."""
     values, notes = {}, []
     for name, spec in cfg.get("parameters", {}).items():
         if isinstance(spec, dict) and "fromEnv" in spec:
             var = spec["fromEnv"]
             value = ctx.env.get(var, "")
+            if not value and spec.get("keepPrevious"):
+                # A value typed once and kept: the live stack already holds it, so the change set says UsePreviousValue (see parameter_plan).
+                held = param_map(ctx.cloud.describe_stack(cfg["name"]))
+                if held is not None and name in held:
+                    if not strict:
+                        notes.append(f"parameter `{name}`: `{var}` is unset, so the stack keeps its previous value")
+                    continue
+                reason = f"parameter {name} comes from the environment variable {var}, which is unset or empty, and the stack does not hold a value to keep: type it once"
+                if strict:
+                    raise Stop(reason)
+                notes.append(reason.replace(f"parameter {name} comes", f"parameter `{name}` comes"))
+                continue
             if not value:
                 if strict:
                     raise Stop(f"parameter {name} comes from the environment variable {var}, which is unset or empty")
@@ -736,7 +754,8 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
         scratch = Path(tempfile.mkdtemp(prefix="stack-deploy-import-"))
         template_path = scratch / template_path.name
         template_path.write_text(import_template_text(text), encoding="utf-8")
-    plan = parameter_plan(parse_template(text).get("Parameters", {}), param_map(stack), overrides, cfg.get("keepPrevious", False))
+    plan = parameter_plan(parse_template(text).get("Parameters", {}), param_map(stack), overrides, cfg.get("keepPrevious", False),
+                          kept_parameters(cfg))
     validate_parameters({p["ParameterKey"]: p["ParameterValue"] for p in plan if "ParameterValue" in p})
 
     change_set = (f"{ctx.prefix}{ctx.run_tag}"[:128 - len(suffix)]) + suffix
