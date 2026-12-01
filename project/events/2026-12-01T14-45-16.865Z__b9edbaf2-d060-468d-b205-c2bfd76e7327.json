@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "b9edbaf2-d060-468d-b205-c2bfd76e7327",
+  "issue_id": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-01T14:45:16.865Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Standing up a newsroom in a customer's AWS account is one repeatable, recorded Papyrus command",
+    "description": "Ryan, 2026-12-01, after the first real apply of the DataParade account (M1 of PPY-d48881): \"this is not a great experience and we need to consider how we could build features into the Papyrus CLI or whatever to make this process smoother and more repeatable and documentable because this is just ad-hoc garbage right now... this is not going to work for a product.\"\n\nGoal: standing up a newsroom in a customer's own AWS account is one Papyrus CLI path (papyrus account plan, up and status) driven by a checked-in declarative account config. Nothing is typed by hand except secrets. One mechanism covers every stack including the account seeds and the CDK bootstrap, with review, approve, execute and verify, resumable after a failure or an expired login. A person, not an agent, still approves each change to the account, with a confirmation that is easy for a person. Every apply leaves a durable record, and the account's documentation is generated.\n\nPlan: docs/plans/account-operator-experience.md (Papyrus pull request on branch docs/account-operator-experience). It lists the eight things that went wrong in M1, the reuse of infra/pipeline/stack_deploy.py, local_operator.py, docs/account-pipeline.md and infra/account/*.yaml, the confirmation options with a recommendation, and the slices below in delivery order.\n\nReuse, not replace: stack_deploy.py stays the engine and keeps its GitHub Actions mode (the Humorus precedent). Local operator mode, the narrowed execution policy and the typed-at-apply-time budget address (PPY-f19db3, PPY-5d24eb, PPY-f412bb) are the base. Standing rules: no account ids, emails or secrets in Git or on the board; no workarounds or fallbacks; Gherkin on every behaviour story; Papyrus CLI over raw AWS CLI.\n\nDefinition of Done: a fresh customer account is stood up by papyrus account up from a site repo with no hand-typed values except secrets; a failed first create, an expired SSO session and a stale checkout each resume without hand-repair; each stack's change is approved by a person with a short confirmation an agent cannot supply from the same session; every apply has a record in Git; the account runbook is generated, not hand-written; DataParade runs on it.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [
+      "account-operator"
+    ]
+  }
+}

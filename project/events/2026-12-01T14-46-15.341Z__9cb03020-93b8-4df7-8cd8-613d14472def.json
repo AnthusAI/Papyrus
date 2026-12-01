@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "9cb03020-93b8-4df7-8cd8-613d14472def",
+  "issue_id": "PPY-ff23d567-12ec-4797-802e-7c17bed87efd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-01T14:46:15.341Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "S10: Person-proof approval: a passkey tap bound to the change sets",
+    "description": "As the owner, I want each stage approved by something an agent in the same session cannot produce, so that the guarantee that a person approves every change to the account holds even when an agent has the operator's shell.\n\nPlan section 6, slice 10. Recommended design: the CLI serves a one-shot page on the loopback address; the person taps a passkey (Touch ID or a security key) and the browser signs a challenge that is the digest of the stage's change sets; the CLI verifies against approver public keys in the account config. Alternative for accounts that already have a console: approve there as a person, reusing the person-only Cognito client of PPY-2345db (credential_is_person). Typed codes (S1) remain as an explicit, recorded, lower-assurance mode set in the config, never a silent fallback.\n\nFeature: Approval needs a person\n  Scenario: A passkey tap approves a stage\n    Given an approver whose public key is in the account config\n    When the person taps the passkey on the page the command opened\n    Then exactly the shown change sets are approved\n  Scenario: A script cannot approve\n    When a script requests the page, replays an earlier assertion or posts a made-up one\n    Then the approval is refused\n  Scenario: A changed plan invalidates the approval\n    Given the change sets change after the tap\n    Then the approval no longer matches and is refused\n  Scenario: The mode is explicit and recorded\n    Given the config says approval: typed\n    Then the record says typed, lower assurance\n  Scenario: Approvers are changed by a reviewed change\n    Given the approver list differs from the last record\n    Then the command shows the difference and needs a person's approval before anything else\n\nAcceptance: WebAuthn verification tests with fixture assertions (signature, challenge, origin, user verification, counter); an agent-lane test that no code path approves without an assertion.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+    "labels": [
+      "account-operator"
+    ]
+  }
+}

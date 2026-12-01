@@ -1,0 +1,27 @@
+{
+  "id": "PPY-b9eb86b0-8a7e-4086-9648-5e739377cb1a",
+  "title": "S7: Account seeds and the CDK bootstrap are stacks in the same engine",
+  "description": "As the operator, I want the execution-policy stack, the account roles and the CDK bootstrap applied by the same plan, change set, approval and verify path as every other stack, so that there are not three mechanisms (M1: raw aws cloudformation deploy, raw npx aws-cdk bootstrap, and stack_deploy local-apply).\n\nPlan section 5, slice 7. The seeds are applied with the operator's own identity (no service role exists yet), in a seed group. The CDK bootstrap template is vendored per CDK version with its parameters explicit, so the CLI default FileAssetsBucketKmsKeyId=AWS_MANAGED_KEY is a choice in the config, not a surprise; CloudFormationExecutionPolicies come from the execution-policy stack output.\n\nFeature: Seeds and bootstrap use the one mechanism\n  Scenario: Every seed is a reviewed change set\n    Given a fresh account\n    Then the execution-policy, roles and CDKToolkit stacks each get a change set that is shown and approved before it runs\n  Scenario: The bootstrap parameters are explicit\n    Then the change set shows the qualifier, the execution policy arns from the execution-policy stack and the file-assets key choice, none left to a CLI default\n  Scenario: The vendored bootstrap equals the CDK's own\n    When the pinned CDK prints its bootstrap template\n    Then it equals the vendored file (a CI check, not an apply-time step)\n  Scenario: A bootstrap already in the account is adopted or refused, never replaced\n    Given a CDKToolkit stack already exists\n    Then the command shows its version and parameters against the pinned ones and stops on a difference\n\nAcceptance: a test with a fake cloud for the fresh and the existing account; the vendored template check in CI.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+  "labels": [
+    "account-operator"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-29a1729c-bae8-4697-9d79-364dc9657092",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-01T14:46:14.728958Z",
+  "updated_at": "2026-12-01T14:46:23.650397Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

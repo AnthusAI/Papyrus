@@ -1,0 +1,22 @@
+{
+  "id": "PPY-48f19165-5f9b-4f35-a795-e746ac56fdb3",
+  "title": "S5: papyrus account is a command group in the installed CLI, at the pinned version",
+  "description": "As the operator, I want papyrus account plan, up and status in the CLI I installed, so that I do not check out Papyrus at a release tag and call a script by path (M1 steps 0 and 9 to 13).\n\nPlan sections 3 and 10, slice 5. No new behaviour: the group wraps stack_deploy.py and local_operator.py. The deployer and the infra/account templates ship inside the papyrus-newsroom package (a test keeps the copy equal to infra/), so the installed version's templates are what is applied; the site repo pins the version.\n\nFeature: papyrus account runs the account pipeline from the installed package\n  Scenario: The templates come from the installed version\n    Given papyrus-newsroom at version V is installed\n    Then papyrus account plan uses the infra/account templates of V and needs no Papyrus checkout\n  Scenario: The pin is enforced\n    Given the site repo pins version V and a different version is installed\n    Then the command stops and prints the exact install command for V\n  Scenario: The old script path still works\n    Then python infra/pipeline/stack_deploy.py with the same arguments behaves as before\n  Scenario: The agent lane is read-only\n    When the command is run with no terminal\n    Then plan and status work and up refuses (exit 3) naming the person step\n\nAcceptance: wheel contents test; features_backend/cli help-text test; docs/agent-cli-guide.md lists the group.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+  "labels": [
+    "account-operator"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-01T14:46:14.157628Z",
+  "updated_at": "2026-12-01T14:46:14.157661Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

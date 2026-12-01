@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "9e9af080-773f-456f-b611-15461addd4ed",
+  "issue_id": "PPY-29a1729c-bae8-4697-9d79-364dc9657092",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-01T14:46:14.442Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "S6: A checked-in account config with discovery replaces the export block",
+    "description": "As the operator, I want one declarative account config in the site repo, so that no account id, zone id, distribution id, Cognito pool id or name list is read into shell variables by hand (M1 step 0).\n\nPlan section 4, slice 6. infra/account.yaml holds the pinned facts (prefix, brand id, region, SSO profile and session names, zone name, record names, product-protection name patterns, SES domain, budget amount, pinned Papyrus and CDK versions, approvers) and declares which values are discovered at run time and which are secrets. It never holds secrets, emails or account ids. New parameter sources next to fromEnv and fromStackOutput: fromAccount, fromDiscovery, fromSecret.\n\nFeature: The account config is the only input\n  Scenario: Discovered values are read, not typed\n    Given a config that names the zone and the product protection\n    When the command plans\n    Then the zone id, the product's CloudFront distributions and Cognito pools are read from the account and shown\n  Scenario: The config holds no secret, email or account id\n    When the config is validated\n    Then a value shaped like an email, a 12-digit account id, an ARN or a key is refused\n  Scenario: The M1 parameter sets are reproduced\n    Given the DataParade config\n    Then the generated parameters of the execution policy, roles, budget, CloudTrail and SES stacks equal the M1 runbook's\n  Scenario: Discovery drift is reported\n    Given a product distribution created after the execution policy was applied\n    Then status says the policy no longer names it and a new apply is needed\n\nAcceptance: schema and validator with tests; a LeftBlock scan of a sample config; golden comparison with the M1 runbook parameters.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+    "labels": [
+      "account-operator"
+    ]
+  }
+}

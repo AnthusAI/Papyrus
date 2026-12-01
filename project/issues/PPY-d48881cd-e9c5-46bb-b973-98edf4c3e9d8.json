@@ -21,6 +21,10 @@
     {
       "target": "PPY-d74fb46b-8255-4e22-a923-d905765b1bd2",
       "type": "relates-to"
+    },
+    {
+      "target": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+      "type": "relates-to"
     }
   ],
   "comments": [
@@ -90,10 +94,17 @@
         "model": "claude-opus-5-5",
         "name": "builder"
       }
+    },
+    {
+      "id": "462d4581-7486-488a-a906-353fb66392f1",
+      "author": "home",
+      "text": "2026-12-01: Ryan found the M1 operator experience ad hoc (long typed change set names, a shell export block, three mechanisms, no record). Follow-up epic PPY-0758a1 (plan: docs/plans/account-operator-experience.md, Papyrus PR #1991) makes account setup one repeatable CLI path. It is additive: M1 continues on the 5.159.0 runbook, and DataParade moves onto the command afterwards (PPY-23608b). No status change here.",
+      "created_at": "2026-12-01T14:48:24.540712Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:16:22.325232Z",
-  "updated_at": "2026-11-30T22:24:28.529432Z",
+  "updated_at": "2026-12-01T14:48:38.162605Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
