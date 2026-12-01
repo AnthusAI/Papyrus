@@ -152,10 +152,10 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
 
 
 def build_services(client: Any, environ: Mapping[str, str] | None = None, *, model: bool = False, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,
-                   files: Any = None, functions: Any = None) -> Services:
+                   files: Any = None, functions: Any = None, now: Callable[[], Any] | None = None) -> Services:
     functions = functions or Functions(client)
     x = x_services(client, environ, model=model, llm=llm, judge=judge, guidelines_text=guidelines_text, functions=functions)
-    return Services(client=client, x=x, control=SpendControl(settings=functions, connection=functions.status, ledger=FunctionLedger(functions)), deliveries=Deliveries(client, files))
+    return Services(client=client, x=x, control=SpendControl(settings=functions, connection=functions.status, ledger=FunctionLedger(functions), **({"now": now} if now else {})), deliveries=Deliveries(client, files))
 
 
 def _publication(client: Any) -> str:
@@ -253,7 +253,7 @@ ANNOUNCEMENT_HANDLERS: dict[str, tuple[Callable[..., Outcome], bool]] = {
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ: Mapping[str, str] | None = None, *, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,
-                       files: Any = None, functions: Any = None) -> dict[str, Handler]:
+                       files: Any = None, functions: Any = None, now: Callable[[], Any] | None = None) -> dict[str, Handler]:
     def factory():
         if client_factory is not None:
             return client_factory()
@@ -264,7 +264,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ:
     def wrap(function, drafts: bool):
         def handler(arguments: dict, caller: Caller) -> Outcome:
             client = factory()
-            return function(client, arguments, caller, build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions))
+            return function(client, arguments, caller, build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now))
         return handler
 
     return {name: wrap(function, drafts) for name, (function, drafts) in ANNOUNCEMENT_HANDLERS.items()}
