@@ -1287,7 +1287,7 @@ def run_cli(context, line, *, agent=False, guidelines="Voice: plain and kind.", 
     words = shlex.split(line)
     assert words[:2] == ["papyrus", "announcements"], line
     handlers = signed_in_handlers(lambda: context.backend, {"SITE_ORIGIN": ORIGIN, "ITEM_URL_STYLE": "clean"}, llm=lambda system, user, schema: {"text": DEFAULT_DRAFT}, judge=cli_judge,
-                                  guidelines_text=guidelines, files=context.files, functions=context.functions)
+                                  guidelines_text=guidelines, files=context.files, functions=context.functions, now=lambda: NOW)
     out = io.StringIO()
     environ = {**({"PAPYRUS_ACTOR_KIND": "agent"} if agent else {}), **(env or {})}
     status = announcements_cli.command(words[2:], handlers=handlers, environ=environ, stdout=out, stdin=terminal or io.StringIO(stdin if stdin is not None else ""), preflight=preflight)

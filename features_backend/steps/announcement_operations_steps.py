@@ -8,7 +8,7 @@ from unittest import mock
 from behave import given, then, when
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from announcements_steps import NOW_ISO, run_cli, x_row  # noqa: E402
+from announcements_steps import NOW, NOW_ISO, run_cli, x_row  # noqa: E402
 from papyrus_content import console_links, env  # noqa: E402
 from papyrus_content.announcements import records  # noqa: E402
 from papyrus_content.announcements.deliveries import Plan  # noqa: E402
@@ -192,6 +192,10 @@ def _door_status(context):
     original = announcement_handlers.Functions
     announcement_handlers.Functions = lambda client: context.functions
     context.add_cleanup(setattr, announcement_handlers, "Functions", original)
+    # The door builds its own services on the real clock; the scenario's cycle is the one around NOW, so give it NOW.
+    real_control = announcement_handlers.SpendControl
+    announcement_handlers.SpendControl = lambda **parts: real_control(**parts, now=lambda: NOW)
+    context.add_cleanup(setattr, announcement_handlers, "SpendControl", real_control)
     identity = {"claims": {"name": "Edie Editor"}, "groups": ["editor"], "username": "edie"}
     envelope = handle({"fieldName": "announcementsRead", "identity": identity, "arguments": {"op": "announcements_account_status", "input": "{}"}},
                       client_factory=lambda: context.backend, files_factory=lambda client: context.files)
