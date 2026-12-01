@@ -1,6 +1,6 @@
 {
   "id": "PPY-466733be-dbbc-4f2f-8db8-0bdcfc062908",
-  "title": "S4: A failed first create is cleaned up with the operator's approval",
+  "title": "S7: A failed first create is cleaned up with the operator's approval",
   "description": "As the operator, I want a stack that failed on first create (ROLLBACK_COMPLETE) detected and offered for deletion, so that I do not delete it by hand before retrying (M1: it sat in ROLLBACK_COMPLETE until deleted by hand).\n\nPlan section 5.4, slice 4. Today classify_stack stops with 'a person must repair it'. Only a stack that holds no live resource is offered; everything else stays a person's repair with exact guidance.\n\nFeature: A failed first create is cleaned up on approval\n  Scenario: A rolled-back first create is offered for deletion\n    Given a stack of this account in ROLLBACK_COMPLETE\n    Then the command shows the first failed event and the resources it holds (none), and asks for the same confirmation as a change set\n  Scenario: Approval deletes it and the run goes on\n    When the operator approves\n    Then the stack is deleted and the stack is planned again as a first create\n  Scenario: Refusal leaves it alone\n    When the operator declines\n    Then nothing is deleted and the run stops\n  Scenario: Anything else is a person's repair\n    Given a stack in UPDATE_ROLLBACK_FAILED, DELETE_FAILED, or ROLLBACK_COMPLETE with a retained resource\n    Then no deletion is offered and the command prints the repair steps\n  Scenario: Only this account's own stacks\n    Given a stack whose name does not start with the account prefix\n    Then it is never offered\n\nAcceptance: tests with a fake cloud for each state; the deletion is a recorded step in the apply record.",
   "type": "story",
   "status": "open",
@@ -14,7 +14,7 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-01T14:46:13.922439Z",
-  "updated_at": "2026-12-01T14:46:13.922479Z",
+  "updated_at": "2026-12-01T15:02:25.707133Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "a91eafe6-99f0-493d-b58e-cb1a6c989804",
+  "issue_id": "PPY-23608b5c-1e80-4313-9f97-b09172e7c687",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-01T15:02:26.802Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "T2: Adopt in DataParade-newsroom: config, records, retire the hand-written M1 runbook",
+        "to": "T2: Humorus adopts the definition for plan, status and docs; retire the hand-written M1 runbook"
+      },
+      "description": {
+        "from": "After S8 and S9 ship, move AnthusAI/DataParade-newsroom to infra/account.yaml, run papyrus account status and plan against dataparade-prod (read-only), confirm the generated plan equals what M1 applied, take the first record from a real no-change run, and replace the M1 apply runbook in docs/plans/dataparade-newsroom-account-move.md with a pointer to papyrus account. Humorus (GitHub mode) adopts account.yaml for plan, status and docs only; its pipeline is unchanged. Does not touch M1 while it is being applied.",
+        "to": "After S9 ships: Humorus (GitHub mode) adopts infra/account.yaml for plan, status and docs; its pipeline is unchanged, and its hand-written stacks.json is replaced by the generated one when the owner chooses. The hand-written M1 apply runbook in docs/plans/dataparade-newsroom-account-move.md is replaced by a pointer to papyrus account (DataParade itself moves onto the definition in S1). Acceptance: Humorus papyrus account plan reports no changes against its live account (read-only); the runbook text is gone from the plan doc."
+      }
+    }
+  }
+}
