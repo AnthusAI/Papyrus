@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BudgetControl, type BudgetHandlers } from "./agent-budget-control";
 import { PauseControl, WakeNowControl, type PokeInHandlers } from "./agent-poke-in-control";
 import { RungControl, type RungHandlers } from "./agent-rung-control";
 import { RunNowControl } from "./automation-run-now";
@@ -163,6 +164,7 @@ export function AutomationView({
   onRunNow,
   pokeIn,
   rungs,
+  budget,
 }: {
   result: AutomationResult | null;
   selectedId: string | null;
@@ -173,6 +175,8 @@ export function AutomationView({
   pokeIn?: PokeInHandlers;
   /** Each agent's rung and setting it (the rung board). Left out, the page shows no rung. */
   rungs?: RungHandlers;
+  /** The site's AI budget and setting it. Left out, the page shows no budget. */
+  budget?: BudgetHandlers;
 }) {
   let body: React.ReactNode;
   if (result === null) {
@@ -212,6 +216,17 @@ export function AutomationView({
         {result && "asOf" in result ? <p className="news-desk-delegation-note" data-automation-as-of>As of {formatUtc(result.asOf)}. Enabled: {ENABLED_NOTE}.</p> : null}
         {pokeIn ? <PauseControl agent={null} name="The site" handlers={pokeIn} /> : null}
       </article>
+      {budget ? (
+        <article className="news-desk-doctrine-card" data-automation-budget>
+          <div className="news-desk-doctrine-card__header">
+            <div>
+              <h3>AI budget</h3>
+              <span>What paid agent work may spend in each cycle. Admins only.</span>
+            </div>
+          </div>
+          <BudgetControl handlers={budget} />
+        </article>
+      ) : null}
       {body}
     </div>
   );

@@ -2,18 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { generateClient } from "aws-amplify/data";
+import { agentBudgetApi, createDemoBudgetApi, type AgentBudgetApi } from "../lib/agent-budget";
 import { agentPokeInApi, createDemoPokeInApi, type AgentPokeInApi } from "../lib/agent-poke-in";
 import { agentRungsApi, createDemoRungsApi, type AgentRungsApi } from "../lib/agent-rungs";
 import { loadAutomationOverview, runAutomationNow } from "../lib/automation-client";
 import { FIXTURE_AUTOMATION_OVERVIEW } from "../lib/automation-fixture";
 import type { AutomationResult } from "../lib/automation-overview";
+import type { BudgetHandlers, BudgetViewState } from "./agent-budget-control";
 import type { PausesState, PokeInHandlers } from "./agent-poke-in-control";
 import type { RungHandlers, RungsState } from "./agent-rung-control";
 import { AutomationView } from "./automation-view";
 
 const REFRESH_MILLISECONDS = 60_000;
 
-/** Administration, Automation: loads the records and their recent runs, and refreshes each minute. Pause, resume and wake now go through the poke-in doors; each agent's rung through the rung board. */
+/** Administration, Automation: loads the records and their recent runs, and refreshes each minute. Pause, resume and wake now go through the poke-in doors; each agent's rung through the rung board; the site's AI budget through the budget control. */
 export function AutomationPanel({ isDemo }: { isDemo: boolean }) {
   const [result, setResult] = useState<AutomationResult | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -30,6 +32,26 @@ export function AutomationPanel({ isDemo }: { isDemo: boolean }) {
     const client = generateClient({ authMode: "userPool" });
     return agentRungsApi((request) => client.graphql(request) as Promise<unknown>);
   }, [isDemo]);
+
+  const [budget, setBudget] = useState<BudgetViewState>(null);
+  const budgetApi = useMemo<AgentBudgetApi>(() => {
+    if (isDemo) return createDemoBudgetApi();
+    const client = generateClient({ authMode: "userPool" });
+    return agentBudgetApi((request) => client.graphql(request) as Promise<unknown>);
+  }, [isDemo]);
+
+  const readBudget = useCallback(async () => {
+    try {
+      setBudget({ state: "loaded", ...(await budgetApi.read()) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The AI budget could not be read.";
+      setBudget({ state: /admins|signed in/i.test(message) ? "forbidden" : "unavailable", message });
+    }
+  }, [budgetApi]);
+
+  useEffect(() => {
+    void readBudget();
+  }, [readBudget]);
 
   const readRungs = useCallback(async () => {
     try {
@@ -121,5 +143,17 @@ export function AutomationPanel({ isDemo }: { isDemo: boolean }) {
     },
   };
 
-  return <AutomationView result={result} selectedId={selectedId} onSelect={setSelectedId} demo={isDemo} onRunNow={runNow} pokeIn={pokeIn} rungs={rungHandlers} />;
+  const budgetHandlers: BudgetHandlers = {
+    budget,
+    onPreview: (amountUsd, period, reason) => budgetApi.preview(amountUsd, period, reason),
+    onSave: async (amountUsd, period, reason) => {
+      try {
+        return await budgetApi.save(amountUsd, period, reason);
+      } finally {
+        await readBudget();   // a refusal after the version was saved (the wakes could not be sent) still changed the budget shown
+      }
+    },
+  };
+
+  return <AutomationView result={result} selectedId={selectedId} onSelect={setSelectedId} demo={isDemo} onRunNow={runNow} pokeIn={pokeIn} rungs={rungHandlers} budget={budgetHandlers} />;
 }

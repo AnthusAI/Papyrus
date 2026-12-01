@@ -73,7 +73,7 @@ class SpendBrake:
             partial = " (and some model calls had no price, so the total is at least this)" if held.partial else ""
             due_at = f"{spend_ledger.next_cycle_start(period, moment).isoformat()}T00:00:00Z"
             return Stop(BUDGET_REACHED, f"The site's budget for this {period} is reached: ${held.usd:.2f} spent of ${budget['amountUsd']:.2f}{partial}. "
-                                         f"Paid work waits until the next {period} starts ({due_at}); raising the budget (papyrus agents set-budget) runs it now.",
+                                         f"Paid work waits until the next {period} starts ({due_at}); raising the budget in the newsroom (Administration, Automation, AI budget) runs it now.",
                         period=period, cycle_start=start, due_at=due_at)
         return None
 

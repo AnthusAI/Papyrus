@@ -10,8 +10,13 @@ import { connectToSiteApi } from "../../site-api-access";
 export const LISTENER_INDEX_KEY_PATTERN = "tenants/*/site/listeners/*";
 
 /** A resume reads one agent's runs, with the wake each kept, through the run index by automation (agent_poke_in.py); the rung board reads the site's registered agent
- * definitions through the Automation tenantId index (console_rungs.py). Nothing else of the site's API. */
-export const AGENT_POLICY_FUNCTION_FIELDS = ["Query/fields/listProcedureRunsByAutomationAndRequestedAt", "Query/fields/listAutomationsByTenant"];
+ * definitions through the Automation tenantId index (console_rungs.py); the AI budget control reads the runs waiting for the budget cycle through the run status
+ * index (console_budget.py, spend_stop.waiting_runs) and puts them back on the wake queue the function already may send to. Reads only; nothing else of the site's API. */
+export const AGENT_POLICY_FUNCTION_FIELDS = [
+  "Query/fields/listProcedureRunsByAutomationAndRequestedAt",
+  "Query/fields/listAutomationsByTenant",
+  "Query/fields/listProcedureRunsByStatusAndRequestedAt",
+];
 
 /**
  * Environment and least-privilege IAM for the agent-policy function: read and write on the two site document tables and query on their indexes, get and put on the agent policy objects of the

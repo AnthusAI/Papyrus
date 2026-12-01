@@ -77,7 +77,8 @@ SET_RUNG_USAGE = ("Usage: papyrus --site SITE agents set-rung --id AGENT --rung 
 SET_BUDGET_USAGE = ("Usage: papyrus --site SITE agents set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
                     "  Set the site's AI budget: what paid agent work may spend in each cycle (a day, a week from Monday, or a month, in UTC). At the budget a paid wake\n"
                     "  does not run: its run record waits for the next cycle and one flag a cycle tells the admins; free checks, reading, editing and serving continue.\n"
-                    "  Admin only, and only a person: sign in with `papyrus login` as an admin; an agent may never change the budget. A dry run unless --apply: it prints\n"
+                    "  Admin only, and only a person. A person sets the site's budget in the newsroom console (Administration, Automation, AI budget): a CLI login is not a person's\n"
+                    "  console sign-in, so the agent-policy function refuses `--apply` from it (human_required) and a dry run only previews. A dry run unless --apply: it prints\n"
                     "  the budget before and after, the version it would be and the wakes that wait now, and writes nothing. --apply saves it as a new version of the\n"
                     "  agent policy (who, when and why; signed in, the site's agent-policy function saves it, and refuses a token that is not a person's) and then puts every waiting wake back on the site's queue, oldest first; each re-checks the new budget when it\n"
                     "  arrives, so a budget still too small leaves it waiting. Releasing the wakes needs the operator's AWS credentials for the site's wake queue.\n"
@@ -455,6 +456,7 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
     budget = {"amountUsd": int(amount) if amount.is_integer() else amount, "period": values["--period"]}
     from papyrus_content import spend_stop
     from papyrus_content.agent_policy import PolicyError
+    from papyrus_content.agent_policy.console_budget import change_budget
     from papyrus_content.images.handlers import Caller
     from papyrus_content.images.profile_handlers import identify
 
@@ -466,20 +468,11 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
             return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the budget of one site is changed.", path="--site")
         policy = (policy_factory or _policy_store_for_site)(client)
 
-        def edit(document: dict) -> None:
-            document["site"]["budget"] = budget
-
-        state, document = policy.prepare(tenant_id, caller, values["--reason"], edit)
-        before = state.document.get("site", {}).get("budget")
-        changed = document != state.document
-        waiting = spend_stop.waiting_runs(client, tenant_id)
-        result = {"action": "apply" if apply else "dry-run", "budget": {"before": before, "after": budget}, "changed": changed, "applied": False,
-                  "policyVersion": {"before": state.version, "after": state.version + 1 if changed else state.version},
-                  "waiting": [row.get("wakeKey") for row in waiting]}
+        result = change_budget(policy, tenant_id, caller, budget, values["--reason"], waiting=lambda: [row.get("wakeKey") for row in spend_stop.waiting_runs(client, tenant_id)],
+                               apply=apply)
+        changed = result["changed"]
         if not apply:
             return finish({"ok": True, "op": "agents_set_budget", "result": result, "warnings": [] if changed else ["The budget is already as asked; nothing would be written."]}, 0)
-        saved = policy.set_value(tenant_id, caller, "budget", budget, reason=values["--reason"]) if changed else state
-        result.update(applied=changed, policyVersion={"before": state.version, "after": saved.version})
     except PolicyError as error:
         return refuse(error.message, error.code)
     except ValueError as error:
