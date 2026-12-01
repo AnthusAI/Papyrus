@@ -38,3 +38,10 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     And Route 53 changes are limited to the named zone and the listed record names
     And RDS, EC2, ECR, VPC and Route 53 zone administration are not granted
     And no account id is written in the template
+
+  Scenario: IAM accepts every resource in every policy
+    Given every policy and role policy template under infra/account
+    When their resources are resolved with a deployment's real parameter values
+    Then every Resource and NotResource is "*" or an ARN with a literal partition and a literal service
+    And no resource name pattern is written as a wildcard service such as arn:*:*:*:*:*name
+    And each managed policy stays within 6144 characters for 12 product name patterns of 30 characters

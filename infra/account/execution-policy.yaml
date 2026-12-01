@@ -5,9 +5,9 @@ Description: >-
   scoped by name stem; an explicit deny on the product's names; roles only with the permissions boundary this template also creates.
   Applied once by a person from this file (docs/account-pipeline.md, "Narrowed execution policy"). Tested by procedures/newsroom/tests/test_execution_policy.py.
 
-# Why four policies and not one: IAM caps a managed policy at 6144 characters, and the allow-list for a whole newsroom does not fit. A role may hold
-# ten managed policies, and `--cloudformation-execution-policies` takes a comma-separated list, so the output ExecutionPolicyArns names the three
-# that the CloudFormation execution role carries. The fourth, the boundary, is not attached to anything: the roles the deploy creates carry it.
+# Why six policies and not one: IAM caps a managed policy at 6144 characters, and the allow-list for a whole newsroom does not fit. A role may hold
+# ten managed policies, and `--cloudformation-execution-policies` takes a comma-separated list, so the output ExecutionPolicyArns names the five
+# that the CloudFormation execution role carries. The sixth, the boundary, is not attached to anything: the roles the deploy creates carry it.
 #
 # Names. The newsroom owns three name stems and nothing else:
 #   <Prefix>-*                 what the deployment names itself (site id, SES configuration set, SNS topics, the app shell stack and its roles)
@@ -51,7 +51,7 @@ Parameters:
     Type: CommaDelimitedList
     Description: >-
       The name patterns of the other tenants of this account (the product), each ending in `*`, for example
-      acme-backend-sam-*,acme-prod-*,acme-lambda-role*. They feed the explicit deny on Lambda, S3, DynamoDB, SNS, SQS and IAM names.
+      acme-backend-sam-*,acme-prod-*,acme-lambda-role*. They feed the explicit deny on Lambda, S3, DynamoDB, SNS, SQS, log group, IAM, EventBridge, SSM, Step Functions and CloudWatch names. At most 12 patterns of at most 30 characters (each is repeated once per service, and a managed policy holds 6144 characters).
       A pattern must not cover this newsroom's own names (do not list `acme-*` if the prefix is acme-news).
     AllowedPattern: "^[a-z0-9][a-z0-9._-]*\\*$"
   ProductDistributionIds:
@@ -119,26 +119,66 @@ Resources:
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-*"
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/papyrus-${BrandId}-*"
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*"
-          - Sid: NeverTheProduct
+          # IAM refuses a wildcard in the service field of an ARN ("Resource vendor must be fully qualified and cannot contain regexes"), so one
+          # `arn:*:*:*:*:*<name>` shape cannot cover every service. Each service gets its own literal shape, with the product's name patterns after it.
+          # The partition is the literal `aws` (a wildcard partition is not used; a test refuses any non-literal service). Log groups and parameters
+          # are prefixed (`/aws/lambda/<function>`, `/<app>/...`), so their shapes put a wildcard before the name.
+          - Sid: NeverTheProductLambda
             Effect: Deny
             Action:
               - "lambda:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:lambda:*:*:function:", !Join [",arn:aws:lambda:*:*:function:", !Ref ProductNamePrefixes]]]
+          - Sid: NeverTheProductS3
+            Effect: Deny
+            Action:
               - "s3:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:s3:::", !Join [",arn:aws:s3:::", !Ref ProductNamePrefixes]]]
+          - Sid: NeverTheProductDynamodb
+            Effect: Deny
+            Action:
               - "dynamodb:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:dynamodb:*:*:table/", !Join [",arn:aws:dynamodb:*:*:table/", !Ref ProductNamePrefixes]]]
+          - Sid: NeverTheProductSns
+            Effect: Deny
+            Action:
               - "sns:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:sns:*:*:", !Join [",arn:aws:sns:*:*:", !Ref ProductNamePrefixes]]]
+          - Sid: NeverTheProductSqs
+            Effect: Deny
+            Action:
               - "sqs:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:sqs:*:*:", !Join [",arn:aws:sqs:*:*:", !Ref ProductNamePrefixes]]]
+          - Sid: NeverTheProductLogs
+            Effect: Deny
+            Action:
               - "logs:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:logs:*:*:log-group:*", !Join [",arn:aws:logs:*:*:log-group:*", !Ref ProductNamePrefixes]]]
+          - Sid: NeverTheProductSsm
+            Effect: Deny
+            Action:
               - "ssm:*"
             Resource: !Split
               - ","
-              - !Join ["", ["arn:*:*:*:*:*", !Join [",arn:*:*:*:*:*", !Ref ProductNamePrefixes]]]
+              - !Join ["", ["arn:aws:ssm:*:*:parameter/*", !Join [",arn:aws:ssm:*:*:parameter/*", !Ref ProductNamePrefixes]]]
 
   # ---- Allow, part 1: data and compute services, each scoped by the three name stems ----
   AllowDataAndCompute:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: !Sub "${Prefix}-cfn-exec-data-compute"
-      Description: CloudFormation execution, part 1 of 3 - Lambda, DynamoDB, S3, S3 Vectors, Logs, SQS, SNS, EventBridge, Scheduler, Step Functions, SSM, SES, CloudWatch on newsroom names.
+      Description: CloudFormation execution, part 1 of 5 - Lambda, DynamoDB, S3, S3 Vectors, Logs, SQS, SNS, EventBridge, Scheduler, Step Functions, SSM, SES, CloudWatch on newsroom names.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -261,7 +301,7 @@ Resources:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: !Sub "${Prefix}-cfn-exec-edge-iam"
-      Description: CloudFormation execution, part 2 of 3 - AppSync, Cognito, Amplify, CloudFront, ACM, Route 53 records in one zone, nested stacks, and IAM roles only with the boundary.
+      Description: CloudFormation execution, part 2 of 5 - AppSync, Cognito, Amplify, CloudFront, ACM, Route 53 records in one zone, nested stacks, and IAM roles only with the boundary.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -424,36 +464,33 @@ Resources:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: !Sub "${Prefix}-cfn-exec-deny"
-      Description: CloudFormation execution, part 3 of 3 - explicit deny on the product's names and on every service the newsroom never uses.
+      Description: CloudFormation execution, part 5 of 5 - explicit deny on the product's IAM role and policy names, its CloudFront distributions and user pools, on SES, Route 53 and role creation outside the newsroom, and on every service the newsroom never uses.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
-          # One shape matches every service's ARN: arn:<partition>:<service>:<region>:<account>:<anything>, then the product's name pattern anywhere in
-          # the resource part (function:acme-prod-x, table/acme-prod-x, role/acme-prod-x, the bucket acme-prod-x and its objects, queue and topic names).
-          - Sid: DenyProductNames
+          - Sid: DenyProductNamesIam
             Effect: Deny
             Action:
-              - "lambda:*"
-              - "s3:*"
-              - "dynamodb:*"
               - "iam:*"
-              - "cloudfront:*"
-              - "ses:*"
-              - "sns:*"
-              - "sqs:*"
-              - "logs:*"
-              - "events:*"
-              - "ssm:*"
-              - "states:*"
-              - "cloudwatch:*"
-              - "cognito-idp:*"
             Resource: !Split
               - ","
               - !Join
                 - ","
-                - - !Join ["", ["arn:*:*:*:*:*", !Join [",arn:*:*:*:*:*", !Ref ProductNamePrefixes]]]
-                  - !Join ["", ["arn:*:cloudfront::*:distribution/", !Join [",arn:*:cloudfront::*:distribution/", !Ref ProductDistributionIds]]]
-                  - !Join ["", ["arn:*:cognito-idp:*:*:userpool/", !Join [",arn:*:cognito-idp:*:*:userpool/", !Ref ProductUserPoolIds]]]
+                -
+                  - !Join ["", ["arn:aws:iam::*:role/", !Join [",arn:aws:iam::*:role/", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:iam::*:policy/", !Join [",arn:aws:iam::*:policy/", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductDistributions
+            Effect: Deny
+            Action: "cloudfront:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:cloudfront::*:distribution/", !Join [",arn:aws:cloudfront::*:distribution/", !Ref ProductDistributionIds]]]
+          - Sid: DenyProductUserPools
+            Effect: Deny
+            Action: "cognito-idp:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:cognito-idp:*:*:userpool/", !Join [",arn:aws:cognito-idp:*:*:userpool/", !Ref ProductUserPoolIds]]]
           - Sid: DenySesBeyondTheNewsroomIdentity
             Effect: Deny
             Action: "ses:*"
@@ -522,13 +559,112 @@ Resources:
               StringNotEquals:
                 "iam:PermissionsBoundary": !Ref Boundary
 
+  DenyProductNamesCompute:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub "${Prefix}-cfn-exec-deny-product-compute"
+      Description: CloudFormation execution, part 3 of 5 - explicit deny on the product's Lambda, S3, DynamoDB, SNS, SQS and log group names.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyProductNamesLambda
+            Effect: Deny
+            Action:
+              - "lambda:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:lambda:*:*:function:", !Join [",arn:aws:lambda:*:*:function:", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesS3
+            Effect: Deny
+            Action:
+              - "s3:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:s3:::", !Join [",arn:aws:s3:::", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesDynamodb
+            Effect: Deny
+            Action:
+              - "dynamodb:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:dynamodb:*:*:table/", !Join [",arn:aws:dynamodb:*:*:table/", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesSns
+            Effect: Deny
+            Action:
+              - "sns:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:sns:*:*:", !Join [",arn:aws:sns:*:*:", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesSqs
+            Effect: Deny
+            Action:
+              - "sqs:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:sqs:*:*:", !Join [",arn:aws:sqs:*:*:", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesLogs
+            Effect: Deny
+            Action:
+              - "logs:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:logs:*:*:log-group:*", !Join [",arn:aws:logs:*:*:log-group:*", !Ref ProductNamePrefixes]]]
+
+  DenyProductNamesControl:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub "${Prefix}-cfn-exec-deny-product-control"
+      Description: CloudFormation execution, part 4 of 5 - explicit deny on the product's CloudFront function, EventBridge, SSM, Step Functions and CloudWatch names, 
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyProductNamesCloudfrontFunctions
+            Effect: Deny
+            Action:
+              - "cloudfront:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:cloudfront::*:function/", !Join [",arn:aws:cloudfront::*:function/", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesEvents
+            Effect: Deny
+            Action:
+              - "events:*"
+            Resource: !Split
+              - ","
+              - !Join
+                - ","
+                -
+                  - !Join ["", ["arn:aws:events:*:*:rule/", !Join [",arn:aws:events:*:*:rule/", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:events:*:*:event-bus/", !Join [",arn:aws:events:*:*:event-bus/", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesSsm
+            Effect: Deny
+            Action:
+              - "ssm:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:ssm:*:*:parameter/*", !Join [",arn:aws:ssm:*:*:parameter/*", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesStates
+            Effect: Deny
+            Action:
+              - "states:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:states:*:*:stateMachine:", !Join [",arn:aws:states:*:*:stateMachine:", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesCloudwatch
+            Effect: Deny
+            Action:
+              - "cloudwatch:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:cloudwatch:*:*:alarm:", !Join [",arn:aws:cloudwatch:*:*:alarm:", !Ref ProductNamePrefixes]]]
+
 Outputs:
   PolicyVersion:
     Description: Bumped in the same change as any statement. A site build refuses to run when the deployed value is older than this checkout's.
-    Value: "1"
+    Value: "3"
   ExecutionPolicyArns:
     Description: The value for `cdk bootstrap --cloudformation-execution-policies` (comma-separated).
-    Value: !Join [",", [!Ref AllowDataAndCompute, !Ref AllowEdgeIdentityAndIam, !Ref DenyNotTheNewsroom]]
+    Value: !Join [",", [!Ref AllowDataAndCompute, !Ref AllowEdgeIdentityAndIam, !Ref DenyProductNamesCompute, !Ref DenyProductNamesControl, !Ref DenyNotTheNewsroom]]
   BoundaryPolicyArn:
     Description: The permissions boundary every role the newsroom deploy creates must carry.
     Value: !Ref Boundary

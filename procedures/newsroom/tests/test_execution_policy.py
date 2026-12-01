@@ -36,6 +36,7 @@ TEMPLATE = cov.load_template()
 PARAMS = cov.sample_parameters()
 ALLOW_POLICIES = ["AllowDataAndCompute", "AllowEdgeIdentityAndIam"]
 DENY_POLICY = "DenyNotTheNewsroom"
+DENY_POLICIES = [DENY_POLICY, "DenyProductNamesCompute", "DenyProductNamesControl"]
 ACCOUNT = cov.PSEUDO["AWS::AccountId"]
 
 
@@ -75,12 +76,12 @@ def applies(statement: dict, action: str, arn: str) -> bool:
 def allowed(action: str, arn: str, template: dict | None = None) -> bool:
     """Conditions are ignored (a conditional allow counts as allowed); an explicit deny without a condition wins."""
     allows = statements(*ALLOW_POLICIES, effect="Allow", template=template)
-    denies = [s for s in statements(DENY_POLICY, effect="Deny", template=template) if "Condition" not in s]
+    denies = [s for s in statements(*DENY_POLICIES, effect="Deny", template=template) if "Condition" not in s]
     return any(applies(s, action, arn) for s in allows) and not any(applies(s, action, arn) for s in denies)
 
 
 def explicitly_denied(action: str, arn: str) -> bool:
-    return any(applies(s, action, arn) for s in statements(DENY_POLICY, effect="Deny") if "Condition" not in s)
+    return any(applies(s, action, arn) for s in statements(*DENY_POLICIES, effect="Deny") if "Condition" not in s)
 
 
 def uncovered(inventory: dict, template: dict) -> dict[str, list[str]]:
@@ -106,17 +107,20 @@ def arn(service: str, resource: str, region: str = "us-east-1", account: str = A
 
 
 def test_the_template_makes_three_exec_policies_and_a_boundary_and_names_only_the_three_in_the_output():
-    assert set(cov.policy_documents(TEMPLATE)) == {"Boundary", *ALLOW_POLICIES, DENY_POLICY}
+    assert set(cov.policy_documents(TEMPLATE)) == {"Boundary", *ALLOW_POLICIES, *DENY_POLICIES}
     outputs = TEMPLATE["Outputs"]
     listed = outputs["ExecutionPolicyArns"]["Value"]["Fn::Join"][1]
-    assert sorted(item["Ref"] for item in listed) == sorted([*ALLOW_POLICIES, DENY_POLICY])
+    assert sorted(item["Ref"] for item in listed) == sorted([*ALLOW_POLICIES, *DENY_POLICIES])
     assert outputs["BoundaryPolicyArn"]["Value"] == {"Ref": "Boundary"}
     assert re.fullmatch(r"\d+", outputs["PolicyVersion"]["Value"])
 
 
-def test_each_policy_fits_the_iam_size_limit_even_with_a_long_list_of_product_names():
-    # IAM counts the document without white space and caps a managed policy at 6144 characters.
-    params = dict(PARAMS, ProductNamePrefixes=[f"product-service-{n:02d}-name-*" for n in range(30)], Prefix="a-very-long-prefix-name-here")
+def test_each_policy_fits_the_iam_size_limit_with_the_documented_number_of_product_name_patterns():
+    # IAM counts the document without white space and caps a managed policy at 6144 characters. The product's name patterns are repeated once
+    # per service shape (a literal service is required in every ARN), so the number of patterns is limited: at most 12 of at most 30 characters
+    # (the ProductNamePrefixes description says so).
+    params = dict(PARAMS, ProductNamePrefixes=[f"product-svc-{n:02d}-name-xxxxxxxxx-*"[:30] for n in range(12)], Prefix="a-very-long-prefix-name-here")
+    assert all(len(p) <= 30 for p in params["ProductNamePrefixes"])
     for name, document in cov.policy_documents(TEMPLATE).items():
         size = len(re.sub(r"\s", "", json.dumps(cov.resolve(document, TEMPLATE, params))))
         assert size <= 6144, f"{name} resolves to {size} characters; IAM allows 6144"
@@ -263,10 +267,10 @@ def test_roles_are_created_and_given_policy_only_with_the_permissions_boundary()
         assert not {"iam:DeleteRole", "iam:PassRole"} & set(as_list(statement["Action"]))  # the actions with no boundary key are in their own statement
         for resource in as_list(statement["Resource"]):
             assert re.search(r":role/(acme-news-|papyrus-acme-|amplify-exampleapp1-)\*$", resource), resource
-    deny = [s for s in statements(DENY_POLICY, effect="Deny") if s.get("Action") == "iam:CreateRole"]
+    deny = [s for s in statements(*DENY_POLICIES, effect="Deny") if s.get("Action") == "iam:CreateRole"]
     assert deny and deny[0]["Condition"] == {"StringNotEquals": {"iam:PermissionsBoundary": boundary}}
     # a role cannot lose its boundary, and the boundary and the execution policies cannot be edited by the deploy
-    blocked = {a for s in statements(DENY_POLICY, effect="Deny") for a in as_list(s.get("Action", []))}
+    blocked = {a for s in statements(*DENY_POLICIES, effect="Deny") for a in as_list(s.get("Action", []))}
     assert {"iam:DeleteRolePermissionsBoundary", "iam:PutRolePermissionsBoundary", "iam:CreatePolicyVersion", "iam:DeletePolicy"} <= blocked
     assert not allowed("iam:CreatePolicyVersion", boundary)
     assert not allowed("iam:DeleteRolePermissionsBoundary", arn("iam", "role/acme-news-x", region=""))
@@ -281,7 +285,7 @@ def test_route_53_is_only_the_named_zone_and_the_listed_records_and_never_zone_a
         assert "route53:*" not in route53
         assert as_list(statement["Resource"]) in ([zone], ["arn:aws:route53:::change/*"]), statement.get("Sid")
         assert not {a for a in route53 if re.search(r"Create|Delete|Associate|Disassociate|Update|DNSSEC|KeySigning|Tags", a)} - {"route53:ChangeResourceRecordSets"}
-    denies = {s["Sid"]: s for s in statements(DENY_POLICY, effect="Deny")}
+    denies = {s["Sid"]: s for s in statements(*DENY_POLICIES, effect="Deny")}
     assert denies["DenyRoute53OutsideTheZone"]["NotResource"] == [zone, "arn:aws:route53:::change/*"]
     records = denies["DenyRecordNamesThatAreNotTheNewsrooms"]
     assert records["Resource"] == zone
@@ -292,14 +296,14 @@ def test_route_53_is_only_the_named_zone_and_the_listed_records_and_never_zone_a
 def test_rds_ec2_ecr_vpc_and_the_account_are_granted_nowhere_and_are_denied():
     prefixes = {a.split(":")[0].lower() for s in statements(*ALLOW_POLICIES, effect="Allow") for a in as_list(s["Action"])}
     assert not prefixes & {"rds", "ec2", "ecr", "ecr-public", "vpc", "elasticloadbalancing", "organizations", "account", "route53domains"}, prefixes
-    denied = {a for s in statements(DENY_POLICY, effect="Deny") for a in as_list(s.get("Action", []))}
+    denied = {a for s in statements(*DENY_POLICIES, effect="Deny") for a in as_list(s.get("Action", []))}
     assert {"rds:*", "ec2:*", "ecr:*"} <= denied
 
 
 def test_the_deny_block_names_every_shared_service_the_allow_list_opens():
-    denied = {a.split(":")[0] for s in statements(DENY_POLICY, effect="Deny") for a in as_list(s.get("Action", []))}
+    denied = {a.split(":")[0] for s in statements(*DENY_POLICIES, effect="Deny") for a in as_list(s.get("Action", []))}
     assert {"lambda", "s3", "dynamodb", "cloudfront", "ses", "iam", "sns", "route53"} <= denied
-    for statement in statements(DENY_POLICY, effect="Deny"):
+    for statement in statements(*DENY_POLICIES, effect="Deny"):
         assert statement["Effect"] == "Deny" and ("Resource" in statement) != ("NotResource" in statement)
 
 
@@ -424,3 +428,94 @@ def test_a_template_without_one_policy_version_output_is_refused(tmp_path):
     bad.write_text("Outputs: {}\n")
     with pytest.raises(ver.PolicyVersionError, match="exactly one PolicyVersion"):
         ver.required_version(bad)
+
+
+# ---- IAM refuses an ARN whose service is not a literal (found by the first real apply, 2026-11-30) ----
+
+ARN_SERVICE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+
+def resource_strings(node):
+    """Every string under a Resource or NotResource key, at any depth."""
+    found = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("Resource", "NotResource"):
+                found += [v for v in (value if isinstance(value, list) else [value]) if isinstance(v, str)]
+            else:
+                found += resource_strings(value)
+    elif isinstance(node, list):
+        for item in node:
+            found += resource_strings(item)
+    return found
+
+
+def check_arn(arn_text: str) -> str | None:
+    """None when IAM will take this resource, else why not: `*` or an ARN with a literal partition and a literal service."""
+    if arn_text == "*":
+        return None
+    parts = arn_text.split(":", 5)
+    if len(parts) < 6 or parts[0] != "arn":
+        return "not an ARN with six fields"
+    if not re.fullmatch(r"aws[a-z-]*", parts[1]):
+        return f"the partition `{parts[1]}` is not literal"
+    if not ARN_SERVICE.match(parts[2]):
+        return f"the service `{parts[2]}` is not a literal service name (IAM: \"Resource vendor must be fully qualified and cannot contain regexes\")"
+    return None
+
+
+def account_policy_documents():
+    """Every IAM policy document, resolved, of every template under infra/account: managed policies and the roles' inline policies."""
+    import account_baseline_support as base
+
+    for path in sorted((ROOT / "infra" / "account").rglob("*.yaml")):
+        template = cov.load_template(path)
+        params = {name: spec.get("Default", ["x-*"] if spec.get("Type") == "CommaDelimitedList" else "x-x") for name, spec in template.get("Parameters", {}).items()}
+        params = {**params, **(PARAMS if path.name == "execution-policy.yaml" else {})}
+        for logical, resource in template.get("Resources", {}).items():
+            props = resource.get("Properties", {})
+            documents = []
+            if resource["Type"] == "AWS::IAM::ManagedPolicy":
+                documents.append(props["PolicyDocument"])
+            for inline in props.get("Policies", []) if resource["Type"] == "AWS::IAM::Role" else []:
+                documents.append(inline["PolicyDocument"])
+            for document in documents:
+                for variant in ({}, {"ZoneId": "Z0123456789ABCDEFGHIJ", "RecordNamePatterns": ["news.example.com"], "SesIdentityDomains": "news.example.com", "AllowPlaceholderSite": "false"}):
+                    p = {**params, **variant} if path.name != "execution-policy.yaml" else params
+                    if path.name != "execution-policy.yaml":
+                        p = {k: ",".join(v) if isinstance(v, list) else v for k, v in p.items()}
+                    resolved = cov.resolve(document, template, p) if path.name == "execution-policy.yaml" else base.resolve(document, template, p)
+                    yield f"{path.name}:{logical}", resolved
+
+
+def test_every_resource_in_every_policy_template_has_a_literal_service_and_partition():
+    seen = 0
+    for where, document in account_policy_documents():
+        for arn_text in resource_strings(document):
+            seen += 1
+            assert check_arn(arn_text) is None, f"{where}: {arn_text!r}: {check_arn(arn_text)}"
+    assert seen > 100
+
+
+@pytest.mark.parametrize("bad", ["arn:*:*:*:*:*acme-prod-*", "arn:aws:*:*:*:function:x", "arn:*:lambda:*:*:function:x", "arn:aws::us-east-1:1:x", "acme-prod-*", "arn:aws:s3"])
+def test_an_arn_with_a_wildcard_service_or_partition_is_refused_by_the_rule(bad):
+    assert check_arn(bad) is not None
+
+
+@pytest.mark.parametrize("good", ["*", "arn:aws:s3:::acme-prod-*", "arn:aws:lambda:*:*:function:acme-*", "arn:aws:iam::*:role/acme-*", "arn:aws:cloudfront::*:distribution/E1"])
+def test_the_arn_shapes_the_template_uses_pass_the_rule(good):
+    assert check_arn(good) is None
+
+
+def test_the_products_log_groups_and_parameters_are_denied_wherever_the_name_sits_in_the_path():
+    assert explicitly_denied("logs:DeleteLogGroup", arn("logs", "log-group:/aws/lambda/acme-backend-sam-send"))
+    assert explicitly_denied("ssm:PutParameter", arn("ssm", "parameter/acme-prod-token"))
+    assert not explicitly_denied("logs:CreateLogGroup", arn("logs", "log-group:/aws/lambda/acme-news-send"))
+
+
+def test_a_product_role_policy_and_event_rule_are_denied_and_the_newsrooms_are_not():
+    assert explicitly_denied("iam:DeleteRole", arn("iam", "role/acme-prod-deploy", region=""))
+    assert explicitly_denied("iam:CreatePolicyVersion", arn("iam", "policy/acme-backend-sam-x", region=""))
+    assert explicitly_denied("events:DeleteRule", arn("events", "rule/acme-landing-nightly"))
+    assert explicitly_denied("cloudwatch:DeleteAlarms", arn("cloudwatch", "alarm:acme-prod-errors"))
+    assert not explicitly_denied("iam:CreateRole", arn("iam", "role/acme-news-app", region=""))
