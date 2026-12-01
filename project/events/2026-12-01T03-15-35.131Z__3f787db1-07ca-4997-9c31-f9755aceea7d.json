@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "3f787db1-07ca-4997-9c31-f9755aceea7d",
+  "issue_id": "PPY-2345db7d-4e79-4329-88a7-7ad48c8e17bc",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-01T03:15:35.131Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Console control for the site's AI budget",
+    "description": "Admins set the AI budget (amount, period, reason) from Administration, Automation, with a preview and the waiting wakes released on save; the CLI --apply from a CLI login stays refused.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

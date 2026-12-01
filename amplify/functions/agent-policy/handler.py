@@ -37,7 +37,7 @@ def _poke_in_services(store: AgentPolicyStore, tenant_id: str) -> PokeInServices
 
     client = PapyrusGraphQLAuthoringClient(endpoint=os.environ["PAPYRUS_GRAPHQL_ENDPOINT"], tenant_id=tenant_id)
     return PokeInServices(ListenerIndex(store.site_store, tenant_id).document, RunLedger(client, tenant_id), wake_sender(),
-                          definitions=lambda: registered_definitions(client.list_tenant_rows("Automation", AUTOMATION_FIELDS)))
+                          definitions=lambda: registered_definitions(client.list_tenant_rows("Automation", AUTOMATION_FIELDS)), site_client=client)
 
 
 def handler(event: dict[str, Any], _context: Any = None) -> dict[str, Any]:

@@ -272,7 +272,7 @@ def no_flag(context):
 def one_flag(context, request_id, due):
     assert list(context.client.reviews) == [request_id], context.client.reviews
     flag = context.client.reviews[request_id]
-    assert flag["mode"] == "flag" and flag["state"] == "open" and due in flag["ask"] and "set-budget" in flag["ask"], flag
+    assert flag["mode"] == "flag" and flag["state"] == "open" and due in flag["ask"] and "AI budget" in flag["ask"], flag
     assert "budget for this week is reached" in flag["reason"] and "Free checks" in flag["reason"], flag
 
 
