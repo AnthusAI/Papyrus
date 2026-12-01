@@ -232,3 +232,57 @@ Sign in with `aws sso login --sso-session dataparade`, then, for profile `datapa
 ## Built so far (2026-11-30)
 
 G5 (local-operator account pipeline, PPY-f19db3) is merged as PR 1959 and G6 (narrowed execution policy, PPY-5d24eb) as PR 1966; neither has run against an account. Follow-ups they found: the Papyrus CDK apps do not yet put the permissions boundary on the roles they create in a dedicated newsroom, and the narrowed policy denies role creation without it, so the first deploy would stop at the first role (a Papyrus story, filed on the board). The CDK app-shell deploy is not wrapped by the typed-confirmation command; whether it needs the same gate is open. The policy's `Prefix` must equal the site id (`dataparade-news`), and the product name prefixes, distribution ids and user-pool ids are parameters read fresh at apply time.
+
+## M1 apply runbook (prepared 2026-11-30; nothing applied)
+
+Papyrus 5.158.0 (PyPI `papyrus-newsroom`, npm `@anthusai/papyrus`) carries the local operator mode, the narrowed execution policy, the permissions boundary, the app-shell typed confirmation and the shared-account baseline. Read-only reads of `dataparade-prod` on 2026-11-30 found no `dataparade-news` stack, policy or parameter, no `CDKToolkit`, and three product CloudFront distributions and one Cognito pool whose ids feed the policy. `plan --local` against the site PR's `infra/stacks.json` (draft PR AnthusAI/DataParade-newsroom#66) reports each stack as "would create": roles 2 resources, budget 1, CloudTrail 3, SES 11, and no existing resource of the product or the zone is touched. Ryan applies each step himself and types each change set name back himself.
+
+**Setup, once per shell** (no account id or zone id is written anywhere; they are read at run time):
+
+```bash
+export AWS_PROFILE=dataparade-prod AWS_REGION=us-east-1 AWS_PAGER=
+aws sso login --sso-session dataparade
+export PAPYRUS=<a clean checkout of Papyrus tag v5.158.0>      # git -C <papyrus> worktree add --detach <dir> v5.158.0
+export PAPYRUS_AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+export DATAPARADE_ZONE_ID=$(aws route53 list-hosted-zones-by-name --dns-name dataparade.io --max-items 1 --query 'HostedZones[0].Id' --output text | sed 's#/hostedzone/##')
+# The product's own CloudFront distributions and Cognito pools, read NOW, before the newsroom makes any of its own:
+export PROD_DISTS=$(aws cloudfront list-distributions --query 'DistributionList.Items[].Id' --output text | tr '\t' ',')
+export PROD_POOLS=$(aws cognito-idp list-user-pools --max-results 20 --query 'UserPools[].Id' --output text | tr '\t' ',')
+export PRODUCT_NAMES='dataparade-backend-sam-*,dataparade-backend-dev-*,dataparade-landing-*,dataparade-frontend-*,dataparade-docs-edge-sam-*,dataparade-realtime*,dataparade-prod-*,dataparade-lambda-role*,dataparade-code-uploads-*,dataparade-scan-results-*,aws-sam-cli-managed-default*,rds-monitoring-role*'
+export NEWS_RECORDS='articles.dataparade.io,*.articles.dataparade.io,newsroom.dataparade.io,*.newsroom.dataparade.io,news.dataparade.io,*.news.dataparade.io'
+```
+
+**1. The narrowed execution policy** (stack `dataparade-news-execution-policy`): four IAM managed policies and no role, user or other resource. Two allow only what a Papyrus newsroom deploy creates (Lambda, DynamoDB, S3, AppSync, Cognito, Amplify, CloudFront, ACM, SES, SSM, queues, schedulers, logs; IAM roles only under the newsroom's name stems and only with the boundary; Route 53 records only in the dataparade.io zone and only at the newsroom's names), one explicit deny of the product's names, distributions and pool and of RDS, EC2, ECR, zone administration, and one permissions boundary that every role the deploy creates must carry. Review, then apply (the first command creates a change set and stack in REVIEW_IN_PROGRESS and prints the commands to describe and execute it; the second does it in one go):
+
+```bash
+aws cloudformation deploy --stack-name dataparade-news-execution-policy --template-file $PAPYRUS/infra/account/execution-policy.yaml --capabilities CAPABILITY_NAMED_IAM --no-execute-changeset --parameter-overrides Prefix=dataparade-news BrandId=data-parade ZoneId=$DATAPARADE_ZONE_ID RecordNamePatterns="$NEWS_RECORDS" SesIdentityDomain=news.dataparade.io ProductNamePrefixes="$PRODUCT_NAMES" ProductDistributionIds="$PROD_DISTS" ProductUserPoolIds="$PROD_POOLS"
+aws cloudformation deploy --stack-name dataparade-news-execution-policy --template-file $PAPYRUS/infra/account/execution-policy.yaml --capabilities CAPABILITY_NAMED_IAM --parameter-overrides Prefix=dataparade-news BrandId=data-parade ZoneId=$DATAPARADE_ZONE_ID RecordNamePatterns="$NEWS_RECORDS" SesIdentityDomain=news.dataparade.io ProductNamePrefixes="$PRODUCT_NAMES" ProductDistributionIds="$PROD_DISTS" ProductUserPoolIds="$PROD_POOLS"
+```
+
+**2. The pipeline's service roles** (stack `dataparade-news-account-roles`, the same stack `infra/stacks.json` manages afterwards): two IAM roles, `dataparade-news-cloudformation` (what CloudFormation may do for the account stacks: Route 53 records only in the zone and only at `news.dataparade.io` names, the SES identity `news.dataparade.io`, budgets, one trail and its log bucket, SNS and SES configuration sets named `dataparade-news-*`; no CloudFront, no IAM) and `dataparade-news-cloudformation-roles` (IAM on those two roles only). No OIDC provider, no GitHub trust.
+
+```bash
+aws cloudformation deploy --stack-name dataparade-news-account-roles --template-file $PAPYRUS/infra/account/baseline-local.yaml --capabilities CAPABILITY_NAMED_IAM --no-execute-changeset --parameter-overrides Prefix=dataparade-news ZoneId=$DATAPARADE_ZONE_ID RecordNamePatterns='news.dataparade.io,*.news.dataparade.io' AllowPlaceholderSite=false SesIdentityDomains=news.dataparade.io
+aws cloudformation deploy --stack-name dataparade-news-account-roles --template-file $PAPYRUS/infra/account/baseline-local.yaml --capabilities CAPABILITY_NAMED_IAM --parameter-overrides Prefix=dataparade-news ZoneId=$DATAPARADE_ZONE_ID RecordNamePatterns='news.dataparade.io,*.news.dataparade.io' AllowPlaceholderSite=false SesIdentityDomains=news.dataparade.io
+```
+
+**3. The budget alert address** (an SSM String parameter, never Git; the budget stack reads it): `aws ssm put-parameter --name /dataparade-news/budget-alert-email --type String --value '<the alert address>'`
+
+**4. CDK bootstrap with the narrowed policy.** CDK's own `CDKToolkit` stack: a staging bucket, an image repository and five roles (`cdk-hnb659fds-*`); its CloudFormation execution role gets the three policies of step 1 instead of administrator. Read first, then apply:
+
+```bash
+npx --yes aws-cdk@2.1146.0 bootstrap --show-template > /dev/null && echo "template ok (CDK's own, version-pinned)"
+npx --yes aws-cdk@2.1146.0 bootstrap aws://$PAPYRUS_AWS_ACCOUNT_ID/us-east-1 --cloudformation-execution-policies "$(aws cloudformation describe-stacks --stack-name dataparade-news-execution-policy --query "Stacks[0].Outputs[?OutputKey=='ExecutionPolicyArns'].OutputValue" --output text)"
+```
+
+**5 to 7. The account stacks**, from a clean checkout of the site repo on the pushed branch of PR 66, each asking for the change set name to be typed back. First `python3 $PAPYRUS/infra/pipeline/stack_deploy.py plan --config infra/stacks.json --local` (read-only; after step 2 the roles stack must say no changes).
+
+```bash
+python3 $PAPYRUS/infra/pipeline/stack_deploy.py local-apply --config infra/stacks.json --stack dataparade-news-budget      # 5: one monthly cost budget (200 USD) with alerts at 50% and 80% of spend and at a 100% forecast
+python3 $PAPYRUS/infra/pipeline/stack_deploy.py local-apply --config infra/stacks.json --stack dataparade-news-cloudtrail   # 6: one multi-region management-events trail (validated logs) and its private log bucket
+python3 $PAPYRUS/infra/pipeline/stack_deploy.py local-apply --config infra/stacks.json --stack dataparade-news-ses          # 7: SES identity news.dataparade.io, configuration set, event topic, 3 DKIM CNAMEs, MAIL FROM MX and SPF at mail.news.dataparade.io, DMARC at _dmarc.news.dataparade.io
+```
+
+**What none of this touches:** the product's resources, the `dataparade.io` zone's existing records (the only records written are the six new names under `news.dataparade.io`), the landing CloudFront, the existing SES identity, the existing Cognito pool.
+
+**Unverified until it runs:** IAM's `ChangeResourceRecordSetsNormalizedRecordNames` condition with these patterns (if the SES stack is denied on Route 53, the pattern needs the normalized form and is fixed in Papyrus, not by widening); the boundary and deny statements; CDK's `prepare-change-set` behaviour (M2); the SES `PENDING` verification until DKIM records propagate.
