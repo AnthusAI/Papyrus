@@ -1,0 +1,128 @@
+# DataParade's AWS account setup, as one definition (Papyrus epic PPY-0758a1, "Account as code").
+#
+# This file is the whole account setup of the newsroom: the narrowed CDK execution policy and boundary, the CloudFormation service roles, the CDK
+# bootstrap with its parameters, the budget, CloudTrail and SES, and the order between them. Nothing is copied from a runbook and nothing is
+# typed into a shell. The templates come from the Papyrus release pinned below.
+#
+#   papyrus account plan      reads the live account and says, for every stack, "no changes" or what has drifted (read-only)
+#   papyrus account render    writes infra/stacks.json, the engine's config for the stacks the service role applies (never edited by hand)
+#
+# Written values live here. Discovered values (the zone id, the product's CloudFront distributions and Cognito pools) are read from the account
+# when the command runs, so no resource id is in Git. A secret (the budget alert address) is prompted for, kept by its stack, and never written.
+account:
+  prefix: dataparade-news
+  brandId: data-parade
+  region: us-east-1
+  aws: { profile: dataparade-prod, ssoSession: dataparade }
+
+versions: { papyrus: 5.160.1, cdk: 2.1146.0 }
+
+inputs:
+  zoneId:
+    discover: route53.hostedZoneByName
+    name: dataparade.io
+  productDistributions:
+    discover: cloudfront.distributionsNotOwnedBy
+    prefix: dataparade-news
+  productUserPools:
+    discover: cognito.userPoolsNotOwnedBy
+    prefix: dataparade-news
+  alertAddress:
+    secret: true
+    prompt: Budget alert address
+    validate: email
+    keep: true
+    env: DATAPARADE_BUDGET_ALERT_EMAIL
+
+# The product the newsroom shares this account with. The execution policy denies these names to the newsroom.
+protect:
+  namePatterns:
+    - dataparade-backend-sam-*
+    - dataparade-backend-dev-*
+    - dataparade-landing-*
+    - dataparade-frontend-*
+    - dataparade-docs-edge-sam-*
+    - dataparade-realtime*
+    - dataparade-prod-*
+    - dataparade-lambda-role*
+    - dataparade-code-uploads-*
+    - dataparade-scan-results-*
+    - aws-sam-cli-managed-default*
+    - rds-monitoring-role*
+
+stacks:
+  - id: execution-policy
+    template: papyrus:infra/account/execution-policy.yaml
+    identity: operator
+    summary: Five IAM managed policies for the CDK execution role and a permissions boundary; no role or user.
+    parameters:
+      Prefix: $prefix
+      BrandId: $brandId
+      ZoneId: $zoneId
+      RecordNamePatterns:
+        - articles.dataparade.io
+        - "*.articles.dataparade.io"
+        - newsroom.dataparade.io
+        - "*.newsroom.dataparade.io"
+        - news.dataparade.io
+        - "*.news.dataparade.io"
+      SesIdentityDomain: news.dataparade.io
+      ProductNamePrefixes: $protect.namePatterns
+      ProductDistributionIds: $productDistributions
+      ProductUserPoolIds: $productUserPools
+
+  - id: account-roles
+    template: papyrus:infra/account/baseline-local.yaml
+    identity: operator
+    needs: [execution-policy]
+    summary: The two CloudFormation service roles, scoped to the one zone, the newsroom's record names and the one SES domain.
+    parameters:
+      Prefix: $prefix
+      ZoneId: $zoneId
+      RecordNamePatterns:
+        - news.dataparade.io
+        - "*.news.dataparade.io"
+      AllowPlaceholderSite: false
+      SesIdentityDomains: news.dataparade.io
+
+  # Made once by `cdk bootstrap` in M1 from the pinned CDK's own template. The choices are written here, not inherited: the file assets bucket
+  # uses the AWS managed key, and the CloudFormation execution role carries the narrowed policies above.
+  - id: cdk-bootstrap
+    kind: cdk-bootstrap
+    identity: operator
+    needs: [execution-policy]
+    summary: The CDK bootstrap stack (CDKToolkit) at the pinned CDK version.
+    parameters:
+      Qualifier: hnb659fds
+      CloudFormationExecutionPolicies: $execution-policy.ExecutionPolicyArns
+      FileAssetsBucketKmsKeyId: AWS_MANAGED_KEY
+      TrustedAccounts: ""
+
+  - id: budget
+    template: papyrus:infra/account/stacks/budget.yaml
+    identity: serviceRole
+    needs: [account-roles]
+    parameters:
+      BudgetName: dataparade-news-monthly
+      MonthlyLimitUsd: 200
+      AlertEmail: $alertAddress
+
+  - id: cloudtrail
+    template: papyrus:infra/account/stacks/cloudtrail.yaml
+    identity: serviceRole
+    needs: [account-roles]
+    parameters:
+      TrailName: dataparade-news-trail
+      RetentionDays: 400
+
+  - id: ses
+    template: papyrus:infra/account/stacks/ses.yaml
+    identity: serviceRole
+    needs: [account-roles]
+    parameters:
+      DomainName: news.dataparade.io
+      HostedZoneId: $zoneId
+      MailFromSubdomain: mail
+      DmarcPolicy: none
+      ConfigurationSetName: dataparade-news-mail
+      EventTopicName: dataparade-news-mail-events
