@@ -405,8 +405,30 @@ When the newsroom is deployed into an account that also runs a product (its own 
 
 The rule: where IAM can limit a right to this deployment, set the parameter and it does. Three things IAM cannot limit, so they stay on `*` whatever you pass: `ListHostedZones`, `ListHostedZonesByName` and `GetChange` (read-only); ACM certificates (`RequestCertificate` has no resource and the other actions take a certificate id, so the role can still describe or delete any certificate in the account); and CloudFront distributions (no name in the ARN), which is why `AllowPlaceholderSite: false` exists. The statements already named `<Prefix>-*` (CloudTrail trail, trail bucket, SES configuration sets, SNS topics, the budget address parameter) are unchanged. In a shared account name the budget `<Prefix>-...`. The tests are in `procedures/newsroom/tests/test_account_baseline_shared.py`; the scenarios in `features/account-baseline-shared-account.feature`.
 
+## The account as one definition (`infra/account.yaml`)
+
+Epic PPY-0758a1 (plan: `docs/plans/account-operator-experience.md`, story PPY-29a172). A deployment repository holds the whole setup of its account in one checked-in file, `infra/account.yaml`: the execution policies and boundary, the account roles, the CDK bootstrap with every parameter written (`FileAssetsBucketKmsKeyId` included), the budget, CloudTrail and SES, and the order between them (`needs` decides the stages; a cycle is an error). Nothing is copied from a runbook and nothing is typed into a shell.
+
+| Kind of value | Where it lives |
+| --- | --- |
+| Written: prefix, brand id, region, profile and SSO session names, zone name, record names, product name patterns, SES domain, budget amount, the Papyrus and CDK versions, every stack parameter | the definition, in Git |
+| Derived: another stack's output (for example the execution policy ARNs the CDK bootstrap carries) | `$execution-policy.ExecutionPolicyArns` |
+| Discovered: the zone id, the product's CloudFront distributions and Cognito pools | code in `infra/pipeline/account_discovery.py`, read-only, run when the command runs; never in Git |
+| Secret: the budget alert address | prompted for, kept by the stack (`keepPrevious`), never written; the definition holds only its name and prompt |
+
+The validator refuses a value shaped like an email, a 12-digit account id, an ARN or a key, and an unknown key. The CDK bootstrap template for the pinned CDK version is vendored in `infra/account/cdk-bootstrap/<version>.yaml` (regenerate it with `npx aws-cdk@<version> bootstrap --show-template`, never by bootstrapping the account).
+
+```bash
+papyrus account plan      # read the live account: every stack "no changes", or the stack, the field and the kind of drift
+papyrus account plan --check   # the same, exit 4 on any drift or pending change
+papyrus account up        # the same read; this version applies nothing and exits 4 when there is something to apply
+papyrus account render    # write infra/stacks.json (the stacks the CloudFormation service role applies) from the definition
+```
+
+`plan` and `up` use read calls only (describe, get-template, the discovery lists), create no change set and ask nothing. They check that the checkout is current and that the SSO profile is signed in to the account it is configured for (`sso_account_id`, never in Git). The drift kinds are template drift (the live template is not the pinned release's), parameter drift (a written or defaulted parameter differs, a list compared as a set), discovery drift (a product resource the execution policy does not name, reported as counts and never as ids) and a stack that is missing or in a failed state. A `CDKToolkit` made outside the engine (by `cdk bootstrap` or a hand-made change set) is compared with the definition, every defaulted parameter included, and never replaced. An expired SSO session stops the command with exit 3 and the login to run. The scenarios are in `features/account-as-code.feature`, checked by `procedures/newsroom/tests/test_account_definition.py`. `papyrus account` runs from a checkout of the pinned Papyrus release until the installed package carries the deployer (PPY-48f191).
+
 ## Not covered yet
 
-- The CDK bootstrap stack (`CDKToolkit`) is CDK's own template, usually made by `cdk bootstrap`. It is a hand-made resource in most accounts. Adopting it means importing it with the template version the CDK CLI ships; see the epic.
+- The CDK bootstrap stack (`CDKToolkit`) is CDK's own template. The account definition now carries it with its parameters and compares a live one (see above); creating it through the engine on a fresh account is PPY-b9eb86.
 - The Anthus accounts' hand-made roles, zones and providers (story PPY-b5ddec): design and dry-run only, each import read by Ryan first.
 - Seeding accounts from the organisation level with StackSets (story PPY-a41df9) and the client-owned-account access stack (story PPY-1f6e73): designs in the Humorus epic HUM-be87f4.
