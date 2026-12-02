@@ -29,7 +29,7 @@ Safety, in this file and nowhere else:
 A deployment repository (another organisation, a client account) uses the same file with its own config: `--config PATH`, optional
 `--allowed PATH`. The config may set `root` (where templates and paths resolve; a template `papyrus:<path>` resolves in this repository),
 `pipelineCheck`, `changeSetPrefix`; omit `templateBucketFrom` to pass templates inline; and per stack `enabled`/`reason`, parameters from the
-environment (`fromEnv`; with `"keepPrevious": true` a later apply without the variable keeps the stack's stored value) or another stack's output (`fromStackOutput`), `import` (adopt a hand-made resource by CloudFormation IMPORT, then
+environment (`fromEnv`; with `"keepPrevious": true` a later apply without the variable keeps the stack's stored value), another stack's output (`fromStackOutput`) or a value read from the account (`fromDiscovery`, account_discovery.py), `import` (adopt a hand-made resource by CloudFormation IMPORT, then
 update, never replace) and `checks` (name servers of a zone against an expected file) and `when` (see below). Nothing here changes for a config without them.
 
 A stack may be held: `"hold": "<reason>"`. A held stack is planned (a pull request still prints its dry run, headed "HELD") but never created or changed:
@@ -398,6 +398,19 @@ class AwsCli:
     def zone_name_servers(self, zone_id: str) -> list[str]:
         return self._aws("route53", "get-hosted-zone", "--id", zone_id)["DelegationSet"]["NameServers"]
 
+    def cloudfront_distributions(self) -> list[dict]:
+        """Every CloudFront distribution in the account (read-only; CloudFront is global, so the region flag changes nothing)."""
+        return self._aws("cloudfront", "list-distributions")["DistributionList"].get("Items") or []
+
+    def cloudfront_tags(self, arn: str) -> dict[str, str]:
+        return {t["Key"]: t["Value"] for t in self._aws("cloudfront", "list-tags-for-resource", "--resource", arn)["Tags"].get("Items") or []}
+
+    def cognito_user_pools(self) -> list[dict]:
+        return self._aws("cognito-idp", "list-user-pools", "--max-results", "60")["UserPools"]
+
+    def cognito_user_pool_tags(self, pool_id: str) -> dict[str, str]:
+        return self._aws("cognito-idp", "describe-user-pool", "--user-pool-id", pool_id)["UserPool"].get("UserPoolTags") or {}
+
     def ecr_repository(self, name: str) -> dict | None:
         """The ECR repository called `name`, or None when there is none (read-only)."""
         try:
@@ -600,10 +613,18 @@ def resolve_parameters(ctx: Context, cfg: dict, strict: bool) -> tuple[dict[str,
                 notes.append(f"parameter `{name}`: stack `{source['stack']}` has no output `{source['output']}`")
                 continue
             values[name] = found[0]
+        elif isinstance(spec, dict) and "fromDiscovery" in spec:
+            # A value read from the account at run time (account_discovery.py): a zone id, the product's distribution ids. Never written in Git.
+            discovery = account_discovery()
+            try:
+                found = discovery.discover(ctx.cloud, spec["fromDiscovery"])
+            except discovery.DiscoveryError as error:
+                raise Stop(f"parameter {name}: {error}")
+            values[name] = ",".join(found) if isinstance(found, list) else found
         elif isinstance(spec, str):
             values[name] = spec
         else:
-            raise Stop(f"parameter {name} must be a string, {{\"fromEnv\": NAME}} or {{\"fromStackOutput\": {{...}}}}")
+            raise Stop(f"parameter {name} must be a string, {{\"fromEnv\": NAME}}, {{\"fromStackOutput\": {{...}}}} or {{\"fromDiscovery\": {{...}}}}")
     return values, notes
 
 
@@ -1121,6 +1142,16 @@ def github_output(key: str, value: str) -> None:
     if path:
         with open(path, "a", encoding="utf-8") as handle:
             handle.write(f"{key}={value}\n")
+
+
+def account_discovery():
+    """The discovery code (account_discovery.py), imported on first use. It reads the account and writes nothing."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import account_discovery as module  # noqa: PLC0415
+
+    return module
 
 
 def local_operator():

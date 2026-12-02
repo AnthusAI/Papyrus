@@ -47,6 +47,7 @@ LANE_TEXT = {
   "operator": "operator (AWS credentials, named with `papyrus --auth iam ...` or PAPYRUS_GRAPHQL_AUTH=iam). A signed-in editor session is refused.",
   "both": "both (signed-in editor with `papyrus login`, the default, or operator with AWS credentials named with `papyrus --auth iam`).",
   "files": "none: it works on a folder of files on this machine, with no sign-in and no site.",
+  "account": "none of the site lanes: no Papyrus site and no `papyrus login`. It reads an AWS account with the AWS CLI profile the definition names (an SSO sign-in a person made).",
   "unverified": "not verified on the signed-in editor lane; treat it as operator-only (`papyrus --auth iam` with AWS credentials).",
 }
 WRITES_TEXT = {
@@ -296,6 +297,13 @@ _ENTRIES = dict([
   _e("pod build", "Refuses a pod that names a site (building a site from a pod is not part of papyrus pod yet); nothing is built.", "POD", "files", "reads"),
   _e("pod load", "Load a pod's notes into a site as private newsroom data under the pod's commit. In a pod with a site, a note whose front matter says stage: published is then published through the site's publish step (every publish rule still applies; a refusal is reported for that note, never forced); a private pod never publishes. --dry-run prints the plan and writes nothing; a pod with any problem is refused whole.",
      "POD [--dry-run] [--tenant ID]", "both", "dry-run"),
+  # ---- account (infra/account.yaml; src/papyrus/account/, infra/pipeline/account_definition.py) -----------------------------------------
+  _e("account plan", "Read the live AWS account against the account definition (infra/account.yaml) and say, for every stack, 'no changes' or the field and kind of drift (template, parameter, discovery). Read calls only: describe, get-template and the discovery lists; no change set is created and nothing is asked. Exits 0 (also on drift), or 4 on drift or a pending change with --check, 3 when the AWS sign-in has expired, 2 for a refusal.",
+     "[--definition PATH] [--check]", "account", "reads"),
+  _e("account up", "Plan the account as `account plan` does, and say 'nothing to do' when every stack has no changes. This version applies nothing: when there are changes it lists them and exits 4. Read calls only.",
+     "[--definition PATH]", "account", "reads"),
+  _e("account render", "Write infra/stacks.json, the deployer's config for the stacks the CloudFormation service role applies, from the account definition; --check compares without writing and exits 4 when the file is stale. No AWS call.",
+     "[--definition PATH] [--check]", "account", "local"),
   # ---- agents (definition files; src/papyrus_content/agent_definitions/) -----------------------------------------------------------------
   _e("agents validate", "Check a folder of agent definition files (one <id>.yaml each) with no network and no model: every line of the 11-point template filled, known operations and responsibilities, and a site that only adds to a core definition. Exits 2 when any is refused, naming each by definition and line.",
      "--dir DIR [--core DIR]", "files", "reads"),
@@ -490,6 +498,7 @@ GROUP_ORDER = {
   "stories": ["list", "show", "create", "save-version", "move", "set-slug", "retire", "schedule", "schedule-list", "schedule-suggest", "set-stars", "link-concept", "link-story", "link-reference", "suggest-links",
               "check-links", "lens-check", "measure", "next", "step", "versions", "note", "agent-note"],
   "pod": ["init", "id", "check", "build", "load"],
+  "account": ["plan", "up", "render"],
   "agents": ["validate", "apply", "schedules", "listeners", "set-rung", "set-budget"],
   "knowledge": ["concepts", "entities", "query"],
   "knowledge concepts": ["search", "related"],
@@ -517,6 +526,7 @@ GROUP_SUMMARIES = {
   "ops site": "Site copy (operator).",
   "ops": "Content, relations, corpora, categories, messages and site operations.",
 }
+GROUP_SUMMARIES["account"] = "A customer's AWS account as one checked-in definition: plan and up read the live account and report no changes or the drift; render writes the deployer's config from it."
 GROUP_SUMMARIES["pod"] = "A folder of Markdown notes as a pod: init, id, check, build and load. Only load signs in to a site."
 GROUP_SUMMARIES["agents"] = "Agent definition files, one per always-on agent: validate a folder of them offline, apply them to a site as its deploy does, keep the site's schedule group and listener index in step with them, and set an agent's rung in the site's policy."
 GROUP_SUMMARIES["guidelines"] = "Writing, image and video guidelines for the site or a section: read, resolve, diff, save and history, and check files against guideline files offline."

@@ -241,6 +241,62 @@ def test_a_pack_an_item_and_its_connections_survive_the_trip_through_the_plan(wo
     assert story_plan.decode(story_plan.encode({"a": [1, "é"]})) == {"a": [1, "é"]}
 
 
+# --- a plan too big for one row ---------------------------------------------------------------------------------------------
+
+
+DYNAMODB_ITEM_LIMIT = 400 * 1024
+
+
+def very_large_plan(count):
+    """A plan with no steps and ``count`` candidates and ratings, ids that do not compress and titles of about 80 characters (PPY-9a8072), in the shape ``QueuePlanner`` is given."""
+    import random
+    import uuid
+    from types import SimpleNamespace
+
+    generator = random.Random(9)
+    ids = lambda: str(uuid.UUID(int=generator.getrandbits(128)))   # noqa: E731
+    words = ["".join(generator.choices("abcdefghijklmnopqrstuvwxyz", k=generator.randint(3, 9))) for _ in range(3000)]
+    ratings = [SimpleNamespace(reference_id=ids(), lineage_id=ids(), title=" ".join(generator.choices(words, k=11))[:80], stars=generator.randint(1, 5), status="accepted")
+               for _ in range(count)]
+    candidates = [SimpleNamespace(lineage_id=ids()) for _ in range(count)]
+    return SimpleNamespace(steps=[], signal_run=SimpleNamespace(concept_nodes={}, inputs=SimpleNamespace(ratings=ratings)), proposals=[], candidates=candidates, context={},
+                           covered=[], run={"inputs": {"ratings": count}, "duplicateCut": {"threshold": 0.5}}), ratings, candidates
+
+
+def stored_row_sizes(table):
+    return [len(json.dumps(row, default=str)) for row in table.items.values() if row["sk"].startswith(f"STORYPLAN#{PUBLICATION}#")]
+
+
+def test_a_plan_with_a_head_far_past_400_kb_is_stored_in_rows_that_fit_and_finishes_with_every_candidate_and_rating():
+    from datetime import datetime, timezone
+
+    table, store = router(settings={PUBLICATION: PACKS_ON})
+    plan_input, ratings, candidates = very_large_plan(6000)
+    assert len(json.dumps({"c": [c.lineage_id for c in candidates], "r": [vars(r) for r in ratings]})) > 3 * DYNAMODB_ITEM_LIMIT   # the old head, as plain lists
+    planner = story_plan.QueuePlanner(store, "hn", PUBLICATION, "plan-big", sqs=FakeSqs(), queue_url=QUEUE_URL, now=NOW.timestamp())
+    planner(plan_input)
+    sizes = stored_row_sizes(table)
+    assert sizes and max(sizes) < DYNAMODB_ITEM_LIMIT, max(sizes)
+    head = store.get_any("hn", story_plan.head_key(PUBLICATION, "plan-big"))
+    assert head["ratingParts"] > 1   # the ratings did not compress into one row, so they are chunked
+    assert story_plan.read_parts(store, "hn", PUBLICATION, "plan-big", "candidates", int(head["candidateParts"])) == [c.lineage_id for c in candidates]
+    read_ratings = story_plan.read_parts(store, "hn", PUBLICATION, "plan-big", "ratings", int(head["ratingParts"]))
+    assert [(row["referenceId"], row["title"], row["stars"]) for row in read_ratings] == [(r.reference_id, r.title, r.stars) for r in ratings]
+    lines = []
+    summary = story_plan.finish_if_complete(store, "hn", {"publicationId": PUBLICATION}, "plan-big", client=None, now=datetime.fromtimestamp(NOW.timestamp(), timezone.utc),
+                                            emit=lines.append)
+    assert summary["candidates"] == 6000 and summary["status"] == "complete", summary
+
+
+def test_a_small_list_is_one_part_and_a_missing_part_row_is_an_error_not_a_shorter_plan():
+    table, store = router(settings={PUBLICATION: PACKS_ON})
+    plan_input, _, candidates = very_large_plan(3)
+    story_plan.QueuePlanner(store, "hn", PUBLICATION, "plan-small", sqs=FakeSqs(), queue_url=QUEUE_URL, now=NOW.timestamp())(plan_input)
+    assert story_plan.read_parts(store, "hn", PUBLICATION, "plan-small", "candidates", 1) == [c.lineage_id for c in candidates]
+    with pytest.raises(RuntimeError):
+        story_plan.read_parts(store, "hn", PUBLICATION, "plan-small", "candidates", 2)
+
+
 # --- the filing error ------------------------------------------------------------------------------------------------
 
 

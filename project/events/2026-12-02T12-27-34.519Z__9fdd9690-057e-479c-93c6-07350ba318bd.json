@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "9fdd9690-057e-479c-93c6-07350ba318bd",
+  "issue_id": "PPY-9a8072bb-f559-4ed6-ba01-f907dffb273b",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-02T12:27:34.519Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "x",
+        "to": "Monitor-stories plan head row exceeds DynamoDB 400 KB on machines-on-machines"
+      },
+      "description": {
+        "from": "y",
+        "to": "Every daily monitor-stories run for machines-on-machines (monitor hn) has failed since at least 2026-11-18 with: ClientError ValidationException on PutItem, \"Item size has exceeded the maximum allowed size\". The router logs monitorStories failed for publicationId machines-on-machines at 07:39 UTC daily.\n\n**Where.** src/papyrus_content/ideas/story_plan.py, QueuePlanner.__call__. Each run writes about 470 step rows (STORYPLAN#machines-on-machines#PLAN#E#nnnnn), then the HEAD row fails. No HEAD row or STATE#storyPlan pointer exists for any plan in the router table, so no step is queued, nothing is drafted and nothing is spent. That is why PPY-45c2ef sees no SPEND rows for ai:monitor_stories. The head stores candidateLineages and ratings (with titles) as plain lists; only context and proposals go through encode().\n\n**Fix.** The head must fit whatever size the plan is: compressed lists read back through decode() in finish_if_complete, and no single row whose size grows with the corpus past the limit. No caps, no truncation.\n\n**Acceptance criteria**\n* A plan with tens of thousands of candidates and ratings stores and finishes (a test well past 400 KB uncompressed).\n* A narrative Gherkin scenario for the large plan.\n* After release and deploy, the 07:30 UTC run for machines-on-machines logs a planId and queued steps, and SPEND#machines-on-machines#ai:monitor_stories#2026-12-01 appears."
+      }
+    }
+  }
+}

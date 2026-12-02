@@ -45,6 +45,7 @@ from .monitor_stories import MonitoredItem, Prepared, PlanInput, draft_monitor_s
 
 MESSAGE_KIND = "story-step"
 MESSAGE_VERSION = 1
+PART_ROW_BYTES = 300_000   # a part row's compressed text stays under this, well below DynamoDB's 400 KB item limit
 PLAN_TTL_SECONDS = 15 * 24 * 3600   # the story queue keeps a message 14 days; a row outlives it by a day
 MAXIMUM_RECEIVES = 3   # the queue's maxReceiveCount (infra/monitoring/papyrus-monitoring.yaml): the third try that fails is the last
 TRANSIENT_REASONS = ("model_error", point_check.POINT_CHECK_ERROR)   # invalid reasons that say nothing about the Reference: the step is tried again
@@ -75,6 +76,14 @@ def entry_key(publication_id: str, plan_id: str, number: int) -> str:
     return f"{plan_prefix(publication_id, plan_id)}E#{number:05d}"
 
 
+def part_prefix(publication_id: str, plan_id: str, name: str) -> str:
+    return f"{plan_prefix(publication_id, plan_id)}P#{name}#"
+
+
+def part_key(publication_id: str, plan_id: str, name: str, number: int) -> str:
+    return f"{part_prefix(publication_id, plan_id, name)}{number:05d}"
+
+
 def done_prefix(publication_id: str, plan_id: str) -> str:
     return f"STORYDONE#{publication_id}#{plan_id}#"
 
@@ -95,6 +104,15 @@ def encode(value: Any) -> str:
 
 def decode(text: str) -> Any:
     return json.loads(zlib.decompress(base64.b64decode(text)).decode("utf-8"))
+
+
+def encode_parts(values: list[Any], limit: int = PART_ROW_BYTES) -> list[str]:
+    """A list as compressed texts, in order, each at most ``limit`` long: a list that compresses past it is halved until each half fits (one value is never split)."""
+    text = encode(values)
+    if len(text) <= limit or len(values) < 2:
+        return [text]
+    middle = len(values) // 2
+    return encode_parts(values[:middle], limit) + encode_parts(values[middle:], limit)
 
 
 # --- what a step carries ------------------------------------------------------------------------------------------------------
@@ -219,6 +237,13 @@ class QueuePlanner:
         return {"pk": f"MONITOR#{self.monitor_id}", "sk": sort_key, "publicationId": self.publication_id, "planId": self.plan_id, "ttl": int(self.now + PLAN_TTL_SECONDS),
                 "createdAt": iso(datetime.fromtimestamp(self.now, timezone.utc)), **fields}
 
+    def put_parts(self, name: str, values: list[Any]) -> int:
+        """Stores a list that grows with the corpus as part rows under the plan's prefix, each far below the item limit; returns how many rows hold it."""
+        parts = encode_parts(values)
+        for number, text in enumerate(parts, start=1):
+            self.store.put_any(self.monitor_id, self.row(part_key(self.publication_id, self.plan_id, name, number), part=text))
+        return len(parts)
+
     def __call__(self, plan: PlanInput) -> dict[str, Any]:
         steps = plan.steps
         nodes = plan.signal_run.concept_nodes if plan.signal_run is not None else {}
@@ -238,15 +263,25 @@ class QueuePlanner:
                      for row in plan.proposals]
         ratings = [{"referenceId": rating.reference_id, "lineageId": rating.lineage_id, "title": rating.title, "stars": rating.stars, "status": rating.status}
                    for rating in (getattr(getattr(plan.signal_run, "inputs", None), "ratings", None) or ())]
+        ratings_parts = self.put_parts("ratings", ratings)
+        candidate_parts = self.put_parts("candidates", [item.lineage_id for item in plan.candidates])
         head = {"total": len(steps), "publication": self.publication_id, "inputs": {key: value for key, value in plan.run["inputs"].items() if isinstance(value, int)},
                 "suggestionsWaiting": self.suggestions_waiting, "kinds": {"pack": sum(kind == "pack" for kind, _ in steps), "item": sum(kind == "item" for kind, _ in steps)},
-                "candidateLineages": [item.lineage_id for item in plan.candidates], "ratings": ratings,
+                "candidateParts": candidate_parts, "ratingParts": ratings_parts,
                 "context": encode(plan.context), "proposals": encode(proposals), "covered": len(plan.covered),
                 "duplicateThreshold": plan.run["duplicateCut"]["threshold"]}   # learned once from the editors' decisions (duplicate_cut.py); a step does not read them again
         self.store.put_any(self.monitor_id, self.row(head_key(self.publication_id, self.plan_id), **head))
         self.store.put_any(self.monitor_id, self.row(pointer_key(self.publication_id), total=len(steps), finalized=not steps))
         sent = send_steps(self.sqs, self.queue_url, messages) if messages else 0
         return {"planId": self.plan_id, "steps": len(steps), "queued": sent, **{f"{kind}s": count for kind, count in head["kinds"].items()}}
+
+
+def read_parts(store: Any, monitor_id: str, publication_id: str, plan_id: str, name: str, count: int) -> list[Any]:
+    """The list ``QueuePlanner.put_parts`` stored, read back by key prefix and in order. Raises if a part row is missing (the head says how many there are)."""
+    rows = sorted(store.query_prefix(monitor_id, part_prefix(publication_id, plan_id, name)), key=lambda row: row["sk"])
+    if len(rows) != count:
+        raise RuntimeError(f"plan {plan_id} should have {count} {name} part rows and has {len(rows)}")
+    return [value for row in rows for value in decode(row["part"])]
 
 
 def open_plan(store: Any, monitor_id: str, publication_id: str) -> dict[str, Any] | None:
@@ -418,6 +453,8 @@ def finish_if_complete(store: Any, monitor_id: str, publication: Mapping[str, An
     rows = store.query_prefix(monitor_id, done_prefix(publication_id, plan_id))
     if len(rows) < int(head["total"]):
         return None
+    candidates = read_parts(store, monitor_id, publication_id, plan_id, "candidates", int(head["candidateParts"]))
+    ratings = read_parts(store, monitor_id, publication_id, plan_id, "ratings", int(head["ratingParts"]))
     if not store.put_new(monitor_id, {"pk": f"MONITOR#{monitor_id}", "sk": final_key(publication_id, plan_id), "finishedAt": iso(now), "ttl": int(now.timestamp() + PLAN_TTL_SECONDS)}):
         return None
     drafted = [idea for row in rows for idea in row.get("drafted") or []]
@@ -427,11 +464,11 @@ def finish_if_complete(store: Any, monitor_id: str, publication: Mapping[str, An
     held_back = [row for row in rows if row.get("status") in ("waiting", "not_started")]   # stopped by the spend brake: not drafted, planned again later
     held_back_by = next((row.get("reasonCode") for row in held_back if row.get("status") == "waiting"), None) or (held_back[0].get("reasonCode") if held_back else None)
     inputs = dict(head.get("inputs") or {})
-    inputs["candidates"] = len(head.get("candidateLineages") or [])
+    inputs["candidates"] = len(candidates)
     covered_run = {"drafts": [{"referenceLineageId": idea.get("referenceLineageId"), "itemLineageId": idea["id"]} for idea in drafted], "invalid": invalid, "skipped": skipped}
     from .rated_outcomes import rated_without_ideas
 
-    rated = rated_without_ideas(covered_run, head.get("ratings") or [], candidate_lineages=head.get("candidateLineages") or [])
+    rated = rated_without_ideas(covered_run, ratings, candidate_lineages=candidates)
     flag_run = {"runId": plan_id, "drafts": drafted, "skipped": skipped, "invalid": invalid, "inputs": inputs, "ratedNoIdea": rated,
                 "stoppedBy": "file_error" if any(row.get("fileErrors") for row in rows) and not drafted else held_back_by, "suggestionsWaiting": bool(head.get("suggestionsWaiting"))}
     flag = settle_curation_flag(client, flag_run, publication_id, open_flags=known_open_flags(store, monitor_id, publication_id, client))
