@@ -16,7 +16,7 @@ build.
 | --- | --- |
 | CMS app `<siteId>-cms` (`WEB_COMPUTE`) | Branch `main` (production, owns the backend) and, unless `cms.staging` is `false`, `staging` (frontend only, reads the production backend) |
 | Reader app `<siteId>-reader` (`WEB`), `markus-static` only; such a site may omit the `cms` section to get this app alone (no CMS app, roles or `github` section) | Branch `main`; static build from the published content export; catch-all rule `/<*>` -> `/404.html` with status `404-200` (real 404 with the site's `404.html`) |
-| Domains (optional) | CMS `newsroom.<domain>` to `main`, `staging.<domain>` to `staging`, reader apex. Omit `cms.domainName` / `reader.domainName` / `hostedZoneId` to create no `AWS::Amplify::Domain` and use the default `amplifyapp.com` URLs |
+| Domains (optional) | CMS `newsroom.<domain>` to `main`, `staging.<domain>` to `staging`, reader apex. Omit `cms.domainName` / `reader.domainName` to create no `AWS::Amplify::Domain` and use the default `amplifyapp.com` URLs |
 | CMS service role | `cms.buildRole`: `administrator` (default, the AWS-managed `AdministratorAccess`; documented risk) or `scoped` (AWS's `AmplifyBackendDeployFullAccess`, this site's explicit grants, and a deny on the pipeline's own `papyrus-pipeline-*`, `papyrus-stack-*` and `papyrus-shared-*` roles and the `papyrus-stack-pipeline` and `papyrus-pipeline-approver` stacks; `lib/build-role.ts`, [rollout](../../docs/site-hosting.md#scoping-the-amplify-build-role)) |
 | Compute role | SSR rendering role for the CMS app. Its ARN is the `CmsComputeRoleArn` output, which is the `roleArn` of the site's Prospectus registration |
 | Authoring role `<siteId>-papyrus-authoring` | What the Papyrus CLI signs AppSync requests (SigV4) with: `appsync:GraphQL` on Query/Mutation fields, `media/*` and preview object access in the site's storage bucket, Amplify jobs on the site's apps. Trust is the account root. No token exists. See [Authoring role and the CLI](../../docs/site-hosting.md#authoring-role-and-the-cli) |
@@ -111,8 +111,8 @@ to run. The template creates no Route 53 records, so existing MX records (such a
 preservation, the apex plus prefix coexisting in one association, or taking the
 hosts over from the old app: verify at cutover.
 
-Domain-free and staging-free setup: omit `hostedZoneId`, `cms.domainName`,
-`cms.stagingDomainName` and `reader.domainName` (a zone id is only accepted
+Domain-free and staging-free setup: omit `cms.domainName`,
+`cms.stagingDomainName` and `reader.domainName` (a `hostedZoneId` literal is only accepted
 alongside a domain), and set `cms.staging` to `false` to skip the staging branch
 (the default `github.branches` then drops `staging`). Add the domains later and
 re-deploy the stack.

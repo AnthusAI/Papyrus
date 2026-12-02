@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { papyrusVersionToPep440 } from "../infra/amplify-app-shell/lib/build-specs";
-import { hasCmsApp, isStagingEnabled, parseSiteConfig, resolveCmsHostName, resolveDeployEnvironment, resolveProspectusAccountsEndpoint, resolveReaderPollSecretParameterName, resolveSiteOrigin, resolveStackName, resolveStagingDomainName } from "../infra/amplify-app-shell/lib/site-config";
+import { hasCmsApp, hostedZoneIdFromEnvironment, isStagingEnabled, parseSiteConfig, resolveCmsHostName, resolveDeployEnvironment, resolveProspectusAccountsEndpoint, resolveReaderPollSecretParameterName, resolveSiteOrigin, resolveStackName, resolveStagingDomainName } from "../infra/amplify-app-shell/lib/site-config";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const examples = path.resolve(here, "../infra/amplify-app-shell/examples");
@@ -175,7 +175,13 @@ parseSiteConfig(mutated("pilobol-us.site.json", (c) => {
   delete c.reader.domainName;
   delete c.cms.stagingDomainName;
 }));
-assertRejects(mutated("pretext.site.json", (c) => delete c.hostedZoneId), "hostedZoneId");
+// A zone id is an AWS resource id, so a domain does not need one in site.json: the app shell reads it from the deploy environment when it needs one.
+assert.equal(parseSiteConfig(mutated("pretext.site.json", (c) => delete c.hostedZoneId)).hostedZoneId, undefined);
+assertRejects(mutated("pretext.site.json", (c) => (c.hostedZoneId = "not-a-zone")), "hostedZoneId");
+assert.equal(hostedZoneIdFromEnvironment({}), undefined);
+assert.equal(hostedZoneIdFromEnvironment({ PAPYRUS_ROUTE53_HOSTED_ZONE_ID: "  " }), undefined);
+assert.equal(hostedZoneIdFromEnvironment({ PAPYRUS_ROUTE53_HOSTED_ZONE_ID: " Z0123456789ABCDEFGHIJ " }), "Z0123456789ABCDEFGHIJ");
+assert.throws(() => hostedZoneIdFromEnvironment({ PAPYRUS_ROUTE53_HOSTED_ZONE_ID: "example.com" }), /PAPYRUS_ROUTE53_HOSTED_ZONE_ID must be a Route 53 hosted zone id/);
 assertRejects(mutated("pretext.site.json", (c) => delete c.cms.domainName), "only allowed when");
 assertRejects(mutated("pretext.site.json", (c) => { domainFree(c); c.hostedZoneId = "Z0000000EXAMPLE"; }), "only allowed when");
 assertRejects(mutated("pretext.site.json", (c) => (c.cms.staging = "no")), "cms.staging");

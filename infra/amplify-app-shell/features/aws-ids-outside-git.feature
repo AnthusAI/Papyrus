@@ -8,7 +8,7 @@ Feature: A site repository does not have to store AWS account and resource ids
   operator tooling. These scenarios are verified by scripts/test-infra-site-config.ts,
   scripts/test-infra-app-shell-account.mjs, scripts/test-infra-cdk-environment.mjs,
   scripts/test-infra-deploy-edge.mjs, scripts/test-infra-deploy-workflow.mjs,
-  scripts/test-s3-projection-publication.ts, scripts/test-reader-steering-plugin.ts,
+  scripts/test-s3-projection-publication.ts (the zone id scenarios), scripts/test-reader-steering-plugin.ts,
   scripts/test-newsletter-plugin.ts, scripts/test-scheduled-job-synth.ts and
   procedures/newsroom/tests/test_site_google_secrets.py. Account ids in the examples are AWS's documentation
   account 111122223333.
@@ -43,6 +43,26 @@ Feature: A site repository does not have to store AWS account and resource ids
     When the credentials belong to a different account
     Then it refuses before any read or write, as it does for aws.accountId
     And the --account flag still wins over both
+
+  Scenario: The hosted zone id is not required in site.json
+    Given a site.json with cms.domainName and no hostedZoneId
+    When the site config is parsed and the app-shell stack is synthesized
+    Then it is accepted: Amplify finds the zone of a domain by name and the stack needs no id
+    And a hostedZoneId literal that is not a Route 53 zone id is still refused, and a literal is still accepted so existing sites keep their templates
+
+  Scenario: The hosted zone id comes from the deploy environment
+    Given PAPYRUS_ROUTE53_HOSTED_ZONE_ID is set to a zone id when the app-shell stack is deployed
+    When the stack is synthesized for a site with a domain
+    Then every Amplify branch carries PAPYRUS_ROUTE53_HOSTED_ZONE_ID with that value, so the backend build can use it
+    And with the variable unset no such variable is added and no zone is looked up, guessed or invented
+    And a value that is not a zone id stops the synth and names the variable
+
+  Scenario: The backend's certificate and alias records name the zone, not its id
+    Given publication.distribution.acm has hostedZoneName and no hostedZoneId
+    When the backend is synthesized with PAPYRUS_ROUTE53_HOSTED_ZONE_ID set
+    Then the DNS-validated certificate and the alias records are made in that zone
+    And with the variable unset or blank the synth stops, naming the zone's domain and the variable, and makes nothing
+    And an acm block that still writes hostedZoneId uses it exactly as before
 
   Scenario: The Prospectus accounts ARN may come from the environment
     Given a site with reader features and PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN set

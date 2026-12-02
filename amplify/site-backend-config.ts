@@ -29,7 +29,12 @@ export type S3ProjectionDistributionConfig = {
   create: boolean;
   aliases?: string[];
   certificateArn?: string;
-  acm?: { hostedZoneId: string; hostedZoneName: string };
+  /**
+   * The hosted zone that validates the certificate and holds the alias records. `hostedZoneId` is optional and should be left out: a zone id is an AWS
+   * resource id, which does not belong in Git. Without it the synth reads PAPYRUS_ROUTE53_HOSTED_ZONE_ID (the app shell sets it on the Amplify branches
+   * from the deploy environment) and stops, naming that variable, when it is not set. `hostedZoneName` is the zone's domain, for example `cms.domainName`.
+   */
+  acm?: { hostedZoneId?: string; hostedZoneName: string };
   /**
    * Write an A and an AAAA alias record for every alias, in the `acm` hosted zone, pointing at this distribution. Needs `acm` and aliases.
    * An alias whose record already exists in the zone (an Amplify domain association still holds it) makes the deploy fail: release the host first.
@@ -233,8 +238,8 @@ export function validatePublicationConfig(publication: unknown): string[] {
     if (aliases.length > 0 && !distribution.certificateArn && !distribution.acm) {
       problems.push("publication.distribution.aliases require certificateArn or acm");
     }
-    if (distribution.acm !== undefined && (!distribution.acm.hostedZoneId || !distribution.acm.hostedZoneName)) {
-      problems.push("publication.distribution.acm requires hostedZoneId and hostedZoneName");
+    if (distribution.acm !== undefined && !distribution.acm.hostedZoneName) {
+      problems.push("publication.distribution.acm requires hostedZoneName (hostedZoneId is optional; leave it out and set PAPYRUS_ROUTE53_HOSTED_ZONE_ID)");
     }
     if (distribution.dnsRecords !== undefined && typeof distribution.dnsRecords !== "boolean") {
       problems.push("publication.distribution.dnsRecords must be a boolean");

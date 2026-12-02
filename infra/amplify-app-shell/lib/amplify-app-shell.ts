@@ -11,7 +11,7 @@ import { applySiteCostTags } from "./cost-attribution";
 import { addSharedStackDeny } from "./shared-stack-deny";
 import { PERMISSIONS_BOUNDARY_ENV, addPermissionsBoundary } from "./permissions-boundary";
 import { SCOPED_BUILD_ROLE_GRANTS_POLICY_ID, buildRoleDescription, buildRoleManagedPolicies, resolveBuildRoleKind, scopedBuildRoleStatements } from "./build-role";
-import { AmplifyAppShellSiteConfig, PROSPECTUS_PAPYRUS_SITE_ROUTES, ReaderCustomHeaderRule, hasCmsApp, hasReceiptGate, resolveGithubStatusTokenParameterName, isStagingEnabled, resolveRedirectSubDomainPrefix, resolveCmsHostName, resolveSiteOrigin, githubOidcSubjects, resolveGithubRepository, resolveProspectusAccountsEndpoint, resolveProspectusSessionSealingParameterName, resolveReaderPollSecretParameterName, resolveRevalidateSecretParameterName, resolveStackName, resolveStagingDomainName, resolveChatStackName, chatExportName, CHAT_EXPORTED_RESOURCES, CHAT_ENVIRONMENT_NAMES, CHAT_PRIVATE_ASSISTANT_ID, CHAT_PRIVATE_ASSISTANT_NAME, resolveStoragePreviewPrefix, resolveBuildTimeoutMinutes } from "./site-config";
+import { AmplifyAppShellSiteConfig, PROSPECTUS_PAPYRUS_SITE_ROUTES, ReaderCustomHeaderRule, hasCmsApp, hasReceiptGate, resolveGithubStatusTokenParameterName, isStagingEnabled, resolveRedirectSubDomainPrefix, resolveCmsHostName, resolveSiteOrigin, githubOidcSubjects, resolveGithubRepository, resolveProspectusAccountsEndpoint, resolveProspectusSessionSealingParameterName, resolveReaderPollSecretParameterName, resolveRevalidateSecretParameterName, resolveStackName, resolveStagingDomainName, resolveChatStackName, chatExportName, CHAT_EXPORTED_RESOURCES, CHAT_ENVIRONMENT_NAMES, CHAT_PRIVATE_ASSISTANT_ID, CHAT_PRIVATE_ASSISTANT_NAME, resolveStoragePreviewPrefix, resolveBuildTimeoutMinutes, hostedZoneIdFromEnvironment, HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE } from "./site-config";
 
 function environmentVariables(variables: Record<string, string>): amplify.CfnBranch.EnvironmentVariableProperty[] {
   return Object.entries(variables).map(([name, value]) => ({ name, value }));
@@ -282,7 +282,10 @@ export class AmplifyAppShellStack extends Stack {
     // whole variable list, so PAPYRUS_EDGE_DISTRIBUTION_ARN (not derivable: the edge stack is separate) is carried
     // through from the environment the deploy runs in, which in the Amplify build is the branch's own variable.
     const edgeDistributionArn = process.env.PAPYRUS_EDGE_DISTRIBUTION_ARN?.trim();
+    // The hosted zone id is carried the same way, from the deploy environment: the id is never required in Git.
+    const hostedZoneId = config.cms.domainName !== undefined ? hostedZoneIdFromEnvironment() : undefined;
     const ownIdentifiers: Record<string, string> = {
+      ...(hostedZoneId ? { [HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE]: hostedZoneId } : {}),
       PAPYRUS_AMPLIFY_APP_ID: cmsApp.attrAppId,
       PAPYRUS_COMPUTE_ROLE_ARN: computeRole.roleArn,
       ...(edgeDistributionArn ? { PAPYRUS_EDGE_DISTRIBUTION_ARN: edgeDistributionArn } : {}),

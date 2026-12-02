@@ -1,0 +1,42 @@
+{
+  "siteId": "acme-news",
+  "stackName": "acme-news-app-shell",
+  "repository": "https://github.com/example-org/acme-news-newsroom",
+  "brand": "acme-news",
+  "frontend": "markus-static",
+  "aws": {
+    "region": "us-east-1",
+    "permissionsBoundaryName": "acme-news-boundary"
+  },
+  "papyrusVersion": "5.161.0",
+  "chat": {
+    "enabled": true,
+    "modelKeyParameter": "/papyrus/acme-news/openai-api-key"
+  },
+  "cms": {
+    "domainName": "news.example.com",
+    "domainPrefix": "newsroom",
+    "stagingDomainPrefix": "staging",
+    "cognitoDomainPrefix": "papyrus-acme-news-cms",
+    "applyCognitoDomainPrefix": true,
+    "environment": {
+      "PAPYRUS_ENABLE_CONSOLE_RESPONDER": "false",
+      "PAPYRUS_ENABLE_SLACK": "false",
+      "PAPYRUS_ENABLE_INBOUND_EMAIL": "false",
+      "PAPYRUS_ENABLE_STORAGE_BACKUPS": "false",
+      "PAPYRUS_OAUTH_REDIRECT_URLS": "http://localhost:3001/,https://newsroom.news.example.com/,https://staging.news.example.com/"
+    }
+  },
+  "github": {
+    "owner": "example-org",
+    "repo": "acme-news-newsroom",
+    "branches": ["main", "staging"],
+    "ciCanDeployInfra": true
+  },
+  "email": {
+    "mode": "existing",
+    "sendingDomain": "mail.example.test",
+    "configurationSet": "existing-site-email",
+    "eventTopicName": "existing-site-email-events"
+  }
+}
