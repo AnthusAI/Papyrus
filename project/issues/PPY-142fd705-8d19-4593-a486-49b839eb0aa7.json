@@ -1,0 +1,25 @@
+{
+  "id": "PPY-142fd705-8d19-4593-a486-49b839eb0aa7",
+  "title": "stories localize --all --automation --publish-clean needs two lanes at once",
+  "description": "**Seen 2026-12-01 on MoM.** `papyrus stories localize --all --language L --automation SITE.story-localize --publish-clean` cannot be run by anyone:\n\n- `runAutomation` (amplify/functions/automation-view/schema.ts) admits signed-in editors and admins and refuses every IAM caller, so `--automation` needs a person's session.\n- `--publish-clean` refuses the signed-in lane: \"This runs or publishes as the operator: use `papyrus --auth iam`\".\n\nThe guide documents the combination (agent-cli-guide line 556: `stories localize --all --language es-419 --automation SITE.story-localize [--publish-clean]`). A person ran the request without `--publish-clean`; the operator then had to publish separately.\n\nRelated: with `--auth iam`, `--automation` prints `did not start: no answer` (the refused mutation returns null) instead of saying the start needs a signed-in person.\n\n**Done when:** one command, run by a signed-in editor or admin, requests the site's translation of every missing Story and publishes the clean ones (the publish goes through the site, not the operator lane); an IAM caller of `--automation` is told in plain words that starting needs a signed-in person; Gherkin covers both.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-02T01:34:15.977916Z",
+  "updated_at": "2026-12-02T01:34:19.652011Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
