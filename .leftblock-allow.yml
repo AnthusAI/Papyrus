@@ -460,3 +460,15 @@ allow:
     kind: "Personal email address"
     reason: "False positive: each match is the versioned file name of a plugin static asset, written like the newsletter and signup plugins' asset names. It is a path, not an address."
     added: 2026-11-12
+  - id: "8847772557bbb26f"
+    rule: "leftblock-session-uuid"
+    file: "infra/edge/pilobol-us.yaml"
+    kind: "Bare UUID (potential session/agent identifier)"
+    reason: "AWS-managed CloudFront cache policy id, public"
+    added: 2026-12-02
+  - id: "b0b50c93416ebbc0"
+    rule: "leftblock-session-uuid"
+    file: "infra/edge/s3-projection-cms.yaml"
+    kind: "Bare UUID (potential session/agent identifier)"
+    reason: "AWS-managed CloudFront cache policy id, public"
+    added: 2026-12-02

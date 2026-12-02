@@ -87,6 +87,9 @@ function addAliasRecords(scope: Construct, aliases: string[], zone: { hostedZone
   });
 }
 
+/** Public, read-only machine files that any origin may read in a browser (feeds, llms.txt, Markdown twins). `*.md` matches at any depth, so it covers `/x/index.md`. HTML, `/api`, `/newsroom` and authenticated paths are not listed. */
+export const PUBLIC_MACHINE_FILE_PATH_PATTERNS = ["/feed.xml", "/atom.xml", "/llms.txt", "/llms-full.txt", "*.md"] as const;
+
 function createDistribution(
   scope: Construct,
   props: S3ProjectionPublicationProps,
@@ -101,21 +104,43 @@ function createDistribution(
       ? createDnsValidatedCertificate(scope, aliases, props.distribution.acm)
       : acm.Certificate.fromCertificateArn(scope, "SiteCertificate", props.distribution?.certificateArn ?? "");
   }
+  const defaultBehavior: cloudfront.BehaviorOptions = {
+    origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
+    viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+    compress: true,
+    functionAssociations: [
+      { function: redirectFunction, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
+      { function: markdownContentTypeFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE },
+    ],
+  };
+  // Any origin may GET or HEAD the public machine files, without credentials. The header is the same for every origin, so no Vary: Origin is needed.
+  const machineFilesCors = new cloudfront.ResponseHeadersPolicy(scope, "PublicMachineFilesCorsPolicy", {
+    comment: "Public machine files (feeds, llms.txt, Markdown twins) are readable cross-origin: GET and HEAD, any origin, no credentials",
+    corsBehavior: {
+      accessControlAllowOrigins: ["*"],
+      accessControlAllowMethods: ["GET", "HEAD"],
+      accessControlAllowHeaders: ["*"],
+      accessControlAllowCredentials: false,
+      accessControlMaxAge: Duration.days(1),
+      originOverride: false,
+    },
+  });
+  const additionalBehaviors: Record<string, cloudfront.BehaviorOptions> = {};
+  for (const pattern of PUBLIC_MACHINE_FILE_PATH_PATTERNS) {
+    additionalBehaviors[pattern] = {
+      ...defaultBehavior,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+      responseHeadersPolicy: machineFilesCors,
+    };
+  }
   return new cloudfront.Distribution(scope, "SiteDistribution", {
     defaultRootObject: "index.html",
     httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
     enableLogging: false,
     domainNames: aliases.length > 0 ? aliases : undefined,
     certificate,
-    defaultBehavior: {
-      origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
-      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-      compress: true,
-      functionAssociations: [
-        { function: redirectFunction, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
-        { function: markdownContentTypeFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE },
-      ],
-    },
+    defaultBehavior,
+    additionalBehaviors,
     errorResponses: [
       { httpStatus: 404, responseHttpStatus: 404, responsePagePath: "/404.html" },
       { httpStatus: 403, responseHttpStatus: 404, responsePagePath: "/404.html" },
