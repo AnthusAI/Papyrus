@@ -318,3 +318,41 @@ def step_head(context):
 @then("no step asked for the site's stories by stage")
 def step_no_stage_read(context):
     assert not {name for _, name in state(context).recorder.fields} & {"listItems", "listItemsByStageAndUpdatedAt"}
+
+
+@given("a plan of {count:d} candidates and {ratings:d} ratings, far more than one table row can hold")
+def step_very_large_plan(context, count, ratings):
+    assert count == ratings
+    held = state(context)
+    held.big, held.big_ratings, held.big_candidates = queue.very_large_plan(count)
+
+
+@when("the router stores the plan")
+def step_store_big_plan(context):
+    held = state(context)
+    story_plan.QueuePlanner(held.store, "hn", held.publication, "plan-big", sqs=queue.FakeSqs(), queue_url=queue.QUEUE_URL, now=NOW.timestamp())(held.big)
+
+
+@then("no row of the plan is near DynamoDB's 400 KB item limit")
+def step_rows_fit(context):
+    sizes = queue.stored_row_sizes(state(context).table)
+    assert sizes and max(sizes) < queue.DYNAMODB_ITEM_LIMIT, max(sizes)
+
+
+@then("the ratings are held in more than one row")
+def step_chunked(context):
+    held = state(context)
+    assert held.store.get_any("hn", story_plan.head_key(held.publication, "plan-big"))["ratingParts"] > 1
+
+
+@then("the worker that finishes the plan reads back all {count:d} candidates and all {ratings:d} ratings")
+def step_read_back(context, count, ratings):
+    from datetime import timezone
+
+    held = state(context)
+    head = held.store.get_any("hn", story_plan.head_key(held.publication, "plan-big"))
+    read = lambda name, parts: story_plan.read_parts(held.store, "hn", held.publication, "plan-big", name, int(parts))   # noqa: E731
+    assert read("candidates", head["candidateParts"]) == [item.lineage_id for item in held.big_candidates]
+    assert [row["referenceId"] for row in read("ratings", head["ratingParts"])] == [rating.reference_id for rating in held.big_ratings]
+    summary = story_plan.finish_if_complete(held.store, "hn", {"publicationId": held.publication}, "plan-big", client=None, now=NOW.astimezone(timezone.utc), emit=lambda line: None)
+    assert summary["candidates"] == count and summary["status"] == "complete", summary
