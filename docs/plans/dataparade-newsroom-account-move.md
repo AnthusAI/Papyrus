@@ -334,3 +334,216 @@ cd $SITE && python3 $PAPYRUS/infra/pipeline/stack_deploy.py local-apply --config
 **What none of this touches:** the product's resources, the existing records of the `dataparade.io` zone (only the six new names under `news.dataparade.io` are written), the landing CloudFront, the existing SES identity and the existing Cognito pool.
 
 **Unverified until it runs:** IAM's `ChangeResourceRecordSetsNormalizedRecordNames` condition with these patterns (a Route 53 denial in step 13 is fixed in Papyrus, not by widening); the deny and boundary statements; the SES identity stays `PENDING` until its DKIM records propagate. Later applies of the budget stack keep the stored address (`keepPrevious`) and ask for nothing.
+
+## M2 apply runbook (Papyrus 5.161.0, site PR AnthusAI/DataParade-newsroom#67; nothing applied)
+
+M2 is "an empty DataParade newsroom runs on the current Papyrus release in the new account" (board PPY-1f63e8). Prepared 2026-12-02 with no AWS write and nothing merged into the site's `main`. Everything below uses **Papyrus 5.161.0** (PyPI `papyrus-newsroom`, npm `@anthusai/papyrus`; the newest release on 2026-12-02) and the site PR #67, a draft stacked on #66 (head `656747b`, `npm test` 34 tests green, `npm run ci` passed and posted `leftblock/ci` success on that commit). No account id, app id, zone id, pool id or email is written below: they are read into shell variables at run time. Every step says whether it only reads (**read-only**) or who runs it; Ryan types every change set name himself.
+
+### Read this first: two things in Papyrus 5.161.0 stop M2, found by reading it offline
+
+**G7: the permissions boundary leaves out what the build and the backend need (predicted first-build failure, blocks step 11).** The narrowed execution policy (M1, applied as version 3) only lets CloudFormation create a role that carries the boundary `dataparade-news-boundary`, so `infra/site.json` must set `aws.permissionsBoundaryName`, and then Papyrus puts that boundary on **every** role of the app shell and the backend, the Amplify build service role included (`AdministratorAccess` is its identity policy, but IAM grants only what the identity policy and the boundary both allow). I synthesized the app shell and the whole backend for this site with the boundary on and compared every `Allow` action of every role with the boundary's `Allow` list (`infra/account/execution-policy.yaml`, statement `NewsroomRuntimeServices` and `PassOnlyNewsroomRoles`). Not covered by the boundary, so denied at run time:
+
+| Action | Role (resource in the synthesized template) | What breaks |
+| --- | --- | --- |
+| `sts:AssumeRole` (the boundary has `sts:GetCallerIdentity` only) | the Amplify build service role (`AmplifyServiceRole`, app shell) | `ampx pipeline-deploy` and `papyrus-infra backend-deploy` assume the CDK roles `cdk-hnb659fds-deploy-role` and `file-publishing-role`; the first build cannot deploy anything |
+| `acm:RequestCertificate`, `DescribeCertificate`, `DeleteCertificate`, `AddTagsToCertificate`; `route53:ChangeResourceRecordSets`, `route53:GetChange` | `SiteCertificateCertificateRequestorFunctionServiceRole` (the backend's `s3-projection` stack, made by `distribution.acm` for `articles.dataparade.io`) | the DNS-validated certificate for the articles host is never issued; the stack waits and fails |
+| `amplify:UpdateBranch` | `AmplifyBranchLinkerCustomResourceLambdaServiceRole` (backend) | the branch linker custom resource |
+| `cloudfront-keyvaluestore:DescribeKeyValueStore`, `GetKey`, `ListKeys`, `PutKey`, `DeleteKey`, `UpdateKeys` | `papyruscontentactions` (backend, the function that projects pages and writes the redirects store) | redirects and page writes fail at run time |
+| `s3vectors:GetIndex`, `GetVectors`, `ListVectors`, `QueryVectors` | `papyruscontentactions`, `papyrusknowledgequery` (backend) | knowledge queries fail |
+| `ssm:DeleteParameter` | `papyrusannouncements` (backend) | announcements cleanup |
+
+Why Papyrus's own tests do not catch it: `infra/account/execution-policy-coverage.json` is made from a reference newsroom with no `distribution.create` plus `acm`, so it holds no `AWS::Route53` or ACM type and no Route 53 or ACM action, and the release test compares the *execution* statements with resource types, never the *boundary* with the actions of the roles it is put on. Nothing was exercised in a real account (PPY-61e96f says so). **What to do:** a Papyrus story for the boundary (file `infra/account/execution-policy.yaml`: extend `NewsroomRuntimeServices` and `PassOnlyNewsroomRoles`, bump `PolicyVersion` to 4 with `execution_policy_coverage.py seal`, add a test that synthesizes a newsroom with `distribution.create` and `acm` and checks every role action against the boundary, and say "execution policy changed" in the release notes). Then Ryan applies the new policy version as a reviewed change set (step 6; a managed policy changes in place, no role is replaced), and M2 continues. The site needs no change unless the fix also changes the app shell (then re-pin: step 7a). Do not work around it by dropping `aws.permissionsBoundaryName`: the execution policy then refuses to create the first role.
+
+**G8: `hostedZoneId` is a literal in `infra/site.json`.** Papyrus requires it (`HOSTED_ZONE_ID_PATTERN` and `hasDomain` in `infra/amplify-app-shell/lib/site-config.ts`) whenever `cms.domainName` is set, with no environment or discovery source (the account id has `PAPYRUS_AWS_ACCOUNT_ID`; the budget address and the zone id of the account stacks are discovered). So the Route 53 zone id is written once in the site repository, as in Humorus and Pilobolus; `papyrus.config.ts` reads it from `site.json`. LeftBlock does not flag a zone id, and `app-shell-local` refuses uncommitted `infra/` files, so it cannot be injected at apply time. If Ryan wants it out of Git, that is a Papyrus story (an environment variable like `PAPYRUS_AWS_ACCOUNT_ID`), not a site change.
+
+Smaller notes (not blockers): `papyrus account plan` from the installed package says "this install does not carry the account deployer" (PPY-48f191, known); the commands below run it from the Papyrus checkout. `first-build check` does not look for the shared `OPENAI_API_KEY` and `TYPESAFE_API_KEY` parameters that every Papyrus backend reads with `secret()` (step 10), so it can say "ready" before the build is. `papyrus-infra print-buildspec` has no option for the owning-app guard, so `amplify.yml` is the generated spec plus one line (`scripts/render_amplify_yml.py` in the site repository does it and a test keeps it exact).
+
+### Decisions for Ryan (the PR makes these choices; say if any is wrong)
+
+1. **Site id `dataparade-news`, not `dataparade`**: the execution policy allows `dataparade-news-*` and the app shell's roles and SSM parameters are named from the site id. Papyrus's brand id stays `data-parade` (`papyrus-data-parade-*`, the knowledge corpus key, the CLI `--publication data-parade`).
+2. **No tenant (`PAPYRUS_TENANT_ID` unset)**: the old backend has none, so the M4 copy (untenanted rows) lands without the adopt-tenant-data step. A tenant can be added before M4, never after the copy without that step. The build's `papyrus procedures seed-required`, `agents apply` and `agents schedules` run untenanted; whether they all work untenanted is **unverified** (Distinctive's plan has the same open question) and shows in the first build.
+3. **`cms.buildRole` stays the default (`administrator`)**: the build service role is `AdministratorAccess` capped by the boundary (see G7). `"scoped"` (as Machines on Machines) is a later, separate change.
+4. **The throwaway domain test (PPY-b185c6) is replaced by the real hosts being free and unheld**: `newsroom.dataparade.io` and `articles.dataparade.io` have no record in the zone and no Amplify app or distribution holds them (read 2026-12-02), which removes the failure behind the p.apyr.us lessons (another account's app holding the name). The first app-shell apply is the test; if the association sits in `PENDING_VERIFICATION` more than 30 minutes (step 8) nothing serves traffic yet, so deleting and retrying costs only time. A separate throwaway would need the execution policy's record patterns widened first.
+5. **No `alarmTopicArn`** (an ARN carries the account id): the CLI remote-login alarms exist and notify nobody until a topic is set outside Git.
+6. **Agents, plugins, the console responder, inbound email, Slack and storage backups stay off**, as on the old site.
+
+### Read-only results (2026-12-02, profile `dataparade-prod`, `papyrus-production` and GitHub)
+
+| Check | Result |
+| --- | --- |
+| `papyrus account plan` (5.161.0 checkout, definition pinned to 5.161.0) | execution policy, account roles, `CDKToolkit`, budget, CloudTrail, SES: **no changes** (6 stacks) |
+| `stack_deploy.py plan --local` (5.161.0 deployer, site PR head) | budget, CloudTrail, SES: 0 added, 0 removed, 0 modified; the budget keeps its stored address |
+| `execution_policy_version.py check --deployed 3` | "current enough" for 5.161.0 (G7 will raise the requirement) |
+| `render_amplify_yml.py --check`, `papyrus account render --check` | both exit 0 |
+| App shell, offline (`papyrus-infra synth`, `cdk diff` against the account, read-only) | one stack `dataparade-news-app-shell`; **15 resources to add** and no change to anything else: 5 IAM roles and 4 policies (build service role, compute role, CLI authoring role, the SecureString provider's two roles), 2 provider Lambdas, 1 `Custom::SecureStringParameter` (the status token placeholder), the Amplify app, its `main` branch and the domain association for `newsroom` under `dataparade.io` only; no OIDC provider; every role carries the boundary; outputs `CmsAppId`, `CmsOrigin`, `CmsComputeRoleArn`, `PapyrusAuthoringRoleArn`, three email names |
+| Backend, offline synth (bootstrap stage, boundary on) | `articles.dataparade.io` is the only alias of the one distribution; A and AAAA alias records for that name in the site's zone; a DNS-validated certificate; every role has the boundary |
+| `dataparade.io` zone | public; no record named `articles` or `newsroom` (the only `news` records are the SES ones M1 made); ACM in us-east-1 holds only `dataparade.io` and `mcp.dataparade.io`, so the articles certificate is new |
+| CloudFront | 3 distributions (apex, `www`, `app`), none with `articles` or `newsroom`; limit 500 |
+| SES | `news.dataparade.io` verified, DKIM and MAIL FROM `SUCCESS`; production access on (50,000 a day, 14 a second); configuration set `dataparade-news-mail` and topic `dataparade-news-mail-events` exist and are the names in `infra/site.json` |
+| Amplify | no app in the account yet; limits: 25 apps, 5 domains per app, 5 concurrent jobs |
+| Cognito | the domain prefix `papyrus-dataparade-newsroom` is free (empty description); 1,000 user pools allowed |
+| Other | Lambda concurrency 1,000 (998 unreserved); CDK bootstrap version 32; no SSM parameter under `/papyrus` or `/amplify` yet; one multi-region trail (ours) |
+| Old side (`papyrus-production`) | app `dataparade-cms`: app-level auto-build off, auto branch creation off, `main` branch auto-build **on** with 22 variables and **no `PAPYRUS_AMPLIFY_APP_ID`**; app-level build spec is the old one; last job 54 on 2026-11-07 |
+| GitHub | repository private, default branch `main` at `4046cf6`; the AWS Amplify GitHub App (`aws-amplify-us-east-1`) is installed for the whole AnthusAI organisation; commit status `leftblock/ci` success on the PR head |
+| The owning-app guard, offline | the generated first command, run under `sh` and `bash`: no `PAPYRUS_AMPLIFY_APP_ID` (the old app) exits 127 with its message; a wrong owner exits 1; the owner passes (`tests/test_site_config.py`) |
+
+### Who does what
+
+Ryan: every `aws sso login`; the typed change-set confirmations (steps 6 and 8, and every later app-shell change); the Google client change in Google's console (step 5); connecting the repository in the Amplify console (step 9); creating the GitHub commit-status token and the three secrets and typing them silently (steps 10 and 11); his first Google sign-in and the group grants (step 14). Papyrus implementation: G7. Everything marked read-only can be run by anyone with the profile.
+
+### The commands, in apply order
+
+**0. Setup, once per shell (read-only).** Signs in, reads the account id into a variable and makes two clean checkouts: Papyrus at the release tag and the site on the PR branch. The shell function runs the Papyrus CLI from the checkout, which carries the account deployer.
+
+```bash
+export AWS_PROFILE=dataparade-prod AWS_REGION=us-east-1 AWS_PAGER= && aws sso login --sso-session dataparade
+export PAPYRUS_AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+export PAPYRUS=<dir> && git -C <your Papyrus clone> worktree add --detach "$PAPYRUS" v5.161.0
+export SITE=<dir> && git -C <your DataParade-newsroom clone> fetch origin && git -C <your DataParade-newsroom clone> worktree add --track -b feat/m2-move-to-dataparade-account "$SITE" origin/feat/m2-move-to-dataparade-account
+cd "$SITE" && npm ci && python3.12 -m venv .venv && .venv/bin/pip install -r requirements-publication.txt
+papyrus_checkout() { PYTHONPATH="$PAPYRUS/src" "$SITE/.venv/bin/python" -c 'import sys; from papyrus.cli import main; sys.exit(main())' "$@"; }
+export OLD_APP=$(AWS_PROFILE=papyrus-production aws amplify list-apps --query "apps[?name=='dataparade-cms'].appId" --output text)     # needs: aws sso login --sso-session Endymion
+```
+
+**1. Check the PR and the account still agree (read-only).** Runs the site's own checks and reads the account: every account stack must say "no changes".
+
+```bash
+cd "$SITE" && npm run ci                                    # tests, full LeftBlock scan, receipt; posts leftblock/ci on HEAD
+python3 scripts/render_amplify_yml.py --check               # amplify.yml is what Papyrus generates
+papyrus_checkout account plan                               # 6 stacks: no changes
+python3 "$PAPYRUS/infra/pipeline/stack_deploy.py" plan --config infra/stacks.json --local
+npx papyrus-infra synth --site infra/site.json --out /tmp/dp-news-cdkout        # offline; prints the stack name
+```
+
+**2. Prove the old Amplify app is fenced (Ryan; starts one build on the old app that fails by design, deploys nothing).** The branch `throwaway/m2-old-app-guard` holds a commit with the real `amplify.yml` and no CI receipt. The old app's `main` branch has no `PAPYRUS_AMPLIFY_APP_ID`, so its first command must stop it; and even if it did not, the next command (the receipt gate) and `ampx` could not pass. Do this **before** step 4, and read the log, not just the status.
+
+```bash
+export THROWAWAY=$(git -C "$SITE" rev-parse origin/throwaway/m2-old-app-guard)
+JOB=$(AWS_PROFILE=papyrus-production aws amplify start-job --app-id "$OLD_APP" --branch-name main --job-type RELEASE --commit-id "$THROWAWAY" --query 'jobSummary.jobId' --output text)
+AWS_PROFILE=papyrus-production aws amplify get-job --app-id "$OLD_APP" --branch-name main --job-id "$JOB" --query 'job.summary.status' --output text     # read-only; repeat until FAILED
+AWS_PROFILE=papyrus-production npx papyrus-infra amplify job-log --app-id "$OLD_APP" --job "$JOB"                                                         # read-only
+```
+
+Expect `FAILED` at the first backend command with "PAPYRUS_AMPLIFY_APP_ID: set PAPYRUS_AMPLIFY_APP_ID on this Amplify branch" and no `npm ci`, no `ampx`. Unverified: whether Amplify builds a `--commit-id` that is not on `main`; if it refuses, the offline proof above stands and step 4's own push is the live proof (the guard is the first command either way).
+
+**3. Release notes read (read-only, done).** `gh release view v5.161.0 --repo AnthusAI/Papyrus`; the four features are written explicitly in `papyrus.config.ts` (all off), `email` has its block, `cms.buildTimeoutMinutes` defaults to 120, and the generated spec replaces the old bare `ampx pipeline-deploy`. The jump from 5.92.0 crosses many DynamoDB indexes, which does not matter: the tables are new and a fresh create makes them all.
+
+**4. Merge to `main` locally (Ryan; the first change to `main`, the old app builds it and must fail).** `main` is an ancestor of #66's branch and #66's branch of #67's, so a fast-forward puts both on `main` with one push, and the pushed head is the commit that already has `leftblock/ci` success (the receipt gate reads the status of exactly that commit). Never the GitHub merge button.
+
+```bash
+cd "$SITE" && git fetch origin && git switch main && git merge --ff-only origin/feat/m2-move-to-dataparade-account
+gh api repos/AnthusAI/DataParade-newsroom/commits/$(git rev-parse HEAD)/status --jq '.statuses[]|[.context,.state]|@tsv'     # read-only: leftblock/ci success; if not, run npm run ci on the pushed head first
+git push origin main
+AWS_PROFILE=papyrus-production aws amplify list-jobs --app-id "$OLD_APP" --branch-name main --max-results 2 --query 'jobSummaries[].[jobId,status,commitId]' --output text     # read-only: the new job FAILED at the guard
+```
+
+From now on the old app fails every build of `main` (noise, not damage) and the old site's code no longer redeploys from `main`; articles still publish through its own backend until the cutover. #66 and #67 show as merged; delete their branches.
+
+**5. Google sign-in client (Ryan, Google's console).** Cognito's hosted UI for the new pool is `https://papyrus-dataparade-newsroom.auth.us-east-1.amazoncognito.com`. On the OAuth client the old pool uses (or a new client in DataParade's own Google project), add that origin to Authorized JavaScript origins and `https://papyrus-dataparade-newsroom.auth.us-east-1.amazoncognito.com/oauth2/idpresponse` to Authorized redirect URIs. `docs/google-oauth-setup.md` has the screens. Do not add the newsroom URL to Google: it only goes in `PAPYRUS_OAUTH_REDIRECT_URLS` (already set).
+
+**6. Gate: the boundary fix (G7), then the execution policy (Ryan; two typed confirmations are not needed here, it is an `aws cloudformation deploy` change set that he reads).** Wait for the Papyrus release that fixes G7 and says "execution policy changed". Point `$PAPYRUS` at that tag (a new worktree) and repeat the M1 runbook steps 0 to 3 unchanged (the same parameters, read fresh from the account): create the change set with `--no-execute-changeset`, read it, then run the same command without it. Expect `Modify` of managed policies only (the boundary and the allow policies), no role touched. Check afterwards: `aws cloudformation describe-stacks --stack-name dataparade-news-execution-policy --query "Stacks[0].Outputs[?OutputKey=='PolicyVersion'].OutputValue" --output text` is the new version (read-only), and `papyrus_checkout account plan` says no changes. `account.yaml` `versions.papyrus` moves to that release in the same site PR as the re-pin below.
+
+**7. The site follows the fix (only if the release changes more than the policy).** If the G7 fix also changes the app shell (for example the build role leaves the boundary), a one-commit PR re-pins `package.json`, `infra/package.json`, `infra/site.json` (`papyrusVersion`), `requirements-publication.txt` and the two lockfiles, runs `python3 scripts/render_amplify_yml.py`, `npm run ci`, and goes to `main` as in step 4. Nothing else in this runbook changes.
+
+**8. The app shell (Ryan; typed change-set confirmation).** Synthesizes offline, refuses anything but the one expected stack, has CDK create the change set without executing it, prints it, refuses a Remove or Replace, and executes only after he types the change set name back. Read the table first: a first create must be 15 additions (list above), no Remove, no Replace. The checkout must be on a branch that tracks `origin`, clean and pushed (`main` after step 4).
+
+```bash
+cd "$SITE" && npm ci && python3 "$PAPYRUS/infra/pipeline/stack_deploy.py" app-shell-local --site infra/site.json --stack-name dataparade-news-app-shell --profile dataparade-prod
+```
+
+Then watch (read-only). The domain association can take a while and may sit in `PENDING_VERIFICATION`; do not delete and retry before 30 minutes, and never touch the apex or the landing's records. `AVAILABLE` is the goal.
+
+```bash
+export APP_ID=$(aws cloudformation describe-stacks --stack-name dataparade-news-app-shell --query "Stacks[0].Outputs[?OutputKey=='CmsAppId'].OutputValue" --output text)
+aws amplify get-domain-association --app-id "$APP_ID" --domain-name dataparade.io --query 'domainAssociation.[domainStatus,statusReason]' --output text
+aws amplify list-branches --app-id "$APP_ID" --query 'branches[].[branchName,enableAutoBuild,length(keys(environmentVariables))]' --output text     # main, True, about 20
+aws route53 list-resource-record-sets --hosted-zone-id "$(aws route53 list-hosted-zones-by-name --dns-name dataparade.io --max-items 1 --query 'HostedZones[0].Id' --output text | sed 's#/hostedzone/##')" --query "ResourceRecordSets[?contains(Name,'newsroom')].[Name,Type]" --output text
+```
+
+**9. Connect the repository in the Amplify console (Ryan; the one hand step, per `docs/site-hosting.md` "One-time GitHub App connection per app").** First record the app (read-only): `aws amplify get-app --app-id "$APP_ID" --query 'app.[platform,iamServiceRoleArn,computeRoleArn]'` and `list-branches` above. In the console: Amplify, All apps, `dataparade-news-cms`, Connect repository, GitHub, authorize the existing AWS Amplify GitHub App (already installed for all AnthusAI repositories), repository `AnthusAI/DataParade-newsroom`, branch `main`; keep the template's service role; Save and deploy. The build it starts **must fail cheaply** (at the guard if the wizard wiped the variables, at the receipt gate because the token is still the stack's placeholder); if it runs further, cancel it at once. Then compare and repair (read-only first, then writes only if drifted):
+
+```bash
+aws amplify get-app --app-id "$APP_ID" --query 'app.[platform,iamServiceRoleArn,computeRoleArn,repositoryCloneMethod]'     # platform WEB_COMPUTE, the recorded role arn, repository set
+aws amplify list-branches --app-id "$APP_ID" --query 'branches[].[branchName,length(keys(environmentVariables))]' --output text   # variables back to about 20?
+# only if the platform flipped:  aws amplify update-app --app-id "$APP_ID" --platform WEB_COMPUTE
+# only if the role changed:      aws amplify update-app --app-id "$APP_ID" --iam-service-role-arn <the recorded value>
+```
+
+If the branch variables are gone (the console wizard replaces them and CloudFormation does not see it as drift), rewrite them from the stack: bump the revision on a branch, run the same app-shell command, read that it is a Modify of the branch only, and later land the bump on `main` with the receipt flow of step 4.
+
+```bash
+cd "$SITE" && git switch -c chore/reapply-branch-variables && sed -i '' 's/"PAPYRUS_SITE_REVISION": "1"/"PAPYRUS_SITE_REVISION": "2"/' infra/site.json && git commit -am "chore: re-apply the Amplify branch variables the console replaced" && npm run ci && git push -u origin chore/reapply-branch-variables
+python3 "$PAPYRUS/infra/pipeline/stack_deploy.py" app-shell-local --site infra/site.json --stack-name dataparade-news-app-shell --profile dataparade-prod
+```
+
+**10. The commit-status token (Ryan creates it and stores it).** In GitHub create a fine-grained token for the one repository `AnthusAI/DataParade-newsroom` with only "Commit statuses: read". Store it over the stack's placeholder (the stack adopts it and never overwrites it). Typed silently; the value never goes on a command line or into a file you keep.
+
+```bash
+read -rs GH_STATUS_TOKEN && T=$(mktemp) && chmod 600 "$T" && printf '{"Name":"/papyrus/dataparade-news/github-status-token","Type":"SecureString","Overwrite":true,"Value":"%s"}' "$GH_STATUS_TOKEN" > "$T" && aws ssm put-parameter --cli-input-json "file://$T"; rm -f "$T"; unset GH_STATUS_TOKEN
+aws ssm get-parameter --name /papyrus/dataparade-news/github-status-token --query 'Parameter.Version' --output text          # read-only: 2 or more (the placeholder is 1)
+```
+
+**11. The Google client and the two provider keys (Ryan; typed silently).** `google-secrets set` asserts the account with STS before it writes, finds the app from the stack's `CmsAppId`, writes both SecureStrings and confirms by fingerprint. The OpenAI and TypeSafe keys are read by every Papyrus backend with `secret()` (the editorial checks and the knowledge query functions), at `/amplify/shared/<app id>/`; the build fails without them, and `first-build check` does not look for them. Values come from Ryan's key store (nothing in the repository or the old account is copied by an agent).
+
+```bash
+cd "$SITE" && .venv/bin/papyrus site google-secrets set                  # client id (visible prompt), secret (hidden prompt)
+for NAME in OPENAI_API_KEY TYPESAFE_API_KEY; do
+  printf '%s: ' "$NAME"; read -rs VALUE; echo
+  T=$(mktemp) && chmod 600 "$T" && printf '{"Name":"/amplify/shared/%s/%s","Type":"SecureString","Value":"%s"}' "$APP_ID" "$NAME" "$VALUE" > "$T" && aws ssm put-parameter --cli-input-json "file://$T"; rm -f "$T"; unset VALUE
+done
+.venv/bin/papyrus site google-secrets check                              # read-only: parameters and fingerprints
+aws ssm describe-parameters --parameter-filters "Key=Name,Option=BeginsWith,Values=/amplify/" --query 'Parameters[].Name' --output text | tr '\t' '\n' | sed "s#$APP_ID#<app>#"     # read-only: names only
+```
+
+**12. The first build, both passes (Ryan starts it; read-only checks first).** The head commit must have a `leftblock/ci` success status (it does if it is the pushed head of step 4; otherwise run `npm run ci` there). `check` is read-only and says what is missing; `run` sets `PAPYRUS_BOOTSTRAP_STAGE=1`, builds pass 1, removes the variable, builds pass 2, resuming if stopped (50-minute limit per run; the Amplify job keeps going after a timeout). It never prints the app id.
+
+```bash
+cd "$SITE" && git switch main && git pull --ff-only
+python3 "$PAPYRUS/infra/pipeline/stack_deploy.py" first-build check --config infra/stacks.json --stack-name dataparade-news-app-shell --profile dataparade-prod
+python3 "$PAPYRUS/infra/pipeline/stack_deploy.py" first-build run   --config infra/stacks.json --stack-name dataparade-news-app-shell --profile dataparade-prod
+npx papyrus-infra amplify job-log --app-id "$APP_ID" --latest-failed            # read-only, if a pass fails
+```
+
+If a first create fails it can leave the Amplify backend root stack `amplify-<app id>-main-branch-<hash>` in `ROLLBACK_COMPLETE`; CloudFormation cannot update it, so Ryan deletes it (`aws cloudformation delete-stack`) and reruns with `--retry-failed`. **Unverified until it runs:** the build with the narrowed policy and boundary (G7 is the known cause of a failure here), IAM's record-name condition on the Route 53 writes, the Amplify domain association under a root whose apex is held elsewhere, the untenanted procedure and agent steps, and the time (a first backend create is long; set aside the 120-minute build timeout).
+
+**13. Prove the receipt gate on the new app (Ryan; starts one build that stops before `npm ci`).** The throwaway commit has the real `amplify.yml` and no status, so on the new app the guard passes and the gate must stop it. Then delete the branch.
+
+```bash
+JOB=$(aws amplify start-job --app-id "$APP_ID" --branch-name main --job-type RELEASE --commit-id "$THROWAWAY" --query 'jobSummary.jobId' --output text)
+npx papyrus-infra amplify job-log --app-id "$APP_ID" --job "$JOB"           # read-only; expect "No LeftBlock CI receipt for <sha>: run `leftblock ci` and push again", no npm ci
+git -C "$SITE" push origin --delete throwaway/m2-old-app-guard
+```
+
+**14. The empty newsroom works (read-only unless marked).** The four Gherkin scenarios of PPY-1f63e8:
+
+```bash
+aws cloudformation describe-stacks --stack-name dataparade-news-app-shell --query 'Stacks[0].StackStatus' --output text
+aws cloudformation list-stacks --stack-status-filter CREATE_COMPLETE UPDATE_COMPLETE --query "StackSummaries[?contains(StackName,'$APP_ID')].StackName" --output text | tr '\t' '\n' | sed "s#$APP_ID#<app>#"     # the backend root and nested stacks
+aws cloudfront list-distributions --query "DistributionList.Items[?Aliases.Items[0]=='articles.dataparade.io'].[Status,DomainName]" --output text
+curl -sI https://articles.dataparade.io/nothing-here/ | sed -n '1p;/^content-type/Ip'          # HTTP/2 404, text/html: the styled 404, not a 502
+curl -sI https://newsroom.dataparade.io/ | sed -n 1p                                            # the console answers over HTTPS
+```
+
+Public page (Ryan; this one writes: it puts the fixture article into the new site bucket). The bucket is the content-actions function's `PAPYRUS_SITE_BUCKET`. The fixture stays out of `dataparade.io/articles` until the cutover; remove it afterwards.
+
+```bash
+FN=$(aws lambda list-functions --query "Functions[?contains(FunctionName,'papyruscontentactions')].FunctionName | [0]" --output text)
+SITE_BUCKET=$(aws lambda get-function-configuration --function-name "$FN" --query 'Environment.Variables.PAPYRUS_SITE_BUCKET' --output text)
+cd "$SITE" && PAPYRUS_GRAPHQL_AUTH=iam .venv/bin/papyrus ops content project --all --from-dir tests/fixtures/content --static-dir web --bucket "$SITE_BUCKET"
+curl -s https://articles.dataparade.io/articles/sample-article/ | grep -o '<link rel="canonical"[^>]*>'          # href="https://dataparade.io/articles/sample-article/"
+curl -sI -H 'Accept: text/markdown' https://articles.dataparade.io/articles/sample-article/ | sed -n 1p       # 200 (Markdown twin; also /articles/sample-article.md)
+aws s3 rm "s3://$SITE_BUCKET/articles/sample-article/" --recursive && aws s3 rm "s3://$SITE_BUCKET/articles/sample-article.md"     # remove the fixture
+```
+
+Console (Ryan): open `https://newsroom.dataparade.io`, Continue with Google, then grant himself the groups the admin and editor groups need (the one raw call until G3 exists; it is a person-only step to record on the board). He signs out and in.
+
+```bash
+POOL=$(aws cognito-idp list-user-pools --max-results 20 --query "UserPools[?contains(Name,'$APP_ID') || contains(Name,'dataparade')].Id | [0]" --output text)   # check it is the new pool, not a product pool
+aws cognito-idp list-users --user-pool-id "$POOL" --query 'Users[].Username' --output text
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username <his username> --group-name admin
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username <his username> --group-name editor
+```
+
+M2 is done when steps 12 to 14 pass: both build passes succeed on 5.161.0 (or the release that fixes G7), the console, AppSync, Cognito, buckets and the public distribution exist, `articles.dataparade.io` serves the fixture with the `dataparade.io` canonical and a styled 404 with status 404, the old app's builds fail at the guard, a commit with no receipt stops before `npm ci`, and `npm run ci`, the receipt gate and the guard all work. Nothing the landing CloudFront does has changed; `dataparade.io/articles` still serves from the old origin until M5.
+
+**Stop points and rollback.** Nothing in steps 8 to 14 touches the old site, the product, or any record of `dataparade.io` other than `newsroom`, `articles` and their validation names. A failed app-shell apply leaves a stack in `ROLLBACK_COMPLETE` that the operator command refuses to touch; Ryan deletes that empty stack and retries. The new Amplify app and stacks can be deleted without effect on readers (nothing points at them until M5); the retained pieces on delete are the SES identity (a separate stack), the site bucket (retain on delete) and the CloudTrail logs. Ryan decides every delete.
