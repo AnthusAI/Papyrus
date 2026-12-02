@@ -104,3 +104,10 @@ Feature: The daily monitor-stories run plans the day's drafting and a queue does
     And the story worker takes every step off the queue and files for real
     Then the plan's head row holds the existing ideas
     And no step asked for the site's stories by stage
+
+  Scenario: A very large plan is stored and finishes
+    Given a plan of 6000 candidates and 6000 ratings, far more than one table row can hold
+    When the router stores the plan
+    Then no row of the plan is near DynamoDB's 400 KB item limit
+    And the ratings are held in more than one row
+    And the worker that finishes the plan reads back all 6000 candidates and all 6000 ratings
