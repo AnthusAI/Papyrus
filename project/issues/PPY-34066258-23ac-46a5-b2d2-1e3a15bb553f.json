@@ -85,10 +85,22 @@
         "model": "claude-opus-5-5",
         "name": "builder"
       }
+    },
+    {
+      "id": "dc64fcbb-5fed-4928-af18-b2ebe6c27d53",
+      "author": "home",
+      "text": "2026-12-02 read of dataparade-prod: the M1 runbook was applied by Ryan on 2026-12-01. Stacks CREATE_COMPLETE: dataparade-news-execution-policy (08:35Z), dataparade-news-account-roles (08:53Z), CDKToolkit with the narrowed policies (09:03Z), dataparade-news-budget (14:37Z), dataparade-news-cloudtrail (14:54Z), dataparade-news-ses (14:56Z). SES identity news.dataparade.io verified, DKIM and MAIL FROM SUCCESS. stack_deploy plan --local (Papyrus 5.161.0, site branch feat/m1-account-as-code) reports 0 added, 0 removed, 0 modified on all three account stacks. Remaining for M1: site PR AnthusAI/DataParade-newsroom#66 is still a draft, unmerged.",
+      "created_at": "2026-12-02T13:39:53.363198Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "claude"
+      }
     }
   ],
   "created_at": "2026-11-30T18:17:10.046111Z",
-  "updated_at": "2026-12-01T01:10:16.733545Z",
+  "updated_at": "2026-12-02T13:39:53.364Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
