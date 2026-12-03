@@ -128,6 +128,14 @@ asynchronous retries; the durable monitor receipt and discovery IDs make retries
 No production resources, DNS, security policies or email were changed while implementing
 this code. These activation steps remain separate from merging or publishing the engine.
 
+## DKIM records for app-shell sending domains
+
+A site's app shell creates its SES identity with Easy DKIM and outputs the three records as `EmailDkimRecord<n>Name` and `EmailDkimRecord<n>Value`; it creates no DNS
+records. `papyrus-dkim.yaml` publishes those three CNAMEs for one sending domain, and the release deploys one `papyrus-dkim-<domain>` stack for each from
+`infra/pipeline/stacks.json`. Each stack reads the six values from its app shell's outputs (`fromStackOutput`) and looks up the zone by name, so the tokens never sit in Git
+and a replaced identity's new tokens follow on the next release. The pipeline roles may `DescribeStacks` on `amplify-app-shell-*` for this. Specs:
+`features_backend/references/dkim-records.feature`.
+
 ## DMARC for the sending domains and its report mailbox (PPY-6bcae9)
 
 `papyrus-dmarc.yaml` publishes the `_dmarc.<domain>` TXT record of one sending domain: `v=DMARC1; p=none; adkim=r; aspf=r; rua=mailto:<report address>`. The release deploys it as one
