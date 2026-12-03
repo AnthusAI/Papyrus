@@ -1,13 +1,13 @@
 /**
  * The Automation page's pause, resume and wake now (PPY-e6f31e): the requests the console sends are the operation table's (`agents_pause`, `agents_resume`,
- * `agents_pauses`, `agents_wake`) through the doors `papyrus agents ...` uses, and the status reads in words beside a Lucide icon, never colour alone and never a text glyph.
+ * `agents_pauses`, `agents_wake`, `agents_redirect`) through the doors `papyrus agents ...` uses, and the status reads in words beside a Lucide icon, never colour alone and never a text glyph.
  */
 import assert from "node:assert/strict";
 import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FIXTURE_AUTOMATION_OVERVIEW } from "../lib/automation-fixture";
-import { AGENT_WAKE, agentPokeInApi, pauseText, resumeText } from "../lib/agent-poke-in";
+import { AGENT_WAKE, agentPokeInApi, pauseText, redirectText, resumeText } from "../lib/agent-poke-in";
 import { AGENT_POLICY_CHANGE } from "../lib/announcement-review-client";
 import type { AutomationResult } from "../lib/automation-overview";
 
@@ -25,6 +25,7 @@ async function main() {
     agents_pause: { scope: "agent", agent: "announce", paused: true, changed: true, policyVersion: { before: 4, after: 5 } },
     agents_resume: { scope: "agent", agent: "announce", paused: false, changed: true, policyVersion: { before: 5, after: 6 }, caughtUp: [{ agent: "announce", subject: "story-2", wakeKey: "k+resumed-v6", repeats: "k" }], notes: [] },
     agents_wake: { agent: "announce", subject: "story-1", wakeKey: "k+woken-r", repeats: "k", requestedBy: "edie@example.test", reason: "Again" },
+    agents_redirect: { agent: "announce", subject: "story-1", wakeKey: "k+redirected-r", repeats: "k", requestedBy: "edie@example.test", say: "Lead with the benchmark" },
   };
   const api = agentPokeInApi(async ({ query, variables }) => {
     const input = JSON.parse(variables.input) as Record<string, unknown>;
@@ -36,12 +37,15 @@ async function main() {
   await api.pause("announce", " Checking the X drafts ");
   const resumed = await api.resume(null, "Incident closed");
   await api.wake("announce", "story-1", "Again");
+  const redirected = await api.redirect("announce", " story-1 ", " Lead with the benchmark ");
   assert.deepEqual(sent.map((entry) => [entry.query, entry.input]), [
     [AGENT_POLICY_CHANGE, { op: "agents_pauses" }],
     [AGENT_POLICY_CHANGE, { op: "agents_pause", agent: "announce", reason: "Checking the X drafts" }],
     [AGENT_POLICY_CHANGE, { op: "agents_resume", reason: "Incident closed" }],
     [AGENT_WAKE, { op: "agents_wake", agent: "announce", subject: "story-1", reason: "Again" }],
+    [AGENT_WAKE, { op: "agents_redirect", agent: "announce", subject: "story-1", say: "Lead with the benchmark" }],
   ]);
+  assert.equal(redirectText(redirected), "announce was redirected for story-1. Its next run is given your instruction as written, as soon as the site's queue reaches it.");
   assert.match(AGENT_WAKE, /\$input: AWSJSON!/, "agentWake's input is required, as the schema declares it");
 
   // A refusal reaches the page in the function's own words.

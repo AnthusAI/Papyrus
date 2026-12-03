@@ -1,8 +1,8 @@
-"""The poke-in operations on the command line's lanes (``agents_pause``, ``agents_resume``, ``agents_pauses``, ``agents_wake``; ``agent_poke_in.py``; and
+"""The poke-in operations on the command line's lanes (``agents_pause``, ``agents_resume``, ``agents_pauses``, ``agents_wake``, ``agents_redirect``; ``agent_poke_in.py``; and
 ``agents_wake_overdue``, ``overdue.wake_now``).
 
 Signed in (the user lane), a change goes through the same door the newsroom uses: a pause or a resume to the site's agent-policy function (``agentPolicyChange``),
-which refuses a credential that is not a person's and catches up the stopped wakes with its own role; wake now, and wake now on an Overdue record, to the
+which refuses a credential that is not a person's and catches up the stopped wakes with its own role; wake now, redirect, and wake now on an Overdue record, to the
 Automation page's function (``agentWake``, which takes the operation's name), which admits editors and admins. The operator's AWS lane runs the same code here, over the site store, the run index and the wake queue it can reach itself.
 Showing the pauses reads the policy document directly on both lanes: an admin may read it.
 
@@ -99,6 +99,23 @@ def wake_now(client, arguments: dict, caller: Caller) -> dict:
         raise ImageOperationError(error.code, error.message) from error
 
 
+def redirect_now(client, arguments: dict, caller: Caller) -> dict:
+    from . import agent_poke_in
+    from .agent_wakes import wake_sender
+    from .user_auth_mode import user_auth_requested
+
+    if user_auth_requested():
+        request = {"op": "agents_redirect", **{name: arguments[name] for name in ("agent", "subject", "say")}}
+        return _answer(client.graphql(AGENT_WAKE, {"input": json.dumps(request)})["agentWake"], "Automation page function")
+    tenant_id = _tenant(client)
+    person = _operator_caller(client, caller)
+    try:
+        return agent_poke_in.redirect(agent_poke_in.RunLedger(client, tenant_id), wake_sender(), person, agent=arguments["agent"], subject=arguments["subject"],
+                                      say=arguments["say"])
+    except (PolicyError, agent_poke_in.PokeInError) as error:
+        raise ImageOperationError(error.code, error.message) from error
+
+
 def site_timer_wake_requests(client) -> dict:
     """On the operator's lane: the requests the site's follow-up timers send, named from the operator's environment as the site's functions name them."""
     import os
@@ -130,6 +147,7 @@ POKE_IN_HANDLERS: dict[str, Callable[..., dict]] = {
     "agents_resume": lambda client, arguments, caller: _policy_change(client, "agents_resume", arguments, caller),
     "agents_pauses": show_pauses,
     "agents_wake": wake_now,
+    "agents_redirect": redirect_now,
     "agents_wake_overdue": wake_overdue_now,
 }
 

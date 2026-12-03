@@ -1195,6 +1195,25 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
         agent_rung=PERSON_ONLY,
     ),
     Operation(
+        "agents_redirect", ("redirect",),
+        "Redirect one agent for one subject: its latest wake for that subject goes on the site's wake queue again with your instruction, and the run takes the instruction as steering.", "write",
+        obj({"agent": text("The agent's id, such as announce."), "subject": text("What it is redirected for: a Story's lineage id, or the record its wakes name."),
+             "say": text("The instruction, in your own words. The run is given it as written, never as a summary.")}, ("agent", "subject", "say")),
+        record({"agent": text(), "subject": text(), "wakeKey": text(), "repeats": text("The key of the wake sent again."), "requestedBy": text(),
+                "say": text("The instruction, as written.")},
+               ("agent", "subject", "wakeKey", "repeats", "requestedBy", "say")),
+        ("not_found", "human_required", "constraint_conflict"),
+        (Example({"agent": "announce", "subject": "story-1", "say": "Lead with the benchmark result, not the author"},
+                 {"agent": "announce", "subject": "story-1", "wakeKey": "announce|story-1|story-1-v3|rated:4+redirected-r1", "repeats": "announce|story-1|story-1-v3|rated:4",
+                  "requestedBy": "Ada Editor", "say": "Lead with the benchmark result, not the author"}),),
+        group="agents",
+        notes="An editor or admin who is a person. It is wake now with words: the wake goes out again under its own key, so it is one run, and the run is given the instruction "
+              "as its `steering` input (what was said, who said it and when) and re-reads the subject as it is now. The instruction is carried by that one wake; the run record keeps "
+              "the wake without the words, so waking it again later does not repeat the instruction, and its summary names who redirected it. The policy and any pause are checked as for every run, so a paused agent "
+              "starts nothing and an instruction asks for nothing above the agent's rung. An agent never woken for the subject has no wake to send again (not_found).",
+        agent_rung=PERSON_ONLY,
+    ),
+    Operation(
         "agents_wake_overdue", ("wake-overdue",),
         "Wake now one Overdue record (a Delivery, or a soft review's deadline) that a follow-up timer wakes: its timer's wake goes on the site's wake queue again, "
         "with the same key, and runs once.", "write",

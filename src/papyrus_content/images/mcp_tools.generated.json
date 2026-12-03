@@ -7528,6 +7528,80 @@
       }
     },
     {
+      "name": "agents_redirect",
+      "audience": "staff",
+      "description": "Redirect one agent for one subject: its latest wake for that subject goes on the site's wake queue again with your instruction, and the run takes the instruction as steering.",
+      "agentAllowed": false,
+      "agentRung": "person",
+      "agentRefusal": "human_required",
+      "effect": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The agent's id, such as announce."
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What it is redirected for: a Story's lineage id, or the record its wakes name."
+          },
+          "say": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The instruction, in your own words. The run is given it as written, never as a summary."
+          }
+        },
+        "required": [
+          "agent",
+          "subject",
+          "say"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wakeKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repeats": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The key of the wake sent again."
+          },
+          "requestedBy": {
+            "type": "string",
+            "minLength": 1
+          },
+          "say": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The instruction, as written."
+          }
+        },
+        "required": [
+          "agent",
+          "subject",
+          "wakeKey",
+          "repeats",
+          "requestedBy",
+          "say"
+        ]
+      }
+    },
+    {
       "name": "agents_wake_overdue",
       "audience": "staff",
       "description": "Wake now one Overdue record (a Delivery, or a soft review's deadline) that a follow-up timer wakes: its timer's wake goes on the site's wake queue again, with the same key, and runs once.",

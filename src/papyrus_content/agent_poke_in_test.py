@@ -82,6 +82,72 @@ def test_wake_now_for_a_subject_the_agent_never_saw_is_not_found_and_an_agent_ma
     assert refused.value.code == "human_required"
 
 
+def test_a_redirect_carries_the_words_on_its_wake_and_leaves_them_out_of_the_summary():
+    sent = []
+    ledger = Ledger([run("2026-11-23T10:00:00Z", change_wake("s1", "v1", "rated:3"), "announced")])
+    result = agent_poke_in.redirect(ledger, sent.append, Caller(kind="person", subject="Edie", request_id="r1"), agent="announce", subject="s1", say="  Lead with the benchmark ", at="t")
+    (again,) = sent
+    assert again["wakeKey"] == "announce|s1|v1|rated:3+redirected-r1" and result["say"] == "Lead with the benchmark" and result["repeats"] == "announce|s1|v1|rated:3"
+    assert again["trigger"]["steering"] == {"say": "Lead with the benchmark", "by": "Edie", "at": "t"}
+    assert again["trigger"]["poke"] == {"kind": "redirect", "by": "Edie", "at": "t", "repeats": "announce|s1|v1|rated:3"}
+    assert again["trigger"]["summary"].startswith("Edie redirected it; this repeats:") and "benchmark" not in again["trigger"]["summary"]
+
+
+def test_a_later_poke_never_carries_an_earlier_redirects_words():
+    redirected = sent_again(change_wake("s1", "v1", "rated:3"), marker="redirected-r1", poke="redirect", by="Edie", reason="", at="t", steering="Lead with the benchmark")
+    woken = sent_again(redirected, marker="woken-r2", poke="wake", by="Ada", reason="Again", at="u")
+    assert "steering" not in woken["trigger"]
+
+
+def test_a_redirect_needs_words_a_person_and_a_wake_to_send_again():
+    from papyrus_content.agent_policy.document import PolicyError
+
+    with pytest.raises(PolicyError) as blank:
+        agent_poke_in.redirect(Ledger([]), lambda request: None, Caller(kind="person", subject="Edie"), agent="announce", subject="s1", say="  ")
+    assert blank.value.code == "invalid_input"
+    with pytest.raises(PolicyError) as refused:
+        agent_poke_in.redirect(Ledger([]), lambda request: None, Caller(kind="agent", subject="rate"), agent="announce", subject="s1", say="Do it")
+    assert refused.value.code == "human_required"
+    with pytest.raises(PokeInError) as missing:
+        agent_poke_in.redirect(Ledger([]), lambda request: None, Caller(kind="person", subject="Edie"), agent="announce", subject="s9", say="Do it")
+    assert missing.value.code == "not_found"
+
+
+def test_the_runner_gives_the_run_the_steering_and_the_run_record_keeps_none_of_it():
+    from papyrus_content import procedure_runner
+
+    redirected = sent_again(change_wake("s1", "v1", "rated:3"), marker="redirected-r1", poke="redirect", by="Edie", reason="", at="t", steering="Lead with the benchmark")
+    given = procedure_runner.steering_input(redirected)
+    assert given["input"]["steering"] == {"say": "Lead with the benchmark", "by": "Edie", "at": "t"} and given["input"]["story"] == "s1"
+    kept = procedure_runner.kept_wake(given)["wake"]
+    assert "steering" not in kept["trigger"] and "steering" not in kept["input"] and kept["input"]["story"] == "s1"
+    plain = change_wake("s1", "v1", "rated:3")
+    assert procedure_runner.steering_input(plain) is plain and procedure_runner.kept_wake(plain)["wake"] is plain
+
+
+def test_the_automation_page_function_redirects_for_an_editor_and_refuses_anyone_else():
+    from papyrus_content.automation_view import handle
+
+    class Client:
+        tenant_id = None
+
+        def list_by_index(self, *args, **kwargs):
+            return []
+
+        def iterate_newest_first(self, index_name, key):
+            yield {"id": "run-1", "requestedAt": "2026-11-23T10:00:00Z", "wake": json.dumps(change_wake("s1", "v1", "rated:3"))}
+
+    sent = []
+    request = json.dumps({"op": "agents_redirect", "agent": "announce", "subject": "s1", "say": "Lead with the benchmark"})
+    editor, reader = user_pool_identity("edie", ["editor"]), user_pool_identity("rita", ["reader"])
+    answer = handle(amplify_function_event("Mutation", "agentWake", {"input": request}, editor), env={}, client_factory=Client, invoker=sent.append)
+    assert answer["ok"] is True and answer["result"]["say"] == "Lead with the benchmark" and sent[0]["trigger"]["steering"]["say"] == "Lead with the benchmark"
+    assert handle(amplify_function_event("Mutation", "agentWake", {"input": request}, reader), env={}, client_factory=Client, invoker=sent.append)["error"] == "not_authorized"
+    bad = json.dumps({"op": "agents_redirect", "agent": "announce", "subject": "s1"})
+    assert handle(amplify_function_event("Mutation", "agentWake", {"input": bad}, editor), env={}, client_factory=Client, invoker=sent.append)["error"] == "invalid_input"
+    assert len(sent) == 1
+
+
 def test_the_automation_page_function_wakes_for_an_editor_and_refuses_anyone_else():
     from papyrus_content.automation_view import handle
 
@@ -114,7 +180,7 @@ def test_the_hand_written_usage_names_every_flag_the_generated_spec_has():
     from papyrus_content.images.cli_generated import COMMANDS
 
     entries = [entry for entry in COMMANDS if entry["group"] == "agents"]
-    assert sorted(entry["op"] for entry in entries) == ["agents_pause", "agents_pauses", "agents_resume", "agents_wake", "agents_wake_overdue"]
+    assert sorted(entry["op"] for entry in entries) == ["agents_pause", "agents_pauses", "agents_redirect", "agents_resume", "agents_wake", "agents_wake_overdue"]
     for entry in entries:
         usage = usage_for_path(["agents", *entry["words"]])
         assert usage is not None, entry["words"]
