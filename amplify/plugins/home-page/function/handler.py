@@ -9,12 +9,14 @@ the list and reads again only those rows. Later changes inside the window find t
 holds a changed Message claims the thread slot instead, whose window is a few seconds, and that run also takes whatever Reference ids are listed. A window with
 more changes than one item can list (a mass import) raises a flag instead, and that run reads the whole corpus once.
 
-This file imports nothing but the standard library and boto3: the Lambda bundles do not ship ``papyrus_content`` here.
+This file imports nothing but the standard library and boto3: the Lambda bundle is this directory alone and ships no ``papyrus_content``.
+The change feed relay it needs is the copy beside it, ``change_feed_relay.py``.
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -263,13 +265,28 @@ def schedule_for_changes(
     return {"scheduled": True, "runAt": locked_until}
 
 
+def _change_feed_relay() -> Any:
+    """The relay module beside this file. The bundle is this directory alone and carries no ``papyrus_content``, so it ships its own copy of
+    ``src/papyrus_content/change_feed_relay.py`` (kept byte-for-byte equal by handler_test.py), loaded by path so neither a test's ``sys.path`` nor
+    an installed ``papyrus_content`` can stand in for it. Importing ``papyrus_content`` here failed every batch in the Lambda (PPY-8131953f)."""
+    global _RELAY
+    if _RELAY is None:
+        location = os.path.join(os.path.dirname(os.path.abspath(__file__)), "change_feed_relay.py")
+        specification = importlib.util.spec_from_file_location("home_page_change_feed_relay", location)
+        module = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(module)
+        _RELAY = module
+    return _RELAY
+
+
+_RELAY: Any = None
+
+
 def handler(event: Mapping[str, Any], context: Any = None, *, dynamodb_client: Any = None, scheduler_client: Any = None, now_seconds: float | None = None) -> dict[str, Any]:
     records = event.get("Records") or []
-    # Where the Message stream already has two readers the change feed is not a third: this reader passes it the batch (papyrus_content.change_feed_relay; PPY-9b9e64).
+    # Where the Message stream already has two readers the change feed is not a third: this reader passes it the batch (change_feed_relay; PPY-9b9e64).
     # This mapping reports no single record, so a record the feed could not finish fails the batch, which is retried whole (every wake key is the same on the retry).
-    from papyrus_content.change_feed_relay import relay
-
-    if relay(event):
+    if _change_feed_relay().relay(event):
         raise RuntimeError("the change feed could not finish every record of the batch")
     changes = [change for change in (record_change(record) for record in records) if change is not None]
     if not changes:
