@@ -38,3 +38,19 @@ def test_valid_request_does_not_mask_storage_type_or_key_errors(monkeypatch):
         store.get.side_effect = error
         with pytest.raises(type(error)): handler.handler(request, None)
     assert handler.handler({'operation': 'refresh'}, None) == {'error': 'invalid_request'}
+
+
+def test_oversized_and_non_string_fields_are_refused_before_storage(monkeypatch):
+    for key, value in {'MCP_ORIGIN': 'https://cms.example', 'MCP_GRANT_TABLE': 'table', 'MCP_KMS_KEY': 'key'}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(handler.boto3, 'client', lambda service: Mock())
+    store = Mock()
+    monkeypatch.setattr(handler, 'DynamoGrantStore', lambda *args: store)
+    good = {'operation': 'refresh', 'token': 'a' * 43 + '.' + 'b' * 43, 'resource': 'https://cms.example/api/mcp', 'client': 'client'}
+    assert handler.handler(dict(good, token='a' * 5000), None) == {'error': 'invalid_request'}
+    assert handler.handler(dict(good, client='c' * (handler.MAX_FIELD + 1)), None) == {'error': 'invalid_request'}
+    issue = {'operation': 'issue', 'client': 'c', 'redirect': 'r', 'resource': 'x', 'challenge': 'c', 'transaction_id': 't',
+             'principal': {'idToken': 'x' * handler.MAX_PRINCIPAL}, 'upstream_expiry': 1}
+    assert handler.handler(issue, None) == {'error': 'invalid_request'}
+    assert handler.handler(dict(issue, principal={}, upstream_expiry=True), None) == {'error': 'invalid_request'}
+    store.get.assert_not_called()
