@@ -236,6 +236,11 @@ module.exports = {
     require: ["features/step_definitions/reference-link-resolvers.steps.js"],
     format: ["summary"],
   },
+  publicMachineFilesCors: {
+    paths: ["features/public-machine-files-cors.feature"],
+    require: ["features/step_definitions/public-machine-files-cors.steps.js"],
+    format: ["summary"],
+  },
   markdownTwinDisplay: {
     paths: ["features/markdown-twin-display.feature"],
     require: ["features/step_definitions/markdown-twin-display.steps.js"],
