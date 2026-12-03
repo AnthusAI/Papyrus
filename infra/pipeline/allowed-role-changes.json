@@ -103,6 +103,14 @@
     {
       "fingerprint": "b4a75b91c2d0",
       "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "f253d7449288",
+      "reason": "DKIM records: the release reads the app shells' EmailDkimRecord outputs (DescribeStacks only) so the tokens never sit in Git."
+    },
+    {
+      "fingerprint": "44cd53c4d43e",
+      "reason": "DKIM records: the release reads the app shells' EmailDkimRecord outputs (DescribeStacks only) so the tokens never sit in Git."
     }
   ]
 }
