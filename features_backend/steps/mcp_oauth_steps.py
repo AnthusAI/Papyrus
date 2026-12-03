@@ -221,3 +221,81 @@ def step(context):
     context.now = context.deadline
     assert context.grants.verify(context.tokens["access_token"], resource=context.args["resource"]) is None
     refused(lambda: context.grants.refresh(context.tokens["refresh_token"], client=context.args["client"], resource=context.args["resource"]))
+
+
+@when('the refresh token is submitted twice at the same moment')
+def step(context):
+    context.results = []
+    for _ in range(2):
+        try:
+            context.results.append(context.grants.refresh(context.tokens['refresh_token'], client='client', resource=context.args['resource']))
+        except (g.InvalidGrant, g.GrantUnavailable):
+            context.results.append(None)
+
+@then('at most one successor is issued')
+def step(context):
+    assert sum(result is not None for result in context.results) == 1
+
+@then('detected replay makes every successor unusable')
+def step(context):
+    successor = next(result for result in context.results if result)
+    assert context.grants.verify(successor['access_token'], resource=context.args['resource']) is None
+
+
+@given('a client holds a grant recorded before renewable sessions')
+def step(context):
+    setup(context)
+    context.tokens = exchange(context, issue(context))
+    del context.store.rows[context.tokens['access_token'].split('.')[0]]['schema']
+
+@when('it verifies, refreshes or exchanges using that grant')
+def step(context):
+    context.version = context.store.rows[context.tokens['access_token'].split('.')[0]]['version']
+    assert context.grants.verify(context.tokens['access_token'], resource=context.args['resource']) is None
+    refused(lambda: context.grants.refresh(context.tokens['refresh_token'], client='client', resource=context.args['resource']))
+    refused(lambda: exchange(context, context.tokens['access_token']))
+
+@then('none of them succeeds and the grant is never upgraded')
+def step(context):
+    row = context.store.rows[context.tokens['access_token'].split('.')[0]]
+    assert row['version'] == context.version and 'schema' not in row and not context.store.spent
+
+@then('the person can still revoke it')
+def step(context):
+    context.grants.revoke(context.tokens['refresh_token'], client='client')
+    assert context.store.rows[context.tokens['access_token'].split('.')[0]]['state'] == 'revoked'
+
+
+@when('it refreshes again within seconds of its last refresh')
+def step(context):
+    context.now += 1
+    context.second = context.grants.refresh(context.tokens['refresh_token'], client='client', resource=context.args['resource'])
+    context.version = context.store.rows[context.second['access_token'].split('.')[0]]['version']
+    try:
+        context.grants.refresh(context.second['refresh_token'], client='client', resource=context.args['resource'])
+    except g.RateLimited:
+        return
+    raise AssertionError('Refresh was not rate limited')
+
+@then('the request is retryable and changes nothing')
+def step(context):
+    assert context.store.rows[context.second['access_token'].split('.')[0]]['version'] == context.version
+    assert context.grants.verify(context.second['access_token'], resource=context.args['resource']) == context.person
+
+
+@when('it exchanges, refreshes and replays a spent token')
+def step(context):
+    import json
+    context.events = []
+    context.grants = g.Grants(context.store, 'https://cms.example', clock=lambda: context.now, audit=context.events.append)
+    context.now += 10
+    context.grants.refresh(context.tokens['refresh_token'], client='client', resource=context.args['resource'])
+    refused(lambda: context.grants.refresh(context.tokens['refresh_token'], client='client', resource=context.args['resource']))
+    context.audit_text = json.dumps(context.events)
+
+@then('the audit events record only stage, outcome and an opaque grant identifier')
+def step(context):
+    assert [(e['stage'], e['outcome']) for e in context.events] == [('refresh', 'ok'), ('refresh', 'replay_revoked')]
+    assert all(set(e) == {'stage', 'outcome', 'grant'} for e in context.events)
+    for secret in (*context.tokens.values(), context.person['accessToken'], context.person['idToken']):
+        assert str(secret) not in context.audit_text
