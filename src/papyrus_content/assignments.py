@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -153,6 +154,84 @@ def apply_assignment_action(
     )
     upload_attachment_body(client, attachment["attachment"], attachment["body"])
     client.upsert("ModelAttachment", attachment["attachment"])
+
+
+ASSIGNMENT_ACTION_MUTATIONS = {
+    "claim": "claimAssignment",
+    "release": "releaseAssignment",
+    "complete": "completeAssignment",
+    "cancel": "cancelAssignment",
+    "reopen": "reopenAssignment",
+}
+
+_CLAIM_ARGUMENTS = (
+    ("assigneeKey", "String"),
+    ("assigneeType", "String"),
+    ("assigneeId", "String"),
+    ("claimTtlSeconds", "Int"),
+)
+
+
+def assignment_action_mutation(action: str) -> str:
+    """The data API's own mutation for a status action, which an editor may call (`allow.groups(categoryWriteGroups)`)."""
+    field = ASSIGNMENT_ACTION_MUTATIONS.get(action)
+    if not field:
+        raise ValueError(f"Unsupported assignment action: {action}")
+    arguments = [("assignmentId", "ID!"), *(_CLAIM_ARGUMENTS if action == "claim" else ()),
+                 ("actorSub", "String"), ("actorLabel", "String"), ("note", "String")]
+    declared = ", ".join(f"${name}: {kind}" for name, kind in arguments)
+    passed = ", ".join(f"{name}: ${name}" for name, _ in arguments)
+    return (f"mutation AssignmentAction({declared}) {{\n  {field}({passed}) {{\n"
+            "    ok assignmentId eventId status action assigneeKey claimExpiresAt\n  }\n}")
+
+
+def request_assignment_action(
+    client: PapyrusGraphQLAuthoringClient,
+    *,
+    auth_claims: dict[str, Any],
+    action: str,
+    assignment_id: str,
+    options: dict[str, Any] | None = None,
+    actor_label: str | None = None,
+) -> dict[str, Any]:
+    """Move an Assignment on the signed-in lane through the data API's status mutation (claimAssignment, releaseAssignment,
+    completeAssignment, cancelAssignment, reopenAssignment). The server writes the Assignment, its AssignmentEvent, the event's
+    metadata attachment and the newsroom summary; raw Assignment, AssignmentEvent and ModelAttachment writes are operator-only
+    (PPY-b69bba76). With no actor named, the server records the signed-in person from the token."""
+    options = options or {}
+    field = ASSIGNMENT_ACTION_MUTATIONS.get(action)
+    if not field:
+        raise ValueError(f"Unsupported assignment action: {action}")
+    current = client.get_record("Assignment", assignment_id)
+    if not current:
+        raise ValueError(f"Assignment {assignment_id} was not found.")
+    named_actor = (normalize_string(options.get("assignee-key")) or normalize_string(options.get("assignee"))
+                   or normalize_string(options.get("actor")))
+    variables: dict[str, Any] = {
+        "assignmentId": assignment_id,
+        "actorSub": normalize_string(auth_claims.get("sub")),
+        "actorLabel": normalize_string(actor_label) or named_actor or normalize_string(auth_claims.get("email")),
+        "note": normalize_string(options.get("note")),
+    }
+    if action == "claim":
+        if named_actor or auth_claims.get("email") or auth_claims.get("sub"):
+            claim_identity = resolve_cli_claim_identity(options, auth_claims)
+            if active_claim_held_by_different_assignee(current, claim_identity["assigneeKey"], _utc_now()):
+                raise ValueError(f"Assignment {assignment_id} is already claimed by {current.get('assigneeKey')}.")
+            variables.update(claim_identity)
+        ttl = options.get("claim-ttl-seconds")
+        variables["claimTtlSeconds"] = None if ttl is True or ttl is None else int(str(ttl))
+    try:
+        data = client.graphql(assignment_action_mutation(action), variables)
+    except Exception as error:
+        refusal = re.search(r"Assignment \S+ is already claimed by [^;]+?\.(?=;|$)|Cannot \w+ \w+ assignment [^;]+?\.(?=;|$)", str(error))
+        if refusal:
+            raise ValueError(refusal.group(0)) from error
+        raise
+    result = (data or {}).get(field) or {}
+    if not result.get("ok"):
+        raise ValueError(f"{field} did not move Assignment {assignment_id}.")
+    return {**result, "previousStatus": current.get("status")}
 
 
 def assignment_status_for_action(action: str, current_status: str | None) -> str:
