@@ -180,9 +180,28 @@ def test_the_hand_written_usage_names_every_flag_the_generated_spec_has():
     from papyrus_content.images.cli_generated import COMMANDS
 
     entries = [entry for entry in COMMANDS if entry["group"] == "agents"]
-    assert sorted(entry["op"] for entry in entries) == ["agents_pause", "agents_pauses", "agents_redirect", "agents_resume", "agents_wake", "agents_wake_overdue"]
+    assert sorted(entry["op"] for entry in entries) == ["agents_pause", "agents_pauses", "agents_redirect", "agents_resume", "agents_run_writes", "agents_undo", "agents_wake", "agents_wake_overdue"]
     for entry in entries:
         usage = usage_for_path(["agents", *entry["words"]])
         assert usage is not None, entry["words"]
         for flag in re.findall(r"--[a-z-]+", entry["usage"]):
             assert flag in usage.usage, (entry["words"], flag)
+
+
+def test_the_automation_page_function_undoes_a_run_for_an_editor_and_refuses_anyone_else():
+    from papyrus_content.agent_run_undo_fakes import UndoBackend, rate
+    from papyrus_content.automation_view import handle
+
+    backend = UndoBackend()
+    rate(backend, "run-1", {"s1": 4})
+    request = json.dumps({"op": "agents_undo", "run": "run-1", "reason": "Wrong guidelines"})
+
+    def answer(identity, body=request):
+        return handle(amplify_function_event("Mutation", "agentWake", {"input": body}, identity), env={}, client_factory=lambda: backend)
+
+    assert answer(user_pool_identity("rita", ["reader"]))["error"] == "not_authorized" and backend.suggestion("s1")["starSuggestion"] == 4
+    done = answer(user_pool_identity("edie", ["editor"], email="edie@example.test"))
+    assert done["ok"] is True and done["result"]["undoneBy"] == "edie@example.test" and done["result"]["counts"]["restored"] == 2 and backend.suggestion("s1") == {}
+    assert answer(user_pool_identity("edie", ["editor"]), json.dumps({"op": "agents_undo", "run": "run-1"}))["error"] == "invalid_input", "the reason is required"
+    refused = answer(user_pool_identity("edie", ["editor"]), json.dumps({"op": "agents_undo", "run": "nope", "reason": "r"}))
+    assert (refused["ok"], refused["error"]) == (False, "not_found")

@@ -13,13 +13,14 @@ Three operations, one Lambda:
 * `agentWake(input)` is the poke-in operation `agents_wake` (`agent_poke_in.wake`, PPY-e6f31e; with `op` `agents_redirect`, `agent_poke_in.redirect`: the same wake sent again with a person's instruction as steering): one agent's latest wake for one subject goes on the
   site's wake queue again, once. Editors and admins only, as `papyrus agents wake` asks for it. With `op` `agents_wake_overdue` it is Today's Wake now on
   an Overdue Delivery or soft review deadline (`overdue.wake_now`, PPY-97180c): the record's own follow-up timer wake goes on the queue again with the same
-  key, as `papyrus agents wake-overdue` asks for it.
+  key, as `papyrus agents wake-overdue` asks for it. With `op` `agents_undo` it is `agent_run_undo.undo` (PPY-e6f31e): one run's recorded writes are taken back where the records
+  still stand as the run left them, and what cannot be taken back is listed; as `papyrus agents undo` asks for it.
 * `acknowledgeRun(runId)` takes one run off Today's attention list (`run_attention.acknowledge`): Acknowledge for a failure, Settle for an
   Outcome unknown. It records who and when; the run stays in the history. Editors and admins only; an IAM caller is refused.
 
 The Lambda holds `dynamodb:GetItem` and `dynamodb:Query` on the monitoring table, `PutItem` for the Run now row,
 `lambda:InvokeFunction` on the procedure runner, and `appsync:GraphQL` on a few fields of its own site's API (one of them a write:
-`updateProcedureRun`, for acknowledging a run).
+`updateProcedureRun`, for acknowledging a run; undoing a run adds the writes that take back a rating suggestion, a review row and a Delivery).
 Trigger rows are read only for the publication this site is, so an editor cannot read another publication's runs.
 Errors are states, never stack traces; the cause goes to the log by type only.
 """
@@ -142,15 +143,17 @@ def _wake(event: dict, supplied, *, env, client_factory, invoker) -> dict:
         request = json.loads(supplied) if isinstance(supplied, str) else supplied
     except json.JSONDecodeError:
         return {"ok": False, "error": "invalid_input", "message": "The input must be a JSON object."}
-    if not isinstance(request, dict) or request.get("op") not in (None, "agents_wake", REDIRECT, WAKE_OVERDUE):
-        return {"ok": False, "error": "invalid_input", "message": "The input is the agents_wake operation's (agent, subject and reason), agents_redirect's (agent, subject and say) or agents_wake_overdue's (record, id and reason)."}
+    if not isinstance(request, dict) or request.get("op") not in (None, "agents_wake", REDIRECT, UNDO, WAKE_OVERDUE):
+        return {"ok": False, "error": "invalid_input", "message": "The input is the agents_wake operation's (agent, subject and reason), agents_redirect's (agent, subject and say), agents_undo's (run and reason) or agents_wake_overdue's (record, id and reason)."}
     name = request.get("op") or "agents_wake"
     arguments = {key: value for key, value in request.items() if key != "op"}
     problem = check(operation(name).input, arguments)
     if problem:
         return {"ok": False, "error": "invalid_input", "message": problem[1]}
     if request.get("actorKind") == "agent":
-        return {"ok": False, "error": "human_required", "message": f"{'A redirect' if name == REDIRECT else 'Wake now'} is a person's request. Nothing was sent."}
+        return {"ok": False, "error": "human_required", "message": f"{'A redirect' if name == REDIRECT else 'Undo' if name == UNDO else 'Wake now'} is a person's request. Nothing was {'changed' if name == UNDO else 'sent'}."}
+    if name == UNDO:
+        return _undo(event, arguments, env=env, client_factory=client_factory)
     if name == WAKE_OVERDUE:
         return _wake_overdue(event, arguments, env=env, client_factory=client_factory, invoker=invoker)
     try:
@@ -184,6 +187,24 @@ def _acknowledge(event: dict, run_id, *, env, client_factory, now) -> dict:
 
 WAKE_OVERDUE = "agents_wake_overdue"
 REDIRECT = "agents_redirect"
+UNDO = "agents_undo"
+
+
+def _undo(event: dict, arguments: dict, *, env, client_factory) -> dict:
+    """Undo one run (``agent_run_undo.undo``), as the person asking: the run's recorded writes are taken back where the records still stand as the run left them."""
+    from .agent_policy.document import PolicyError
+    from .agent_poke_in import PokeInError
+    from .agent_run_undo import undo
+    from .images.handlers import Caller
+
+    try:
+        client = (client_factory or default_client_factory(env))()
+        return {"ok": True, "result": undo(client, getattr(client, "tenant_id", None), Caller(kind="person", subject=actor_label(event)), run_id=arguments["run"], reason=arguments["reason"])}
+    except (PolicyError, PokeInError) as error:
+        return {"ok": False, "error": error.code, "message": error.message}
+    except Exception as error:   # the browser gets a state; the cause goes to the log by type only
+        LOG.error("agent undo failed: %s", type(error).__name__)
+        return {"ok": False, "error": "service_unavailable", "message": "The run could not be undone right now. Some of its writes may already be taken back; undo is safe to ask again in a minute."}
 
 
 def _wake_overdue(event: dict, arguments: dict, *, env, client_factory, invoker) -> dict:

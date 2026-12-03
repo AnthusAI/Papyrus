@@ -18,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
+from papyrus_content import agent_run_writes
 from papyrus_content.agent_policy.resolve import PolicyState, decide_start, effective
 from papyrus_content.agent_rungs import RUNGS
 from papyrus_content.images.operations import operation as operation_named
@@ -86,6 +87,7 @@ class GateRun:
         self.policy, self.responsibility, self.run_id, self.context = policy, responsibility, run_id, dict(context or {})
         self.approvals = dict(approvals or {})
         self.answers: list[GateAnswer] = []
+        self.writes: list[dict[str, Any]] = []   # what the run changed, in order (agent_run_writes.py): the run record's ``writes``
 
     def ask(self, operation: str, context: Mapping[str, str] | None = None) -> GateAnswer:
         answer = decide(self.policy, "agent", operation, self.responsibility, {**self.context, **(context or {})})
@@ -94,6 +96,10 @@ class GateRun:
             answer = replace(answer, answer=ALLOWED, reason=f"A person approved {operation} in review request {request_id}.", approved_in=request_id)
         self.answers.append(answer)
         return answer
+
+    def wrote(self, operation: str, arguments: Mapping[str, Any], result: Mapping[str, Any]) -> None:
+        """A call this run made succeeded and changed a record: keep what it changed, for the run record and for undoing the run."""
+        self.writes.extend(agent_run_writes.witness(operation, arguments, result))
 
     @property
     def review_request(self) -> dict[str, Any] | None:

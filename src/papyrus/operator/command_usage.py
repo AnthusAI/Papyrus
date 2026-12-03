@@ -328,6 +328,10 @@ _ENTRIES = dict([
      "--agent AGENT --subject SUBJECT --reason TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
   _e("agents redirect", "Redirect one agent for one subject: its latest wake for that subject goes on the site's wake queue again with your instruction (--say), and the run is given the instruction as steering, as written, and re-reads the subject. A paused agent starts nothing. Editor or admin who is a person.",
      "--agent AGENT --subject SUBJECT --say TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
+  _e("agents writes", "List what one run wrote, in the order it wrote it and in words: the records it changed, from the run's own record (names and ids, never text). Changes nothing. A run that did not complete, or whose agent does not list its writes, has none to show.",
+     "--run RUN_ID [--input-file PATH]", "editor", "reads", ""),
+  _e("agents undo", "Undo one run: take back what it wrote where the records still stand as the run left them (a rating suggestion taken off the Story, a Story taken out of the day's review, a Delivery that had not gone withdrawn), leave alone what somebody changed since, and list what cannot be taken back (a sent email, a post, anything the run record does not describe) without touching it. Safe to run again. Who and why are kept on the run record. --dry-run lists the run's writes instead. Editor or admin who is a person.",
+     "--run RUN_ID --reason TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
   _e("agents wake-overdue", "Wake now one Overdue record that a follow-up timer wakes (a Delivery, or a soft review's deadline; Today lists them): its timer's wake goes on the site's wake queue again, with the same key, and runs once. Refused, sending nothing, when the record is not Overdue. Editor or admin who is a person.",
      "--record Delivery|ReviewRequest --id ID --reason TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
   # ---- guidelines (the operation table, src/papyrus_content/images/operations.py, is the source of the flags; a test keeps these in step) -------------
