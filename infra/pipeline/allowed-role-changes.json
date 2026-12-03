@@ -79,6 +79,30 @@
     {
       "fingerprint": "27dae9cc3e47",
       "reason": "PPY-daf673: SharedPlanRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "8b6a5ceeb546",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "135f71e488dc",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "ef0997fe1aae",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "5ca2bb415690",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "7d15ea829716",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "b4a75b91c2d0",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
     }
   ]
 }
