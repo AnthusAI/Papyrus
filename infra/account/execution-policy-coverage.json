@@ -204,6 +204,14 @@
         "backend:features"
       ]
     },
+    "AWS::CloudFront::ResponseHeadersPolicy": {
+      "actions": [
+        "cloudfront:*"
+      ],
+      "foundIn": [
+        "backend:features"
+      ]
+    },
     "AWS::CloudWatch::Alarm": {
       "actions": [
         "cloudwatch:*"
