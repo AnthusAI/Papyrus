@@ -126,6 +126,7 @@ STALE_FINAL_REASON = "job pending longer than the allowed time; reconcile manual
 AWAITING = "awaiting"
 NEW_REFERENCE = "monitor.new_reference"   # what a monitor wake is about, in its wake key
 MIN_REMAINING_SECONDS = 120            # do not start another item with less time than this
+PLAN_RESERVE_SECONDS = 30              # a monitor-stories plan writes no further step rows with less time than this: the head, the pointer and the queue messages need it
 WORKER_ACTOR = "papyrus-monitoring-worker"   # the intake's own curation actor; never a human
 # A human curator is recorded as `user:<x>` (CLI), the editor's sign-in email, a Cognito username
 # (`google_<digits>`) or a Cognito sub (UUID). Everything else (worker, `ai`, `system:*`, `worker:*`,
@@ -1019,6 +1020,12 @@ class RouterStore(DynamoStore):
 
     def put_any(self, monitor_id, record):
         self.table.put_item(Item=decimalize(record))
+
+    def put_many(self, monitor_id, records):
+        """Writes the records in one batched request (the caller hands over at most DynamoDB's 25); unprocessed items are sent again by the batch writer."""
+        with self.table.batch_writer() as batch:
+            for record in records:
+                batch.put_item(Item=decimalize(record))
 
     def acquire_router_lock(self, monitor_id, owner, now, lease=LEASE_SECONDS, sk=ROUTER_LOCK_SK) -> bool:
         try:
@@ -2838,7 +2845,8 @@ class Router:
                     if self.story_queue is not None:
                         # The plan: read once, queue each step; a worker drafts one step per invocation (ideas/story_plan.py).
                         sqs, queue_url = self.story_queue
-                        result = self.story_planner(self.client(publication), publication, store=self.store, monitor_id=self.monitor_id, sqs=sqs, queue_url=queue_url, **options)
+                        result = self.story_planner(self.client(publication), publication, store=self.store, monitor_id=self.monitor_id, sqs=sqs, queue_url=queue_url,
+                                                    write_out_of_time=lambda: self.time_left() < PLAN_RESERVE_SECONDS, **options)
                     else:
                         result = self.story_drafter(self.client(publication), publication, **options)
                 except Exception as error:  # noqa: BLE001 - never fails the run
