@@ -7689,6 +7689,241 @@
           "shown"
         ]
       }
+    },
+    {
+      "name": "agents_run_writes",
+      "audience": "staff",
+      "description": "List what one run wrote, in the order it wrote it and in words: the records it changed, from the run's own record. Changes nothing.",
+      "agentAllowed": true,
+      "agentRung": "observe",
+      "agentRefusal": "human_required",
+      "effect": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The run's id, as Today and the Automation page list it."
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "writes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "operation": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "says": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "operation",
+                "says"
+              ]
+            }
+          },
+          "undone": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "by": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "at": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": []
+            },
+            "description": "Each time a person undid the run: who, when and why."
+          }
+        },
+        "required": [
+          "runId",
+          "writes",
+          "undone"
+        ]
+      }
+    },
+    {
+      "name": "agents_undo",
+      "audience": "staff",
+      "description": "Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back.",
+      "agentAllowed": false,
+      "agentRung": "person",
+      "agentRefusal": "human_required",
+      "effect": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The run's id, as Today and the Automation page list it."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why, in plain words. It is recorded with who and when."
+          }
+        },
+        "required": [
+          "run",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "undoneBy": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "restored",
+                    "already_undone",
+                    "changed_since",
+                    "cannot_undo"
+                  ]
+                },
+                "says": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "status",
+                "says"
+              ]
+            }
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "restored": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "already_undone": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "changed_since": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cannot_undo": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": []
+          },
+          "says": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The whole answer in one sentence."
+          }
+        },
+        "required": [
+          "runId",
+          "undoneBy",
+          "reason",
+          "changes",
+          "counts",
+          "says"
+        ]
+      }
     }
   ]
 }

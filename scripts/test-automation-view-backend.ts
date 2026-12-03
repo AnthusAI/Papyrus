@@ -43,11 +43,18 @@ assert.match(acknowledge, /groups: \["editor", "admin"\]|groups: \["editor","adm
 assert.ok(!/allow: public|allow: private|provider: apiKey|identityPool/.test(acknowledge), "no public, API-key or guest access");
 assert.match(acknowledge, /runId: String!/, "the run is required");
 
-// The function reads its own site's API; its one write there is the acknowledgement of a run.
+// The function reads its own site's API. Its writes there are the acknowledgement of a run and what undoing a run takes back (PPY-e6f31e): the suggestion on a Story, a row of a review,
+// and a Delivery that had not gone with its Announcement; each is a write conditional on the record still standing as the run left it.
 assert.deepEqual([...AUTOMATION_VIEW_FUNCTION_FIELDS].sort(), [
+  "Mutation/fields/updateAnnouncementDecision",
+  "Mutation/fields/updateDelivery",
+  "Mutation/fields/updateItem",
   "Mutation/fields/updateProcedureRun",
+  "Mutation/fields/updateReviewRequest",
+  "Query/fields/getAnnouncementDecision",
   "Query/fields/getAutomation",
   "Query/fields/getDelivery",
+  "Query/fields/getItem",
   "Query/fields/getNewsroomProcedureDefinition",
   "Query/fields/getProcedureRun",
   "Query/fields/getReviewRequest",
@@ -56,6 +63,7 @@ assert.deepEqual([...AUTOMATION_VIEW_FUNCTION_FIELDS].sort(), [
   "Query/fields/listAutomationsByTenant",
   "Query/fields/listDeliveriesByAnnouncementAndCreatedAt",
   "Query/fields/listDeliveriesByDueKeyAndDueAt",
+  "Query/fields/listItemsByLineageAndVersion",
   "Query/fields/listItemsByScheduleStateAndScheduledPublishAt",
   "Query/fields/listProcedureRunsByAttentionKeyAndDueAt",
   "Query/fields/listProcedureRunsByAutomationAndRequestedAt",
@@ -64,7 +72,9 @@ assert.deepEqual([...AUTOMATION_VIEW_FUNCTION_FIELDS].sort(), [
   "Query/fields/listReviewRequestsByReviewStateKeyAndUpdatedAt",
   "Query/fields/listSemanticRelationsBySubjectState",
 ]);
-assert.deepEqual(AUTOMATION_VIEW_FUNCTION_FIELDS.filter((field) => !field.startsWith("Query/")), ["Mutation/fields/updateProcedureRun"], "the one write is acknowledging a run");
+assert.deepEqual(AUTOMATION_VIEW_FUNCTION_FIELDS.filter((field) => !field.startsWith("Query/")).sort(), [
+  "Mutation/fields/updateAnnouncementDecision", "Mutation/fields/updateDelivery", "Mutation/fields/updateItem", "Mutation/fields/updateProcedureRun", "Mutation/fields/updateReviewRequest",
+], "the writes are acknowledging a run and undoing one; no create and no delete");
 
 // Run now writes one monitoring row in a monitor's partition and puts a wake on its site's queue (wake-queue.ts allowWakeSending), and does nothing else.
 assert.deepEqual(AUTOMATION_RUN_NOW_TABLE_ACTIONS, ["dynamodb:PutItem"]);

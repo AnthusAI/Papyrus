@@ -74,6 +74,8 @@ export type ImageOperationName =
   | "agents_wake"
   | "agents_redirect"
   | "agents_wake_overdue"
+  | "agents_run_writes"
+  | "agents_undo"
 ;
 
 export type ImageErrorCode =
@@ -2147,6 +2149,61 @@ export type AgentsWakeOverdueResult = {
   shown: string;
 };
 
+/** List what one run wrote, in the order it wrote it and in words: the records it changed, from the run's own record. Changes nothing. */
+export type AgentsRunWritesInput = {
+  /** The run's id, as Today and the Automation page list it. */
+  run: string;
+};
+
+export type AgentsRunWritesResult = {
+  runId: string;
+  agent?: string | null;
+  subject?: string | null;
+  outcome?: string | null;
+  writes: {
+    kind: string;
+    id: string;
+    operation: string;
+    says: string;
+  }[];
+  /** Each time a person undid the run: who, when and why. */
+  undone: {
+    by?: string;
+    at?: string;
+    reason?: string;
+  }[];
+};
+
+/** Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back. */
+export type AgentsUndoInput = {
+  /** The run's id, as Today and the Automation page list it. */
+  run: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AgentsUndoResult = {
+  runId: string;
+  agent?: string | null;
+  subject?: string | null;
+  undoneBy: string;
+  reason: string;
+  changes: ({
+    kind: string;
+    id: string;
+    status: "restored" | "already_undone" | "changed_since" | "cannot_undo";
+    says: string;
+  })[];
+  counts: {
+    restored?: number;
+    already_undone?: number;
+    changed_since?: number;
+    cannot_undo?: number;
+  };
+  /** The whole answer in one sentence. */
+  says: string;
+};
+
 export interface ImageOperations {
   image_profile_get: { input: ImageProfileGetInput; result: ImageProfileGetResult };
   image_profile_resolve: { input: ImageProfileResolveInput; result: ImageProfileResolveResult };
@@ -2219,6 +2276,8 @@ export interface ImageOperations {
   agents_wake: { input: AgentsWakeInput; result: AgentsWakeResult };
   agents_redirect: { input: AgentsRedirectInput; result: AgentsRedirectResult };
   agents_wake_overdue: { input: AgentsWakeOverdueInput; result: AgentsWakeOverdueResult };
+  agents_run_writes: { input: AgentsRunWritesInput; result: AgentsRunWritesResult };
+  agents_undo: { input: AgentsUndoInput; result: AgentsUndoResult };
 }
 
 /** What each operation is, for the transport: read operations are queries, write and spend operations are mutations. */
@@ -2294,6 +2353,8 @@ export const IMAGE_OPERATIONS = {
   agents_wake: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents wake" },
   agents_redirect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents redirect" },
   agents_wake_overdue: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents wake-overdue" },
+  agents_run_writes: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus agents writes" },
+  agents_undo: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents undo" },
 } as const;
 
 /** `group` says which door: images go through imageRead and imageWrite, guidelines through guidelinesRead and guidelinesWrite; announcements, ratings, handoffs and translations have no door yet (the console reads and writes their models directly); agents go through agentPolicyChange (pause, resume, pauses) and agentWake (wake). */

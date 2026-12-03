@@ -176,7 +176,7 @@ def newsroom_wake(context, agent, subject, reason):
     return context.poke_answer
 
 
-def command_line(context, argv, *, person=ADA, actor="person"):
+def command_line(context, argv, *, person=ADA, actor="person", client=None, previews=None):
     """`papyrus agents <argv>` on the operator's lane: the operation table's adapter and the poke-in handlers over this site's records."""
     patches = [(user_auth_mode, "user_auth_requested", lambda: False),
                (agent_poke_in_handlers, "_site_store", lambda client: site(context).site_store),
@@ -188,7 +188,8 @@ def command_line(context, argv, *, person=ADA, actor="person"):
         setattr(owner, name, value)
     try:
         out = io.StringIO()
-        images_cli.command(argv, group="agents", handlers=agent_poke_in_handlers.signed_in_handlers(client_factory=lambda: site(context).backend), environ={}, stdout=out)
+        images_cli.command(argv, group="agents", handlers=agent_poke_in_handlers.signed_in_handlers(client_factory=lambda: client or site(context).backend), environ={}, stdout=out,
+                           previews=previews)
     finally:
         for owner, name, value in saved:
             setattr(owner, name, value)
@@ -474,6 +475,13 @@ def recorded_requests(context):
                 return {"agentPolicyChange": json.dumps({"ok": True, "result": {}}), "agentWake": json.dumps({"ok": True, "result": {}})}
             return {"listProcedureRunsByAutomationAndRequestedAt": {"items": [], "nextToken": None}}
 
+        def _require_row_in_tenant(self, model_name, record_id):   # the rows are the site's own
+            return None
+
+        def get_record(self, model, record_id):   # a day's review of two Stories, open
+            links = [{"type": "story", "id": lineage, "label": f"{lineage}: 4 stars suggested", "rating": {"stars": 4}} for lineage in ("story-1", "story-2")]
+            return {"id": record_id, "state": "open", "mode": "soft_review", "updatedAt": "2026-11-23T10:00:00Z", "links": json.dumps(links), "history": "[]"}
+
     client = RecordingClient()
     ledger = agent_poke_in.RunLedger(client, TENANT)
     ledger.runs_since("announce", "2026-11-23T10:00:00Z")
@@ -483,6 +491,14 @@ def recorded_requests(context):
     client.graphql(agent_poke_in_handlers.AGENT_POLICY_CHANGE, {"input": json.dumps({"op": "agents_pause", "reason": "r"})})
     client.graphql(agent_poke_in_handlers.AGENT_WAKE, {"input": json.dumps({"op": "agents_wake", "agent": "announce", "subject": "s1", "reason": "r"})})
     client.graphql(agent_poke_in_handlers.AGENT_WAKE, {"input": json.dumps({"op": "agents_redirect", "agent": "announce", "subject": "s1", "say": "s"})})
+    client.graphql(agent_poke_in_handlers.AGENT_WAKE, {"input": json.dumps({"op": "agents_undo", "run": "run-1", "reason": "r"})})
+    from papyrus_content import rating_suggestions
+
+    rating_suggestions.clear_suggestion(client, "story-1-v1", "run-1")   # the conditional writes an undo makes: a suggestion off a Story, Stories out of a review
+    rating_suggestions.take_out_of_daily_review(client, "rr-ratings-2026-11-23", ["story-1"], by="edie@example.test")
+    from papyrus_content import agent_run_undo
+
+    agent_run_undo._keep(client, {"id": "run-1", "output": json.dumps({"result": {}})}, {"by": "edie@example.test", "at": "2026-11-23T10:00:00Z", "reason": "r", "changes": []})
     context.poke_requests = client.requests
 
 
@@ -500,3 +516,187 @@ def poke_requests_match_schema(context):
     assert len(verdicts) == len(context.poke_requests), run.stderr[-2000:] or run.stdout[-2000:]
     rejected = [verdict for verdict in verdicts if verdict["problems"]]
     assert not rejected, "the schema refuses: " + json.dumps(rejected, indent=2)
+
+
+# --- undo ------------------------------------------------------------------------------------------------------------------------------------------
+
+
+def undo_backend(context):
+    """The site's Stories, review requests, Announcements, Deliveries and run records for undo; the rating and announce agents run for real over it (``agent_run_undo_fakes``)."""
+    if getattr(context, "undo_site", None) is None:
+        from papyrus_content.agent_run_undo_fakes import UndoBackend
+
+        context.undo_site, context.undo_answer, context.undo_runs = UndoBackend(), None, {}
+    return context.undo_site
+
+
+def undo_snapshot(context):
+    import copy
+
+    context.undo_before = copy.deepcopy(undo_backend(context).records)
+
+
+@given('the rating agent\'s run "{run}" suggested these stars')
+def rating_run(context, run):
+    from papyrus_content import agent_run_undo_fakes as fakes
+
+    fakes.rate(undo_backend(context), run, {row["story"]: int(row["stars"]) for row in context.table})
+
+
+@given('the announce agent\'s run "{run}" drafted the email for Story "{story}"')
+def announce_run(context, run, story):
+    from papyrus_content import agent_run_undo_fakes as fakes
+
+    fakes.announce(undo_backend(context), run, story)
+
+
+@given('the announce agent\'s run "{run}" drafted the email for Story "{story}", and the email went out')
+def announce_run_sent(context, run, story):
+    from papyrus_content import agent_run_undo_fakes as fakes
+
+    fakes.announce(undo_backend(context), run, story, send=True)
+
+
+@given('a person rated "{story}" {stars:d} stars since')
+def rated_since(context, story, stars):
+    undo_backend(context).rate(story, stars, by="ada")
+
+
+@given('a run "{run}" that recorded no list of its writes')
+def run_without_writes(context, run):
+    undo_backend(context).add_run(run, agent="research", output={"summary": "done", "result": {"summary": "done"}})
+
+
+def undo_by(context, run, door, reason, *, person=EDIE, actor="person"):
+    backend = undo_backend(context)
+    undo_snapshot(context)
+    if door == NEWSROOM:
+        event = amplify_function_event("Mutation", "agentWake", {"input": json.dumps({"op": "agents_undo", "run": run, "reason": reason})},
+                                       user_pool_identity("edie", ["editor"], email=person))
+        context.undo_answer = automation_function(event, env={}, client_factory=lambda: backend)
+    else:
+        assert door == COMMAND_LINE, door
+        context.undo_answer = command_line(context, ["undo", "--run", run, "--reason", reason], person=person, actor=actor, client=backend)
+
+
+@when('Edie undoes run "{run}" {door} because "{reason}"')
+def edie_undoes(context, run, door, reason):
+    undo_by(context, run, door, reason)
+
+
+@when('an agent asks the command line to undo run "{run}" because "{reason}"')
+def agent_undoes(context, run, reason):
+    undo_by(context, run, COMMAND_LINE, reason, actor="agent")
+
+
+@when('Edie asks the command line to preview undoing run "{run}"')
+def edie_previews(context, run):
+    undo_snapshot(context)
+    from papyrus_content.agent_definitions.cli import PREVIEWS
+
+    context.undo_answer = command_line(context, ["undo", "--run", run, "--reason", "Looking first", "--dry-run"], person=EDIE, client=undo_backend(context), previews=PREVIEWS)
+
+
+def undone(context):
+    return result_of(context.undo_answer)
+
+
+def change_for(context, record):
+    changes = [change for change in undone(context)["changes"] if change["id"] == record]
+    assert len(changes) == 1, (record, undone(context)["changes"])
+    return changes[0]
+
+
+def email_delivery_of(context, story):
+    from papyrus_content.announcements.records import announcement_id, story_published_key
+
+    (row,) = [row for row in undo_backend(context).rows("Delivery") if row["announcementId"] == announcement_id(story_published_key(story)) and row["channel"] == "email"]
+    return row
+
+
+@then("the undo counts {restored:d} restored, {already:d} already undone, {changed:d} changed since and {cannot:d} cannot be undone")
+def undo_counts(context, restored, already, changed, cannot):
+    assert undone(context)["counts"] == {"restored": restored, "already_undone": already, "changed_since": changed, "cannot_undo": cannot}, undone(context)
+
+
+@then('the undo marked "{record}" as "{status}"')
+def undo_status(context, status, record):
+    assert change_for(context, record)["status"] == status, change_for(context, record)
+
+
+@then('the undo answered "{status}" for "{record}", saying "{words}"')
+def undo_status_saying(context, status, record, words):
+    change = change_for(context, record)
+    assert change["status"] == status and words in change["says"], change
+
+
+@then('the undo answered "{status}" for the email Delivery of "{story}", saying "{words}"')
+def undo_delivery_status(context, status, story, words):
+    change = change_for(context, email_delivery_of(context, story)["id"])
+    assert change["status"] == status and words in change["says"], change
+
+
+@then('"{first}" and "{second}" carry no suggestion')
+def no_suggestions(context, first, second):
+    assert undo_backend(context).suggestion(first) == {} and undo_backend(context).suggestion(second) == {}
+
+
+@then('"{story}" carries no suggestion')
+def no_suggestion(context, story):
+    assert undo_backend(context).suggestion(story) == {}, undo_backend(context).suggestion(story)
+
+
+@then('"{story}" keeps its rating of {rating:d} stars and its suggestion of {stars:d} stars')
+def keeps_rating(context, story, rating, stars):
+    row = undo_backend(context).items[f"{story}-v1"]
+    assert row["starRating"] == rating and row["starSuggestion"] == stars, row
+
+
+@then("the day's review is withdrawn")
+def review_withdrawn(context):
+    assert [row["state"] for row in undo_backend(context).rows("ReviewRequest")] == ["withdrawn"]
+
+
+@then('the day\'s review links only "{story}"')
+def review_links_only(context, story):
+    (review,) = undo_backend(context).rows("ReviewRequest")
+    assert review["state"] == "open" and [link["id"] for link in json.loads(review["links"])] == [story], review
+
+
+@then('the email Delivery for "{story}" is "{state}" and its Announcement is "{announcement}"')
+def delivery_state(context, story, state, announcement):
+    row = email_delivery_of(context, story)
+    assert row["state"] == state, row
+    assert undo_backend(context).records["AnnouncementDecision"][row["announcementId"]]["state"] == announcement
+
+
+@then('the run "{run}" records that Edie undid it because "{reason}"')
+def run_keeps_undo(context, run, reason):
+    kept = undo_backend(context).run_output(run)["undo"]
+    assert (kept[0]["by"], kept[0]["reason"]) == (EDIE, reason) and kept[0]["at"], kept
+
+
+@then('the run "{run}" keeps two undo requests by Edie: first "{first}", then "{second}"')
+def run_keeps_both(context, run, first, second):
+    kept = undo_backend(context).run_output(run)["undo"]
+    assert [(entry["by"], entry["reason"]) for entry in kept] == [(EDIE, first), (EDIE, second)], kept
+
+
+@then('the preview lists "{first}" and "{second}"')
+def preview_lists(context, first, second):
+    answer = context.undo_answer
+    assert answer["ok"] and answer["result"]["dryRun"] is True, answer
+    assert [write["says"] for write in answer["result"]["preview"]["writes"]] == [first, second], answer["result"]["preview"]
+
+
+@then('the undo is refused as "{code}", saying "{words}"')
+def undo_refused(context, code, words):
+    answer = context.undo_answer
+    error = answer["error"]["code"] if isinstance(answer.get("error"), dict) else answer.get("error")
+    message = answer["error"]["message"] if isinstance(answer.get("error"), dict) else answer.get("message")
+    assert answer["ok"] is False and error == code and words in message, answer
+
+
+@then("the site's records are as they were")
+def no_record_changed(context):
+    assert undo_backend(context).records == context.undo_before
