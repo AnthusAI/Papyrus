@@ -47,9 +47,30 @@ class Conditional(Exception):
     response = {"Error": {"Code": "ConditionalCheckFailedException"}}
 
 
+class FakeBatch:
+    """``Table.batch_writer()``: the items put inside the block are one request (``FakeTable.batches`` keeps each request's sort keys)."""
+
+    def __init__(self, table):
+        self.table, self.keys = table, []
+
+    def __enter__(self):
+        return self
+
+    def put_item(self, Item):
+        self.table.put_item(Item)
+        self.keys.append(Item["sk"])
+
+    def __exit__(self, *exc):
+        self.table.batches.append(self.keys)
+
+
 class FakeTable:
     def __init__(self):
         self.items = {}
+        self.batches = []
+
+    def batch_writer(self):
+        return FakeBatch(self)
 
     @staticmethod
     def _types(value):

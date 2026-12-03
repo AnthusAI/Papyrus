@@ -222,7 +222,7 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
                      read_watermark: Callable[[], str | None] = lambda: None, write_watermark: Callable[[str], None] = lambda value: None,
                      vector_out_of_time: Callable[[], bool] | None = None, signal_out_of_time: Callable[[], bool] | None = None,
                      on_summary_written: Callable[[list[dict[str, Any]]], None] | None = None, transport: Callable | None = None, fetch: Any = None,
-                     retry_memory: Any = None) -> dict[str, Any]:
+                     retry_memory: Any = None, write_out_of_time: Callable[[], bool] | None = None) -> dict[str, Any]:
     """The daily PLAN of one publication (``ideas/story_plan.py``): brings the vector index up to date with what changed, reads the publication once (the signals,
     the packs, the candidates), stores each step of the ordered queue with what its draft needs and sends it to the story queue. It drafts nothing, asks no model and
     files nothing; the log line says how many steps it queued. A plan from an earlier day that has not finished is left alone (status ``waiting``), and the vector
@@ -269,7 +269,8 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
             vector_provider=vector_provider_for(policy), out_of_time=signal_out_of_time or out_of_time)
     timings["signalsSeconds"] = round(time.monotonic() - mark, 1)
     mark = time.monotonic()
-    planner = story_plan.QueuePlanner(store, monitor_id, publication_id, plan_id, sqs=sqs, queue_url=queue_url, now=now.timestamp(), suggestions_waiting=suggestions_waiting)
+    planner = story_plan.QueuePlanner(store, monitor_id, publication_id, plan_id, sqs=sqs, queue_url=queue_url, now=now.timestamp(), suggestions_waiting=suggestions_waiting,
+                                     out_of_time=out_of_time, write_out_of_time=write_out_of_time)
     run = monitor_stories.draft_monitor_stories(
         client=client, site=publication_id, corpus_key=publication["corpusKey"], context=context, json_store=None,
         idea_store=ItemStore(client, legacy=lambda: legacy_story_drafts(client), gate=gate), review_client=client, transport=transport or (lambda *args, **kwargs: None), limit=None, dry_run=False, now=now,
@@ -283,8 +284,9 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
     if not planned["steps"]:
         finished = story_plan.finish_if_complete(store, monitor_id, publication, plan_id, client=client, now=now)   # nothing to draft: the plan is complete, and its flag is settled now
     packs = run.get("packs") or []
+    stopped_by = run["stoppedBy"] or vectors["stoppedBy"] or planned.get("stoppedBy")   # the plan's own stop: the time ran out while its steps were written (``unplanned`` says how many wait)
     return {
-        **base, "status": "stopped" if (run["stoppedBy"] or vectors["stoppedBy"]) else "planned", "stoppedBy": run["stoppedBy"] or vectors["stoppedBy"], "planned": planned,
+        **base, "status": "stopped" if stopped_by else "planned", "stoppedBy": stopped_by, "planned": planned,
         "candidates": inputs["candidates"], "notAccepted": inputs["notAccepted"], "notMonitored": inputs["notMonitored"], "handledByAutomation": inputs.get("handledByAutomation", 0),
         "packs": len(packs), "packsSkippedNoNewEvidence": run.get("packsSkippedNoNewEvidence", 0), "timings": timings, **({"curationFlag": finished.get("curationFlag")} if finished else {}),
     }
