@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import urlparse, urlunparse
 
 from .content_item_lifecycle import without_sub_tasks
-from .assignments import apply_assignment_action, assignment_metadata
+from .assignments import apply_assignment_action, assignment_metadata, request_assignment_action
 from .catalog import message_record, semantic_relation_record
 from .content_item_lifecycle import (
     content_item_lineage_for_new_assignment,
@@ -2863,15 +2863,24 @@ def mutate_assignment(
     assignment_id = options.get("assignment")
     if not assignment_id:
         raise ValueError(f"assignments {action} requires --assignment.")
-    before = client.get_record("Assignment", assignment_id)
-    apply_assignment_action(
-        client,
-        auth_claims=auth_claims,
-        action=action,
-        assignment_id=assignment_id,
-        options=options,
-    )
-    after = client.get_record("Assignment", assignment_id)
+    from .user_auth_mode import user_auth_requested
+
+    if user_auth_requested():
+        # The signed-in lane may not write Assignment, AssignmentEvent or ModelAttachment rows directly (those raw mutations are
+        # operator-only); it asks the data API's status mutation, which writes all of them and the newsroom summary (PPY-b69bba76).
+        result = request_assignment_action(client, auth_claims=auth_claims, action=action, assignment_id=assignment_id, options=options)
+        before, after = {"status": result.get("previousStatus")}, {"status": result.get("status")}
+    else:
+        # The operator lane (IAM) writes directly: the status mutations are authorized for editor groups only.
+        before = client.get_record("Assignment", assignment_id)
+        apply_assignment_action(
+            client,
+            auth_claims=auth_claims,
+            action=action,
+            assignment_id=assignment_id,
+            options=options,
+        )
+        after = client.get_record("Assignment", assignment_id)
     if options.get("json"):
         print(
             json.dumps(

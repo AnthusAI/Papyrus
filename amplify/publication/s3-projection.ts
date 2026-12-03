@@ -58,6 +58,30 @@ function createSiteBucket(scope: Construct, retainBucketOnDelete: boolean): s3.B
   });
 }
 
+export const HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE = "PAPYRUS_ROUTE53_HOSTED_ZONE_ID";
+
+/**
+ * The id of the hosted zone `publication.distribution.acm` names: the `hostedZoneId` literal when a (legacy) site still writes one, otherwise the
+ * environment variable the app shell sets on the Amplify branches from the deploy environment. No zone is guessed or searched for: with neither,
+ * the synth stops and says where the id comes from.
+ */
+export function resolveAcmHostedZone(
+  acmConfig: { hostedZoneId?: string; hostedZoneName: string },
+  environment: Record<string, string | undefined> = process.env,
+): { hostedZoneId: string; hostedZoneName: string } {
+  const hostedZoneId = acmConfig.hostedZoneId?.trim() || environment[HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE]?.trim();
+  if (!hostedZoneId) {
+    throw new Error(
+      `publication.distribution.acm names the hosted zone ${JSON.stringify(acmConfig.hostedZoneName)} but its id is not known: set ${HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE} ` +
+        `(the id of that Route 53 zone, from the deploy environment; it is not written in Git). No zone is looked up or assumed.`,
+    );
+  }
+  if (!/^Z[A-Z0-9]+$/.test(hostedZoneId)) {
+    throw new Error(`The hosted zone id ${JSON.stringify(hostedZoneId)} for ${acmConfig.hostedZoneName} is not a Route 53 zone id (Z followed by capital letters and digits)`);
+  }
+  return { hostedZoneId, hostedZoneName: acmConfig.hostedZoneName };
+}
+
 function createDnsValidatedCertificate(
   scope: Construct,
   aliases: string[],
@@ -101,7 +125,7 @@ function createDistribution(
   let certificate: acm.ICertificate | undefined;
   if (aliases.length > 0) {
     certificate = props.distribution?.acm !== undefined
-      ? createDnsValidatedCertificate(scope, aliases, props.distribution.acm)
+      ? createDnsValidatedCertificate(scope, aliases, resolveAcmHostedZone(props.distribution.acm))
       : acm.Certificate.fromCertificateArn(scope, "SiteCertificate", props.distribution?.certificateArn ?? "");
   }
   const defaultBehavior: cloudfront.BehaviorOptions = {
@@ -188,7 +212,7 @@ export function addS3ProjectionPublication(
     : undefined;
 
   if (distribution !== undefined && props.distribution?.dnsRecords === true && props.distribution.acm !== undefined) {
-    addAliasRecords(scope, props.distribution.aliases ?? [], props.distribution.acm, distribution);
+    addAliasRecords(scope, props.distribution.aliases ?? [], resolveAcmHostedZone(props.distribution.acm), distribution);
   }
 
   let distributionArn: string | undefined;

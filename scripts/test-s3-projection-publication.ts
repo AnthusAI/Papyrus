@@ -487,4 +487,31 @@ assert.equal(reprojectDeployToken({}, () => 5), "time-5");
   assert.ok(rendered.includes("DeployRenderDrift"), "a drift alarm is created");
 }
 
+// The zone id is not written in Git: acm names the zone, the id comes from PAPYRUS_ROUTE53_HOSTED_ZONE_ID, and without either the synth stops.
+{
+  const aliasOnly = { kind: "s3-projection" as const, distribution: { create: true, aliases: ["example.org", "www.example.org"], acm: { hostedZoneName: "example.org" }, dnsRecords: true } };
+  assert.deepEqual(validatePublicationConfig(aliasOnly), []);
+  assert.match(problemsOf({ ...aliasOnly, distribution: { ...aliasOnly.distribution, acm: { hostedZoneName: "" } } }), /acm requires hostedZoneName/);
+  const saved = process.env.PAPYRUS_ROUTE53_HOSTED_ZONE_ID;
+  try {
+    process.env.PAPYRUS_ROUTE53_HOSTED_ZONE_ID = "ZFROMTHEENVIRONMENT1";
+    const { template } = synthesize(aliasOnly);
+    template.hasResourceProperties("AWS::CloudFormation::CustomResource", { DomainName: "example.org", HostedZoneId: "ZFROMTHEENVIRONMENT1" });
+    template.hasResourceProperties("AWS::Route53::RecordSet", { Name: "www.example.org.", Type: "A", HostedZoneId: "ZFROMTHEENVIRONMENT1" });
+    // A literal that a site still writes is honoured, so a site that has not moved keeps deploying as before.
+    const literal = synthesize({ ...aliasOnly, distribution: { ...aliasOnly.distribution, acm: { hostedZoneId: "ZLITERAL1", hostedZoneName: "example.org" } } });
+    literal.template.hasResourceProperties("AWS::CloudFormation::CustomResource", { HostedZoneId: "ZLITERAL1" });
+    for (const unusable of [undefined, "", "   "]) {
+      if (unusable === undefined) delete process.env.PAPYRUS_ROUTE53_HOSTED_ZONE_ID;
+      else process.env.PAPYRUS_ROUTE53_HOSTED_ZONE_ID = unusable;
+      assert.throws(() => synthesize(aliasOnly), /example\.org.*PAPYRUS_ROUTE53_HOSTED_ZONE_ID.*No zone is looked up or assumed/s, JSON.stringify(unusable));
+    }
+    process.env.PAPYRUS_ROUTE53_HOSTED_ZONE_ID = "example.org";
+    assert.throws(() => synthesize(aliasOnly), /not a Route 53 zone id/);
+  } finally {
+    if (saved === undefined) delete process.env.PAPYRUS_ROUTE53_HOSTED_ZONE_ID;
+    else process.env.PAPYRUS_ROUTE53_HOSTED_ZONE_ID = saved;
+  }
+}
+
 console.log("s3-projection publication ok");

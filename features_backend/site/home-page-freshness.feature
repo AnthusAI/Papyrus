@@ -150,6 +150,15 @@ Feature: Curation changes reach the home-page pages by themselves, in one deboun
     When another Reference is accepted
     Then one home-page snapshot run is scheduled for 300 seconds after that
 
+  Scenario: The trigger runs from its own package, which carries nothing of papyrus_content
+    The trigger's Lambda package is its own directory and nothing else. A trigger that needs a module the package does not hold fails
+    every batch it is given, the stream drops the batch after its retries, and no change reaches the pages again.
+    Given the trigger function packaged the way its Lambda asset is made, with nothing beside it
+    When a Reference is accepted and the packaged trigger alone receives the change
+    Then the packaged trigger answers without an error
+    And the packaged trigger schedules one home-page snapshot run
+    And the packaged trigger could not have imported papyrus_content
+
   Scenario: Sites that share an account never share a debounce slot
     Given two sites whose trigger functions share one lock table
     When a Reference is accepted on each site

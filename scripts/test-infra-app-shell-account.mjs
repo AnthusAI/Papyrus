@@ -69,6 +69,28 @@ try {
   assert.ok(edgeVariables.includes("PAPYRUS_EDGE_DISTRIBUTION_ARN"), "a stack deploy carries the edge distribution ARN through, so the branch keeps it");
   assert.equal(branchVariables.includes("PAPYRUS_EDGE_DISTRIBUTION_ARN"), false, "and adds nothing when the deploy environment has none");
 
+  // The hosted zone id comes from the deploy environment too: a domain needs no zone id in site.json, the branches carry the deploy's value to the
+  // backend build, and a site with neither (or with the legacy literal alone) gets no such variable, so its templates do not change.
+  const zoneVariables = (result) => {
+    const file = fs.readdirSync(result.out).find((name) => name.endsWith(".template.json"));
+    const text = JSON.parse(fs.readFileSync(path.join(result.out, file), "utf8"));
+    return Object.values(text.Resources).filter((resource) => resource.Type === "AWS::Amplify::Branch").map((resource) => resource.Properties.EnvironmentVariables.filter((variable) => variable.Name === "PAPYRUS_ROUTE53_HOSTED_ZONE_ID"));
+  };
+  const { hostedZoneId: _literalZone, ...withoutLiteralZone } = example;
+  const zoneFromEnvironment = synth({ ...withoutLiteralZone, aws: { region: "us-east-1" } }, "zone-from-environment", { PAPYRUS_AWS_ACCOUNT_ID: "111122223333", PAPYRUS_ROUTE53_HOSTED_ZONE_ID: "Z0123456789ABCDEFGHIJ" });
+  assert.equal(zoneFromEnvironment.status, 0, `a domain without hostedZoneId in site.json must synth:\n${zoneFromEnvironment.stderr}`);
+  const zoneBranches = zoneVariables(zoneFromEnvironment);
+  assert.ok(zoneBranches.length > 0 && zoneBranches.every((variables) => variables.length === 1 && variables[0].Value === "Z0123456789ABCDEFGHIJ"), "every branch carries the zone id from the deploy environment");
+  const zoneNotGiven = synth({ ...withoutLiteralZone, aws: { region: "us-east-1" } }, "zone-not-given", { PAPYRUS_AWS_ACCOUNT_ID: "111122223333" });
+  assert.equal(zoneNotGiven.status, 0, zoneNotGiven.stderr);
+  assert.ok(zoneVariables(zoneNotGiven).every((variables) => variables.length === 0), "no zone id is invented when none is given");
+  const literalOnly = synth({ ...example, aws: { region: "us-east-1" } }, "zone-literal-only", { PAPYRUS_AWS_ACCOUNT_ID: "111122223333" });
+  assert.equal(literalOnly.status, 0, literalOnly.stderr);
+  assert.ok(zoneVariables(literalOnly).every((variables) => variables.length === 0), "a site that still writes the literal keeps its template exactly");
+  const zoneMalformed = synth({ ...withoutLiteralZone, aws: { region: "us-east-1" } }, "zone-malformed", { PAPYRUS_AWS_ACCOUNT_ID: "111122223333", PAPYRUS_ROUTE53_HOSTED_ZONE_ID: "example.com" });
+  assert.notEqual(zoneMalformed.status, 0, "a value that is not a zone id fails the synth");
+  assert.match(zoneMalformed.stderr, /PAPYRUS_ROUTE53_HOSTED_ZONE_ID must be a Route 53 hosted zone id/);
+
   const regionless = synth({ ...example, aws: { accountId: "712236451410" } }, "regionless");
   assert.notEqual(regionless.status, 0, "synth without aws.region must fail");
   assert.match(regionless.stderr, /aws\.region/);

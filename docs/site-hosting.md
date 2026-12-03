@@ -769,10 +769,11 @@ A projected page, a section base or a `homePage` segment that starts with one of
 2. Give the registrar the zone NS records (Kanbus comment for the operator).
 3. Create the Amplify app and verify on the default `*.amplifyapp.com` URL first
    (a new stack that must coexist with an older stack for the same `siteId` sets
-   `stackName`; leave `hostedZoneId` and every `domainName` out of `site.json`; set
+   `stackName`; leave every `domainName` out of `site.json`; set
    `cms.staging: false` to skip the staging branch too).
-4. Add custom domains: add `hostedZoneId` and the `domainName` fields to
-   `site.json`, add the domain origins to `PAPYRUS_OAUTH_REDIRECT_URLS`, and
+4. Add custom domains: add the `domainName` fields to
+   `site.json` (no zone id: Amplify finds the zone of a domain by name, and a zone id is an AWS
+   resource id that stays out of Git), add the domain origins to `PAPYRUS_OAUTH_REDIRECT_URLS`, and
    re-deploy the stack (or add them in the Amplify console); let Amplify create alias records in the hosted zone.
    A host under a root domain that another Amplify app also holds (for example
    `threat-intelligence.anth.us` beside the Anth.us app) uses `cms.domainName` =
@@ -1026,7 +1027,7 @@ backend: {
 
 `distribution.dnsRecords: true` (needs `acm` and aliases) also writes an A and an AAAA alias record for every alias in the `acm` hosted zone, so no hand-made DNS is needed; a host that an Amplify domain association still holds makes the deploy fail, so release it first. `distribution.wwwRedirect: true` (aliases must list both `<host>` and `www.<host>`) makes the edge answer `www.<host>` with a 301 to `https://<host>`, keeping path and query. Both are off unless set. Scenarios: `features/distribution-dns-and-www.feature`.
 
-`edgeDistributionArn` (an existing distribution) and `distribution.create: true` are mutually exclusive. Aliases need `certificateArn` or `acm: { hostedZoneId, hostedZoneName }` (a DNS-validated certificate in us-east-1). `projector` and `staticDir` must be relative and contain no `..`; they are bundled into the content-actions zip as `site_projector.py` and `site_static/`, resolved from the directory the backend is synthesized in (the site repo root).
+`edgeDistributionArn` (an existing distribution) and `distribution.create: true` are mutually exclusive. Aliases need `certificateArn` or `acm: { hostedZoneName }` (a DNS-validated certificate in us-east-1, validated in that Route 53 zone). The zone's id is not written in Git: the synth reads it from `PAPYRUS_ROUTE53_HOSTED_ZONE_ID`, which the app shell sets on the Amplify branches from the environment of the deploy that makes the stack (`PAPYRUS_ROUTE53_HOSTED_ZONE_ID=<zone id> papyrus-infra deploy ...`; find the id with `aws route53 list-hosted-zones-by-name --dns-name <domain>`). A synth that needs the zone and has no id stops and names the variable; no zone is searched for or assumed. A site that still writes `hostedZoneId` inside `acm` (and in `infra/site.json`) keeps working unchanged. `projector` and `staticDir` must be relative and contain no `..`; they are bundled into the content-actions zip as `site_projector.py` and `site_static/`, resolved from the directory the backend is synthesized in (the site repo root).
 
 When set, the backend creates a `s3-projection` stack with a versioned, private, SSL-only, SSE-S3 site bucket (noncurrent versions expire after 90 days), a CloudFront KeyValueStore, a CloudFront Function (cloudfront-js-2.0, viewer-request: KVS redirects, then `/x/` and `/x` to `index.html`), an SQS dead-letter queue, a bucket policy that lets only `cloudfront.amazonaws.com` read objects for the distribution ARN (OAC), and, with `distribution.create`, the distribution itself. The content-actions Lambda gets 2048 MB of memory and least-privilege IAM for the bucket, invalidations, the KVS and the queue.
 

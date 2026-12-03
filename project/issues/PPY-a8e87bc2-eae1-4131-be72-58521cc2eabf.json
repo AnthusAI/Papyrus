@@ -1,0 +1,27 @@
+{
+  "id": "PPY-a8e87bc2-eae1-4131-be72-58521cc2eabf",
+  "title": "Monitor-stories plan for machines-on-machines runs past the router's 10-minute limit",
+  "description": "A hand-started monitor-stories run for machines-on-machines (2026-12-02 17:17Z, router 5.161.0 with the PPY-9a8072 head fix) hit the router Lambda's 10-minute timeout at 17:27:43Z (REPORT Status: timeout, 600000 ms, 407 of 512 MB). It wrote 465 step rows (STORYPLAN#machines-on-machines#monitor-stories-run-20261202T1717...#E#nnnnn) and no part rows, HEAD or pointer, so nothing was queued, drafted or spent. The daily runs before the fix were already reaching the head write at about 9 minutes, so the plan sits at the edge of the Lambda limit.\n\nWhere the time goes (router log): over 600 AppSync requests before planning (top: SemanticRelations.ListSemanticRelationsByNewsroomFeedAndCreatedAt x346, Stories.ListStories x129, References.ListReferencesByCurationStatusKeyAndUpdatedAt x85), unbounded lists of Automation, NewsroomSection, MessageThread, SemanticNode and Item, then about 470 sequential put_any calls in QueuePlanner. The plan sink does not check time_left, so the run dies mid-write instead of stopping cleanly.\n\n**Acceptance criteria**\n* The machines-on-machines plan completes well inside the Lambda limit: its reads use indexes, not unbounded lists (indexes over scans), and its rows are written in batches.\n* A plan that cannot finish in the time left stops before writing, says so in the log line, and leaves nothing half-written that a later run trips over.\n* Narrative Gherkin scenarios for both.\n* Live proof: one run logs a planId with queued steps, and SPEND#machines-on-machines#ai:monitor_stories#2026-12-01 appears (closes the proof for PPY-9a8072 and PPY-45c2ef).",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-45c2ef1f-5ba9-4383-9d63-79d9653515e5",
+  "labels": [
+    "always-on-agents"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-02T17:40:37.960843Z",
+  "updated_at": "2026-12-02T17:40:37.960951Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
