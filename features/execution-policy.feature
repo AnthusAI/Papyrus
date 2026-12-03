@@ -66,3 +66,8 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     Then every Resource and NotResource is "*" or an ARN with a literal partition and a literal service
     And no resource name pattern is written as a wildcard service such as arn:*:*:*:*:*name
     And each managed policy stays within 6144 characters for 12 product name patterns of 30 characters
+
+  Scenario: A policy update never replaces a named policy
+    Given every managed policy in the execution policy has a fixed name
+    When a new PolicyVersion changes their statements
+    Then no policy's Description changes, because CloudFormation would replace the policy and the fixed name makes that fail
