@@ -127,3 +127,40 @@ def raise_daily_review(client: Any, *, day: str, entries: list[Mapping[str, Any]
         "history": json.dumps(review_requests._history(request["history"], "suggestions_added", by=raised_by, at=at, note=f"{len(added)} more")),
     })
     return review_requests.read_review(client.get_record("ReviewRequest", request_id) or existing)
+
+
+# --- taking a run's suggestions back (agent_run_undo.py) ----------------------------------------------------------------------------------------------
+
+
+def clear_suggestion(client: Any, item_id: str, run: str) -> bool:
+    """Take the suggestion off the Story's working record, in one write that holds only while the suggestion is still the one ``run`` made. False when it no longer is
+    (a later run replaced it, or it was cleared), so a suggestion somebody else made is never removed. Nothing here touches the rating."""
+    return client.update_record_if("Item", {"id": item_id, "starSuggestion": None, "starSuggestedAt": None, "starSuggestedBy": None, "starSuggestionRun": None},
+                                   {"starSuggestionRun": {"eq": run}})
+
+
+def take_out_of_daily_review(client: Any, request_id: str, stories: list[str], *, by: str, now: datetime | None = None) -> dict[str, Any]:
+    """Take these Stories' rows out of a day's review while it is open; withdraw the review when no Story is left in it. Returns ``{"state", "removed"}``: the review's state
+    afterwards (``gone`` when there is none, ``changed`` when it changed under the write and nothing was removed) and the Stories taken out. An answered, timed out or withdrawn
+    review is left as it is: it records what people decided."""
+    existing = client.get_record("ReviewRequest", request_id)
+    if not existing:
+        return {"state": "gone", "removed": []}
+    request = review_requests.read_review(existing)
+    if request["state"] != "open":
+        return {"state": request["state"], "removed": []}
+    taken = [link for link in request["links"] if link.get("type") == "story" and link.get("id") in stories]
+    if not taken:
+        return {"state": "open", "removed": []}
+    kept = [link for link in request["links"] if link not in taken]
+    removed = [str(link["id"]) for link in taken]
+    at = review_requests.now_iso(now or datetime.now(timezone.utc))
+    if not any(link.get("type") == "story" for link in kept):
+        review_requests.withdraw_review(client, request_id, by=by, note="every suggestion in it was taken back", now=now)
+        return {"state": "withdrawn", "removed": removed}
+    every = [{"stars": _stars_of(link)} for link in kept if link.get("type") == "story"]
+    won = client.update_record_if("ReviewRequest", {
+        "id": request_id, "links": json.dumps(kept), "reason": _reason(every), "updatedAt": at,
+        "history": json.dumps(review_requests._history(request["history"], "suggestions_taken_back", by=by, at=at, note=f"{len(removed)} taken back")),
+    }, {"state": {"eq": "open"}, "updatedAt": {"eq": existing.get("updatedAt")}})
+    return {"state": "open", "removed": removed} if won else {"state": "changed", "removed": []}

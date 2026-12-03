@@ -30,6 +30,7 @@ import os
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Collection, Mapping
 
+from papyrus_content import agent_run_writes as writes
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.link_reads import StoryRef
 from papyrus_content.announcements.records import EMAIL, RecordError
@@ -240,6 +241,23 @@ def remote_broadcaster(environ: Mapping[str, str]) -> Any:
 APPROVED = "approved"
 
 
+def writes_of(result: Result | None, sent: list[Mapping[str, Any]], story: str = "") -> list[dict[str, Any]]:
+    """What a wake wrote, for the run record (``agent_run_writes.py``): each Delivery it made (with its Announcement, or added to one a person may already have seen), each
+    Announcement it cancelled, and each Delivery that went out. A Delivery that went is listed once, as sent: nothing can recall it."""
+    went = {row["id"]: row for row in sent}
+    listed: list[dict[str, Any]] = []
+    outcome = result.outcome if result is not None else None
+    if outcome is not None:
+        wanted = None if outcome.created else set(result.added)   # a new Announcement made all of its Deliveries; an old one only the channels added to it
+        listed += [writes.entry(writes.DELIVERY_CREATED, row["id"], "announce", announcement=outcome.announcement["id"], channel=row.get("channel"))
+                   for row in outcome.deliveries if row["id"] not in went and (wanted is None or row.get("channel") in wanted)]
+    for key in (result.cancelled if result is not None else ()):
+        listed.append(writes.not_reversible(key, "announce", f"Cancelled the earlier issue {key}, which never went, so its items carry forward; no operation un-cancels an Announcement."))
+    if result is not None and result.worked and not result.added and not (outcome is not None and outcome.created):
+        listed.append(writes.not_reversible(story, "announce", "Drafted a blocked X Delivery again; the earlier version of its words stays in its version history."))
+    return listed + [writes.entry(writes.DELIVERY_SENT, row["id"], "announce", channel=row.get("channel")) for row in went.values()]
+
+
 def send_only(services: Services, now: str | None = None) -> dict[str, Any]:
     """A Delivery's approval: send every Delivery that is due (its approval is now in place) and report what went. No Story is read and nothing is decided."""
     sent = services.send_x(now) if services.send_x is not None else []
@@ -283,4 +301,4 @@ def announce_story(story: str, version: str, change: str, what: str = "", stage:
     sent = services.send_x(now) if services.send_x is not None else []
     emailed = services.send_email(now) if services.send_email is not None else []
     return {"story": story, "x_sent": [row["id"] for row in sent], "email_sent": [row["id"] for row in emailed], "summary": result.reason + (" (" + "; ".join(result.notes) + ")" if result.notes else ""), "lists": list(result.list_ids), "notes": list(result.notes), "announcement": result.outcome.announcement["id"] if result.outcome else None,
-            "created": bool(result.outcome and result.outcome.created), "run_outcome": declared.get(OUTCOME_KEY, "acted"), "run_outcome_reason": declared.get(REASON_KEY, "announced")}
+            "created": bool(result.outcome and result.outcome.created), writes.KEY: writes_of(result, [*sent, *emailed], story), "run_outcome": declared.get(OUTCOME_KEY, "acted"), "run_outcome_reason": declared.get(REASON_KEY, "announced")}

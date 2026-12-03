@@ -226,7 +226,7 @@ def test_a_router_with_no_story_queue_still_drafts_in_process(world_of_two):
 # --- what a step carries ---------------------------------------------------------------------------------------------
 
 
-def test_a_pack_an_item_and_its_connections_survive_the_trip_through_the_plan(world_of_two):
+def test_a_pack_survives_the_trip_through_the_plan(world_of_two):
     from papyrus_content.ideas.context import load_context
     from papyrus_content.ideas.signal_queue import prepare_signal_run
     from ideas_fixtures import NOW as now
@@ -235,9 +235,6 @@ def test_a_pack_an_item_and_its_connections_survive_the_trip_through_the_plan(wo
     run = prepare_signal_run(client, site=PUBLICATION, context=load_context(client, now=now), now=now, signals=None, single_items=True)
     pack = run.packs[0]
     assert story_plan.pack_from_json(json.loads(json.dumps(story_plan.pack_to_json(pack)))) == pack
-    neighbour = connection_rules.Neighbour("ref-2", "Another", "https://x.example/a", "2026-10-01", "A summary.", "confirmed", None, "They share a method.")
-    connections = connection_rules.build_connections("Worth following.", [{"author": "staff", "date": "2026-10-02", "text": "A comment."}], [neighbour], suggested_links=2, stars=4)
-    assert story_plan.connections_from_json(json.loads(json.dumps(story_plan.connections_to_json(connections)))) == connections
     assert story_plan.decode(story_plan.encode({"a": [1, "é"]})) == {"a": [1, "é"]}
 
 
@@ -259,7 +256,7 @@ def very_large_plan(count):
     ratings = [SimpleNamespace(reference_id=ids(), lineage_id=ids(), title=" ".join(generator.choices(words, k=11))[:80], stars=generator.randint(1, 5), status="accepted")
                for _ in range(count)]
     candidates = [SimpleNamespace(lineage_id=ids()) for _ in range(count)]
-    return SimpleNamespace(steps=[], signal_run=SimpleNamespace(concept_nodes={}, inputs=SimpleNamespace(ratings=ratings)), proposals=[], candidates=candidates, context={},
+    return SimpleNamespace(steps=[], knowledge=SimpleNamespace(neighbour_cut=None), signal_run=SimpleNamespace(concept_nodes={}, inputs=SimpleNamespace(ratings=ratings)), proposals=[], candidates=candidates, context={},
                            covered=[], run={"inputs": {"ratings": count}, "duplicateCut": {"threshold": 0.5}}), ratings, candidates
 
 
@@ -437,3 +434,113 @@ def test_the_idea_rows_the_plan_reads_come_from_the_stage_indexes_not_the_item_t
     assert rows == [] or all(row["kind"] == "story_draft" for row in rows)
     assert not [call for call in client.calls if call[0] == "list"]
     assert {call[2] for call in client.calls if call[0] == "list_by_index"} == {"idea", "assignment", "reporting", "copywriting", "illustration", "typesetting", "held", "spiked"}
+
+
+# --- a plan is bounded by its time, not by the corpus (PPY-a8e87b) ------------------------------------------------------------
+
+
+def linked_world(count):
+    """``count`` accepted, monitored References, each linked to the next by a confirmed link an editor explained, behind a client that counts what it is asked by index."""
+    from collections import Counter
+
+    from test_idea_more_than_summary import LinkedClient, link
+    from test_monitor_stories import world as monitored_world, with_editors_reasons
+
+    rows, base = monitored_world(count)
+
+    class Counting(LinkedClient):
+        reads = Counter()
+
+        def list_by_index(self, index, key):
+            self.reads[index] += 1
+            return super().list_by_index(index, key)
+
+    client = Counting(references=rows, relations=base.relations, feed=[link(first, second, state="current", score=None, note="Both cover the same vendor.")
+                                                                         for first, second in zip(rows, rows[1:])])
+    with_editors_reasons(client)
+    return client
+
+
+NEIGHBOUR_READ = "referencesByLineageAndVersion"
+FEED_READ = "semanticRelationsByNewsroomFeedAndCreatedAt"
+
+
+def test_the_plan_makes_no_request_for_any_neighbour_and_each_step_reads_only_its_own():
+    client = linked_world(12)
+    table, store = router()
+    sqs = FakeSqs()
+    _, lines = plan(store, client, sqs)
+    assert lines[PUBLICATION]["planned"]["steps"] == 12 and client.reads[NEIGHBOUR_READ] == 0   # the 1,100 neighbours of the 2026-12-02 plan took most of its ten minutes
+    feed_reads = client.reads[FEED_READ]
+    assert feed_reads <= 2   # the signals' read and the plan's one read of the links: not one per step
+    first = story_plan.decode(store.get_any("hn", story_plan.entry_key(PUBLICATION, lines[PUBLICATION]["planned"]["planId"], 1))["payload"])
+    assert first["kind"] == "item" and first["links"]["confirmed"] and "connections" not in first   # the plan stores the item's links, not its neighbours
+    work(store, client, RouterModel(), sqs.sent[:1])
+    assert 0 < client.reads[NEIGHBOUR_READ] <= 2 and client.reads[FEED_READ] == feed_reads   # the step read the neighbours of its item, and no feed
+
+
+def test_a_step_builds_the_connections_the_plan_used_to_store():
+    client = linked_world(3)
+    table, store = router()
+    sqs = FakeSqs()
+    plan(store, client, sqs)
+    model = RouterModel()
+    lines, _ = work(store, client, model, sqs.sent, fetch=pages(*range(1, 60)))
+    assert len(client.filed) == 3, [{key: line[key] for key in ("step", "monitorStoriesStep", "skipped", "invalid")} for line in lines if "monitorStoriesStep" in line]
+    assert any("Both cover the same vendor." in json.dumps(request) for request in model.drafting)   # the editors' explanation of a link reached the writer through the step
+
+
+def written_steps(table):
+    return sorted(key for batch in table.batches for key in batch if "#E#" in key)
+
+
+def test_a_plan_that_has_no_time_for_its_first_write_writes_nothing_and_says_so(monkeypatch):
+    monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9)
+    client = linked_world(4)
+    table, store = router()
+    sqs = FakeSqs()
+    _, lines = plan(store, client, sqs)
+    line = lines[PUBLICATION]
+    assert (line["status"], line["stoppedBy"], line["planned"]["steps"], line["planned"]["unplanned"]) == ("stopped", "time", 0, 4)
+    assert not sqs.sent and not [key for key in table.items if "STORYPLAN" in key[1] or "storyPlan" in key[1]]   # no step, head or pointer: a later run finds nothing half-written
+    assert story_plan.open_plan(store, "hn", PUBLICATION) is None
+
+
+def time_for_one_request(table):
+    """A clock that has time until the first request of step rows has been written, and then none: the plan is stopped by the time, between two requests."""
+    already = len(written_steps(table))
+    return lambda: 1e9 if len(written_steps(table)) == already else 1.0
+
+
+SMALL_REQUEST = 3   # steps per request here, so that the 8 stories the model can write make a plan of several requests
+
+
+def test_a_plan_the_time_stops_commits_the_steps_it_wrote_and_offers_the_rest_to_the_next_plan(monkeypatch):
+    monkeypatch.setattr(story_plan, "ROW_BATCH", SMALL_REQUEST)
+    client = linked_world(8)
+    table, store = router()
+    sqs = FakeSqs()
+    _, lines = plan(store, client, sqs, time_left=time_for_one_request(table))
+    line = lines[PUBLICATION]
+    assert (line["status"], line["stoppedBy"]) == ("stopped", "time")
+    assert (line["planned"]["steps"], line["planned"]["queued"], line["planned"]["unplanned"]) == (SMALL_REQUEST, SMALL_REQUEST, 8 - SMALL_REQUEST)
+    assert len(written_steps(table)) == SMALL_REQUEST == len(sqs.sent)   # every written step is queued, and no step beyond the head's total exists
+    head = store.get_any("hn", story_plan.head_key(PUBLICATION, line["planned"]["planId"]))
+    assert head["total"] == SMALL_REQUEST and head["stoppedBy"] == "time"
+    assert story_plan.open_plan(store, "hn", PUBLICATION)["total"] == SMALL_REQUEST
+
+
+def test_a_plan_larger_than_one_invocation_can_write_is_drafted_in_full_by_the_plans_that_follow_it(monkeypatch):
+    monkeypatch.setattr(story_plan, "ROW_BATCH", SMALL_REQUEST)
+    client = linked_world(8)
+    table, store = router()
+    model = RouterModel()
+    sizes, day = [], 0
+    while len(client.filed) < 8:
+        sqs = FakeSqs()
+        _, lines = plan(store, client, sqs, now=NOW + timedelta(days=day), time_left=time_for_one_request(table))   # every plan has time for one request of steps and no more
+        sizes.append(lines[PUBLICATION]["planned"]["steps"])
+        work(store, client, model, sqs.sent, fetch=pages(*range(1, 60)))
+        day += 1
+        assert day < 10, (sizes, len(client.filed))
+    assert sizes == [3, 3, 2] and len({row["evidence"] for row in client.filed}) == 8   # each plan moved the work on, and no Reference was drafted twice

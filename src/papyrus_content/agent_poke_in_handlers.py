@@ -1,10 +1,10 @@
-"""The poke-in operations on the command line's lanes (``agents_pause``, ``agents_resume``, ``agents_pauses``, ``agents_wake``; ``agent_poke_in.py``; and
-``agents_wake_overdue``, ``overdue.wake_now``).
+"""The poke-in operations on the command line's lanes (``agents_pause``, ``agents_resume``, ``agents_pauses``, ``agents_wake``, ``agents_redirect``; ``agent_poke_in.py``; ``agents_undo`` and
+``agents_run_writes``, ``agent_run_undo.py``; and ``agents_wake_overdue``, ``overdue.wake_now``).
 
 Signed in (the user lane), a change goes through the same door the newsroom uses: a pause or a resume to the site's agent-policy function (``agentPolicyChange``),
-which refuses a credential that is not a person's and catches up the stopped wakes with its own role; wake now, and wake now on an Overdue record, to the
+which refuses a credential that is not a person's and catches up the stopped wakes with its own role; wake now, redirect, undo and wake now on an Overdue record, to the
 Automation page's function (``agentWake``, which takes the operation's name), which admits editors and admins. The operator's AWS lane runs the same code here, over the site store, the run index and the wake queue it can reach itself.
-Showing the pauses reads the policy document directly on both lanes: an admin may read it.
+Showing the pauses reads the policy document directly on both lanes: an admin may read it. Showing a run's writes reads the run's record directly on both lanes: an editor may read runs.
 
 It is its own module, imported by the call from the operation table's handlers, because the image service and the monitoring router never carry it.
 """
@@ -99,6 +99,47 @@ def wake_now(client, arguments: dict, caller: Caller) -> dict:
         raise ImageOperationError(error.code, error.message) from error
 
 
+def redirect_now(client, arguments: dict, caller: Caller) -> dict:
+    from . import agent_poke_in
+    from .agent_wakes import wake_sender
+    from .user_auth_mode import user_auth_requested
+
+    if user_auth_requested():
+        request = {"op": "agents_redirect", **{name: arguments[name] for name in ("agent", "subject", "say")}}
+        return _answer(client.graphql(AGENT_WAKE, {"input": json.dumps(request)})["agentWake"], "Automation page function")
+    tenant_id = _tenant(client)
+    person = _operator_caller(client, caller)
+    try:
+        return agent_poke_in.redirect(agent_poke_in.RunLedger(client, tenant_id), wake_sender(), person, agent=arguments["agent"], subject=arguments["subject"],
+                                      say=arguments["say"])
+    except (PolicyError, agent_poke_in.PokeInError) as error:
+        raise ImageOperationError(error.code, error.message) from error
+
+
+def show_run_writes(client, arguments: dict, caller: Caller) -> dict:
+    """What a run wrote: the run's record, read as the person (an editor reads runs) on the signed-in lane and by the operator's role on the other."""
+    from . import agent_poke_in, agent_run_undo
+
+    try:
+        return agent_run_undo.run_writes(client, getattr(client, "tenant_id", None), run_id=arguments["run"])
+    except agent_poke_in.PokeInError as error:
+        raise ImageOperationError(error.code, error.message) from error
+
+
+def undo_run(client, arguments: dict, caller: Caller) -> dict:
+    from . import agent_poke_in, agent_run_undo
+    from .user_auth_mode import user_auth_requested
+
+    if user_auth_requested():
+        request = {"op": "agents_undo", **{name: arguments[name] for name in ("run", "reason")}}
+        return _answer(client.graphql(AGENT_WAKE, {"input": json.dumps(request)})["agentWake"], "Automation page function")
+    person = _operator_caller(client, caller)
+    try:
+        return agent_run_undo.undo(client, getattr(client, "tenant_id", None), person, run_id=arguments["run"], reason=arguments["reason"])
+    except (PolicyError, agent_poke_in.PokeInError) as error:
+        raise ImageOperationError(error.code, error.message) from error
+
+
 def site_timer_wake_requests(client) -> dict:
     """On the operator's lane: the requests the site's follow-up timers send, named from the operator's environment as the site's functions name them."""
     import os
@@ -130,7 +171,10 @@ POKE_IN_HANDLERS: dict[str, Callable[..., dict]] = {
     "agents_resume": lambda client, arguments, caller: _policy_change(client, "agents_resume", arguments, caller),
     "agents_pauses": show_pauses,
     "agents_wake": wake_now,
+    "agents_redirect": redirect_now,
     "agents_wake_overdue": wake_overdue_now,
+    "agents_run_writes": show_run_writes,
+    "agents_undo": undo_run,
 }
 
 

@@ -81,11 +81,16 @@ def step_model_fails(context):
     state(context).model.broken = True
 
 
+def plan_clock(held):
+    """The time the router has for this plan: all there is, unless the scenario limits it."""
+    return held.limit(held) if getattr(held, "limit", None) else (lambda: 1e9)
+
+
 @when("the router plans its daily monitor stories")
 def step_plan(context):
     held = state(context)
     with_editors_reasons(held.client)
-    _, lines = queue.plan(held.store, held.client, held.sqs, now=held.clock[0], spend=held.spend)
+    _, lines = queue.plan(held.store, held.client, held.sqs, now=held.clock[0], spend=held.spend, time_left=plan_clock(held))
     held.lines.append(lines[held.publication])
 
 
@@ -94,7 +99,7 @@ def step_plan_next_day(context):
     held = state(context)
     held.next_sqs = queue.FakeSqs()
     held.clock[0] = held.clock[0] + timedelta(days=1)
-    _, lines = queue.plan(held.store, held.client, held.next_sqs, now=held.clock[0], spend=held.spend)
+    _, lines = queue.plan(held.store, held.client, held.next_sqs, now=held.clock[0], spend=held.spend, time_left=plan_clock(held))
     held.lines.append(lines[held.publication])
 
 
@@ -356,3 +361,86 @@ def step_read_back(context, count, ratings):
     assert [row["referenceId"] for row in read("ratings", head["ratingParts"])] == [rating.reference_id for rating in held.big_ratings]
     summary = story_plan.finish_if_complete(held.store, "hn", {"publicationId": held.publication}, "plan-big", client=None, now=NOW.astimezone(timezone.utc), emit=lambda line: None)
     assert summary["candidates"] == count and summary["status"] == "complete", summary
+
+
+@given("{count:d} accepted References for the queued run, each linked to the next")
+def step_linked(context, count):
+    state(context).client = queue.linked_world(count)
+
+
+@then("the plan asked for no neighbour of any item and stored each item's links with its step")
+def step_no_neighbour(context):
+    held = state(context)
+    assert held.client.reads[queue.NEIGHBOUR_READ] == 0, held.client.reads
+    held.feed_reads = held.client.reads[queue.FEED_READ]
+    plan_id = held.lines[-1]["planned"]["planId"]
+    first = story_plan.decode(held.store.get_any("hn", story_plan.entry_key(held.publication, plan_id, 1))["payload"])
+    assert first["links"]["confirmed"] and "connections" not in first, first
+
+
+@then("that step read the neighbours of its own item and did not read the link feed again")
+def step_step_reads_own(context):
+    held = state(context)
+    assert 0 < held.client.reads[queue.NEIGHBOUR_READ] <= 2 and held.client.reads[queue.FEED_READ] == held.feed_reads, held.client.reads
+
+
+@given("the router has no time left for a plan to write")
+def step_no_time(context, ):
+    from unittest import mock
+
+    mock.patch("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9).start()
+
+
+@then("nothing of the plan is stored and no step is queued")
+def step_nothing_stored(context):
+    held = state(context)
+    assert not held.sqs.sent and not [key for key in held.table.items if "STORYPLAN" in key[1] or "storyPlan" in key[1]], held.table.items.keys()
+    assert story_plan.open_plan(held.store, "hn", held.publication) is None
+
+
+@then('the log line for "{publication}" says stopped by time with {count:d} steps left unplanned')
+def step_stopped_unplanned(context, publication, count):
+    line = state(context).lines[-1]
+    assert (line["status"], line["stoppedBy"], line["planned"]["steps"], line["planned"]["unplanned"]) == ("stopped", "time", 0, count), line
+
+
+@given("a plan writes {size:d} steps to a request, and has the time for one request")
+def step_small_requests(context, size):
+    from unittest import mock
+
+    mock.patch.object(story_plan, "ROW_BATCH", size).start()
+    state(context).limit = lambda held: queue.time_for_one_request(held.table)
+
+
+@then('the log line for "{publication}" says stopped by time with {planned:d} steps planned and {left:d} left unplanned')
+def step_stopped_prefix(context, publication, planned, left):
+    line = state(context).lines[-1]
+    assert (line["status"], line["stoppedBy"], line["planned"]["steps"], line["planned"]["unplanned"]) == ("stopped", "time", planned, left), line
+
+
+@when("the router plans and the story worker drafts, day after day, until nothing is left")
+def step_day_after_day(context):
+    held = state(context)
+    held.sizes = []
+    for _ in range(10):
+        if len(held.client.filed) == 8:
+            break
+        held.sqs = queue.FakeSqs()
+        with_editors_reasons(held.client)
+        _, lines = queue.plan(held.store, held.client, held.sqs, now=held.clock[0], spend=held.spend, time_left=plan_clock(held))
+        held.lines.append(lines[held.publication])
+        held.sizes.append(lines[held.publication]["planned"]["steps"])
+        work(held, held.sqs.sent)
+        held.clock[0] = held.clock[0] + timedelta(days=1)
+
+
+@then("the plans had {sizes} steps")
+def step_plan_sizes(context, sizes):
+    wanted = [int(part) for part in sizes.replace(" and ", ",").split(",")]
+    assert state(context).sizes == wanted, state(context).sizes
+
+
+@then("the second plan has {count:d} steps of the {left:d} that were left, and is stopped by time again")
+def step_second_prefix(context, count, left):
+    line = state(context).lines[-1]
+    assert (line["status"], line["planned"]["steps"], line["candidates"]) == ("stopped", count, left), line

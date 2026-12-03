@@ -60,3 +60,25 @@ Feature: A person grants an MCP client access to one publication
     Given a client holds a grant backed by a one-hour browser session
     When access expires and the client refreshes it until that session expires
     Then access works after rotation but no refresh extends the original deadline
+
+  Scenario: Two refresh calls present the same token
+    Given a client holds a valid refresh token
+    When the refresh token is submitted twice at the same moment
+    Then at most one successor is issued
+    And detected replay makes every successor unusable
+
+  Scenario: Grants issued before renewable sessions must be authorized again
+    Given a client holds a grant recorded before renewable sessions
+    When it verifies, refreshes or exchanges using that grant
+    Then none of them succeeds and the grant is never upgraded
+    And the person can still revoke it
+
+  Scenario: Refresh frequency is bounded
+    Given a client holds a valid refresh token
+    When it refreshes again within seconds of its last refresh
+    Then the request is retryable and changes nothing
+
+  Scenario: Audit events never contain secrets
+    Given a client holds a valid refresh token
+    When it exchanges, refreshes and replays a spent token
+    Then the audit events record only stage, outcome and an opaque grant identifier

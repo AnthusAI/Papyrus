@@ -224,3 +224,21 @@ def findings_say(context, key, text):
     row = item(context, key)
     findings = str(row.get("note") or "")
     assert text in findings.split("\n"), findings
+
+
+def console_claim(context, text: str) -> dict:
+    claims = current_metadata(context).get("factCheckClaims") or []
+    found = [claim for claim in claims if claim["text"] == text]
+    assert found, f"no claim {text!r} in the console's list: {[claim['text'] for claim in claims]}"
+    return found[0]
+
+
+@then('the claim "{text}" is "{status}" in the console')
+def claim_status(context, text, status):
+    assert console_claim(context, text)["status"] == status, console_claim(context, text)
+
+
+@then('the claim "{text}" shows the line "{quote}" from "{label}"')
+def claim_shows_line(context, text, quote, label):
+    sources = console_claim(context, text)["sources"]
+    assert any(source["label"] == label and source["quote"] == quote for source in sources), sources

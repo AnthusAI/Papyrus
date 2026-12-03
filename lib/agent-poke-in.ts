@@ -1,7 +1,7 @@
 /**
  * The console's door to the poke-in operations (PPY-e6f31e; src/papyrus_content/agent_poke_in.py), the same rows of the operation table `papyrus agents pause|resume|pauses|wake`
  * runs. Pausing, resuming and reading the pauses go to the site's agent-policy function (`agentPolicyChange`), which admits only an admin signed in to the console
- * and catches up the wakes a pause stopped when it resumes. Wake now goes to the Automation page's function (`agentWake`), which admits editors and admins. The
+ * and catches up the wakes a pause stopped when it resumes. Wake now, redirect and undo go to the Automation page's function (`agentWake`), which admits editors and admins. The
  * browser sends the operation and its input; who is asking comes from the signed-in session.
  */
 import { AGENT_POLICY_CHANGE } from "./announcement-review-client";
@@ -13,12 +13,27 @@ export type Pauses = { policyVersion: number; site: PauseShown; agents: Record<s
 export type PauseResult = { scope: "agent" | "site"; agent: string | null; paused: boolean; changed: boolean; policyVersion: { before: number; after: number } };
 export type ResumeResult = PauseResult & { caughtUp: { agent: string; subject: string; wakeKey: string; repeats: string }[]; notes: string[] };
 export type WakeResult = { agent: string; subject: string; wakeKey: string; repeats: string; requestedBy: string; reason: string };
+export type RedirectResult = { agent: string; subject: string; wakeKey: string; repeats: string; requestedBy: string; say: string };
+
+export type UndoStatus = "restored" | "already_undone" | "changed_since" | "cannot_undo";
+export type UndoResult = {
+  runId: string;
+  agent: string | null;
+  subject: string | null;
+  undoneBy: string;
+  reason: string;
+  changes: { kind: string; id: string; status: UndoStatus; says: string }[];
+  counts: Record<UndoStatus, number>;
+  says: string;
+};
 
 export type AgentPokeInApi = {
   pauses(): Promise<Pauses>;
   pause(agent: string | null, reason: string): Promise<PauseResult>;
   resume(agent: string | null, reason: string): Promise<ResumeResult>;
   wake(agent: string, subject: string, reason: string): Promise<WakeResult>;
+  redirect(agent: string, subject: string, say: string): Promise<RedirectResult>;
+  undo(run: string, reason: string): Promise<UndoResult>;
 };
 
 /** What the page sends a GraphQL request through: Amplify's `client.graphql`, or a fake in tests. */
@@ -53,6 +68,16 @@ export function wakeText(result: WakeResult): string {
   return `${result.agent} was woken for ${result.subject}. It runs once, as soon as the site's queue reaches it.`;
 }
 
+export function redirectText(result: RedirectResult): string {
+  return `${result.agent} was redirected for ${result.subject}. Its next run is given your instruction as written, as soon as the site's queue reaches it.`;
+}
+
+/** What undoing a run came to, in the operation's own words: the sentence, then each write that was left alone or cannot be taken back, so nothing is hidden behind a count. */
+export function undoText(result: UndoResult): string {
+  const lines = result.changes.filter((change) => change.status === "changed_since" || change.status === "cannot_undo").map((change) => change.says);
+  return [result.says, ...lines].join(" ");
+}
+
 export function agentPokeInApi(transport: PokeInTransport): AgentPokeInApi {
   const send = async <T>(query: string, field: string, request: Record<string, unknown>): Promise<T> => {
     let result: GraphQLResult;
@@ -74,6 +99,8 @@ export function agentPokeInApi(transport: PokeInTransport): AgentPokeInApi {
     pause: (agent, reason) => policy<PauseResult>({ op: "agents_pause", ...(agent ? { agent } : {}), reason: reason.trim() }),
     resume: (agent, reason) => policy<ResumeResult>({ op: "agents_resume", ...(agent ? { agent } : {}), reason: reason.trim() }),
     wake: (agent, subject, reason) => send<WakeResult>(AGENT_WAKE, "agentWake", { op: "agents_wake", agent, subject: subject.trim(), reason: reason.trim() }),
+    redirect: (agent, subject, say) => send<RedirectResult>(AGENT_WAKE, "agentWake", { op: "agents_redirect", agent, subject: subject.trim(), say: say.trim() }),
+    undo: (run, reason) => send<UndoResult>(AGENT_WAKE, "agentWake", { op: "agents_undo", run: run.trim(), reason: reason.trim() }),
   };
 }
 
@@ -98,5 +125,7 @@ export function createDemoPokeInApi(): AgentPokeInApi {
       return { scope: agent ? "agent" : "site", agent, paused: false, changed: true, policyVersion: { before, after: version }, caughtUp: [], notes: [] };
     },
     wake: async (agent, subject, reason) => ({ agent, subject, wakeKey: `${agent}|${subject}|demo|woken`, repeats: `${agent}|${subject}|demo`, requestedBy: "you (demo)", reason }),
+    redirect: async (agent, subject, say) => ({ agent, subject, wakeKey: `${agent}|${subject}|demo|redirected`, repeats: `${agent}|${subject}|demo`, requestedBy: "you (demo)", say }),
+    undo: async (run, reason) => ({ runId: run, agent: null, subject: null, undoneBy: "you (demo)", reason, changes: [], counts: { restored: 0, already_undone: 0, changed_since: 0, cannot_undo: 0 }, says: "The run wrote nothing, so there is nothing to undo." }),
   };
 }

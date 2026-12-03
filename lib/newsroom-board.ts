@@ -13,7 +13,7 @@ import {
 import { contentItemExcerpt } from "./front-matter-fields";
 import { assignmentStatusLabel } from "./newsroom-assignments";
 import { scheduleFromFields, type StorySchedule } from "./story-schedule";
-import { storyChecklistSummary, type StoryChecklistSummary } from "./story-checklist";
+import { storyChecklistSummary, storyClaims, type StoryChecklistSummary, type StoryClaim } from "./story-checklist";
 import { getContentItemName, getContentItemStageDefinitions } from "./site-brand";
 
 export type NativeBoardKind = "contentItem" | "assignment";
@@ -30,6 +30,8 @@ export interface NativeBoardIssue extends KanbanIssue {
   starRating?: number | null;
   /** The Story's checklist counts, read from its version's metadata; undefined for a Story with no checklist yet. */
   checklist?: StoryChecklistSummary;
+  /** The status of each cited sentence of the draft (the Fact-check step's claim list), read from its version's metadata; undefined when there are none. */
+  claims?: StoryClaim[];
   /** When the Story's version goes live, if it is scheduled (lib/story-schedule.ts). */
   schedule?: StorySchedule;
 }
@@ -92,9 +94,10 @@ function scheduleOf(version: ContentItemVersionRecord): { schedule?: StorySchedu
   return schedule ? { schedule } : {};
 }
 
-function checklistOf(version: ContentItemVersionRecord): { checklist?: StoryChecklistSummary } {
+function checklistOf(version: ContentItemVersionRecord): { checklist?: StoryChecklistSummary; claims?: StoryClaim[] } {
   const checklist = storyChecklistSummary(version.metadata);
-  return checklist ? { checklist } : {};
+  const claims = storyClaims(version.metadata);
+  return { ...(checklist ? { checklist } : {}), ...(claims.length ? { claims } : {}) };
 }
 
 /** One card per content item, in the column for its lifecycle stage; its assignments are counted on the card. */

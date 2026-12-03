@@ -1195,6 +1195,25 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
         agent_rung=PERSON_ONLY,
     ),
     Operation(
+        "agents_redirect", ("redirect",),
+        "Redirect one agent for one subject: its latest wake for that subject goes on the site's wake queue again with your instruction, and the run takes the instruction as steering.", "write",
+        obj({"agent": text("The agent's id, such as announce."), "subject": text("What it is redirected for: a Story's lineage id, or the record its wakes name."),
+             "say": text("The instruction, in your own words. The run is given it as written, never as a summary.")}, ("agent", "subject", "say")),
+        record({"agent": text(), "subject": text(), "wakeKey": text(), "repeats": text("The key of the wake sent again."), "requestedBy": text(),
+                "say": text("The instruction, as written.")},
+               ("agent", "subject", "wakeKey", "repeats", "requestedBy", "say")),
+        ("not_found", "human_required", "constraint_conflict"),
+        (Example({"agent": "announce", "subject": "story-1", "say": "Lead with the benchmark result, not the author"},
+                 {"agent": "announce", "subject": "story-1", "wakeKey": "announce|story-1|story-1-v3|rated:4+redirected-r1", "repeats": "announce|story-1|story-1-v3|rated:4",
+                  "requestedBy": "Ada Editor", "say": "Lead with the benchmark result, not the author"}),),
+        group="agents",
+        notes="An editor or admin who is a person. It is wake now with words: the wake goes out again under its own key, so it is one run, and the run is given the instruction "
+              "as its `steering` input (what was said, who said it and when) and re-reads the subject as it is now. The instruction is carried by that one wake; the run record keeps "
+              "the wake without the words, so waking it again later does not repeat the instruction, and its summary names who redirected it. The policy and any pause are checked as for every run, so a paused agent "
+              "starts nothing and an instruction asks for nothing above the agent's rung. An agent never woken for the subject has no wake to send again (not_found).",
+        agent_rung=PERSON_ONLY,
+    ),
+    Operation(
         "agents_wake_overdue", ("wake-overdue",),
         "Wake now one Overdue record (a Delivery, or a soft review's deadline) that a follow-up timer wakes: its timer's wake goes on the site's wake queue again, "
         "with the same key, and runs once.", "write",
@@ -1215,6 +1234,47 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
               "This is overdue.recover for one record (overdue.wake_now): the record is read by its id and must be Overdue (still waiting for a due time the queue's own limits "
               "are used up after), else constraint_conflict and nothing is sent. The wake is the timer's own request with the same key, so a repeat inside the queue's "
               "window is dropped and one after it is answered duplicate by the runner: the work is done once. Its trigger says who sent it again and why, and so does the run record's summary.",
+        agent_rung=PERSON_ONLY,
+    ),
+    Operation(
+        "agents_run_writes", ("writes",), "List what one run wrote, in the order it wrote it and in words: the records it changed, from the run's own record. Changes nothing.", "read",
+        obj({"run": text("The run's id, as Today and the Automation page list it.")}, ("run",)),
+        record({"runId": text(), "agent": {"type": ["string", "null"]}, "subject": {"type": ["string", "null"]}, "outcome": {"type": ["string", "null"]},
+                "writes": many(record({"kind": text(), "id": text(), "operation": text(), "says": text()}, ("kind", "id", "operation", "says"))),
+                "undone": many(record({"by": text(), "at": text(), "reason": text()}), "Each time a person undid the run: who, when and why.")},
+               ("runId", "writes", "undone")),
+        ("not_found", "constraint_conflict"),
+        (Example({"run": "run-for-announce|story-1|story-1-v3|rated:4"},
+                 {"runId": "run-for-announce|story-1|story-1-v3|rated:4", "agent": "announce", "subject": "story-1", "outcome": "acted",
+                  "writes": [{"kind": "delivery_created", "id": "story-published-story-1#x#acct#g1", "operation": "announce", "says": "Drafted Delivery story-published-story-1#x#acct#g1 (x); nothing had gone."}],
+                  "undone": []}),),
+        group="agents",
+        notes="The list is the run record's own `writes`: names and ids, never text. A run that did not complete, or whose agent does not list its writes, has none to show (constraint_conflict). "
+              "`papyrus agents undo --run ID --dry-run` shows this list instead of changing anything.",
+    ),
+    Operation(
+        "agents_undo", ("undo",), "Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back.", "write",
+        obj({"run": text("The run's id, as Today and the Automation page list it."), "reason": REASON}, ("run", "reason")),
+        record({"runId": text(), "agent": {"type": ["string", "null"]}, "subject": {"type": ["string", "null"]}, "undoneBy": text(), "reason": text(),
+                "changes": many(record({"kind": text(), "id": text(), "status": choice("restored", "already_undone", "changed_since", "cannot_undo"), "says": text()},
+                                       ("kind", "id", "status", "says"))),
+                "counts": record({"restored": whole(minimum=0), "already_undone": whole(minimum=0), "changed_since": whole(minimum=0), "cannot_undo": whole(minimum=0)}),
+                "says": text("The whole answer in one sentence.")},
+               ("runId", "undoneBy", "reason", "changes", "counts", "says")),
+        ("not_found", "human_required", "constraint_conflict"),
+        (Example({"run": "run-for-rate|schedule|2026-11-23T08:30:00Z", "reason": "The ratings were suggested from the wrong guidelines"},
+                 {"runId": "run-for-rate|schedule|2026-11-23T08:30:00Z", "agent": "rate", "subject": None, "undoneBy": "Ada Editor", "reason": "The ratings were suggested from the wrong guidelines",
+                  "changes": [{"kind": "rating_suggestion", "id": "story-1", "status": "restored", "says": "Took the 4-star suggestion off story-1."},
+                              {"kind": "rating_suggestion", "id": "story-2", "status": "changed_since",
+                               "says": "A person rated story-2 3 stars since; their rating stands and the suggestion stays as the record of what was suggested."}],
+                  "counts": {"restored": 1, "already_undone": 0, "changed_since": 1, "cannot_undo": 0},
+                  "says": "Of 2 writes: 1 restored, 0 already undone, 1 left alone because they changed since, 0 cannot be undone."}),),
+        group="agents",
+        notes="An editor or admin who is a person. It reads the writes the run recorded (agents_run_writes) and goes through them in order: a record that still stands as the run left it is restored "
+              "(a rating suggestion taken off the Story, a Story taken out of the day's review, a Delivery that had not gone withdrawn); one somebody changed since is left as it is and said to have "
+              "changed; one that went out (an email, a post), was cancelled or is not described by the run record is listed and not attempted. Each reversal is conditional on the record "
+              "still being as the run left it, so running undo again changes nothing more. Who undid the run and why are kept on the run record. A run that did not complete, or whose agent "
+              "does not list its writes, is refused (constraint_conflict) and nothing is changed.",
         agent_rung=PERSON_ONLY,
     ),
 )

@@ -5,7 +5,7 @@ stopped was read again, in full, the next day. Now the day's task is only the PL
 
 1. ``QueuePlanner`` is the ``plan_sink`` of ``monitor_stories.draft_monitor_stories``. Given the ordered steps (packs and single items, best first) it stores each
    step with everything the draft needs, ONE ROW EACH in the router's table (``STORYPLAN#<publication>#<plan>#E#<n>``: the pack, or the item with its
-   connections), stores what the steps share in a head row (the context the single-item writer is shown, the ideas that already exist, the plan's size), and sends
+   links and Messages; the step builds the connections from them), stores what the steps share in a head row (the context the single-item writer is shown, the ideas that already exist, the plan's size), and sends
    one message per step to the story queue, a FIFO queue with the publication as the message group, so a publication's steps run one at a time, in order.
 2. ``run_step`` is the queue's worker, one step per invocation, well inside the Lambda limit. It reads its row and the head (the existing ideas are in the head, and
    the step's ``ItemStore`` is handed them, so it never lists the site's Items), drafts through the same
@@ -50,6 +50,7 @@ PLAN_TTL_SECONDS = 15 * 24 * 3600   # the story queue keeps a message 14 days; a
 MAXIMUM_RECEIVES = 3   # the queue's maxReceiveCount (infra/monitoring/papyrus-monitoring.yaml): the third try that fails is the last
 TRANSIENT_REASONS = ("model_error", point_check.POINT_CHECK_ERROR)   # invalid reasons that say nothing about the Reference: the step is tried again
 SQS_BATCH = 10
+ROW_BATCH = 25   # BatchWriteItem's limit: step rows are written 25 to a request, and the clock is read between two requests
 INVALID_KEYS = ("referenceId", "packId", "title", "reason", "failures", "message")
 
 
@@ -126,28 +127,6 @@ def item_from_json(data: Mapping[str, Any]) -> MonitoredItem:
     return MonitoredItem(**dict(data))
 
 
-def connections_to_json(connections: connection_rules.Connections) -> dict[str, Any]:
-    return {
-        "entries": [
-            {"handle": entry.handle, "kind": entry.kind, "row": dict(entry.row), "grounding": entry.grounding, "about": entry.about,
-             "reference": dataclasses.asdict(entry.reference) if entry.reference is not None else None}
-            for entry in connections.entries
-        ],
-        "found": dict(connections.found), "rating": connections.rating,
-    }
-
-
-def connections_from_json(data: Mapping[str, Any]) -> connection_rules.Connections:
-    entries = tuple(
-        connection_rules.Connection(
-            entry["handle"], entry["kind"], dict(entry["row"]), entry["grounding"],
-            connection_rules.Neighbour(**entry["reference"]) if entry.get("reference") else None, entry.get("about"),
-        )
-        for entry in data.get("entries") or []
-    )
-    return connection_rules.Connections(entries, dict(data.get("found") or {}), data.get("rating"))
-
-
 def pack_to_json(pack: Pack) -> dict[str, Any]:
     return dataclasses.asdict(pack)
 
@@ -175,6 +154,18 @@ class StoredKnowledge:
 
     def summary_of(self, lineage_id: str) -> str:
         return self.summary
+
+
+def step_knowledge(client: Any, item: MonitoredItem, payload: Mapping[str, Any], neighbour_cut: float | None) -> StoredKnowledge:
+    """What one step knows about its item: the connections built from the links and Messages the plan stored for it (the one feed read and the one Message read
+    were the plan's) and from the item's neighbours, read here, one item at a time, with the summary the writer falls back to."""
+    from .monitor_stories import default_knowledge
+
+    readers = default_knowledge(client)
+    stored = connection_rules.Knowledge.from_stored(
+        client, summary_of=readers.summary_of, reference_of=readers.reference_of, lineage_id=item.lineage_id, links=payload["links"], messages=payload["messages"],
+        neighbour_cut=float(neighbour_cut) if neighbour_cut is not None else None)
+    return StoredKnowledge(stored.connections_for(item), None if stored_summary(item.details) else (readers.summary_of(item.lineage_id) or None))
 
 
 def stub_signal_run(kind: str, subject: Any, *, gate: Any, concept_nodes: Mapping[str, Mapping[str, Any]]) -> SimpleNamespace:
@@ -225,11 +216,22 @@ def send_steps(sqs: Any, queue_url: str, messages: Iterable[dict[str, Any]]) -> 
 
 
 class QueuePlanner:
-    """The ``plan_sink``: stores the steps and queues them. ``store`` is the router's table (``put_any``, ``get_any``)."""
+    """The ``plan_sink``: stores the steps and queues them. ``store`` is the router's table (``put_any``, ``put_many``, ``get_any``).
 
-    def __init__(self, store: Any, monitor_id: str, publication_id: str, plan_id: str, *, sqs: Any, queue_url: str, now: float, suggestions_waiting: bool = False) -> None:
+    The plan is bounded by the time it is given, not by the corpus. It does the work that needs the whole publication ONCE (the one read of the link feed, the
+    median similarity, the items' Messages) and stores each step with only what it needs of that: the item and ITS links and Messages. What needs the
+    neighbours of one item (their Reference rows and summaries, several requests each) is the step's own work (``step_knowledge``), one item at a time inside
+    the worker's limit, so the plan makes no request per neighbour. The step rows are written 25 to a request. ``out_of_time`` is read before the link feed
+    and ``write_out_of_time`` before each request; the steps are in order, best first, so a plan the time stops commits the best PREFIX it wrote (its head says ``total``) and
+    reports the rest as ``unplanned``, which the next plan offers again, as it offers every candidate not yet drafted. Nothing is half-written: a step is
+    visible only through the head and the pointer, which are written after every step row, and a plan that cannot write its first request stops before writing."""
+
+    def __init__(self, store: Any, monitor_id: str, publication_id: str, plan_id: str, *, sqs: Any, queue_url: str, now: float, suggestions_waiting: bool = False,
+                 out_of_time: Callable[[], bool] = lambda: False, write_out_of_time: Callable[[], bool] | None = None) -> None:
         self.store, self.monitor_id, self.publication_id, self.plan_id = store, monitor_id, publication_id, plan_id
         self.sqs, self.queue_url, self.now, self.suggestions_waiting = sqs, queue_url, now, suggestions_waiting
+        self.out_of_time = out_of_time   # no whole-publication read (the link feed) may start
+        self.write_out_of_time = write_out_of_time or out_of_time   # no further step request may start: the last seconds are kept for the head, the pointer and the queue
 
     def row(self, sort_key: str, **fields: Any) -> dict[str, Any]:
         from .monitor_stories import iso
@@ -240,40 +242,56 @@ class QueuePlanner:
     def put_parts(self, name: str, values: list[Any]) -> int:
         """Stores a list that grows with the corpus as part rows under the plan's prefix, each far below the item limit; returns how many rows hold it."""
         parts = encode_parts(values)
-        for number, text in enumerate(parts, start=1):
-            self.store.put_any(self.monitor_id, self.row(part_key(self.publication_id, self.plan_id, name, number), part=text))
+        rows = [self.row(part_key(self.publication_id, self.plan_id, name, number), part=text) for number, text in enumerate(parts, start=1)]
+        for start in range(0, len(rows), ROW_BATCH):
+            self.store.put_many(self.monitor_id, rows[start:start + ROW_BATCH])
         return len(parts)
+
+    def payload_of(self, kind: str, subject: Any, plan: PlanInput) -> dict[str, Any]:
+        if kind == "pack":
+            nodes = plan.signal_run.concept_nodes if plan.signal_run is not None else {}
+            return {"kind": "pack", "subject": retry_rules.pack_subject(subject.signal_type, subject.anchor), "title": subject.anchor, "pack": pack_to_json(subject),
+                    "nodes": {row["hashtag"]: dict(nodes[row["hashtag"]]) for row in subject.concepts if row.get("hashtag") in nodes}}
+        return {"kind": "item", "subject": retry_rules.single_subject(subject.lineage_id), "title": subject.title, "item": item_to_json(subject),
+                "links": plan.knowledge.links_of(subject.lineage_id), "messages": plan.knowledge.messages_of(subject.lineage_id)}
+
+    def stopped(self, steps: int) -> dict[str, Any]:
+        return {"planId": self.plan_id, "steps": 0, "queued": 0, "packs": 0, "items": 0, "stoppedBy": "time", "unplanned": steps}
 
     def __call__(self, plan: PlanInput) -> dict[str, Any]:
         steps = plan.steps
-        nodes = plan.signal_run.concept_nodes if plan.signal_run is not None else {}
-        messages = []
-        for number, (kind, subject) in enumerate(steps, start=1):
-            if kind == "pack":
-                payload = {"kind": "pack", "subject": retry_rules.pack_subject(subject.signal_type, subject.anchor), "title": subject.anchor, "pack": pack_to_json(subject),
-                           "nodes": {row["hashtag"]: dict(nodes[row["hashtag"]]) for row in subject.concepts if row.get("hashtag") in nodes}}
-            else:
-                connections = plan.knowledge.connections_for(subject)
-                payload = {"kind": "item", "subject": retry_rules.single_subject(subject.lineage_id), "title": subject.title, "item": item_to_json(subject),
-                           "connections": connections_to_json(connections),
-                           "summary": None if stored_summary(subject.details) else (plan.knowledge.summary_of(subject.lineage_id) or None)}
-            self.store.put_any(self.monitor_id, self.row(entry_key(self.publication_id, self.plan_id, number), kind=kind, payload=encode(payload)))
-            messages.append(step_message(self.monitor_id, self.publication_id, self.plan_id, number))
+        if steps and (self.write_out_of_time() or (self.out_of_time() and any(kind == "item" for kind, _ in steps))):
+            return self.stopped(len(steps))   # nothing was written: the time is gone before the link feed or the first request
+        if any(kind == "item" for kind, _ in steps):
+            plan.knowledge.load_links()   # the one read of the link feed, for every step
+        written, messages = 0, []
+        for start in range(0, len(steps), ROW_BATCH):
+            if start and self.write_out_of_time():
+                break
+            batch = steps[start:start + ROW_BATCH]
+            rows = [self.row(entry_key(self.publication_id, self.plan_id, start + offset), kind=kind, payload=encode(self.payload_of(kind, subject, plan)))
+                    for offset, (kind, subject) in enumerate(batch, start=1)]
+            self.store.put_many(self.monitor_id, rows)
+            messages += [step_message(self.monitor_id, self.publication_id, self.plan_id, start + offset) for offset in range(1, len(batch) + 1)]
+            written += len(batch)
+        planned = steps[:written]
         proposals = [{"id": row.get("id"), "title": row.get("title") or "", "summary": row.get("summary") or "", "state": row.get("state"), "targets": row.get("targets")}
                      for row in plan.proposals]
         ratings = [{"referenceId": rating.reference_id, "lineageId": rating.lineage_id, "title": rating.title, "stars": rating.stars, "status": rating.status}
                    for rating in (getattr(getattr(plan.signal_run, "inputs", None), "ratings", None) or ())]
         ratings_parts = self.put_parts("ratings", ratings)
-        candidate_parts = self.put_parts("candidates", [item.lineage_id for item in plan.candidates])
-        head = {"total": len(steps), "publication": self.publication_id, "inputs": {key: value for key, value in plan.run["inputs"].items() if isinstance(value, int)},
-                "suggestionsWaiting": self.suggestions_waiting, "kinds": {"pack": sum(kind == "pack" for kind, _ in steps), "item": sum(kind == "item" for kind, _ in steps)},
-                "candidateParts": candidate_parts, "ratingParts": ratings_parts,
+        left_for_next = {subject.lineage_id for kind, subject in steps[written:] if kind == "item"}   # offered again by the next plan, so not this plan's candidates
+        candidate_parts = self.put_parts("candidates", [item.lineage_id for item in plan.candidates if item.lineage_id not in left_for_next])
+        head = {"total": written, "publication": self.publication_id, "inputs": {key: value for key, value in plan.run["inputs"].items() if isinstance(value, int)},
+                "suggestionsWaiting": self.suggestions_waiting, "kinds": {"pack": sum(kind == "pack" for kind, _ in planned), "item": sum(kind == "item" for kind, _ in planned)},
+                "candidateParts": candidate_parts, "ratingParts": ratings_parts, "stoppedBy": "time" if written < len(steps) else None, "neighbourCut": getattr(plan.knowledge, "neighbour_cut", None),
                 "context": encode(plan.context), "proposals": encode(proposals), "covered": len(plan.covered),
                 "duplicateThreshold": plan.run["duplicateCut"]["threshold"]}   # learned once from the editors' decisions (duplicate_cut.py); a step does not read them again
         self.store.put_any(self.monitor_id, self.row(head_key(self.publication_id, self.plan_id), **head))
-        self.store.put_any(self.monitor_id, self.row(pointer_key(self.publication_id), total=len(steps), finalized=not steps))
+        self.store.put_any(self.monitor_id, self.row(pointer_key(self.publication_id), total=written, finalized=not written))
         sent = send_steps(self.sqs, self.queue_url, messages) if messages else 0
-        return {"planId": self.plan_id, "steps": len(steps), "queued": sent, **{f"{kind}s": count for kind, count in head["kinds"].items()}}
+        return {"planId": self.plan_id, "steps": written, "queued": sent, **{f"{kind}s": count for kind, count in head["kinds"].items()},
+                **({"stoppedBy": "time", "unplanned": len(steps) - written} if written < len(steps) else {})}
 
 
 def read_parts(store: Any, monitor_id: str, publication_id: str, plan_id: str, name: str, count: int) -> list[Any]:
@@ -377,7 +395,7 @@ def run_step(
     else:
         subject = item_from_json(payload["item"])
         prepared = Prepared(items=[subject], proposals=proposals)
-        knowledge = StoredKnowledge(connections_from_json(payload["connections"]), payload.get("summary"))
+        knowledge = step_knowledge(client, subject, payload, head_row.get("neighbourCut"))
         stub = stub_signal_run("item", subject, gate=gate, concept_nodes={})
     moment = now
     try:
@@ -470,7 +488,7 @@ def finish_if_complete(store: Any, monitor_id: str, publication: Mapping[str, An
 
     rated = rated_without_ideas(covered_run, ratings, candidate_lineages=candidates)
     flag_run = {"runId": plan_id, "drafts": drafted, "skipped": skipped, "invalid": invalid, "inputs": inputs, "ratedNoIdea": rated,
-                "stoppedBy": "file_error" if any(row.get("fileErrors") for row in rows) and not drafted else held_back_by, "suggestionsWaiting": bool(head.get("suggestionsWaiting"))}
+                "stoppedBy": "file_error" if any(row.get("fileErrors") for row in rows) and not drafted else held_back_by or head.get("stoppedBy"), "suggestionsWaiting": bool(head.get("suggestionsWaiting"))}
     flag = settle_curation_flag(client, flag_run, publication_id, open_flags=known_open_flags(store, monitor_id, publication_id, client))
     if flag.get("status") == "raised" and flag.get("requestId"):
         store.put_any(monitor_id, {"pk": f"MONITOR#{monitor_id}", "sk": flag_key(publication_id), "requestId": flag["requestId"]})

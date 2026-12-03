@@ -428,6 +428,44 @@ def citation_check_evidence(metadata: Mapping[str, Any], body: str) -> tuple[str
                   f"{counts.get('sources', 0)} sources, {counts.get('primarySources', 0)} primary")
 
 
+CLAIM_CHECKED = "checked"
+CLAIM_UNCHECKED = "unchecked"
+
+
+def claim_statuses(metadata: Mapping[str, Any], body: str) -> list[dict[str, Any]]:
+    """The status of every cited passage of the current text, for the editor's console (the per-claim view of the ``fact_check`` step).
+
+    A passage is ``checked`` when the recorded passing check answered this very sentence with the same citations and every source it cites is still at the
+    address the check read; it then carries the supporting line quoted from each source. Anything else is ``unchecked``: no check is recorded, or the sentence,
+    its citations or a source address changed since, so a rewritten sentence does not keep the status of the one it replaced. Code only reports what the record
+    proves; it never decides that a source supports a claim."""
+    entries = entries_with_inline_links(body, citation_entries_of_metadata(metadata))
+    record = metadata.get(CITATION_CHECK_METADATA_KEY) if isinstance(metadata, Mapping) else None
+    recorded_passages = {}
+    recorded_sources: Mapping[str, Any] = {}
+    if isinstance(record, Mapping) and record.get("passed"):
+        recorded_sources = record.get("sources") if isinstance(record.get("sources"), Mapping) else {}
+        for row in record.get("passages") or []:
+            if isinstance(row, Mapping):
+                recorded_passages[(_text(row.get("text")), tuple(row.get("citations") or ()))] = row
+    statuses: list[dict[str, Any]] = []
+    for passage in cited_passages(body):
+        row = recorded_passages.get((passage.text, passage.citation_keys))
+        sources = []
+        unchanged = row is not None
+        for key in passage.citation_keys:
+            source = recorded_sources.get(key) if isinstance(recorded_sources.get(key), Mapping) else None
+            if source is None or source.get("address") != source_address(entries.get(key) or {}):
+                unchanged = False
+                continue
+            quote = ((row or {}).get("quotes") or {}).get(key)
+            sources.append({"key": key, "label": _recorded_source_label(key, {"sources": recorded_sources}), "primary": source.get("primary") is True,
+                            "sourceKind": source.get("sourceKind") or None, "quote": quote})
+        statuses.append({"passage": passage.passage_id, "text": passage.text, "status": CLAIM_CHECKED if unchanged else CLAIM_UNCHECKED,
+                         "sources": sources if unchanged else []})
+    return statuses
+
+
 def _recorded_source_label(key: str, record: Mapping[str, Any]) -> str:
     source = (record.get("sources") or {}).get(key) or {}
     return f"<{source.get('address')}>" if is_inline_link_key(key) and source.get("address") else f"[@{key}]"

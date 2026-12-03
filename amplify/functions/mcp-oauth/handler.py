@@ -1,10 +1,16 @@
 """Private IAM-invoked grant operations; browser identity is established by the CMS."""
+import json
 import os
 
 import boto3
 
 from grants import Grants, InvalidGrant
 from store import DynamoGrantStore
+
+# Bearer values, codes and verifiers are fixed-shape and short; client and redirect identifiers are URLs. Oversized fields
+# are refused before any storage or key-management call. The principal carries upstream JWTs, so it gets a larger bound.
+MAX_FIELD = 2048
+MAX_PRINCIPAL = 32768
 
 
 def handler(event, _context):
@@ -26,7 +32,10 @@ def handler(event, _context):
         return {"error": "invalid_request"}
     for key in fields[operation]:
         expected = dict if key == "principal" else int if key == "upstream_expiry" else str
-        if not isinstance(event[key], expected):
+        if not isinstance(event[key], expected) or isinstance(event[key], bool):
+            return {"error": "invalid_request"}
+        size = len(json.dumps(event[key])) if key == "principal" else len(event[key]) if expected is str else 0
+        if size > (MAX_PRINCIPAL if key == "principal" else MAX_FIELD):
             return {"error": "invalid_request"}
     try:
         if operation == "verify":
