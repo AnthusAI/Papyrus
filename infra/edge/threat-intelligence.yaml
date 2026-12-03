@@ -16,6 +16,19 @@ Parameters:
     Type: String
     Description: The backend redirects key-value store (PAPYRUS_REDIRECTS_KVS_ARN on content-actions).
 Resources:
+  PublicMachineFilesCorsPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-public-machine-files-cors'
+        Comment: Public machine files (feeds, llms.txt, Markdown twins) are readable cross-origin - GET and HEAD, any origin, no credentials
+        CorsConfig:
+          AccessControlAllowCredentials: false
+          AccessControlAllowHeaders: { Items: ['*'] }
+          AccessControlAllowMethods: { Items: [GET, HEAD] }
+          AccessControlAllowOrigins: { Items: ['*'] }
+          AccessControlMaxAgeSec: 86400
+          OriginOverride: false
   ForwardHostFunction:
     Type: AWS::CloudFront::Function
     Properties:
@@ -415,6 +428,82 @@ Resources:
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt ForwardHostFunction.FunctionARN
+          - PathPattern: '/feed.xml'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt SiteViewerRequestFunction.FunctionARN
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+            LambdaFunctionAssociations:
+              - EventType: origin-response
+                LambdaFunctionARN: !Ref NotFoundPageVersion
+          - PathPattern: '/atom.xml'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt SiteViewerRequestFunction.FunctionARN
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+            LambdaFunctionAssociations:
+              - EventType: origin-response
+                LambdaFunctionARN: !Ref NotFoundPageVersion
+          - PathPattern: '/llms.txt'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt SiteViewerRequestFunction.FunctionARN
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+            LambdaFunctionAssociations:
+              - EventType: origin-response
+                LambdaFunctionARN: !Ref NotFoundPageVersion
+          - PathPattern: '/llms-full.txt'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt SiteViewerRequestFunction.FunctionARN
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+            LambdaFunctionAssociations:
+              - EventType: origin-response
+                LambdaFunctionARN: !Ref NotFoundPageVersion
+          - PathPattern: '*.md'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt SiteViewerRequestFunction.FunctionARN
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+            LambdaFunctionAssociations:
+              - EventType: origin-response
+                LambdaFunctionARN: !Ref NotFoundPageVersion
+
   CmsStagingDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:

@@ -15,6 +15,19 @@ Parameters:
   ReaderRedirectFunctionArn:
     Type: String
 Resources:
+  PublicMachineFilesCorsPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-public-machine-files-cors'
+        Comment: Public machine files (feeds, llms.txt, Markdown twins) are readable cross-origin - GET and HEAD, any origin, no credentials
+        CorsConfig:
+          AccessControlAllowCredentials: false
+          AccessControlAllowHeaders: { Items: ['*'] }
+          AccessControlAllowMethods: { Items: [GET, HEAD] }
+          AccessControlAllowOrigins: { Items: ['*'] }
+          AccessControlMaxAgeSec: 86400
+          OriginOverride: false
   ForwardHostFunction:
     Type: AWS::CloudFront::Function
     Properties:
@@ -147,6 +160,67 @@ Resources:
               FunctionARN: !Ref ReaderRedirectFunctionArn
             - EventType: viewer-response
               FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+        CacheBehaviors:
+          - PathPattern: '/feed.xml'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !Ref ReaderRedirectFunctionArn
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+          - PathPattern: '/atom.xml'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !Ref ReaderRedirectFunctionArn
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+          - PathPattern: '/llms.txt'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !Ref ReaderRedirectFunctionArn
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+          - PathPattern: '/llms-full.txt'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !Ref ReaderRedirectFunctionArn
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
+          - PathPattern: '*.md'
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref PublicMachineFilesCorsPolicy
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !Ref ReaderRedirectFunctionArn
+              - EventType: viewer-response
+                FunctionARN: !GetAtt MarkdownContentTypeFunction.FunctionARN
         CustomErrorResponses:
           - ErrorCode: 404
             ResponseCode: 404
