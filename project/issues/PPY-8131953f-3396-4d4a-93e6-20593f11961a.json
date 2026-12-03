@@ -1,0 +1,25 @@
+{
+  "id": "PPY-8131953f-3396-4d4a-93e6-20593f11961a",
+  "title": "Home-page reference snapshot stopped refreshing after 2026-11-17 (videos page stale)",
+  "description": "Seen 2026-12-03 on Machines on Machines: https://machines-on-machines.anth.us/_data/home-page/references.json was last generated 2026-11-17T16:42:53Z, so /videos/ omits accepted 3+-star video References accepted on 2026-12-02 and 2026-12-03 (web/pages/videos.md rule: accepted, medium video, 3+ stars). The refresh a Reference change should trigger (snapshot after a 5-minute quiet period, then the edge) has not run for over two weeks; the /videos/ page itself is re-rendered from the stale file. Editors cannot run the snapshot by hand (operator-only). Find why the home-page snapshot schedule or stream stopped, fix it, alert when it goes stale, and run it once.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-03T15:25:49.273635Z",
+  "updated_at": "2026-12-03T15:25:49.274073Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "machines-on-machines-copy-editor"
+  }
+}
