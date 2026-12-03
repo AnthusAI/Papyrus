@@ -38,9 +38,9 @@ for (const behavior of config.CacheBehaviors) {
 
 // the hand-run edge templates
 const cloudFormationTags = ["!Ref", "!Sub", "!GetAtt", "!If", "!Join", "!Not", "!Equals", "!Select", "!Split", "!FindInMap", "!ImportValue", "!And", "!Or"].flatMap((name) => [
-  { identify: () => false, tag: name, resolve: (value: string) => ({ [name]: value }) },
-  { identify: () => false, tag: name, collection: "seq" as const, resolve: (value: unknown) => ({ [name]: value }) },
-  { identify: () => false, tag: name, collection: "map" as const, resolve: (value: unknown) => ({ [name]: value }) },
+  { identify: (): boolean => false, tag: name, resolve: (value: string) => ({ [name]: value }) },
+  { identify: (): boolean => false, tag: name, collection: "seq" as const, resolve: (value: unknown) => ({ [name]: value }) },
+  { identify: (): boolean => false, tag: name, collection: "map" as const, resolve: (value: unknown) => ({ [name]: value }) },
 ]);
 for (const file of ["s3-projection-cms.yaml", "pilobol-us.yaml", "threat-intelligence.yaml"]) {
   const parsed = YAML.parse(fs.readFileSync(path.join(root, "infra/edge", file), "utf8"), {
