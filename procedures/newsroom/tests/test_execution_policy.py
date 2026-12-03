@@ -677,3 +677,23 @@ def test_a_product_role_policy_and_event_rule_are_denied_and_the_newsrooms_are_n
     assert explicitly_denied("events:DeleteRule", arn("events", "rule/acme-landing-nightly"))
     assert explicitly_denied("cloudwatch:DeleteAlarms", arn("cloudwatch", "alarm:acme-prod-errors"))
     assert not explicitly_denied("iam:CreateRole", arn("iam", "role/acme-news-app", region=""))
+
+
+# Each managed policy has a fixed ManagedPolicyName, and CloudFormation replaces an AWS::IAM::ManagedPolicy whose Description changes.
+# A replacement of a named policy fails (the new one cannot take the name the old one still holds) and the stack rolls back, so the
+# deployed version never moves. Keep these exactly as deployed; say what changed in the statements, PolicyVersion and the seal instead.
+DEPLOYED_DESCRIPTIONS = {
+    'Boundary': 'Ceiling for every role the newsroom deploy creates; no IAM, EC2, RDS, ECR or Route 53 administration, and no product resource.',
+    'AllowDataAndCompute': 'CloudFormation execution, part 1 of 5 - Lambda, DynamoDB, S3, S3 Vectors, Logs, SQS, SNS, EventBridge, Scheduler, Step Functions, SSM, SES, CloudWatch on newsroom names.',
+    'AllowEdgeIdentityAndIam': 'CloudFormation execution, part 2 of 5 - AppSync, Cognito, Amplify, CloudFront, ACM, Route 53 records in one zone, nested stacks, and IAM roles only with the boundary.',
+    'DenyNotTheNewsroom': "CloudFormation execution, part 5 of 5 - explicit deny on the product's IAM role and policy names, its CloudFront distributions and user pools, on SES, Route 53 and role creation outside the newsroom, and on every service the newsroom never uses.",
+    'DenyProductNamesCompute': "CloudFormation execution, part 3 of 5 - explicit deny on the product's Lambda, S3, DynamoDB, SNS, SQS and log group names.",
+    'DenyProductNamesControl': "CloudFormation execution, part 4 of 5 - explicit deny on the product's CloudFront function, EventBridge, SSM, Step Functions and CloudWatch names,",
+}
+
+
+def test_no_named_policy_changes_its_description_because_that_replaces_it():
+    named = {k: r["Properties"] for k, r in TEMPLATE["Resources"].items() if "ManagedPolicyName" in r.get("Properties", {})}
+    assert set(named) == set(DEPLOYED_DESCRIPTIONS), "a named policy was added or removed: record its Description here"
+    changed = [k for k, p in named.items() if p.get("Description") != DEPLOYED_DESCRIPTIONS[k]]
+    assert not changed, f"changing the Description of {changed} replaces a named policy, which fails on deploy; keep the deployed text"

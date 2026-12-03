@@ -69,7 +69,7 @@ Resources:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: !Sub "${Prefix}-boundary"
-      Description: Ceiling for every role the newsroom deploy creates; no IAM, EC2, RDS, ECR or Route 53 administration (records only in the one zone), and no product resource.
+      Description: Ceiling for every role the newsroom deploy creates; no IAM, EC2, RDS, ECR or Route 53 administration, and no product resource.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
