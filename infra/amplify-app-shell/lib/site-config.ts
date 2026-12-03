@@ -856,9 +856,6 @@ export function parseSiteConfig(raw: unknown, environment: Record<string, string
   const chat = parseChat(record.chat, cms);
 
   const hasDomain = cms?.domainName !== undefined || reader?.domainName !== undefined;
-  if (hasDomain && hostedZoneId === undefined) {
-    fail("hostedZoneId", "is required when cms.domainName or reader.domainName is set");
-  }
   if (!hasDomain && hostedZoneId !== undefined) {
     fail("hostedZoneId", "is only allowed when cms.domainName or reader.domainName is set");
   }
@@ -894,6 +891,24 @@ export function parseSiteConfig(raw: unknown, environment: Record<string, string
 export const AWS_ACCOUNT_ID_ENVIRONMENT_VARIABLE = "PAPYRUS_AWS_ACCOUNT_ID";
 /** Environment variable that replaces `cms.prospectusAccountsApiStageArn`, so the ARN need not live in Git. */
 export const PROSPECTUS_ACCOUNTS_API_STAGE_ARN_ENVIRONMENT_VARIABLE = "PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN";
+
+/** Environment variable that names the site's Route 53 hosted zone, so `infra/site.json` need not carry the zone id (the backend reads the same name). */
+export const HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE = "PAPYRUS_ROUTE53_HOSTED_ZONE_ID";
+
+/**
+ * The hosted zone id from the deploy environment (`PAPYRUS_ROUTE53_HOSTED_ZONE_ID`), or undefined. The app shell itself never needs the id (Amplify
+ * finds the zone of a domain by name); it hands the value to the Amplify branches, so the backend build can write the certificate and alias records of
+ * `publication.distribution.acm` in that zone. The backend stops, naming this variable, when it needs a zone and has none. A `hostedZoneId` literal in
+ * `infra/site.json` is still accepted (existing sites keep their templates) but no site has to write one. A value that is not a zone id is an error.
+ */
+export function hostedZoneIdFromEnvironment(environment: Record<string, string | undefined> = process.env): string | undefined {
+  const value = environment[HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE]?.trim();
+  if (!value) return undefined;
+  if (!HOSTED_ZONE_ID_PATTERN.test(value)) {
+    throw new Error(`${HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE} must be a Route 53 hosted zone id (Z followed by capital letters and digits)`);
+  }
+  return value;
+}
 
 /**
  * The account a site deploys to: `PAPYRUS_AWS_ACCOUNT_ID` when set, otherwise the `aws.accountId` literal of

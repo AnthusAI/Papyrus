@@ -9,9 +9,15 @@
 The reference newsroom is what a deployment builds:
 
   * the app shell (infra/amplify-app-shell) synthesized for every example site in infra/amplify-app-shell/examples, which together turn on
-    the optional parts (staging branch, domains, GitHub CI role, authoring role), and
+    the optional parts (staging branch, domains, GitHub CI role, authoring role), and for the dedicated-newsroom fixture in
+    infra/amplify-app-shell/fixtures (a site that names a permissions boundary and a CMS domain), and
   * the Amplify backend (`defineSiteBackend`, amplify/site-backend.ts) synthesized the way scripts/synth-site-backend.mts does, once with the
-    defaults and once with every optional backend feature on, so a resource type that only a feature adds is in the list.
+    defaults and once with every optional backend feature on and a distribution it creates (certificate and alias records in the site's zone), so a
+    resource type or a role action that only a feature adds is in the list.
+
+The roles of the dedicated reference newsroom (the fixture site that names a permissions boundary, and the backend, whose roles carry the boundary
+whenever the site names one) are also read for the actions their own policies allow: the inventory lists them under `roleActions`, with the actions of
+the AWS managed policies they carry, and the release test holds the Boundary of the execution-policy template to them (PPY-1f63e8).
 
 Every CloudFormation resource type found (`AWS::Service::Type`, and `Custom::*`) is mapped to the IAM actions the execution policy must allow
 for it. The map below is the one hand-kept part: when a synth finds a type that is not in it, this script stops and names the type, so a new
@@ -26,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -87,7 +94,15 @@ TYPE_ACTIONS: dict[str, list[str]] = {
 # Reference sites for the app shell: every example site config, which together turn on staging, domains, the GitHub CI role and the authoring role.
 # They are numbered in the inventory (app-shell:example-1 ...) so that no site's name is written here.
 def app_shell_sites() -> list[str]:
-    return sorted(str(path.relative_to(SHELL)) for path in (SHELL / "examples").glob("*.site.json"))
+    """Every example site, then the fixture sites (a dedicated newsroom that names a permissions boundary; infra/amplify-app-shell/fixtures)."""
+    return sorted(str(path.relative_to(SHELL)) for path in (SHELL / "examples").glob("*.site.json")) + sorted(
+        str(path.relative_to(SHELL)) for path in (SHELL / "fixtures").glob("*.site.json")
+    )
+
+
+def is_dedicated(site: str) -> bool:
+    """A dedicated newsroom's site names a permissions boundary: every role its stacks make carries it, so those roles are held to the boundary."""
+    return bool(((json.loads((SHELL / site).read_text(encoding="utf-8")).get("aws") or {}).get("permissionsBoundaryName")))
 
 
 # Backend passes: the defaults, then the optional features that need nothing outside the repository to synthesize. Remote CLI login, the CLI on the
@@ -105,7 +120,51 @@ FEATURE_ENVIRONMENT = {
     "PAPYRUS_SITE_ORIGIN": "https://newsroom.example.com",
     "PAPYRUS_CLI_INVOKER_ROLE_ARN": "arn:aws:iam::" + "9" * 12 + ":role/synth-compute",  # built so no account id is written down
 }
-BACKEND_PASSES = [("defaults", {}), ("features", FEATURE_ENVIRONMENT)]
+# The second pass also publishes through a CloudFront distribution the backend creates (`distribution.create`, with its certificate and alias records in
+# the site's hosted zone), so the certificate requestor function, the key-value store, the vector index and the other roles that only that
+# configuration makes are in the inventory. The zone id is a stand-in for what the app shell hands the build (PAPYRUS_ROUTE53_HOSTED_ZONE_ID).
+DISTRIBUTION_BACKEND = json.dumps(
+    {"publication": {"kind": "s3-projection", "distribution": {"create": True, "aliases": ["articles.news.example.com"], "acm": {"hostedZoneName": "news.example.com"}, "dnsRecords": True}}}
+)
+DISTRIBUTION_ENVIRONMENT = {"PAPYRUS_ROUTE53_HOSTED_ZONE_ID": "Z0123456789ABCDEFGHIJ"}
+BACKEND_PASSES: list[tuple[str, dict[str, str], str | None]] = [
+    ("defaults", {}, None),
+    ("features", {**FEATURE_ENVIRONMENT, **DISTRIBUTION_ENVIRONMENT}, DISTRIBUTION_BACKEND),
+]
+
+# What a role of a dedicated newsroom may do is what its roles' policies say (read from the synthesized templates) plus what the AWS managed
+# policies on those roles say. Those are not in any template, so their actions are written here, read from IAM (`aws iam get-policy-version`)
+# for the policies the reference newsroom attaches. A managed policy that is not listed stops the inventory, like an unmapped resource type.
+#
+# The Amplify build service role carries `AdministratorAccess` by default (cms.buildRole) or `AmplifyBackendDeployFullAccess` when scoped. Under a
+# boundary, `AdministratorAccess` is capped to what the boundary allows, so what matters is what an Amplify build uses: the actions of
+# AmplifyBackendDeployFullAccess (read from IAM 2026-12-02), without what a newsroom never uses: the RDS and EC2 reads (importing a database; the
+# boundary denies RDS and EC2 on purpose) and the AppSync and Lambda writes that only the sandbox's hot swap makes (a deploy changes those
+# through CloudFormation, with the CDK bootstrap roles).
+AMPLIFY_BUILD_ACTIONS = [
+    "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents", "cloudformation:GetTemplate", "cloudformation:ListStackResources",
+    "cloudformation:GetTemplateSummary", "cloudformation:DeleteStack", "cloudformation:ListStacks",
+    "amplify:ListApps", "amplify:GetBackendEnvironment", "appsync:GetIntrospectionSchema", "ssm:DescribeParameters",
+    "lambda:InvokeFunction", "lambda:GetFunction", "lambda:ListTags", "logs:FilterLogEvents", "s3:GetObject",
+    "sts:AssumeRole",
+    "ssm:GetParametersByPath", "ssm:GetParameters", "ssm:GetParameter", "ssm:PutParameter", "ssm:DeleteParameter", "ssm:DeleteParameters",
+]
+# The AWS Backup service role (storage backups, one S3 bucket selected by its ARN) carries AWSBackupServiceRolePolicyForBackup and ...ForRestores. Their
+# actions for EC2, RDS, EKS, EFS, FSx, Redshift and the like are for resources a newsroom has none of, and tag-based selection and customer-key grants
+# (`tag:GetResources`, `kms:CreateGrant`) are not used by an ARN selection of an S3-managed-key bucket: what is listed is what a newsroom's backup does.
+BACKUP_SERVICE_ROLE_ACTIONS = [
+    "backup:CopyFromBackupVault", "backup:CopyIntoBackupVault", "backup:DescribeBackupVault", "backup:TagResource", "backup:DescribeRestoreJob",
+    "backup:ListRecoveryPointsByBackupVault", "backup:ListRestoreJobs", "backup:StartRestoreJob",
+    "kms:Decrypt", "kms:Encrypt", "kms:DescribeKey", "kms:GenerateDataKey", "kms:GenerateDataKeyWithoutPlaintext", "kms:ReEncryptFrom", "kms:ReEncryptTo",
+]
+AWS_MANAGED_POLICY_ACTIONS: dict[str, list[str]] = {
+    "service-role/AWSBackupServiceRolePolicyForBackup": BACKUP_SERVICE_ROLE_ACTIONS,
+    "service-role/AWSBackupServiceRolePolicyForRestores": BACKUP_SERVICE_ROLE_ACTIONS,
+    "service-role/AWSLambdaBasicExecutionRole": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+    "CloudWatchLogsFullAccess": ["logs:*", "cloudwatch:GenerateQuery", "cloudwatch:GetMetricData", "cloudwatch:GetMetricStatistics", "cloudwatch:ListMetrics", "cloudwatch:Get*", "cloudwatch:List*"],
+    "AdministratorAccess": AMPLIFY_BUILD_ACTIONS,
+    "AmplifyBackendDeployFullAccess": AMPLIFY_BUILD_ACTIONS,
+}
 
 
 class UnmappedType(Exception):
@@ -138,8 +197,66 @@ def resource_types(directory: Path) -> set[str]:
     return found
 
 
-def build_inventory(by_source: dict[str, set[str]]) -> dict:
-    """The inventory of every type found. A type the maps do not cover raises UnmappedType naming all of them (the draft is on the exception)."""
+def role_policy_statements(directory: Path) -> tuple[list[dict], set[str]]:
+    """The Allow statements attached to roles, and the managed policy names the roles carry, over every template of a cloud assembly.
+
+    A role's own inline `Policies`, every `AWS::IAM::Policy` and `AWS::IAM::ManagedPolicy` that names a role. Resources are CloudFormation
+    expressions here, so only actions are returned: the boundary (a ceiling on actions, with `Resource: *`) is checked on actions.
+    """
+    statements: list[dict] = []
+    managed: set[str] = set()
+
+    def strings(node):
+        if isinstance(node, str):
+            yield node
+        elif isinstance(node, list):
+            for item in node:
+                yield from strings(item)
+        elif isinstance(node, dict):
+            for item in node.values():
+                yield from strings(item)
+
+    def collect(document: dict) -> None:
+        for statement in as_list(document.get("Statement", [])):
+            if statement.get("Effect") != "Allow":
+                continue
+            if "NotAction" in statement:
+                raise SystemExit(f"a role policy statement uses NotAction, which the boundary check does not read: {statement}")
+            statements.append(statement)
+
+    for path in sorted(directory.rglob("*.template.json")):
+        template = json.loads(path.read_text(encoding="utf-8"))
+        for resource in (template.get("Resources") or {}).values():
+            properties = resource.get("Properties") or {}
+            if resource["Type"] == "AWS::IAM::Role":
+                for inline in properties.get("Policies") or []:
+                    collect(inline["PolicyDocument"])
+                for arn in strings(properties.get("ManagedPolicyArns") or []):
+                    match = re.search(r"policy/(.+)$", arn)
+                    if match:
+                        managed.add(match.group(1))
+            elif resource["Type"] in ("AWS::IAM::Policy", "AWS::IAM::ManagedPolicy") and properties.get("Roles"):
+                collect(properties["PolicyDocument"])
+    return statements, managed
+
+
+def as_list(value) -> list:
+    return value if isinstance(value, list) else [value]
+
+
+def role_actions(directory: Path) -> tuple[set[str], set[str]]:
+    """Every action a role of the assembly is allowed, and the AWS managed policies its roles carry."""
+    statements, managed = role_policy_statements(directory)
+    return {action for statement in statements for action in as_list(statement["Action"])}, managed
+
+
+def build_inventory(by_source: dict[str, set[str]], roles_by_source: dict[str, tuple[set[str], set[str]]] | None = None) -> dict:
+    """The inventory of every type found. A type the maps do not cover raises UnmappedType naming all of them (the draft is on the exception).
+
+    `roles_by_source` is, per synthesized part of a dedicated newsroom, the actions its roles' own policies allow and the AWS managed policies its
+    roles carry; the inventory lists each action with where it was found (`roleActions`), the managed policies expanded through
+    AWS_MANAGED_POLICY_ACTIONS, so the boundary can be held to them.
+    """
     types: dict[str, dict] = {}
     unmapped: dict[str, str] = {}
     for source, found in sorted(by_source.items()):
@@ -156,6 +273,21 @@ def build_inventory(by_source: dict[str, set[str]]) -> dict:
         "sources": sorted(by_source),
         "resourceTypes": {name: types[name] for name in sorted(types)},
     }
+    role_actions: dict[str, set[str]] = {}
+    for source, (actions, managed) in sorted((roles_by_source or {}).items()):
+        for action in actions:
+            role_actions.setdefault(action, set()).add(source)
+        for name in managed:
+            if name not in AWS_MANAGED_POLICY_ACTIONS:
+                unmapped[f"managed policy {name}"] = (
+                    f"A role of the synthesized newsroom carries the AWS managed policy {name}, which infra/account/execution_policy_coverage.py does not list. "
+                    f"Add its actions to AWS_MANAGED_POLICY_ACTIONS (read them with `aws iam get-policy-version`), and allow them in the Boundary of execution-policy.yaml."
+                )
+                continue
+            for action in AWS_MANAGED_POLICY_ACTIONS[name]:
+                role_actions.setdefault(action, set()).add(f"{source} ({name})")
+    if roles_by_source is not None:
+        inventory["roleActions"] = {action: sorted(role_actions[action]) for action in sorted(role_actions)}
     if unmapped:
         error = UnmappedType("\n".join(unmapped[name] for name in sorted(unmapped)))
         error.inventory = inventory
@@ -169,33 +301,49 @@ def run(command: list[str], cwd: Path, env: dict[str, str]) -> None:
         raise SystemExit(f"{' '.join(command)} failed in {cwd} (exit {result.returncode}):\n{result.stdout[-4000:]}")
 
 
-def synthesize_app_shell(work: Path) -> dict[str, set[str]]:
+def synthesize_app_shell(work: Path) -> tuple[dict[str, set[str]], dict[str, tuple[set[str], set[str]]]]:
+    """Resource types of every example site, and the role actions of the dedicated ones (the sites that name a permissions boundary)."""
     if not (SHELL / "node_modules" / ".bin" / "cdk").exists():
         raise SystemExit("infra/amplify-app-shell has no node_modules; run `npm ci` there first (the app shell is synthesized for the inventory)")
-    env = {**os.environ, "CDK_DEFAULT_ACCOUNT": "123456789012", "CDK_DEFAULT_REGION": "us-east-1"}
+    env = {
+        **os.environ,
+        "CDK_DEFAULT_ACCOUNT": "123456789012",
+        "CDK_DEFAULT_REGION": "us-east-1",
+        "PAPYRUS_AWS_ACCOUNT_ID": "123456789012",  # a site that records no account (the dedicated example) is given the stand-in
+        "PAPYRUS_ROUTE53_HOSTED_ZONE_ID": "Z0123456789ABCDEFGHIJ",
+    }
     found: dict[str, set[str]] = {}
+    roles: dict[str, tuple[set[str], set[str]]] = {}
     for number, site in enumerate(app_shell_sites(), start=1):
         out = work / "shell" / f"example-{number}"
         run([str(SHELL / "node_modules" / ".bin" / "cdk"), "synth", "-c", f"site={site}", "-o", str(out)], SHELL, env)
         found[f"app-shell:example-{number}"] = resource_types(out)
-    return found
+        if is_dedicated(site):
+            roles[f"app-shell:example-{number}"] = role_actions(out)
+    return found, roles
 
 
-def synthesize_backend(work: Path) -> dict[str, set[str]]:
+def synthesize_backend(work: Path) -> tuple[dict[str, set[str]], dict[str, tuple[set[str], set[str]]]]:
+    """Resource types and role actions of every backend pass (the backend's roles carry the boundary whenever the site names one)."""
     if not (ROOT / "node_modules" / ".bin" / "tsx").exists():
         raise SystemExit("the repository has no node_modules; run `npm ci` first (the Amplify backend is synthesized for the inventory)")
     found: dict[str, set[str]] = {}
-    for label, environment in BACKEND_PASSES:
+    roles: dict[str, tuple[set[str], set[str]]] = {}
+    for label, environment, backend_json in BACKEND_PASSES:
         out = work / "backend" / label
-        run([str(ROOT / "node_modules" / ".bin" / "tsx"), "scripts/synth-site-backend.mts", str(out)], ROOT, {**os.environ, **environment})
+        command = [str(ROOT / "node_modules" / ".bin" / "tsx"), "scripts/synth-site-backend.mts", str(out)] + ([backend_json] if backend_json else [])
+        run(command, ROOT, {**os.environ, **environment})
         found[f"backend:{label}"] = resource_types(out)
-    return found
+        roles[f"backend:{label}"] = role_actions(out)
+    return found, roles
 
 
 def synthesize_reference_newsroom() -> dict:
     work = Path(tempfile.mkdtemp(prefix="papyrus-execution-policy-"))
     try:
-        return build_inventory({**synthesize_app_shell(work), **synthesize_backend(work)})
+        shell_types, shell_roles = synthesize_app_shell(work)
+        backend_types, backend_roles = synthesize_backend(work)
+        return build_inventory({**shell_types, **backend_types}, {**shell_roles, **backend_roles})
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

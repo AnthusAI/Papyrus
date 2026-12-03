@@ -51,7 +51,7 @@ Parameters:
     Type: CommaDelimitedList
     Description: >-
       The name patterns of the other tenants of this account (the product), each ending in `*`, for example
-      acme-backend-sam-*,acme-prod-*,acme-lambda-role*. They feed the explicit deny on Lambda, S3, DynamoDB, SNS, SQS, log group, IAM, EventBridge, SSM, Step Functions and CloudWatch names. At most 12 patterns of at most 30 characters (each is repeated once per service, and a managed policy holds 6144 characters).
+      acme-backend-sam-*,acme-prod-*,acme-lambda-role*. They feed the explicit deny on Lambda, S3, DynamoDB, SNS, SQS, log group, IAM, EventBridge, SSM, Step Functions and CloudWatch names. At most 12 patterns of at most 30 characters, 260 characters in all (each is repeated once per service in the boundary, and a managed policy holds 6144 characters; a shorter Prefix, BrandId or AmplifyAppId leaves room for a longer list, and the release test checks the worst case).
       A pattern must not cover this newsroom's own names (do not list `acme-*` if the prefix is acme-news).
     AllowedPattern: "^[a-z0-9][a-z0-9._-]*\\*$"
   ProductDistributionIds:
@@ -69,7 +69,7 @@ Resources:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: !Sub "${Prefix}-boundary"
-      Description: Ceiling for every role the newsroom deploy creates; no IAM, EC2, RDS, ECR or Route 53 administration, and no product resource.
+      Description: Ceiling for every role the newsroom deploy creates; no IAM, EC2, RDS, ECR or Route 53 administration (records only in the one zone), and no product resource.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -90,6 +90,15 @@ Resources:
               - "ssm:Get*"
               - "ssm:Describe*"
               - "ssm:PutParameter"
+              - "ssm:DeleteParameter"
+              - "ssm:DeleteParameters"
+              - "acm:RequestCertificate"
+              - "acm:DescribeCertificate"
+              - "acm:DeleteCertificate"
+              - "acm:AddTagsToCertificate"
+              - "cloudformation:Describe*"
+              - "cloudformation:Get*"
+              - "cloudformation:List*"
               - "ses:*"
               - "appsync:GraphQL"
               - "appsync:Get*"
@@ -101,6 +110,7 @@ Resources:
               - "cloudfront:Get*"
               - "cloudfront:List*"
               - "amplify:StartJob"
+              - "amplify:UpdateBranch"
               - "amplify:Get*"
               - "amplify:List*"
               - "backup:*"
@@ -112,6 +122,40 @@ Resources:
               - "xray:Put*"
               - "sts:GetCallerIdentity"
             Resource: "*"
+          # What the newsroom's own roles need beyond the runtime services above (PPY-1f63e8, gap G7). Every role the CDK apps create carries this boundary,
+          # the Amplify build service role and the backend's functions included, so an action a role is built to use that the boundary lacks is denied at
+          # run time, after a deploy that looked fine. The release test (test_execution_policy.py) reads every action of every role policy of the synthesized
+          # dedicated newsroom, and of what the Amplify build's role may do, and fails naming any action this boundary does not allow.
+          # Scoped as the allow-list is: the CDK bootstrap roles of the account, the newsroom's stacks, the one zone, the account's key-value stores,
+          # the newsroom's name stems. Certificates and stack reads have no narrower resource than the account.
+          - Sid: CdkRoles
+            Effect: Allow
+            Action: "sts:AssumeRole"
+            Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-*"
+          - Sid: Stacks
+            Effect: Allow
+            Action: "cloudformation:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/amplify-${AmplifyAppId}-*"
+          - Sid: OneZone
+            Effect: Allow
+            Action:
+              - "route53:ChangeResourceRecordSets"
+              - "route53:GetChange"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:route53:::hostedzone/${ZoneId}"
+              - !Sub "arn:${AWS::Partition}:route53:::change/*"
+          - Sid: KeyValueStores
+            Effect: Allow
+            Action: "cloudfront-keyvaluestore:*"
+            Resource: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:key-value-store/*"
+          - Sid: VectorIndexes
+            Effect: Allow
+            Action:
+              - "s3vectors:GetIndex"
+              - "s3vectors:*Vectors"
+            Resource: !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/*"
           - Sid: PassOnlyNewsroomRoles
             Effect: Allow
             Action: "iam:PassRole"
@@ -123,55 +167,30 @@ Resources:
           # `arn:*:*:*:*:*<name>` shape cannot cover every service. Each service gets its own literal shape, with the product's name patterns after it.
           # The partition is the literal `aws` (a wildcard partition is not used; a test refuses any non-literal service). Log groups and parameters
           # are prefixed (`/aws/lambda/<function>`, `/<app>/...`), so their shapes put a wildcard before the name.
-          - Sid: NeverTheProductLambda
+          # One statement for the product's names in every service the boundary allows (a statement's actions are only ever evaluated against the resources of
+          # their own service, so this denies exactly what seven statements did, in fewer characters of the 6144 a managed policy may hold).
+          - Sid: NeverTheProduct
             Effect: Deny
             Action:
               - "lambda:*"
-            Resource: !Split
-              - ","
-              - !Join ["", ["arn:aws:lambda:*:*:function:", !Join [",arn:aws:lambda:*:*:function:", !Ref ProductNamePrefixes]]]
-          - Sid: NeverTheProductS3
-            Effect: Deny
-            Action:
               - "s3:*"
-            Resource: !Split
-              - ","
-              - !Join ["", ["arn:aws:s3:::", !Join [",arn:aws:s3:::", !Ref ProductNamePrefixes]]]
-          - Sid: NeverTheProductDynamodb
-            Effect: Deny
-            Action:
               - "dynamodb:*"
-            Resource: !Split
-              - ","
-              - !Join ["", ["arn:aws:dynamodb:*:*:table/", !Join [",arn:aws:dynamodb:*:*:table/", !Ref ProductNamePrefixes]]]
-          - Sid: NeverTheProductSns
-            Effect: Deny
-            Action:
               - "sns:*"
-            Resource: !Split
-              - ","
-              - !Join ["", ["arn:aws:sns:*:*:", !Join [",arn:aws:sns:*:*:", !Ref ProductNamePrefixes]]]
-          - Sid: NeverTheProductSqs
-            Effect: Deny
-            Action:
               - "sqs:*"
-            Resource: !Split
-              - ","
-              - !Join ["", ["arn:aws:sqs:*:*:", !Join [",arn:aws:sqs:*:*:", !Ref ProductNamePrefixes]]]
-          - Sid: NeverTheProductLogs
-            Effect: Deny
-            Action:
               - "logs:*"
-            Resource: !Split
-              - ","
-              - !Join ["", ["arn:aws:logs:*:*:log-group:*", !Join [",arn:aws:logs:*:*:log-group:*", !Ref ProductNamePrefixes]]]
-          - Sid: NeverTheProductSsm
-            Effect: Deny
-            Action:
               - "ssm:*"
             Resource: !Split
               - ","
-              - !Join ["", ["arn:aws:ssm:*:*:parameter/*", !Join [",arn:aws:ssm:*:*:parameter/*", !Ref ProductNamePrefixes]]]
+              - !Join
+                - ","
+                -
+                  - !Join ["", ["arn:aws:lambda:*:*:function:", !Join [",arn:aws:lambda:*:*:function:", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:s3:::", !Join [",arn:aws:s3:::", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:dynamodb:*:*:table/", !Join [",arn:aws:dynamodb:*:*:table/", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:sns:*:*:", !Join [",arn:aws:sns:*:*:", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:sqs:*:*:", !Join [",arn:aws:sqs:*:*:", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:logs:*:*:log-group:*", !Join [",arn:aws:logs:*:*:log-group:*", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:ssm:*:*:parameter/*", !Join [",arn:aws:ssm:*:*:parameter/*", !Ref ProductNamePrefixes]]]
 
   # ---- Allow, part 1: data and compute services, each scoped by the three name stems ----
   AllowDataAndCompute:
@@ -661,7 +680,7 @@ Resources:
 Outputs:
   PolicyVersion:
     Description: Bumped in the same change as any statement. A site build refuses to run when the deployed value is older than this checkout's.
-    Value: "3"
+    Value: "4"
   ExecutionPolicyArns:
     Description: The value for `cdk bootstrap --cloudformation-execution-policies` (comma-separated).
     Value: !Join [",", [!Ref AllowDataAndCompute, !Ref AllowEdgeIdentityAndIam, !Ref DenyProductNamesCompute, !Ref DenyProductNamesControl, !Ref DenyNotTheNewsroom]]

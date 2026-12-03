@@ -38,6 +38,7 @@ ALLOW_POLICIES = ["AllowDataAndCompute", "AllowEdgeIdentityAndIam"]
 DENY_POLICY = "DenyNotTheNewsroom"
 DENY_POLICIES = [DENY_POLICY, "DenyProductNamesCompute", "DenyProductNamesControl"]
 ACCOUNT = cov.PSEUDO["AWS::AccountId"]
+OTHER_ACCOUNT = "1" * 12  # another account, built so no account id is written down
 
 
 def as_list(value):
@@ -99,6 +100,24 @@ def uncovered(inventory: dict, template: dict) -> dict[str, list[str]]:
     return missing
 
 
+def boundary_uncovered(inventory: dict, template: dict) -> dict[str, list[str]]:
+    """Action of a role policy of the dedicated reference newsroom -> where it was found, for each one the boundary has no Allow statement for."""
+    patterns = [a for s in statements("Boundary", effect="Allow", template=template) for a in as_list(s["Action"])]
+    missing = {}
+    for action, sources in inventory["roleActions"].items():
+        covered = action in patterns if action.endswith(":*") else action_matches(patterns, action)  # a service wildcard needs the service wildcard
+        if not covered:
+            missing[action] = sources
+    return missing
+
+
+def boundary_allows(action: str, arn_text: str, template: dict | None = None) -> bool:
+    """The boundary alone, as IAM reads it for a role: some Allow matches and no unconditional Deny does (conditions are ignored, as in `allowed`)."""
+    allows = statements("Boundary", effect="Allow", template=template)
+    denies = [s for s in statements("Boundary", effect="Deny", template=template) if "Condition" not in s]
+    return any(applies(s, action, arn_text) for s in allows) and not any(applies(s, action, arn_text) for s in denies)
+
+
 def arn(service: str, resource: str, region: str = "us-east-1", account: str = ACCOUNT) -> str:
     return f"arn:aws:{service}:{region}:{account}:{resource}"
 
@@ -117,13 +136,25 @@ def test_the_template_makes_three_exec_policies_and_a_boundary_and_names_only_th
 
 def test_each_policy_fits_the_iam_size_limit_with_the_documented_number_of_product_name_patterns():
     # IAM counts the document without white space and caps a managed policy at 6144 characters. The product's name patterns are repeated once
-    # per service shape (a literal service is required in every ARN), so the number of patterns is limited: at most 12 of at most 30 characters
-    # (the ProductNamePrefixes description says so).
-    params = dict(PARAMS, ProductNamePrefixes=[f"product-svc-{n:02d}-name-xxxxxxxxx-*"[:30] for n in range(12)], Prefix="a-very-long-prefix-name-here")
-    assert all(len(p) <= 30 for p in params["ProductNamePrefixes"])
+    # per service shape (a literal service is required in every ARN), so the number of patterns is limited: at most 12 of at most 30 characters and
+    # 260 in all, with the longest Prefix (40), BrandId (30) and AmplifyAppId (20) the parameters allow (the ProductNamePrefixes description says so).
+    # The boundary is the largest policy: besides the product denies it holds the role actions of the newsroom's own roles (PPY-1f63e8).
+    lengths = [21] * 8 + [23] * 4
+    assert len(lengths) == 12 and sum(lengths) == 260 and max(lengths) <= 30
+    patterns = [("p" * (length - 1)) + "*" for length in lengths]
+    params = dict(PARAMS, ProductNamePrefixes=patterns, Prefix="a" * 5 + "-" + "b" * 34, BrandId="c" * 30, AmplifyAppId="d" * 20)
     for name, document in cov.policy_documents(TEMPLATE).items():
         size = len(re.sub(r"\s", "", json.dumps(cov.resolve(document, TEMPLATE, params))))
         assert size <= 6144, f"{name} resolves to {size} characters; IAM allows 6144"
+
+
+def test_a_longer_list_of_product_names_fits_when_the_other_parameters_are_short():
+    # The account this was found in has 12 patterns of 273 characters in all and a 15-character prefix; the boundary fits (6082 of 6144 when written).
+    lengths = [23] * 9 + [22] * 3
+    assert sum(lengths) == 273
+    params = dict(PARAMS, ProductNamePrefixes=[("p" * (length - 1)) + "*" for length in lengths], Prefix="acme-news-room-1", BrandId="acme-brand", AmplifyAppId="d" * 14)
+    size = len(re.sub(r"\s", "", json.dumps(cov.resolve(cov.policy_documents(TEMPLATE)["Boundary"], TEMPLATE, params))))
+    assert size <= 6144, size
 
 
 def test_no_account_id_is_written_in_the_template():
@@ -310,7 +341,14 @@ def test_the_deny_block_names_every_shared_service_the_allow_list_opens():
 def test_the_boundary_has_no_iam_ec2_rds_or_route_53_and_denies_the_product():
     boundary = statements("Boundary")
     allowed_actions = {a for s in boundary if s["Effect"] == "Allow" for a in as_list(s["Action"])}
-    assert not {a for a in allowed_actions if re.match(r"(?i)(iam:(?!PassRole)|ec2:|rds:|ecr|route53|organizations|account)", a)}, allowed_actions
+    assert not {a for a in allowed_actions if re.match(r"(?i)(iam:(?!PassRole)|ec2:|rds:|ecr|organizations|account)", a)}, allowed_actions
+    # Route 53: the records of the one zone and the status of a change, nothing else (no zone administration, no other zone)
+    zone = "arn:aws:route53:::hostedzone/" + PARAMS["ZoneId"]
+    for statement in boundary:
+        route53 = [a for a in as_list(statement["Action"]) if a.lower().startswith("route53:")]
+        if statement["Effect"] == "Allow" and route53:
+            assert set(route53) <= {"route53:ChangeResourceRecordSets", "route53:ListResourceRecordSets", "route53:GetHostedZone", "route53:GetChange"}, route53
+            assert set(as_list(statement["Resource"])) <= {zone, "arn:aws:route53:::change/*"}, statement.get("Sid")
     assert any(s["Effect"] == "Deny" and glob(s["Resource"][0], arn("lambda", "function:acme-backend-sam-send")) for s in boundary)
     pass_role = next(s for s in boundary if s.get("Action") == "iam:PassRole")
     assert all(re.search(r":role/(acme-news-|papyrus-acme-|amplify-)", r) for r in pass_role["Resource"])
@@ -368,6 +406,124 @@ def test_resource_types_are_read_from_every_template_of_an_assembly_including_ne
     (tmp_path / "A.template.json").write_text(json.dumps({"Resources": {"X": {"Type": "AWS::SQS::Queue"}}}))
     (tmp_path / "nested" / "B.nested.template.json").write_text(json.dumps({"Resources": {"Y": {"Type": "AWS::SNS::Topic"}}}))
     assert cov.resource_types(tmp_path) == {"AWS::SQS::Queue", "AWS::SNS::Topic"}
+
+
+# ---- the boundary is held to what the newsroom's own roles do (PPY-1f63e8, gap G7) ----
+
+
+def test_the_boundary_allows_every_action_of_every_role_policy_of_the_dedicated_reference_newsroom():
+    data = inventory()
+    assert data["roleActions"], "the inventory lists the actions of the roles of the synthesized dedicated newsroom"
+    missing = boundary_uncovered(data, TEMPLATE)
+    assert not missing, "the boundary in execution-policy.yaml does not allow, so a role would be denied at run time: " + "; ".join(
+        f"{action} (found in {', '.join(sources)})" for action, sources in sorted(missing.items())
+    )
+
+
+def test_the_role_actions_come_from_the_app_shell_and_from_both_backend_passes_and_hold_what_the_first_deploy_needed():
+    data = inventory()
+    sources = {source.split(" (")[0] for found in data["roleActions"].values() for source in found}
+    assert any(source.startswith("app-shell:") for source in sources), sources
+    assert {"backend:defaults", "backend:features"} <= sources, sources
+    # what a first build of a dedicated newsroom found denied (IAM action names are not case-sensitive, and the CDK writes one with a lower-case c)
+    needed = {
+        "sts:AssumeRole",
+        "cloudformation:*",
+        "acm:RequestCertificate",
+        "acm:DescribeCertificate",
+        "acm:DeleteCertificate",
+        "route53:ChangeResourceRecordSets",
+        "route53:GetChange",
+        "cloudfront-keyvaluestore:PutKey",
+        "s3vectors:QueryVectors",
+        "ssm:DeleteParameter",
+        "amplify:UpdateBranch",
+    }
+    assert {a.lower() for a in needed} <= {a.lower() for a in data["roleActions"]}, sorted(data["roleActions"])
+
+
+def test_a_role_action_the_boundary_does_not_allow_is_reported_and_named():
+    data = inventory()
+    for sid, action in [
+        ("CdkRoles", "sts:AssumeRole"),
+        ("OneZone", "route53:ChangeResourceRecordSets"),
+        ("KeyValueStores", "cloudfront-keyvaluestore:PutKey"),
+        ("VectorIndexes", "s3vectors:QueryVectors"),
+        ("Stacks", "cloudformation:*"),
+    ]:
+        edited = copy.deepcopy(TEMPLATE)
+        document = edited["Resources"]["Boundary"]["Properties"]["PolicyDocument"]
+        before = len(document["Statement"])
+        document["Statement"] = [s for s in document["Statement"] if s.get("Sid") != sid]
+        assert len(document["Statement"]) == before - 1, sid
+        assert action.lower() in {a.lower() for a in boundary_uncovered(data, edited)}, f"removing {sid} must make {action} uncovered"
+    # the certificate and parameter actions are in the runtime services statement
+    for action in ["acm:RequestCertificate", "acm:DeleteCertificate", "ssm:DeleteParameter"]:
+        edited = copy.deepcopy(TEMPLATE)
+        runtime = next(s for s in edited["Resources"]["Boundary"]["Properties"]["PolicyDocument"]["Statement"] if s["Sid"] == "NewsroomRuntimeServices")
+        runtime["Action"].remove(action)
+        assert action.lower() in {a.lower() for a in boundary_uncovered(data, edited)}, f"removing {action} must make it uncovered"
+    assert not boundary_uncovered(data, TEMPLATE)
+
+
+def test_assuming_a_role_is_allowed_only_for_the_cdk_bootstrap_roles_of_the_account():
+    assert boundary_allows("sts:AssumeRole", arn("iam", f"role/cdk-hnb659fds-deploy-role-{ACCOUNT}-us-east-1", region=""))
+    assert boundary_allows("sts:AssumeRole", arn("iam", f"role/cdk-hnb659fds-file-publishing-role-{ACCOUNT}-us-east-1", region=""))
+    assert not boundary_allows("sts:AssumeRole", arn("iam", "role/acme-news-github-ci", region=""))
+    assert not boundary_allows("sts:AssumeRole", arn("iam", "role/OrganizationAccountAccessRole", region=""))
+    assert not boundary_allows("sts:AssumeRole", arn("iam", f"role/cdk-hnb659fds-deploy-role-{OTHER_ACCOUNT}-us-east-1", region="", account=OTHER_ACCOUNT))
+
+
+def test_cloudformation_is_allowed_only_on_the_newsrooms_stacks_and_read_on_the_rest():
+    for stack in ["acme-news-app-shell", "amplify-exampleapp1-main-branch-0123456789"]:
+        assert boundary_allows("cloudformation:DeleteStack", arn("cloudformation", f"stack/{stack}/abc"))
+    for stack in ["acme-prod-network", "amplify-otherapp99-main-branch-0123456789", "CDKToolkit"]:
+        assert not boundary_allows("cloudformation:DeleteStack", arn("cloudformation", f"stack/{stack}/abc")), stack
+    assert not boundary_allows("cloudformation:CreateStack", arn("cloudformation", "stack/acme-prod-network/abc"))
+    assert boundary_allows("cloudformation:DescribeStacks", arn("cloudformation", "stack/CDKToolkit/abc"))
+    assert boundary_allows("cloudformation:ListStacks", "*")
+
+
+def test_dns_is_only_the_one_zone_and_certificates_are_requested_validated_and_removed_without_zone_administration():
+    for action in ["acm:RequestCertificate", "acm:DescribeCertificate", "acm:DeleteCertificate", "acm:AddTagsToCertificate"]:
+        assert boundary_allows(action, arn("acm", "certificate/abc-123", region="us-east-1")), action
+    assert not boundary_allows("acm:ImportCertificate", arn("acm", "certificate/abc-123", region="us-east-1"))
+    assert not boundary_allows("acm:ExportCertificate", arn("acm", "certificate/abc-123", region="us-east-1"))
+    zone = "arn:aws:route53:::hostedzone/" + PARAMS["ZoneId"]
+    assert boundary_allows("route53:ChangeResourceRecordSets", zone)
+    assert boundary_allows("route53:GetChange", "arn:aws:route53:::change/C123")
+    assert not boundary_allows("route53:ChangeResourceRecordSets", "arn:aws:route53:::hostedzone/Z9999999999OTHERZONE")
+    assert not boundary_allows("route53:CreateHostedZone", "*")
+    assert not boundary_allows("route53:DeleteHostedZone", zone)
+    assert not boundary_allows("route53:ChangeTagsForResource", zone)
+
+
+def test_the_key_value_store_and_vector_indexes_are_the_accounts_and_the_products_names_stay_denied():
+    assert boundary_allows("cloudfront-keyvaluestore:PutKey", arn("cloudfront", "key-value-store/abc", region=""))
+    assert not boundary_allows("cloudfront-keyvaluestore:PutKey", arn("cloudfront", "key-value-store/abc", region="", account=OTHER_ACCOUNT))
+    for action in ["s3vectors:GetIndex", "s3vectors:GetVectors", "s3vectors:QueryVectors", "s3vectors:PutVectors", "s3vectors:DeleteVectors", "s3vectors:ListVectors"]:
+        assert boundary_allows(action, arn("s3vectors", "bucket/acme-news-knowledge/index/knowledge")), action
+    assert not boundary_allows("s3vectors:QueryVectors", arn("s3vectors", "bucket/acme-news-knowledge/index/knowledge", account=OTHER_ACCOUNT))
+    assert not boundary_allows("s3vectors:CreateVectorBucket", arn("s3vectors", "bucket/acme-news-knowledge"))
+    assert not boundary_allows("s3vectors:DeleteIndex", arn("s3vectors", "bucket/acme-news-knowledge/index/knowledge"))
+    assert boundary_allows("ssm:DeleteParameter", arn("ssm", "parameter/papyrus/acme-news/x"))
+    # the product's names stay denied by the one deny statement, in every service it names
+    for action, resource in [
+        ("ssm:DeleteParameter", arn("ssm", "parameter/acme-prod-secret")),
+        ("s3:GetObject", "arn:aws:s3:::acme-prod-code-uploads-1/x"),
+        ("dynamodb:Scan", arn("dynamodb", "table/acme-backend-sam-users")),
+        ("lambda:InvokeFunction", arn("lambda", "function:acme-backend-sam-send")),
+        ("sqs:SendMessage", arn("sqs", "acme-prod-queue")),
+        ("sns:Publish", arn("sns", "acme-prod-topic")),
+        ("logs:PutLogEvents", arn("logs", "log-group:/aws/lambda/acme-backend-sam-send:*")),
+    ]:
+        assert not boundary_allows(action, resource), (action, resource)
+    for action, resource in [
+        ("s3:GetObject", "arn:aws:s3:::acme-news-media/x"),
+        ("dynamodb:Scan", arn("dynamodb", "table/acme-news-items")),
+        ("lambda:InvokeFunction", arn("lambda", "function:acme-news-send")),
+    ]:
+        assert boundary_allows(action, resource), (action, resource)
 
 
 # ---- kept current: the version moves with the statements ----

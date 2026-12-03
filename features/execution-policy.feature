@@ -39,6 +39,27 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     And RDS, EC2, ECR, VPC and Route 53 zone administration are not granted
     And no account id is written in the template
 
+  Scenario: A dedicated newsroom's own roles can do what they are built to do
+    Given the reference newsroom is synthesized as a dedicated site, so the app shell and the backend roles carry the permissions boundary
+    And the backend is synthesized with a distribution it creates, its certificate and its alias records in the site's zone
+    When every action that any of those roles' policies allows, and every action of the AWS managed policies they carry, is read
+    Then the boundary allows each of those actions, so none is denied at run time
+    And the list holds what the first deploy of a dedicated newsroom needed: assuming the CDK bootstrap roles, CloudFormation, certificates, records in the zone, the redirect key-value store, vector indexes, branch updates and deleting parameters
+    And a statement or action removed from the boundary makes the release test fail and name the action
+
+  Scenario: What the boundary adds is scoped to the newsroom
+    Given the boundary allows role actions beyond the runtime services
+    Then assuming a role is allowed only for the account's CDK bootstrap roles
+    And CloudFormation writes are allowed only on the newsroom's stacks, and other stacks can only be read
+    And Route 53 changes are allowed only on the one zone and the status of a change, and never zone administration
+    And the redirect key-value stores are the account's, and vector indexes are the account's and never created or deleted by a role
+    And the explicit deny of the product's names, and no IAM, EC2, RDS or ECR, are unchanged
+
+  Scenario: The boundary fits the size IAM allows
+    Given IAM caps a managed policy at 6144 characters
+    When the boundary is resolved with 12 product name patterns of 260 characters in all and the longest prefix, brand id and app id
+    Then it is within the limit, and the product's names in every service are denied by one statement
+
   Scenario: IAM accepts every resource in every policy
     Given every policy and role policy template under infra/account
     When their resources are resolved with a deployment's real parameter values
