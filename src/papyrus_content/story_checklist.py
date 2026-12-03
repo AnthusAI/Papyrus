@@ -50,6 +50,7 @@ from .record_helpers import to_aws_json
 SUB_TASK_TYPE = "sub-task"
 INDEX = "itemsByParent"
 SUMMARY_KEY = "checklist"
+CLAIMS_KEY = "factCheckClaims"   # the status of each cited passage (story_citation_check.claim_statuses), kept on the version so the console reads it with the Story
 
 OPEN = "open"
 STEP_DONE = "done"
@@ -253,14 +254,22 @@ def _metadata_of(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def refresh_summary(client, lineage: str, rows: list[dict[str, Any]], *, now: str | None = None, procedure: Procedure | None = None, latest: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Keeps the counts on the Story's latest version so a board card shows progress with no extra query. Written only when they changed."""
+    """Keeps the counts on the Story's latest version so a board card shows progress with no extra query, and, when the Story has the Fact-check step, the
+    status of each cited passage (``claim_statuses``) for the console's claim list. Written only when they changed."""
     from .story_reporting import latest_story_version
 
     summary = summary_of(rows, procedure or procedure_of(client))
     latest = latest or latest_story_version(client, lineage)
     metadata = _metadata_of(latest)
-    if metadata.get(SUMMARY_KEY) != summary:
+    claims = None
+    if any(row.get("stepKey") == FACT_CHECK_KEY for row in rows):
+        from .story_citation_check import claim_statuses
+
+        claims = claim_statuses(metadata, str(latest.get("bodyMarkus") or ""))
+    if metadata.get(SUMMARY_KEY) != summary or (claims is not None and metadata.get(CLAIMS_KEY) != claims):
         metadata[SUMMARY_KEY] = summary
+        if claims is not None:
+            metadata[CLAIMS_KEY] = claims
         # updatedAt moves with it: the board reads "changed since" by that time, so the card shows the new progress.
         client.update_record("Item", {"id": latest["id"], "updatedAt": now or utc_now(), "metadata": to_aws_json(metadata)})
     return summary

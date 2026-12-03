@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, ChevronDown, ChevronUp, CircleCheck, ListChecks, MessageSquarePlus, RotateCcw, SkipForward, X, type LucideIcon } from "lucide-react";
+import { Ban, ChevronDown, ChevronUp, CircleCheck, CircleHelp, ListChecks, MessageSquarePlus, RotateCcw, SkipForward, X, type LucideIcon } from "lucide-react";
 import { IssueCard, IssueIdFormatProvider } from "@kanbus/ui";
 import { addStoryChecklistNote, loadStoryChecklistSteps, saveStoryChecklistStep } from "./story-checklist-client";
 import {
@@ -10,12 +10,14 @@ import {
   noteProblem,
   STORY_STEP_STATE_PRESENTATION,
   checklistProgressText,
+  claimsProgressText,
   formatStepTime,
   projectStoryStepIssues,
   stepActorText,
   stepChangeProblem,
   storyStepBoardConfig,
   summarizeStoryChecklist,
+  type StoryClaim,
   type StoryStepNote,
   type StoryStepRecord,
   type StoryStepState,
@@ -27,6 +29,7 @@ const CHOICES: { state: Exclude<Choice, "note">; label: string; icon: LucideIcon
   { state: "skipped", label: "Skip", icon: SkipForward },
   { state: "not_applicable", label: "Not applicable", icon: Ban },
 ];
+const FACT_CHECK_STEP_KEY = "fact_check";
 const STEP_CONFIG = storyStepBoardConfig();
 const stepIdText = (issue: { id: string }) => (issue as { step?: StoryStepRecord }).step?.stepKey ?? issue.id;
 
@@ -36,7 +39,7 @@ const stepIdText = (issue: { id: string }) => (issue as { step?: StoryStepRecord
  * a short note of what it found), skip it or mark it not applicable (each needs a reason), or reopen it. The steps are read by the Story when the panel opens, never for a
  * card. The commands an agent runs live in the CLI and the agent's context, not here.
  */
-export function StoryChecklistPanel({ lineageId, storyIssueId, onChanged }: { lineageId: string; storyIssueId: string; onChanged?: () => void }) {
+export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onChanged }: { lineageId: string; storyIssueId: string; claims?: readonly StoryClaim[]; onChanged?: () => void }) {
   const [steps, setSteps] = useState<StoryStepRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ stepKey: string; choice: Choice } | null>(null);
@@ -106,6 +109,7 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, onChanged }: { li
               </div>}
               {problem?.stepKey === step.stepKey ? <p role="alert" className="story-checklist-note" data-step-problem>{problem.message}</p> : null}
             </div>
+            {step.stepKey === FACT_CHECK_STEP_KEY && claims.length ? <StoryClaimList claims={claims} /> : null}
             {step.notes.length ? <StepNotes notes={step.notes} expanded={expandedNotes.has(step.stepKey)} onToggle={() => setExpandedNotes(current => { const next = new Set(current); if (!next.delete(step.stepKey)) next.add(step.stepKey); return next; })} /> : null}
           </li>;
         })}
@@ -127,6 +131,26 @@ function StepNotes({ notes, expanded, onToggle }: { notes: StoryStepNote[]; expa
         <span className="story-checklist-note-text">{note.text}</span>
         <span className="story-checklist-meta">{[note.actorLabel ? `${note.actorLabel}${note.actorKind === "agent" ? " (agent)" : ""}` : "", formatStepTime(note.at)].filter(Boolean).join(" · ")}</span>
       </li>)}
+    </ol>
+  </div>;
+}
+
+/** Under the Fact-check step: each cited sentence of the draft with its status, a word and an icon (never colour alone), and for a checked one the line quoted from each source. */
+function StoryClaimList({ claims }: { claims: readonly StoryClaim[] }) {
+  return <div className="story-claims" data-story-claims={claims.length}>
+    <p className="story-checklist-meta" data-story-claims-progress>{claimsProgressText(claims)}</p>
+    <ol className="story-claim-list">
+      {claims.map((claim, index) => {
+        const checked = claim.status === "checked";
+        const Icon = checked ? CircleCheck : CircleHelp;
+        return <li key={`${claim.passage}-${index}`} className="story-claim" data-story-claim={claim.status}>
+          <span className="story-claim-status"><Icon aria-hidden size={14} />{checked ? "Checked" : "Not checked"}</span>
+          <span className="story-claim-text">{claim.text}</span>
+          {claim.sources.map(source => <span key={source.key} className="story-claim-source" data-story-claim-source>
+            {source.label}{source.sourceKind ? `, ${source.sourceKind}` : ""}{source.primary ? ", primary" : ""}{source.quote ? <q>{source.quote}</q> : null}
+          </span>)}
+        </li>;
+      })}
     </ol>
   </div>;
 }

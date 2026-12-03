@@ -188,6 +188,29 @@ Feature: Every citation is checked before a Story publishes
     When the Story is published by an editor
     Then publishing was refused saying "Fact-check the draft (fact_check)"
 
+  Scenario: The console lists each claim's status, with the supporting line, and a changed sentence loses its status
+    Given the Story's checklist exists
+    When the checker asks for the worklist
+    And the checker confirms "order" exists as a primary "government record"
+    And the checker confirms "paper" exists as a primary "original paper"
+    And the checker quotes "Agencies shall use the term Super Intelligence in place of Artificial Intelligence" from "order" for "p1"
+    And the checker quotes "Agencies shall use the term Super Intelligence" from "order" for "p2"
+    And the checker quotes "Most researchers we surveyed disagree with renaming the field" from "paper" for "p2"
+    And the checker records the answers
+    Then the claim "The order renames AI. It takes effect at once." is "checked" in the console
+    And the claim "The order renames AI. It takes effect at once." shows the line "Agencies shall use the term Super Intelligence in place of Artificial Intelligence" from "[@order]"
+    And the claim "Researchers disagree with the name." is "checked" in the console
+    When the draft now reads "The order renames AI. It takes effect at once. [@order] Researchers disagree with the name and call it wrong. [@order; @paper]"
+    And the checklist is brought up to date after a change
+    Then the claim "The order renames AI. It takes effect at once." is "checked" in the console
+    And the claim "Researchers disagree with the name and call it wrong." is "unchecked" in the console
+
+  Scenario: Before any check every cited claim is unchecked in the console
+    Given the Story's checklist exists
+    When the checklist is brought up to date after a change
+    Then the claim "The order renames AI. It takes effect at once." is "unchecked" in the console
+    And the claim "Researchers disagree with the name." is "unchecked" in the console
+
   Scenario: A quote in Chinese is compared character by character, so a quote the source does not contain is refused
     Given the draft cites "plan" titled "新一代人工智能发展规划" at "https://www.gov.cn/plan"
     And the draft now reads "China's plan aims to lead the world in AI by 2030. [@plan]"
