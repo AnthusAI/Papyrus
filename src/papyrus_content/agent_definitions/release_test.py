@@ -158,3 +158,53 @@ def test_listeners_needs_the_site_tenant(core, tmp_path, monkeypatch):
     out = io.StringIO()
     code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: Site(), site_store_factory=lambda client: None)
     assert code == 2 and "tenant" in json.loads(out.getvalue())["error"]["message"]
+
+
+def _real_client(tenant, rows):
+    """The real authoring client over an in-memory API: the tenantId index is sparse, and a whole-table list returns every row."""
+    from procedures.newsroom.tests.test_tenancy import InMemoryGraphQLBackend, tenant_client
+
+    class Backend(InMemoryGraphQLBackend):
+        def _read(self, field, variables):
+            if field == "listAutomations":
+                return {"items": [dict(row) for row in self.tables.get("Automation", {}).values()], "nextToken": None}
+            return super()._read(field, variables)
+
+    backend = Backend()
+    backend.tables["Automation"] = {row["id"]: dict(row) for row in rows}
+    return tenant_client(backend, tenant), backend
+
+
+def _stored(automation_id, **extra):
+    from papyrus_content import automations as au
+
+    record = au.build_record({"id": automation_id, "title": automation_id, "enabled": False, "procedureKey": "rate_items",
+                              "trigger": {"kind": "schedule", "config": {}}}, actor="seed", now="2026-11-17T04:00:00Z")
+    return {**au.stored_payload(record), **extra}
+
+
+def test_an_untenanted_site_plans_from_its_own_untenanted_rows(core):
+    from papyrus_content.agent_definitions import release
+
+    client, backend = _real_client(None, [_stored("rate"), _stored("elsewhere", tenantId="other-site")])
+    entries, _ = release.plan(client, release.load(None, core), {"rate_items", "announce_story", "story.localize"})
+    assert {entry.definition_id: entry.status for entry in entries}["rate"] != "new", "the untenanted row 'rate' was not found"
+    assert not any("ListAutomationsByTenant" in query for query, _ in backend.queries)
+    assert "elsewhere" not in {row["id"] for row in client.list_tenant_rows("Automation", "id")}
+
+
+def test_a_tenanted_site_still_reads_through_its_tenant_index():
+    client, backend = _real_client("alpha", [_stored("rate", tenantId="alpha"), _stored("untenanted"), _stored("other", tenantId="beta")])
+    assert {row["id"] for row in client.list_tenant_rows("Automation", "id")} == {"rate"}
+    assert all("ListAutomations(" not in query for query, _ in backend.queries)
+    assert any("ListAutomationsByTenant" in query for query, _ in backend.queries)
+
+
+def test_an_untenanted_apply_creates_then_writes_nothing(core, tmp_path):
+    client, backend = _real_client(None, [])
+    argv = ["--core", str(core), "--root", str(tmp_path)]
+    assert cli.apply_command(argv, io.StringIO(), client_factory=lambda: client) == 0
+    assert "rate" in backend.tables["Automation"]
+    before = {name: dict(row) for name, row in backend.tables["Automation"].items()}
+    assert cli.apply_command(argv, io.StringIO(), client_factory=lambda: client) == 0
+    assert backend.tables["Automation"] == before
