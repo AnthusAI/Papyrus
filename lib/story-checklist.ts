@@ -147,6 +147,39 @@ export function storyChecklistSummary(metadata: unknown): StoryChecklistSummary 
   };
 }
 
+/** What the citation check proves about one cited sentence: `checked` (a recorded check answered this very sentence and its sources) or `unchecked` (no check, or the sentence or a source changed since). */
+export type StoryClaimStatus = "checked" | "unchecked";
+
+/** One cited sentence of the draft with its status, and for a checked one the supporting line quoted from each source. Mirrors `claim_statuses` in src/papyrus_content/story_citation_check.py. */
+export interface StoryClaim {
+  passage: string;
+  text: string;
+  status: StoryClaimStatus;
+  sources: { key: string; label: string; primary: boolean; sourceKind: string | null; quote: string | null }[];
+}
+
+/** The per-claim statuses a Story's version metadata carries (`factCheckClaims`); empty for a Story that cites nothing or has no Fact-check step. */
+export function storyClaims(metadata: unknown): StoryClaim[] {
+  const raw = metadataObject(metadata)?.factCheckClaims;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry): StoryClaim[] => {
+    const claim = metadataObject(entry);
+    if (!claim || typeof claim.text !== "string" || !claim.text) return [];
+    const sources = Array.isArray(claim.sources) ? claim.sources.flatMap((value): StoryClaim["sources"] => {
+      const source = metadataObject(value);
+      return source && typeof source.label === "string" ? [{ key: typeof source.key === "string" ? source.key : source.label, label: source.label, primary: source.primary === true,
+        sourceKind: typeof source.sourceKind === "string" ? source.sourceKind : null, quote: typeof source.quote === "string" ? source.quote : null }] : [];
+    }) : [];
+    return [{ passage: typeof claim.passage === "string" ? claim.passage : "", text: claim.text, status: claim.status === "checked" ? "checked" : "unchecked", sources }];
+  });
+}
+
+/** The words above the claim list, for example `2 of 3 claims checked`. */
+export function claimsProgressText(claims: readonly StoryClaim[]): string {
+  const checked = claims.filter(claim => claim.status === "checked").length;
+  return `${checked} of ${claims.length} cited claim${claims.length === 1 ? "" : "s"} checked`;
+}
+
 /** The card line, for example `4/9 · 2 skipped`: done and not-applicable steps over all steps, then the skipped count. */
 export function checklistProgressText(summary: StoryChecklistSummary): string {
   const answered = summary.done + summary.not_applicable;

@@ -11,6 +11,8 @@ import {
   stepChangeProblem,
   noteProblem,
   storyStepNotes,
+  storyClaims,
+  claimsProgressText,
   VISIBLE_STEP_NOTES,
   storyChecklistSummary,
   storyStepsFromItems,
@@ -225,4 +227,28 @@ test("a stored Rated step is shown like any other, named by the command that rat
   assert.equal(rated.title, "Rate the Story");
   assert.equal(rated.state, "open");
   assert.match(String(rated.command), /papyrus stories set-stars --story preview-item-lineage-copywriting-0 --stars/);
+});
+
+test("the claim list is read from a version's metadata: each cited sentence with its status and the line quoted from its sources", () => {
+  const claims = storyClaims(JSON.stringify({ factCheckClaims: [
+    { passage: "p1", text: "The order renames AI.", status: "checked", sources: [{ key: "order", label: "[@order]", primary: true, sourceKind: "government record", quote: "Agencies shall use the term Super Intelligence" }] },
+    { passage: "p2", text: "Researchers disagree.", status: "unchecked", sources: [] },
+    { passage: "p3", status: "checked" },
+  ] }));
+  assert.equal(claims.length, 2);
+  assert.deepEqual(claims[0], { passage: "p1", text: "The order renames AI.", status: "checked", sources: [{ key: "order", label: "[@order]", primary: true, sourceKind: "government record", quote: "Agencies shall use the term Super Intelligence" }] });
+  assert.equal(claims[1].status, "unchecked");
+  assert.equal(claimsProgressText(claims), "1 of 2 cited claims checked");
+  assert.equal(claimsProgressText(claims.slice(0, 1)), "1 of 1 cited claim checked");
+  assert.deepEqual(storyClaims(null), []);
+  assert.deepEqual(storyClaims({ checklist: summary }), []);
+});
+
+test("a Story card carries its claims, and one with none carries no claims field", () => {
+  const [withClaims, without] = projectContentItemBoard({ contentItemVersions: [
+    { ...createLocalPreviewContentItemVersions()[0], lineageId: "a", id: "a-v1", metadata: { factCheckClaims: [{ passage: "p1", text: "A claim.", status: "unchecked", sources: [] }] } },
+    { ...createLocalPreviewContentItemVersions()[0], lineageId: "b", id: "b-v1", metadata: {} },
+  ] });
+  assert.equal(withClaims.claims?.[0].text, "A claim.");
+  assert.equal("claims" in without, false);
 });

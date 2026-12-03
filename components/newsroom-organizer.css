@@ -604,6 +604,13 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
 .story-checklist-note-item{display:grid;gap:2px;padding:6px 10px;border-radius:8px;background:var(--card-muted,var(--muted))}
 .story-checklist-note-text{font:13px/1.4 var(--kb-theme-ui-font);white-space:pre-wrap;overflow-wrap:anywhere}
 .story-checklist-fold{justify-self:start}
+.story-claims{display:grid;gap:6px;padding:4px 0 0}
+.story-claim-list{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.story-claim{display:grid;gap:2px;padding:6px 10px;border-radius:8px;background:var(--card-muted,var(--muted))}
+.story-claim-status{display:inline-flex;align-items:center;gap:4px;font:600 11px/1.2 var(--kb-theme-ui-font);color:var(--org-muted)}
+.story-claim-text{font:13px/1.4 var(--kb-theme-ui-font);overflow-wrap:anywhere}
+.story-claim-source{display:grid;gap:1px;font:11px/1.4 var(--kb-theme-ui-font);color:var(--org-muted);overflow-wrap:anywhere}
+.story-claim-source q{font-style:italic}
 
 /* Administration > Policies > Visual style: flat fills and rounded shapes, no outlines or hairlines (the Anthus design rule). The organizer's square, outlined controls are
    undone inside this panel only; shapes use the vs-* classes (not Tailwind's rounded-*, which the organizer zeroes) and every state keeps its icon and its word. */
