@@ -27,7 +27,7 @@ export const automationViewSchemaDefinitions = {
     .returns(a.json())
     .authorization((allow) => [allow.groups(editors)])
     .handler(functionHandler("automationView", automationView)),
-  /** Wake now (PPY-e6f31e): the poke-in operation `agents_wake`, the same one `papyrus agents wake` sends. `input` is `{agent, subject, reason}` as JSON. */
+  /** Wake now (PPY-e6f31e): the poke-in operation `agents_wake`, the same one `papyrus agents wake` sends. `input` is `{agent, subject, reason}` as JSON. With `op` `agents_redirect` it is `papyrus agents redirect`: `{agent, subject, say}`, the same wake sent again with the person's instruction as steering. */
   agentWake: a
     .mutation()
     .arguments({ input: a.json().required() })

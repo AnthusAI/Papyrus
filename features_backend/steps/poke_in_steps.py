@@ -1,4 +1,4 @@
-"""Steps for poke-in.feature and kill-switches.feature: one site with its agent policy, listener index, wake queue, run records and the real runner.
+"""Steps for poke-in.feature and kill-switches.feature (pause, resume, wake now and redirect): one site with its agent policy, listener index, wake queue, run records and the real runner.
 
 A change to a Story becomes a wake through the Item change feed's own `wakes_for`; the queue drops a key it already holds, as SQS does inside its window; delivering
 runs each wake through `procedure_runner.run_procedure_request` with the gate that reads the site's policy, and a fake procedure that records which agent ran for
@@ -95,7 +95,7 @@ class Site:
         self.site_store = SiteStore(self.s3, BUCKET, self.table, now=self.clock)
         self.policy = AgentPolicyStore(self.site_store)
         self.backend = SiteBackend(self.table, self.clock)
-        self.queue, self.sent_keys, self.delivered, self.ran = [], set(), [], []
+        self.queue, self.sent_keys, self.delivered, self.ran, self.steering = [], set(), [], [], {}
         agent_listeners.publish(self.site_store, TENANT, release.load(None), actor="deploy", apply=True)
         self.feed_site = item_change_feed.Site(publication_id=PUBLICATION, appsync_endpoint=tpr.ENDPOINT, tenant_id=TENANT, site_bucket=BUCKET)
 
@@ -114,8 +114,9 @@ class Site:
             self.send(request)
 
     def run(self, request):
-        def execute(*args, **kwargs):
+        def execute(workdir, source_path, inputs, **kwargs):
             trigger = request.get("trigger") or {}
+            self.steering[request["wakeKey"]] = inputs.get("steering")   # what the procedure was given, as the runner passed it
             self.ran.append((trigger.get("automationId"), (request.get("input") or {}).get("story"), request["wakeKey"]))
             return {"success": True, "output": {"summary": "done"}, "seconds": 1}
 
@@ -251,10 +252,31 @@ def edie_wakes(context, agent, subject, door, reason):
         command_line(context, ["wake", "--agent", agent, "--subject", subject, "--reason", reason], person=EDIE)
 
 
+def newsroom_redirect(context, agent, subject, say):
+    event = amplify_function_event("Mutation", "agentWake", {"input": json.dumps({"op": "agents_redirect", "agent": agent, "subject": subject, "say": say})},
+                                   user_pool_identity("edie", ["editor"], email=EDIE))
+    context.poke_answer = automation_function(event, env={}, client_factory=lambda: site(context).backend, invoker=site(context).send)
+    return context.poke_answer
+
+
+@step('Edie redirects "{agent}" for "{subject}" {door} saying "{say}"')
+def edie_redirects(context, agent, subject, door, say):
+    if door == NEWSROOM:
+        newsroom_redirect(context, agent, subject, say)
+    else:
+        assert door == COMMAND_LINE, door
+        command_line(context, ["redirect", "--agent", agent, "--subject", subject, "--say", say], person=EDIE)
+
+
 @when('an agent asks the command line to pause "{agent}" because "{reason}"')
 def agent_pauses(context, agent, reason):
     context.poke_versions = site(context).policy.read(TENANT).version
     command_line(context, ["pause", "--agent", agent, "--reason", reason], actor="agent")
+
+
+@when('an agent asks the command line to redirect "{agent}" for "{subject}" saying "{say}"')
+def agent_redirects(context, agent, subject, say):
+    command_line(context, ["redirect", "--agent", agent, "--subject", subject, "--say", say], actor="agent")
 
 
 @when('an agent asks the command line to wake "{agent}" now for "{subject}" because "{reason}"')
@@ -333,6 +355,39 @@ def woken_by(context, story, person, reason):
     newest = runs[-1]
     assert newest["summary"].startswith(f"{person} woke it now ({reason})"), newest["summary"]
     assert json.loads(newest["wake"])["trigger"]["poke"]["by"] == person
+
+
+def steering_of_runs(context, agent, story):
+    """What each of the agent's runs for the Story was given as steering, oldest first; None for a run given none."""
+    runs = sorted((row for row in site(context).backend.runs_of(agent) if row.get("subjectId") == story), key=lambda row: row["requestedAt"])
+    return [site(context).steering.get(row["wakeKey"]) for row in runs if row["wakeKey"] in site(context).steering]
+
+
+@then('the newest run for "{story}" was given the steering "{say}" from "{person}"')
+def given_steering(context, story, say, person):
+    newest = steering_of_runs(context, "announce", story)[-1]
+    assert newest and newest["say"] == say and newest["by"] == person and newest["at"], newest
+
+
+@then('the newest run for "{story}" was given no steering')
+def given_no_steering(context, story):
+    assert steering_of_runs(context, "announce", story)[-1] is None, steering_of_runs(context, "announce", story)
+
+
+@then('the newest run for "{story}" says it was redirected by "{person}" and not what was said')
+def redirected_by(context, story, person):
+    runs = sorted((row for row in site(context).backend.runs_of("announce") if row.get("subjectId") == story), key=lambda row: row["requestedAt"])
+    newest = runs[-1]
+    assert newest["summary"].startswith(f"{person} redirected it; this repeats:"), newest["summary"]
+    assert "Lead with the benchmark" not in json.dumps(newest), "the table keeps no copy of the instruction"
+    wake = json.loads(newest["wake"])
+    assert "steering" not in wake["trigger"] and wake["trigger"]["poke"] == {"kind": "redirect", "by": person, "at": wake["trigger"]["poke"]["at"], "repeats": wake["trigger"]["poke"]["repeats"]}, wake["trigger"]
+
+
+@then('the redirect is refused as not found, saying "{words}"')
+def redirect_not_found(context, words):
+    answer = context.poke_answer
+    assert answer["ok"] is False and answer["error"] == "not_found" and words in answer["message"], answer
 
 
 @then('the pauses show "{agent}" paused by "{person}" because "{reason}"')
@@ -427,6 +482,7 @@ def recorded_requests(context):
     update_cloud_procedure_run_record(client, {"id": "run-1", "runStatus": "completed", "outcome": "nothing", "outcomeReason": "paused", **pr.kept_wake(wake)})
     client.graphql(agent_poke_in_handlers.AGENT_POLICY_CHANGE, {"input": json.dumps({"op": "agents_pause", "reason": "r"})})
     client.graphql(agent_poke_in_handlers.AGENT_WAKE, {"input": json.dumps({"op": "agents_wake", "agent": "announce", "subject": "s1", "reason": "r"})})
+    client.graphql(agent_poke_in_handlers.AGENT_WAKE, {"input": json.dumps({"op": "agents_redirect", "agent": "announce", "subject": "s1", "say": "s"})})
     context.poke_requests = client.requests
 
 

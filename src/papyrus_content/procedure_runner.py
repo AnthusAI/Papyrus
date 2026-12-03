@@ -258,7 +258,29 @@ def kept_wake(request: dict) -> dict[str, Any]:
     trigger = request.get("trigger") or {}
     if trigger.get("kind") != "event" or not trigger.get("automationId"):
         return {}
-    return {"wake": request}
+    return {"wake": without_steering(request)}
+
+
+def without_steering(request: dict) -> dict:
+    """The request as the run record keeps it: a redirect's words ride on the one wake that carries them (in its trigger, and in the input the run was given) and
+    are not stored in the table (agent_poke_in.py)."""
+    trigger, inputs = request.get("trigger"), request.get("input")
+    if not (isinstance(trigger, dict) and "steering" in trigger) and not (isinstance(inputs, dict) and "steering" in inputs):
+        return request
+    kept = dict(request)
+    if isinstance(trigger, dict):
+        kept["trigger"] = {name: value for name, value in trigger.items() if name != "steering"}
+    if isinstance(inputs, dict):
+        kept["input"] = {name: value for name, value in inputs.items() if name != "steering"}
+    return kept
+
+
+def steering_input(request: dict) -> dict:
+    """The run's input with a redirect's instruction under ``steering``, as the person wrote it, who said it and when; the input as it was when there is none."""
+    steering = (request.get("trigger") or {}).get("steering")
+    if not isinstance(steering, dict) or not str(steering.get("say") or "").strip():
+        return request
+    return {**request, "input": {**request["input"], "steering": {"say": steering["say"], "by": steering.get("by"), "at": steering.get("at")}}}
 
 
 def skip_run(client, run_id: str, request: dict, decision, *, now: Callable[[], str]) -> dict:
@@ -352,6 +374,8 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
             return stop_for_answer(client, run_id, request, decision, answer, now=now)
         if answer is not None:
             request = {**request, "input": {**request["input"], review_answers.REVIEW_INPUT_KEY: answer.as_input()}}
+    if decision.state is not None and decision.responsibility:   # a person's redirect reaches the run that it woke as steering (PPY-e6f31e)
+        request = steering_input(request)
     stop = spend_brake.stop_for(request, decision) if spend_brake is not None else None
     held = spend_stop.settle(client, run_id, request, decision, stop, waiting=waiting) if spend_stop is not None else None
     if held is not None:   # at the budget a paid wake waits for the next cycle, or this wake released the waiting ones

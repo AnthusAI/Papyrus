@@ -1,6 +1,6 @@
-"""Poke-in operations: pause, resume and wake now (PPY-e6f31e, slice H3; the kill switches, PPY-3f68f4, slice J2).
+"""Poke-in operations: pause, resume, wake now and redirect (PPY-e6f31e, slice H3; the kill switches, PPY-3f68f4, slice J2).
 
-Each is one row of the operation table (``agents_pause``, ``agents_resume``, ``agents_wake`` in ``images/operations.py``), so the newsroom and the command line
+Each is one row of the operation table (``agents_pause``, ``agents_resume``, ``agents_wake``, ``agents_redirect`` in ``images/operations.py``), so the newsroom and the command line
 ask for the same thing by the same name and get the same answer from this module:
 
 * **Pause** one agent, or every agent on the site, with a reason. It is a new version of the site's agent policy (who, when and why), written only through the
@@ -12,6 +12,10 @@ ask for the same thing by the same name and get the same answer from this module
   new, and two stopped wakes for one subject send one.
 * **Wake now** sends one agent's latest wake for one subject again, through the site's wake queue, once. The run re-reads the subject as it is now, as every run
   does; the wake only says which subject. An agent that has never been woken for the subject has nothing to send, and is told so.
+* **Redirect** is wake now with words. The same wake goes out again under its own key, and its trigger carries the person's instruction as ``steering`` (what
+  was said, who said it, when). The runner gives the run that instruction as its ``steering`` input, as written, after the policy and any pause have been
+  checked as for every run. The words travel on that one wake only: the run record keeps the wake without them (``procedure_runner.kept_wake``), so no text
+  is stored in the table and waking the subject again later does not repeat an instruction nobody gave again. Its summary names who redirected it.
 
 A wake sent again keeps the stopped wake's subject and version, and its trigger says who sent it, why, and which wake it repeats; the run record's summary says
 the same, so who and why are on the run as well as on the policy version.
@@ -32,7 +36,8 @@ from .images.handlers import Caller
 RUN_MODEL = "ProcedureRun"
 RUN_WAKES_INDEX = "procedureRunWakesByAutomation"
 PAUSED_REASON = "paused"
-RESUMED, WOKEN = "resume", "wake"
+RESUMED, WOKEN, REDIRECTED = "resume", "wake", "redirect"
+STEERING = "steering"   # the trigger field that carries a redirect's words
 MAX_SUMMARY_CHARACTERS = 500
 
 
@@ -91,7 +96,7 @@ def subject_of(wake: Mapping[str, Any]) -> str:
     return agent_wakes.wake_of(dict(wake))["subject"]
 
 
-def sent_again(wake: Mapping[str, Any], *, marker: str, poke: str, by: str, reason: str, at: str) -> dict[str, Any]:
+def sent_again(wake: Mapping[str, Any], *, marker: str, poke: str, by: str, reason: str, at: str, steering: str | None = None) -> dict[str, Any]:
     """The same wake under a new key: the stopped wake's owner, subject and version, and what changed with ``+<marker>`` added, so sending it again is one
     run and a different poke is another. Its trigger says who sent it, why, and which wake it repeats."""
     key = wake_keys.checked(wake.get("wakeKey"))
@@ -100,9 +105,13 @@ def sent_again(wake: Mapping[str, Any], *, marker: str, poke: str, by: str, reas
         raise PokeInError("constraint_conflict", f"{key} is not a change wake, so it is not sent again: a timer's tick or a person's run is never repeated.")
     owner, subject, version, what = parts
     trigger = dict(wake.get("trigger") or {})
-    verb = "resumed" if poke == RESUMED else "woke it now"
-    summary = f"{by} {verb} ({reason.strip()}); this repeats: {trigger.get('summary') or key}"
-    trigger.update(summary=summary[:MAX_SUMMARY_CHARACTERS], poke={"kind": poke, "by": by, "reason": reason.strip(), "at": at, "repeats": key})
+    verb = {RESUMED: "resumed", REDIRECTED: "redirected it"}.get(poke, "woke it now")
+    why = f" ({reason.strip()})" if poke != REDIRECTED else ""
+    summary = f"{by} {verb}{why}; this repeats: {trigger.get('summary') or key}"
+    trigger.pop(STEERING, None)   # an earlier redirect's words never ride along on a later poke
+    trigger.update(summary=summary[:MAX_SUMMARY_CHARACTERS], poke={"kind": poke, "by": by, "at": at, "repeats": key, **({"reason": reason.strip()} if poke != REDIRECTED else {})})
+    if steering is not None:
+        trigger[STEERING] = {"say": steering, "by": by, "at": at}
     return {**dict(wake), "wakeKey": wake_keys.change_key(owner, subject, version, f"{what}+{marker}"), "trigger": trigger}
 
 
@@ -209,3 +218,22 @@ def wake(ledger: RunLedger, send: Callable[..., Any], caller: Caller, *, agent: 
     again = sent_again(latest, marker=f"woken-{request_key}", poke=WOKEN, by=person_label(caller), reason=reason, at=at or utc_now())
     send(again)
     return {"agent": agent, "subject": subject, "wakeKey": again["wakeKey"], "repeats": latest["wakeKey"], "requestedBy": person_label(caller), "reason": reason.strip()}
+
+
+# --- redirect --------------------------------------------------------------------------------------------------------------------------------------
+
+
+def redirect(ledger: RunLedger, send: Callable[..., Any], caller: Caller, *, agent: str, subject: str, say: str, request_id: str | None = None,
+             at: str | None = None) -> dict[str, Any]:
+    """Send the agent's latest wake for the subject again, once, carrying the person's instruction as the run's steering."""
+    if caller.kind != "person":
+        raise PolicyError("human_required", "A redirect is a person's request; an agent asks another agent with a handoff.")
+    if not say.strip():
+        raise PolicyError("invalid_input", "Say what the agent should do differently.")
+    latest = next((found for found in (kept_wake(row) for row in ledger.newest_first(agent)) if found is not None and subject_of(found) == subject), None)
+    if latest is None:
+        raise PokeInError("not_found", f"{agent} has never been woken for {subject}, so there is no wake to carry a redirect. It wakes when {subject} changes in a way it listens for.")
+    request_key = request_id or caller.request_id or uuid.uuid4().hex
+    again = sent_again(latest, marker=f"redirected-{request_key}", poke=REDIRECTED, by=person_label(caller), reason="", at=at or utc_now(), steering=say.strip())
+    send(again)
+    return {"agent": agent, "subject": subject, "wakeKey": again["wakeKey"], "repeats": latest["wakeKey"], "requestedBy": person_label(caller), "say": say.strip()}

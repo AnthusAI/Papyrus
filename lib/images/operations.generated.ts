@@ -72,6 +72,7 @@ export type ImageOperationName =
   | "agents_resume"
   | "agents_pauses"
   | "agents_wake"
+  | "agents_redirect"
   | "agents_wake_overdue"
 ;
 
@@ -2101,6 +2102,27 @@ export type AgentsWakeResult = {
   reason: string;
 };
 
+/** Redirect one agent for one subject: its latest wake for that subject goes on the site's wake queue again with your instruction, and the run takes the instruction as steering. */
+export type AgentsRedirectInput = {
+  /** The agent's id, such as announce. */
+  agent: string;
+  /** What it is redirected for: a Story's lineage id, or the record its wakes name. */
+  subject: string;
+  /** The instruction, in your own words. The run is given it as written, never as a summary. */
+  say: string;
+};
+
+export type AgentsRedirectResult = {
+  agent: string;
+  subject: string;
+  wakeKey: string;
+  /** The key of the wake sent again. */
+  repeats: string;
+  requestedBy: string;
+  /** The instruction, as written. */
+  say: string;
+};
+
 /** Wake now one Overdue record (a Delivery, or a soft review's deadline) that a follow-up timer wakes: its timer's wake goes on the site's wake queue again, with the same key, and runs once. */
 export type AgentsWakeOverdueInput = {
   /** The kind of record, as Today names it. */
@@ -2195,6 +2217,7 @@ export interface ImageOperations {
   agents_resume: { input: AgentsResumeInput; result: AgentsResumeResult };
   agents_pauses: { input: AgentsPausesInput; result: AgentsPausesResult };
   agents_wake: { input: AgentsWakeInput; result: AgentsWakeResult };
+  agents_redirect: { input: AgentsRedirectInput; result: AgentsRedirectResult };
   agents_wake_overdue: { input: AgentsWakeOverdueInput; result: AgentsWakeOverdueResult };
 }
 
@@ -2269,6 +2292,7 @@ export const IMAGE_OPERATIONS = {
   agents_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus agents resume" },
   agents_pauses: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus agents pauses" },
   agents_wake: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents wake" },
+  agents_redirect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents redirect" },
   agents_wake_overdue: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents wake-overdue" },
 } as const;
 

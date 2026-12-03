@@ -10,7 +10,7 @@ Three operations, one Lambda:
 * `todayOverview(day, timeZone)` is Today (`papyrus_content.today`): what ran in one day, what it decided to do nothing about and what it cost,
   read from the run status index. Same readers as `automationOverview`.
 * `runAutomation(automationId, input)` starts a run now. Editors and admins only; an IAM caller is refused.
-* `agentWake(input)` is the poke-in operation `agents_wake` (`agent_poke_in.wake`, PPY-e6f31e): one agent's latest wake for one subject goes on the
+* `agentWake(input)` is the poke-in operation `agents_wake` (`agent_poke_in.wake`, PPY-e6f31e; with `op` `agents_redirect`, `agent_poke_in.redirect`: the same wake sent again with a person's instruction as steering): one agent's latest wake for one subject goes on the
   site's wake queue again, once. Editors and admins only, as `papyrus agents wake` asks for it. With `op` `agents_wake_overdue` it is Today's Wake now on
   an Overdue Delivery or soft review deadline (`overdue.wake_now`, PPY-97180c): the record's own follow-up timer wake goes on the queue again with the same
   key, as `papyrus agents wake-overdue` asks for it.
@@ -134,7 +134,7 @@ def _today(arguments: dict, *, env, client_factory, now) -> dict:
 def _wake(event: dict, supplied, *, env, client_factory, invoker) -> dict:
     """Wake now, answered as the operation table's envelope result: {"ok": true, "result"} or {"ok": false, "error", "message"}."""
     from .agent_policy.document import PolicyError
-    from .agent_poke_in import PokeInError, RunLedger, wake
+    from .agent_poke_in import PokeInError, RunLedger, redirect, wake
     from .images.handlers import Caller, check
     from .images.operations import operation
 
@@ -142,21 +142,24 @@ def _wake(event: dict, supplied, *, env, client_factory, invoker) -> dict:
         request = json.loads(supplied) if isinstance(supplied, str) else supplied
     except json.JSONDecodeError:
         return {"ok": False, "error": "invalid_input", "message": "The input must be a JSON object."}
-    if not isinstance(request, dict) or request.get("op") not in (None, "agents_wake", WAKE_OVERDUE):
-        return {"ok": False, "error": "invalid_input", "message": "The input is the agents_wake operation's (agent, subject and reason) or agents_wake_overdue's (record, id and reason)."}
+    if not isinstance(request, dict) or request.get("op") not in (None, "agents_wake", REDIRECT, WAKE_OVERDUE):
+        return {"ok": False, "error": "invalid_input", "message": "The input is the agents_wake operation's (agent, subject and reason), agents_redirect's (agent, subject and say) or agents_wake_overdue's (record, id and reason)."}
     name = request.get("op") or "agents_wake"
     arguments = {key: value for key, value in request.items() if key != "op"}
     problem = check(operation(name).input, arguments)
     if problem:
         return {"ok": False, "error": "invalid_input", "message": problem[1]}
     if request.get("actorKind") == "agent":
-        return {"ok": False, "error": "human_required", "message": "Wake now is a person's request. Nothing was sent."}
+        return {"ok": False, "error": "human_required", "message": f"{'A redirect' if name == REDIRECT else 'Wake now'} is a person's request. Nothing was sent."}
     if name == WAKE_OVERDUE:
         return _wake_overdue(event, arguments, env=env, client_factory=client_factory, invoker=invoker)
     try:
         client = (client_factory or default_client_factory(env))()
-        result = wake(RunLedger(client, getattr(client, "tenant_id", None)), invoker or agent_wakes.wake_sender(), Caller(kind="person", subject=actor_label(event)),
-                      agent=arguments["agent"], subject=arguments["subject"], reason=arguments["reason"])
+        ledger, sender, person = RunLedger(client, getattr(client, "tenant_id", None)), invoker or agent_wakes.wake_sender(), Caller(kind="person", subject=actor_label(event))
+        if name == REDIRECT:
+            result = redirect(ledger, sender, person, agent=arguments["agent"], subject=arguments["subject"], say=arguments["say"])
+        else:
+            result = wake(ledger, sender, person, agent=arguments["agent"], subject=arguments["subject"], reason=arguments["reason"])
         return {"ok": True, "result": result}
     except (PolicyError, PokeInError) as error:
         return {"ok": False, "error": error.code, "message": error.message}
@@ -180,6 +183,7 @@ def _acknowledge(event: dict, run_id, *, env, client_factory, now) -> dict:
 
 
 WAKE_OVERDUE = "agents_wake_overdue"
+REDIRECT = "agents_redirect"
 
 
 def _wake_overdue(event: dict, arguments: dict, *, env, client_factory, invoker) -> dict:
