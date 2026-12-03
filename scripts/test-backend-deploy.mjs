@@ -70,9 +70,11 @@ assert.throws(() => parseWaveOutput("two"), /not "W\/N" or "complete"/);
   assert.deepEqual(backend.readWave(), { complete: true });
   // The build timeout is Amplify's (30 minutes, or _BUILD_TIMEOUT), less 10 for the frontend build and setup.
   assert.equal(deployMinutes({}), 20);
-  assert.equal(deployMinutes({ _BUILD_TIMEOUT: "60" }), 50);
-  // The app shell sets 120 by default (cms.buildTimeoutMinutes): 110 minutes for deploying.
-  assert.equal(deployMinutes({ _BUILD_TIMEOUT: "120" }), 110);
+  assert.equal(deployMinutes({ _BUILD_TIMEOUT: "60" }), 40);
+  assert.equal(deployMinutes({ _BUILD_TIMEOUT: "20" }), 10);
+  // The app shell sets 120 by default (cms.buildTimeoutMinutes), but the build's credentials last 1 hour: 50 minute ceiling less 10 is 40 for deploying.
+  assert.equal(deployMinutes({ _BUILD_TIMEOUT: "120" }), 40);
+  assert.equal(deployMinutes({ _BUILD_TIMEOUT: "50" }), 40);
 }
 
 // A backend on a Papyrus without waves leaves no output after a wave pass: refused, not looped.
