@@ -42,6 +42,8 @@ APPLY_USAGE = ("Usage: papyrus agents apply [--dir DIR] [--core DIR] [--root DIR
                "  would change; --check also exits 2 when anything differs from Git. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
 
 
+UNTENANTED_LISTENERS = ("The site has no tenant, so no change feed reads a listener index and none is written: "
+                        "agents that listen for changes run on a tenanted site (PAPYRUS_TENANT_ID).")
 LISTENERS_USAGE = ("Usage: papyrus agents listeners [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]\n"
                    "  Write the site's listener index: one small document, derived from the agent definitions in Git, that says which agents listen for which\n"
                    "  change (slice B2, PPY-8a374e). The Item change feed reads it to put a wake on the queue for each agent that listens, so it never lists the\n"
@@ -288,7 +290,9 @@ def listeners_command(argv: list[str], stdout: TextIO | None = None, client_fact
         client = (client_factory or _client)()
         tenant_id = getattr(client, "tenant_id", None)
         if not tenant_id:
-            return refuse("The site's tenant is not known, so its listener index cannot be written: sign in to the site (papyrus login), or run as the operator with the site's tenant set.", path="--site")
+            # An untenanted site (Shipped, Pilobol.us) has no change feed reading an index: the feed needs PAPYRUS_TENANT_ID to find who listens.
+            return finish({"ok": True, "op": "agents_listeners", "result": {"action": "skipped", "index": None},
+                           "warnings": [UNTENANTED_LISTENERS]}, 0)
         result = listeners.publish((site_store_factory or _site_store_for)(client), tenant_id, definitions, actor=release.ACTOR, apply=not (dry_run or check))
     except release.ReleaseError as error:
         return refuse(str(error))
@@ -339,13 +343,15 @@ def _policy_store_for_site(client):
 
 
 def _lists_for_site(client, site_store_for=None) -> dict:
-    """The periodic lists of the site (``list_cadence.schedule.wanted``): each is a schedule entry the group must hold. A site that has never saved list settings has none."""
+    """The periodic lists of the site (``list_cadence.schedule.wanted``): each is a schedule entry the group must hold. A site that has never saved list settings has none.
+    List settings are stored per tenant (``tenants/<tenant>/site/lists/``), so an untenanted site (no tenant: Shipped, Pilobol.us; the client's
+    tenant comes from PAPYRUS_TENANT_ID or the tenant the site publishes, as in ``list_tenant_rows``) can hold none and has no list entries."""
     from papyrus_content.list_cadence import schedule as list_schedule
     from papyrus_content.list_cadence.store import ListSettingsStore
 
     tenant_id = getattr(client, "tenant_id", None)
     if not tenant_id:
-        raise ValueError("The site's tenant is not known, so its lists cannot be read and their schedule entries would be deleted: sign in to the site (papyrus login).")
+        return {}
     return list_schedule.wanted(ListSettingsStore((site_store_for or _site_store_for)(client)).read(tenant_id).document)
 
 

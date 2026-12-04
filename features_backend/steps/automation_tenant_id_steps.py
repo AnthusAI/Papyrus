@@ -258,3 +258,37 @@ def requests_match_schema(context):
 @then("the requests include a create, an update and the tenant listing of Automation")
 def requests_cover_kinds(context):
     assert {"CreateAutomation", "UpdateAutomation", "ListAutomationsByTenant"} <= context.verdict_operations, context.verdict_operations
+
+
+@when("the build reads the site's periodic lists")
+def build_reads_lists(context):
+    from papyrus_content.agent_definitions import cli as agents_cli
+
+    context.store_reads = []
+    context.lists = agents_cli._lists_for_site(context.client, lambda client: context.store_reads.append(client))
+
+
+@then("the site has no periodic lists and no site store was read")
+def no_lists(context):
+    assert context.lists == {}, context.lists
+    assert context.store_reads == [], context.store_reads
+
+
+@when("the build publishes the site's listener index")
+def build_publishes_listeners(context):
+    import io
+
+    from papyrus_content.agent_definitions import cli as agents_cli
+
+    context.store_reads, buffer = [], io.StringIO()
+    context.listeners_code = agents_cli.listeners_command([], buffer, client_factory=lambda: context.client,
+                                                         site_store_factory=lambda client: context.store_reads.append(client))
+    context.listeners_out = json.loads(buffer.getvalue())
+
+
+@then("the step succeeds, writes no index and says agents that listen run on a tenanted site")
+def listeners_skipped(context):
+    assert context.listeners_code == 0, context.listeners_out
+    assert context.listeners_out["result"] == {"action": "skipped", "index": None}, context.listeners_out
+    assert context.store_reads == [], context.store_reads
+    assert "run on a tenanted site" in context.listeners_out["warnings"][0], context.listeners_out
