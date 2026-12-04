@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional
 
+from caducus.notify.channels.x import UnknownOutcome, XRefused
 from caducus.notify.directory import ChannelAccount, Directory, account_key
 from caducus.notify.prices import Price
 
@@ -47,6 +48,7 @@ class SettingsPrices:
     post_with_url = property(lambda self: self._price("post_with_url"))
     delete = property(lambda self: self._price("delete"))
     read_per_post = property(lambda self: self._price("read_per_post"))
+    count_recent = property(lambda self: self._price("count_recent"))
 
 
 class SiteAccounts(Directory):
@@ -93,6 +95,15 @@ class CaducusBroadcaster:
     def delivery(self, event_id: str) -> DeliveryView | None:
         row = self._row(event_id)
         return view_of(row) if row is not None else None
+
+    def recent_count(self, *, account_id: str, query: str) -> int:
+        """Caducus's ``XChannel.recent_count``: the posts that matched ``query`` in the last seven days, held by the same pause and budget as a post and charged to the same budget. What Caducus
+        refuses (paused, budget reached, X's refusal or no answer) is raised in words as a ``RecordError``."""
+        account = ChannelAccount(key=account_key(CHANNEL, account_id), address="", channel=CHANNEL, external_id=account_id)
+        try:
+            return self.channel.recent_count(account, query)
+        except (XRefused, UnknownOutcome) as error:
+            raise RecordError(f"X hashtag activity for {query} was not counted: {error}.") from error
 
     def withdraw(self, event_id: str, *, by: str) -> DeliveryView:
         row = self._row(event_id)

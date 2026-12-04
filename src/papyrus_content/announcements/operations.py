@@ -123,7 +123,7 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
     try:
         draft = draft_announcement(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=services.x.rule_lane,
                                    model=services.x.model, learned=learned.prompt if learned else "",
-                                   hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None)
+                                   hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None, activity=services.x.activity)
     except DraftRefused as refused:
         return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": "", "post": "", "link": link, "weight": 0, "checks": [], "passed": False,
                 "failures": [str(refused)], "sent": False}

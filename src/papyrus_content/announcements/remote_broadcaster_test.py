@@ -24,6 +24,11 @@ class BroadcasterAtTheSite:
     def delivery(self, event_id):
         return DeliveryView(status="sent", post_id="1900", cost="0.20", attempts=1) if event_id == "known" else None
 
+    def recent_count(self, *, account_id, query):
+        if query == "#Refused":
+            raise RecordError("X hashtag activity for #Refused was not counted: paused.")
+        return 1200
+
     def withdraw(self, event_id, *, by):
         if event_id != "known":
             raise RecordError(f"Caducus has no delivery for {event_id}, so there is no post to delete.")
@@ -82,3 +87,31 @@ def test_a_site_not_wired_for_x_answers_that_nothing_can_be_posted():
 def test_only_a_sites_broadcast_function_is_invoked():
     with pytest.raises(ValueError):
         RemoteBroadcaster("papyrus-notifications-machines-on-machines", lambda name, payload: {})
+
+
+def test_a_count_reaches_the_sites_broadcaster_and_comes_back():
+    remote, calls = through_the_site(BroadcasterAtTheSite())
+    assert remote.recent_count(account_id="42", query="#NewsroomAI") == 1200
+    assert calls == [SITE_FUNCTION]
+
+
+def test_a_refused_count_is_a_record_error_on_the_runner():
+    remote, _ = through_the_site(BroadcasterAtTheSite())
+    with pytest.raises(RecordError, match="paused"):
+        remote.recent_count(account_id="42", query="#Refused")
+
+
+def test_site_activity_counts_through_the_site_and_says_why_when_it_cannot():
+    from papyrus_content.announcements import remote_broadcaster as module
+
+    assert module.site_activity({}, lambda: {"accountId": "42"}) is None
+    environment = {module.ENVIRONMENT: SITE_FUNCTION}
+    remote, _ = through_the_site(BroadcasterAtTheSite())
+    original = module.site_broadcaster
+    module.site_broadcaster = lambda environ: remote
+    try:
+        assert module.site_activity(environment, lambda: {"accountId": "42"})("#NewsroomAI") == 1200
+        with pytest.raises(RecordError, match="No X account"):
+            module.site_activity(environment, lambda: {"accountId": None})("#NewsroomAI")
+    finally:
+        module.site_broadcaster = original

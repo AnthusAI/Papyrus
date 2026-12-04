@@ -70,8 +70,10 @@ class XServices:
     learned: Callable[[], Read] | None = None
     #: ``story -> the guideline layers the draft was written under`` (``{scope, itemId, versionNumber, contentHash}``), recorded so the draft is explainable. None when unknown.
     guideline_layers: Callable[[StoryFacts], list[dict[str, Any]]] | None = None
-    #: ``lineage -> the hashtags the draft may choose from`` (``hashtags.story_hashtags``: the Story's own accepted concepts, most-used first). None for a site that has none.
+    #: ``lineage -> the Story's own accepted concepts as hashtags, most-used first`` (``hashtags.story_hashtags``): context for the hashtags the draft proposes. None for a site that has none.
     hashtags: Callable[[str], list[str]] | None = None
+    #: ``hashtag -> its posts on X in the last seven days`` (``remote_broadcaster.site_activity``; raises when it cannot count). None where X is not wired: the draft then asks for and posts no hashtag.
+    activity: Callable[[str], int] | None = None
 
 
 @dataclass
@@ -120,7 +122,7 @@ def failed_problems(row: Mapping[str, Any]) -> list[str]:
 
 
 def _checks(draft: Draft | None, inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
-    return [*([{"name": check["name"], "passed": check["passed"], "problems": list(check.get("problems") or [])} for check in draft.checks] if draft else []), dict(inputs)]
+    return [*([{**check, "problems": list(check.get("problems") or [])} for check in draft.checks] if draft else []), dict(inputs)]
 
 
 def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, learned: Read) -> tuple[Draft | None, list[str]]:
@@ -129,7 +131,7 @@ def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, l
         raise RuntimeError("Drafting needs a model: the X part of the announce agent was built without one.")
     try:
         draft = draft_announcement(story, link, guidelines=guidelines, llm=services.llm, judge=services.judge, rule_lane=services.rule_lane, model=services.model, learned=learned.prompt,
-                                 hashtags=services.hashtags(story.lineage_id) if services.hashtags else None)
+                                 hashtags=services.hashtags(story.lineage_id) if services.hashtags else None, activity=services.activity)
     except DraftRefused as refused:
         return None, [str(refused)]
     return draft, ([] if draft.passed else draft.failures)
