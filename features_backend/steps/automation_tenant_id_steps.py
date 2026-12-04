@@ -281,8 +281,16 @@ def build_publishes_listeners(context):
     from papyrus_content.agent_definitions import cli as agents_cli
 
     context.store_reads, buffer = [], io.StringIO()
-    context.listeners_code = agents_cli.listeners_command([], buffer, client_factory=lambda: context.client,
-                                                         site_store_factory=lambda client: context.store_reads.append(client))
+    before = os.environ.get("PAPYRUS_GRAPHQL_AUTH")
+    os.environ["PAPYRUS_GRAPHQL_AUTH"] = "iam"   # the build runs the step as the deploy's own role
+    try:
+        context.listeners_code = agents_cli.listeners_command([], buffer, client_factory=lambda: context.client,
+                                                             site_store_factory=lambda client: context.store_reads.append(client))
+    finally:
+        if before is None:
+            os.environ.pop("PAPYRUS_GRAPHQL_AUTH", None)
+        else:
+            os.environ["PAPYRUS_GRAPHQL_AUTH"] = before
     context.listeners_out = json.loads(buffer.getvalue())
 
 
