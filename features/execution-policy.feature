@@ -77,3 +77,9 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     When the cfn-exec role creates its change set under the narrowed execution policy
     Then the policy allows ssm:GetParameters on parameter/cdk-bootstrap/*/version only
     And no other SSM action is allowed on any bootstrap parameter
+
+  Scenario: Amplify can find the zone of the newsroom's domain, and writes stay in the one zone
+    Given the app shell's Amplify domain, which looks up the zone with route53:ListHostedZones when it is created
+    When the cfn-exec role creates the domain under the narrowed execution policy
+    Then the policy allows route53:ListHostedZones and route53:ListHostedZonesByName on every zone
+    And every Route 53 write, and every read of a record set or zone, outside the one zone is still denied
