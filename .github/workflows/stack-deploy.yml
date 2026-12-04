@@ -20,6 +20,7 @@ on:
     paths:
       - ".github/workflows/stack-deploy.yml"
       - "infra/email/papyrus-dmarc.yaml"
+      - "infra/email/papyrus-dkim.yaml"
       - "infra/monitoring/**"
       - "infra/newsletter/**"
       - "infra/pipeline/**"
