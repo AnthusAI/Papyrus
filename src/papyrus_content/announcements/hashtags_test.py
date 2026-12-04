@@ -14,9 +14,10 @@ def test_candidates_are_normalised_deduplicated_and_capped():
     assert candidates_from(None) == [] and candidates_from("#NotAList") == []
 
 
-def test_the_threshold_is_inclusive_and_the_more_specific_tag_comes_first():
+def test_the_threshold_is_inclusive_and_the_busiest_tag_comes_first():
     counts = {"#Big": 5000, "#Edge": MIN_RECENT_POSTS, "#Quiet": MIN_RECENT_POSTS - 1, "#Mid": 400}
-    assert choose_by_activity(counts) == ["#Edge", "#Mid"]
+    assert choose_by_activity(counts) == ["#Big", "#Mid"]
+    assert choose_by_activity({"#Edge": MIN_RECENT_POSTS, "#Quiet": MIN_RECENT_POSTS - 1}) == ["#Edge"]
     assert choose_by_activity({"#Quiet": 3}) == []
 
 

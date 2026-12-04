@@ -104,10 +104,10 @@ class Activity:
 
 
 def choose_by_activity(counts: Mapping[str, int]) -> list[str]:
-    """At most ``MAX_HASHTAGS`` of the counted hashtags that reach ``MIN_RECENT_POSTS``: the more specific first (fewer posts, so a niche people look in rather than a crowd that scrolls past), then the
+    """At most ``MAX_HASHTAGS`` of the counted hashtags that reach ``MIN_RECENT_POSTS``: the busiest first (most posts, so the most readers see it; Ryan, 2026-12-04), then the
     shorter, then alphabetical so the choice is stable. Empty when none reaches it."""
     active = [tag for tag, posts in counts.items() if posts >= MIN_RECENT_POSTS]
-    return sorted(active, key=lambda tag: (counts[tag], len(tag), tag.lower()))[:MAX_HASHTAGS]
+    return sorted(active, key=lambda tag: (-counts[tag], len(tag), tag.lower()))[:MAX_HASHTAGS]
 
 
 def hashtag_check(candidates: list[str], counts: Mapping[str, int], chosen: list[str], error: str | None) -> dict[str, Any]:

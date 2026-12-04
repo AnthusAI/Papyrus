@@ -1,7 +1,7 @@
 Feature: An X announcement carries only hashtags that have real activity on X
   A hashtag is only worth posting if people use it. The Story's accepted concepts are an input, in CamelCase, most-used first; they are not a menu.
   The draft proposes up to 8 short hashtags readers would search for. Each is counted on X (its posts in the last 7 days, through Caducus). At most two are
-  posted: those with at least 50 posts, the more specific (fewer posts) first, then the shorter. None when no candidate has that much activity, and none when the
+  posted: those with at least 50 posts, the busiest (most posts) first, then the shorter. None when no candidate has that much activity, and none when the
   count cannot be had: the post is never held for a hashtag. The candidates, their counts and the choice are recorded on the Delivery's checks.
   Nothing here reaches X or a model: the model, the count and the site are stand-ins.
 
@@ -35,13 +35,13 @@ Feature: An X announcement carries only hashtags that have real activity on X
     Then the post text ends with "#NewsroomAI"
     And every check passes
 
-  Scenario: At most two hashtags are posted, the more specific first
+  Scenario: At most two hashtags are posted, the busiest first
     Given X counts hashtags
     And X says "#AI" had 90000 posts in the last 7 days
     And X says "#Newsrooms" had 300 posts in the last 7 days
     And X says "#VoiceCloning" had 90 posts in the last 7 days
     When the draft proposes the hashtags "AI", "Newsrooms" and "VoiceCloning"
-    Then the post text ends with "#VoiceCloning #Newsrooms"
+    Then the post text ends with "#AI #Newsrooms"
 
   Scenario: A hashtag nobody is using is not posted
     Given X counts hashtags
