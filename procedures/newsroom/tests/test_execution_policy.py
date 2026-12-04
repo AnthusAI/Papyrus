@@ -697,3 +697,17 @@ def test_no_named_policy_changes_its_description_because_that_replaces_it():
     assert set(named) == set(DEPLOYED_DESCRIPTIONS), "a named policy was added or removed: record its Description here"
     changed = [k for k, p in named.items() if p.get("Description") != DEPLOYED_DESCRIPTIONS[k]]
     assert not changed, f"changing the Description of {changed} replaces a named policy, which fails on deploy; keep the deployed text"
+
+
+def test_cloudformation_can_read_the_cdk_bootstrap_version_and_nothing_else_of_the_bootstrap():
+    # A CDK template (the app shell) carries a rule that reads /cdk-bootstrap/<qualifier>/version; without this read the change set is
+    # refused with "not authorized to perform: ssm:GetParameters" (DataParade M2, 2026-12-04).
+    bootstrap = []
+    for resource in TEMPLATE["Resources"].values():
+        document = resource.get("Properties", {}).get("PolicyDocument") or {}
+        for statement in document.get("Statement", []):
+            if statement.get("Effect") == "Allow" and "cdk-bootstrap" in json.dumps(statement.get("Resource")):
+                bootstrap.append(statement)
+    assert len(bootstrap) == 1, bootstrap
+    assert bootstrap[0]["Action"] == "ssm:GetParameters"
+    assert "parameter/cdk-bootstrap/*/version" in json.dumps(bootstrap[0]["Resource"])
