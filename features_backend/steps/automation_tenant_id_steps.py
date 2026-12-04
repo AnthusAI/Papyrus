@@ -70,6 +70,15 @@ def site_backend(context, tenant):
     context.before_rows = {}
 
 
+@given("an untenanted site backend")
+def untenanted_site_backend(context):
+    """A site with no PAPYRUS_TENANT_ID (Shipped, Pilobol.us): its client has no tenant and its rows carry no tenantId."""
+    context.tenant, context.api = None, SiteApi()
+    context.client = tenant_client(context.api, None)
+    context.report, context.error, context.written = None, None, None
+    context.before_rows = {}
+
+
 @given('the site holds the automation "{automation_id}" written without a tenant')
 def automation_without_tenant(context, automation_id):
     table_ = context.api.tables.setdefault("Automation", {})
@@ -155,6 +164,18 @@ def stored_carries_tenant(context, automation_id, tenant):
 @then('the tenant\'s automation listing holds "{automation_id}"')
 def listing_holds(context, automation_id):
     assert automation_id in {row["id"] for row in context.client.list_tenant_rows("Automation", "id tenantId")}
+
+
+@then('the site\'s automation listing does not hold "{automation_id}"')
+def listing_does_not_hold(context, automation_id):
+    assert automation_id not in {row["id"] for row in context.client.list_tenant_rows("Automation", "id")}
+
+
+@then("the site's automations were read by the named whole-table list and never through the tenantId index")
+def read_by_list_not_index(context):
+    queries = [request["query"] for request in context.api.requests]
+    assert any("query ListAutomations(" in query for query in queries), queries
+    assert not any("ListAutomationsByTenant" in query for query in queries), queries
 
 
 @then('the build reports "{definition_id}" as {status} and sent no write')
