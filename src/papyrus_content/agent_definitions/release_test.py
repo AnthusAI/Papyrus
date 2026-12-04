@@ -153,11 +153,19 @@ def test_a_signed_in_session_cannot_write_the_listener_index_and_nothing_is_read
     assert code == 2 and error["code"] == "not_authorized" and "PAPYRUS_GRAPHQL_AUTH=iam" in error["message"]
 
 
-def test_listeners_needs_the_site_tenant(core, tmp_path, monkeypatch):
+def test_listeners_on_an_untenanted_site_write_no_index_and_do_not_stop_the_build(core, tmp_path, monkeypatch):
+    # No change feed reads an untenanted site's index (the feed needs PAPYRUS_TENANT_ID), so none is written and the deploy goes on.
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
-    out = io.StringIO()
-    code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: Site(), site_store_factory=lambda client: None)
-    assert code == 2 and "tenant" in json.loads(out.getvalue())["error"]["message"]
+    out, stores = io.StringIO(), []
+    code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: Site(), site_store_factory=stores.append)
+    envelope = json.loads(out.getvalue())
+    assert code == 0 and envelope["result"] == {"action": "skipped", "index": None} and stores == []
+    assert "tenanted site" in envelope["warnings"][0]
+
+
+def test_an_untenanted_site_has_no_periodic_lists_and_reads_no_site_store():
+    stores = []
+    assert cli._lists_for_site(Site(), stores.append) == {} and stores == []
 
 
 def _real_client(tenant, rows):
