@@ -80,14 +80,26 @@ def _answer(channel: str, story: StoryFacts, settings: Mapping[str, Any], policy
 def explain_delivery(row: Mapping[str, Any], examples: list[Mapping[str, Any]]) -> dict[str, Any]:
     """Why a draft reads the way it does: what it was written under, as the Delivery recorded it. The Story's version, the model, every guideline layer it read (scope, item, version and
     hash) and every example it read (the Delivery of each, with whether it is still on). A Delivery drafted before this was recorded says so instead of guessing. Reads nothing else."""
+    from .records import json_list
     from .x_announce import recorded_inputs
 
     inputs = recorded_inputs(row)
+    hashtags = next((check for check in json_list(row.get("checks")) if check.get("name") == "hashtags"), None)
     if inputs is None:
         return {"delivery": row["id"], "recorded": False, "words": f"{row['id']} was written before drafts recorded what they read, so there is nothing to list.",
-                "guidelineLayers": [], "examples": []}
+                "guidelineLayers": [], "examples": [], "hashtags": hashtags}
     by_id = {example["id"]: example for example in examples}
     read = [{"delivery": found, "state": by_id.get(found, {}).get("exampleState") or "gone", "scope": by_id.get(found, {}).get("exampleScope")} for found in inputs.get("examples") or []]
     layers = list(inputs.get("guidelineLayers") or [])
     return {"delivery": row["id"], "recorded": True, "storyVersion": inputs.get("storyVersion"), "model": inputs.get("model"), "guidelineLayers": layers, "examples": read,
-            "words": f"{row['id']} was drafted from version {inputs.get('storyVersion')} of the Story under {len(layers)} guideline layer{'s' if len(layers) != 1 else ''} and {len(read)} example{'s' if len(read) != 1 else ''}."}
+            "hashtags": hashtags,
+            "words": f"{row['id']} was drafted from version {inputs.get('storyVersion')} of the Story under {len(layers)} guideline layer{'s' if len(layers) != 1 else ''} and {len(read)} example{'s' if len(read) != 1 else ''}."
+                     + (" " + hashtag_words(hashtags) if hashtags else "")}
+
+
+def hashtag_words(record: Mapping[str, Any]) -> str:
+    """What the Delivery recorded about its hashtags (``hashtags.hashtag_check``), in a sentence: the candidates with their posts in the last 7 days, the bar and what was chosen."""
+    counted = ", ".join(f"{found['tag']} ({'not counted' if found.get('posts') is None else found['posts']})" for found in record.get("candidates") or [])
+    chosen = ", ".join(record.get("chosen") or []) or "none"
+    stopped = f" Counting stopped: {record['lookupError']}." if record.get("lookupError") else ""
+    return f"Hashtag candidates and their posts in the last 7 days: {counted}. A hashtag needs at least {record.get('threshold')}; chosen: {chosen}.{stopped}"

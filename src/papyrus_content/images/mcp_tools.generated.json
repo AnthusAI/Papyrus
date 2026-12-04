@@ -4675,7 +4675,7 @@
     {
       "name": "announcements_hashtags",
       "audience": "staff",
-      "description": "List the hashtags a Story's announcement may use: its accepted tagged concepts, most-used first.",
+      "description": "List a Story's accepted tagged concepts as hashtags, most-used first: the context the announcement draft proposes its own hashtags from.",
       "agentAllowed": true,
       "agentRung": "observe",
       "agentRefusal": "human_required",

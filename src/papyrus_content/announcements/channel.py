@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Mapping, Protocol
 
+from .settings import DEFAULT_COUNT_PRICE
+
 KIND = "story.announce"
 AUDIENCE_PREFIX = "CHANNELACCT#x#"
 
@@ -68,14 +70,23 @@ class Broadcaster(Protocol):
         """Delete the post at X (never blocked by pause or budget) and return the delivery afterwards."""
         ...
 
+    def recent_count(self, *, account_id: str, query: str) -> int:
+        """How many posts matched ``query`` on X in the last seven days. Priced per request and held by the same pause and budget as a post; raises ``RecordError`` when it cannot answer."""
+        ...
+
 
 def prices_from_settings(settings: Mapping[str, Any]) -> dict[str, tuple[Decimal, str]]:
-    """The site's X price table (the settings document's ``prices``) as ``{field: (amount, note)}`` for Caducus's ``PriceTable(post, post_with_url, delete, read_per_post)``;
-    each note names X's list and the date it was copied."""
+    """The site's X price table (the settings document's ``prices``) as ``{field: (amount, note)}`` for Caducus's ``PriceTable(post, post_with_url, delete, read_per_post, count_recent)``;
+    each note names X's list and the date it was copied. A settings document saved before counting had a price has none: it is priced at X's list as copied on ``DEFAULT_COUNT_PRICE``'s date."""
     prices = settings.get("prices") or {}
     note = f"X API price list (docs.x.com/x-api/getting-started/pricing), copied {prices.get('asOf')}"
     names = {"post": "createPost", "post_with_url": "createPostWithUrl", "delete": "deletePost", "read_per_post": "readPost"}
-    return {caducus_name: (Decimal(str(prices[name])), note) for caducus_name, name in names.items()}
+    table = {caducus_name: (Decimal(str(prices[name])), note) for caducus_name, name in names.items()}
+    if prices.get("countRecent") is not None:
+        table["count_recent"] = (Decimal(str(prices["countRecent"])), note)
+    else:
+        table["count_recent"] = (Decimal(str(DEFAULT_COUNT_PRICE[0])), f"X API price list (docs.x.com/x-api/getting-started/pricing), counts recent, copied {DEFAULT_COUNT_PRICE[1]}")
+    return table
 
 
 class CaducusTokens:
