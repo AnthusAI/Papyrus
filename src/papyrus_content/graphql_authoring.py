@@ -1198,7 +1198,10 @@ class PapyrusGraphQLAuthoringClient:
         """The rows of ``model_name`` that carry no ``tenantId``: an untenanted site's own rows. No index holds them (the ``tenantId`` index is sparse),
         so this is a bounded, named sweep (``untenanted-site-rows``, one request per ``page_size`` rows) of the model's table, which for the models
         in ``TENANT_LISTING_QUERIES`` that a site lists this way (Automation: a handful of rows per site) is small. Rows that carry a ``tenantId``
-        belong to a tenant and are dropped, so an untenanted read never sees a tenanted row."""
+        belong to a tenant and are dropped, so an untenanted read never sees a tenanted row. A model with no list query has no way to be read
+        untenanted, so it raises like a model with no tenantId index."""
+        if model_name not in LIST_DEFINITIONS:
+            raise TenantError(f"{model_name} has no list query, so an untenanted site cannot list its rows.")
         definition = LIST_DEFINITIONS[model_name]
         query = _list_query(definition["field"], f"{fields} {TENANT_FIELD}")
         rows: list[dict[str, Any]] = []
