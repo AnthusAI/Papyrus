@@ -197,6 +197,7 @@ PUBLISHED_ITEM_FIELDS = (
     "title headline deck body byline dateline publishedAt versionPublishedAt versionPublishedBy editionDate sortTitle pullQuotes layout editorial bodyMarkus bodyIr aliases metadata language languageGroupId"
 )
 SUMMARY_PAGE_SIZE = 1000
+UNTENANTED_SWEEP_NAME = "untenanted-site-rows"   # the named sweep an untenanted site reads its own rows in (list_tenant_rows)
 PUBLISHED_ITEM_SUMMARY_FIELDS = (
     "id tenantId sourceItemId itemLineageId versionNumber type status slug section title aliases publishedAt versionPublishedAt versionPublishedBy metadata language languageGroupId"
 )
@@ -1171,13 +1172,15 @@ class PapyrusGraphQLAuthoringClient:
         return self._rows_with_bare_ids(model_name, rows_for_tenant(model_name, self.tenant_id, items))
 
     def list_tenant_rows(self, model_name: str, fields: str, *, page_size: int = 100) -> list[dict[str, Any]]:
-        """Every row of ``model_name`` that belongs to this client's tenant, read through the model's ``tenantId`` index: one Query, followed page
-        by page, never a whole-table read. What export, deletion and usage read (PPY-1ce06f). The index holds only rows that carry a ``tenantId``,
-        so the list is complete once the tenantId backfill (PPY-8f9462) has stamped every row."""
-        if not self.tenant_id:
-            raise TenantError(f"Listing a tenant's {model_name} rows needs a tenant (--tenant or {TENANT_ID_ENVIRONMENT_VARIABLE}).")
+        """Every row of ``model_name`` that belongs to this client's site. A tenanted client reads its tenant's rows through the model's ``tenantId``
+        index: one Query, followed page by page, never a whole-table read (what export, deletion and usage read, PPY-1ce06f). The index holds only
+        rows that carry a ``tenantId``, so the list is complete once the tenantId backfill (PPY-8f9462) has stamped every row. An untenanted site
+        (no tenant id: Shipped, Pilobol.us) has no such index to read, because its rows carry no ``tenantId`` and the sparse index never holds them;
+        it reads the model through ``_list_untenanted_rows`` instead."""
         if model_name not in TENANT_LISTING_QUERIES:
             raise TenantError(f"{model_name} has no tenantId index (see docs/tenant-key-inventory.md for how its rows are listed by tenant).")
+        if not self.tenant_id:
+            return self._list_untenanted_rows(model_name, fields, page_size=page_size)
         field = TENANT_LISTING_QUERIES[model_name]
         query = _index_query(field, TENANT_FIELD, fields)
         items: list[dict[str, Any]] = []
@@ -1190,6 +1193,28 @@ class PapyrusGraphQLAuthoringClient:
             next_token = connection.get("nextToken")
             if not next_token:
                 return self._rows_with_bare_ids(model_name, items)
+
+    def _list_untenanted_rows(self, model_name: str, fields: str, *, page_size: int) -> list[dict[str, Any]]:
+        """The rows of ``model_name`` that carry no ``tenantId``: an untenanted site's own rows. No index holds them (the ``tenantId`` index is sparse),
+        so this is a bounded, named sweep (``untenanted-site-rows``, one request per ``page_size`` rows) of the model's table, which for the models
+        in ``TENANT_LISTING_QUERIES`` that a site lists this way (Automation: a handful of rows per site) is small. Rows that carry a ``tenantId``
+        belong to a tenant and are dropped, so an untenanted read never sees a tenanted row. A model with no list query has no way to be read
+        untenanted, so it raises like a model with no tenantId index."""
+        if model_name not in LIST_DEFINITIONS:
+            raise TenantError(f"{model_name} has no list query, so an untenanted site cannot list its rows.")
+        definition = LIST_DEFINITIONS[model_name]
+        query = _list_query(definition["field"], f"{fields} {TENANT_FIELD}")
+        rows: list[dict[str, Any]] = []
+        next_token = None
+        with request_meter.sweep(UNTENANTED_SWEEP_NAME):
+            while True:
+                with request_meter.model(model_name):
+                    result = self.graphql(query, {"limit": page_size, "nextToken": next_token})
+                connection = result.get(definition["field"]) or {}
+                rows.extend(entry for entry in connection.get("items") or [] if entry and not entry.get(TENANT_FIELD))
+                next_token = connection.get("nextToken")
+                if not next_token:
+                    return rows
 
     def list_row_owners(self, model_name: str, *, page_size: int = SUMMARY_PAGE_SIZE) -> list[dict[str, Any]]:
         """``id`` and ``tenantId`` of EVERY row of ``model_name``, whatever its tenant: the whole-table read the tenantId backfill makes once

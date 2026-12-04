@@ -94,7 +94,8 @@ def _trigger(definition: Definition) -> dict[str, Any]:
 def plan(client, definitions: list[Definition], procedures: set[str]) -> tuple[list[Entry], list[dict[str, Any]]]:
     """What each definition needs on this site, and the records to retire. Reads only; raises one ``ReleaseError`` naming every problem."""
     # The site's automations through the Automation tenantId index (one Query, as Today reads them): the ones whose definition left Git are not named
-    # by any file, so the index is the only way to find them. Never a whole-table read.
+    # by any file, so the index is the only way to find them. An untenanted site's rows carry no tenantId, so its client reads the (small) Automation
+    # table in one named sweep instead (graphql_authoring._list_untenanted_rows).
     rows = {row["id"]: row for row in client.list_tenant_rows("Automation", AUTOMATION_FIELDS)}
     entries: list[Entry] = []
     problems: list[str] = []
