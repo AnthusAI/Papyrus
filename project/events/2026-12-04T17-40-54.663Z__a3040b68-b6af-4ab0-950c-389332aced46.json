@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a3040b68-b6af-4ab0-950c-389332aced46",
+  "issue_id": "PPY-ab68bec4-0167-4c1e-ae56-4dc508e2e408",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-04T17:40:54.663Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "X announcement hashtags carry real activity, checked with X's recent counts",
+    "description": "As the owner of a publication's X account, I want announcement posts to carry only hashtags that readers actually use on X, so that the posts can reach people searching those tags instead of carrying CamelCased internal concept names that nobody follows.\n\nDesign: the drafting model proposes up to 8 short searchable hashtags grounded in the Story's concepts and text; each is checked with one X recent-count lookup (last 7 days, through the Caducus X channel, same pause and budget as a post); at most 2 are kept, only those at or above a named volume threshold, more specific and shorter first; none when none qualify or when the lookup fails or is refused (the post is never blocked). Candidates, counts and the choice are recorded on the Delivery checks and shown by announcements explain and dry runs.\n\nOut of scope: trending topics, hashtag suggestions from X, any other channel.\n\nFeature: X announcement hashtags\n  Scenario: A hashtag with real activity is used\n    Given a Story whose drafted candidates include a hashtag with 1200 posts in the last 7 days\n    When the announcement is drafted\n    Then the post carries that hashtag and the Delivery checks list every candidate with its count\n  Scenario: No candidate has activity\n    Given every candidate has fewer posts than the threshold\n    When the announcement is drafted\n    Then the post carries no hashtag\n  Scenario: The lookup fails\n    Given X refuses or the budget is reached\n    When the announcement is drafted\n    Then the post is drafted with no hashtags and is not blocked",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": []
+  }
+}
