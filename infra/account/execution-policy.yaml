@@ -299,6 +299,10 @@ Resources:
               - !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/papyrus/${Prefix}/*"
               - !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/papyrus/${BrandId}/*"
               - !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/amplify/${AmplifyAppId}/*"
+          - Sid: CdkBootstrapVersionRead
+            Effect: Allow
+            Action: "ssm:GetParameters"
+            Resource: !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/cdk-bootstrap/*/version"
           - Sid: SesIdentityAndConfigurationSets
             Effect: Allow
             Action: "ses:*"
@@ -680,7 +684,7 @@ Resources:
 Outputs:
   PolicyVersion:
     Description: Bumped in the same change as any statement. A site build refuses to run when the deployed value is older than this checkout's.
-    Value: "4"
+    Value: "5"
   ExecutionPolicyArns:
     Description: The value for `cdk bootstrap --cloudformation-execution-policies` (comma-separated).
     Value: !Join [",", [!Ref AllowDataAndCompute, !Ref AllowEdgeIdentityAndIam, !Ref DenyProductNamesCompute, !Ref DenyProductNamesControl, !Ref DenyNotTheNewsroom]]

@@ -71,3 +71,9 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     Given every managed policy in the execution policy has a fixed name
     When a new PolicyVersion changes their statements
     Then no policy's Description changes, because CloudFormation would replace the policy and the fixed name makes that fail
+
+  Scenario: CloudFormation can read the CDK bootstrap version, and nothing else of the bootstrap
+    Given a CDK stack such as the app shell, whose template checks the bootstrap version from /cdk-bootstrap/<qualifier>/version
+    When the cfn-exec role creates its change set under the narrowed execution policy
+    Then the policy allows ssm:GetParameters on parameter/cdk-bootstrap/*/version only
+    And no other SSM action is allowed on any bootstrap parameter
