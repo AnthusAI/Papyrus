@@ -77,3 +77,15 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     When the cfn-exec role creates its change set under the narrowed execution policy
     Then the policy allows ssm:GetParameters on parameter/cdk-bootstrap/*/version only
     And no other SSM action is allowed on any bootstrap parameter
+
+  Scenario: Amplify can find the zone of the newsroom's domain, and writes stay in the one zone
+    Given the app shell's Amplify domain, which looks up the zone with route53:ListHostedZones when it is created
+    When the cfn-exec role creates the domain under the narrowed execution policy
+    Then the policy allows route53:ListHostedZones and route53:ListHostedZonesByName on every zone
+    And every Route 53 write, and every read of a record set or zone, outside the one zone is still denied
+
+  Scenario: CloudFormation can read the CDK assets of a stack, and nothing else in the bootstrap bucket is granted
+    Given a CDK stack such as the app shell, whose Lambda code is a zip CDK uploads to the bootstrap assets bucket
+    When the cfn-exec role creates the function under the narrowed execution policy
+    Then the policy allows s3:GetObject on the objects of cdk-*-assets-<account>-* only
+    And no other S3 action is allowed on the bootstrap buckets

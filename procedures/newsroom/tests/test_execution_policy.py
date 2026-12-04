@@ -183,6 +183,8 @@ def test_every_allowed_name_is_one_of_the_three_stems_never_a_bare_product_prefi
             tail = resource.split(":")[-1] if ":" in resource else resource
             if "dynamodb" in resource and resource.endswith("-NONE"):
                 continue  # Amplify's own table names, <Model>-<api id>-NONE; the explicit deny names the product's tables
+            if statement.get("Sid") == "CdkAssetsRead":
+                continue  # CDK's own bootstrap assets bucket, read-only (s3:GetObject on its objects; its own test checks the action and the name)
             named = [part for part in re.split(r"[:/]", tail) if part]
             for part in named:
                 if part.endswith("*") and part != "*" and "-" in part:
@@ -314,6 +316,9 @@ def test_route_53_is_only_the_named_zone_and_the_listed_records_and_never_zone_a
         if not route53:
             continue
         assert "route53:*" not in route53
+        if statement.get("Sid") == "HostedZoneLookup":   # listing zones reads no records and changes nothing (Amplify's domain finds its zone this way)
+            assert sorted(route53) == ["route53:ListHostedZones", "route53:ListHostedZonesByName"] and statement["Resource"] == "*"
+            continue
         assert as_list(statement["Resource"]) in ([zone], ["arn:aws:route53:::change/*"]), statement.get("Sid")
         assert not {a for a in route53 if re.search(r"Create|Delete|Associate|Disassociate|Update|DNSSEC|KeySigning|Tags", a)} - {"route53:ChangeResourceRecordSets"}
     denies = {s["Sid"]: s for s in statements(*DENY_POLICIES, effect="Deny")}
@@ -711,3 +716,27 @@ def test_cloudformation_can_read_the_cdk_bootstrap_version_and_nothing_else_of_t
     assert len(bootstrap) == 1, bootstrap
     assert bootstrap[0]["Action"] == "ssm:GetParameters"
     assert "parameter/cdk-bootstrap/*/version" in json.dumps(bootstrap[0]["Resource"])
+
+
+def test_amplify_can_list_hosted_zones_and_route53_writes_stay_in_the_one_zone():
+    # The app shell's AWS::Amplify::Domain calls route53:ListHostedZones as the cfn-exec role; the old deny on route53:* outside the zone refused it
+    # ("did not stabilize", DataParade M2, 2026-12-04).
+    statements = [st for resource in TEMPLATE["Resources"].values() for st in (resource.get("Properties", {}).get("PolicyDocument") or {}).get("Statement", [])]
+    lookup = [st for st in statements if st.get("Sid") == "HostedZoneLookup"]
+    assert len(lookup) == 1 and lookup[0]["Effect"] == "Allow" and lookup[0]["Resource"] == "*"
+    assert sorted(lookup[0]["Action"]) == ["route53:ListHostedZones", "route53:ListHostedZonesByName"]
+    deny = next(st for st in statements if st.get("Sid") == "DenyRoute53OutsideTheZone")
+    actions = deny["Action"]
+    assert "route53:ListHostedZones" not in actions and "route53:ListHostedZonesByName" not in actions and "route53:*" not in actions
+    for needed in ("route53:Change*", "route53:Create*", "route53:Delete*", "route53:Get*", "route53:ListResourceRecordSets"):
+        assert needed in actions, needed
+
+
+def test_cloudformation_can_read_cdk_asset_objects_and_nothing_else_of_the_bootstrap_bucket():
+    # Lambda reads a CDK stack's code zip from the bootstrap assets bucket as the cfn-exec role; without this the app shell's custom-resource
+    # function failed with "not authorized to perform: s3:GetObject" (DataParade M2, 2026-12-04).
+    statements = [st for resource in TEMPLATE["Resources"].values() for st in (resource.get("Properties", {}).get("PolicyDocument") or {}).get("Statement", [])]
+    assets = [st for st in statements if st.get("Effect") == "Allow" and "cdk-" in json.dumps(st.get("Resource")) and "assets" in json.dumps(st.get("Resource"))]
+    assert len(assets) == 1, assets
+    assert assets[0]["Action"] == "s3:GetObject"
+    assert "s3:::cdk-*-assets-${AWS::AccountId}-*/*" in json.dumps(assets[0]["Resource"])
