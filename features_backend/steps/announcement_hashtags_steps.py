@@ -79,46 +79,103 @@ def _judge(claim, cited, info=None):
     return {"verdict": "supported", "quotes": [" ".join(cited.values()).split("\n")[0]], "explanation": "", "attribution_lost": False, "claim_is_only_about_source_limits": False}
 
 
-@given("the Story offers no hashtags")
-def _offers_none(context):
-    context.offered = []
+class Counts:
+    """A stand-in for the count of a hashtag's posts on X: what it says, what it was asked, and why it cannot answer when it cannot."""
+
+    def __init__(self) -> None:
+        self.says: dict[str, int] = {}
+        self.asked: list[str] = []
+        self.refusal: str | None = None
+
+    def __call__(self, query: str) -> int:
+        self.asked.append(query)
+        if self.refusal:
+            raise RuntimeError(self.refusal)
+        return self.says.get(query, 0)
 
 
-@given("the Story offers the hashtags {tags}")
-def _offers(context, tags):
+def _counts(context) -> Counts:
+    if getattr(context, "counts", None) is None:
+        context.counts = Counts()
+    return context.counts
+
+
+def _ensure(context) -> None:
+    context.offered = getattr(context, "offered", [])
+    context.counts = getattr(context, "counts", None)
+    context.wired = getattr(context, "wired", False)
+
+
+@given("X counts hashtags")
+def _x_counts(context):
+    _ensure(context)
+    context.wired = True
+    _counts(context)
+
+
+@given("X is not wired")
+def _x_not_wired(context):
+    _ensure(context)
+    context.wired = False
+
+
+@given('X cannot count hashtags because "{reason}"')
+def _x_cannot(context, reason):
+    _x_counts(context)
+    context.counts.refusal = reason
+
+
+@given('X says "{tag}" had {posts:d} posts in the last 7 days')
+def _x_says(context, tag, posts):
+    _counts(context).says[tag] = posts
+
+
+@given("the Story's concepts are {tags}")
+def _concepts(context, tags):
+    _ensure(context)
     context.offered = _words(tags)
 
 
-@when("the draft chooses the hashtags {tags}")
-def _chooses(context, tags):
+def _activity(context):
+    return context.counts if getattr(context, "wired", False) else None
+
+
+@when("the draft proposes the hashtags {tags}")
+def _proposes(context, tags):
     _draft(context, _words(tags))
 
 
-@when("the draft chooses no hashtags")
-def _chooses_none(context):
-    _draft(context, [])
+@when('the draft puts "{tag}" in its text')
+def _tag_in_text(context, tag):
+    _draft(context, [], text=f"Newsrooms are learning what programmers learned. {tag}")
 
 
-@when("words that leave no room are drafted and the hashtags {tags} are chosen")
-def _chooses_without_room(context, tags):
+@when("words that leave no room are drafted and the hashtags {tags} are proposed")
+def _proposes_without_room(context, tags):
     _draft(context, _words(tags), text="Newsrooms are learning what programmers learned. " + "x" * (drafting.DRAFT_WEIGHT - 51))
 
 
-def _draft(context, chosen, text="Newsrooms are learning what programmers learned."):
+def _draft(context, proposed, text="Newsrooms are learning what programmers learned."):
+    _ensure(context)
     seen = {}
 
     def llm(system, user, schema):
-        seen["system"] = system
-        return {"text": text, "hashtags": chosen}
+        seen["system"], seen["user"] = system, user
+        return {"text": text, "hashtags": proposed}
 
     context.model_saw = seen
     context.draft = drafting.draft_announcement(STORY, "https://example.test/story-1", guidelines="Voice: plain.", llm=llm, judge=getattr(context, "judge", _judge),
-                                                hashtags=context.offered)
+                                                hashtags=context.offered, activity=_activity(context))
 
 
 @then('the post text ends with "{ending}"')
 def _ends(context, ending):
     assert context.draft.text.endswith(ending), context.draft.text
+
+
+@then('the post text does not contain "{words}"')
+def _lacks(context, words):
+    assert words not in context.draft.text, context.draft.text
 
 
 @then("the post text has no hashtag")
@@ -137,9 +194,54 @@ def _fails(context, name, words):
     assert not check["passed"] and any(words in problem for problem in check["problems"]), check
 
 
-@then("the model was told the Story offers no hashtags")
+@then("the model was told to return no hashtags")
 def _told_none(context):
-    assert "offers no hashtags" in context.model_saw["system"], context.model_saw["system"]
+    assert "Return an empty `hashtags` list" in context.model_saw["system"], context.model_saw["system"]
+
+
+@then("the checks have no hashtags check")
+def _no_check(context):
+    assert all(check["name"] != "hashtags" for check in context.draft.checks), context.draft.checks
+
+
+@then("X was asked to count {number:d} hashtags")
+def _asked(context, number):
+    assert len(context.counts.asked) == number, context.counts.asked
+
+
+@then('the hashtags check records the candidates "{first}" with {first_posts:d} and "{second}" with {second_posts:d}, the threshold {threshold:d} and the choice "{chosen}"')
+def _recorded(context, first, first_posts, second, second_posts, threshold, chosen):
+    check = next(check for check in context.draft.checks if check["name"] == "hashtags")
+    assert check["candidates"] == [{"tag": first, "posts": first_posts}, {"tag": second, "posts": second_posts}], check
+    assert check["threshold"] == threshold and check["chosen"] == [chosen] and check["passed"], check
+
+
+@then('the hashtags check records that counting stopped because "{reason}"')
+def _stopped(context, reason):
+    check = next(check for check in context.draft.checks if check["name"] == "hashtags")
+    assert check["lookupError"] == reason and check["chosen"] == [] and [c["posts"] for c in check["candidates"]] == [None, None], check
+
+
+@then('explaining the Delivery written from that draft says "{counted}" and "{chosen}"')
+def _explained(context, counted, chosen):
+    from papyrus_content.announcements.explain import explain_delivery
+    from papyrus_content.announcements.x_announce import INPUTS
+
+    inputs = {"name": INPUTS, "passed": True, "storyVersion": 1, "guidelines": "", "model": "stand-in", "guidelineLayers": [], "examples": []}
+    answer = explain_delivery({"id": "delivery-1", "checks": json.dumps([*context.draft.checks, inputs])}, [])
+    assert counted in answer["words"] and chosen in answer["words"], answer["words"]
+    assert answer["hashtags"]["chosen"] == ["#NewsroomAI"], answer
+
+
+@then("the model is asked for at most 8 candidate hashtags")
+def _asked_for_candidates(context):
+    assert "up to 8 candidates" in context.system, context.system
+
+
+@then('the model is given the concepts {tags} as context, not as choices')
+def _concepts_as_context(context, tags):
+    content = json.loads(context.user)
+    assert content["concepts"] == _words(tags) and "hashtagChoices" not in content, content
 
 
 # --- the one redraft for a draft that is only too long ---------------------------------------------------------------------------------------------------------
@@ -158,9 +260,14 @@ def _long_twice(context):
     context.texts, context.hashtags_chosen = [LONG, LONG], []
 
 
-@given('the model chooses the hashtags "{tag}" in a short text')
-def _wrong_tag(context, tag):
-    context.texts, context.hashtags_chosen = [SHORT, SHORT], [tag]
+@given("the model writes a hashtag in a short text")
+def _tag_in_short_text(context):
+    context.texts, context.hashtags_chosen = [SHORT + " #Politics"] * 2, []
+
+
+@given('the model proposes the hashtags "{tag}" both times')
+def _proposes_both_times(context, tag):
+    context.hashtags_chosen = [tag]
 
 
 @when("the announcement draft is written")
@@ -172,8 +279,9 @@ def _written(context):
         text = context.texts[min(len(context.requests), len(context.texts)) - 1]
         return {"text": text, "hashtags": context.hashtags_chosen}
 
+    _ensure(context)
     context.draft = drafting.draft_announcement(STORY, "https://example.test/story-1", guidelines="Voice: plain.", llm=llm, judge=getattr(context, "judge", _judge),
-                                                hashtags=context.offered)
+                                                hashtags=context.offered, activity=_activity(context))
 
 
 @then("the draft model was asked twice and the second request named the overrun")
@@ -214,10 +322,11 @@ def _asked_twice_with_unsupported(context):
 
 @when("the announcement prompt is built")
 def _prompt_built(context):
-    context.system, context.user = drafting.prompt(STORY, "Voice: plain.", hashtags=context.offered)
+    _ensure(context)
+    context.system, context.user = drafting.prompt(STORY, "Voice: plain.", concepts=context.offered, propose=context.wired)
 
 
-@then('the weight limit given to the model leaves room for "{tag}"')
-def _limit_leaves_room(context, tag):
-    limit = drafting.DRAFT_WEIGHT - drafting.weighted_length(f" {tag}") - drafting.COUNTING_MARGIN
+@then("the weight limit given to the model leaves room for a 24-character hashtag")
+def _limit_leaves_room(context):
+    limit = drafting.DRAFT_WEIGHT - drafting.weighted_length(" #" + "x" * 24) - drafting.COUNTING_MARGIN
     assert f"at most {limit} on X" in context.system, context.system

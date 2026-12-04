@@ -1353,7 +1353,7 @@ export type AnnouncementsAccountSetAppResult = {
   saved: boolean;
 };
 
-/** List the hashtags a Story's announcement may use: its accepted tagged concepts, most-used first. */
+/** List a Story's accepted tagged concepts as hashtags, most-used first: the context the announcement draft proposes its own hashtags from. */
 export type AnnouncementsHashtagsInput = {
   /** The lineage id of the Story. */
   story: string;

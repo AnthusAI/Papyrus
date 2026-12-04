@@ -29,6 +29,8 @@ QUALITY_FLOOR_STARS = 3
 MAX_STARS = 5
 # X's price list as read from docs.x.com/x-api/getting-started/pricing on the date below. The owner edits it when X changes it.
 DEFAULT_PRICES = {"createPost": 0.015, "createPostWithUrl": 0.2, "deletePost": 0.01, "readPost": 0.005, "asOf": "2026-11-12"}
+#: What counting a hashtag's recent posts costs, per request (docs.x.com pricing, "Counts: Recent", copied on the date). The price of a settings document that has no ``countRecent``.
+DEFAULT_COUNT_PRICE = (0.005, "2026-12-04")
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "mode": "off",
@@ -159,6 +161,9 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
         price = prices.get(name)
         if isinstance(price, bool) or not isinstance(price, (int, float)) or price < 0:
             raise _fail("price_invalid", "Each price is an amount of money, zero or more.")
+    count_price = prices.get("countRecent")
+    if count_price is not None and (isinstance(count_price, bool) or not isinstance(count_price, (int, float)) or count_price < 0):
+        raise _fail("price_invalid", "Each price is an amount of money, zero or more.")
     if not isinstance(prices.get("asOf"), str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", prices["asOf"]):
         raise _fail("price_date_invalid", "Give the date you copied the prices from X, as year-month-day.")
     label = bool(proposed.get("labelConfirmed"))
@@ -180,7 +185,7 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
         "requireReviewedSource": require_reviewed,
         "budget": budget,
         "billingCycleDay": cycle_day,
-        "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "asOf")},
+        "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "countRecent", "asOf") if name in prices},
         "labelConfirmed": label,
         edit_windows.KEY: windows,
         "spacing": spacing,
