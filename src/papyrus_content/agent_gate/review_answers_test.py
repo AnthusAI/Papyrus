@@ -5,13 +5,18 @@ import pytest
 from papyrus_content import review_requests
 from papyrus_content.agent_gate import ALLOWED, BLOCKED, HUMAN_REQUIRED, GateRun, review_answers
 from papyrus_content.agent_policy import PolicyState
+from papyrus_content.run_bodies_fakes import MemoryRunBodies
 
 ASKING_RUN = "procedure-run-wake-0123456789abcdef0123456789abcdef"
 
 
-class Records:
+class Records(MemoryRunBodies):
     def __init__(self):
         self.rows = {}
+        self.keep_run_bodies()
+
+    def list_by_index(self, index, key, **options):
+        return super().list_by_index(index, key, **options) if index == "modelAttachmentsByOwnerRoleAndSortKey" else []
 
     def get_record(self, model, record_id):
         return self.rows.get(model, {}).get(record_id)
@@ -24,8 +29,9 @@ class Records:
 
 
 def asked(records, *, operations=("image_apply",), decision="approve", feedback=None):
-    records.create_record("ProcedureRun", {"id": ASKING_RUN, "output": json.dumps({"gate": {"policyVersion": 1, "gate": [
-        {"answer": HUMAN_REQUIRED, "operation": name} for name in operations] + [{"answer": ALLOWED, "operation": "items_read"}]}})})
+    records.create_record("ProcedureRun", {"id": ASKING_RUN})
+    records.keep_run_body(ASKING_RUN, {"output": {"gate": {"policyVersion": 1, "gate": [
+        {"answer": HUMAN_REQUIRED, "operation": name} for name in operations] + [{"answer": ALLOWED, "operation": "items_read"}]}}})
     filed = review_requests.raise_review(records, subject={"type": "automation_run", "id": ASKING_RUN}, mode="hard_gate", reason="needs a person",
                                          raised_by="agent:illustrate", request_id="gate-1")
     review_requests.answer_review(records, filed["id"], decision=decision, by="ada", feedback=feedback)

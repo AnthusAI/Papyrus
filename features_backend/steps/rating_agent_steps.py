@@ -293,8 +293,7 @@ def _stored(context):
 
 
 def _output(context):
-    stored = _stored(context)
-    output = stored["output"]
+    output = context.client.stored_body(_stored(context)["id"])["output"]   # a run's output is its stored body, not a field of its row
     return json.loads(output) if isinstance(output, str) else output
 
 

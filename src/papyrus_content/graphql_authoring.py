@@ -120,7 +120,7 @@ PROCEDURE_VERSION_FIELDS = (
 )
 PROCEDURE_RUN_FIELDS = (
     "id procedureId procedureKey procedureVersionId procedureVersionNumber assignmentId runStatus requestedBy "
-    "requestedAt startedAt finishedAt input normalizedInput resultSummary errorSummary output error attempt newsroomFeedKey"
+    "requestedAt startedAt finishedAt resultSummary errorSummary attempt newsroomFeedKey"   # a run's input, output and error are its stored body (run_bodies.py)
 )
 PROCEDURE_RUN_TODAY_FIELDS = (   # one run as Today lists it: no input, output or usage, which hold whole bodies
     "id tenantId procedureKey runStatus outcome outcomeReason automationId responsibility subjectKind subjectId subjectVersion rung "
