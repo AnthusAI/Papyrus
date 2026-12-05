@@ -471,6 +471,13 @@ def recorded_requests(context):
             self.requests.append({"query": query, "variables": variables or {}})
             if "updateProcedureRun" in query:
                 return {"updateProcedureRun": {"id": variables["input"]["id"]}}
+            if "listModelAttachmentsByOwnerRoleAndSortKey" in query:   # a run's stored body: this run has none yet
+                return {"listModelAttachmentsByOwnerRoleAndSortKey": {"items": [], "nextToken": None}}
+            if "createModelAttachmentUpload" in query:
+                return {"createModelAttachmentUpload": {"ok": True, "uploadId": "upload-1", "uploadUrl": "https://example.test/put", "method": "PUT", "requiredHeaders": "{}",
+                                                        "storagePath": variables.get("filename")}}
+            if "completeModelAttachmentUpload" in query:
+                return {"completeModelAttachmentUpload": {"id": "attachment-1", "status": "active"}}
             if "agentPolicyChange" in query or "agentWake" in query:
                 return {"agentPolicyChange": json.dumps({"ok": True, "result": {}}), "agentWake": json.dumps({"ok": True, "result": {}})}
             return {"listProcedureRunsByAutomationAndRequestedAt": {"items": [], "nextToken": None}}
@@ -483,6 +490,21 @@ def recorded_requests(context):
             return {"id": record_id, "state": "open", "mode": "soft_review", "updatedAt": "2026-11-23T10:00:00Z", "links": json.dumps(links), "history": "[]"}
 
     client = RecordingClient()
+
+    class Stored:   # the bytes of a stored body go nowhere: only the requests to the site's API are under test
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    from papyrus_content import model_attachments
+
+    real_open = model_attachments.urllib.request.urlopen
+    model_attachments.urllib.request.urlopen = lambda request: Stored()
+    context.add_cleanup(setattr, model_attachments.urllib.request, "urlopen", real_open)
     ledger = agent_poke_in.RunLedger(client, TENANT)
     ledger.runs_since("announce", "2026-11-23T10:00:00Z")
     list(ledger.newest_first("announce"))

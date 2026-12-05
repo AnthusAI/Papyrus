@@ -401,9 +401,21 @@ No image rebuild is needed for a grant. The first run of a procedure on a newly 
   procedure's tools may call any of them. The stack grants every site's API (see Deploying); the template also
   names Anth.us (`AnthUsApiId`), which takes effect when the change set below is executed. Grant a new publication
   by adding its API id to the template.
-- **Records.** Logs go to CloudWatch (`/aws/lambda/papyrus-procedure-runner`). The ProcedureRun keeps the
-  output, the error and its log tail, and the run's model usage and estimated cost (`usage`, `costUsd`).
+- **Records.** Logs go to CloudWatch (`/aws/lambda/papyrus-procedure-runner`). The ProcedureRun row keeps keys, short summaries
+  (`resultSummary`, `errorSummary`), and the run's model usage and estimated cost (`usage`, `costUsd`). What the run was given
+  and what it made (its input, normalized input, output and error with its log tail) are the run's stored body: one JSON file in
+  S3, the run's `ModelAttachment` of owner kind `procedureRun` and role `run_body` (`src/papyrus_content/run_bodies.py`; the
+  newsroom functions use `amplify/functions/shared/run-bodies.ts`). The runner writes it through the same attachment mutations a
+  person's session uses, so it needs no S3 grant of its own. A run whose stored body is missing is said so, naming the run; it is
+  never shown as an empty body.
 - **Interactive runs.** A procedure that waits for a human is not supported. It fails.
+
+### Moving the bodies of runs recorded before the stored body
+
+`papyrus procedures convert-run-bodies [--dry-run] [--json]` visits every run of the site once: a run whose row still holds an
+input, normalized input, output or error has them written to its stored body and cleared from the row; a run that holds none and
+has no stored body is given an empty one, so every run has a body. A second run of the command changes nothing. Run it on each
+site after the release that stores bodies, and before the release that removes the four fields from the data schema.
 
 ### Publication tenant context
 

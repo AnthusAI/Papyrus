@@ -538,6 +538,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     backend.data.resources.graphqlApi.arn,
   );
   grantNewsroomReadWrite(backend.categoryAction.resources.lambda as LambdaFunction);
+  // A run's input, output and error are its stored body, a model payload (PPY-8b131e): the function that starts and reads runs reaches it.
+  grantNewsroomReadWrite(backend.procedureAction.resources.lambda as LambdaFunction);
   grantNewsroomReadWrite(backend.newsroomSummary.resources.lambda as LambdaFunction);
   const contentActionsLambda = backend.contentActions.resources.lambda as LambdaFunction;
   grantNewsroomReadWriteDelete(contentActionsLambda);

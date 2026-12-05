@@ -144,6 +144,9 @@ def _map_procedures(command: str, flags: list[str]) -> int:
     if command == "check-wake-guard":
         _delegate_content("newsroom", "check-wake-guard", flags)
         return 0
+    if command == "convert-run-bodies":
+        _delegate_content("newsroom", "convert-run-bodies", flags)
+        return 0
     if command == "execute-tactus":
         return _delegate_newsroom(["execute-tactus", *flags])
     if command == "policy":

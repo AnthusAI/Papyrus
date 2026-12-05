@@ -104,7 +104,7 @@ def test_undoing_a_run_twice_changes_nothing_more_and_records_both_requests():
     writes_after_first = len(backend.writes)
     second = undo(backend, "run-1", "Again")
     assert set(statuses(second).values()) == {"already_undone"}
-    assert [write for write in backend.writes[writes_after_first:]] == [("update", "ProcedureRun", "run-1")], "only the record of who asked is written"
+    assert backend.writes[writes_after_first:] == [], "only the record of who asked is written, and it goes in the run's stored body, not in its row"
     kept = backend.run_output("run-1")["undo"]
     assert [(entry["by"], entry["reason"]) for entry in kept] == [("edie@example.test", "First"), ("edie@example.test", "Again")]
     assert "result" in backend.run_output("run-1"), "the rest of the output is as the run left it"

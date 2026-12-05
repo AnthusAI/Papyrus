@@ -10,7 +10,7 @@ Run history joins two sources the site backend alone cannot see together:
 
 * the `TRIGGER#<publication>#<procedureKey>#<sourceId>` rows in the monitoring table (`MONITOR#<monitorId>`),
   which say what started, for which item, and how it ended; and
-* the `ProcedureRun` records in the site backend, which hold timing, error and the procedure's output
+* the `ProcedureRun` records in the site backend, which hold timing, and the run's stored body (run_bodies.py) which holds its error and the procedure's output
   (the story it created is `output.story`).
 
 Both readers are injected, so the CLI (operator credentials), the console's Lambda (its own IAM role) and the
@@ -30,7 +30,7 @@ from typing import Any
 from .automation_gate import (
     MANUAL_PREFIX, decide, limits_of, manual_prefix, query_prefix, trigger_prefix)
 from .policy_location import policy_location
-from . import agent_wakes, run_attention, wake_keys
+from . import agent_wakes, run_attention, run_bodies, wake_keys
 from .run_outcomes import outcome_shown
 from .story_triggers import MAX_HOPS, STAGE_ENTERED, STAGE_ROW_PREFIX, is_stage_trigger, stage_prefix
 from .monitoring_router import (
@@ -463,7 +463,7 @@ def _run_error(row: dict, run: dict | None) -> str | None:
     if not error:
         detail = _parse((run or {}).get("error"), None)
         error = detail.get("message") if isinstance(detail, dict) else None
-    error = error or row.get("runError") or row.get("error")
+    error = error or (run or {}).get("bodyMissing") or row.get("runError") or row.get("error")
     return str(error)[:MAX_TEXT] if error else None
 
 
@@ -471,12 +471,14 @@ def read_run(client, run_id: str) -> dict | None:
     """A ProcedureRun with its usage and cost. A backend that predates those fields refuses the longer query;
     the run is then read without them (its cost shows as not recorded)."""
     with_fields = getattr(client, "get_record_with_fields", None)
+    run = None
     if with_fields is not None:
         try:
-            return with_fields("ProcedureRun", run_id, RUN_COST_FIELDS)
+            run = with_fields("ProcedureRun", run_id, RUN_COST_FIELDS)
         except Exception:
             pass
-    return client.get_record("ProcedureRun", run_id)
+    run = run or client.get_record("ProcedureRun", run_id)
+    return run_bodies.with_body_or_note(client, run) if run else run
 
 
 def cost_fields(run: dict | None) -> dict[str, Any]:
@@ -563,7 +565,7 @@ def outside_runs(automation: dict[str, Any], client, linked_ids: set[str], limit
         rows = fetch(automation["procedureKey"], OUTSIDE_FETCH)
     except Exception:   # the rest of the history still reads
         return {"runs": [], "notice": "outside_unavailable"}
-    return {"runs": [outside_entry(run) for run in rows
+    return {"runs": [outside_entry(run_bodies.with_body_or_note(client, run)) for run in rows
                      if run.get("id") not in linked_ids and run.get("automationId") != automation["id"]][:limit], "notice": None}
 
 
@@ -591,7 +593,8 @@ def agent_history(automation: dict[str, Any], client, limit: int) -> dict[str, A
     Nothing here reads the monitoring table: a schedule tick or an event is a wake on the queue, not a monitor's trigger row."""
     origin = automation["trigger"]["kind"]
     own = client.agent_procedure_runs(automation["id"], limit)
-    runs = [{**run_entry({"runId": run.get("id"), "startedAt": run.get("startedAt") or run.get("requestedAt"), "requestedBy": run.get("requestedBy")}, run, False),
+    runs = [{**run_entry({"runId": run.get("id"), "startedAt": run.get("startedAt") or run.get("requestedAt"), "requestedBy": run.get("requestedBy")},
+                         run_bodies.with_body_or_note(client, run), False),
              "origin": origin} for run in own]
     mark_deleted_stories(client, runs)
     outside = outside_runs(automation, client, {run.get("id") for run in own}, limit)

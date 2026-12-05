@@ -637,6 +637,9 @@ def test_a_schedule_automations_input_is_static():
 
 def test_a_schedule_automations_runs_are_read_by_its_automation_id():
     class Runs:
+        def list_by_index(self, index, key, **_):
+            return []   # no run here has a stored body: each is listed with the plain note that says so
+
         def agent_procedure_runs(self, automation_id, limit):
             assert automation_id == "distinctive.ttab"
             return [{"id": "run-1", "runStatus": "completed", "outcome": "nothing", "outcomeReason": "paused", "automationId": "distinctive.ttab", "startedAt": "2026-11-17T11:00:00Z"}]
@@ -651,3 +654,4 @@ def test_a_schedule_automations_runs_are_read_by_its_automation_id():
     assert [run["runId"] for run in history["runs"]] == ["run-1"] and history["runs"][0]["origin"] == "schedule"
     assert history["lastRun"]["runId"] == "run-1" and [run["runId"] for run in history["outsideRuns"]] == ["run-2"]
     assert history["notice"] is None and history["link"]["state"] == "schedule"
+    assert "run run-1 has no stored body" in history["runs"][0]["error"], "a run without its stored body says so in the run view"
