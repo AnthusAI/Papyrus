@@ -1,4 +1,4 @@
-// The release budget of the GSI ledger: how many index creations one release may hold so its backend deploy fits Amplify's build timeout.
+// The release budget of the GSI ledger: how many index creations one release may hold so its backend deploy fits Amplify's build timeout and the build credentials' one hour.
 // DynamoDB backfills a new global secondary index, and CloudFormation updates the model stacks in waves, so deploy time grows with the number of
 // tables that gain an index. The seconds per creation are MEASURED (scripts/data/gsi-deploy-measurements.json, appended after each release that
 // created indexes), never guessed. Rules: features_backend/platform/gsi-ledger.feature.
@@ -24,11 +24,22 @@ export interface Budget {
   limit: number;
   secondsPerCreation: number;
   buildTimeoutMinutes: number;
+  /** min(build timeout, CREDENTIAL_CEILING_MINUTES): what the limit is computed from. */
+  ceilingMinutes: number;
   reservedMinutes: number;
   safetyMargin: number;
   /** The measurement the seconds per creation come from. */
   measuredOn: string;
 }
+
+/**
+ * The longest a backend deploy may run, whatever Amplify's build timeout says. The build's AWS credentials last one hour: the build role's
+ * MaxSessionDuration is 3600, and CDK's deploy role is assumed from them, which is role chaining, capped at 1 hour by AWS whatever the role allows.
+ * Shipped's Amplify job 135 (2026-12-03) ran CloudFormation for 78 minutes under a 120 minute `_BUILD_TIMEOUT`; at 60 minutes the build failed with
+ * ExpiredToken and the front end was never deployed. So the deploy budget is min(build timeout, this), 50 of the 60 minutes to leave room for
+ * the credentials' start-up. Equal to CREDENTIAL_CEILING_MINUTES in packages/papyrus/src/backend-deploy.mjs (a test keeps them equal).
+ */
+export const CREDENTIAL_CEILING_MINUTES = 50;
 
 export function parseMeasurementFile(value: unknown): MeasurementFile {
   const file = value as MeasurementFile;
@@ -52,13 +63,16 @@ export const secondsPerCreation = (entry: Measurement): number => entry.deploySe
  * seconds per creation. The slowest measurement is the one that holds, so a later fast release never loosens the budget.
  */
 export function releaseBudget(file: MeasurementFile, buildTimeoutMinutes: number): Budget {
+  // The ceiling is the credential lifetime, not the build timeout: a deploy that outlives the credentials fails with ExpiredToken.
+  const ceilingMinutes = Math.min(buildTimeoutMinutes, CREDENTIAL_CEILING_MINUTES);
   const slowest = file.measurements.reduce((worst, entry) => (secondsPerCreation(entry) > secondsPerCreation(worst) ? entry : worst));
   const seconds = secondsPerCreation(slowest);
-  const available = Math.max(buildTimeoutMinutes - file.reservedMinutes, 0) * 60 * (1 - file.safetyMargin);
+  const available = Math.max(ceilingMinutes - file.reservedMinutes, 0) * 60 * (1 - file.safetyMargin);
   return {
     limit: Math.floor(available / seconds),
     secondsPerCreation: seconds,
     buildTimeoutMinutes,
+    ceilingMinutes,
     reservedMinutes: file.reservedMinutes,
     safetyMargin: file.safetyMargin,
     measuredOn: slowest.date,
@@ -77,7 +91,7 @@ export function chunkReleases(groups: [string, string][][], limit: number): [str
 export const estimatedMinutes = (creations: number, budget: Budget): number => Math.ceil((creations * budget.secondsPerCreation) / 60);
 
 export const describeBudget = (budget: Budget): string =>
-  `${budget.limit} index creations fit one release: build timeout ${budget.buildTimeoutMinutes} min, less ${budget.reservedMinutes} min reserved, ` +
+  `${budget.limit} index creations fit one release: ${budget.ceilingMinutes} min (the lesser of the ${budget.buildTimeoutMinutes} min build timeout and the ${CREDENTIAL_CEILING_MINUTES} min credential ceiling), less ${budget.reservedMinutes} min reserved, ` +
   `less a ${Math.round(budget.safetyMargin * 100)}% margin, at ${Math.round(budget.secondsPerCreation)} s per creation (measured ${budget.measuredOn}).`;
 
 export interface StackEvent {

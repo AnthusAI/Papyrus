@@ -1,7 +1,7 @@
 // CI check: compares the schema sources (amplify/data/schema.ts and every plugin's and function's schema.ts) with the last stable release tag
 // (or --base FILE; it fails when no tag is available) and fails on the GSI ledger rules. --base and --current each name one file instead.
-// The release budget (scripts/lib/gsi-release-budget.ts) comes from scripts/data/gsi-deploy-measurements.json and the build timeout every site gets by default
-// (cms.buildTimeoutMinutes, 120); --build-timeout MINUTES checks against a shorter one.
+// The release budget (scripts/lib/gsi-release-budget.ts) comes from scripts/data/gsi-deploy-measurements.json and the lesser of the build timeout every site gets by default
+// (cms.buildTimeoutMinutes, 120) and the 50 minute credential ceiling; --build-timeout MINUTES checks against a shorter timeout.
 // Usage: tsx scripts/check-gsi-ledger.ts [--base FILE] [--current FILE] [--build-timeout MINUTES] [--measurements FILE]
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
