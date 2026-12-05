@@ -2306,24 +2306,24 @@ def decision_event(**detail):
 
 def ring(table, event, collected=None):
     calls = []
-    outcome = mr.handle_decision_ready(mr.RouterStore(table), event, lambda m, job=None: calls.append(m) or {"status": "complete"})
+    outcome = mr.handle_decision_ready(mr.RouterStore(table), event, lambda m, job=None: calls.append(m) or {"status": "checked"})
     return outcome, calls
 
 
-def test_doorbell_collects_every_configured_monitor_for_the_run(table):
+def test_doorbell_rings_every_configured_monitor_for_the_run(table):
     table.put_item(router_config())
     table.put_item(router_config() | {"pk": "MONITOR#ttab"})
     outcome, calls = ring(table, decision_event())
-    assert calls == ["hn", "ttab"] and outcome["status"] == "collected"
+    assert calls == ["hn", "ttab"] and outcome["status"] == "delivered"
 
 
-def test_a_doorbell_for_a_job_posted_under_the_publication_contract_still_collects(table):
+def test_a_doorbell_for_a_job_posted_under_the_publication_contract_still_rings(table):
     table.put_item(router_config())
     detail = {k: v for k, v in decision_event()["detail"].items() if k != "bindings"}
     event = {"source": "cyclotron.lab", "detail-type": "Decision Ready",
              "detail": detail | {"contractVersion": mr.LEGACY_CONTRACT_VERSION, "publications": ["anth-us"]}}
     outcome, calls = ring(table, event)
-    assert calls == ["hn"] and outcome["status"] == "collected"
+    assert calls == ["hn"] and outcome["status"] == "delivered"
 
 
 def test_doorbell_ignores_an_old_run_or_other_account(table):
@@ -2348,25 +2348,157 @@ def test_doorbell_drops_a_malformed_event_without_raising(table, event):
     assert outcome["status"] == "malformed" and calls == []
 
 
-def test_doorbell_survives_a_failing_collect(table):
+def test_doorbell_survives_a_failing_delivery(table):
     table.put_item(router_config())
     def boom(m, job=None):
         raise RuntimeError("down")
     assert mr.handle_decision_ready(mr.RouterStore(table), decision_event(), boom)["collected"] == {"hn": "error"}
 
 
-def test_doorbell_duplicate_and_locked_monitor_are_harmless(table):
-    store, cyclotron = combined_setup(table)
+def bell(table, store, cyclotron, job_id, now=2200, deliver=None):
+    """The Lambda's wiring: a Decision Ready event for `job_id` delivers that one route."""
+    return mr.handle_decision_ready(store, decision_event(jobId=job_id), lambda monitor, job: run_with(
+        table, store, cyclotron, now=now, deliver=deliver, task="doorbell", job_id=job))
+
+
+def posted_three(table3):
+    store, cyclotron = combined_setup(table3)
     cyclotron.polls_needed = 10_000
-    run_with(table, store, cyclotron)
+    run_with(table3, store, cyclotron)
     cyclotron.polls_needed = 0
-    collect = lambda m, job=None: run_with(table, store, cyclotron, task="collect")
-    first = mr.handle_decision_ready(store, decision_event(), collect)
-    second = mr.handle_decision_ready(store, decision_event(), collect)
-    assert first["collected"] == {"hn": "complete"} and second["collected"] == {"hn": "complete"}
-    assert set(routing_of(table).values()) == {"routed"}
-    assert store.acquire_router_lock("hn", "route-run", 2100)
-    assert mr.handle_decision_ready(store, decision_event(), collect)["collected"] == {"hn": "locked"}
+    cyclotron.combined_calls.clear()
+    return store, cyclotron
+
+
+def jobs_asked(cyclotron):
+    return [c[1].rsplit("/", 1)[1] for c in cyclotron.combined_calls if c[0] == "GET"]
+
+
+def test_posting_a_job_writes_a_pointer_to_its_route(table3):
+    posted_three(table3)
+    pointers = {k[1]: v for k, v in table3.items.items() if k[1].startswith("JOB#")}
+    assert sorted(pointers) == ["JOB#cjob-0", "JOB#cjob-1", "JOB#cjob-2"]
+    first = pointers["JOB#cjob-0"]
+    assert table3.items[("MONITOR#hn", first["routeSk"])]["combinedJob"]["jobId"] == "cjob-0" and set(first) == {
+        "pk", "sk", "jobId", "routeSk", "sourceId", "revision", "ttl"}
+
+
+def test_a_bell_during_a_running_pass_delivers_its_one_job_without_the_pass_lock(table3):
+    store, cyclotron = posted_three(table3)
+    assert store.acquire_router_lock("hn", "collect-pass", 2000)   # a collect pass is still running, holding LOCK#router
+    delivery = Delivery()
+    outcome = bell(table3, store, cyclotron, "cjob-1", deliver=delivery)
+    assert outcome["collected"] == {"hn": "checked"} and outcome["status"] == "delivered"
+    assert jobs_asked(cyclotron) == ["cjob-1"]   # the lab was asked about that job only
+    assert routing_of(table3) == {"DISC#101#000001": "collected", "DISC#102#000001": "routed", "DISC#103#000001": "collected"}
+    assert sorted({call[1] for call in delivery.calls}) == ["102"] and len(delivery.calls) == 3
+    assert table3.items[("MONITOR#hn", "LOCK#router")]["owner"] == "collect-pass"   # the pass's lock was never touched
+    assert not [k for k in table3.items if k[1].startswith("LOCK#route#")]   # and the route claim is released
+
+
+def test_a_bell_for_a_job_nobody_points_at_is_ignored_with_one_log_line(table3, capsys):
+    store, cyclotron = posted_three(table3)
+    outcome = bell(table3, store, cyclotron, "web-job-from-a-held-monitor")
+    assert outcome["status"] == "ignored" and outcome["collected"] == {"hn": "unknown_job"}
+    assert cyclotron.combined_calls == [] and cyclotron.calls == []
+    assert set(routing_of(table3).values()) == {"collected"}
+    assert len([line for line in capsys.readouterr().out.splitlines() if '"doorbell"' in line]) == 1
+
+
+def test_a_duplicate_bell_is_harmless(table3):
+    store, cyclotron = posted_three(table3)
+    delivery = Delivery()
+    first = bell(table3, store, cyclotron, "cjob-0", deliver=delivery)
+    second = bell(table3, store, cyclotron, "cjob-0", deliver=delivery)
+    assert first["collected"] == {"hn": "checked"} and second["collected"] == {"hn": "settled"} and second["status"] == "ignored"
+    assert jobs_asked(cyclotron) == ["cjob-0"] and len(delivery.calls) == 3
+
+
+def test_a_bell_for_a_route_another_writer_holds_changes_nothing(table3):
+    store, cyclotron = posted_three(table3)
+    assert store.acquire_router_lock("hn", "another-writer", 2000, sk="LOCK#route#ROUTE#101#000001")
+    outcome = bell(table3, store, cyclotron, "cjob-0")
+    assert outcome["collected"] == {"hn": "busy"} and cyclotron.combined_calls == []
+    assert routing_of(table3)["DISC#101#000001"] == "collected"
+
+
+def test_the_collector_and_route_pass_leave_a_route_a_bell_holds_awaiting(table3):
+    store, cyclotron = posted_three(table3)
+    assert store.acquire_router_lock("hn", "bell", 2000, sk="LOCK#route#ROUTE#101#000001")
+    result = run_with(table3, store, cyclotron, task="collect")
+    assert result["counts"]["awaiting"] == 1 and "cjob-0" not in jobs_asked(cyclotron)
+    assert routing_of(table3)["DISC#101#000001"] == "collected" and routing_of(table3)["DISC#102#000001"] == "routed"
+
+
+def test_a_bell_posts_nothing_and_a_failed_job_is_dropped_for_the_next_route_pass(table3):
+    store, cyclotron = posted_three(table3)
+    cyclotron.combined_poll_queue = [(409, {"status": "failed", "code": "provider_failed"})]
+    bell(table3, store, cyclotron, "cjob-0")
+    route = table3.items[("MONITOR#hn", "ROUTE#101#000001")]
+    assert "combinedJob" not in route and route["attempt"] == 1
+    assert [c for c in cyclotron.combined_calls if c[0] == "POST"] == []
+
+
+def test_the_pointer_backfill_covers_jobs_posted_before_pointers_and_a_second_run_changes_nothing(table3):
+    store, cyclotron = posted_three(table3)
+    for key in [k for k in table3.items if k[1].startswith("JOB#")]:
+        del table3.items[key]   # as if the jobs were posted by the code before pointers existed
+    assert bell(table3, store, cyclotron, "cjob-0")["collected"] == {"hn": "unknown_job"}
+    first = run_with(table3, store, cyclotron, task="backfill-job-pointers")
+    assert first["status"] == "complete" and first["written"] == 3 and first["alreadyThere"] == 0
+    before = deepcopy(table3.items)
+    second = run_with(table3, store, cyclotron, task="backfill-job-pointers")
+    assert second["written"] == 0 and second["alreadyThere"] == 3 and table3.items == before
+    assert bell(table3, store, cyclotron, "cjob-0")["collected"] == {"hn": "checked"}
+    assert routing_of(table3)["DISC#101#000001"] == "routed"
+
+
+FAILED_RECEIPT = (409, {"status": "failed", "code": "provider_failed"})
+
+
+def test_a_failed_receipt_clears_the_job_and_collect_does_not_ask_again(table):
+    store, cyclotron = combined_setup(table)
+    old = stale_combined_job(table, store, cyclotron)
+    cyclotron.combined_poll_override = FAILED_RECEIPT
+    first = run_with(table, store, cyclotron, now=2100, task="collect")
+    route = table.items[("MONITOR#hn", "ROUTE#101#000001")]
+    assert "combinedJob" not in route and route["attempt"] == 1 and "refusals" not in route and "nextAttemptAt" not in route
+    assert post_ids(cyclotron) == [] and first["counts"]["backedOff"] == 0 and routing_of(table)["DISC#101#000001"] == "collected"
+    cyclotron.combined_calls.clear()
+    run_with(table, store, cyclotron, now=2200, task="collect")
+    assert cyclotron.combined_calls == []   # nothing to poll: the dead job is gone
+    cyclotron.combined_poll_override = None
+    result = run_with(table, store, cyclotron, now=2300)   # the next route sweep posts it again under a new request id
+    ids = post_ids(cyclotron)
+    assert len(ids) == 1 and ids[0] != "stale-request-id-0" and old not in [c[1].rsplit("/", 1)[1] for c in cyclotron.combined_calls[1:] if c[0] == "GET"]
+    assert result["status"] == "complete" and routing_of(table)["DISC#101#000001"] == "routed"
+
+
+def test_a_failed_receipt_on_a_single_publication_job_clears_it_too(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.poll_override["p-apyr-us"] = FAILED_RECEIPT
+    go(table, store, cyclotron)
+    ids = [c[2]["requestId"] for c in cyclotron.calls if c[0] == "POST" and "/p-apyr-us/" in c[1]]
+    assert len(ids) == 2 and ids[0] != ids[1]   # failed once, re-posted once under a new id, then backed off like a repeat
+    cyclotron.calls.clear()
+    run_with(table, store, cyclotron, now=2100, task="collect")
+    route = table.items[("MONITOR#hn", "ROUTE#101#000001")]
+    assert not [c for c in cyclotron.calls if "/p-apyr-us/" in c[1] and c[0] == "GET"] or "jobId" not in route["jobs"].get("p-apyr-us", {})
+
+
+@pytest.mark.parametrize("code", ["run_busy", "provider_key_unavailable"])
+def test_a_stop_code_on_a_job_poll_is_not_a_failed_job(table, code):
+    store, cyclotron = combined_setup(table)
+    stale_combined_job(table, store, cyclotron)
+    cyclotron.combined_poll_override = (409, {"status": "failed", "code": code})
+    result = run_with(table, store, cyclotron, now=2100, task="collect")
+    assert result["status"] == "stopped" and result["stoppedBy"] == code
+    assert post_ids(cyclotron) == []
+
+
+def test_doorbell_task_needs_a_job_id(table):
+    store, cyclotron = combined_setup(table)
+    assert run_with(table, store, cyclotron, task="doorbell")["status"] == "error"
 
 
 def test_scheduled_events_are_not_decision_events():

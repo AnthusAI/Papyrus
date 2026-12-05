@@ -732,7 +732,11 @@ follows the same `ScheduleState` switch as the other schedules. Request ids stay
 recorded before the POST, so no job is ever sent twice. The specs are in
 `features_backend/monitoring/monitoring-post-then-collect.feature`.
 
-A stored job is polled until the lab completes it, reports it failed, or answers 404; its age never ends it. A story
+A stored job is polled until the lab completes it, reports it failed, or answers 404; its age never ends it. The lab's receipt for a
+failed job is HTTP 409 `{"status":"failed","code":<refusal code>}` (`provider_failed`, `reconciliation_required`, ...): the router treats it
+as a failed job whatever the code, drops the job and counts the attempt, and the next route sweep posts the story again under a new request id.
+The collector posts nothing and does not back the story off for it. A stop code (`run_busy` and the rest) keeps its own handling. The specs are
+in `features_backend/monitoring/monitoring-failed-job-receipt.feature`. A story
 an earlier age limit finalized with the reason `job pending longer than the allowed time; reconcile manually` is
 put back by the one-off task `{"monitorId":"hn","task":"reopen-stale-finals"}`: it removes `final` (only while that
 reason still matches), keeps the stored jobs, returns the discovery to the `collected` partition and reports
@@ -1194,11 +1198,26 @@ its signed GET.
 - **Handler**: a strictly validated event is accepted; anything malformed is dropped with a log line
   (it never raises, so EventBridge never retries it). Monitors are not derived from `itemId`. The
   handler looks at every monitor that can hold a router config (`DOORBELL_MONITORS`: `hn`,
-  `huggingface`, `ttab`; add a new monitor there), skips any whose `CONFIG#router` `cyclotron.accountId`
-  or `cyclotron.runId` differs from the event's (counted in the log), and runs `collect` for the rest.
-  Each collect takes that monitor's own router lock; a locked monitor is skipped and its job is picked up
-  by the 2-minute collector or the next route run. A collect that finds nothing new changes nothing, so a
-  duplicate event is harmless.
+  `huggingface`, `ttab`; add a new monitor there) and skips any whose `CONFIG#router` `cyclotron.accountId`
+  or `cyclotron.runId` differs from the event's (counted in the log). For the rest it runs the `doorbell` task
+  with the event's `jobId`: it delivers that one job and nothing else.
+- **Job pointer.** When the router records a posted job (a combined `/machine/decisions` job or a per-publication one) it also
+  writes `pk=MONITOR#<id>, sk=JOB#<jobId>` with `routeSk`, `sourceId` and `revision` (no text; it expires with the receipts). The bell reads
+  that pointer, then the route and its discovery, by key: no query and no scan. The route is written first, so a failed pointer write never
+  loses a job.
+- **One route, no pass-wide lock.** The `doorbell` task does not take `LOCK#router`, which a route or collect pass holds for minutes. It
+  takes the route's own claim, `LOCK#route#ROUTE#<sourceId>#<rev>` (a conditional put that expires after the lease, like the router lock),
+  runs the existing `live` path on that route once (one signed GET, nothing posted), and releases it. The route pass and the collector take the
+  same claim around each route they work on, so a bell and a pass never save the same route at once; a route whose claim is held is left
+  awaiting (a pass) or reported `busy` (a bell) and is picked up by the 2-minute collect.
+- **Outcomes** (one log line per bell, `monitors`): `checked` (the route was looked at; delivered when the lab had answered), `awaiting`,
+  `busy`, `settled` (a duplicate bell: nothing waits for that job any more), `unknown_job` (no pointer: a held web or papers monitor's job, or one
+  this monitor does not own; ignored cheaply), `lab_backoff` and `stopped`. A duplicate bell is harmless.
+- **Backfill (one time).** Jobs posted before pointers existed have none. `{"monitorId":"hn","task":"backfill-job-pointers"}` (under the router
+  lock, run once per monitor after the release that adds pointers is deployed) reads the `collected` partition of the `routing` index, finds the
+  jobs each route still waits for and writes the missing pointers with a conditional put. Running it again writes nothing and
+  changes nothing. Until it has run, a bell for an older job is `unknown_job` and the 2-minute collect delivers it as before.
+- The 2-minute collect stays as the safety net.
 - Scheduled events (`{"monitorId", "task"}`) are unchanged.
 
 ## Decisions stopped (alarm)
