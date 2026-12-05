@@ -85,7 +85,7 @@
       ],
       "capabilities": ["CAPABILITY_NAMED_IAM"],
       "tags": {},
-      "parameters": { "ScheduleState": "DISABLED" },
+      "parameters": { "ScheduleState": "DISABLED", "DecisionCollectionState": "ENABLED" },
       "builds": [
         { "parameter": "CodeKey", "script": "infra/monitoring/build.py", "args": [] },
         { "parameter": "RouterCodeKey", "script": "infra/monitoring/build.py", "args": ["--router"] },

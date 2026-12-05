@@ -2290,7 +2290,7 @@ def test_a_stop_from_cyclotron_still_stops_the_run_and_is_not_reported_as_awaiti
 def test_the_template_schedules_the_collector_on_the_router_function_without_new_permissions():
     resources = _template()["Resources"]
     schedule = resources["RouterCollectSchedule"]["Properties"]
-    assert schedule["ScheduleExpression"] == "rate(2 minutes)" and schedule["State"] == ("Ref", "ScheduleState")
+    assert schedule["ScheduleExpression"] == "rate(2 minutes)" and schedule["State"] == ("Ref", "DecisionCollectionState")
     assert schedule["Target"]["Arn"] == resources["RouteSchedule"]["Properties"]["Target"]["Arn"]
     assert schedule["Target"]["RoleArn"] == resources["RouteSchedule"]["Properties"]["Target"]["RoleArn"]
     assert json.loads(schedule["Target"]["Input"]) == {"monitorId": "hn", "task": "collect"}

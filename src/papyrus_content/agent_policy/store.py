@@ -55,6 +55,10 @@ class AgentPolicyStore:
             return PolicyState(0, fresh())
         return PolicyState(version, validate_document(self._store.read_version(tenant_id, KIND, version)))
 
+    def document_at(self, tenant_id: str, version: int) -> dict[str, Any]:
+        """The policy as one saved version held it."""
+        return validate_document(self._store.read_version(tenant_id, KIND, version))
+
     def version_record(self, tenant_id: str, version: int) -> dict[str, Any]:
         """Who (``by``), when (``at``) and why (``reason``) one version was saved."""
         row = self._store.version_record(tenant_id, KIND, version)

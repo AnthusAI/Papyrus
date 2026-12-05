@@ -65,6 +65,23 @@ backend deployed (a site release), and the `p.apyr.us` docs page for curation sh
 
 An editor curating with stars needs to go back for "the most recent, highest quality things". The References page has a third Sort, **Quality** (most stars first, newest first within a star level; only starred References), and a **Minimum stars** row (Any, 3+, 4+, 5), both in the feed and in search results ([reference search](reference-search.md)). They read a sparse index on `Reference`, `starFeedKey` (`<corpusId>#stars#<n>`, sorted by `feedArrivalAt`, query `listReferencesByStarFeedAndArrival`), one partition per star level, merged by the same reader as the feed ([reference feed indexes](reference-feed-indexes.md#the-star-index)). `setReferenceStars` writes `starFeedKey` with the rating (clearing the rating clears the key) and gives a Reference with no `feedArrivalAt` one, since the index sorts by it. Stars are still separate from the vote and from relevance, and still never reach the Cyclotron: this changes what an editor can look up, not what the Cyclotron learns. A new version of a Reference keeps its stars (`records._feed_keys_for_new_version`), and moving it to another corpus does too, in the new corpus's partition. Stories have the same three fields and the same rules, with their own mutation, `setItemStars`, and a carry-over for every Item version path ([content item lifecycle, star ratings](content-item-lifecycle.md#star-ratings-ppy-f1c1fd)). A Reference's rating also orders the public home page (an editor's rating first, then the Cyclotron's confidence), and is never printed there or published: only a position in the order is ([home page](home-page.md#ordering-human-ratings-then-cyclotron-confidence)).
 
+## A linked Reference is accepted (Ryan, 2026-12-05)
+
+A Reference someone links to something is a Reference the newsroom is using, so it is accepted without a separate vote. The rule lives in
+`src/papyrus_content/linked_reference_acceptance.py`:
+
+- A link is a confirmed (`current`) SemanticRelation of `uses_evidence`, `cites`, `see_also`, `tagged_with`, `related_to`, `supports`, `contradicts` or
+  `derived_from` whose other end is a Story (`item`), an Assignment, a concept (`semanticNode`) or another Reference, and that no classifier wrote.
+  A suggested link (provenance `suggested`) is not one until a person confirms it. Cyclotron decisions, quality ratings, identifiers, mentions and
+  summaries are never links.
+- Every write path reaches it through the SemanticRelation table's stream: `amplify/functions/linked-reference-acceptance` (dedicated stacks; wired in
+  `amplify/site-backend.ts`). Only a pending Reference changes. It is recorded as `curationStatusUpdatedBy: auto:linked` with a `rule` vote, so the
+  Cyclotron never trains on it, and the reason names the link. An editor can still Reject it.
+- `papyrus references accept-linked --corpus-key KEY [--dry-run]` applies the same rule to References linked before it existed. Signed in, each
+  acceptance is the person's own `references approve` with the link as its note; on the IAM lane it is `auto:linked`.
+
+Spec: `features_backend/references/linked-reference-acceptance.feature`.
+
 ## Suggested links on the card (PPY-3c11bd follow-up, Ryan 2026-11-02)
 
 The Reference feed card and the Needs me Reference card show, under the stars and Accept and Reject, the two most likely suggested concepts and the two most

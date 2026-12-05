@@ -1,0 +1,35 @@
+{
+  "id": "PPY-e8c509ca-4a0e-41f8-b6f7-86ca30a21ced",
+  "title": "Concept work needs no AWS login: close the operator-only gaps in the CLI and MCP toolchain",
+  "description": "Ryan (2026-12-05): if doing work with Concepts requires an AWS login, that is a weakness in our own CLI / MCP toolchain. Every concept task an editor or agent does must work on the signed-in editor lane (papyrus login / MCP), with server functions doing anything that needs AWS rights.\n\nGaps found on Machines on Machines, 2026-12-05:\n- Rebuilding the knowledge snapshot (_data/knowledge/) after tagging: papyrus knowledge snapshot needs --site-bucket (operator IAM). Sites without a weekly knowledge run never refresh, so concept pages show stale or empty related coverage. Child bug PPY-fd9fcb20 has a draft fix (PR #2060, knowledge snapshot --newsroom via refreshSitePages); not merged, parked per Ryan.\n- Re-rendering concept wiki pages after their snapshot changes: tagging a Story (link-concept) does not rebuild the concept pages it is tagged with; consider triggering the rebuild from tagging.\n- knowledge entities page --set yes --actor human records a human decision; an agent acting in a signed-in session was blocked locally and needed the person's typed words. Decide the delegation path (as set_story_step does with onInstructionOf/quote).\n- Creating a concept on the editor lane only works indirectly (references link --create on some Reference); add a direct editor-lane create.\n- Audit the rest: knowledge entities accept/reject/rename/alias/merge/retype/link, wiki sync/publish, archive, concept search (OPENAI_API_KEY in the shell), and the MCP tools for each, listing which need IAM or local keys.\n\nDefinition of done: every concept task above has an editor-lane CLI command and MCP tool with Gherkin specs, and docs/agent-cli-guide.md shows no concept task that needs AWS.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "50c0fd17-eb39-4fa3-8973-b0110c0e9f89",
+      "author": "unknown",
+      "text": "More gaps found 2026-12-05 on Machines on Machines:\n- knowledge entities describe and knowledge entities page say 'operator lane; a signed-in editor session is refused' in --help, yet both worked on the signed-in editor lane: help text wrong or lane check not enforced.\n- knowledge entities add --kind editor_concept on the editor lane makes key editor-concept--NAME (hyphen), not editor_concept--NAME; only references link --create gives the right key.\n- knowledge wiki sync without the pipeline's --vocabulary and --run-id plans only entity pages, no concept pages; the flags are undocumented, and publishing goes through the pipeline's preview gate and wiki publish --all-drafts. Editors cannot build a new concept's page.\n- 92 Story concept tags are legacy related_to; stories link-concept skips them and relations migrate-concept-tags is operator-only. (The snapshot counts related_to since #2057, so this is tidiness, not the empty-coverage cause.)\n- references/stories link-concept re-render each Story by default and time out after about 60 s ('not confirmed'); --no-rerender works but is missing from --help.",
+      "created_at": "2026-12-05T13:27:30.140535Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "467637ec-b1c5-42d1-bdf9-21ab50b9979b",
+      "author": "unknown",
+      "text": "Scope broadened 2026-12-05 (coordinator, after Ryan asked why new videos were missing from /videos/): any public data rebuild an editor needs, not only concepts. Child: PPY-8131953f (home-page references snapshot / videos page; catch-up run is operator-only).",
+      "created_at": "2026-12-05T15:23:50.236380Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-05T13:22:39.622657Z",
+  "updated_at": "2026-12-05T15:23:50.246935Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
