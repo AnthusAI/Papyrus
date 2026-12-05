@@ -209,6 +209,8 @@ _ENTRIES = dict([
      "\"free text\" [--limit N] [--json] | --list [--json]  (--list prints every accepted concept and needs no key)", "both", "reads", "find"),
   _e("knowledge concepts related", "List the concepts near a concept: confirmed links, aliases, co-occurrence. Needs no key.",
      "--concept NAME|#HASHTAG|NODEKEY [--limit N] [--json]", "both", "reads", "find"),
+  _e("knowledge snapshot", "Rebuild the site's knowledge snapshot so concept pages list what is tagged now. --newsroom runs it in the newsroom with your sign-in and re-renders each concept page it changed; --site-bucket or --out is the operator form.",
+     "--newsroom [--dry-run] [--json] | (--site-bucket B | --out DIR) [--entity-href /wiki/{slug}/] [--as-of YYYY-MM-DD] [--vocabulary FILE] [--beats-config FILE] [--reproject] [--json]", "both", _DRY, ""),
   _e("knowledge concepts import-types", "Operator: import the relation-type vocabulary. Writes immediately.", "[--config FILE]", "operator", "writes", ""),
   _e("knowledge concepts backfill", "Operator: backfill concept relations.", "[--config FILE] [--dry-run]", "operator", _DRY, ""),
   _e("knowledge entities list", "List concepts (about 100 generated ones by default). It cannot search: use `knowledge concepts search`.",

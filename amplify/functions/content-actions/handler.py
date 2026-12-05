@@ -20,6 +20,13 @@ from papyrus_content.page_refresh.budget import DRY_RUN_ABOVE, budget_from_envir
 from papyrus_content.page_refresh.service import RefreshError, RefreshService
 from papyrus_content.home_page.runtime import stores_for as home_page_stores_for
 from papyrus_content.home_page.task import TASK_NAME as HOME_PAGE_SNAPSHOT_TASK, home_page_settings_of, run_home_page_snapshot
+from papyrus_content.knowledge_snapshot.site_rebuild import (
+    KNOWLEDGE_SNAPSHOT_JOB_KEY,
+    KNOWLEDGE_SNAPSHOT_OPERATION,
+    KNOWLEDGE_SNAPSHOT_TASK,
+    KnowledgeRebuildRefused,
+    rebuild_site_knowledge,
+)
 from papyrus_content.projection.story_stars_task import TASK_NAME as STORY_STARS_TASK, run_story_stars_task
 from papyrus_content.reader_steering.task import TASK_NAME as READER_SNAPSHOT_TASK, run_reader_snapshot
 from papyrus_content.projection.runtime import (
@@ -347,6 +354,63 @@ def rerender_status_action(inputs: dict) -> dict:
     return {"ok": True, "operation": "site_rerender_pages", "jobKey": key, "job": job_answer(jobs.status(key))}
 
 
+def knowledge_snapshot_action(inputs: dict, who: str) -> dict:
+    """``refreshSitePages`` with ``{"operation": "knowledge_snapshot"}``: an editor rebuilds the site's knowledge snapshot and the concept pages it changed
+    (``knowledge_snapshot/site_rebuild.py``). It outlasts a request, so it is scheduled with a job record; ``jobStatus`` with the ``jobKey`` reads how it ended."""
+    name = KNOWLEDGE_SNAPSHOT_OPERATION
+    unknown_inputs = sorted(set(inputs) - {"async", "jobStatus", "jobKey", "dryRun"})
+    if unknown_inputs:
+        return {"ok": False, "operation": name, "error": {"code": "invalid_input", "message": f"{unknown_inputs[0]}: not an input of {name}."}}
+    jobs = publish_jobs_from_environment()
+    if inputs.get("jobStatus") is True:
+        if jobs is None:
+            return {"ok": True, "operation": name, "jobKey": KNOWLEDGE_SNAPSHOT_JOB_KEY, "job": {"state": "unknown", "reason": "this site keeps no job records (no projection lock table)"}}
+        return {"ok": True, "operation": name, "jobKey": KNOWLEDGE_SNAPSHOT_JOB_KEY, "job": job_answer(jobs.status(KNOWLEDGE_SNAPSHOT_JOB_KEY))}
+    if inputs.get("dryRun") is True:
+        return {"ok": True, "operation": name, "dryRun": True, "hint": "Nothing was written. Run it without --dry-run to rebuild the knowledge snapshot and the concept pages it changes."}
+    task = {"task": KNOWLEDGE_SNAPSHOT_TASK, "who": who}
+    job_fields: dict = {}
+    if jobs is not None:
+        job, joined = jobs.request(KNOWLEDGE_SNAPSHOT_JOB_KEY, None, queue=False)
+        job_fields = {"jobKey": KNOWLEDGE_SNAPSHOT_JOB_KEY, "job": {**job_answer(job), "joined": joined}}
+        task.update({"jobKey": KNOWLEDGE_SNAPSHOT_JOB_KEY, "jobId": job["jobId"]})
+    if not (job_fields.get("job", {}).get("joined") or schedule_projection_task(task, "knowledge snapshot")):
+        if jobs is not None:
+            jobs.finish(task["jobKey"], task["jobId"], ok=False, outcome={"error": "the knowledge snapshot could not be scheduled"})
+        return {"ok": False, "operation": name, "error": {"code": "not_scheduled", "message": "The knowledge snapshot could not be scheduled; nothing was written."}}
+    return {"ok": True, "operation": name, "dryRun": False, "scheduled": True, **job_fields, "rendered": {"ok": None, "scheduled": True, "errors": []}, "invalidation": {"ok": True, "status": "scheduled"}}
+
+
+def run_knowledge_snapshot_task(client, task: dict) -> dict:
+    """The scheduled editor rebuild of the knowledge snapshot, with its job record kept up to date like a page re-render's."""
+    jobs = publish_jobs_from_environment()
+    key, job_id = task.get("jobKey"), task.get("jobId")
+    tracked = jobs is not None and bool(key) and bool(job_id)
+    if tracked:
+        current = jobs.status(key)
+        if current is not None and current.get("jobId") == job_id and current.get("state") == DONE:
+            return {"ok": True, "alreadyBuilt": True, "jobId": job_id}
+        jobs.start(key, job_id)
+    try:
+        result = rebuild_site_knowledge(projection_context(client), client)
+    except KnowledgeRebuildRefused as refused:
+        if tracked:
+            jobs.finish(key, job_id, ok=False, outcome={"error": str(refused)})
+        return {"ok": False, "error": str(refused)}
+    except Exception as error:
+        if tracked:
+            jobs.finish(key, job_id, ok=False, outcome={"error": f"{type(error).__name__}: {error}"[:1000]})
+        raise
+    if tracked:
+        outcome = {"snapshot": result["snapshot"], "asOf": result["asOf"], "rendered": {**result["rendered"], "written": result["rendered"]["written"][:50]}, "invalidation": result["invalidation"]}
+        if not result["ok"]:
+            outcome["error"] = "; ".join(result["rendered"]["errors"])[:1000]
+        jobs.finish(key, job_id, ok=result["ok"], outcome=outcome)
+    if not result["ok"]:
+        raise ProjectionTaskFailed("; ".join(result["rendered"]["errors"]))
+    return result
+
+
 def refresh_site_pages_action(arguments: dict, who: str = "content-actions") -> dict:
     """An editor's or agent's page refresh (PPY-105508): the operations the CLI and the MCP tools run, here with the function's own AWS rights.
 
@@ -359,6 +423,8 @@ def refresh_site_pages_action(arguments: dict, who: str = "content-actions") -> 
     inputs = {key: value for key, value in arguments.items() if key != "operation"}
     if not projection_configured():
         return {"ok": False, "operation": name, "error": {"code": "not_projected", "message": "This site does not project its pages to S3, so there is no edge cache to refresh from here."}}
+    if name == KNOWLEDGE_SNAPSHOT_OPERATION:
+        return knowledge_snapshot_action(inputs, who)
     operation = PAGE_REFRESH_OPERATIONS.get(name)
     if operation is None:
         return run_page_refresh(name, inputs, refresh_service(authoring_client(), who))
@@ -683,6 +749,8 @@ def _run_projection_task(task: dict, lambda_context=None) -> dict:
         return result
     elif task.get("task") == PAGE_REFRESH_RERENDER_TASK:
         return run_page_refresh_rerender_task(client, task)
+    elif task.get("task") == KNOWLEDGE_SNAPSHOT_TASK:
+        return run_knowledge_snapshot_task(client, task)
     elif task.get("task") == PUBLISH_SCHEDULED_TASK:
         return publish_scheduled_action(client, task)
     elif task.get("task") == PUBLISH_LOCALIZATION_TASK:
