@@ -17,10 +17,17 @@
       "text": "More gaps found 2026-12-05 on Machines on Machines:\n- knowledge entities describe and knowledge entities page say 'operator lane; a signed-in editor session is refused' in --help, yet both worked on the signed-in editor lane: help text wrong or lane check not enforced.\n- knowledge entities add --kind editor_concept on the editor lane makes key editor-concept--NAME (hyphen), not editor_concept--NAME; only references link --create gives the right key.\n- knowledge wiki sync without the pipeline's --vocabulary and --run-id plans only entity pages, no concept pages; the flags are undocumented, and publishing goes through the pipeline's preview gate and wiki publish --all-drafts. Editors cannot build a new concept's page.\n- 92 Story concept tags are legacy related_to; stories link-concept skips them and relations migrate-concept-tags is operator-only. (The snapshot counts related_to since #2057, so this is tidiness, not the empty-coverage cause.)\n- references/stories link-concept re-render each Story by default and time out after about 60 s ('not confirmed'); --no-rerender works but is missing from --help.",
       "created_at": "2026-12-05T13:27:30.140535Z",
       "comment_type": "default"
+    },
+    {
+      "id": "467637ec-b1c5-42d1-bdf9-21ab50b9979b",
+      "author": "unknown",
+      "text": "Scope broadened 2026-12-05 (coordinator, after Ryan asked why new videos were missing from /videos/): any public data rebuild an editor needs, not only concepts. Child: PPY-8131953f (home-page references snapshot / videos page; catch-up run is operator-only).",
+      "created_at": "2026-12-05T15:23:50.236380Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-05T13:22:39.622657Z",
-  "updated_at": "2026-12-05T13:27:30.152832Z",
+  "updated_at": "2026-12-05T15:23:50.246935Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
