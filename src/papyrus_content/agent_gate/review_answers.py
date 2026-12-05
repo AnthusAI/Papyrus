@@ -21,7 +21,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-from papyrus_content import review_requests
+from papyrus_content import review_requests, run_bodies
 
 from .gate import HUMAN_REQUIRED
 
@@ -89,6 +89,10 @@ def operations_a_person_was_asked_for(client, run_id: str) -> tuple[str, ...]:
     run = client.get_record(RUN_MODEL, run_id)
     if not run:
         raise AnswerUnreadable(f"the run {run_id} that asked has no run record")
+    try:
+        run = run_bodies.with_body(client, run)   # the gate's answers are in the run's stored body
+    except run_bodies.RunBodyMissing as error:
+        raise AnswerUnreadable(str(error)) from error
     output = _parsed(run.get("output")) or {}
     gate = output.get("gate") if isinstance(output, dict) else None
     answers = gate.get("gate") if isinstance(gate, dict) else None

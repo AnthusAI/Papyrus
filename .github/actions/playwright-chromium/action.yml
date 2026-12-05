@@ -3,7 +3,7 @@ description: >-
   Chromium for Playwright with the system packages it needs. `playwright install --with-deps` downloads about thirty
   megabytes of fonts and graphics libraries from the Ubuntu mirror on every job, which usually takes fifteen seconds and
   on a slow mirror took eleven minutes. The downloaded packages are kept in a cache and installed from disk; when there is
-  no cache yet, or installing from it fails, the job falls back to the download, so the result is the same either way.
+  no cache yet for this runner image, or installing from it fails, the job falls back to the download, so the result is the same either way.
 runs:
   using: composite
   steps:
@@ -11,11 +11,17 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+    # The kept .deb files match the runner image they were downloaded on: a new image can need a newer package
+    # (libasound2t64 1.2.11-1ubuntu0.6 against a kept libasound2-data ubuntu0.5, 2026-12-05), and dpkg then leaves apt
+    # broken for the download as well. So the cache belongs to one image version.
+    - id: runner-image
+      shell: bash
+      run: echo "version=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
     - id: system-packages
       uses: actions/cache@v4
       with:
         path: ~/.cache/playwright-system-packages
-        key: playwright-system-packages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+        key: playwright-system-packages-${{ runner.os }}-${{ steps.runner-image.outputs.version }}-${{ hashFiles('package-lock.json') }}
     - shell: bash
       run: |
         kept_packages="$HOME/.cache/playwright-system-packages"

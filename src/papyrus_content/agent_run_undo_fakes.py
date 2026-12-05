@@ -8,7 +8,8 @@ import json
 from types import SimpleNamespace
 from typing import Any
 
-from . import rating_agent, rating_handlers
+from . import rating_agent, rating_handlers, run_bodies
+from .run_bodies_fakes import MemoryRunBodies
 from .agent_gate import run_context
 from .agent_policy.resolve import PolicyState
 from .announcements.decisions import Announcements
@@ -26,8 +27,13 @@ TENANT, ACCOUNT = "alpha", "alpha-send"
 LISTS = {"stories": {"name": "New stories", "cadence": "each", "rule": {"minStars": 3}, "emptyPeriod": None}}
 
 
-class UndoBackend(StoryRecordsBackend):
-    """``StoryRecordsBackend`` (Stories, Announcements, Deliveries) that also answers the suggestion read and holds review requests and run records."""
+class UndoBackend(MemoryRunBodies, StoryRecordsBackend):
+    """``StoryRecordsBackend`` (Stories, Announcements, Deliveries) that also answers the suggestion read and holds review requests and run records.
+    A run's input, output and error are its stored body, kept in memory here (run_bodies_fakes.py)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.keep_run_bodies()
 
     def graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
         assert "StorySuggestion" in query, query
@@ -35,14 +41,14 @@ class UndoBackend(StoryRecordsBackend):
         return {"getItem": copy.deepcopy(row) if row else None}
 
     def add_run(self, run_id: str, *, agent: str, output: dict[str, Any] | None, status: str = "completed", subject: str | None = None) -> dict[str, Any]:
-        """A run record as the runner leaves it: the procedure's output (``{"summary", "result": ...}``) as JSON text."""
-        row = {"id": run_id, "tenantId": TENANT, "automationId": agent, "runStatus": status, "outcome": "acted", "subjectId": subject,
-               **({"output": json.dumps(output)} if output is not None else {})}
+        """A run record as the runner leaves it: the row, and the procedure's output (``{"summary", "result": ...}``) as the run's stored body."""
+        row = {"id": run_id, "tenantId": TENANT, "automationId": agent, "runStatus": status, "outcome": "acted", "subjectId": subject}
         self.records.setdefault("ProcedureRun", {})[run_id] = row
+        run_bodies.write_run_body(self, run_id, {"output": output}, now="2026-11-20T00:00:00Z")
         return row
 
     def run_output(self, run_id: str) -> dict[str, Any]:
-        return json.loads(self.records["ProcedureRun"][run_id]["output"])
+        return run_bodies.read_run_body(self, run_id)["output"]
 
     def suggestion(self, lineage: str) -> dict[str, Any]:
         row = self.items[f"{lineage}-v1"]

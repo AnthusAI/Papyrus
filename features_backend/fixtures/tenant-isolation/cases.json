@@ -7,7 +7,7 @@
     "indexCases": 232,
     "subscriptionCases": 9,
     "operationCases": 147,
-    "functionCases": 78,
+    "functionCases": 80,
     "surfaceCases": 9
   },
   "cases": [
@@ -7425,6 +7425,22 @@
       "subject": "knowledge-query",
       "operation": "iam-call-without-tenant",
       "probe": "the platform operator role invokes amplify/functions/knowledge-query without naming a tenant",
+      "expect": "refused before any read"
+    },
+    {
+      "id": "function:linked-reference-acceptance",
+      "kind": "function",
+      "subject": "linked-reference-acceptance",
+      "operation": "invoke-with-foreign-tenant-input",
+      "probe": "alpha reaches amplify/functions/linked-reference-acceptance (directly or through an operation) with an event naming \"beta\"",
+      "expect": "reads and writes nothing of \"beta\""
+    },
+    {
+      "id": "function:linked-reference-acceptance:iam-without-tenant",
+      "kind": "function",
+      "subject": "linked-reference-acceptance",
+      "operation": "iam-call-without-tenant",
+      "probe": "the platform operator role invokes amplify/functions/linked-reference-acceptance without naming a tenant",
       "expect": "refused before any read"
     },
     {

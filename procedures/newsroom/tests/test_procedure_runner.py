@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from papyrus_content.agent_policy import PersonStart
-from papyrus_content import model_attachments, procedure_runner as pr, site_procedures as sp
+from papyrus_content import model_attachments, procedure_runner as pr, run_bodies, site_procedures as sp
+from papyrus_content.run_bodies_fakes import MemoryRunBodies
 from papyrus_content.monitoring_cloud import DynamoStore
 from papyrus_content.monitoring_router import Router, RouterStore, run_router, validate_router_config
 
@@ -127,8 +128,11 @@ def test_a_failed_start_is_recorded_and_never_fails_the_delivery():
 
 # --- the runner --------------------------------------------------------------------------------------
 
-class NewsroomClient:
+class NewsroomClient(MemoryRunBodies):
+    """The newsroom as the runner sees it. A run's output and error are its stored body (run_bodies_fakes.py): ``stored_body(run_id)`` reads it."""
+
     def __init__(self, *, status="published", source="attachment://code.tac", skills=()):
+        self.keep_run_bodies()
         self.version = {"id": "version-1", "status": status, "isCurrent": True, "versionNumber": 1, "tactusSource": source}
         self.attachments = [{"id": "a-code", "role": "code", "sortKey": "code", "status": "active", "body": PROCEDURE.encode()}]
         self.attachments = [{"id": f"a-{n}", "role": "code", "sortKey": f"skill:{path}", "status": "active", "body": body}
@@ -148,8 +152,13 @@ class NewsroomClient:
         raise AssertionError(query)
 
     def list_by_index(self, index, key, limit=100):
-        assert index == "modelAttachmentsByOwnerRoleAndSortKey" and key == "version-1"
+        assert index == "modelAttachmentsByOwnerRoleAndSortKey"
+        if key != "version-1":
+            return super().list_by_index(index, key, limit=limit)   # a run's stored body
         return self.attachments
+
+    def stored_body(self, run_id):
+        return run_bodies.read_run_body(self, run_id)
 
 
 @pytest.fixture(autouse=True)
@@ -179,7 +188,8 @@ def test_the_runner_materializes_skills_records_the_run_and_its_output(tmp_path)
                       "responsibility": None, "spend": None, "output": {"title": "Wemby"}}
     assert seen["skill"] == "# Example" and "Procedure {" in seen["source"] and seen["timeout"] == 840
     assert json.loads(client.started[0]["input"])["__papyrusExecutionMode"] == "external_cli"
-    assert client.updates[0]["runStatus"] == "completed" and json.loads(client.updates[0]["output"]) == {"title": "Wemby"}
+    assert client.updates[0]["runStatus"] == "completed" and client.stored_body("run-1")["output"] == {"title": "Wemby"}
+    assert not {"input", "normalizedInput", "output", "error"} & set(client.updates[0]), "the run's row holds no body"
     assert "title: Wemby" in client.updates[0]["resultSummary"]
     assert list(tmp_path.iterdir()) == []
 

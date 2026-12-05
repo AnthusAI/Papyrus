@@ -153,6 +153,14 @@ Parameters:
     Type: String
     Default: ENABLED
     AllowedValues: [ENABLED, DISABLED]
+    Description: The monitors' schedules (routing, feedback, monitor stories, status and the other passes that start work).
+  DecisionCollectionState:
+    Type: String
+    Default: ENABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: >-
+      The decision collector, apart from the monitors: the Decision Ready doorbell and the 2-minute collect schedule. Collect posts
+      nothing new; it delivers the Cyclotron decisions on jobs already posted, so it can run while ScheduleState keeps the monitors off.
   EditorUserPoolArns:
     Type: CommaDelimitedList
     Default: ""
@@ -1979,7 +1987,7 @@ Resources:
       Description: Collect the HN router's posted lab jobs every 2 minutes and deliver the finished ones. It posts nothing new and takes the same per-monitor router lock as the route run, so it never races it.
       ScheduleExpression: rate(2 minutes)
       FlexibleTimeWindow: { Mode: "OFF" }
-      State: !Ref ScheduleState
+      State: !Ref DecisionCollectionState
       Target:
         Arn: !GetAtt RouterFunction.Arn
         RoleArn: !GetAtt RouterScheduleRole.Arn
@@ -2016,7 +2024,7 @@ Resources:
       Name: papyrus-monitoring-decision-ready
       Description: Doorbell. A Decision Ready event from the Cyclotron lab runs the router's collect task; the event carries no decision.
       EventBusName: !Ref CyclotronDecisionsBus
-      State: !Ref ScheduleState
+      State: !Ref DecisionCollectionState
       EventPattern:
         source: [cyclotron.lab]
         detail-type: [Decision Ready]

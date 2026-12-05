@@ -50,7 +50,7 @@ def ttab_draft(context, proceeding, stage):
     s = site(context)
     story = "content-item-draft"
     s.tables["Automation"].append(fx.automation())
-    s.tables["ProcedureRun"].append(fx.run(story, proceeding))
+    s.add_run(fx.run(story, proceeding))
     s.tables["Item"] += [fx.version(story, 1, "reporting", "TTAB ruling analyst (Tactus)"),
                          fx.version(story, 2, stage, "papyrus-cli", state="current", at="2026-10-26T09:00:00Z")]
 

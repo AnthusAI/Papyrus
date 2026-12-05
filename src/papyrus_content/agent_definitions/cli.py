@@ -2,7 +2,7 @@
 ``apply`` applies the definitions to a site as its deploy does (slice D2, PPY-df3e74, ``release.py``); ``schedules`` makes the site's schedule group
 agree with the applied definitions (slice C1, PPY-2a53cd, ``schedules.py``).
 
-``set-rung`` sets an agent's rung in the site's policy document (slice H3, PPY-e6f31e, ``agent_policy/set_rung.py``). ``set-budget`` sets the site's AI budget
+``evidence`` shows what a person sees before raising a rung (slice E6, PPY-994ff6, ``agent_evidence.py``; the rating agent's agreement, slice L4, ``rating_agreement.py``). ``set-rung`` sets an agent's rung in the site's policy document (slice H3, PPY-e6f31e, ``agent_policy/set_rung.py``). ``set-budget`` sets the site's AI budget
 and releases the paid wakes that waited for it (slice G2, PPY-9376f8, ``spend_stop.py``). ``pause``, ``resume``, ``pauses``, ``wake`` and ``redirect`` are rows of the one
 operation table (group ``agents``; ``agent_poke_in.py``), run by the table's adapter so the newsroom and the command line share their names and answers.
 Later slices add the other ``papyrus agents`` commands (redirect, undo, runbook, explain) to this group.
@@ -77,6 +77,17 @@ SET_RUNG_USAGE = ("Usage: papyrus --site SITE agents set-rung --id AGENT --rung 
                   "  The policy body is written to tenants/<tenant>/site/agents/ in the site's media bucket, which the signed-in role must be allowed to write.")
 
 
+EVIDENCE_USAGE = ("Usage: papyrus --site SITE agents evidence --id AGENT [--target SHARE] [--all-rungs] [--dir DIR] [--core DIR]\n"
+                  "  What a person sees before raising an agent's rung (slice E6, PPY-994ff6): from the decisions people recorded on what the agent proposed, how many were\n"
+                  "  accepted, changed or rejected, the agreement with its 95% interval, and whether it is ready to promote. Reads only; it never changes a rung.\n"
+                  "  Counted: a person's answer to a review the agent raised (approve or acknowledge accepted, feedback changed, reject rejected; a timeout is nobody's decision),\n"
+                  "  and for the rating agent each Story a person rated that it had suggested stars for: kept (or a candidate made a five) is agreement; raised and lowered are\n"
+                  "  changes, shown by direction and by section with their own intervals (slice L4, PPY-89f253). Suggestions nobody has rated yet are reported as pending.\n"
+                  "  By default only decisions on what the agent proposed since its current rung began (--all-rungs counts them all). 'Ready to promote' means the lower bound of\n"
+                  "  agreement meets the target (default: the site's automatic-acceptance precision, 90%); a wide interval from few decisions says 'too little evidence'.\n"
+                  "  A demotion is `papyrus agents set-rung`, and the runner reads the policy at the agent's next wake.")
+
+
 SET_BUDGET_USAGE = ("Usage: papyrus --site SITE agents set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
                     "  Set the site's AI budget: what paid agent work may spend in each cycle (a day, a week from Monday, or a month, in UTC). At the budget a paid wake\n"
                     "  does not run: its run record waits for the next cycle and one flag a cycle tells the admins; free checks, reading, editing and serving continue.\n"
@@ -93,14 +104,14 @@ SET_BUDGET_USAGE = ("Usage: papyrus --site SITE agents set-budget --amount USD -
 def route_tree() -> dict:
     from papyrus_content.images import cli as images_cli
 
-    return {"validate": {}, "apply": {}, "schedules": {}, "listeners": {}, "set-rung": {}, "set-budget": {}, **images_cli.route_tree(GROUP)}
+    return {"validate": {}, "apply": {}, "schedules": {}, "listeners": {}, "set-rung": {}, "set-budget": {}, "evidence": {}, **images_cli.route_tree(GROUP)}
 
 
 def usage_for(words: list[str]) -> str | None:
     from papyrus_content.images import cli as images_cli
 
     return {"validate": VALIDATE_USAGE, "apply": APPLY_USAGE, "schedules": SCHEDULES_USAGE, "listeners": LISTENERS_USAGE, "set-rung": SET_RUNG_USAGE,
-            "set-budget": SET_BUDGET_USAGE}.get(" ".join(words)) or images_cli.usage_for(words, GROUP)
+            "set-budget": SET_BUDGET_USAGE, "evidence": EVIDENCE_USAGE}.get(" ".join(words)) or images_cli.usage_for(words, GROUP)
 
 
 def validate_command(argv: list[str], stdout: TextIO | None = None) -> int:
@@ -426,6 +437,60 @@ def set_rung_command(argv: list[str], stdout: TextIO | None = None, client_facto
     return finish({"ok": True, "op": "agents_set_rung", "result": {"action": "apply" if apply else "dry-run", **change.as_dict()}, "warnings": warnings}, 0)
 
 
+def evidence_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, policy_factory=None) -> int:
+    out = stdout or sys.stdout
+    if argv in (["--help"], ["-h"]):
+        out.write(EVIDENCE_USAGE + "\n")
+        return 0
+
+    def finish(envelope: dict, code: int) -> int:
+        out.write(json.dumps(envelope, indent=2) + "\n")
+        return code
+
+    def refuse(message: str, code: str = "invalid_input", **details) -> int:
+        return finish(error_envelope("agents_evidence", code, message, details=details), ERROR_EXIT_CODE)
+
+    values: dict[str, str] = {}
+    all_rungs = False
+    rest = list(argv)
+    while rest:
+        word = rest.pop(0)
+        if word == "--all-rungs":
+            all_rungs = True
+        elif word in ("--id", "--target", "--dir", "--core") and rest:
+            values[word] = rest.pop(0)
+        else:
+            return refuse(f"{word} is not a flag of agents evidence, or has no value.", path=word)
+    if not values.get("--id", "").strip():
+        return refuse("Give --id.", path="--id")
+    from papyrus_content import agent_evidence
+    from papyrus_content.auto_accept import DEFAULT_PRECISION
+
+    try:
+        target = float(values["--target"]) if "--target" in values else DEFAULT_PRECISION
+        if not 0 < target < 1:
+            return refuse("--target is a share between 0 and 1, for example 0.9.", path="--target")
+        site_folder = Path(values["--dir"]) if "--dir" in values else Path(release.SITE_FOLDER)
+        if "--dir" in values and not site_folder.is_dir():
+            return refuse(f"The folder of definitions {site_folder} is not there.", path="--dir")
+        core = Path(values["--core"]) if "--core" in values else definition.CORE_DIRECTORY
+        definitions = release.load(site_folder if site_folder.is_dir() else None, core)
+        found = next((item for item in definitions if item.id == values["--id"]), None)
+        if found is None:
+            return refuse(f"{values['--id']} is not an agent definition. Choose one of: {', '.join(sorted(item.id for item in definitions))}.", path="--id")
+        client = (client_factory or _client)()
+        tenant_id = getattr(client, "tenant_id", None)
+        if not tenant_id:
+            return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the policy of one site is read.", path="--site")
+        policy = (policy_factory or _policy_store_for_site)(client)
+        result = agent_evidence.evidence(client, policy, tenant_id, found.responsibility, target=target, all_rungs=all_rungs)
+    except release.ReleaseError as error:
+        return refuse(str(error))
+    except ValueError as error:
+        return refuse(str(error))
+    return finish({"ok": True, "op": "agents_evidence", "result": result.as_dict(), "warnings": []}, 0)
+
+
 def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, policy_factory=None, caller_factory=None,
                        sender_factory=None) -> int:
     out = stdout or sys.stdout
@@ -553,6 +618,8 @@ def command(argv: list[str], stdout: TextIO | None = None) -> int:
         return set_budget_command(argv[1:], stdout)
     if argv[:1] == ["set-rung"]:
         return set_rung_command(argv[1:], stdout)
+    if argv[:1] == ["evidence"]:
+        return evidence_command(argv[1:], stdout)
     if argv[:1] == ["validate"]:
         return validate_command(argv[1:], stdout)
     if argv[:1] == ["apply"]:
@@ -562,5 +629,5 @@ def command(argv: list[str], stdout: TextIO | None = None) -> int:
     if argv[:1] == ["listeners"]:
         return listeners_command(argv[1:], stdout)
     out = stdout or sys.stdout
-    out.write(json.dumps(error_envelope("agents", "unknown_operation", f"{' '.join(argv) or '(nothing)'} is not an agents command; try: validate, apply, schedules, listeners, set-rung, set-budget, pause, resume, pauses, wake, redirect, wake-overdue.", details={"command": " ".join(argv)}), indent=2) + "\n")
+    out.write(json.dumps(error_envelope("agents", "unknown_operation", f"{' '.join(argv) or '(nothing)'} is not an agents command; try: validate, apply, schedules, listeners, set-rung, set-budget, evidence, pause, resume, pauses, wake, redirect, wake-overdue.", details={"command": " ".join(argv)}), indent=2) + "\n")
     return ERROR_EXIT_CODE

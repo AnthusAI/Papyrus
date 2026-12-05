@@ -288,6 +288,7 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "references:list-predictions",
         "references:audit",
         "references:auto-accept",
+        "references:accept-linked",
         "references:suggest-links",
         "references:retire-junk-suggestions",
         "references:review-classification",
@@ -445,6 +446,7 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "newsroom:seed-required-procedures",
         "newsroom:register-procedure",
         "newsroom:check-wake-guard",
+        "newsroom:convert-run-bodies",
         "automations:list",
         "automations:show",
         "automations:runs",
@@ -704,6 +706,9 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
     elif route == "references:auto-accept":
         from .references_commands import references_auto_accept
         references_auto_accept(flags)
+    elif route == "references:accept-linked":
+        from .references_commands import references_accept_linked
+        references_accept_linked(flags)
     elif route == "references:suggest-links":
         from .references_commands import references_suggest_links
         references_suggest_links(flags)
@@ -1116,6 +1121,9 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
     elif route == "newsroom:check-wake-guard":
         from .wake_guard_check import procedures_check_wake_guard
         procedures_check_wake_guard(flags)
+    elif route == "newsroom:convert-run-bodies":
+        from .run_body_conversion import procedures_convert_run_bodies
+        procedures_convert_run_bodies(flags)
     elif route == "newsroom:register-procedure":
         from .site_procedures import procedures_register
         procedures_register(flags)

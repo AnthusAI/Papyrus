@@ -1,7 +1,15 @@
 """The arithmetic behind automatic acceptance: the Wilson bound, the learned threshold and delay (features_backend/references/reference-automatic-acceptance.feature)."""
 import math
 
-from papyrus_content.auto_accept import learn_threshold, quantile, wilson_lower_bound
+from papyrus_content.auto_accept import learn_threshold, quantile, wilson_interval, wilson_lower_bound
+
+
+def test_the_wilson_interval_holds_its_lower_bound_and_is_open_without_trials():
+    lower, upper = wilson_interval(40, 40)
+    assert lower == wilson_lower_bound(40, 40) and math.isclose(upper, 1.0)
+    assert wilson_interval(0, 0) == (0.0, 1.0) and wilson_lower_bound(0, 0) == 0.0
+    low, high = wilson_interval(1, 6)
+    assert 0 < low < 1 / 6 < high < 1
 
 
 def test_the_wilson_lower_bound_matches_the_textbook_values():

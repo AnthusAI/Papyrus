@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from . import agent_run_writes as writes
+from . import run_bodies
 from .agent_poke_in import PokeInError, utc_now
 from .agent_policy.document import PolicyError
 from .images.handlers import Caller
@@ -157,7 +158,10 @@ def read_run(client: Any, tenant_id: str | None, run_id: str) -> dict[str, Any]:
     row = client.get_record(RUN_MODEL, run_id)
     if not row or not rows_for_tenant(RUN_MODEL, tenant_id, [row]):
         raise PokeInError("not_found", f"There is no run {run_id} on this site.")
-    return row
+    try:
+        return run_bodies.with_body(client, row)   # what the run wrote is listed in its stored output
+    except run_bodies.RunBodyMissing as error:
+        raise PokeInError("not_found", str(error)) from error
 
 
 def recorded_writes(row: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -223,4 +227,4 @@ def _keep(client: Any, row: Mapping[str, Any], attempt: dict[str, Any]) -> None:
     output = row.get("output")
     output = json.loads(output) if isinstance(output, str) else dict(output or {})
     output[UNDO_KEY] = [*(output.get(UNDO_KEY) or []), attempt]
-    client.update_record(RUN_MODEL, {"id": row["id"], "output": json.dumps(output)})
+    run_bodies.update_run_body(client, row["id"], {"output": output}, now=str(attempt["at"]))

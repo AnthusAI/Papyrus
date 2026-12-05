@@ -56,6 +56,7 @@ import { imageService } from "./functions/image-service/resource";
 import { wireImageService } from "./functions/image-service/wire";
 import { wireAutomationView } from "./functions/automation-view/wire";
 import { wireEntityLabelSync } from "./functions/entity-label-sync/wire";
+import { wireLinkedReferenceAcceptance } from "./functions/linked-reference-acceptance/wire";
 import { wireLocalizationDispatch } from "./functions/localization-dispatch/wire";
 import { announcements } from "./functions/announcements/resource";
 import { wireAnnouncements } from "./functions/announcements/wire";
@@ -537,6 +538,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     backend.data.resources.graphqlApi.arn,
   );
   grantNewsroomReadWrite(backend.categoryAction.resources.lambda as LambdaFunction);
+  // A run's input, output and error are its stored body, a model payload (PPY-8b131e): the function that starts and reads runs reaches it.
+  grantNewsroomReadWrite(backend.procedureAction.resources.lambda as LambdaFunction);
   grantNewsroomReadWrite(backend.newsroomSummary.resources.lambda as LambdaFunction);
   const contentActionsLambda = backend.contentActions.resources.lambda as LambdaFunction;
   grantNewsroomReadWriteDelete(contentActionsLambda);
@@ -971,6 +974,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   if (tenancyMode !== "shared") wireLocalizationDispatch(backend, contentActionsLambda, siteBackendIdentity.brandId);
   // The names of concepts in each language: a stream consumer on the SemanticNode records writes every concept's primary-language label rows.
   if (tenancyMode !== "shared") wireEntityLabelSync(backend);
+  // A pending Reference someone links to a Story, a concept or another Reference is accepted: a stream consumer on the SemanticRelation records.
+  if (tenancyMode !== "shared") wireLinkedReferenceAcceptance(backend);
   wireImageService(backend, tenancyMode !== "shared" ? { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId } : undefined);
   wireProposalActions(backend);
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).

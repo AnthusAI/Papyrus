@@ -425,6 +425,51 @@ def references_auto_accept(flags: list[str]) -> None:
     print(json.dumps({"autoAccept": "rule-backfill", **backfill}))
 
 
+def references_accept_linked(flags: list[str]) -> None:
+    """``papyrus references accept-linked --corpus-key KEY[,KEY...] [--agent NAME] [--dry-run] [--json]``.
+
+    Accepts every current pending Reference of the corpora that is already linked to a Story, an Assignment, a concept or another Reference, by the
+    rule in src/papyrus_content/linked_reference_acceptance.py that new links follow on their own. Signed in, each acceptance is the person's own
+    (``references approve``) with the link as its note; on the IAM lane it is recorded as ``auto:linked``. Unlinked References are left alone."""
+    from .linked_reference_acceptance import (acceptance_reason, accept_linked_references_in_corpus, associations_of_pending_references,
+                                              first_association_of_each_reference)
+    from .user_auth_mode import user_auth_requested
+    options = parse_options(flags)
+    corpus_keys = [key.strip() for key in str(normalize_string(options.get("corpus-key")) or "").split(",") if key.strip()]
+    if not corpus_keys:
+        raise ValueError("references accept-linked needs --corpus-key KEY[,KEY...].")
+    apply = resolve_mutation_apply(options, "references accept-linked")
+    client, _ = create_authoring_client()
+    results = []
+    for corpus_key in corpus_keys:
+        corpus_id = corpus_id_for_key(corpus_key)
+        if not user_auth_requested():
+            results.append(accept_linked_references_in_corpus(client, corpus_id, dry_run=not apply))
+            continue
+        pending_references, associations = associations_of_pending_references(client, corpus_id)
+        planned = first_association_of_each_reference(associations)
+        accepted = []
+        for association in planned:
+            reference = next((row for row in pending_references if str(row.get("lineageId")) == association.reference_lineage_id), None)
+            if reference is None:
+                continue
+            reason = acceptance_reason(association)
+            if apply:
+                newsroom_reference_actions.review_reference_curation_as_signed_in_person(
+                    client.graphql, reference_id=str(reference["id"]), action="accept", note=reason, agent_label=_agent_option(options) or "accept-linked")
+            accepted.append({"referenceId": reference["id"], "lineageId": association.reference_lineage_id, "title": reference.get("title"), "reason": reason})
+        results.append({"corpusId": corpus_id, "pending": len(pending_references), "linkedReferences": len(planned), "accepted": len(accepted),
+                        "dryRun": not apply, "references": accepted})
+    if options.get("json"):
+        print(json.dumps(results, indent=2))
+        return
+    for result in results:
+        for row in result["references"]:
+            print(f"references\taccept-linked\t{'accepted' if not result['dryRun'] else 'would accept'}\t{row['referenceId']}\t{row['title'] or ''}\t{row['reason']}")
+        print(f"references\taccept-linked\t{result['corpusId']}\tpending {result['pending']}\tlinked {result['linkedReferences']}\t"
+              f"{'accepted' if not result['dryRun'] else 'would accept'} {result['accepted']}")
+
+
 def references_suggest_links(flags: list[str]) -> None:
     """``papyrus references suggest-links --corpus-id ID --reference-id ID [--dry-run]``.
 
