@@ -1,0 +1,20 @@
+{
+  "id": "PPY-dc2abf32-66f9-4ea5-b786-ba2e359c1d21",
+  "title": "Accept a Reference when someone links it to a Story, concept or Reference",
+  "description": "Ryan 2026-12-05: any Reference associated with anything is approved. Stream consumer on SemanticRelation (amplify/functions/linked-reference-acceptance) accepts a pending Reference at either end of a new confirmed link (uses_evidence, cites, see_also, tagged_with, related_to, supports, contradicts, derived_from; not suggested, not classifier-written), recorded as auto:linked with a rule vote. Backfill: papyrus references accept-linked --corpus-key KEY.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-05T16:04:09.797492Z",
+  "updated_at": "2026-12-05T16:04:09.798795Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -42,8 +42,11 @@ DEFAULT_PRECISION = 0.9
 DEFAULT_LATENCY_QUANTILE = 0.9
 WILSON_Z = 1.96   # two-sided 95%
 POLICY_KEYS = ("enabled", "precision", "latencyQuantile")
+LINKED_ACTOR = "auto:linked"   # a Reference a person linked to a Story, concept or another Reference (linked_reference_acceptance.py)
+
+
 def is_auto_actor(actor: Any) -> bool:
-    return str(actor or "").strip() in (AUTO_ACTOR, RULE_ACTOR)
+    return str(actor or "").strip() in (AUTO_ACTOR, RULE_ACTOR, LINKED_ACTOR)
 
 
 def validate_auto_accept(publication_id: str, raw: Any) -> dict[str, Any] | None:
@@ -178,7 +181,7 @@ def record_summary_after_accepts(client: Any, corpus_id: str, accepted: int, *, 
 
 
 def accept_reference_automatically(client: Any, reference: Mapping[str, Any], *, reason: str, evidence: Mapping[str, Any], now: str,
-                                   actor: str = AUTO_ACTOR) -> bool:
+                                   actor: str = AUTO_ACTOR, actor_kind: str | None = None) -> bool:
     """Accept one still-pending Reference, recording the vote on it. False when it is no longer pending or an editor touched it."""
     from .monitoring_router import human_actor
     current = client.get_record("Reference", reference["id"])
@@ -186,12 +189,12 @@ def accept_reference_automatically(client: Any, reference: Mapping[str, Any], *,
         return False
     if human_actor(str(current.get("curationStatusUpdatedBy") or "")):
         return False
-    by_rule = actor == RULE_ACTOR
+    recorded_actor_kind = actor_kind or (RULE_ACTOR_KIND if actor == RULE_ACTOR else CYCLOTRON_CURATION_ACTOR_KIND)
     # The vote is recorded on the Reference itself; Messages come only from people.
     client.update_record("Reference", {
         "id": reference["id"], "curationStatus": "accepted", "curationStatusKey": f"{current['corpusId']}#accepted",
         "curationStatusUpdatedAt": now, "curationStatusUpdatedBy": actor, "curationStatusReason": reason,
-        **vote_fields(RULE_ACTOR_KIND if by_rule else CYCLOTRON_CURATION_ACTOR_KIND),
+        **vote_fields(recorded_actor_kind),
         "reviewedFeedKey": global_key(REFERENCE_REVIEWED_FEED_KEY), "feedStateKey": feed_state_key({**current, "curationStatus": "accepted"}),   # a vote moves it to the rated feed; its prediction stays
         **medium_key_patch(current, curationStatus="accepted"), **public_key_patch(current, curationStatus="accepted"), "updatedAt": now})
     return True
