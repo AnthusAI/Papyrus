@@ -300,8 +300,7 @@ def review_count(context, count):
 
 @then('the gate allowed "{operation}" for that run because the person approved it in the review request')
 def gate_allowed_by_approval(context, operation):
-    record = _site(context).runs[_last_result(context)["runId"]]
-    answers = json.loads(record["output"])["gate"]["gate"]
+    answers = _site(context).stored_body(_last_result(context)["runId"])["output"]["gate"]["gate"]
     request_id = _only_review(context)["id"]
     assert [(a["operation"], a["answer"], a.get("approvedIn")) for a in answers] == [(operation, "allowed", request_id)], answers
 

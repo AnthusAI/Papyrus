@@ -95,7 +95,7 @@ def reason_is(context, reason):
 
 @then("no error is recorded on the run")
 def no_error(context):
-    assert context.update["error"] is None and context.update["errorSummary"] is None
+    assert context.client.stored_body("run-1")["error"] is None and context.update["errorSummary"] is None
 
 
 @then("the run's error says a nothing-to-do outcome needs a reason")
@@ -105,7 +105,7 @@ def error_says(context):
 
 @then("the error is kept on the run")
 def error_kept(context):
-    assert "could not be read" in context.update["errorSummary"] and context.update["error"] is not None
+    assert "could not be read" in context.update["errorSummary"] and context.client.stored_body("run-1")["error"] is not None
 
 
 @then('the run records the automation id and the subject "{kind}" "{subject}" at version "{version}"')

@@ -99,7 +99,7 @@ def none_filed(context):
 
 @then('the run record stores the gate\'s answer "{answer}" for "{operation}" under policy version {version:d}')
 def stores_answer(context, answer, operation, version):
-    gate = json.loads(_stored(context)["output"])["gate"] if isinstance(_stored(context)["output"], str) else _stored(context)["output"]["gate"]
+    gate = context.client.stored_body(_stored(context)["id"])["output"]["gate"]
     assert gate["policyVersion"] == version, gate
     assert [(entry["operation"], entry["answer"]) for entry in gate["gate"]] == [(operation, answer)], gate
 
