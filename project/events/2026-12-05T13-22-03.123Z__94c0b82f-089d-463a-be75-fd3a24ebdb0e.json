@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "94c0b82f-089d-463a-be75-fd3a24ebdb0e",
+  "issue_id": "PPY-fd9fcb20-e255-4b90-bb1f-b45a5d6ee45c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-05T13:22:03.123Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Editors cannot rebuild concept pages: knowledge snapshot needs operator AWS rights",
+    "description": "After tagging Stories with a concept, an editor cannot make the concept's wiki page list them: papyrus knowledge snapshot writes the site store with --site-bucket (operator AWS rights), and sites without a weekly knowledge run (Machines on Machines) never refresh it. Fix: papyrus knowledge snapshot --newsroom asks refreshSitePages (operation knowledge_snapshot), which schedules a knowledge-snapshot task in content-actions that writes the snapshot and re-renders the concept pages whose entity files changed. Refuses sites whose snapshot has beats (weekly run owns those).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

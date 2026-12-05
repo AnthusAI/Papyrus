@@ -1,0 +1,35 @@
+{
+  "id": "PPY-fd9fcb20-e255-4b90-bb1f-b45a5d6ee45c",
+  "title": "Editors cannot rebuild concept pages: knowledge snapshot needs operator AWS rights",
+  "description": "After tagging Stories with a concept, an editor cannot make the concept's wiki page list them: papyrus knowledge snapshot writes the site store with --site-bucket (operator AWS rights), and sites without a weekly knowledge run (Machines on Machines) never refresh it. Fix: papyrus knowledge snapshot --newsroom asks refreshSitePages (operation knowledge_snapshot), which schedules a knowledge-snapshot task in content-actions that writes the snapshot and re-renders the concept pages whose entity files changed. Refuses sites whose snapshot has beats (weekly run owns those).",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-e8c509ca-4a0e-41f8-b6f7-86ca30a21ced",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a44b489c-7425-4b6b-944b-12d082f3899f",
+      "author": "unknown",
+      "text": "Parked 2026-12-05 per Ryan ('Don't do it, just file it'): draft fix on branch fix/PPY-fd9fcb20-knowledge-snapshot-editor-lane, PR #2060 (converted to draft, not merged). Specs in features_backend/knowledge/knowledge-snapshot-editor-rebuild.feature pass locally.",
+      "created_at": "2026-12-05T13:22:45.732007Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9a5c5f2e-509d-4504-9dca-8659dc4a8f39",
+      "author": "unknown",
+      "text": "Parked 2026-12-05 per Ryan ('Don't do it, just file it'): draft fix on branch fix/PPY-fd9fcb20-knowledge-snapshot-editor-lane, PR #2060 (converted to draft, not merged). Specs in features_backend/knowledge/knowledge-snapshot-editor-rebuild.feature pass locally.",
+      "created_at": "2026-12-05T13:22:54.100537Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-05T13:22:03.122658Z",
+  "updated_at": "2026-12-05T13:22:54.112274Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
