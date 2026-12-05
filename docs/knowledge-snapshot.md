@@ -149,6 +149,17 @@ Files are written through the same writers as the projector, under the site's `u
 
 `--reproject` refuses to run when the re-projection would delete the pages of an item that stays published, or more than a tenth of the stored pages (and more than 20). The projector decides which pages each published item has from the site's `projection.json`, so a checkout of the site that is out of date can leave published items with no pages, and the projection would delete everything remembered for them. The refusal happens before any page is written (the `_data/knowledge/` files are already written by then); it lists how many pages are affected per top-level path, the published items concerned and the first 50 page keys, and exits 2. Check that `--static-dir` is a current checkout of the site; pass `--allow-deletions` only if the deletions are intended. When `--static-dir` is a git checkout with an upstream branch, the command also runs `git fetch` and prints a warning on stderr if the checkout is behind (`warning: --static-dir DIR is N commits behind origin/main; ...`). The warning never stops the run.
 
+### From an editor's sign-in: `--newsroom`
+
+```bash
+papyrus knowledge snapshot --newsroom              # rebuild in the newsroom, then re-render each concept page that changed
+papyrus knowledge snapshot --newsroom --dry-run    # says what it would do; writes nothing
+```
+
+Writing into the site store takes AWS rights an editor does not have, so after tagging Stories with a concept (`papyrus stories link-concept`) an editor runs `--newsroom`. The signed-in `refreshSitePages` mutation (operation `knowledge_snapshot`) schedules the `knowledge-snapshot` task in the content-actions function, which runs with the function's own rights (`src/papyrus_content/knowledge_snapshot/site_rebuild.py`): it builds the snapshot from the stored records with `--entity-href /wiki/{slug}/` and no beats, writes the files that changed under the projection lease, and re-renders each published wiki page whose `entityKey` names an entity file that was written or deleted. The command follows the job (key `knowledge#snapshot`) until it ends, like `papyrus ops content rerender`. Only the concept pages are re-rendered; index pages that read `index.json` pick up the new numbers when their cache ages out or on the next full render. A new concept still needs `papyrus knowledge wiki sync --apply` and `knowledge wiki publish` before it has a page to re-render.
+
+A site whose stored `index.json` has topic beats is refused: only its weekly knowledge run builds beats, and the editor rebuild would drop them. Spec: `features_backend/knowledge/knowledge-snapshot-editor-rebuild.feature`.
+
 ### Beats
 
 A beat is a site topic. There is no beat unless you choose a source: `--beats-config` takes a `topics` mapping like a site's `web/scoring.json` (`{key: {label, path}}`; an item belongs to the beat whose key is one of its front-matter `tags`); `--beats-category-set` takes the accepted root categories of a category set (an item belongs to a beat when it is a member of the accepted cluster the category came from, or carries the category key or name as a tag). `topicCount` is the number of beats.

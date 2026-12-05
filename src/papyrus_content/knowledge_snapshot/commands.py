@@ -597,7 +597,7 @@ def _snapshot_inputs(options: dict[str, Any]) -> tuple[Any, KnowledgeData, Snaps
             raise ValueError("--records builds offline: pass --out DIR, and not --site-bucket or --reproject.")
         return _OfflineContext(options["out"]), load_records_file(records_file), snapshot_options
     if not options.get("out") and not options.get("site-bucket"):
-        raise ValueError("Pass --out DIR (a local directory) or --site-bucket NAME (the site store).")
+        raise ValueError("Pass --newsroom (rebuild in the newsroom with your sign-in), --out DIR (a local directory) or --site-bucket NAME (the site store, operator).")
     if options.get("out") and options.get("site-bucket"):
         raise ValueError("Pass --out or --site-bucket, not both.")
     client = authoring_client(options)
@@ -642,8 +642,60 @@ def previous_cluster_history(context: Any, snapshot_options: SnapshotOptions) ->
     return {"schemaVersion": SCHEMA_VERSION, "weeks": weeks_from_archive(entries, include_unnamed=snapshot_options.unaccepted_clusters == UNACCEPTED_UNNAMED)}
 
 
+def knowledge_snapshot_in_newsroom(options: dict[str, Any]) -> None:
+    """``knowledge snapshot --newsroom``: the newsroom's content-actions function rebuilds the snapshot and the concept pages it changed
+    (``site_rebuild.py``), asked through the signed-in ``refreshSitePages`` lane, so an editor needs no AWS rights. Waits for the job to end."""
+    from ..page_refresh.cli import EXIT_FAILED, EXIT_REFUSED, EXIT_RUNNING, rerender_with_job, run_operator, run_signed_in  # noqa: PLC0415
+    from ..user_auth_mode import user_auth_requested  # noqa: PLC0415
+    from .site_rebuild import KNOWLEDGE_SNAPSHOT_OPERATION  # noqa: PLC0415
+
+    client, _claims = create_authoring_client()
+    if user_auth_requested():
+        lane = lambda name, arguments: run_signed_in(client, name, arguments)  # noqa: E731
+    else:
+        lane = lambda name, arguments: run_operator(name, arguments)  # noqa: E731
+    arguments = {"dryRun": True} if options.get("dry-run") is True else {}
+    result = rerender_with_job(lane, KNOWLEDGE_SNAPSHOT_OPERATION, arguments, check="papyrus knowledge snapshot --newsroom")
+    if options.get("json"):
+        print(json.dumps(result, indent=2, sort_keys=True))
+    else:
+        print(knowledge_snapshot_result_text(result))
+    if "error" in result and result.get("status") not in ("still-running", "unknown") and not result.get("rendered"):
+        raise SystemExit(EXIT_REFUSED)
+    if result.get("status") in ("still-running", "unknown"):
+        raise SystemExit(EXIT_RUNNING)
+    if not result.get("ok"):
+        raise SystemExit(EXIT_FAILED)
+
+
+def knowledge_snapshot_result_text(result: Mapping[str, Any]) -> str:
+    if result.get("dryRun"):
+        return f"knowledge\tsnapshot\tdry run\t{result.get('hint', 'nothing was written')}"
+    if result.get("status") in ("still-running", "unknown"):
+        return f"knowledge\tsnapshot\t{'STILL RUNNING, not failed' if result['status'] == 'still-running' else 'OUTCOME NOT KNOWN, not failed'}\t{result.get('error')}\tcheck: {result.get('check')}"
+    if "error" in result and not result.get("rendered"):
+        error = result["error"]
+        return f"knowledge\tsnapshot\trefused\t{error.get('message') if isinstance(error, dict) else error}"
+    lines = []
+    snapshot = result.get("snapshot") or {}
+    if snapshot:
+        lines.append(f"knowledge\tsnapshot\tasOf {result.get('asOf')}\t{snapshot.get('entities')} entities\t{snapshot.get('written')} written\t{snapshot.get('unchanged')} unchanged\t{snapshot.get('deleted')} deleted")
+    rendered = result.get("rendered") or {}
+    lines.append(f"knowledge\tsnapshot\tconcept pages\t{rendered.get('pages', 0)} re-rendered\t{rendered.get('count', 0)} files written")
+    lines.extend(f"knowledge\tsnapshot\terror\t{error}" for error in rendered.get("errors") or [])
+    if result.get("error") and not rendered.get("errors"):
+        lines.append(f"knowledge\tsnapshot\terror\t{result['error']}")
+    lines.append(f"knowledge\tsnapshot\t{'ok' if result.get('ok') else 'FAILED'}")
+    return "\n".join(lines)
+
+
 def knowledge_snapshot(flags: list[str]) -> None:
     options = parse_options(flags)
+    if options.get("newsroom") is True:
+        if options.get("out") or options.get("site-bucket") or options.get("records"):
+            raise ValueError("--newsroom runs the rebuild in the newsroom function: pass it without --out, --site-bucket or --records.")
+        knowledge_snapshot_in_newsroom(options)
+        return
     context, data, snapshot_options = _snapshot_inputs(options)
     files = build_files(data, snapshot_options, previous_cluster_history(context, snapshot_options))
     with context.leased() if hasattr(context, "leased") else nullcontext():

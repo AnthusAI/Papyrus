@@ -160,7 +160,6 @@ GENERATED: dict[str, tuple[str | None, str]] = {
   'knowledge run undo': (None, '?'),
   'knowledge runs': (None, 'reads'),
   'knowledge signals': (None, 'reads'),
-  'knowledge snapshot': (None, '?'),
   'knowledge topic-config': (None, '?'),
   'knowledge topics draft-add-topic': (None, '?'),
   'knowledge topics draft-archive-topic': (None, '?'),
