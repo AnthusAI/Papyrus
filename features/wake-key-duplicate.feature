@@ -43,3 +43,8 @@ Feature: A wake that already has its run is answered as a duplicate, and nothing
     When the wake "fact-check|story-1|v8|story.stage_entered" is started
     Then the answer says a run was created
     And the site holds 2 run records
+
+  Scenario: A started run keeps what it was given in its stored body, not in its row
+    When the wake "fact-check|story-1|v8|story.stage_entered" is started
+    Then the new run's row holds no input, output or error
+    And the new run's stored body holds the input it was given

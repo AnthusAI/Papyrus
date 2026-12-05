@@ -445,6 +445,7 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "newsroom:seed-required-procedures",
         "newsroom:register-procedure",
         "newsroom:check-wake-guard",
+        "newsroom:convert-run-bodies",
         "automations:list",
         "automations:show",
         "automations:runs",
@@ -1116,6 +1117,9 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
     elif route == "newsroom:check-wake-guard":
         from .wake_guard_check import procedures_check_wake_guard
         procedures_check_wake_guard(flags)
+    elif route == "newsroom:convert-run-bodies":
+        from .run_body_conversion import procedures_convert_run_bodies
+        procedures_convert_run_bodies(flags)
     elif route == "newsroom:register-procedure":
         from .site_procedures import procedures_register
         procedures_register(flags)

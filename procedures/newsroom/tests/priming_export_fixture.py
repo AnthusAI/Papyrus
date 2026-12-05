@@ -2,7 +2,9 @@
 import json
 from copy import deepcopy
 
+from papyrus_content import run_bodies
 from papyrus_content.reference_curation_store import card_id
+from papyrus_content.run_bodies_fakes import MemoryRunBodies
 
 CORPUS = "knowledge-corpus-distinctive"
 PUBLICATION = "distinctive"
@@ -34,11 +36,15 @@ def version(story, number, stage, by, *, state="superseded", reason="", date="20
             "metadata": json.dumps({"frontMatterYaml": f'date: "{date}"\ncaption: "x"\n'})}
 
 
-class FakeSite:
-    """list_records / list_by_index / get_record over dict tables. It has no write method, so a write cannot happen."""
+class FakeSite(MemoryRunBodies):
+    """list_records / list_by_index / get_record over dict tables. It has no write method, so a write cannot happen. A run's input and output are its stored body."""
 
     def __init__(self, references=(), automations=(), runs=(), versions=(), cards=None):
-        self.tables = {"Reference": list(references), "Automation": list(automations), "ProcedureRun": list(runs), "Item": list(versions)}
+        self.keep_run_bodies()
+        self.tables = {"Reference": list(references), "Automation": list(automations), "ProcedureRun": [], "Item": list(versions)}
+        for row in runs:
+            self.tables["ProcedureRun"].append({name: value for name, value in row.items() if name not in ("input", "output")})
+            self.keep_run_body(row["id"], {name: json.loads(row[name]) for name in ("input", "output") if row.get(name) is not None})
         self.cards = cards or {}
         self.calls = []
 
@@ -53,6 +59,8 @@ class FakeSite:
             return [{"id": f"def-{key}", "procedureKey": key}] if key in known else []
         if index == "procedureRunsByProcedure":
             return deepcopy([row for row in self.tables["ProcedureRun"] if row.get("procedureId") == key])
+        if index == run_bodies.ATTACHMENTS_BY_OWNER_INDEX:
+            return super().list_by_index(index, key)   # reading a run's stored body is not a write, and is not an index call of the export's own
         assert index == "itemsByLineageAndVersion"
         return deepcopy([row for row in self.tables["Item"] if row["lineageId"] == key])
 

@@ -18,7 +18,9 @@ import { PUBLICATION_TIME_ZONE_ENV } from "../../publication/scheduled-publishin
  *  run's attention key and records who and when).
  *  Undoing a run (PPY-e6f31e, `agents_undo`) takes back what the run's record says it wrote, only where the record still stands as the run left it: it reads a Story's versions and its
  *  suggestion fields and clears the suggestion (`updateItem`), takes Stories out of a review (`updateReviewRequest`), and withdraws a Delivery that had not gone with its Announcement
- *  (`updateDelivery`, `updateAnnouncementDecision`), each as a write conditional on the record's own state. It writes no Delivery text and sends nothing. */
+ *  (`updateDelivery`, `updateAnnouncementDecision`), each as a write conditional on the record's own state. It writes no Delivery text and sends nothing.
+ *  A run's input, output and error are its stored body, a model attachment (PPY-8b131e): the run view reads it (the attachment list and a download slot), and undoing a run
+ *  records itself in the stored output (an upload slot and its completion). */
 export const AUTOMATION_VIEW_FUNCTION_FIELDS = [
   "Query/fields/getAutomation",
   "Query/fields/getAnnouncementDecision",
@@ -34,12 +36,16 @@ export const AUTOMATION_VIEW_FUNCTION_FIELDS = [
   "Query/fields/listDeliveriesByDueKeyAndDueAt",
   "Query/fields/listItemsByLineageAndVersion",
   "Query/fields/listItemsByScheduleStateAndScheduledPublishAt",
+  "Query/fields/listModelAttachmentsByOwnerRoleAndSortKey",
   "Query/fields/listProcedureRunsByAttentionKeyAndDueAt",
   "Query/fields/listProcedureRunsByAutomationAndRequestedAt",
   "Query/fields/listProcedureRunsByProcedureAndRequestedAt",
   "Query/fields/listProcedureRunsByStatusAndRequestedAt",
   "Query/fields/listReviewRequestsByReviewStateKeyAndUpdatedAt",
   "Query/fields/listSemanticRelationsBySubjectState",
+  "Mutation/fields/completeModelAttachmentUpload",
+  "Mutation/fields/createModelAttachmentDownload",
+  "Mutation/fields/createModelAttachmentUpload",
   "Mutation/fields/updateAnnouncementDecision",
   "Mutation/fields/updateDelivery",
   "Mutation/fields/updateItem",
