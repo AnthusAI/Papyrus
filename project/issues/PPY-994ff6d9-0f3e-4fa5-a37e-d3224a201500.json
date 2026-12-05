@@ -3,7 +3,7 @@
   "title": "Promotion evidence: what a person sees before raising a rung",
   "description": "A site starts quiet and is promoted by a person, on evidence. For each agent, `papyrus agents evidence --id` and the agent's page show, from its runs at the current rung: how often people accepted, changed or rejected what it proposed or drafted, with the interval, read by index. The system may say 'ready to promote' when the lower bound of agreement meets the site's target, the same way automatic acceptance learns its threshold; it never promotes by itself. A demotion is one operation and takes effect at the next wake.\n\n**Acceptance criteria**\n- The evidence is computed from recorded decisions, not from a fixed count.\n- The system never changes a rung.\n- Demotion takes effect at the next wake.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- promotion-evidence.feature: proposals people accepted raise agreement; rejected ones lower it; too little evidence says so; a demotion applies to the next run.\n\n**Infrastructure as code touched:** None.\n\n**Part of:** Authorization: the autonomy ladder as configuration. Slice code E6 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 3,
   "assignee": null,
   "creator": null,
@@ -21,9 +21,24 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f7654eb2-79fd-464b-8577-7e1ed8ddfbb3",
+      "author": "home",
+      "text": "Branch feat/PPY-89f253-rating-agreement. Built with PPY-89f253: papyrus agents evidence --id AGENT (src/papyrus_content/agent_evidence.py): accepted, changed and rejected from recorded review answers and, for the rating agent, rated Stories; Wilson 95% interval shared with auto_accept; ready to promote when the lower bound meets the target (default 90%), 'too little evidence' when the interval still reaches it; scoped to decisions since the current rung began (--all-rungs for all); reads indexes only, never writes a rung. features_backend/agents/promotion-evidence.feature passes. The agent's page section is split out as PPY-f735b3a1 (needs a console read path); this ticket stays open until it ships.",
+      "created_at": "2026-12-05T16:16:21.479432Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "6078596e-23ff-4b5c-90d5-d53b339bd561",
+      "author": "home",
+      "text": "Branch feat/PPY-89f253-rating-agreement. Built with PPY-89f253: papyrus agents evidence --id AGENT (src/papyrus_content/agent_evidence.py): accepted, changed and rejected from recorded review answers and, for the rating agent, rated Stories; Wilson 95% interval shared with auto_accept; ready to promote when the lower bound meets the target (default 90%), 'too little evidence' when the interval still reaches it; scoped to decisions since the current rung began (--all-rungs for all); reads indexes only, never writes a rung. features_backend/agents/promotion-evidence.feature passes. The agent's page section is split out as PPY-f735b3a1 (needs a console read path); this ticket stays open until it ships.",
+      "created_at": "2026-12-05T16:16:27.354132Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:06.308084Z",
-  "updated_at": "2026-11-16T22:47:40.723439Z",
+  "updated_at": "2026-12-05T16:16:27.354418Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

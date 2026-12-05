@@ -69,15 +69,20 @@ def validate_auto_accept(publication_id: str, raw: Any) -> dict[str, Any] | None
 # --- what is learned -----------------------------------------------------------------------------------------------------------
 
 
-def wilson_lower_bound(successes: int, total: int, z: float = WILSON_Z) -> float:
-    """The Wilson score interval's lower bound for ``successes`` of ``total`` (0 when there are no trials)."""
+def wilson_interval(successes: int, total: int, z: float = WILSON_Z) -> tuple[float, float]:
+    """The Wilson score interval ``(lower, upper)`` for ``successes`` of ``total`` ((0.0, 1.0) when there are no trials)."""
     if total <= 0:
-        return 0.0
+        return 0.0, 1.0
     share = successes / total
     denominator = 1 + z * z / total
     centre = share + z * z / (2 * total)
     margin = z * math.sqrt((share * (1 - share) + z * z / (4 * total)) / total)
-    return max(0.0, (centre - margin) / denominator)
+    return max(0.0, (centre - margin) / denominator), min(1.0, (centre + margin) / denominator)
+
+
+def wilson_lower_bound(successes: int, total: int, z: float = WILSON_Z) -> float:
+    """The Wilson score interval's lower bound for ``successes`` of ``total`` (0 when there are no trials)."""
+    return wilson_interval(successes, total, z)[0] if total > 0 else 0.0
 
 
 def learn_threshold(votes: Sequence[tuple[float, bool]], precision: float) -> dict[str, Any]:

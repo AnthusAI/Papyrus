@@ -315,6 +315,8 @@ _ENTRIES = dict([
      "[--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]", "operator", "dry-run"),
   _e("agents set-rung", "Set how far one agent may go on this site (off, observe, propose, draft, prepare, publish_soft, publish_auto): writes its rung into the agent policy document as a new version with who, when and why. Admin who is a person only. A dry run that prints the policy entry before and after unless --apply. Refuses an unknown rung, a rung above what the agent's definition needs, and publish_auto while a hard floor forbids it.",
      "--id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE]... [--dir DIR] [--core DIR] [--apply]", "editor", "apply", ""),
+  _e("agents evidence", "What a person sees before raising an agent's rung: from the decisions people recorded on what it proposed (review answers; for the rating agent, Stories a person rated that it had suggested stars for), how many were accepted, changed or rejected, the agreement with its 95% interval, and whether it is ready to promote (the lower bound meets the target). For the rating agent it breaks the changes down by direction (raised, lowered) and by section. By default only decisions since the agent's current rung began. Reads indexes only; it never changes a rung.",
+     "--id AGENT [--target SHARE] [--all-rungs] [--dir DIR] [--core DIR]", "editor", "reads", ""),
   _e("agents set-budget", "Set the site's AI budget for paid agent work (an amount in US dollars for each day, week or month): a new version of the agent policy with who, when and why. Admin who is a person only. At the budget paid wakes wait for the next cycle and one flag a cycle is raised; --apply also puts the waiting wakes back on the queue, oldest first, and each re-checks the new budget. A dry run that prints the budget before and after and the waiting wakes unless --apply. With --agent and --per-run it sets one agent's budget for a single run instead, which never stops a run: a run over it raises one flag with the figures, as a run far above the agent's own cost history does.",
      "--amount USD --period day|week|month --reason TEXT [--apply] | --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]", "editor", "apply", ""),
   # ---- agents poke-in (the operation table is the source of the flags; a test keeps these in step) -------------------------------------------
@@ -505,7 +507,7 @@ GROUP_ORDER = {
               "check-links", "lens-check", "measure", "next", "step", "versions", "note", "agent-note"],
   "pod": ["init", "id", "check", "build", "load"],
   "account": ["plan", "up", "render"],
-  "agents": ["validate", "apply", "schedules", "listeners", "set-rung", "set-budget"],
+  "agents": ["validate", "apply", "schedules", "listeners", "set-rung", "set-budget", "evidence"],
   "knowledge": ["concepts", "entities", "query"],
   "knowledge concepts": ["search", "related"],
   "knowledge entities": ["list", "link"],
