@@ -288,6 +288,7 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "references:list-predictions",
         "references:audit",
         "references:auto-accept",
+        "references:accept-linked",
         "references:suggest-links",
         "references:retire-junk-suggestions",
         "references:review-classification",
@@ -704,6 +705,9 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
     elif route == "references:auto-accept":
         from .references_commands import references_auto_accept
         references_auto_accept(flags)
+    elif route == "references:accept-linked":
+        from .references_commands import references_accept_linked
+        references_accept_linked(flags)
     elif route == "references:suggest-links":
         from .references_commands import references_suggest_links
         references_suggest_links(flags)

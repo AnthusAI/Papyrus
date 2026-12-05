@@ -279,6 +279,7 @@ GENERATED: dict[str, tuple[str | None, str]] = {
   'reader feedback': (None, '?'),
   'references approve': (None, '?'),
   'references audit': (None, 'reads'),
+  'references accept-linked': (None, 'writes'),
   'references auto-accept': (None, '?'),
   'references backfill-corpus-storage-paths': (None, 'writes'),
   'references backfill-feed-keys': (None, 'writes'),
