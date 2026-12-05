@@ -8,7 +8,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "infra/monitoring/papyrus-monitoring.yaml"
-COLLECTOR = {"DecisionReadyRule", "RouterCollectSchedule"}
+COLLECTOR = {"DecisionReadyRule", "RouterCollectSchedule", "HeldRouterCollectSchedule"}
 STATEFUL = {"AWS::Events::Rule", "AWS::Scheduler::Schedule"}
 
 
@@ -47,6 +47,15 @@ def step_collect(context):
     props = context.template["Resources"]["RouterCollectSchedule"]["Properties"]
     assert props["ScheduleExpression"] == "rate(2 minutes)"
     assert json.loads(props["Target"]["Input"])["task"] == "collect"
+    assert props["State"] == {"Ref": "DecisionCollectionState"}
+
+
+@then("the held monitors' 15-minute collect schedule's state is the DecisionCollectionState parameter")
+def step_held_collect(context):
+    props = context.template["Resources"]["HeldRouterCollectSchedule"]["Properties"]
+    assert props["ScheduleExpression"] == "rate(15 minutes)"
+    event = json.loads(props["Target"]["Input"])
+    assert event["task"] == "collect" and event["monitorIds"]
     assert props["State"] == {"Ref": "DecisionCollectionState"}
 
 

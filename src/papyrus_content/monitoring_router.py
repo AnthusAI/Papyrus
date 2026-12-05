@@ -308,7 +308,7 @@ def validate_router_config(raw: dict) -> dict:
         print(json.dumps({"router": "ignored_retired_config", "fields": retired}))
     decisions = str(raw.get("decisions") or "cyclotron")
     if decisions not in DECISIONS:
-        raise ValueError("router decisions must be cyclotron or direct")
+        raise ValueError("router decisions must be cyclotron, direct or hold")
     publications = validate_router_publications(raw)
     if decisions != "direct" and raw.get("rule") is not None:
         raise ValueError("router rule applies only to decisions: direct")
@@ -318,11 +318,23 @@ def validate_router_config(raw: dict) -> dict:
                 "holdDecisions": raw.get("holdDecisions") is True,
                 "decisions": decisions, "feedback": False, "publications": publications,
                 "cyclotron": None, "rule": rule, **account_scope}
-    if decisions == "hold":   # no Cyclotron yet (Distinctive Mark): collect and enrich, never decide; no cyclotron block needed
+    if decisions == "hold":
+        # Hold never posts a decision. Without a cyclotron block there is no Cyclotron at all (Distinctive Mark). With one, hold means
+        # "settle only": the Cyclotron jobs the monitor already posted are still collected and delivered (the collector and the doorbell
+        # build a client from the block); routing and feedback stay off. The block is validated exactly as a cyclotron monitor's.
         return {"mode": mode, "enabled": raw.get("enabled", True) is not False, "holdDecisions": True,
                 "decisions": decisions, "feedback": False, "publications": publications,
-                "cyclotron": None, "rule": None, **account_scope}
-    cyclotron = raw.get("cyclotron") or {}
+                "cyclotron": validate_cyclotron_block(raw["cyclotron"], mode) if raw.get("cyclotron") is not None else None,
+                "rule": None, **account_scope}
+    return {"mode": mode, "enabled": raw.get("enabled", True) is not False,
+            "holdDecisions": raw.get("holdDecisions") is True,
+            "decisions": decisions, "feedback": True,   # always: editors' votes on Cyclotron-decided stories are sent in live mode
+            "publications": publications, "cyclotron": validate_cyclotron_block(raw.get("cyclotron") or {}, mode), **account_scope}
+
+
+def validate_cyclotron_block(cyclotron: dict, mode: str) -> dict:
+    if not isinstance(cyclotron, dict):
+        raise ValueError("router cyclotron must be an object")
     endpoint = urlsplit(str(cyclotron.get("endpoint") or ""))
     match = EXECUTE_API_HOST.match(endpoint.netloc)
     if (endpoint.scheme != "https" or not match or endpoint.path not in ("", "/") or endpoint.query
@@ -342,14 +354,9 @@ def validate_router_config(raw: dict) -> dict:
     rate = cyclotron.get("maxRequestsPerSecond", LAB_REQUESTS_PER_SECOND)
     if isinstance(rate, bool) or not isinstance(rate, (int, float, Decimal)) or not rate > 0:
         raise ValueError("router cyclotron.maxRequestsPerSecond must be a positive number")
-    return {"mode": mode, "enabled": raw.get("enabled", True) is not False,
-            "holdDecisions": raw.get("holdDecisions") is True,
-            "decisions": decisions, "feedback": True,   # always: editors' votes on Cyclotron-decided stories are sent in live mode
-           
-            "publications": publications,
-            "cyclotron": {"endpoint": f"https://{endpoint.netloc}", "region": match.group(1), "accountId": account,
-                          "runId": run_id, "bindingRevision": revision, "roleArn": role_arn, "pollSeconds": poll,
-                          "maxRequestsPerSecond": float(rate)}, **account_scope}
+    return {"endpoint": f"https://{endpoint.netloc}", "region": match.group(1), "accountId": account,
+            "runId": run_id, "bindingRevision": revision, "roleArn": role_arn, "pollSeconds": poll,
+            "maxRequestsPerSecond": float(rate)}
 
 
 def email_routing_fingerprint(config: dict) -> str:
@@ -1380,7 +1387,7 @@ class Router:
         self.active_publications = None
         self.nowait = False        # live Cyclotron sweeps post and check once; the collect window does the waiting
         self.post_allowed = True   # the collector sets this False: it never sends a new POST
-        self.holding = config.get("holdDecisions") is True and not hold_override   # CONFIG#router holdDecisions: no decide POST; enrichment, polling and feedback still run. hold_override (event holdOverride=false) lifts it for this invocation only
+        self.holding = config.get("decisions") == "hold" or (config.get("holdDecisions") is True and not hold_override)   # CONFIG#router holdDecisions: no decide POST; enrichment, polling and feedback still run. hold_override (event holdOverride=false) lifts it for this invocation only
         self.max_decisions, self.posted, self.capped = max_decisions, [], False   # canary: at most max_decisions new decide POSTs this run (combined or per publication); `posted` is what was sent
         self.combined_unavailable = False   # a 404 from POST /machine/decisions, remembered for the run
         self._prefetched_references: dict[tuple[str, str], dict | None] = {}   # (publicationId, referenceId) -> row read in a batch of 25
@@ -1408,8 +1415,7 @@ class Router:
 
     def lab_paused(self) -> bool:
         """True while the lab asked this monitor to wait (a 429/503 earlier): no run calls the lab until then."""
-        return (self.cyclotron is not None and self.config["mode"] == "live" and self.config["decisions"] == "cyclotron"
-                and self.lab_backoff_until() > self.now)
+        return self.cyclotron is not None and self.config["mode"] == "live" and self.lab_backoff_until() > self.now
 
     def paused_result(self) -> dict:
         return {"status": "stopped", "stoppedBy": "lab_backoff", "errors": [],
@@ -1491,7 +1497,7 @@ class Router:
     def route_claim(self, disc: dict):
         """Yields True while this invocation is the only writer of the route. The route pass, the collector and a doorbell each take the claim
         around `live`, so a bell can deliver one route while a pass holds the router lock for minutes, and neither overwrites the other's save."""
-        if self.config["mode"] != "live" or self.config["decisions"] != "cyclotron":
+        if self.config["mode"] != "live" or self.config.get("cyclotron") is None:
             yield True
             return
         sk = ROUTE_CLAIM_PREFIX + route_key(disc)
@@ -1512,7 +1518,7 @@ class Router:
         """A Decision Ready doorbell: find the one route that holds the job by its pointer (a key read, never a scan) and run `live` on it, polling
         the lab once. Posts nothing and takes no pass-wide lock. A job nobody points at (a held web or papers monitor's, or one this monitor
         does not own) and a job whose route no longer waits for it are left alone."""
-        if self.config["mode"] != "live" or self.config["decisions"] != "cyclotron":
+        if self.config["mode"] != "live" or self.config.get("cyclotron") is None:
             return {"status": "ignored", "reason": "not a live Cyclotron monitor"}
         if self.lab_paused():
             return {"status": "lab_backoff"}
@@ -2507,7 +2513,7 @@ class Router:
                         key: value for key, value in route["decision"].get("publications", {}).items()
                         if key in allowed}
             if not route.get("decision"):
-                if self.config["decisions"] == "hold":
+                if self.config["decisions"] == "hold" and not (route.get("combinedJob") or route.get("jobs")):
                     self.enrichment_for(disc, route)   # captured and summarized now; decided once a Cyclotron is bound
                     raise NotPosting()
                 if self.config["decisions"] == "direct":
@@ -2723,7 +2729,7 @@ class Router:
 
     def collect(self) -> dict:
         """The collector task: poll the stored jobs, deliver the finished ones, post nothing."""
-        if self.config["mode"] != "live" or self.config["decisions"] != "cyclotron":
+        if self.config["mode"] != "live" or self.config.get("cyclotron") is None:   # a held monitor with a cyclotron block settles what it posted
             return {"status": "complete", "stoppedBy": None, "errors": [], "waitingForClassifier": []}
         if self.lab_paused():
             return self.paused_result()
@@ -3339,7 +3345,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         # the route's own claim (Router.route_claim) is what keeps it from a pass working on the same route.
         if not job_id:
             return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "the doorbell task needs a jobId"}
-        if cyclotron is None and config["mode"] == "live" and config["decisions"] == "cyclotron":
+        if cyclotron is None and config["mode"] == "live" and config.get("cyclotron") is not None:
             cyclotron = (cyclotron_factory or (lambda c: CyclotronClient(c, sign=sigv4_signer(c, assume_invoker(c)))))(config)
         router = Router(store, config, monitor_id=monitor_id, now=now, run_id=run_id, cyclotron=cyclotron,
                         appsync=appsync, deliver=deliver, context_receipt=context_receipt, time_left=time_left,
@@ -3363,7 +3369,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
             return {"monitorId": monitor_id, "runId": run_id, "status": "complete", "reopened": reopen_stale_finals(store, monitor_id)}
         if task == "backfill-job-pointers":
             return {"monitorId": monitor_id, "runId": run_id, "status": "complete", **backfill_job_pointers(store, monitor_id, now)}
-        if cyclotron is None and config["mode"] == "live" and config["decisions"] == "cyclotron":
+        if cyclotron is None and config["mode"] == "live" and config.get("cyclotron") is not None:
             cyclotron = (cyclotron_factory or (lambda c: CyclotronClient(c, sign=sigv4_signer(c, assume_invoker(c)))))(config)
         if task == "cyclotron-status":
             # Its own task: no Router, no sweep, no feedback, no receipt, no lab-wide pause; the newsroom home page reads what it writes.
@@ -3403,7 +3409,12 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         store.release_router_lock(monitor_id, owner, sk=lock_sk)
 
 
-DOORBELL_MONITORS = ("hn", "huggingface", "ttab")   # monitors that may carry a CONFIG#router item
+WEB_MONITORS = tuple(f"web-{publication}" for publication in
+                     ("anth-us", "p-apyr-us", "threat-intelligence", "data-parade", "pilobol-us", "shipped", "distinctive"))
+#: Every monitor that may carry a CONFIG#router item, held ones included: a held monitor with a cyclotron block still settles the jobs it posted, so
+#: its bell must ring too. A monitor with no config, or none bound to the event's run, costs one key read. A test keeps this list equal to the
+#: monitors the stack schedules (infra/monitoring/papyrus-monitoring.yaml); add a new monitor here.
+DOORBELL_MONITORS = ("hn", "huggingface", "ttab", "papers-arxiv-ai", "papers-arxiv-security", "papers-huggingface", "feed-metr", *WEB_MONITORS)
 DECISION_SOURCE, DECISION_DETAIL_TYPE = "cyclotron.lab", "Decision Ready"
 DECISION_FIELDS = ("accountId", "runId", "jobId", "requestId", "itemId")
 
@@ -3573,6 +3584,7 @@ def invoke_self(context, payload: dict) -> None:
 @request_meter.metered_handler("router")
 def handler(event, context):
     """EventBridge Scheduler entry point. `{"task": "route"|"collect"|"backfill-job-pointers"|"feedback"|"monitor-stories"|"auto-accept"|"research-assignments"|"cyclotron-status"|"suggest-unchecked"}` limits the pass (operator debugging).
+    `{"task": "collect", "monitorIds": [...]}` starts one collect per monitor (the held monitors' settle-only schedule).
     `{"task": "monitor-stories"|"auto-accept"|"research-assignments", "monitorId": "hn", "publicationId": "anth-us"}` runs only that publication, with the whole time budget and its own lock;
     without a publicationId the task only fans out one such invocation per publication."""
     import boto3  # provided by the Lambda runtime
@@ -3600,6 +3612,12 @@ def handler(event, context):
     cap = event.get("maxDecisions")
     if "maxDecisions" in event and (not isinstance(cap, int) or isinstance(cap, bool) or cap < 1):
         raise ValueError("maxDecisions must be a positive integer")
+    if event.get("task") == "collect" and event.get("monitorIds"):
+        # The held monitors' safety-net collect: one schedule starts one collect per monitor, each in its own invocation (its own time budget and lock).
+        for monitor_id in event["monitorIds"]:
+            invoke_self(context, {"task": "collect", "monitorId": str(monitor_id)})
+        print(json.dumps({"collect": "fanned-out", "monitors": list(event["monitorIds"])}))
+        return {"status": "fanned-out", "monitors": list(event["monitorIds"])}
     result = run_router(store, str(event.get("monitorId") or "hn"), task=event.get("task"), time_left=remaining, source_ids=event.get("sourceIds"),
                         cognito=cognito, start_procedure=starter, enricher=enricher, previewer=attach_preview, max_decisions=cap,
                         story_transport=story_transport, embedding_key=embedding_key,

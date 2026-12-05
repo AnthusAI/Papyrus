@@ -1998,6 +1998,27 @@ Resources:
         DeadLetterConfig:
           Arn: !GetAtt RouterDeadLetterQueue.Arn
 
+  HeldRouterCollectSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-held-router-collect
+      Description: >-
+        Safety net for the held monitors (decisions "hold" with a cyclotron block): every 15 minutes, one collect per monitor, each in its own
+        invocation, delivers the decisions on the Cyclotron jobs they posted before the hold. The Decision Ready doorbell delivers each job as it
+        finishes; this catches a bell that was missed. It posts nothing and the monitors' own schedules stay off (DecisionCollectionState, not ScheduleState).
+      ScheduleExpression: rate(15 minutes)
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref DecisionCollectionState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"collect","monitorIds":["web-anth-us","web-p-apyr-us","web-threat-intelligence","web-data-parade","web-pilobol-us","web-shipped","papers-arxiv-security","papers-huggingface"]}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
   CyclotronDecisionsBus:
     Type: AWS::Events::EventBus
     Properties:

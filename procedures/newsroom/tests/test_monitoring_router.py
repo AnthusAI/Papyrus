@@ -3254,3 +3254,136 @@ def test_the_stack_schedules_the_status_task_hourly_for_hn_and_distinctive_witho
     assert sorted(found) == ["hn", "web-distinctive"]
     for properties in found.values():
         assert properties["ScheduleExpression"].endswith(" * * ? *)") and properties["Target"]["RetryPolicy"]["MaximumRetryAttempts"] == 0
+
+
+# --- a held monitor settles the jobs it already posted ----------------------------------------------------
+
+def hold_after_posting(table):
+    """The 2026-12-02 switch: the stored config now says decisions hold, and still carries its cyclotron block."""
+    table.items[("MONITOR#hn", "CONFIG#router")]["decisions"] = "hold"
+
+
+def test_hold_validation_with_a_cyclotron_block_means_settle_only():
+    parsed = validate_router_config(router_config(decisions="hold"))
+    assert parsed["decisions"] == "hold" and parsed["holdDecisions"] is True and parsed["feedback"] is False
+    assert parsed["cyclotron"] == validate_router_config(router_config())["cyclotron"]
+
+
+def test_hold_validation_without_a_cyclotron_block_has_no_cyclotron_at_all():
+    raw = router_config(decisions="hold")
+    del raw["cyclotron"]
+    parsed = validate_router_config(raw)
+    assert parsed["cyclotron"] is None and parsed["holdDecisions"] is True and parsed["feedback"] is False
+
+
+@pytest.mark.parametrize("bad", [{"endpoint": "https://example.org"}, {"roleArn": ""}, {"accountId": ""}, {"pollSeconds": 1}])
+def test_hold_validation_checks_a_present_cyclotron_block_like_a_cyclotron_monitors(bad):
+    with pytest.raises(ValueError):
+        validate_router_config(router_config(decisions="hold", cyclotron={**router_config()["cyclotron"], **bad}))
+
+
+def test_a_held_monitor_delivers_the_decisions_on_jobs_it_posted_before_the_hold(table3):
+    store, cyclotron = posted_three(table3)
+    hold_after_posting(table3)
+    delivery = Delivery()
+    result = run_with(table3, store, cyclotron, now=2300, deliver=delivery, task="collect")
+    assert result["status"] == "complete" and result["counts"]["routed"] == 3
+    assert set(routing_of(table3).values()) == {"routed"}
+    assert sorted({call[1] for call in delivery.calls}) == ["101", "102", "103"] and len(delivery.calls) == 9
+    assert combined_posts(cyclotron) == []
+
+
+def test_a_held_monitor_posts_nothing_even_when_asked_to_route_or_overridden(table3):
+    store, cyclotron = combined_setup(table3, decisions="hold")
+    for kwargs in ({}, {"hold_override": True}, {"task": "collect"}):
+        run_with(table3, store, cyclotron, **kwargs)
+    assert cyclotron.calls == [] and cyclotron.combined_calls == []
+    assert set(routing_of(table3).values()) == {"collected"}
+    assert not [k for k in table3.items if k[1].startswith("JOB#")]
+
+
+def test_a_held_route_pass_settles_what_was_posted_and_never_posts_the_rest(table3):
+    store, cyclotron = posted_three(table3)
+    hold_after_posting(table3)
+    del table3.items[("MONITOR#hn", "ROUTE#103#000001")]["combinedJob"]   # one story was never posted
+    result = run_with(table3, store, cyclotron, now=2300, hold_override=True)
+    assert routing_of(table3) == {"DISC#101#000001": "routed", "DISC#102#000001": "routed", "DISC#103#000001": "collected"}
+    assert combined_posts(cyclotron) == [] and cyclotron.calls == []   # no decide POST and no feedback POST
+    assert result["stoppedBy"] in ("decisions_held", "awaiting")
+
+
+def test_a_held_monitors_delivery_leaves_feedback_off(table3):
+    store, cyclotron = posted_three(table3)
+    hold_after_posting(table3)
+    run_with(table3, store, cyclotron, now=2300, task="collect")
+    delivered = [v for k, v in table3.items.items() if k[1].startswith("DELIV#")]
+    assert len(delivered) == 9 and not any("gsi1pk" in row for row in delivered)
+    assert [c for c in cyclotron.combined_calls if c[0] == "POST"] == [] and cyclotron.calls == []
+
+
+def test_a_bell_for_a_held_monitors_job_delivers_it(table3):
+    store, cyclotron = posted_three(table3)
+    hold_after_posting(table3)
+    delivery = Delivery()
+    outcome = bell(table3, store, cyclotron, "cjob-1", deliver=delivery)
+    assert outcome["collected"]["hn"] == "checked" and jobs_asked(cyclotron) == ["cjob-1"]
+    assert routing_of(table3) == {"DISC#101#000001": "collected", "DISC#102#000001": "routed", "DISC#103#000001": "collected"}
+    assert combined_posts(cyclotron) == []
+
+
+def test_the_doorbell_rings_every_monitor_that_can_hold_a_router_config_including_held_ones(table):
+    for monitor in ("web-shipped", "papers-arxiv-security", "web-distinctive"):
+        table.put_item(router_config(decisions="hold") | {"pk": f"MONITOR#{monitor}"})
+    outcome, calls = ring(table, decision_event())
+    assert sorted(calls) == ["papers-arxiv-security", "web-distinctive", "web-shipped"]
+    assert outcome["status"] == "delivered"
+
+
+def test_the_doorbell_list_is_every_monitor_the_stack_schedules():
+    template = (Path(__file__).resolve().parents[3] / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
+    scheduled = set(re.findall(r'"monitorId":"([a-z0-9-]+)"', template))
+    assert scheduled <= set(mr.DOORBELL_MONITORS), scheduled - set(mr.DOORBELL_MONITORS)
+    assert len(set(mr.DOORBELL_MONITORS)) == len(mr.DOORBELL_MONITORS)
+
+
+def test_web_distinctive_with_no_cyclotron_is_unchanged_by_the_settle_path(table3):
+    raw = router_config(decisions="hold") | {"pk": "MONITOR#web-distinctive"}
+    del raw["cyclotron"]
+    table3.put_item(raw)
+    built, statuses = [], {}
+    for task in ("collect", None, "doorbell"):
+        statuses[task] = run_router(RouterStore(table3), "web-distinctive", now=2000, task=task, job_id="x", appsync=lambda e: object(),
+                                    deliver=Delivery(), context_receipt=lambda c, p: {},
+                                    cyclotron_factory=lambda c: built.append(c))["status"]
+    assert built == []   # no client was ever built: there is no Cyclotron
+    assert statuses["collect"] == "complete" and statuses["doorbell"] == "ignored", statuses
+    assert not [k for k in table3.items if k[1].startswith("JOB#")]   # and it posted nothing
+    outcome, calls = ring(table3, decision_event())
+    assert "web-distinctive" not in calls
+
+
+def test_the_pointer_backfill_covers_a_held_monitors_jobs(table3):
+    store, cyclotron = posted_three(table3)
+    for key in [k for k in table3.items if k[1].startswith("JOB#")]:
+        del table3.items[key]
+    hold_after_posting(table3)
+    assert bell(table3, store, cyclotron, "cjob-0")["collected"]["hn"] == "unknown_job"
+    first = run_with(table3, store, cyclotron, task="backfill-job-pointers")
+    assert first["status"] == "complete" and first["written"] == 3
+    assert bell(table3, store, cyclotron, "cjob-0")["collected"]["hn"] == "checked"
+
+
+def test_the_held_collect_schedule_starts_one_collect_per_monitor(monkeypatch):
+    started = []
+    monkeypatch.setattr(mr, "invoke_self", lambda context, payload: started.append(payload))
+    monkeypatch.setattr(mr, "RouterStore", lambda table: object())
+    monkeypatch.setitem(sys.modules, "boto3", type("B", (), {"resource": staticmethod(lambda n: type("R", (), {"Table": staticmethod(lambda t: None)})()),
+                                                              "client": staticmethod(lambda n: None)}))
+    monkeypatch.setenv("TABLE_NAME", "t")
+    monkeypatch.setattr(mr.agent_wakes, "wake_sender", lambda: None)
+    out = mr.handler({"task": "collect", "monitorIds": ["web-shipped", "papers-arxiv-security"]}, None)
+    assert started == [{"task": "collect", "monitorId": "web-shipped"}, {"task": "collect", "monitorId": "papers-arxiv-security"}]
+    assert out["status"] == "fanned-out"
+    template = (Path(__file__).resolve().parents[3] / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
+    schedule = template.split("  HeldRouterCollectSchedule:")[1].split("\n\n")[0]
+    assert "State: !Ref DecisionCollectionState" in schedule and '"task":"collect"' in schedule
