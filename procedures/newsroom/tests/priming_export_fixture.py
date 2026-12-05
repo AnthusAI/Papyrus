@@ -42,11 +42,15 @@ class FakeSite(MemoryRunBodies):
     def __init__(self, references=(), automations=(), runs=(), versions=(), cards=None):
         self.keep_run_bodies()
         self.tables = {"Reference": list(references), "Automation": list(automations), "ProcedureRun": [], "Item": list(versions)}
-        for row in runs:
-            self.tables["ProcedureRun"].append({name: value for name, value in row.items() if name not in ("input", "output")})
-            self.keep_run_body(row["id"], {name: json.loads(row[name]) for name in ("input", "output") if row.get(name) is not None})
         self.cards = cards or {}
         self.calls = []
+        for row in runs:
+            self.add_run(row)
+
+    def add_run(self, row):
+        """A run as the runner left it: its row, and its input and output as its stored body."""
+        self.tables["ProcedureRun"].append({name: value for name, value in row.items() if name not in ("input", "output")})
+        self.keep_run_body(row["id"], {name: json.loads(row[name]) for name in ("input", "output") if row.get(name) is not None})
 
     def list_records(self, model):
         self.calls.append(("list", model))
