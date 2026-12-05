@@ -606,7 +606,9 @@ Feedback runs in the same invocation after routing (one lock, one schedule); a
 failed feedback pass never fails routing, and `{"task":"route"}`, `{"task":"collect"}` or `{"task":"feedback"}`
 limits an operator-invoked run. [Automatic acceptance](#automatic-acceptance) is not part of a routing run: it has its own hourly schedules
 and runs once per publication. A second schedule runs `{"task":"collect"}` every 2 minutes to deliver jobs that
-were still running when the route run ended ([post first, then collect](#post-first-then-collect)).
+were still running when the route run ended ([post first, then collect](#post-first-then-collect)). That schedule and the
+decision-ready doorbell follow their own stack parameter, `DecisionCollectionState`, not `ScheduleState`: collect posts nothing
+new, so the decisions on jobs already posted are delivered even while the monitors' schedules are off.
 
 ## Dry-run and live
 
@@ -1187,7 +1189,7 @@ its signed GET.
   "cyclotron-decision/v1", accountId, runId, jobId, requestId, itemId, bindings, status:
   "complete"|"failed"}`. A job posted under `cyclotron-publication/v1` rings in that contract, with
   `publications` for `bindings`; the router accepts both. Delivery is at least once; resends are harmless.
-- **Rule** `papyrus-monitoring-decision-ready` (state follows `ScheduleState`) invokes the router
+- **Rule** `papyrus-monitoring-decision-ready` (state follows `DecisionCollectionState`, like the 2-minute collector) invokes the router
   Lambda with the event unchanged, with a small retry policy and the router dead-letter queue.
 - **Handler**: a strictly validated event is accepted; anything malformed is dropped with a log line
   (it never raises, so EventBridge never retries it). Monitors are not derived from `itemId`. The
