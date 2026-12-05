@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from ..categories_steering import semantic_state_key
+from ..reference_links import CONCEPT_TAG_PREDICATES
 from ..projection.model import ItemSummary
 from ..projection.source import is_projectable, summary_from_row
 from .cluster_records import cluster_from_proposal
@@ -18,6 +19,7 @@ from .model import (
     DESCRIPTION_DRAFT,
     DESCRIPTION_NONE,
     DESCRIPTION_REVIEWED,
+    LINK_CONCEPT_TAG,
     LINK_EXTRACTOR,
     LINK_MONITOR,
     Beat,
@@ -34,6 +36,7 @@ from .parallel import DEFAULT_WORKERS, map_with_clients
 from .publish_run import NODE_KIND, is_item_mention, is_reference_mention, json_object
 
 CURRENT = "current"
+TAGGABLE_SUBJECT_KINDS = ("item", "reference")
 
 UrlResolver = Callable[[ItemSummary], str | None]
 
@@ -132,6 +135,16 @@ def relations_of_nodes(client: Any, node_rows: Iterable[Mapping[str, Any]], *, w
     return sorted(seen.values(), key=lambda row: row["id"])
 
 
+def is_concept_tag(row: Mapping[str, Any]) -> bool:
+    """A story or Reference a person (or a newsroom procedure) tagged with a concept: ``tagged_with``, or the legacy ``related_to``,
+    from an item or a reference to a ``semanticNode``. Only a current tag reaches here, and a current tag is a confirmed one."""
+    return (
+        str(row.get("predicate") or "") in CONCEPT_TAG_PREDICATES
+        and row.get("subjectKind") in TAGGABLE_SUBJECT_KINDS
+        and row.get("objectKind") == NODE_KIND
+    )
+
+
 def links_and_relations(relation_rows: Iterable[Mapping[str, Any]]) -> tuple[list[ItemLink], list[NodeRelation]]:
     links: list[ItemLink] = []
     relations: list[NodeRelation] = []
@@ -149,6 +162,8 @@ def links_and_relations(relation_rows: Iterable[Mapping[str, Any]]) -> tuple[lis
                     source=str(metadata.get("linkSource") or LINK_EXTRACTOR),
                 )
             )
+        elif is_concept_tag(row):
+            links.append(ItemLink(item_key=str(row["subjectLineageId"]), node_lineage_id=str(row["objectLineageId"]), confirmed=True, source=LINK_CONCEPT_TAG))
         elif is_record_mention(row):
             links.append(ItemLink(item_key=str(row["subjectLineageId"]), node_lineage_id=str(row["objectLineageId"]), confirmed=confirmed, source=LINK_MONITOR))
         elif row.get("subjectKind") == NODE_KIND and row.get("objectKind") == NODE_KIND:
