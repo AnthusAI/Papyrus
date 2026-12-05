@@ -5,7 +5,7 @@ Feature: The decision collector has its own switch, apart from the monitors
   So the monitors can stay off while the decisions already made still reach the newsroom as References.
 
   Background:
-    Given the monitoring stack template
+    Given the monitoring stack template with its parameters
 
   Scenario: The doorbell and the collect schedule follow the collector's switch
     Then the decision-ready rule's state is the DecisionCollectionState parameter

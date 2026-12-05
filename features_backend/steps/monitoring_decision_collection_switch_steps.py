@@ -27,7 +27,7 @@ def load_template():
     return yaml.load(TEMPLATE.read_text(), Loader)
 
 
-@given("the monitoring stack template")
+@given("the monitoring stack template with its parameters")
 def step_template(context):
     context.template = load_template()
 
