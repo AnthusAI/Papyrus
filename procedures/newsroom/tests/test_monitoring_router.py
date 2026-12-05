@@ -3339,11 +3339,20 @@ def test_the_doorbell_rings_every_monitor_that_can_hold_a_router_config_includin
     assert outcome["status"] == "delivered"
 
 
-def test_the_doorbell_list_is_every_monitor_the_stack_schedules():
+def test_the_roster_is_every_monitor_the_stack_schedules_and_names_no_one_twice():
     template = (Path(__file__).resolve().parents[3] / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
     scheduled = set(re.findall(r'"monitorId":"([a-z0-9-]+)"', template))
-    assert scheduled <= set(mr.DOORBELL_MONITORS), scheduled - set(mr.DOORBELL_MONITORS)
-    assert len(set(mr.DOORBELL_MONITORS)) == len(mr.DOORBELL_MONITORS)
+    roster = mr.monitor_roster()
+    assert scheduled <= set(roster), scheduled - set(roster)
+    assert len(set(roster)) == len(roster)
+    assert not re.search(r"web-(anth-us|shipped|distinctive)", Path(mr.__file__).read_text())   # the code names no site's monitor: the roster file does
+
+
+def test_the_roster_ships_in_the_router_zip():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra" / "monitoring"))
+    import build
+    assert (build.ROUTER_CONFIG / "monitors.txt").is_file()
+    assert "router-config/monitors.txt" in Path(build.__file__).read_text()
 
 
 def test_web_distinctive_with_no_cyclotron_is_unchanged_by_the_settle_path(table3):
@@ -3373,17 +3382,23 @@ def test_the_pointer_backfill_covers_a_held_monitors_jobs(table3):
     assert bell(table3, store, cyclotron, "cjob-0")["collected"]["hn"] == "checked"
 
 
-def test_the_held_collect_schedule_starts_one_collect_per_monitor(monkeypatch):
+def test_the_held_collect_schedule_starts_one_collect_per_held_monitor_with_a_cyclotron_block(monkeypatch, table):
     started = []
+    for monitor in ("web-shipped", "papers-arxiv-security"):
+        table.put_item(router_config(decisions="hold") | {"pk": f"MONITOR#{monitor}"})
+    blockless = router_config(decisions="hold") | {"pk": "MONITOR#web-distinctive"}
+    del blockless["cyclotron"]
+    table.put_item(blockless)
     monkeypatch.setattr(mr, "invoke_self", lambda context, payload: started.append(payload))
-    monkeypatch.setattr(mr, "RouterStore", lambda table: object())
+    real_store = mr.RouterStore(table)
+    monkeypatch.setattr(mr, "RouterStore", lambda t: real_store)
     monkeypatch.setitem(sys.modules, "boto3", type("B", (), {"resource": staticmethod(lambda n: type("R", (), {"Table": staticmethod(lambda t: None)})()),
                                                               "client": staticmethod(lambda n: None)}))
     monkeypatch.setenv("TABLE_NAME", "t")
     monkeypatch.setattr(mr.agent_wakes, "wake_sender", lambda: None)
-    out = mr.handler({"task": "collect", "monitorIds": ["web-shipped", "papers-arxiv-security"]}, None)
-    assert started == [{"task": "collect", "monitorId": "web-shipped"}, {"task": "collect", "monitorId": "papers-arxiv-security"}]
+    out = mr.handler({"task": "collect", "heldMonitors": True}, None)
+    assert started == [{"task": "collect", "monitorId": "papers-arxiv-security"}, {"task": "collect", "monitorId": "web-shipped"}]   # hn (not held) and web-distinctive (no block) are left out
     assert out["status"] == "fanned-out"
     template = (Path(__file__).resolve().parents[3] / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
     schedule = template.split("  HeldRouterCollectSchedule:")[1].split("\n\n")[0]
-    assert "State: !Ref DecisionCollectionState" in schedule and '"task":"collect"' in schedule
+    assert "State: !Ref DecisionCollectionState" in schedule and '"heldMonitors":true' in schedule

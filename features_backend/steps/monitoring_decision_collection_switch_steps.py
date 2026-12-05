@@ -55,7 +55,7 @@ def step_held_collect(context):
     props = context.template["Resources"]["HeldRouterCollectSchedule"]["Properties"]
     assert props["ScheduleExpression"] == "rate(15 minutes)"
     event = json.loads(props["Target"]["Input"])
-    assert event["task"] == "collect" and event["monitorIds"]
+    assert event == {"task": "collect", "heldMonitors": True}
     assert props["State"] == {"Ref": "DecisionCollectionState"}
 
 

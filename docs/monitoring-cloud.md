@@ -624,13 +624,13 @@ new, so the decisions on jobs already posted are delivered even while the monito
   bell return at once, nothing changes. One client path serves both: the client exists exactly when the validated config has a `cyclotron` block.
 - **A held route with a posted job** goes through the same `decide` path as a Cyclotron monitor's, which only polls a stored job; a held route with no job
   is enriched and left (`NotPosting`), as before.
-- **Doorbell.** `DOORBELL_MONITORS` lists every monitor that can hold a router config, so a bell for a `web-*` or `papers-*` job finds its pointer.
+- **Doorbell.** The roster `infra/monitoring/router-config/monitors.txt` (shipped in the router zip, read by `monitor_roster()`) lists every monitor that can hold a router config, so a bell for a `web-*` or `papers-*` job finds its pointer. Add a new monitor there.
 - **Safety net.** `papyrus-monitoring-held-router-collect` (`rate(15 minutes)`, state `DecisionCollectionState`) invokes the router with
-  `{"task":"collect","monitorIds":[...]}`; the handler starts one `collect` per monitor in its own invocation (own lock and time budget). The list is the
-  eight held monitors that posted jobs: `web-anth-us`, `web-p-apyr-us`, `web-threat-intelligence`, `web-data-parade`, `web-pilobol-us`, `web-shipped`,
-  `papers-arxiv-security`, `papers-huggingface`. A monitor that holds jobs later is added to that input.
+  `{"task":"collect","heldMonitors":true}`; the handler reads each roster monitor's stored config and starts one `collect` per monitor that is live,
+  enabled and `decisions: "hold"` with a cyclotron block, each in its own invocation (own lock and time budget). The template names no monitor: a monitor
+  that is held later is picked up from its stored config.
 - **Pointers for jobs posted before pointers existed.** The `backfill-job-pointers` task is per monitor and works for a held one (it reads the sparse
-  `routing` GSI, `collected` partition). After the release, run it once for each monitor in the list above:
+  `routing` GSI, `collected` partition). After the release, run it once for each held monitor that posted jobs (web-anth-us, web-p-apyr-us, web-threat-intelligence, web-data-parade, web-pilobol-us, web-shipped, papers-arxiv-security, papers-huggingface):
   `aws lambda invoke --function-name papyrus-monitoring-router --payload '{"task":"backfill-job-pointers","monitorId":"web-shipped"}' --cli-binary-format raw-in-base64-out out.json`
   (idempotent; a second run writes nothing). Until it has run, the 15-minute collect still delivers those jobs; the bell only speeds them.
 
@@ -1221,8 +1221,7 @@ its signed GET.
   Lambda with the event unchanged, with a small retry policy and the router dead-letter queue.
 - **Handler**: a strictly validated event is accepted; anything malformed is dropped with a log line
   (it never raises, so EventBridge never retries it). Monitors are not derived from `itemId`. The
-  handler looks at every monitor that can hold a router config, held ones included (`DOORBELL_MONITORS`: `hn`, `huggingface`, `ttab`, the
-  three `papers-*`, `feed-metr` and the seven `web-*`; add a new monitor there, a test keeps it equal to the monitors the stack schedules) and skips any whose `CONFIG#router` `cyclotron.accountId`
+  handler looks at every monitor that can hold a router config, held ones included (the roster file `router-config/monitors.txt`; a test keeps it a superset of the monitors the stack schedules) and skips any whose `CONFIG#router` `cyclotron.accountId`
   or `cyclotron.runId` differs from the event's (counted in the log). For the rest it runs the `doorbell` task
   with the event's `jobId`: it delivers that one job and nothing else.
 - **Job pointer.** When the router records a posted job (a combined `/machine/decisions` job or a per-publication one) it also

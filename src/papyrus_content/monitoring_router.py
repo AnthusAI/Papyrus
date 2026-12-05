@@ -3409,12 +3409,28 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         store.release_router_lock(monitor_id, owner, sk=lock_sk)
 
 
-WEB_MONITORS = tuple(f"web-{publication}" for publication in
-                     ("anth-us", "p-apyr-us", "threat-intelligence", "data-parade", "pilobol-us", "shipped", "distinctive"))
-#: Every monitor that may carry a CONFIG#router item, held ones included: a held monitor with a cyclotron block still settles the jobs it posted, so
-#: its bell must ring too. A monitor with no config, or none bound to the event's run, costs one key read. A test keeps this list equal to the
-#: monitors the stack schedules (infra/monitoring/papyrus-monitoring.yaml); add a new monitor here.
-DOORBELL_MONITORS = ("hn", "huggingface", "ttab", "papers-arxiv-ai", "papers-arxiv-security", "papers-huggingface", "feed-metr", *WEB_MONITORS)
+ROSTER_FILE = "monitors.txt"   # infra/monitoring/router-config/monitors.txt, shipped in the router zip beside the router config files
+
+
+def monitor_roster() -> tuple[str, ...]:
+    """Every monitor that can hold a router config, held ones included: a held monitor with a cyclotron block still settles the jobs it posted, so its
+    bell must ring too. The list is a file the release ships (configuration, not code); a monitor with no stored config costs one key read."""
+    from .monitoring_router_config import config_directory
+
+    lines = (line.split("#")[0].strip() for line in (config_directory() / ROSTER_FILE).read_text().splitlines())
+    return tuple(line for line in lines if line)
+
+
+def held_settling_monitors(store) -> list[str]:
+    """The roster's monitors whose stored config is live, enabled and holds decisions with a cyclotron block: the ones with jobs left to settle."""
+    held = []
+    for monitor_id in monitor_roster():
+        raw = store.get_router_config(monitor_id) or {}
+        if raw.get("decisions") == "hold" and isinstance(raw.get("cyclotron"), dict) and raw.get("mode") == "live" and raw.get("enabled", True) is not False:
+            held.append(monitor_id)
+    return held
+
+
 DECISION_SOURCE, DECISION_DETAIL_TYPE = "cyclotron.lab", "Decision Ready"
 DECISION_FIELDS = ("accountId", "runId", "jobId", "requestId", "itemId")
 
@@ -3437,7 +3453,7 @@ def parse_decision_event(event: dict) -> dict | None:
     return detail
 
 
-def handle_decision_ready(store, event, deliver: Callable[..., dict]) -> dict:
+def handle_decision_ready(store, event, deliver: Callable[..., dict], monitors: tuple[str, ...] | None = None) -> dict:
     """A doorbell: the event carries no decision, only the job that finished. For every monitor whose router config is bound to the event's
     Account and run, `deliver(monitor_id, job_id)` finds the one route holding that job by its pointer and delivers just that route, polling the
     lab with the signed GET as usual. A job no monitor points at is ignored with one log line."""
@@ -3446,7 +3462,7 @@ def handle_decision_ready(store, event, deliver: Callable[..., dict]) -> dict:
         print(json.dumps({"doorbell": "malformed"}))
         return {"status": "malformed", "collected": {}}
     collected, ignored = {}, 0
-    for monitor_id in DOORBELL_MONITORS:
+    for monitor_id in monitors if monitors is not None else monitor_roster():
         raw = store.get_router_config(monitor_id)
         cyclotron = (raw or {}).get("cyclotron") if isinstance((raw or {}).get("cyclotron"), dict) else None
         if cyclotron is None:
@@ -3584,7 +3600,7 @@ def invoke_self(context, payload: dict) -> None:
 @request_meter.metered_handler("router")
 def handler(event, context):
     """EventBridge Scheduler entry point. `{"task": "route"|"collect"|"backfill-job-pointers"|"feedback"|"monitor-stories"|"auto-accept"|"research-assignments"|"cyclotron-status"|"suggest-unchecked"}` limits the pass (operator debugging).
-    `{"task": "collect", "monitorIds": [...]}` starts one collect per monitor (the held monitors' settle-only schedule).
+    `{"task": "collect", "heldMonitors": true}` starts one collect per held monitor with a cyclotron block (the settle-only schedule).
     `{"task": "monitor-stories"|"auto-accept"|"research-assignments", "monitorId": "hn", "publicationId": "anth-us"}` runs only that publication, with the whole time budget and its own lock;
     without a publicationId the task only fans out one such invocation per publication."""
     import boto3  # provided by the Lambda runtime
@@ -3612,12 +3628,13 @@ def handler(event, context):
     cap = event.get("maxDecisions")
     if "maxDecisions" in event and (not isinstance(cap, int) or isinstance(cap, bool) or cap < 1):
         raise ValueError("maxDecisions must be a positive integer")
-    if event.get("task") == "collect" and event.get("monitorIds"):
-        # The held monitors' safety-net collect: one schedule starts one collect per monitor, each in its own invocation (its own time budget and lock).
-        for monitor_id in event["monitorIds"]:
-            invoke_self(context, {"task": "collect", "monitorId": str(monitor_id)})
-        print(json.dumps({"collect": "fanned-out", "monitors": list(event["monitorIds"])}))
-        return {"status": "fanned-out", "monitors": list(event["monitorIds"])}
+    if event.get("task") == "collect" and event.get("heldMonitors") is True:
+        # The held monitors' safety-net collect: one collect per held monitor that has a cyclotron block, each in its own invocation (own time budget and lock).
+        started = held_settling_monitors(store)
+        for monitor_id in started:
+            invoke_self(context, {"task": "collect", "monitorId": monitor_id})
+        print(json.dumps({"collect": "fanned-out", "monitors": started}))
+        return {"status": "fanned-out", "monitors": started}
     result = run_router(store, str(event.get("monitorId") or "hn"), task=event.get("task"), time_left=remaining, source_ids=event.get("sourceIds"),
                         cognito=cognito, start_procedure=starter, enricher=enricher, previewer=attach_preview, max_decisions=cap,
                         story_transport=story_transport, embedding_key=embedding_key,
