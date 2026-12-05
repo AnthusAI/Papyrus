@@ -30,6 +30,7 @@ Imports stay light: stdlib, boto3/botocore (Lambda runtime) and the existing mod
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import math
@@ -120,6 +121,9 @@ AUTO_ACCEPT_LOCK_PREFIX = "LOCK#auto-accept#"            # the same for an auto-
 RESEARCH_ASSIGNMENTS_LOCK_PREFIX = "LOCK#research-assignments#"   # the same for the editors' research assignments task
 FAN_OUT_TASKS = {"monitor-stories": MONITOR_STORIES_LOCK_PREFIX, "auto-accept": AUTO_ACCEPT_LOCK_PREFIX, "research-assignments": RESEARCH_ASSIGNMENTS_LOCK_PREFIX}   # tasks that run once per publication, each in its own invocation
 LEASE_SECONDS = 660                    # longer than the 600 s Lambda timeout
+JOB_POINTER_PREFIX = "JOB#"            # pk=MONITOR#<id> sk=JOB#<jobId>: which route holds that Cyclotron job (a Decision Ready doorbell reads it)
+ROUTE_CLAIM_PREFIX = "LOCK#route#"     # pk=MONITOR#<id> sk=LOCK#route#ROUTE#<sourceId>#<rev>: one writer at a time on one route, whatever pass it is
+ROUTE_CLAIM_SECONDS = LEASE_SECONDS    # a claim left by a crashed invocation expires on its own, like the router lock
 TASK_LEASE_SECONDS = {"research-assignments": 960}   # a task with its own, longer Lambda timeout (900 s) holds its lock longer
 RECEIPT_TTL_SECONDS = 30 * 86400
 STALE_FINAL_REASON = "job pending longer than the allowed time; reconcile manually"   # an old limit's finals, reopened by hand
@@ -723,6 +727,16 @@ def body_excerpt(status: int, payload) -> str:
     return f"http {status}: {'; '.join(parts) or 'no detail'}"[:300]
 
 
+def job_ended_failed(status: int, payload: dict) -> bool:
+    """A job poll that says the job is terminally failed: 200 {"status":"failed"}, a 409 reconciliation_required, or the lab's failed receipt,
+    HTTP 409 {"status":"failed","code":<refusal code>} (Cyclotron hosted_publications.receipt_response), whatever the refusal code. A stop code
+    (run_busy and the rest) is the lab refusing the caller, not a job that ended, so it keeps its own handling."""
+    if status == 200:
+        return str(payload.get("status") or "") == "failed"
+    code = refusal_code(status, payload)
+    return status == 409 and (code == RECONCILIATION_CODE or (str(payload.get("status") or "") == "failed" and code not in STOP_CODES))
+
+
 def refusal_code(status: int, payload: dict) -> str:
     error = payload.get("error")
     code = payload.get("code") or (error.get("code") if isinstance(error, dict) else error)
@@ -850,8 +864,7 @@ class CyclotronClient:
                 return payload
             if status == 404:
                 raise JobGone()
-            if status == 200 and str(payload.get("status") or "") == "failed" or \
-                    status == 409 and refusal_code(status, payload) == RECONCILIATION_CODE:
+            if job_ended_failed(status, payload):
                 raise JobFailed()   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
             if not self._transient(status, payload):
                 raise self.classify(status, payload)
@@ -887,8 +900,7 @@ class CyclotronClient:
                 return payload
             if status == 404:
                 raise JobGone()
-            if status == 200 and str(payload.get("status") or "") == "failed" or \
-                    status == 409 and refusal_code(status, payload) == RECONCILIATION_CODE:
+            if job_ended_failed(status, payload):
                 raise JobFailed()   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
             if not self._transient(status, payload):
                 raise self.classify(status, payload)
@@ -1096,6 +1108,35 @@ def park_item_prefix(pub_id: str) -> str:
 def park_item_sk(pub_id: str, source_id: str, revision: int) -> str:
     """One row per parked item: PARK#<pub>#<sourceId>#<rev>."""
     return f"{park_item_prefix(pub_id)}{source_id}#{revision:06d}"
+
+
+def job_pointer_sk(job_id: str) -> str:
+    return f"{JOB_POINTER_PREFIX}{job_id}"
+
+
+def job_pointer(monitor_id: str, job_id: str, disc: dict, now: float) -> dict:
+    """The row that finds a job's route by key: no text, only where the route is. It expires with the receipts; a job is done long before."""
+    return {"pk": pk(monitor_id), "sk": job_pointer_sk(job_id), "jobId": job_id, "routeSk": route_key(disc),
+            "sourceId": disc["sourceId"], "revision": int(disc["revision"]), "ttl": int(now + RECEIPT_TTL_SECONDS)}
+
+
+def route_job_ids(route: dict) -> set[str]:
+    """The ids of the jobs the route still waits for (posted, no receipt checked yet)."""
+    jobs = [route.get("combinedJob") or {}, *(route.get("jobs") or {}).values()]
+    return {job["jobId"] for job in jobs if job.get("jobId") and not job.get("checked")}
+
+
+def backfill_job_pointers(store, monitor_id: str, now: float) -> dict:
+    """One-off and idempotent: a pointer for every job a route in the `collected` partition (the sparse `routing` GSI, an index) still waits for
+    that was posted before pointers were written. A pointer that exists is left alone, so a second run writes nothing."""
+    written = already = 0
+    for disc in store.query_partition(gsi_partition(monitor_id, PARTITION_COLLECTED)):
+        for job_id in sorted(route_job_ids(store.get_any(monitor_id, route_key(disc)) or {})):
+            if store.put_new(monitor_id, job_pointer(monitor_id, job_id, disc, now)):
+                written += 1
+            else:
+                already += 1
+    return {"written": written, "alreadyThere": already}
 
 
 def gsi_partition(monitor_id: str, name: str) -> str:
@@ -1441,6 +1482,57 @@ class Router:
 
     def save(self, route: dict):
         self.store.put_any(self.monitor_id, route)
+
+    def point_at(self, job_id: str, disc: dict):
+        """After the route records the job: the pointer a Decision Ready doorbell finds the route by. Written second, so a job is never lost to it."""
+        self.store.put_any(self.monitor_id, job_pointer(self.monitor_id, job_id, disc, self.now))
+
+    @contextlib.contextmanager
+    def route_claim(self, disc: dict):
+        """Yields True while this invocation is the only writer of the route. The route pass, the collector and a doorbell each take the claim
+        around `live`, so a bell can deliver one route while a pass holds the router lock for minutes, and neither overwrites the other's save."""
+        if self.config["mode"] != "live" or self.config["decisions"] != "cyclotron":
+            yield True
+            return
+        sk = ROUTE_CLAIM_PREFIX + route_key(disc)
+        if not self.store.acquire_router_lock(self.monitor_id, self.run_id, self.now, lease=ROUTE_CLAIM_SECONDS, sk=sk):
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            self.store.release_router_lock(self.monitor_id, self.run_id, sk=sk)
+
+    def claimed_live(self, disc: dict):
+        """`live` under the route's claim; a route someone else is working on stays awaiting for the next look."""
+        with self.route_claim(disc) as held:
+            return self.live(disc) if held else AWAITING
+
+    def deliver_job(self, job_id: str) -> dict:
+        """A Decision Ready doorbell: find the one route that holds the job by its pointer (a key read, never a scan) and run `live` on it, polling
+        the lab once. Posts nothing and takes no pass-wide lock. A job nobody points at (a held web or papers monitor's, or one this monitor
+        does not own) and a job whose route no longer waits for it are left alone."""
+        if self.config["mode"] != "live" or self.config["decisions"] != "cyclotron":
+            return {"status": "ignored", "reason": "not a live Cyclotron monitor"}
+        if self.lab_paused():
+            return {"status": "lab_backoff"}
+        pointer = self.store.get_any(self.monitor_id, job_pointer_sk(job_id))
+        disc = pointer and self.store.get_any(self.monitor_id, f"DISC#{pointer['sourceId']}#{int(pointer['revision']):06d}")
+        if not disc:
+            return {"status": "unknown_job"}
+        if job_id not in route_job_ids(self.store.get_any(self.monitor_id, pointer["routeSk"]) or {}):
+            return {"status": "settled"}   # a duplicate bell, or a job the route dropped: nothing waits for it
+        self.nowait, self.post_allowed = True, False
+        self.rung.add(job_id)
+        request_meter.add_units(1)
+        with self.route_claim(disc) as held:
+            if not held:
+                return {"status": "busy"}
+            try:
+                outcome = self.live(disc)
+            except StopSweep as stop:
+                return {"status": "stopped", "stoppedBy": stop.code}
+        return {"status": "awaiting" if outcome == AWAITING else "checked"}
 
     # candidates -----------------------------------------------------------------------------------
 
@@ -1985,6 +2077,7 @@ class Router:
                 stored["jobId"] = sent["jobId"] = job_id
                 self._fresh.add(job_id)
                 self.save(route)
+                self.point_at(job_id, disc)
         if response is None:
             if not self.job_due(stored):
                 raise JobRunning()   # still inside its own backoff: no call to the lab
@@ -2088,6 +2181,7 @@ class Router:
                 jobs[pub_id]["jobId"] = sent["jobId"] = job_id
                 self._fresh.add(job_id)
                 self.save(route)
+                self.point_at(job_id, disc)
             else:
                 jobs[pub_id]["checked"] = self.check_decision(immediate, publication, item_id)
                 self.save(route)
@@ -2570,7 +2664,7 @@ class Router:
                 break
             self.counts["examined"] += 1
             try:
-                if (self.dry_run if self.config["mode"] == "dry-run" else self.live)(disc) == AWAITING:
+                if (self.dry_run if self.config["mode"] == "dry-run" else self.claimed_live)(disc) == AWAITING:
                     awaiting.append(disc)
             except StopSweep as stop:
                 status, stopped = "stopped", stop.code
@@ -2617,7 +2711,7 @@ class Router:
             still = []
             for disc in awaiting:
                 try:
-                    if self.live(disc) == AWAITING:
+                    if self.claimed_live(disc) == AWAITING:
                         still.append(disc)
                 except StopSweep:
                     raise
@@ -2654,7 +2748,7 @@ class Router:
                     still += pending[index:]
                     break
                 try:
-                    if self.live(disc) == AWAITING:
+                    if self.claimed_live(disc) == AWAITING:
                         still.append(disc)
                 except StopSweep:
                     raise
@@ -3216,7 +3310,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                story_drafter: Callable[..., dict] = draft_publication_stories, embedding_key: str | None = None,
                publication_id: str | None = None, fan_out: Callable[[str], None] | None = None,
                suggest_queue: tuple[Any, str] | None = None, write: bool = False, predict=None, story_queue: tuple[Any, str] | None = None,
-               story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None) -> dict:
+               story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None,
+               job_id: str | None = None) -> dict:
     now = time.time() if now is None else now
     owner, run_id = owner or uuid.uuid4().hex, run_id or uuid.uuid4().hex
     raw = store.get_router_config(monitor_id)
@@ -3239,6 +3334,19 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         print(json.dumps({{"monitor-stories": "monitorStories", "research-assignments": "researchAssignments"}.get(task, "autoAccept"): "fanned-out", "monitorId": monitor_id, "publications": started}))
         return {"monitorId": monitor_id, "runId": run_id, "status": "fanned-out", "publications": started}
     lock_sk = CYCLOTRON_STATUS_LOCK_SK if task == "cyclotron-status" else ROUTER_LOCK_SK
+    if task == "doorbell":
+        # A Decision Ready bell delivers its one job. It takes no pass-wide lock, which a route pass or collector holds for minutes:
+        # the route's own claim (Router.route_claim) is what keeps it from a pass working on the same route.
+        if not job_id:
+            return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "the doorbell task needs a jobId"}
+        if cyclotron is None and config["mode"] == "live" and config["decisions"] == "cyclotron":
+            cyclotron = (cyclotron_factory or (lambda c: CyclotronClient(c, sign=sigv4_signer(c, assume_invoker(c)))))(config)
+        router = Router(store, config, monitor_id=monitor_id, now=now, run_id=run_id, cyclotron=cyclotron,
+                        appsync=appsync, deliver=deliver, context_receipt=context_receipt, time_left=time_left,
+                        start_procedure=start_procedure, cognito=cognito, enricher=enricher, previewer=previewer)
+        rung = router.deliver_job(job_id)
+        router.settle_lab_backoff()
+        return {"monitorId": monitor_id, "runId": run_id, "counts": router.counts, **rung}
     if publication_id is not None:
         # One publication of a per-publication task (the daily monitor-stories, the hourly auto-accept): validated against the monitor's config, and
         # locked per publication so the runs of one monitor's publications (each up to the Lambda's 10 minutes) neither wait for each other nor hold up
@@ -3253,6 +3361,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
     try:
         if task == "reopen-stale-finals":
             return {"monitorId": monitor_id, "runId": run_id, "status": "complete", "reopened": reopen_stale_finals(store, monitor_id)}
+        if task == "backfill-job-pointers":
+            return {"monitorId": monitor_id, "runId": run_id, "status": "complete", **backfill_job_pointers(store, monitor_id, now)}
         if cyclotron is None and config["mode"] == "live" and config["decisions"] == "cyclotron":
             cyclotron = (cyclotron_factory or (lambda c: CyclotronClient(c, sign=sigv4_signer(c, assume_invoker(c)))))(config)
         if task == "cyclotron-status":
@@ -3316,9 +3426,10 @@ def parse_decision_event(event: dict) -> dict | None:
     return detail
 
 
-def handle_decision_ready(store, event, collect: Callable[..., dict]) -> dict:
-    """A doorbell: the event carries no decision. Run the collect task for every monitor whose router config is
-    bound to the event's Account and run, then let `collect` fetch the answer with the signed GET as usual."""
+def handle_decision_ready(store, event, deliver: Callable[..., dict]) -> dict:
+    """A doorbell: the event carries no decision, only the job that finished. For every monitor whose router config is bound to the event's
+    Account and run, `deliver(monitor_id, job_id)` finds the one route holding that job by its pointer and delivers just that route, polling the
+    lab with the signed GET as usual. A job no monitor points at is ignored with one log line."""
     detail = parse_decision_event(event) if isinstance(event, dict) else None
     if detail is None:
         print(json.dumps({"doorbell": "malformed"}))
@@ -3333,13 +3444,13 @@ def handle_decision_ready(store, event, collect: Callable[..., dict]) -> dict:
             ignored += 1
             continue
         try:
-            collected[monitor_id] = collect(monitor_id, detail["jobId"]).get("status")
+            collected[monitor_id] = deliver(monitor_id, detail["jobId"]).get("status")
         except Exception as error:   # one monitor's failure must not stop the others or cause an EventBridge retry storm
             collected[monitor_id] = "error"
-            print(json.dumps({"doorbell": "collect_failed", "monitorId": monitor_id, "error": short(error)}))
-    status = "collected" if collected else "ignored"
+            print(json.dumps({"doorbell": "deliver_failed", "monitorId": monitor_id, "error": short(error)}))
+    status = "delivered" if any(value not in ("unknown_job", "settled") for value in collected.values()) else "ignored"
     print(json.dumps({"doorbell": status, "jobId": detail["jobId"], "requestId": detail["requestId"],
-                      "collected": collected, "ignoredMonitors": ignored}))
+                      "monitors": collected, "ignoredMonitors": ignored}))
     return {"status": status, "collected": collected, "ignoredMonitors": ignored}
 
 
@@ -3461,7 +3572,7 @@ def invoke_self(context, payload: dict) -> None:
 
 @request_meter.metered_handler("router")
 def handler(event, context):
-    """EventBridge Scheduler entry point. `{"task": "route"|"collect"|"feedback"|"monitor-stories"|"auto-accept"|"research-assignments"|"cyclotron-status"|"suggest-unchecked"}` limits the pass (operator debugging).
+    """EventBridge Scheduler entry point. `{"task": "route"|"collect"|"backfill-job-pointers"|"feedback"|"monitor-stories"|"auto-accept"|"research-assignments"|"cyclotron-status"|"suggest-unchecked"}` limits the pass (operator debugging).
     `{"task": "monitor-stories"|"auto-accept"|"research-assignments", "monitorId": "hn", "publicationId": "anth-us"}` runs only that publication, with the whole time budget and its own lock;
     without a publicationId the task only fans out one such invocation per publication."""
     import boto3  # provided by the Lambda runtime
@@ -3480,9 +3591,9 @@ def handler(event, context):
     enricher = lambda_enricher()   # None unless the stack set ENRICHMENT_BUCKET
     from .reference_images import attach_preview
     if is_decision_event(event):
-        return handle_decision_ready(store, event, lambda monitor_id, job_id=None: run_router(
-            store, monitor_id, task="collect", time_left=remaining, cognito=cognito, start_procedure=starter,
-            rung_job_ids=[job_id], enricher=enricher, previewer=attach_preview))
+        return handle_decision_ready(store, event, lambda monitor_id, job_id: run_router(
+            store, monitor_id, task="doorbell", job_id=job_id, time_left=remaining, cognito=cognito, start_procedure=starter,
+            enricher=enricher, previewer=attach_preview))
     # The model key is read from SSM only for the daily monitor-stories task; every other invocation leaves it alone.
     story_transport = lambda_story_transport() if event.get("task") == "monitor-stories" and event.get("publicationId") else None   # the fan-out run drafts nothing
     embedding_key = lambda_openai_key() if event.get("task") == "monitor-stories" and event.get("publicationId") else None
