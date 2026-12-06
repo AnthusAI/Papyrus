@@ -31,6 +31,12 @@ export type DeliveryLine = Marked & {
   blockedReason?: string | null;
   /** Which announcement rule matched, in plain words (for example "Matched the rule for posts: 4 stars or more."). */
   rule?: string | null;
+  /** The edit window in words and a mark (`open` until `until`, `locked` once a version is locked to go, `closed` once the Delivery is no longer live). */
+  editing?: Marked & { state: "open" | "locked" | "closed"; until: string | null };
+  /** Who saved the newest version of the words, and when; null for a draft with no words yet. */
+  lastEditor?: { by: string; owner: "human" | "machine"; version: number; at?: string | null; words: string } | null;
+  /** Whether any person has changed the words, in words and a mark. */
+  humanTouched?: Marked & { touched: boolean };
   attempts: number;
   lastAttempt?: AttemptLine | null;
   resultUrl?: string | null;
