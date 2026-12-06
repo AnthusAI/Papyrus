@@ -186,6 +186,7 @@ import {
   type SemanticObjectSummary,
 } from "../lib/semantic-graph";
 import {
+  isAutoAccepted,
   normalizeReferenceRejectionReasonCode,
   REFERENCE_REJECTION_REASON_CODES,
   referenceCurationStatusForAction,
@@ -1623,23 +1624,23 @@ function NewsDeskDashboard({
   }
 
   /**
-   * An editor's star rating (null clears it). It sits on the Reference beside the vote and is not a Cyclotron label. Rating a pending Reference also
-   * accepts it, on the server and by the same person; an accepted or rejected one keeps its status, and clearing a rating never changes it.
+   * An editor's star rating (null clears it). It sits on the Reference beside the vote and is not a Cyclotron label. Rating a Reference also
+   * approves it, on the server and by the same person: a pending, rejected or archived one is accepted and an automatic acceptance becomes theirs;
+   * a person's acceptance is left as it was, and clearing a rating never changes the status.
    */
   async function runReferenceStars(reference: ReferenceRecord, stars: number | null): Promise<void> {
     if (!canEdit) throw new Error("Your session does not have permission to rate references.");
     const record = (now: string, accepted = false): ReferenceRecord => ({
       ...(referencesRef.current.find((entry) => entry.id === reference.id) ?? reference),
-      ...(accepted ? { curationStatus: "accepted", curationStatusUpdatedAt: now, curationStatusUpdatedBy: authState.label } : {}),
+      ...(accepted ? { curationStatus: "accepted", curationActorKind: "human", curationStatusUpdatedAt: now, curationStatusUpdatedBy: authState.label } : {}),
       starRating: stars,
       starRatedAt: stars === null ? null : now,
       starRatedBy: stars === null ? null : authState.label,
     });
-    const wasPending = (referencesRef.current.find((entry) => entry.id === reference.id) ?? reference).curationStatus === undefined
-      || (referencesRef.current.find((entry) => entry.id === reference.id) ?? reference).curationStatus === null
-      || (referencesRef.current.find((entry) => entry.id === reference.id) ?? reference).curationStatus === "pending";
+    const before = referencesRef.current.find((entry) => entry.id === reference.id) ?? reference;
+    const ratingApprovesIt = (before.curationStatus ?? "pending") !== "accepted" || isAutoAccepted(before);
     if (dashboard.isDemo) {
-      applyReferenceRecord(record(new Date().toISOString(), wasPending && stars !== null));
+      applyReferenceRecord(record(new Date().toISOString(), ratingApprovesIt && stars !== null));
       return;
     }
     const response = await dataClient.mutations.setReferenceStars(
@@ -1649,7 +1650,7 @@ function NewsDeskDashboard({
     const errors = (response as { errors?: Array<{ message?: string }> }).errors;
     if (errors?.length) throw new Error(errors[0]?.message ?? "Your rating could not be saved.");
     const answered = (response as { data?: { status?: string | null } | null }).data?.status;
-    applyReferenceRecord(record(new Date().toISOString(), wasPending && stars !== null && answered === "accepted"));
+    applyReferenceRecord(record(new Date().toISOString(), ratingApprovesIt && stars !== null && answered === "accepted"));
   }
 
   function runReferenceQualityRating(reference: ReferenceRecord, rating: number) {

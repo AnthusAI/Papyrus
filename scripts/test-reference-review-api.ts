@@ -240,7 +240,8 @@ async function main() {
   assert.deepEqual([fresh.starFeedKey, fresh.feedArrivalAt], ["corpus-fixture#stars#5", "2026-10-01T00:00:00.000Z"], "a Reference with no feedArrivalAt gets one, or it would not be in the index");
   assert.equal(current().curationStatus, "accepted", "stars never change the vote");
 
-  // Rating a pending Reference accepts it, by the same person, through the ordinary accept path. Accepted and rejected ones keep their status; clearing changes nothing.
+  // Rating a Reference accepts it, by the same person, through the ordinary accept path: pending, rejected and archived ones are accepted, a person's
+  // rating confirms an automatic acceptance as theirs (keeping its Section), a person's acceptance is left as it was, and clearing changes nothing.
   assert.equal(fresh.curationStatus, "accepted", "any star on a pending Reference accepts it");
   assert.equal(fresh.curationStatusUpdatedBy, "Fixture editor via signed-in", "the acceptance is by the person who rated, with the via note");
   assert.equal(fresh.curationStatusKey, "corpus-fixture#accepted");
@@ -251,8 +252,23 @@ async function main() {
     return [answer.status, table("Reference").get(id)!.curationStatus];
   };
   assert.deepEqual(await rateStatus("reference-star-pending-v1", "pending", 1), ["accepted", "accepted"], "even one star accepts");
-  assert.deepEqual(await rateStatus("reference-star-rejected-v1", "rejected", 5), ["rejected", "rejected"], "rating a rejected Reference does not flip it");
+  assert.deepEqual(await rateStatus("reference-star-rejected-v1", "rejected", 5), ["accepted", "accepted"], "rating a rejected Reference approves it");
+  assert.deepEqual(await rateStatus("reference-star-archived-v1", "archived", 3), ["accepted", "accepted"], "rating an archived Reference approves it");
   assert.deepEqual(await rateStatus("reference-star-accepted-v1", "accepted", 2), ["accepted", "accepted"]);
+  table("Reference").set("reference-star-auto-v1", { id: "reference-star-auto-v1", lineageId: "reference-star-auto", versionNumber: 1, versionState: "current", corpusId: "corpus-fixture",
+    curationStatus: "accepted", curationStatusUpdatedBy: "auto:cyclotron", curationActorKind: "cyclotron", curationSectionId: "security", curationSectionActorKind: "cyclotron",
+    curationSectionUpdatedBy: "auto:cyclotron", createdAt: "2026-10-01T00:00:00Z" });
+  await handler({ info: { fieldName: "setReferenceStars" }, identity: editor, arguments: { referenceId: "reference-star-auto-v1", stars: 4 } });
+  const confirmed = table("Reference").get("reference-star-auto-v1")!;
+  assert.deepEqual([confirmed.curationStatus, confirmed.curationActorKind, confirmed.curationStatusUpdatedBy, confirmed.curationStatusReason],
+    ["accepted", "human", "Fixture editor via signed-in", "Accepted by rating it 4 of 5 stars."], "a person's rating confirms an automatic acceptance as theirs");
+  assert.deepEqual([confirmed.curationSectionId, confirmed.curationSectionActorKind, confirmed.curationSectionUpdatedBy], ["security", "cyclotron", "auto:cyclotron"],
+    "confirming by rating keeps the Section and who chose it");
+  table("Reference").set("reference-star-person-v1", { id: "reference-star-person-v1", lineageId: "reference-star-person", versionNumber: 1, versionState: "current", corpusId: "corpus-fixture",
+    curationStatus: "accepted", curationStatusUpdatedBy: "another@example.test", curationActorKind: "human", curationStatusReason: "Strong source.", createdAt: "2026-10-01T00:00:00Z" });
+  await handler({ info: { fieldName: "setReferenceStars" }, identity: editor, arguments: { referenceId: "reference-star-person-v1", stars: 2 } });
+  assert.deepEqual([table("Reference").get("reference-star-person-v1")!.curationStatusUpdatedBy, table("Reference").get("reference-star-person-v1")!.curationStatusReason],
+    ["another@example.test", "Strong source."], "a person's acceptance is left as it was");
   assert.deepEqual(await rateStatus("reference-star-clear-v1", "pending", null), ["pending", "pending"], "clearing stars leaves a pending Reference pending");
 
   // A video moves between the medium lists with its vote; an ordinary page names no medium field at all.
