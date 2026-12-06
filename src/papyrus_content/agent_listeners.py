@@ -35,6 +35,7 @@ def build(definitions: Iterable[Definition]) -> dict[str, Any]:
             changes.setdefault(change_name(listened["kind"], listened["change"]), []).append({
                 "agent": item.id, "responsibility": item.responsibility, "procedure": item.data["procedure"], "paid": bool(item.data["paid"]), "serialBy": item.data["serialBy"], "safeToRepeat": bool(item.data["safeToRepeat"]),
                 "filter": dict(listened.get("filter") or {}),
+                **({"foldedBy": item.data["foldedBy"]} if item.data.get("foldedBy") else {}),
             })
     return {"schemaVersion": SCHEMA_VERSION, "changes": changes}
 
