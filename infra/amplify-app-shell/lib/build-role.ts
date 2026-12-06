@@ -14,6 +14,8 @@ import { DEFAULT_BUILD_ROLE_KIND } from "./site-config";
  * CloudFormation execution role there decides what a deployed template may create. Narrowing that role is separate account work.
  */
 export const SCOPED_BUILD_ROLE_MANAGED_POLICY_NAME = "AmplifyBackendDeployFullAccess";
+// AWS publishes it under the service-role path (arn:aws:iam::aws:policy/service-role/AmplifyBackendDeployFullAccess); without the path IAM answers 404.
+export const SCOPED_BUILD_ROLE_MANAGED_POLICY_PATH = `service-role/${SCOPED_BUILD_ROLE_MANAGED_POLICY_NAME}`;
 export const SCOPED_BUILD_ROLE_GRANTS_POLICY_ID = "ScopedBuildRoleGrants";
 export const PIPELINE_ROLE_NAME_PREFIXES = ["papyrus-pipeline-", "papyrus-stack-", "papyrus-shared-"];
 export const PIPELINE_STACK_NAMES = ["papyrus-stack-pipeline", "papyrus-pipeline-approver"];
@@ -23,7 +25,7 @@ export function resolveBuildRoleKind(cms: { buildRole?: BuildRoleKind }): BuildR
 }
 
 export function buildRoleManagedPolicies(kind: BuildRoleKind): iam.IManagedPolicy[] {
-  return [iam.ManagedPolicy.fromAwsManagedPolicyName(kind === "scoped" ? SCOPED_BUILD_ROLE_MANAGED_POLICY_NAME : "AdministratorAccess")];
+  return [iam.ManagedPolicy.fromAwsManagedPolicyName(kind === "scoped" ? SCOPED_BUILD_ROLE_MANAGED_POLICY_PATH : "AdministratorAccess")];
 }
 
 export function buildRoleDescription(appName: string, kind: BuildRoleKind): string {

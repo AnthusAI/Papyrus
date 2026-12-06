@@ -39,7 +39,7 @@ for (const name of siteNames) {
 const scopedTemplate = shellTemplate(example("machines-on-machines", (config) => { config.cms.buildRole = "scoped"; }));
 const scopedRole = buildRoleOf(scopedTemplate);
 assert.ok(scopedRole, "the scoped site still has its build role");
-assert.ok(managedPolicyNames(scopedRole).some((arn) => arn.includes("AmplifyBackendDeployFullAccess")));
+assert.ok(managedPolicyNames(scopedRole).some((arn) => arn.includes(":policy/service-role/AmplifyBackendDeployFullAccess")), "the AWS-managed policy is named with its service-role path, the only ARN IAM attaches");
 assert.ok(!managedPolicyNames(scopedRole).some((arn) => /AdministratorAccess|PowerUserAccess|IAMFullAccess/.test(arn)));
 assert.ok(!JSON.stringify(scopedTemplate).includes("AdministratorAccess"), "no administrator policy anywhere in the scoped site's stack");
 assert.ok(/scoped/.test(scopedRole.Properties.Description) && !/documented risk/.test(scopedRole.Properties.Description));
