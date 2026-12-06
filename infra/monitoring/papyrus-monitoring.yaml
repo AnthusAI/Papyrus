@@ -63,7 +63,7 @@ Parameters:
     Description: AppSync API id of the Shipped backend (a Cyclotron-decided publication, like Anth.us, Papyrus and Threat Intelligence).
   DistinctiveApiId:
     Type: String
-    Default: xcobakwl4jagvhdq54qc55flii
+    Default: orgjgrh3pbb67g3k2uf2ygehme
     Description: AppSync API id of the Distinctive Mark backend (the TTAB decisions monitor delivers there).
   MachinesOnMachinesApiId:
     Type: String
