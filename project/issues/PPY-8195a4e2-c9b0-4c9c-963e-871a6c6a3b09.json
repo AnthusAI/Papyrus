@@ -22,10 +22,17 @@
       "text": "lead8: not started. The work is in another repository (the Anth.us knowledge base, 46 story folders at ~/Projects/anthus-semantic-knowledge-base), not in Papyrus, so it is outside this worktree's scope; and its acceptance needs a load into the live Anth.us newsroom after the Pilobolus wiki load, which is a live step. What Papyrus now provides for it: papyrus pod check/load for typed notes (merged), and the Announcement/Delivery notes load as history (PR #1723). Question for Ryan: should the typing of the 46 folders be done by an agent in that repository (a pod needs permanent ids and typed front matter per note, committed there), and may the first private load into Anth.us run once the Pilobolus load is done?",
       "created_at": "2026-11-19T11:58:05.397319Z",
       "comment_type": "default"
+    },
+    {
+      "id": "6f59383e-81dc-4b78-8637-2a5e35da49e6",
+      "author": "home",
+      "text": "Pod typed but not committed or loaded. Done in a worktree of the Anth.us KB (branch feat/ppy-8195a4-private-pod, uncommitted): pod init with id base https://anth.us/kb/; 13 published stories with an article.md typed as papyrus:Article with ids and titles; see_also links among the Jev series; pod check: ok, no problems. Blocked: (1) the KB commit hook (LeftBlock) rejects the commit because the pod ids and the story-folder links are bare UUIDs (rule leftblock-session-uuid), and leftblock allow refuses its own reason; needs Ryan's call (allow-list, or ids and links that are not UUIDs). (2) No Pilobolus wiki load is recorded on this board as done, so the real load stays held. (3) Current origin/main has 14 published stories with article.md, not 13: ANTH-f7e800e1 (Plexus classifier lab) also qualifies; left untyped pending Ryan. Ticket stays open.",
+      "created_at": "2026-12-06T16:40:27.836888Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-16T21:48:38.975488Z",
-  "updated_at": "2026-11-19T11:58:05.398005Z",
+  "updated_at": "2026-12-06T16:40:27.837332Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
