@@ -3,26 +3,42 @@ from __future__ import annotations
 
 from behave import given, then, when
 
-import json
+import re
+from pathlib import Path
 
 from papyrus_content import automations, cloud_procedures, run_bodies, run_body_conversion
 
 BODY_FIELDS = ("input", "normalizedInput", "output", "error")
+SCHEMA_FILES = ("amplify/data/schema.ts", "amplify/data/resource.ts")
+INDEX_KEYS = ("procedureId", "assignmentId", "runStatus", "newsroomFeedKey", "attentionKey", "automationId", "requestedAt", "dueAt")
+SUMMARIES = ("resultSummary", "errorSummary")
+REPOSITORY = Path(__file__).resolve().parents[2]
+
+
+def run_model_fields(path):
+    """The field names declared by the ProcedureRun model of a schema file, read from its text: its fields end where its indexes begin."""
+    source = (REPOSITORY / path).read_text(encoding="utf-8")
+    block = source[re.search(r"^  ProcedureRun: ", source, re.M).start():]
+    block = block[:block.index(".secondaryIndexes")]
+    return set(re.findall(r"^\s{6}(\w+): a\.", block, re.M))
 
 
 class BodyStore:
     """The site's run rows and their stored bodies, in memory: what the run code asks of the backend, and every write it makes."""
 
     def __init__(self):
-        self.attachments, self.files, self.rows, self.row_writes, self.uploads = [], {}, {}, [], 0
+        self.attachments, self.files, self.rows, self.row_writes, self.uploads, self.calls = [], {}, {}, [], 0, []
 
     def list_by_index(self, index, key, limit=100):
+        self.calls.append(("index", index))
         return [attachment for attachment in self.attachments if attachment["ownerId"] == key]
 
     def get_record(self, model, record_id):
+        self.calls.append(("get", model))
         return dict(self.rows[record_id]) if record_id in self.rows else None
 
     def graphql(self, query, variables):
+        self.calls.append(("graphql", query.strip().split("(")[0]))
         if "listProcedureRuns" in query:
             return {"listProcedureRuns": {"items": [dict(row) for row in self.rows.values()], "nextToken": None}}
         fields = variables["input"]
@@ -102,20 +118,9 @@ def row_without_body(context, run_id):
     context.store.rows[run_id] = {"id": run_id, "runStatus": "completed", "outcome": "acted"}
 
 
-@given('the run "{run_id}" is an old one whose row holds the input "{given_input}" and the output "{output}"')
-def old_run(context, run_id, given_input, output):
-    context.store.rows[run_id] = {"id": run_id, "runStatus": "completed", "outcome": "acted", "input": json.dumps({"story": given_input}),
-                                  "normalizedInput": None, "output": json.dumps({"title": output}), "error": None}
-
-
-@given('the run "{run_id}" is an old one whose row holds no body at all')
-def old_empty_run(context, run_id):
-    context.store.rows[run_id] = {"id": run_id, "runStatus": "completed", "outcome": "acted", "input": None, "normalizedInput": None, "output": None, "error": None}
-
-
 @when("the old runs are converted")
 def convert(context):
-    context.before = (len(context.store.row_writes), context.store.uploads)
+    context.before = (len(context.store.row_writes), context.store.uploads, len(context.store.calls))
     context.converted = run_body_conversion.convert_all(context.store, apply=True, now="2026-11-21T00:00:00Z")
 
 
@@ -130,11 +135,6 @@ def row_has_no_bodies(context, run_id):
     written = [fields for fields in context.store.row_writes if fields["id"] == run_id]
     assert written, "the run's row was written"
     assert all(name not in fields for fields in written for name in BODY_FIELDS), written
-
-
-@then('the row of run "{run_id}" holds no input, output or error')
-def stored_row_has_no_bodies(context, run_id):
-    assert all(context.store.rows[run_id].get(name) is None for name in BODY_FIELDS), context.store.rows[run_id]
 
 
 @then('the stored output of run "{run_id}" names story "{story}" and the title "{title}"')
@@ -152,17 +152,36 @@ def view_error(context, words):
     assert words in (context.view["error"] or "") and context.view["storyTitle"] is None, context.view
 
 
-@then("{converted:d} run is converted and {filled:d} is given an empty body")
-def counts(context, converted, filled):
-    assert (context.converted["converted"], context.converted["filled"]) == (converted, filled), context.converted
-
-
-@then("no run is converted and the store is as it was")
-def nothing_more(context):
-    assert (context.converted["converted"], context.converted["filled"]) == (0, 0), context.converted
-    assert (len(context.store.row_writes), context.store.uploads) == context.before, "the second conversion wrote"
+@then("the conversion says there is nothing to convert, reads nothing and writes nothing")
+def nothing_to_convert(context):
+    assert context.converted["status"] == "nothing-to-convert" and context.converted["runs"] == 0, context.converted
+    assert (len(context.store.row_writes), context.store.uploads, len(context.store.calls)) == context.before, "the conversion touched the store"
 
 
 @then('the stored input of run "{run_id}" is still "{given_input}"')
 def stored_input(context, run_id, given_input):
     assert run_bodies.read_run_body(context.store, run_id)["input"] == {"story": given_input}
+
+
+@given("the data schema files")
+def schema_files(context):
+    context.schema = {path: run_model_fields(path) for path in SCHEMA_FILES}
+
+
+@then("the run model in each schema file has no input, normalized input, output or error field")
+def schema_has_no_bodies(context):
+    for path, fields in context.schema.items():
+        assert not fields & set(BODY_FIELDS), (path, sorted(fields & set(BODY_FIELDS)))
+
+
+@then("the run model in each schema file keeps its short summaries and the keys of its indexes")
+def schema_keeps_keys(context):
+    for path, fields in context.schema.items():
+        assert set(SUMMARIES + INDEX_KEYS) <= fields, (path, sorted(set(SUMMARIES + INDEX_KEYS) - fields))
+
+
+@then('every field written to the row of run "{run_id}" is a field of the run model')
+def written_fields_exist(context, run_id):
+    written = {name for fields in context.store.row_writes if fields["id"] == run_id for name in fields}
+    for path, fields in context.schema.items():
+        assert written <= fields, (path, sorted(written - fields))

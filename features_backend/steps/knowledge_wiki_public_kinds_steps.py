@@ -15,6 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.knowledge_snapshot import commands as snapshot_commands  # noqa: E402
+from papyrus_content.knowledge_snapshot.commands_test import snapshot_context  # noqa: E402
 from papyrus_content.knowledge_snapshot.keys import slug  # noqa: E402
 from papyrus_content.knowledge_wiki import commands as wiki_commands  # noqa: E402
 from papyrus_content.knowledge_wiki.sync import front_matter_of  # noqa: E402
@@ -167,9 +168,10 @@ def step_publish(context):
 def step_snapshot(context, kinds):
     scene = _scene(context)
     out = scene["dir"] / "snapshot"
-    snapshot_commands.knowledge_snapshot(
-        ["--out", str(out), "--as-of", "2026-10-19", "--entity-href", "/wiki/{slug}/", "--vocabulary", _vocabulary(scene, kinds)]
-    )
+    with mock.patch.object(snapshot_commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"]))):  # the site's projector
+        snapshot_commands.knowledge_snapshot(
+            ["--out", str(out), "--as-of", "2026-10-19", "--entity-href", "/wiki/{slug}/", "--vocabulary", _vocabulary(scene, kinds)]
+        )
     index = json.loads((out / "_data" / "knowledge" / "index.json").read_text())
     scene["snapshot"] = {entity["name"]: entity for entity in index["entities"]}
 

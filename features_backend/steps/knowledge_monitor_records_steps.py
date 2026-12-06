@@ -17,6 +17,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.ideas import trends  # noqa: E402
 from papyrus_content.knowledge_snapshot import commands  # noqa: E402
+from papyrus_content.knowledge_snapshot.commands_test import snapshot_context  # noqa: E402
 from papyrus_content.knowledge_snapshot.actors import decode_review  # noqa: E402
 from papyrus_content.knowledge_snapshot.builder import INDEX_FILE  # noqa: E402
 from papyrus_content.knowledge_snapshot.commands_test import FakeClient, Projector, hub_model, published_row, with_published_rows  # noqa: E402
@@ -37,7 +38,9 @@ def names(text: str) -> list[str]:
 
 @contextmanager
 def backend(context):
-    with mock.patch.object(commands, "create_authoring_client", lambda *args, **kwargs: (context.client, {})):
+    with mock.patch.object(commands, "create_authoring_client", lambda *args, **kwargs: (context.client, {})), mock.patch.object(
+        commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"]))  # the site's projector, which places each article
+    ):
         yield
 
 

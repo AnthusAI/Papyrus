@@ -73,11 +73,26 @@ def decide(deliveries: Deliveries, row: Mapping[str, Any], now: str) -> Decision
         return Decision(NOT_READY, reason=f"it reached its lock time, but {why}, so it is not locked")
     if deliveries.is_approved(row):
         return Decision(LOCKED, {"lockedAt": now, "lockedVersion": int(row["approvedVersion"])}, f"locked version {row['approvedVersion']}")
+    last = last_approved_assembly(row)
+    if last is not None:
+        return Decision(LOCKED, {"lockedAt": now, "lockedVersion": last}, f"locked version {last}, the last a person approved: the newer versions are the machine's and no person has seen them")
     if row.get("approval") == SOFT:
         version = int(row["version"])
         return Decision(APPROVED_AND_LOCKED, {"approvedVersion": version, "approvedBy": SYSTEM, "approvedAt": now, "lockedAt": now, "lockedVersion": version},
                         f"approved version {version} by {_source(row)} at the lock time (soft review: nobody acted) and locked it")
     return Decision(WAITING_FOR_PERSON, reason=f"it reached its lock time at {row['lockAt']} with no approved version, and {row.get('approval')} review needs a person to approve it")
+
+
+def last_approved_assembly(row: Mapping[str, Any]) -> int | None:
+    """The version a person approved when the newer versions are all the machine's (a refill of an assembled issue after its approval): that one goes, and the refill waits for the next
+    approval. None when no person approved a version, or a person saved a version after it (their edit needs approving again)."""
+    from . import delivery_text as dt
+
+    approved = row.get("approvedVersion")
+    if approved is None or row.get("approvedBy") in (None, SYSTEM) or int(approved) >= int(row["version"]):
+        return None
+    later = [entry for entry in dt.versions_of(row) if int(entry["number"]) > int(approved)]
+    return int(approved) if later and all(entry.get("owner") == dt.MACHINE for entry in later) else None
 
 
 def lock_at_time(deliveries: Deliveries, delivery_id: str, *, now: str | None = None, by: str = ENGINE) -> LockOutcome:

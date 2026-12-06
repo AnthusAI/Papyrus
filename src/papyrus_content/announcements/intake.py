@@ -21,7 +21,7 @@ carries no stamp until the step is done again, and a waiting Announcement return
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Mapping, Protocol, Sequence
 
 from papyrus_content.agent_policy.resolve import PolicyState
@@ -46,6 +46,9 @@ class ReviewStamps(Protocol):
     def reviewed(self, lineage_id: str, version_number: int) -> bool:
         """Whether a person has reviewed this version of the Story."""
 
+    def reviewed_at(self, lineage_id: str, version_number: int) -> str | None:
+        """When the stamp of a person's review of this version was made, or None when it has none."""
+
 
 class ChecklistReviewStamps:
     """The stamp read from the checklist of the lineage asked about (``story_checklist.lineage_review_stamp``): one index read by parent. A person's mark, or an
@@ -59,6 +62,18 @@ class ChecklistReviewStamps:
         from papyrus_content.story_checklist import lineage_review_stamp
 
         return lineage_review_stamp(self.client, lineage_id, version_number) is not None
+
+    def reviewed_at(self, lineage_id: str, version_number: int) -> str | None:
+        from papyrus_content.story_checklist import lineage_review_stamp
+
+        stamp = lineage_review_stamp(self.client, lineage_id, version_number)
+        return str(stamp["at"]) if stamp and stamp.get("at") else None
+
+
+def with_review_time(story: StoryFacts, stamps: ReviewStamps) -> StoryFacts:
+    """The Story with the time of its review stamp, for a site that announces reviewed Stories only: a review of the current version is an event that can trigger the announcement, like its
+    publication and its rating (PPY-ddbda4). A Story with no stamp is returned as it is."""
+    return replace(story, reviewed_at=stamps.reviewed_at(story.lineage_id, story.version_number) or "")
 
 
 @dataclass(frozen=True)

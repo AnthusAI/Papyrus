@@ -145,3 +145,107 @@ for (const name of siteNames) {
 }
 
 console.log("ci receipt gate tests passed");
+
+// ---- ci.receipt "aws-ssm": the receipt is an SSM parameter, no GitHub token exists ----
+const ssmSite = (change: (config: any) => void = () => {}, base = "dataparade"): any => privateSite((config) => { config.ci.receipt = "aws-ssm"; change(config); }, base);
+
+function runSsmGate(commands: string[], options: { receipt: string | null; commitId?: string }): { code: number | null; output: string; askedFor: string } {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-ci-ssm-gate-"));
+  const bin = path.join(directory, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(directory, "receipt.json"), options.receipt ?? "");
+  const aws = options.receipt === null
+    ? `#!/bin/sh\necho "$@" > "${directory}/asked"\necho "ParameterNotFound" >&2\nexit 254\n`
+    : `#!/bin/sh\necho "$@" > "${directory}/asked"\ncat "${directory}/receipt.json"\n`;
+  fs.writeFileSync(path.join(bin, "aws"), aws, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "curl"), "#!/bin/sh\necho curl-must-not-run >&2\nexit 99\n", { mode: 0o755 });
+  const script = [`PATH="${bin}:/usr/bin:/bin"`, ...(options.commitId === undefined ? [] : [`AWS_COMMIT_ID=${options.commitId}`]), ...commands, "echo gate-passed"].join("\n");
+  const result = spawnSync("/bin/sh", ["-c", script], { encoding: "utf8" });
+  const asked = path.join(directory, "asked");
+  return { code: result.status, output: `${result.stdout}${result.stderr}`, askedFor: fs.existsSync(asked) ? fs.readFileSync(asked, "utf8") : "" };
+}
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+const receiptBody = (result: string, sha = SHA) => JSON.stringify({ sha, tree: "f".repeat(40), result, finished_at: "2026-12-06T00:00:00Z" });
+
+// Scenario: an aws-ssm site gets the receipt read grant and no token parameter
+{
+  const config = parseSiteConfig(ssmSite());
+  assert.deepEqual(config.ci, { gate: "leftblock-receipt", statusContext: "leftblock/ci", requireSignature: false, receipt: "aws-ssm" });
+  const template = shellTemplate(ssmSite());
+  const text = JSON.stringify(template);
+  assert.ok(!text.includes("github-status-token"), "no github-status-token parameter");
+  assert.ok(!text.includes("api.github.com"), "no GitHub call in a build spec");
+  assert.equal(resourcesOf(template, "Custom::SecureStringParameter").length, 0, "no SecureString parameter at all");
+  assert.equal(resourcesOf(template, "AWS::Lambda::Function").filter((fn) => /SecureStringParameterProvider/.test(JSON.stringify(fn))).length, 0, "the SecureString provider is not created for the gate");
+  const grants = resourcesOf(template, "AWS::IAM::Policy").flatMap((policy) => policy.Properties.PolicyDocument.Statement).filter((entry: any) => entry.Sid === "ReadCiReceipts");
+  assert.equal(grants.length, 1);
+  assert.deepEqual(grants[0].Action, "ssm:GetParameter");
+  const arn = JSON.stringify(grants[0].Resource);
+  assert.ok(arn.includes(":ssm:") && arn.includes("parameter/papyrus/dataparade/ci-receipts/*"), arn);
+  assert.ok(arn.includes("AWS::Partition") && arn.startsWith(`{"Fn::Join":["",["arn:",`), arn);
+  assert.equal(resourcesOf(template, "AWS::Amplify::App").filter((app) => app.Properties.BuildSpec.includes("ci-receipts")).length, 1);
+}
+// A site that also needs a generated secret keeps its provider, and the reader app shares the receipt grant.
+{
+  const raw = ssmSite(() => {}, "pilobol-us");
+  const template = shellTemplate(raw);
+  const grants = resourcesOf(template, "AWS::IAM::Policy").flatMap((policy) => policy.Properties.PolicyDocument.Statement).filter((entry: any) => entry.Sid === "ReadCiReceipts");
+  assert.equal(grants.length, 2);
+  assert.ok(!JSON.stringify(template).includes("github-status-token"));
+  assert.ok(readerBuildSpec(parseSiteConfig(raw)).includes("/papyrus/pilobol-us/ci-receipts/$AWS_COMMIT_ID"));
+}
+
+// Scenario: the aws-ssm build spec reads the receipt path and checks result and sha, before npm ci
+{
+  const config = parseSiteConfig(ssmSite());
+  const commands = backendCommands(cmsProductionBuildSpec(config));
+  const install = commands.findIndex((line) => line.startsWith("- npm ci"));
+  const read = commands.findIndex((line) => line.includes("aws ssm get-parameter --name /papyrus/dataparade/ci-receipts/$AWS_COMMIT_ID --query Parameter.Value --output text"));
+  assert.ok(read >= 0 && read < install, "the receipt read comes before npm ci");
+  assert.ok(commands[0].includes("AWS_COMMIT_ID"), "the gate is the first backend command");
+  assert.ok(!commands.slice(0, install).some((line) => line.includes("--with-decryption") || line.includes("curl") || line.includes("GATE_TOKEN")));
+  const gate = commands.slice(0, install).map(unquote);
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  const passing = runSsmGate(gate, { receipt: receiptBody("success"), commitId: sha });
+  assert.equal(passing.code, 0, passing.output);
+  assert.match(passing.output, /gate-passed/);
+  assert.match(passing.askedFor, new RegExp(`--name /papyrus/dataparade/ci-receipts/${sha} `));
+  const message = new RegExp(`No LeftBlock CI receipt for ${sha}: run \`leftblock ci\` and push again`);
+  const failures: Array<[string, { receipt: string | null; commitId?: string }]> = [
+    ["a failure receipt", { receipt: receiptBody("failure"), commitId: sha }],
+    ["a receipt for another sha", { receipt: receiptBody("e".repeat(40)), commitId: sha }],
+    ["a missing parameter", { receipt: null, commitId: sha }],
+    ["an empty value", { receipt: "", commitId: sha }],
+    ["a value that is not JSON", { receipt: "not json", commitId: sha }],
+    ["JSON that is not an object", { receipt: "[1]", commitId: sha }],
+    ["a receipt without a result", { receipt: JSON.stringify({ sha }), commitId: sha }],
+  ];
+  for (const [label, options] of failures) {
+    const outcome = runSsmGate(gate, options);
+    assert.equal(outcome.code, 1, `${label} fails: ${outcome.output}`);
+    assert.match(outcome.output, message, label);
+    assert.ok(!outcome.output.includes("gate-passed"), label);
+    assert.ok(!outcome.output.includes("curl-must-not-run"));
+  }
+  const noCommit = runSsmGate(gate, { receipt: receiptBody("success") });
+  assert.equal(noCommit.code, 1, "a build without a commit id fails");
+}
+
+// Scenario: github-status stays the default and may be named explicitly
+{
+  const explicit = parseSiteConfig(privateSite((config) => { config.ci.receipt = "github-status"; }));
+  assert.equal(explicit.ci?.receipt, "github-status");
+  const withToken = shellTemplate(privateSite((config) => { config.ci.receipt = "github-status"; }));
+  assert.equal(resourcesOf(withToken, "Custom::SecureStringParameter").filter((resource) => resource.Properties.ParameterName === "/papyrus/dataparade/github-status-token").length, 1);
+  assert.ok(!JSON.stringify(withToken).includes("ci-receipts"));
+  assert.equal(cmsProductionBuildSpec(parseSiteConfig(privateSite((config) => { config.ci.receipt = "github-status"; }))), cmsProductionBuildSpec(parseSiteConfig(privateSite())));
+}
+
+// Scenario: an invalid receipt value or combination is rejected
+{
+  assert.throws(() => parseSiteConfig(privateSite((config) => { config.ci.receipt = "carrier-pigeon"; })), /ci\.receipt must be "github-status" or "aws-ssm"/);
+  assert.throws(() => parseSiteConfig(example("dataparade", (config) => { config.ci = { gate: "actions", receipt: "aws-ssm" }; })), /ci\.receipt is only valid with ci\.gate "leftblock-receipt"/);
+  assert.throws(() => parseSiteConfig(ssmSite((config) => { config.ci.statusContext = "ci/local"; })), /ci\.statusContext applies to the GitHub commit status/);
+}
+
+console.log("ci receipt aws-ssm tests passed");

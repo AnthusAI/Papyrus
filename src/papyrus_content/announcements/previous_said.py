@@ -19,6 +19,7 @@ from .deliveries import Deliveries
 from .post import LINK
 from .records import SENT
 
+_LINKED = re.compile(r"\[[^\]]*\]\([^)]*\)")   # a Markdown link: its text is a Story's title, not a sentence of the writing (a newsletter blurb)
 _HASHTAG = re.compile(r"(?<!\w)[#$@]\w+")
 _NOT_WORDS = re.compile(r"[\W_]+", re.UNICODE)
 _SENTENCES = re.compile(r"(?<=[.!?])\s+|\n+")
@@ -35,8 +36,8 @@ class Said:
 
 
 def writing_of(text: str) -> str:
-    """A post's words without its link and hashtags."""
-    return re.sub(r"[ \t]{2,}", " ", _HASHTAG.sub("", LINK.sub("", text))).strip()
+    """A post's or blurb's words without its links and hashtags."""
+    return re.sub(r"[ \t]{2,}", " ", _HASHTAG.sub("", LINK.sub("", _LINKED.sub("", text)))).strip()
 
 
 def sentences_of(text: str) -> list[str]:
