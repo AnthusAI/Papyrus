@@ -19,3 +19,8 @@ Feature: Hand a reply to the editor without using the X API
     Given a local Opportunities search has captured a reply and its thread root
     When I run a ranked search from an accepted Reference and save the edited suggestion
     Then I can reopen that exact decision without another X search or an outbound request
+
+  Scenario: Start discovery with recent editorially rated References
+    Given a local Opportunities search has captured a reply and its thread root
+    When I open the recent highly rated Reference shortlist
+    Then it shows recent accepted References with higher ratings first without another X search

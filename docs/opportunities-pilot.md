@@ -22,7 +22,11 @@ The sample returns two synthetic opportunities, not live places to reply. Matchi
 ## Rank and review in the newsroom
 
 On a dedicated site with the inbox deployed, search for an accepted Reference in
-**Administration → Announcements → Opportunities search**. Choose it and add
+**Administration → Announcements → Opportunities search**. Start with
+**Show recent 4–5 star References** for accepted sources filed in the last
+14 days, highest rated first and newest within each rating. This reads at
+most one page per rated corpus partition and never contacts X. Use topic
+search for a broader time range. Choose a Reference and add
 up to eight matching phrases, a short supporting passage, and a contribution.
 Then run one bounded X query. The highest-ranked match appears first. It is
 only a suggestion from the captured page; verify the live post, the thread and

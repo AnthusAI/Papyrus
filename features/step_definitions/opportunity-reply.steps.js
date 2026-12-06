@@ -47,7 +47,15 @@ async function frontend() {
             if (operation === "opportunitiesRunHistory") return {ok: true, runs: [], nextCursor: null};
             throw Error(operation);
           };` :
-        path.endsWith("news-desk-taxonomy-client") ? `export const searchReferences = async () => ({items: [{reference: {id: "ref-a-v1", title: "Official audit"}}]});` :
+        path.endsWith("news-desk-taxonomy-client") ? `export const searchReferences = async () => ({items: [{reference: {id: "ref-a-v1", title: "Official audit", starRating: 4}}]});
+          export const loadReferenceFeedCorpusIds = async () => ["corpus-fixture"];
+          export const readReferenceStarStream = async ({feedStateKey}) => ({nextToken: null, items: feedStateKey.endsWith("#5") ? [
+            {id: "old-v1", title: "Old five-star source", starRating: 5, versionState: "current", curationStatus: "accepted", feedArrivalAt: "2020-01-01T00:00:00Z"},
+            {id: "five-v1", title: "Recent five-star source", starRating: 5, versionState: "current", curationStatus: "accepted", feedArrivalAt: new Date(Date.now()-3600000).toISOString()},
+          ] : [
+            {id: "ref-a-v1", title: "Official audit", starRating: 4, versionState: "current", curationStatus: "accepted", feedArrivalAt: new Date(Date.now()-120000).toISOString()},
+            {id: "pending-v1", title: "Pending four-star source", starRating: 4, versionState: "current", curationStatus: "pending", feedArrivalAt: new Date(Date.now()-60000).toISOString()},
+          ]});` :
         path.endsWith("announcements-door-client") ? "export const announcementsDoor = {};" :
         path.endsWith("announcement-review-door") ? "export const callAnnouncementReview = {};" :
         "export const readDoor = async () => { throw Error('no spend in fixture'); }; export const AnnouncementsList = () => null;",
@@ -165,4 +173,15 @@ Then("I can reopen that exact decision without another X search or an outbound r
   assert.equal(input.conversation_id, ROOT);
   assert.equal(input.draft, "Edited contribution.");
   assert.deepEqual(this.network, []);
+});
+
+When("I open the recent highly rated Reference shortlist", async function () {
+  await this.replyPage.getByRole("button", {name: "Show recent 4–5 star References"}).click();
+});
+
+Then("it shows recent accepted References with higher ratings first without another X search", async function () {
+  const page = this.replyPage;
+  const options = await page.getByLabel("Accepted Reference").locator("option").allTextContents();
+  assert.deepEqual(options, ["Choose a Reference", "Recent five-star source · 5 stars", "Official audit · 4 stars"]);
+  assert.deepEqual(await page.evaluate(() => window.calls), this.callsBefore);
 });
