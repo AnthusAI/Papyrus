@@ -80,10 +80,17 @@
       "text": "Merged develop (assembler PR 2106, guidelines and draft editor). Wiring NOT done: the assembler runs in the engine and makes the same key (roundup:<list>:<period>) with an empty draft it then fills; it does not call the plugin's IssueService. Either creator finds the other's issue; the plugin sends and archives both (no '# ' subject heading means the list name is the subject). The plugin's assemble-roundup schedule stays until the assembler replaces it.",
       "created_at": "2026-12-06T19:29:26.404924Z",
       "comment_type": "default"
+    },
+    {
+      "id": "536a0174-8316-4577-b634-9255728743c4",
+      "author": "home",
+      "text": "Production conversion run 2026-12-06 with Papyrus 5.170.0 (operator IAM lane, Ryan approved): Shipped 3 drafts (2026-W43, W44, W45) and Distinctive 1 draft (2026-W43) made into Announcements with ready email Deliveries; 0 sent issues, 0 in flight. check passes on both sites.",
+      "created_at": "2026-12-06T22:28:17.040279Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-16T21:48:37.431360Z",
-  "updated_at": "2026-12-06T19:29:26.405400Z",
+  "updated_at": "2026-12-06T22:28:17.040869Z",
   "closed_at": "2026-12-06T18:35:08.788831Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
