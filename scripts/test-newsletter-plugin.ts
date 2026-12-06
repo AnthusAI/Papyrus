@@ -14,6 +14,7 @@ import {
 } from "../amplify/plugins/newsletter/papyrus.plugin";
 import { NEWSLETTER_MUTATIONS, NEWSLETTER_OPERATION_GROUPS, NEWSLETTER_QUERIES, newsletterSchemaDefinitions } from "../amplify/plugins/newsletter/schema";
 import {
+  NEWSLETTER_APPSYNC_FIELDS,
   SEND_MAX_RECEIVE_COUNT,
   WORKER_TIMEOUT_SECONDS,
   newsletterFunctionName,
@@ -453,9 +454,13 @@ const appsync = statements.find((statement) => actionsOf(statement).includes("ap
 assert.ok(appsync);
 assert.deepEqual(
   (appsync.Resource as unknown[]).map((entry) => JSON.stringify(entry).split("/types/")[1].replace(/"\]\]\}$/, "")).sort(),
-  ["Mutation/fields/createItem", "Mutation/fields/updateItem", "Query/fields/getItem", "Query/fields/getPublishedItem", "Query/fields/listPublishedItems"],
-  "five content API fields and no others",
+  [...NEWSLETTER_APPSYNC_FIELDS].sort(),
+  "the Story, Announcement, Delivery, relation and attachment fields of a roundup issue, and no others",
 );
+for (const field of ["Query/fields/getDelivery", "Mutation/fields/updateDelivery", "Mutation/fields/createAnnouncementDecision", "Query/fields/listDeliveriesByAccountKeyAndCreatedAt"]) {
+  assert.ok(NEWSLETTER_APPSYNC_FIELDS.includes(field), `the function reaches ${field}`);
+}
+assert.ok(!NEWSLETTER_APPSYNC_FIELDS.some((field) => /^(Mutation\/fields\/delete|Query\/fields\/list(Items|Deliveries|AnnouncementDecisions)$)/.test(field)), "it deletes nothing and lists no table");
 assert.ok(
   statements.some((statement) => actionsOf(statement).includes("sqs:SendMessage")),
   "the function and the worker can queue",

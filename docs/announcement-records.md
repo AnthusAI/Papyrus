@@ -99,7 +99,7 @@ An issue is the words of an email Delivery, assembled. `assembly.py` holds the r
 - **A burst is one refill.** `assembly.wake_for` is a paid wake for the issue (subject `issue:<list>:<period>`, never a Story), so the wake gate keeps one quiet-window timer for the issue and each new Story moves it: ten Stories in a minute are one run, which takes every Story that qualified by then.
 - **The lock time sends the last approved assembly.** When a person approved a version and every later version is the machine's (a refill), that version is locked and goes; when a person saved a version after the approval, nothing is locked and the Delivery waits for approval again (`delivery_lock.last_approved_assembly`).
 - Rendered text is in S3 and the catalog row holds only keys and hashes (`delivery-no-text-in-the-catalog.feature` still holds for it).
-- **Not here yet:** the assembler agent's definition and its registration on the wake queue, the issue as a Story on the board for a `story` list (PPY-2c29e5, PPY-4108ef), and replacing the old `ISSUE#` rows (PPY-1e75aa).
+- **Not here yet:** the assembler agent's definition and its registration on the wake queue, the issue as a Story on the board for a `story` list (PPY-2c29e5, PPY-4108ef), The old `ISSUE#` rows are replaced: a roundup issue is made, approved, sent and archived as an Announcement and an email Delivery by the newsletter plugin (`newsletter/issues.py`, `roundup.py`, `send.py`; docs/newsletter.md, "Issues, approval and sending"), and the assembler calls the same operations (`IssueService.create_draft` and the `assemble-roundup` task make the issue, `start_send` sends it, `archive` archives it).
 
 ## Editing window, versions, pinned edits, candidates and the lock (PPY-e8ec54)
 

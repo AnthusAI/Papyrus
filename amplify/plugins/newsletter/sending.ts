@@ -20,13 +20,37 @@ export const newsletterFunctionName = (siteId: string) => `papyrus-newsletter-${
 export const newsletterWorkerName = (siteId: string) => `papyrus-newsletter-send-${siteId}`;
 export const newsletterSendQueueName = (siteId: string) => `papyrus-newsletter-send-${siteId}`;
 
-/** The AppSync fields the `newsletter` function reads and writes through the content API (the roundup draft, the issue's Item, and the published item an alert is about). */
+/**
+ * The AppSync fields the `newsletter` function and its send worker read and write through the site's API. The Stories a roundup is drawn from and the issue's archive Story are
+ * Items. A roundup issue is an Announcement and an email Delivery: the Announcement by id and by its once-only key, the Deliveries of an Announcement and of the sending account
+ * (newest first), the `announces` relations written with the Announcement, and the Delivery's words and rendered mail, which are files read and written through presigned slots
+ * (`ModelAttachment`). Nothing lists a table.
+ */
 export const NEWSLETTER_APPSYNC_FIELDS = [
   "Query/fields/getItem",
   "Query/fields/getPublishedItem",
   "Query/fields/listPublishedItems",
+  "Query/fields/listItemsByLineageAndVersion",
   "Mutation/fields/createItem",
   "Mutation/fields/updateItem",
+  "Query/fields/getAnnouncementDecision",
+  "Query/fields/listAnnouncementDecisionsByDedupeKeyAndCreatedAt",
+  "Mutation/fields/createAnnouncementDecision",
+  "Mutation/fields/updateAnnouncementDecision",
+  "Query/fields/getDelivery",
+  "Query/fields/listDeliveriesByAnnouncementAndCreatedAt",
+  "Query/fields/listDeliveriesByAccountKeyAndCreatedAt",
+  "Mutation/fields/createDelivery",
+  "Mutation/fields/updateDelivery",
+  "Query/fields/listSemanticRelationsByObjectState",
+  "Query/fields/listSemanticRelationsBySubjectState",
+  "Mutation/fields/createSemanticRelation",
+  "Mutation/fields/updateSemanticRelation",
+  "Query/fields/listModelAttachmentsByOwnerRoleAndSortKey",
+  "Mutation/fields/createModelAttachment",
+  "Mutation/fields/createModelAttachmentUpload",
+  "Mutation/fields/completeModelAttachmentUpload",
+  "Mutation/fields/createModelAttachmentDownload",
 ];
 
 /** The only two SSM parameters that hold the postal address: the site's override and the shared default. */
@@ -137,6 +161,17 @@ export function wireSending(inputs: SendingInputs): { queue: Queue; deadLetterQu
     code,
   });
   worker.addEventSource(new SqsEventSource(queue, { batchSize: 1 }));
+  // The worker settles the attempt when the last reader is accounted for: it reads and writes the Delivery, reads the rendered mail, and publishes the issue's archive Story.
+  connectToSiteApi(worker, context.graphqlEndpoint);
+  worker.addToRolePolicy(
+    new PolicyStatement({
+      effect: Effect.ALLOW,
+      actions: ["appsync:GraphQL"],
+      resources: NEWSLETTER_APPSYNC_FIELDS.map(
+        (field) => `arn:${stack.partition}:appsync:${stack.region}:${stack.account}:apis/${context.graphqlApiId}/types/${field}`,
+      ),
+    }),
+  );
   table.grantReadWriteData(worker);
   queue.grantSendMessages(worker);
   contentActions.grantInvoke(worker);

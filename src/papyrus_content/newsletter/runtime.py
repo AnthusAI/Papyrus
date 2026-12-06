@@ -7,6 +7,8 @@ import os
 import time
 from typing import Any, Callable, Mapping
 
+from papyrus_content.announcements.decisions import Announcements
+
 from .compliance import Compliance
 from .issues import IssueService
 from .keys import Keys
@@ -48,6 +50,13 @@ def authoring_client() -> Any:
     return create_authoring_client()[0]
 
 
+def account_id(environment: Mapping[str, str], client: Any) -> str:
+    """The site's sending account, the one the Announcement and Delivery records are made for: ``NEWSLETTER_ACCOUNT_ID`` (the plugin sets it from the site's tenant, which is not made the
+    function's own tenant), else ``PAPYRUS_TENANT_ID``, else the authoring client's own."""
+    named = (environment.get("NEWSLETTER_ACCOUNT_ID") or environment.get("PAPYRUS_TENANT_ID") or "").strip()
+    return named or str(getattr(client, "tenant_id", "") or "")
+
+
 def build_issue_service(
     environment: Mapping[str, str],
     settings: Any,
@@ -57,6 +66,14 @@ def build_issue_service(
     *,
     clock: Callable[[], float] = time.time,
 ) -> IssueService:
+    shared: dict[str, Any] = {}
+
+    def client() -> Any:
+        """One authoring client for the function's life: the Items, the Announcements and the Deliveries are all reached through the site's own API."""
+        if "client" not in shared:
+            shared["client"] = authoring_client()
+        return shared["client"]
+
     return IssueService(
         settings=settings,
         store=store,
@@ -65,7 +82,9 @@ def build_issue_service(
         postal=PostalAddress(settings.site_id, clock=clock),
         scheduler=IssueScheduler(function_arn=environment.get("FUNCTION_ARN", ""), role_arn=environment.get("SCHEDULER_ROLE_ARN", "")),
         queue=SendQueue(environment.get("QUEUE_URL", "")),
-        content=authoring_client,
+        content=client,
+        announcements=lambda: Announcements(client()),
+        account_id=lambda: account_id(environment, client()),
         publisher=content_actions_publisher(environment.get("CONTENT_ACTIONS_FUNCTION", "")),
         clock=clock,
     )
