@@ -46,6 +46,29 @@ Feature: A monitor-stories plan too long for one invocation is continued by a fo
     And no follow-up is asked for
     And 3 steps are on the story queue, in the message group "example-site"
 
+  Scenario: A plan the time stops before its first step is stored and continued
+    Given 4 accepted References for the queued run
+    And the router has no time left for a plan to write
+    When the router plans its daily monitor stories
+    Then no step is queued and the plan is stored with no step, still being planned
+    And a follow-up for that plan is asked for
+    When the router has its time again
+    And the follow-ups run until none is asked for
+    Then the invocations wrote 0 and 4 steps of one plan
+    And the story queue holds steps 1 to 4 of that one plan, each once
+    When the story worker takes every step off the queue
+    Then 4 story drafts are filed by the workers, one per Reference
+    And the worker logs that the plan finished with 4 drafted and no failed step
+
+  Scenario: A plan stopped before its first step whose follow-up has no time either waits for the next daily run
+    Given 4 accepted References for the queued run
+    And the router has no time left for a plan to write
+    When the router plans its daily monitor stories
+    And the follow-up runs
+    Then the log line for "example-site" says stopped by time with 4 steps left unplanned
+    And no follow-up is asked for
+    And no step is queued and the plan is stored with no step, still being planned
+
   Scenario: The next day's run continues a plan whose follow-up never came
     Given 8 accepted References for the queued run
     And a plan writes 3 steps to a request, and has the time for one request

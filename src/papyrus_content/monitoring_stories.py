@@ -312,7 +312,7 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
         **base, "status": "stopped" if stopped_by else "planned", "stoppedBy": stopped_by, "planned": planned,
         "candidates": inputs["candidates"], "notAccepted": inputs["notAccepted"], "notMonitored": inputs["notMonitored"], "handledByAutomation": inputs.get("handledByAutomation", 0),
         "packs": len(packs), "packsSkippedNoNewEvidence": run.get("packsSkippedNoNewEvidence", 0), "timings": timings, **({"curationFlag": finished.get("curationFlag")} if finished else {}),
-        **({"continuePlan": plan_id} if planned.get("stoppedBy") == "time" and planned["steps"] else {}),   # progress was made and more is left: the handler starts the follow-up
+        **({"continuePlan": plan_id} if planned.get("stoppedBy") == "time" and (planned["steps"] or (resume is None and planned.get("unplanned"))) else {}),   # steps were written, or the plan was stored for the first time with steps unplanned: the handler starts the follow-up; a follow-up that wrote nothing asks for none
     }
 
 
