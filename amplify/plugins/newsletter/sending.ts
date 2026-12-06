@@ -21,10 +21,10 @@ export const newsletterWorkerName = (siteId: string) => `papyrus-newsletter-send
 export const newsletterSendQueueName = (siteId: string) => `papyrus-newsletter-send-${siteId}`;
 
 /**
- * The AppSync fields the `newsletter` function and its send worker read and write through the site's API. The Stories a roundup is drawn from and the issue's archive Story are
- * Items. A roundup issue is an Announcement and an email Delivery: the Announcement by id and by its once-only key, the Deliveries of an Announcement and of the sending account
- * (newest first), the `announces` relations written with the Announcement, and the Delivery's words and rendered mail, which are files read and written through presigned slots
- * (`ModelAttachment`). Nothing lists a table.
+ * The AppSync fields the `newsletter` function and its send worker call as themselves: the Stories a roundup is drawn from and the issue's archive Story (Items), the same fields the
+ * function has always had. The Announcement, Delivery, `announces` relation and attachment records are NOT here on purpose: model access is granted at the schema to Amplify functions, and a
+ * plugin's Lambda cannot be named there, so an IAM field would reach the API and the models would still refuse it. Those records are reached through the site's `content-actions`
+ * function, which holds the grant (`records_door.py`, field `recordsDoor`); the function and the worker may invoke it, and nothing else of the records.
  */
 export const NEWSLETTER_APPSYNC_FIELDS = [
   "Query/fields/getItem",
@@ -33,24 +33,6 @@ export const NEWSLETTER_APPSYNC_FIELDS = [
   "Query/fields/listItemsByLineageAndVersion",
   "Mutation/fields/createItem",
   "Mutation/fields/updateItem",
-  "Query/fields/getAnnouncementDecision",
-  "Query/fields/listAnnouncementDecisionsByDedupeKeyAndCreatedAt",
-  "Mutation/fields/createAnnouncementDecision",
-  "Mutation/fields/updateAnnouncementDecision",
-  "Query/fields/getDelivery",
-  "Query/fields/listDeliveriesByAnnouncementAndCreatedAt",
-  "Query/fields/listDeliveriesByAccountKeyAndCreatedAt",
-  "Mutation/fields/createDelivery",
-  "Mutation/fields/updateDelivery",
-  "Query/fields/listSemanticRelationsByObjectState",
-  "Query/fields/listSemanticRelationsBySubjectState",
-  "Mutation/fields/createSemanticRelation",
-  "Mutation/fields/updateSemanticRelation",
-  "Query/fields/listModelAttachmentsByOwnerRoleAndSortKey",
-  "Mutation/fields/createModelAttachment",
-  "Mutation/fields/createModelAttachmentUpload",
-  "Mutation/fields/completeModelAttachmentUpload",
-  "Mutation/fields/createModelAttachmentDownload",
 ];
 
 /** The only two SSM parameters that hold the postal address: the site's override and the shared default. */
@@ -161,7 +143,7 @@ export function wireSending(inputs: SendingInputs): { queue: Queue; deadLetterQu
     code,
   });
   worker.addEventSource(new SqsEventSource(queue, { batchSize: 1 }));
-  // The worker settles the attempt when the last reader is accounted for: it reads and writes the Delivery, reads the rendered mail, and publishes the issue's archive Story.
+  // The worker settles the attempt when the last reader is accounted for: it reaches the records through the content-actions function (the door) and makes and publishes the issue's archive Story.
   connectToSiteApi(worker, context.graphqlEndpoint);
   worker.addToRolePolicy(
     new PolicyStatement({

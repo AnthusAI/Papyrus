@@ -21,6 +21,7 @@ from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.deliveries import Deliveries, Plan
 from papyrus_content.announcements.delivery_versions import Versions
 from papyrus_content.announcements.link_reads import StoryRef
+from papyrus_content.announcements.records_door import DoorClient, handle as handle_records_door
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles, RecordsBackend
 from papyrus_content.newsletter import addresses, ops_proxy
 from papyrus_content.newsletter.compliance import Compliance
@@ -132,8 +133,10 @@ class Rig:
         self.ses = harness.ses
         self.content = FakeContent()
         self.backend = RecordsBackend()
-        self.deliveries = Deliveries(self.backend, MemoryDeliveryFiles(self.backend))
-        self.announcements = Announcements(self.backend, self.deliveries)
+        # The plugin reaches the records only through the content-actions door: every call is JSON on the way in and out, as an invocation makes it.
+        self.door = DoorClient(lambda request: json.loads(json.dumps(handle_records_door(self.backend, json.loads(json.dumps(request))))))
+        self.deliveries = Deliveries(self.door, MemoryDeliveryFiles(self.backend))
+        self.announcements = Announcements(self.door, self.deliveries)
         self.scheduler = FakeScheduler()
         self.queue = FakeQueue()
         self.postal = FakePostal()

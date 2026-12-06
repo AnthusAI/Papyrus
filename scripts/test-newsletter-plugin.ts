@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { App, Stack } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { Architecture, Code, Function, Runtime } from "aws-cdk-lib/aws-lambda";
@@ -457,10 +458,16 @@ assert.deepEqual(
   [...NEWSLETTER_APPSYNC_FIELDS].sort(),
   "the Story, Announcement, Delivery, relation and attachment fields of a roundup issue, and no others",
 );
-for (const field of ["Query/fields/getDelivery", "Mutation/fields/updateDelivery", "Mutation/fields/createAnnouncementDecision", "Query/fields/listDeliveriesByAccountKeyAndCreatedAt"]) {
-  assert.ok(NEWSLETTER_APPSYNC_FIELDS.includes(field), `the function reaches ${field}`);
-}
-assert.ok(!NEWSLETTER_APPSYNC_FIELDS.some((field) => /^(Mutation\/fields\/delete|Query\/fields\/list(Items|Deliveries|AnnouncementDecisions)$)/.test(field)), "it deletes nothing and lists no table");
+// The records are not reached with an IAM field: a plugin's Lambda cannot be granted a model at the schema, so the function and its worker go through the content-actions door.
+assert.ok(!NEWSLETTER_APPSYNC_FIELDS.some((field) => /Announcement|Delivery|SemanticRelation|ModelAttachment/.test(field)), "no Announcement, Delivery, relation or attachment field is granted to the plugin's own role");
+assert.ok(!NEWSLETTER_APPSYNC_FIELDS.some((field) => /^Mutation\/fields\/delete/.test(field)), "it deletes nothing");
+const schemaSource = readFileSync("amplify/data/schema.ts", "utf8");
+const functionGrants = schemaSource.slice(schemaSource.indexOf("function functionGrants"), schemaSource.indexOf("export const schema"));
+assert.ok(functionGrants.includes("allow.resource(contentActions)"), "content-actions holds the schema-level model grant the door relies on");
+const handlerSource = readFileSync("amplify/functions/content-actions/handler.py", "utf8");
+assert.ok(handlerSource.includes("handle_records_door(authoring_client(), arguments)") && handlerSource.includes("RECORDS_DOOR_FIELD"), "content-actions answers the records door");
+const sendingSource = readFileSync("amplify/plugins/newsletter/sending.ts", "utf8");
+assert.equal((sendingSource.match(/contentActions\.grantInvoke\(/g) ?? []).length, 2, "the function and the send worker may both invoke content-actions");
 assert.ok(
   statements.some((statement) => actionsOf(statement).includes("sqs:SendMessage")),
   "the function and the worker can queue",
