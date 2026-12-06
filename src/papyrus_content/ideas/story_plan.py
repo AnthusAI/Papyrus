@@ -28,7 +28,8 @@ A plan that one invocation cannot write in full CONTINUES (PPY-a8e87b). It commi
 starts the function again, asynchronously, with ``{"task": "monitor-stories", "publicationId": ..., "planId": ...}``. The follow-up reads the publication again
 with a whole time budget, skips every step the stored plan already holds (by subject), writes the rest under the same plan, with the next numbers, and closes
 the head when nothing is left unplanned. While a head is open no worker finishes the plan, whatever the steps' DONE rows say: the follow-up that closes it
-finishes it, if the workers are done by then. A follow-up that wrote nothing asks for no further follow-up; the next daily task finds the open plan by its pointer
+finishes it, if the workers are done by then. A plan the time stopped before its first step (the reading used the budget) is stored all the same, with no step and
+an open head, and asks for one follow-up: the vector pass saved its progress, so the follow-up has the time left for the plan. A follow-up that wrote nothing asks for no further follow-up; the next daily task finds the open plan by its pointer
 and continues it, so a lost follow-up costs a day and not the plan. A follow-up for a plan that has finished, or that a newer plan replaced, does nothing.
 
 Rows expire (``ttl``) with the queue's own message retention, the real limit on how long a step can wait.
@@ -277,12 +278,13 @@ class QueuePlanner:
         stored = self.resume["stored"] if self.resume else {}
         base = int(earlier["total"]) if earlier else 0
         steps = [(kind, subject) for kind, subject in plan.steps if step_subject(kind, subject) not in stored]   # a follow-up writes only what the stored plan lacks
-        if steps and (self.write_out_of_time() or (self.out_of_time() and any(kind == "item" for kind, _ in steps))):
-            return self.stopped(len(steps))   # nothing was written: the time is gone before the link feed or the first request
-        if any(kind == "item" for kind, _ in steps):
+        no_time = bool(steps) and (self.write_out_of_time() or (self.out_of_time() and any(kind == "item" for kind, _ in steps)))   # the time is gone before the link feed or the first request
+        if no_time and earlier:
+            return self.stopped(len(steps))   # a follow-up that can write nothing leaves the stored plan as it is
+        if steps and not no_time and any(kind == "item" for kind, _ in steps):
             plan.knowledge.load_links()   # the one read of the link feed, for every step
         written, messages = 0, []
-        for start in range(0, len(steps), ROW_BATCH):
+        for start in range(0, 0 if no_time else len(steps), ROW_BATCH):
             if start and self.write_out_of_time():
                 break
             batch = steps[start:start + ROW_BATCH]
@@ -304,9 +306,10 @@ class QueuePlanner:
         candidate_parts = self.put_parts(candidates_name, [item.lineage_id for item in plan.candidates if item.lineage_id not in left_for_next])
         total = base + written
         kinds = {kind: int((earlier or {}).get("kinds", {}).get(kind) or 0) + sum(k == kind for k, _ in planned) for kind in ("pack", "item")}
-        # The plan is still being planned when the time stopped it before its last step, or stopped the reading of the publication: its head says so, no worker finishes it,
-        # and the follow-up that finds nothing left closes it. A plan of no step at all has nothing to follow up.
-        unfinished = (written < len(steps) or plan.run.get("stoppedBy") == "time") and total > 0
+        # The plan is still being planned when the time stopped it before its last step (even before its first: the reading used the time, and the plan is stored with no
+        # step so that the follow-up and the next daily task continue it, PPY-a8e87b), or stopped the reading of the publication after it wrote steps: its head says so, no
+        # worker finishes it, and the follow-up that finds nothing left closes it. A plan with nothing unplanned and no step has nothing to follow up.
+        unfinished = written < len(steps) or (plan.run.get("stoppedBy") == "time" and total > 0)
         head = {"total": total, "publication": self.publication_id, "inputs": {key: value for key, value in plan.run["inputs"].items() if isinstance(value, int)},
                 "suggestionsWaiting": self.suggestions_waiting, "kinds": kinds, "segment": segment, "planning": "open" if unfinished else "closed",
                 "candidateParts": candidate_parts, "ratingParts": ratings_parts, "candidateName": candidates_name, "ratingName": ratings_name,
@@ -314,7 +317,7 @@ class QueuePlanner:
                 "context": encode(plan.context), "proposals": encode(proposals), "covered": len(plan.covered),
                 "duplicateThreshold": plan.run["duplicateCut"]["threshold"]}   # learned once from the editors' decisions (duplicate_cut.py); a step does not read them again
         self.store.put_any(self.monitor_id, self.row(head_key(self.publication_id, self.plan_id), **head))
-        self.store.put_any(self.monitor_id, self.row(pointer_key(self.publication_id), total=total, finalized=not total))
+        self.store.put_any(self.monitor_id, self.row(pointer_key(self.publication_id), total=total, finalized=not total and not unfinished))
         sent = send_steps(self.sqs, self.queue_url, messages) if messages else 0
         return {"planId": self.plan_id, "steps": written, "queued": sent, "total": total, **({"resumed": True} if earlier else {}),
                 **{f"{kind}s": sum(k == kind for k, _ in planned) for kind in ("pack", "item")},

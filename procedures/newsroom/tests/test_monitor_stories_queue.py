@@ -495,15 +495,63 @@ def written_steps(table):
     return sorted(key for batch in table.batches for key in batch if "#E#" in key)
 
 
-def test_a_plan_that_has_no_time_for_its_first_write_writes_nothing_and_says_so(monkeypatch):
+def test_a_plan_that_has_no_time_for_its_first_write_is_stored_with_no_step_and_asks_for_a_follow_up(monkeypatch):
     monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9)
     client = linked_world(4)
     table, store = router()
     sqs = FakeSqs()
     _, lines = plan(store, client, sqs)
     line = lines[PUBLICATION]
+    plan_id = line["planned"]["planId"]
     assert (line["status"], line["stoppedBy"], line["planned"]["steps"], line["planned"]["unplanned"]) == ("stopped", "time", 0, 4)
-    assert not sqs.sent and not [key for key in table.items if "STORYPLAN" in key[1] or "storyPlan" in key[1]]   # no step, head or pointer: a later run finds nothing half-written
+    assert not sqs.sent and not written_steps(table)   # no step row and no message
+    head = store.get_any("hn", story_plan.head_key(PUBLICATION, plan_id))
+    assert (head["total"], head["planning"], head["stoppedBy"]) == (0, "open", "time")   # the plan is stored, still being planned
+    assert store.get_any("hn", story_plan.pointer_key(PUBLICATION))["finalized"] is False
+    assert story_plan.open_plan(store, "hn", PUBLICATION)["planning"] is True
+    assert mr.plan_follow_ups({"monitorStories": {PUBLICATION: line}}, "hn") == [{"task": "monitor-stories", "monitorId": "hn", "publicationId": PUBLICATION, "planId": plan_id}]
+
+
+def test_the_follow_up_of_a_plan_stored_with_no_step_writes_its_steps_and_the_plan_finishes(monkeypatch):
+    monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9)
+    client = linked_world(4)
+    table, store = router()
+    _, lines = plan(store, client, FakeSqs())
+    plan_id = lines[PUBLICATION]["planned"]["planId"]
+    monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 30)   # the time is back
+    follow = FakeSqs()
+    _, lines = plan(store, client, follow, plan_id=plan_id)
+    line = lines[PUBLICATION]
+    assert line["planned"]["steps"] == 4 and line["planned"]["resumed"] is True and "continuePlan" not in line
+    assert [message["body"]["step"] for message in follow.sent] == [1, 2, 3, 4]
+    assert store.get_any("hn", story_plan.head_key(PUBLICATION, plan_id))["planning"] == "closed"
+    logs, failures = work(store, client, RouterModel(), follow.sent, fetch=pages(*range(1, 60)))
+    assert not failures and len(client.filed) == 4 and [row for row in logs if row.get("monitorStories") == "finished"]
+
+
+def test_a_follow_up_of_a_plan_stored_with_no_step_that_still_has_no_time_writes_nothing_and_asks_for_none(monkeypatch):
+    monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9)
+    client = linked_world(4)
+    table, store = router()
+    _, lines = plan(store, client, FakeSqs())
+    plan_id = lines[PUBLICATION]["planned"]["planId"]
+    before = dict(table.items)
+    _, lines = plan(store, client, FakeSqs(), plan_id=plan_id)
+    line = lines[PUBLICATION]
+    assert (line["status"], line["stoppedBy"], line["planned"]["steps"], line["planned"]["unplanned"]) == ("stopped", "time", 0, 4)
+    assert mr.plan_follow_ups({"monitorStories": {PUBLICATION: line}}, "hn") == []   # progress or stop: the next daily task resumes from the pointer
+    assert [key for key in table.items if "STORYPLAN" in key[1] and key not in before] == []
+    monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 30)   # the time is back
+    _, lines = plan(store, client, FakeSqs(), now=NOW + timedelta(days=1))   # the next daily task finds the open plan by its pointer and continues it
+    assert lines[PUBLICATION]["planned"]["planId"] == plan_id and lines[PUBLICATION]["planned"]["steps"] == 4
+
+
+def test_a_plan_with_nothing_unplanned_and_no_step_asks_for_no_follow_up():
+    client = linked_world(0)
+    table, store = router()
+    _, lines = plan(store, client, FakeSqs())
+    line = lines[PUBLICATION]
+    assert line["planned"]["steps"] == 0 and mr.plan_follow_ups({"monitorStories": {PUBLICATION: line}}, "hn") == []
     assert story_plan.open_plan(store, "hn", PUBLICATION) is None
 
 
