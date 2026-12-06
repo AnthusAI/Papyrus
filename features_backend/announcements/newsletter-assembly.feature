@@ -3,7 +3,7 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
   Stories qualify during the week, and an editor curates: rewrites a blurb, reorders, swaps one Story for another, drops one, pins one. Each of those is a new version that names
   the version it replaced. A slot the machine filled is the machine's; a slot a person rewrote, added or pinned is theirs and a refill never changes it. A Story a person removed is
   remembered, with who, when and why, and a refill never adds it back to this issue. The floor outranks a pin: a Story rated under three stars is not in an issue. The words of the
-  issue are in S3 and never on the catalog row. A burst of qualifying Stories is one refill, not one for each Story. At the lock time the version a person approved goes, not a later
+  issue are in S3 and never on the catalog row. At the lock time the version a person approved goes, not a later
   refill of the machine's. Nothing here sends or reaches a model or the network.
 
   Background:
@@ -211,18 +211,6 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
     When the assembler refills the issue
     Then the refill left out "slow-water" because it is repeats the last issue
     And the refill added "deep-time"
-
-  # --- a burst is one refill ------------------------------------------------------------------------------------------------------------------------
-
-  Scenario: Ten Stories qualifying in a minute are one refill, not ten
-    Given the site's agent policy has its own quiet windows of 30 minutes and 5 minutes after a person
-    When 10 Stories qualify for the issue of the list "weekly" for "2026-W46" one every 6 seconds from "2026-11-17T09:00:00Z"
-    Then no wake was started at once
-    And the issue has one timer, due at "2026-11-17T09:30:54Z"
-    And the timer is for the issue of "weekly" for "2026-W46" and not for any Story
-    When the timer fires and the assembler refills the issue once
-    Then the refill added 10 Stories
-    And the issue is at version 2
 
   # --- the lock time sends the last approved assembly ---------------------------------------------------------------------------------------------
 

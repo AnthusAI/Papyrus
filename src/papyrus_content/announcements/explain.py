@@ -20,7 +20,7 @@ from typing import Any, Callable, Mapping
 from papyrus_content.agent_policy.resolve import PolicyState
 
 from .eligibility import StoryFacts, refusal, verdict
-from .intake import NOT_REVIEWED, ReviewStamps, floor_refusal
+from .intake import NOT_REVIEWED, ReviewStamps, floor_refusal, with_review_time
 from .lines import STATE_SHOWN
 from .review_policy import choose
 
@@ -57,6 +57,8 @@ def _answer(channel: str, story: StoryFacts, settings: Mapping[str, Any], policy
         if delivery.get("rule"):
             answer.update({"ruleWords": delivery["rule"], "words": f"{answer['words']} {delivery['rule']}"})
         return answer
+    if settings.get("requireReviewedSource"):
+        story = with_review_time(story, stamps)   # on a site that announces reviewed Stories only, the person's review is part of when the Story became announceable (PPY-ddbda4)
     rule = CHANNEL_RULES.get(channel)
     stopped = rule(story, settings) if rule else None
     if stopped:

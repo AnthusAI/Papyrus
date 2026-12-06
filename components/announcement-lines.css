@@ -24,3 +24,5 @@
 .ann-more{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:6px 14px;border:0;border-radius:8px;background:color-mix(in oklab,currentColor 12%,transparent);color:inherit;font:600 13px var(--kb-theme-ui-font);cursor:pointer;justify-self:start}
 .ann-more:disabled{opacity:.55;cursor:default}
 .ann-more:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ann-line__edit{display:inline-flex;align-items:center;gap:5px;color:inherit;font-weight:600;text-decoration:underline}
+.ann-line__edit:focus-visible{outline:2px solid currentColor;outline-offset:2px}

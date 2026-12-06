@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "59741794-7853-41f1-aed5-b7ab9e035d11",
+  "issue_id": "PPY-f5ee4657-f8bc-4ceb-9e67-a9e22655ac4c",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-06T17:54:31.978Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "844d8061-5e88-41d0-afc9-d6eb457d05a2",
+    "comment_author": "home",
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2",
+      "name": "the dot"
+    }
+  }
+}

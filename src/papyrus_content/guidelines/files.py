@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from . import front_matter
 
@@ -209,16 +209,22 @@ def _phrase(word: str) -> re.Pattern[str]:
 
 def findings_for(guideline: Guideline, text: str, file: str) -> list[dict[str, Any]]:
     """What the rules a program can decide find in ``text``: a listed word or phrase (whole words, any case), a pattern, a length over the limit."""
-    meta, found = guideline.meta, []
+    return rule_findings(guideline.meta, name=guideline.name, scope=guideline.scope, severity=guideline.severity, text=text, file=file)
+
+
+def rule_findings(meta: Mapping[str, Any], *, name: str, scope: str, severity: str, text: str, file: str) -> list[dict[str, Any]]:
+    """The findings of one rule over ``text``, from the rule's own fields (``avoid``, ``pattern``, ``maxLength``). A rule file read from the files of a folder and one resolved
+    from the cloud's store have these same fields, so the same function decides both."""
+    found: list[dict[str, Any]] = []
 
     def add(rule: str, message: str, line: int | None = None, match: str | None = None) -> None:
-        found.append({"file": file, "guideline": guideline.name, "scope": guideline.scope, "severity": guideline.severity, "rule": rule, "message": message,
+        found.append({"file": file, "guideline": name, "scope": scope, "severity": severity, "rule": rule, "message": message,
                       **({"line": line} if line else {}), **({"match": match} if match else {})})
 
-    for word in meta.get("avoid", []):
+    for word in meta.get("avoid") or []:
         for hit in _phrase(word).finditer(text):
             add("avoid", f"uses {word!r}, which this guideline says to avoid", text.count("\n", 0, hit.start()) + 1, hit.group(0))
-    for pattern in meta.get("pattern", []):
+    for pattern in meta.get("pattern") or []:
         for hit in re.finditer(pattern, text, re.M):
             add("pattern", f"matches the pattern {pattern!r}", text.count("\n", 0, hit.start()) + 1, hit.group(0)[:80])
     limit = meta.get("maxLength")

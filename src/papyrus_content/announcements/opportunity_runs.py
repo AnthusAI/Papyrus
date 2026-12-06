@@ -76,7 +76,19 @@ class RunStore:
                                ExpressionAttributeNames={"#status": "status"},
                                ExpressionAttributeValues={":running": "running", ":usd": amount})
 
-    def finish(self, run_id: str, status: str, summary: dict, *, reserved_usd: str | None = None) -> None:
+    def candidate_binding(self, run_id: str, subject: str) -> dict | None:
+        if not re.fullmatch(RUN_ID_PATTERN, run_id):
+            return None
+        row = self.table.get_item(Key=self.key(run_id), ConsistentRead=True).get("Item") or {}
+        if (row.get("status") != "completed" or row.get("actorSubject") != subject
+                or row.get("ttl", 0) <= int(self.clock().timestamp())):
+            return None
+        return (row.get("resultSummary") or {}).get("candidateBinding")
+
+    def finish(self, run_id: str, status: str, summary: dict, *, reserved_usd: str | None = None,
+               candidate_binding: dict | None = None) -> None:
+        if candidate_binding is not None:
+            summary = {**summary, "candidateBinding": candidate_binding}
         update = "SET #status = :status, completedAt = :stamp, resultSummary = :summary"
         values = {":running": "running", ":status": status, ":stamp": self.stamp(), ":summary": summary}
         if reserved_usd is not None:
@@ -100,7 +112,7 @@ def _unavailable() -> AnnouncementError:
     return AnnouncementError("search_run_store_unavailable", "The search history is unavailable. Nothing was searched.")
 
 
-def record_search(store: RunStore, query: str, limit: int, subject: str, search: Callable) -> dict:
+def record_search(store: RunStore, query: str, limit: int, subject: str, search: Callable, *, select_candidate=None) -> dict:
     try:
         run_id = store.start(query, limit, subject)
     except Exception as error:
@@ -151,7 +163,20 @@ def record_search(store: RunStore, query: str, limit: int, subject: str, search:
         receipt = result["receipt"]
         summary = {key: receipt[key] for key in ("postsReturnedByX", "usersReturnedByX", "publicPosts",
                                                  "reservedUsd", "estimatedUsd")}
-        store.finish(run_id, "completed" if receipt["publicPosts"] else "empty", summary)
+        if select_candidate is None:
+            store.finish(run_id, "completed" if receipt["publicPosts"] else "empty", summary)
+        else:
+            from .opportunity_inbox import binding
+            try:
+                result["candidate"] = select_candidate(result)
+            except Exception:
+                # The paid read already happened. Keep its accounting and do not
+                # imply the absence of a suggestion or encourage another paid read.
+                result["candidate"] = None
+                result["candidateError"] = "Ranking is unavailable; this search was recorded. Do not retry just to reopen it."
+                summary["errorCode"] = "opportunity_ranking_unavailable"
+            store.finish(run_id, "completed" if receipt["publicPosts"] else "empty", summary,
+                         candidate_binding=binding(result["candidate"]))
     except Exception:
         return {"ok": False, "runId": run_id, "error": "search_run_update_failed",
                 "message": "The search ran, but its outcome could not be saved. Check the budget before retrying."}

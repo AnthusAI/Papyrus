@@ -35,12 +35,18 @@ export type StagingPreviewConfig = {
  * `actions`: a public repository whose GitHub Actions workflow starts the Amplify job (requires autoDeploy).
  * `leftblock-receipt`: a private repository whose Amplify build first verifies the `statusContext` commit status
  * (posted by `leftblock ci`) for $AWS_COMMIT_ID and stops before `npm ci` when it is missing (requires autoDeploy false).
+ * `receipt` (only with `leftblock-receipt`) says where the receipt is read from: `github-status` (the default, a GitHub
+ * commit status read with a stored token) or `aws-ssm` (an SSM String parameter under `/papyrus/<siteId>/ci-receipts`
+ * that `leftblock ci` writes with the operator's short-lived credentials; no GitHub token exists).
  */
 export type CiGateConfig = {
   gate: "actions" | "leftblock-receipt";
   statusContext: string;
   requireSignature: boolean;
+  receipt?: CiReceiptSource;
 };
+
+export type CiReceiptSource = "github-status" | "aws-ssm";
 
 export const DEFAULT_CI_STATUS_CONTEXT = "leftblock/ci";
 
@@ -306,6 +312,15 @@ export function resolveProspectusSessionSealingParameterName(config: Pick<Amplif
 
 export function resolveGithubStatusTokenParameterName(config: Pick<AmplifyAppShellSiteConfig, "siteId">): string {
   return `/papyrus/${config.siteId}/github-status-token`;
+}
+
+/** The SSM path prefix of a site's CI receipts (`ci.receipt: "aws-ssm"`); the receipt of a commit is `<prefix>/<sha>`. */
+export function resolveCiReceiptsPath(config: Pick<AmplifyAppShellSiteConfig, "siteId">): string {
+  return `/papyrus/${config.siteId}/ci-receipts`;
+}
+
+export function resolveCiReceiptSource(config: Pick<AmplifyAppShellSiteConfig, "ci">): CiReceiptSource {
+  return config.ci?.receipt ?? "github-status";
 }
 
 export function hasReceiptGate(config: Pick<AmplifyAppShellSiteConfig, "ci">): config is { ci: CiGateConfig } {
@@ -727,7 +742,7 @@ const CI_STATUS_CONTEXT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/;
 function parseCi(raw: unknown, autoDeploy: boolean): CiGateConfig | undefined {
   if (raw === undefined) return undefined;
   const record = requireObject(raw, "ci");
-  rejectUnknownKeys(record, ["gate", "statusContext", "requireSignature"], "ci");
+  rejectUnknownKeys(record, ["gate", "statusContext", "requireSignature", "receipt"], "ci");
   const gate = requireString(record.gate, "ci.gate");
   if (gate !== "actions" && gate !== "leftblock-receipt") {
     fail("ci.gate", `must be "actions" or "leftblock-receipt", got ${JSON.stringify(gate)}`);
@@ -738,13 +753,24 @@ function parseCi(raw: unknown, autoDeploy: boolean): CiGateConfig | undefined {
   if (!autoDeploy && gate !== "leftblock-receipt") {
     fail("ci.gate", `must be "leftblock-receipt" when autoDeploy is false (Amplify auto-build is on for a private repository)`);
   }
+  let receipt: CiReceiptSource | undefined;
+  if (record.receipt !== undefined) {
+    if (record.receipt !== "github-status" && record.receipt !== "aws-ssm") {
+      fail("ci.receipt", `must be "github-status" or "aws-ssm", got ${JSON.stringify(record.receipt)}`);
+    }
+    if (gate !== "leftblock-receipt") fail("ci.receipt", `is only valid with ci.gate "leftblock-receipt", got ci.gate ${JSON.stringify(gate)}`);
+    if (record.receipt === "aws-ssm" && record.statusContext !== undefined) {
+      fail("ci.statusContext", `applies to the GitHub commit status and cannot be set with ci.receipt "aws-ssm"`);
+    }
+    receipt = record.receipt;
+  }
   const statusContext = record.statusContext === undefined
     ? DEFAULT_CI_STATUS_CONTEXT
     : requireString(record.statusContext, "ci.statusContext", CI_STATUS_CONTEXT_PATTERN, "a GitHub commit status context such as leftblock/ci");
   const requireSignature = record.requireSignature ?? false;
   if (typeof requireSignature !== "boolean") fail("ci.requireSignature", "must be a boolean");
   if (requireSignature) fail("ci.requireSignature", "true is not supported yet: signature verification arrives with the LeftBlock verify-ci story (PPY-466bdd)");
-  return { gate: gate as CiGateConfig["gate"], statusContext, requireSignature: false };
+  return { gate: gate as CiGateConfig["gate"], statusContext, requireSignature: false, ...(receipt ? { receipt } : {}) };
 }
 
 /**
