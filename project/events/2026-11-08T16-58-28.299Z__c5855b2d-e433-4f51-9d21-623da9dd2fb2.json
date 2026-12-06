@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "c5855b2d-e433-4f51-9d21-623da9dd2fb2",
+  "issue_id": "PPY-7a61ca2f-2f51-43cd-bc06-8d3eb5027884",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:58:28.299Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Story procedure profile: per-site and per-type steps, autonomy level, add-only agent instructions",
+    "description": "Replaces the one global template in newsroom_process.py. Instructions are added on top of a fixed base prompt (sites cannot replace it); stored as S3 attachments. Autonomy: full auto / auto with review after / human gate; doubt always escalates and stops auto-publishing.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
+    "labels": []
+  }
+}
