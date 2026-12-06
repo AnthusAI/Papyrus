@@ -24,7 +24,7 @@ const outcomes = {
   "the second tap clears the rating": "tap_sets_and_clears",
   "each press fills that star and every star to its left as solid shapes, leaves the rest as outlines, and writes the count beside them": "stars_fill_to_the_left",
   "the rated card is accepted by the same rating with no separate vote, and the accepted card keeps its decision and takes the stars": "with_a_vote_in_either_order",
-  "the saved ratings show on their cards and rating an automatic acceptance does not confirm it": "shows_what_is_saved",
+  "the saved ratings show on their cards and rating an automatic acceptance confirms it as the editor's": "shows_what_is_saved",
   "the card and the list row follow the detail pane": "list_and_detail",
   "the card says the rating could not be saved and shows the saved rating": "a_failed_save_is_said",
   "the five stars are at least forty pixels square, in one row, with Lucide icons and nothing scrolling sideways": "phone",
