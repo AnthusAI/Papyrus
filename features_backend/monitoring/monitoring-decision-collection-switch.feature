@@ -10,6 +10,7 @@ Feature: The decision collector has its own switch, apart from the monitors
   Scenario: The doorbell and the collect schedule follow the collector's switch
     Then the decision-ready rule's state is the DecisionCollectionState parameter
     And the 2-minute collect schedule's state is the DecisionCollectionState parameter
+    And the held monitors' 15-minute collect schedule's state is the DecisionCollectionState parameter
 
   Scenario: Every monitor schedule that starts work follows the monitors' switch
     Then every other monitor schedule and rule in the stack has the ScheduleState parameter for its state

@@ -226,6 +226,7 @@ def build_package(out: Path, roots, wheels: str | None = None, with_knowledge_qu
         entries[relative] = (ROOT / relative).read_bytes()
     if with_router_config:
         entries |= {f"router-config/{path.name}": path.read_bytes() for path in sorted(ROUTER_CONFIG.glob("*.json"))}
+        entries["router-config/monitors.txt"] = (ROUTER_CONFIG / "monitors.txt").read_bytes()   # the roster of monitors that can hold a router config (the doorbell and the held collect read it)
     for name in VENDORED:
         root = Path(importlib.import_module(name).__file__).parent
         for path in root.rglob("*"):

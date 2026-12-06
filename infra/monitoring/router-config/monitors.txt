@@ -1,0 +1,17 @@
+# Every monitor that can hold a router config (CONFIG#router), one id per line. This is a roster, not a router config: the applier reads only *.json.
+# The Decision Ready doorbell rings each of these, and the held-monitor collect starts a collect for each one whose stored config holds decisions
+# with a cyclotron block. A monitor with no stored config costs one key read. Add a new monitor here; a test keeps this equal to the monitors the stack schedules.
+hn
+huggingface
+ttab
+papers-arxiv-ai
+papers-arxiv-security
+papers-huggingface
+feed-metr
+web-anth-us
+web-p-apyr-us
+web-threat-intelligence
+web-data-parade
+web-pilobol-us
+web-shipped
+web-distinctive
