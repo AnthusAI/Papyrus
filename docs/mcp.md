@@ -2,6 +2,33 @@
 
 MCP is off by default. A site may opt in with `backend.features.mcp: true` or `PAPYRUS_ENABLE_MCP=true` in its backend build. This provisions a private grant store and tools Lambda for that site. It does not change a shared stack. Enable a site only after its backend and CMS runtime have all the configuration below; do not use a deployment to test the feature.
 
+## Turn it on for a site
+
+A site on the app shell turns MCP on in the `cms` block of its `site.json`, the same way `cms.cliRemoteLogin` turns on CLI remote login:
+
+```json
+"cms": {
+  "consoleOrigin": "https://newsroom.example.test",
+  "mcp": {
+    "enabled": true,
+    "oauthClients": { "<client-id>": ["<exact redirect URI>"] }
+  }
+}
+```
+
+Optional `"apps": true` sets `PAPYRUS_MCP_APPS` and `"referenceSingleTenant": true` sets `PAPYRUS_MCP_REFERENCE_SINGLE_TENANT` (see below; leave both off unless needed). The app-shell stack then sets these on the production branch:
+
+- `PAPYRUS_ENABLE_MCP=true`
+- `PAPYRUS_MCP_INVOKER_ROLE_ARN`: this app's own compute role, resolved by the stack, exactly like the CLI invoker. Nobody types an ARN or an account ID, and none is stored in Git.
+- `PAPYRUS_MCP_OAUTH_CLIENTS`: the JSON of `oauthClients`.
+- `PAPYRUS_MCP_APPS` and `PAPYRUS_MCP_REFERENCE_SINGLE_TENANT`, only when their flags are true.
+
+These keys are managed by the template, so they cannot also be set in `cms.environment`. Validation refuses: an empty client ID, a client with no redirect, a redirect that is not an exact HTTPS URL (or HTTP on `127.0.0.1`, `[::1]` or `localhost`), any wildcard, credentials or fragment in a redirect, and `enabled: true` with no console origin. MCP is served from `<console origin>/api/mcp`, so the site must set `cms.consoleOrigin` (a console on its own host, which also needs `cms.siteOrigin`), or, when the console is served from the site host, `cms.siteOrigin` or `cms.domainName`. The session sealing secret (`PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER`) is already set by the stack for sites with Prospectus accounts.
+
+To apply it, deploy the app-shell stack, then release the site's backend: the backend build reads `PAPYRUS_ENABLE_MCP`, the invoker ARN and the console origin from the branch environment, and the CMS runtime receives the same `PAPYRUS_*` variables from the build. A site without the block, or with `enabled: false`, is unchanged.
+
+Tenant-scoped sites (`PAPYRUS_TENANT_ID` set in `cms.environment`) get a narrower tool list: Reference tools are hidden unless `referenceSingleTenant` is true (only for a verified single-tenant backend), and `stories_request-publish` is not offered at all, because ReviewRequest has no tenant ownership key.
+
 ## Configuration
 
 Set these site-specific values in the appropriate backend build and CMS runtime configuration:

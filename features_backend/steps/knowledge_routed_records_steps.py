@@ -13,6 +13,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.ideas import trends  # noqa: E402
 from papyrus_content.knowledge_snapshot import commands  # noqa: E402
+from papyrus_content.knowledge_snapshot.commands_test import snapshot_context  # noqa: E402
 from papyrus_content.knowledge_snapshot.builder import INDEX_FILE  # noqa: E402
 from papyrus_content.knowledge_snapshot.commands_test import HUB_CORPUS, routed_story  # noqa: E402
 
@@ -23,7 +24,9 @@ def command(context, function, *flags):
 
     context.error = None
     try:
-        with mock.patch.object(commands, "create_authoring_client", lambda *args, **kwargs: (context.client, {})):
+        with mock.patch.object(commands, "create_authoring_client", lambda *args, **kwargs: (context.client, {})), mock.patch.object(
+            commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"]))  # the site's projector, which places each article
+        ):
             function(list(flags))
     except ValueError as error:
         context.error = str(error)

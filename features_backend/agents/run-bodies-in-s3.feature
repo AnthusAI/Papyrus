@@ -1,6 +1,7 @@
 Feature: A run's input, output and error are kept in S3, not in the catalog
   A run's row in the catalog holds keys and short summaries. What the run was given and what it made can be whole documents, and text does not
-  belong in DynamoDB, so one run has one stored body: a single JSON file of its input, its normalized input, its output and its error. Reading a
+  belong in DynamoDB, so one run has one stored body: a single JSON file of its input, its normalized input, its output and its error. The run
+  model of the data schema has no field for any of the four, and a run recorded before they were dropped was converted on every site. Reading a
   run's body gives back exactly what was stored. A run whose stored body is missing says so plainly, naming the run, and never shows an empty
   body in its place.
 
@@ -47,13 +48,18 @@ Feature: A run's input, output and error are kept in S3, not in the catalog
     When the run view is built for run "run-9"
     Then the run view shows the error "run run-9 has no stored body" and no title
 
-  Scenario: Converting the old runs twice changes nothing the second time
+  Scenario: The data schema has no body fields on a run
+    Given the data schema files
+    Then the run model in each schema file has no input, normalized input, output or error field
+    And the run model in each schema file keeps its short summaries and the keys of its indexes
+
+  Scenario: A run row written by any writer carries only fields the schema has
     Given a store for run bodies
-    And the run "run-1" is an old one whose row holds the input "story-1" and the output "a drafted title"
-    And the run "run-2" is an old one whose row holds no body at all
+    And the data schema files
+    When run "run-1" is recorded as finished with the output naming story "story-7" and the title "A drafted title"
+    Then every field written to the row of run "run-1" is a field of the run model
+
+  Scenario: There is nothing left to convert
+    Given a store for run bodies
     When the old runs are converted
-    Then 1 run is converted and 1 is given an empty body
-    And the row of run "run-1" holds no input, output or error
-    And reading the body of run "run-1" gives the input "story-1" and the output "a drafted title"
-    When the old runs are converted
-    Then no run is converted and the store is as it was
+    Then the conversion says there is nothing to convert, reads nothing and writes nothing

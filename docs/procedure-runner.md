@@ -412,10 +412,10 @@ No image rebuild is needed for a grant. The first run of a procedure on a newly 
 
 ### Moving the bodies of runs recorded before the stored body
 
-`papyrus procedures convert-run-bodies [--dry-run] [--json]` visits every run of the site once: a run whose row still holds an
-input, normalized input, output or error has them written to its stored body and cleared from the row; a run that holds none and
-has no stored body is given an empty one, so every run has a body. A second run of the command changes nothing. Run it on each
-site after the release that stores bodies, and before the release that removes the four fields from the data schema.
+Done, on every site (PPY-8b131e): each run's input, output and error were moved into its stored body, and the four fields (`input`,
+`normalizedInput`, `output`, `error`) were then dropped from the `ProcedureRun` data schema. No run row can hold a body now, and no
+reader looks at the row for one. `papyrus procedures convert-run-bodies [--json]` remains only so that an old script or runbook gets a
+plain answer: it reports `nothing-to-convert` by design, reads nothing and writes nothing.
 
 ### Publication tenant context
 

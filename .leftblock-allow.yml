@@ -472,3 +472,9 @@ allow:
     kind: "Bare UUID (potential session/agent identifier)"
     reason: "AWS-managed CloudFront cache policy id, public"
     added: 2026-12-02
+  - id: "dfe7378201487884"
+    rule: "leftblock-aws-resource-id"
+    file: "src/papyrus_content/monitoring_web_publications.py"
+    kind: "AWS resource id (Amplify app, AppSync API, API Gateway API, Cognito user pool, C"
+    reason: "Distinctive Mark's public AppSync GraphQL endpoint (the URL every CMS browser calls), not a credential; it replaces the pre-scanner endpoint after the 2026-12-06 backend rebuild"
+    added: 2026-12-06

@@ -78,7 +78,7 @@ from .loaders import (
     published_items,
     relations_of_nodes,
 )
-from .model import UNACCEPTED_HIDE, UNACCEPTED_UNNAMED, KnowledgeData, SnapshotOptions
+from .model import UNACCEPTED_HIDE, UNACCEPTED_UNNAMED, KnowledgeData, PublishedItem, SnapshotOptions
 from .monitor_import import is_record_mention, is_record_relation
 from .monitor_ledger import MonitorLedger
 from .monitor_records import (
@@ -524,8 +524,24 @@ def based_template(projector: Any, template: str | None) -> str | None:
     return template if template.startswith("/" + policy.root) else policy.path(template)
 
 
-def load_knowledge_data(client: Any, projector: Any, options: dict[str, Any]) -> KnowledgeData:
+def require_placed_pages(items: list[PublishedItem]) -> list[PublishedItem]:
+    """The published items already loaded, checked for page addresses. A snapshot lists an item as related coverage only with a title and an address, so
+    a projector that places no page for any published item (the default projector, run without the site's ``--static-dir``) would leave every entity
+    without related coverage and say nothing. That is refused here, not built."""
+    if items and not any(item.url for item in items):
+        raise ValueError(
+            f"The projector places no page for any of the {len(items)} published items, so no entity could list its related coverage. "
+            "Pass --static-dir with a current checkout of the site (its web directory), as docs/knowledge-snapshot.md says."
+        )
+    return items
+
+
+def load_knowledge_data(client: Any, projector: Any, options: dict[str, Any], *, needs_pages: bool = False) -> KnowledgeData:
+    """The records a snapshot is built from. ``needs_pages``: the snapshot names its items by page address, so a projector that places none is refused;
+    the wiki sync reads the same records without addresses."""
     items = published_items(client.list_published_item_summaries(), url_resolver(projector))
+    if needs_pages:
+        require_placed_pages(items)
     if normalize_string(options.get("reference-documents")):  # Reference documents count as dated sources that cite their Reference's address
         items = [*items, *(document.as_item() for document in read_documents_file(options["reference-documents"]))]
     if normalize_string(options.get("monitor-records")):  # monitor records count in the data; they are never pages
@@ -604,7 +620,7 @@ def _snapshot_inputs(options: dict[str, Any]) -> tuple[Any, KnowledgeData, Snaps
     if options.get("site-bucket"):
         options["bucket"] = options["site-bucket"]
     context = _context_for(client, options)
-    data = load_knowledge_data(client, context.projector, options)
+    data = load_knowledge_data(client, context.projector, options, needs_pages=True)
     snapshot_options = dataclasses.replace(
         snapshot_options,
         entity_href_template=based_template(context.projector, snapshot_options.entity_href_template),
