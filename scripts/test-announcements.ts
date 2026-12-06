@@ -97,8 +97,12 @@ const opportunitiesPolicies = JSON.stringify(Template.fromStack(opportunitiesSta
 assert.equal(opportunitiesPolicies.match(/OPPORTUNITY_RUN#mom/g)?.length, 1, "only the newsroom handler can record runs");
 assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_RUN#mom"\]\}/, "receipt reads and writes are scoped to the exact tenant partition");
 
-assert.equal(opportunitiesPolicies.match(/dynamodb:Query/g)?.length, 1, "only the newsroom handler can query the run partition");
+assert.equal(opportunitiesPolicies.match(/dynamodb:Query/g)?.length, 2, "only the newsroom handler can query the run and decision partitions");
 assert.match(announcementOperationDocument("opportunitiesRunHistory"), /^query /);
+assert.match(announcementOperationDocument("opportunitiesInbox"), /announcementsRead\(op:/);
+assert.match(announcementOperationDocument("opportunitiesDecide"), /announcementsWrite\(op:/);
+assert.doesNotMatch(base, /(?:opportunitiesInbox|opportunitiesDecide)\(/, "review reuses existing schema fields");
+assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_DECISION#mom"\]\}/, "the inbox grant is scoped to the exact tenant");
 
 // The page's words.
 assert.equal(callbackUrl("https://mom.example/", "/newsroom"), "https://mom.example/newsroom/settings/announcements/x/callback");
