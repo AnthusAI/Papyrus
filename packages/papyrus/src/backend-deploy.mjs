@@ -20,11 +20,18 @@ export const COST_TAG_WAVES_COMPLETE = "complete";
 export const MAX_PASSES = 12;
 /**
  * What Amplify allows a job when `_BUILD_TIMEOUT` is unset (30 minutes), used only for a build whose app has no such variable. The app shell
- * sets `_BUILD_TIMEOUT` from `cms.buildTimeoutMinutes` (default 120), which `deployMinutes` reads. RESERVED_MINUTES is what the frontend
+ * sets `_BUILD_TIMEOUT` from `cms.buildTimeoutMinutes` (default 120), which `deployMinutes` reads, capped at CREDENTIAL_CEILING_MINUTES. RESERVED_MINUTES is what the frontend
  * build and the steps around the deploy need.
  */
 export const DEFAULT_BUILD_TIMEOUT_MINUTES = 30;
 export const RESERVED_MINUTES = 10;
+/**
+ * The most a backend deploy may run whatever `_BUILD_TIMEOUT` says: the build's AWS credentials last one hour (the build role's MaxSessionDuration
+ * is 3600, and CDK's deploy role is assumed from them, which is role chaining, capped at 1 hour by AWS). Shipped's Amplify job 135 (2026-12-03) ran
+ * CloudFormation for 78 minutes under a 120 minute timeout and failed with ExpiredToken at 60. 50 of the 60 minutes leaves room for start-up.
+ * Equal to CREDENTIAL_CEILING_MINUTES in scripts/lib/gsi-release-budget.ts (a test keeps them equal).
+ */
+export const CREDENTIAL_CEILING_MINUTES = 50;
 
 /** Reads "W/N" or "complete" (or nothing) into the wave the deployed stack reached. */
 export function parseWaveOutput(value) {
@@ -41,10 +48,10 @@ export function firstPassWave(deployed) {
   return deployed ? String(deployed.wave) : null;
 }
 
-/** Minutes this command may spend deploying: the build timeout (_BUILD_TIMEOUT, which the app shell sets from cms.buildTimeoutMinutes; else Amplify's 30) less what the rest needs. */
+/** Minutes this command may spend deploying: the lesser of the build timeout (_BUILD_TIMEOUT, which the app shell sets from cms.buildTimeoutMinutes; else Amplify's 30) and the credential ceiling, less what the rest needs. */
 export function deployMinutes(environment = process.env) {
   const timeout = Number(environment._BUILD_TIMEOUT) || DEFAULT_BUILD_TIMEOUT_MINUTES;
-  return Math.max(timeout - RESERVED_MINUTES, 0);
+  return Math.max(Math.min(timeout, CREDENTIAL_CEILING_MINUTES) - RESERVED_MINUTES, 0);
 }
 
 /**
