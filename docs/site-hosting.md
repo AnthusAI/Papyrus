@@ -549,6 +549,62 @@ commit without a receipt.
   read-only (commit statuses) token: `aws ssm put-parameter --name /papyrus/<siteId>/github-status-token --type SecureString --overwrite --value ...`.
   The stack adopts it as it is and never overwrites it.
 
+#### The token-free receipt: `ci.receipt: "aws-ssm"`
+
+A site that wants no long-lived key anywhere sets one more key:
+
+```json
+"autoDeploy": false,
+"ci": { "gate": "leftblock-receipt", "receipt": "aws-ssm" }
+```
+
+`ci.receipt` is `github-status` (the default, everything above) or `aws-ssm`, and is only valid with
+`gate: leftblock-receipt`. With `aws-ssm`, `leftblock ci` (with `ci.receipt_store: aws-ssm:/papyrus/<siteId>/ci-receipts`
+in `.leftblock.yml`) publishes the receipt of the commit it tested as the SSM String parameter
+`/papyrus/<siteId>/ci-receipts/<sha>`, a compact JSON with `sha`, `tree`, `result` (`success` or
+`failure`) and `finished_at`. It writes it with the operator's own short-lived SSO credentials, so the
+operator needs `ssm:PutParameter` on `parameter/papyrus/<siteId>/ci-receipts/*` (an administrator already has it).
+
+- The stack creates **no** `github-status-token` parameter and no generated-secret custom resource for
+  the gate (the provider Lambda exists only when another generated secret of the site needs it). It
+  grants the Amplify build service role `ssm:GetParameter` on `parameter/papyrus/<siteId>/ci-receipts/*`
+  only (statement `ReadCiReceipts`, in the stack's own partition, region and account).
+- The first build commands (before `npm ci`) run `aws ssm get-parameter --name /papyrus/<siteId>/ci-receipts/$AWS_COMMIT_ID`
+  and pass only when the JSON's `result` is `success` and its `sha` equals `$AWS_COMMIT_ID` (checked with
+  `python3`, which the Amplify image has). Otherwise, and when the parameter is missing, the build exits 1
+  with the same `No LeftBlock CI receipt for <sha>: run `leftblock ci` and push again`.
+- `ci.statusContext` belongs to the GitHub status and is rejected with `aws-ssm`.
+- The account execution policy needs no change: the grant is one more IAM statement on the build role,
+  created the same way as today's `ReadGithubStatusToken`, and CloudFormation never calls SSM for it.
+- The site's committed `amplify.yml` changes (the gate lines), so regenerate it in the site repository
+  (`papyrus-infra print-buildspec`, or `python3 scripts/render_amplify_yml.py` where the site has one;
+  `--check` must then pass).
+
+**Switching an existing site from `github-status` to `aws-ssm`.** The app-shell change set then
+**Removes** the token parameter's custom resource and, when nothing else in the stack generates a secret,
+the provider behind it, and Modifies the build role's policy and the Amplify app's build spec. The
+deployer (`app-shell-local`) stops on any Remove that is not listed, so the site adds one reviewed file,
+`infra/allowed-changes.json`, and passes it with `--allowed infra/allowed-changes.json`:
+
+```json
+{
+  "allowed": [
+    { "stack": "<the stack name>", "logicalId": "GithubStatusTokenParameter3D2F98F8", "change": "Remove",
+      "reason": "ci.receipt moved to aws-ssm; the retained SecureString is deleted by hand afterwards." }
+  ]
+}
+```
+
+one entry for each Removed logical id in the change set table (`SecureStringParameterProviderRoleFB100A12`,
+`SecureStringParameterProviderRoleDefaultPolicy3BB3D910`, `SecureStringParameterProviderOnEvent2BC7F475`,
+`SecureStringParameterProviderframeworkonEventServiceRole84EEBB92`,
+`SecureStringParameterProviderframeworkonEventServiceRoleDefaultPolicyF82B71AA` and
+`SecureStringParameterProviderframeworkonEvent04786684` for a site with no other generated secret; read the
+real table first, a site that keeps another generated secret keeps the provider and lists only the first). The deploy
+deletes the Lambda and its roles, not the parameter: the custom resource retains it. Delete the old token
+by hand afterwards (`aws ssm delete-parameter --name /papyrus/<siteId>/github-status-token`) and revoke the
+GitHub token. Remove the file's entries in the site's next pull request.
+
 ## Which releases need a site bump
 
 Every site bump is merged to `develop` and ships in that site's release, which is a push to `main` and therefore a build of about ten minutes, so seven sites cost about 84 minutes per Papyrus release. Two rules keep that bounded without a numeric cap.

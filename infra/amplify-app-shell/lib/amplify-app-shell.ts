@@ -11,7 +11,7 @@ import { applySiteCostTags } from "./cost-attribution";
 import { addSharedStackDeny } from "./shared-stack-deny";
 import { PERMISSIONS_BOUNDARY_ENV, addPermissionsBoundary } from "./permissions-boundary";
 import { SCOPED_BUILD_ROLE_GRANTS_POLICY_ID, buildRoleDescription, buildRoleManagedPolicies, resolveBuildRoleKind, scopedBuildRoleStatements } from "./build-role";
-import { AmplifyAppShellSiteConfig, PROSPECTUS_PAPYRUS_SITE_ROUTES, ReaderCustomHeaderRule, hasCmsApp, hasReceiptGate, resolveGithubStatusTokenParameterName, isStagingEnabled, resolveRedirectSubDomainPrefix, resolveCmsHostName, resolveSiteOrigin, githubOidcSubjects, resolveGithubRepository, resolveProspectusAccountsEndpoint, resolveProspectusSessionSealingParameterName, resolveReaderPollSecretParameterName, resolveRevalidateSecretParameterName, resolveStackName, resolveStagingDomainName, resolveChatStackName, chatExportName, CHAT_EXPORTED_RESOURCES, CHAT_ENVIRONMENT_NAMES, CHAT_PRIVATE_ASSISTANT_ID, CHAT_PRIVATE_ASSISTANT_NAME, resolveStoragePreviewPrefix, resolveBuildTimeoutMinutes, hostedZoneIdFromEnvironment, HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE } from "./site-config";
+import { AmplifyAppShellSiteConfig, PROSPECTUS_PAPYRUS_SITE_ROUTES, ReaderCustomHeaderRule, hasCmsApp, hasReceiptGate, resolveCiReceiptSource, resolveCiReceiptsPath, resolveGithubStatusTokenParameterName, isStagingEnabled, resolveRedirectSubDomainPrefix, resolveCmsHostName, resolveSiteOrigin, githubOidcSubjects, resolveGithubRepository, resolveProspectusAccountsEndpoint, resolveProspectusSessionSealingParameterName, resolveReaderPollSecretParameterName, resolveRevalidateSecretParameterName, resolveStackName, resolveStagingDomainName, resolveChatStackName, chatExportName, CHAT_EXPORTED_RESOURCES, CHAT_ENVIRONMENT_NAMES, CHAT_PRIVATE_ASSISTANT_ID, CHAT_PRIVATE_ASSISTANT_NAME, resolveStoragePreviewPrefix, resolveBuildTimeoutMinutes, hostedZoneIdFromEnvironment, HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE } from "./site-config";
 
 function environmentVariables(variables: Record<string, string>): amplify.CfnBranch.EnvironmentVariableProperty[] {
   return Object.entries(variables).map(([name, value]) => ({ name, value }));
@@ -92,6 +92,23 @@ function repositoryConnectionProperties(config: AmplifyAppShellSiteConfig): { re
  */
 function addCiReceiptGate(scope: Construct, config: AmplifyAppShellSiteConfig, buildServiceRole: iam.Role): void {
   if (!hasReceiptGate(config)) return;
+  if (resolveCiReceiptSource(config) === "aws-ssm") {
+    // No stored secret: `leftblock ci` writes each receipt as `<path>/<sha>` with the operator's own credentials and the
+    // build may only read them. Nothing else is created.
+    buildServiceRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: "ReadCiReceipts",
+        actions: ["ssm:GetParameter"],
+        resources: [Stack.of(scope).formatArn({
+          service: "ssm",
+          resource: "parameter",
+          resourceName: `${resolveCiReceiptsPath(config).slice(1)}/*`,
+          arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+        })],
+      }),
+    );
+    return;
+  }
   const token = (scope.node.tryFindChild("GithubStatusTokenParameter") as SecureStringParameter | undefined)
     ?? new SecureStringParameter(scope, "GithubStatusTokenParameter", {
       parameterName: resolveGithubStatusTokenParameterName(config),
