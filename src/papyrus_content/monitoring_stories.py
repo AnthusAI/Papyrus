@@ -193,6 +193,7 @@ def lambda_judgment_key(environment: dict[str, str] | None = None, *, ssm: Any =
         return None
 
 
+FOLLOW_UP_NOTHING = {"finished": "the plan has finished", "replaced": "a newer plan replaced it", "gone": "the plan's rows have expired", "planned": "the plan was planned in full"}   # why a follow-up does nothing
 VECTOR_LINE_KEYS = ("indexed", "conceptCardsWritten", "suggestionsQueued", "suggestionsSkippedReason")
 
 
@@ -222,12 +223,17 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
                      read_watermark: Callable[[], str | None] = lambda: None, write_watermark: Callable[[str], None] = lambda value: None,
                      vector_out_of_time: Callable[[], bool] | None = None, signal_out_of_time: Callable[[], bool] | None = None,
                      on_summary_written: Callable[[list[dict[str, Any]]], None] | None = None, transport: Callable | None = None, fetch: Any = None,
-                     retry_memory: Any = None, write_out_of_time: Callable[[], bool] | None = None) -> dict[str, Any]:
+                     retry_memory: Any = None, write_out_of_time: Callable[[], bool] | None = None, continue_plan: str | None = None) -> dict[str, Any]:
     """The daily PLAN of one publication (``ideas/story_plan.py``): brings the vector index up to date with what changed, reads the publication once (the signals,
     the packs, the candidates), stores each step of the ordered queue with what its draft needs and sends it to the story queue. It drafts nothing, asks no model and
     files nothing; the log line says how many steps it queued. A plan from an earlier day that has not finished is left alone (status ``waiting``), and the vector
     pass still runs. ``transport``, ``fetch``, ``explorer`` and ``retry_memory`` are accepted so the router can call either kind of drafter alike; the steps use their own.
-    ``spending`` holds the plan's one paid run, its vector pass (``monitor_stories_index``); each step counts its own drafting."""
+    ``spending`` holds the plan's one paid run, its vector pass (``monitor_stories_index``); each step counts its own drafting.
+
+    A plan one invocation cannot write in full CONTINUES (PPY-a8e87b, ``ideas/story_plan.py``): the line says ``continuePlan`` with its id when the time stopped it after it
+    wrote steps, and the router's handler starts the function again with ``continue_plan``. That run does nothing for a plan that has finished, that a newer plan replaced
+    or that expired, and otherwise reads the publication again, skips the steps the stored plan holds and writes the rest into it. The daily task continues an open plan
+    the same way. No stage starts without time: the context, the signals and the link feed are not read, and no request of steps is written, once ``out_of_time`` is true."""
     from .ideas import monitor_stories, story_plan
     from .ideas.context import load_context
     from .ideas.gate import HumanusGate
@@ -239,7 +245,14 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
 
     policy = validate_monitor_stories(publication["publicationId"], publication.get("monitorStories"))
     publication_id = publication["publicationId"]
-    plan_id = monitor_stories.run_id_for(publication_id, now)
+    resume = None
+    if continue_plan is not None:
+        outcome, resume = story_plan.follow_up_state(store, monitor_id, publication_id, continue_plan)
+        if outcome != "resume":
+            return {**EMPTY_LINE, "publicationId": publication_id, "status": "complete", "planId": continue_plan, "reason": FOLLOW_UP_NOTHING[outcome], "costUsd": 0.0, "spending": []}
+        plan_id = continue_plan
+    else:
+        plan_id = monitor_stories.run_id_for(publication_id, now)
 
     def vector_pass(stop: Callable[[], bool]) -> dict[str, Any]:
         return run_vector_pass(client, publication, policy, now=now, out_of_time=stop, embedding_key=embedding_key,
@@ -251,18 +264,28 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
     timings: dict[str, float] = {"vectorsSeconds": round(time.monotonic() - started, 1)}
     suggestions_waiting = bool(vectors["suggestionsQueued"]) and bool(policy["suggestions"]["enabled"]) and not vectors.get("indexSkippedReason")
     base = {**EMPTY_LINE, **vector_summary(vectors), "publicationId": publication_id, "costUsd": vectors["costUsd"], "stoppedBy": vectors["stoppedBy"], "timings": timings,
-            "spending": [index_spend(f"{plan_id}#index", vectors).as_dict()]}
+            "spending": [index_spend(f"{plan_id if resume is None else monitor_stories.run_id_for(publication_id, now)}#index", vectors).as_dict()]}   # a follow-up's vector pass is its own paid run
     if not drafting:
         return {**base, "status": "stopped" if vectors["stoppedBy"] else "complete"}
-    running = story_plan.open_plan(store, monitor_id, publication_id)
-    if running:
-        return {**base, "status": "waiting", "reason": "the plan of an earlier run is still being drafted", "plan": running}
+    if resume is None:
+        running = story_plan.open_plan(store, monitor_id, publication_id)
+        if running and running["planning"]:   # an earlier plan still being planned, whose follow-up never came: this run is the follow-up
+            plan_id = running["planId"]
+            resume = story_plan.resume_state(store, monitor_id, publication_id, plan_id)
+        elif running:
+            return {**base, "status": "waiting", "reason": "the plan of an earlier run is still being drafted",
+                    "plan": {key: value for key, value in running.items() if key != "planning"}}
+    if out_of_time():   # the vector pass used the time: no stage of the plan starts without time for it
+        return {**base, "status": "stopped", "stoppedBy": "time", "planId": plan_id, "planned": {"planId": plan_id, "steps": 0, "queued": 0, "stoppedBy": "time", "stage": "context"}}
 
     gate = gate if gate is not None else HumanusGate.for_client(client, judgment_key=lambda_judgment_key())
     mark = time.monotonic()
     context = load_context(client, now=now)
     signal_run = None
     if policy["contextPacks"]["enabled"]:
+        if out_of_time():   # the context took the time: the signals are a long read and do not start
+            return {**base, "status": "stopped", "stoppedBy": "time", "planId": plan_id, "planned": {"planId": plan_id, "steps": 0, "queued": 0, "stoppedBy": "time", "stage": "signals"},
+                    "timings": {**timings, "contextSeconds": round(time.monotonic() - mark, 1)}}
         signals = policy["contextPacks"]["signals"]
         signal_run = prepare_signal_run(
             client, site=publication["corpusKey"], context=context, now=now, signals=tuple(signals) if signals else None, single_items=policy["singleItem"], gate=gate,
@@ -270,7 +293,7 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
     timings["signalsSeconds"] = round(time.monotonic() - mark, 1)
     mark = time.monotonic()
     planner = story_plan.QueuePlanner(store, monitor_id, publication_id, plan_id, sqs=sqs, queue_url=queue_url, now=now.timestamp(), suggestions_waiting=suggestions_waiting,
-                                     out_of_time=out_of_time, write_out_of_time=write_out_of_time)
+                                     out_of_time=out_of_time, write_out_of_time=write_out_of_time, resume=resume)
     run = monitor_stories.draft_monitor_stories(
         client=client, site=publication_id, corpus_key=publication["corpusKey"], context=context, json_store=None,
         idea_store=ItemStore(client, legacy=lambda: legacy_story_drafts(client), gate=gate), review_client=client, transport=transport or (lambda *args, **kwargs: None), limit=None, dry_run=False, now=now,
@@ -281,14 +304,15 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
     timings.update(run.get("timings") or {})
     planned, inputs = run["planned"], run["inputs"]
     finished = None
-    if not planned["steps"]:
-        finished = story_plan.finish_if_complete(store, monitor_id, publication, plan_id, client=client, now=now)   # nothing to draft: the plan is complete, and its flag is settled now
+    if not planned["steps"] or (resume is not None and planned.get("stoppedBy") != "time"):
+        finished = story_plan.finish_if_complete(store, monitor_id, publication, plan_id, client=client, now=now)   # nothing to draft, or the follow-up that closed the plan: it is complete if its steps are, and its flag is settled now
     packs = run.get("packs") or []
     stopped_by = run["stoppedBy"] or vectors["stoppedBy"] or planned.get("stoppedBy")   # the plan's own stop: the time ran out while its steps were written (``unplanned`` says how many wait)
     return {
         **base, "status": "stopped" if stopped_by else "planned", "stoppedBy": stopped_by, "planned": planned,
         "candidates": inputs["candidates"], "notAccepted": inputs["notAccepted"], "notMonitored": inputs["notMonitored"], "handledByAutomation": inputs.get("handledByAutomation", 0),
         "packs": len(packs), "packsSkippedNoNewEvidence": run.get("packsSkippedNoNewEvidence", 0), "timings": timings, **({"curationFlag": finished.get("curationFlag")} if finished else {}),
+        **({"continuePlan": plan_id} if planned.get("stoppedBy") == "time" and planned["steps"] else {}),   # progress was made and more is left: the handler starts the follow-up
     }
 
 
