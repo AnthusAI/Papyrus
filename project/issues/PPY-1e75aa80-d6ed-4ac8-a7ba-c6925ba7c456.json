@@ -3,7 +3,7 @@
   "title": "Roundup issues on the new records; convert sent issues on Shipped and Distinctive",
   "description": "Replace ISSUE# and ROUNDUP#<listId>/PERIOD#<yyyy-ww> rows. A roundup Announcement announces the issue Story at its approved version, plus one email Delivery; approval and send time move to the Announcement, counts to the Delivery, resultUrl is the archive page. ROUNDUP period becomes the dedupeKey. ISSUE#/RENDER HTML and text move to S3. Sent issues on Shipped and Distinctive are converted once by a command, sends frozen for that window (as agreed for the Caducus move). The per-reader SEND# ledger is not part of this slice. Edited-after-approval returns to waiting for approval. Follows the Caducus move.\n\n**Acceptance criteria**\n- Gherkin: Newsletter issues become Announcements and Deliveries (a sent issue keeps dates, counts, approver and archive address; running the command twice changes nothing).\n- Gherkin: Fan-out counts.\n- Gherkin: No text in the catalog (old RENDER attribute not carried).\n- Shipped and Distinctive Mark do not break.\n\nDesign: ~/Projects/papyrus-announcement-delivery-design.md. X feed stays OFF. No real email addresses in specs or fixtures. Every behaviour change ships with narrative Gherkin specs.\n\n**Always-on agent standard (2026-11-16; design `docs/design/always-on-agents-architecture.md`)**\nThe roundup's schedule becomes a schedule trigger from list data (PPY-2a53cd, PPY-4d74d9); its once-only key uses the list's local period (PPY-b71153); an empty period sends nothing (PPY-1d451f). The conversion of sent issues carries consent evidence and suppression unchanged and checks counts before sends resume. Now also blocked by PPY-2a53cd, PPY-4d74d9 and PPY-b71153.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -35,9 +35,34 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6986d038-5942-4e82-b56e-828506915c77",
+      "author": "home",
+      "text": "Built in this PR: the one-time conversion command (python -m papyrus_content.announcements.issue_conversion plan|run|check --newsletter-table T; run needs --sends-frozen and PAPYRUS_TENANT_ID). Each sent roundup ISSUE# row becomes one Announcement (roundup:<list>:<period>, from the ROUNDUP#/PERIOD# row) and one sent email Delivery keeping send time, approver, counts and archive address; words and the rendered html/text go to S3 and RENDER is not carried; it only reads the newsletter table (SEND#, SUPP# and consent rows untouched); refuses while an issue is scheduled or sending; plan/--dry-run only read; second run changes nothing; check compares counts, state, approver and address. NOT run against production (Shipped and Distinctive Mark): needs the operator. NOT done: replacing the ISSUE#/ROUNDUP# write path in the newsletter plugin with the new records (the roundup assembler, PPY-cb3cc9 plus the assembler agent), which has to ship before the old path is removed.",
+      "created_at": "2026-12-06T16:23:52.668193Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "papyrus-closeout"
+      }
+    },
+    {
+      "id": "b2bf6e13-5ba6-4c6e-b9a5-67816dbe0ba0",
+      "author": "home",
+      "text": "Production run, NOT done (Ryan or the operator), after PR 2095 is merged and the engine checkout is at that commit, with sends frozen for the window as agreed for the Caducus move. For each of Shipped and Distinctive Mark, with the site's own newsletter table name, its sending-account tenant id and a signed-in papyrus login for that site: (1) PAPYRUS_TENANT_ID=SITE_TENANT PYTHONPATH=src poetry run python -m papyrus_content.announcements.issue_conversion plan --newsletter-table SITE_NEWSLETTER_TABLE (reads only; check no issue is scheduled or sending and the keys look right). (2) The same with run --dry-run in place of plan. (3) PAPYRUS_TENANT_ID=SITE_TENANT PYTHONPATH=src poetry run python -m papyrus_content.announcements.issue_conversion run --newsletter-table SITE_NEWSLETTER_TABLE --sends-frozen (writes Announcements and Deliveries only; exits 1 if a count or address differs). (4) The same with check in place of run and the flag (exits 0 only when every converted Delivery matches its issue). Use AWS_PROFILE=papyrus-production and assert the production account with aws sts get-caller-identity first, as AGENTS.md says. A second run changes nothing.",
+      "created_at": "2026-12-06T16:27:52.862732Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "papyrus-closeout"
+      }
+    }
+  ],
   "created_at": "2026-11-16T21:48:37.431360Z",
-  "updated_at": "2026-11-19T08:00:02.274213Z",
+  "updated_at": "2026-12-06T16:27:52.862999Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

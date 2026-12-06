@@ -1282,7 +1282,8 @@ def test_publish_run_imports_the_records_structured_entities_and_built_on_relati
     assert len(client.writes) == before
 
 
-def test_the_snapshot_counts_records_by_release_week_with_no_page_and_cites_them_apart_from_items(client, hub, tmp_path, capsys):
+def test_the_snapshot_counts_records_by_release_week_with_no_page_and_cites_them_apart_from_items(client, hub, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))
     run(commands.knowledge_publish_run, "--monitor-records", str(hub), "--apply")
     out = tmp_path / "site"
     run(commands.knowledge_snapshot, "--out", str(out), "--as-of", "2026-10-19", "--entity-href", "/wiki/{slug}/", "--monitor-records", str(hub))
@@ -1302,7 +1303,8 @@ def test_the_snapshot_counts_records_by_release_week_with_no_page_and_cites_them
     assert (neighbour["key"], neighbour["subtype"], neighbour["evidence"]) == ("model--org-base", "finetune", f"{HUB}/org/tuned")
 
 
-def test_a_snapshot_without_the_records_option_is_what_it_was(client, hub, tmp_path):
+def test_a_snapshot_without_the_records_option_is_what_it_was(client, hub, tmp_path, monkeypatch):
+    monkeypatch.setattr(commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))
     run(commands.knowledge_publish_run, "--monitor-records", str(hub), "--apply")
     out = tmp_path / "site"
     run(commands.knowledge_snapshot, "--out", str(out), "--as-of", "2026-10-19")
@@ -1498,7 +1500,8 @@ def test_a_routed_story_links_only_to_entities_already_accepted_and_creates_none
     assert len(stories.writes) == before
 
 
-def test_routed_records_count_in_entities_as_data_with_no_page(stories, tmp_path):
+def test_routed_records_count_in_entities_as_data_with_no_page(stories, tmp_path, monkeypatch):
+    monkeypatch.setattr(commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))
     run(commands.knowledge_publish_run, "--apply")
     records = routed_export(tmp_path, "routed")
     run(commands.knowledge_publish_run, "--monitor-records", str(records), "--apply")
@@ -1531,7 +1534,8 @@ def test_a_new_entity_on_the_map_links_the_stories_that_name_it_even_with_the_le
     assert [row["objectLineageId"] for row in mentions] == ["semantic-node-concept--quantum-gardening"]
 
 
-def test_a_site_without_the_routed_source_has_a_byte_identical_snapshot(client, hub, tmp_path):
+def test_a_site_without_the_routed_source_has_a_byte_identical_snapshot(client, hub, tmp_path, monkeypatch):
+    monkeypatch.setattr(commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))
     def snapshot(name: str) -> dict[str, bytes]:
         run(commands.knowledge_publish_run, "--monitor-records", str(hub), "--apply")
         out = tmp_path / name

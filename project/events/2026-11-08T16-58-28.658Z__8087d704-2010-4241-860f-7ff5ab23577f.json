@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8087d704-2010-4241-860f-7ff5ab23577f",
+  "issue_id": "PPY-3ae2b336-c28c-4448-a069-bf01606167a2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:58:28.658Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Monitoring signals and the news meeting view",
+    "description": "Stuck Stories, failed steps, queue depth, cost per step, learned thresholds (no fixed caps); an unusually costly Story flags a person and never stops. Daily/weekly digest.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
+    "labels": []
+  }
+}

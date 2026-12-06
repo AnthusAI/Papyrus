@@ -1,4 +1,4 @@
-import { AmplifyAppShellSiteConfig, hasCmsApp, hasReceiptGate, resolveGithubRepository, resolveGithubStatusTokenParameterName, resolveStoragePreviewPrefix } from "./site-config";
+import { AmplifyAppShellSiteConfig, hasCmsApp, hasReceiptGate, resolveCiReceiptSource, resolveCiReceiptsPath, resolveGithubRepository, resolveGithubStatusTokenParameterName, resolveStoragePreviewPrefix } from "./site-config";
 
 export type BuildSpecAppName = "cms-production" | "cms-staging" | "reader";
 
@@ -112,8 +112,26 @@ const GATE_FAILURE_MESSAGE_PREFIX = "No LeftBlock CI receipt for";
  * the app-shell stack created, ask GitHub for the combined status of $AWS_COMMIT_ID and stop before `npm ci` unless the
  * configured context is `success`. Empty for a site without `ci.gate: leftblock-receipt`, so its spec is unchanged.
  */
+/**
+ * `ci.receipt: "aws-ssm"`: `leftblock ci` stored the receipt of the commit as the String parameter `<receipts path>/<sha>`
+ * (compact JSON with `sha` and `result`). The build reads it with its own role, so no GitHub token exists, and passes only
+ * when the result is `success` for exactly $AWS_COMMIT_ID. A missing or unreadable parameter fails the same way.
+ */
+function ssmReceiptGateCommands(config: AmplifyAppShellSiteConfig): string[] {
+  const region = config.aws?.region ?? "${AWS_REGION:-us-east-1}";
+  const failureCommand = `{ echo "${GATE_FAILURE_MESSAGE_PREFIX} $AWS_COMMIT_ID: run \\\`leftblock ci\\\` and push again"; exit 1; }`;
+  const check = `import json,sys; r=json.load(sys.stdin); sys.exit(0 if r.get("result")=="success" and r.get("sha")==sys.argv[1] else 1)`;
+  return [
+    `[ -n "\${AWS_COMMIT_ID:-}" ] || ${failureCommand}`,
+    `GATE_RECEIPT=$(aws ssm get-parameter --name ${resolveCiReceiptsPath(config)}/$AWS_COMMIT_ID --query Parameter.Value --output text --region ${region} 2>/dev/null) || GATE_RECEIPT=""`,
+    `printf '%s' "$GATE_RECEIPT" | python3 -c '${check}' "$AWS_COMMIT_ID" 2>/dev/null || ${failureCommand}`,
+    "unset GATE_RECEIPT",
+  ];
+}
+
 export function ciReceiptGateCommands(config: AmplifyAppShellSiteConfig): string[] {
   if (!hasReceiptGate(config)) return [];
+  if (resolveCiReceiptSource(config) === "aws-ssm") return ssmReceiptGateCommands(config);
   const { owner, repo } = resolveGithubRepository(config);
   const context = config.ci.statusContext;
   const region = config.aws?.region ?? "${AWS_REGION:-us-east-1}";

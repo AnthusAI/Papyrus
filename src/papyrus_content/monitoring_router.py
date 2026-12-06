@@ -2879,14 +2879,15 @@ class Router:
                 continue
         return handled
 
-    def monitor_stories(self, publication_id: str | None = None) -> dict:
+    def monitor_stories(self, publication_id: str | None = None, plan_id: str | None = None) -> dict:
         """Daily, per publication: a cited story draft for every accepted, monitored, not yet drafted Reference (src/papyrus_content/monitoring_stories.py).
         On unless the publication's `monitorStories` says `enabled: false`; live mode only. Bounded only by the Lambda's remaining time (shared
         equally by the publications still to run, so none starves another; a publication the time stopped gets another turn while time is
         left) and a filing error. Its spend is the site's like any agent's: the spend brake is asked before a publication's paid work starts (halted or at
         the site's budget it waits and says so), and what each run spent is added to the spend ledger and judged by the unusual-cost flag
         (monitor_stories_spend.py). One JSON log line per publication, after the last pass.
-        With `publication_id` only that publication runs, and it has the whole time budget to itself."""
+        With `publication_id` only that publication runs, and it has the whole time budget to itself. With `plan_id` too it is the FOLLOW-UP of a plan the earlier
+        invocation could not write in full (ideas/story_plan.py): it continues that plan, or does nothing when the plan has finished."""
         results: dict = {}
         if self.config["mode"] != "live":
             return results   # dry-run mode never writes to a publication
@@ -2946,7 +2947,7 @@ class Router:
                         # The plan: read once, queue each step; a worker drafts one step per invocation (ideas/story_plan.py).
                         sqs, queue_url = self.story_queue
                         result = self.story_planner(self.client(publication), publication, store=self.store, monitor_id=self.monitor_id, sqs=sqs, queue_url=queue_url,
-                                                    write_out_of_time=lambda: self.time_left() < PLAN_RESERVE_SECONDS, **options)
+                                                    write_out_of_time=lambda: self.time_left() < PLAN_RESERVE_SECONDS, continue_plan=plan_id, **options)
                     else:
                         result = self.story_drafter(self.client(publication), publication, **options)
                 except Exception as error:  # noqa: BLE001 - never fails the run
@@ -3317,7 +3318,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                publication_id: str | None = None, fan_out: Callable[[str], None] | None = None,
                suggest_queue: tuple[Any, str] | None = None, write: bool = False, predict=None, story_queue: tuple[Any, str] | None = None,
                story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None,
-               job_id: str | None = None) -> dict:
+               job_id: str | None = None, plan_id: str | None = None) -> dict:
     now = time.time() if now is None else now
     owner, run_id = owner or uuid.uuid4().hex, run_id or uuid.uuid4().hex
     raw = store.get_router_config(monitor_id)
@@ -3326,6 +3327,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
     config = validate_router_config(raw)
     if not config["enabled"]:
         return {"monitorId": monitor_id, "runId": run_id, "status": "disabled"}
+    if plan_id is not None and (task != "monitor-stories" or publication_id is None):
+        return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "planId is only for one publication's monitor-stories task"}
     if task in FAN_OUT_TASKS and publication_id is None and fan_out is not None:
         # No publication named: this run only starts one run per publication that has the task on, each in its own invocation
         # (the whole time budget and its own lock). It takes no lock and does nothing itself.
@@ -3386,7 +3389,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                    {"status": "skipped"} if task in ("feedback", "auto-accept", "monitor-stories", "research-assignments", "suggest-unchecked") else router.collect() if task == "collect" else router.sweep())
         feedback = {"status": "skipped"} if task in ("route", "collect", "email-references", "auto-accept", "monitor-stories", "research-assignments", "suggest-unchecked") else router.feedback()
         auto_accepted = router.auto_accept(publication_id) if task == "auto-accept" else {}   # its own task: the hourly schedule fans it out, one invocation per publication
-        monitor_stories = router.monitor_stories(publication_id) if task == "monitor-stories" else {}
+        monitor_stories = router.monitor_stories(publication_id, plan_id) if task == "monitor-stories" else {}
         suggest_unchecked = router.suggest_unchecked(publication_id, write) if task == "suggest-unchecked" else {}
         research_assignments = router.research_assignments(publication_id) if task == "research-assignments" else {}
         paused_until = router.settle_lab_backoff()
@@ -3588,6 +3591,13 @@ def monitor_stories_spend_for(store, event: dict):
     return MonitorStoriesSpend.from_environment(store.table)
 
 
+def plan_follow_ups(result: dict, monitor_id: str) -> list[dict]:
+    """The invocations a monitor-stories run asks for: one for each publication whose plan the time stopped after it wrote steps (``continuePlan`` on its line). They start
+    after the run has released its lock, which is why the handler sends them and the run does not: a follow-up that arrived while its parent held the lock would find it ``locked``."""
+    return [{"task": "monitor-stories", "monitorId": monitor_id, "publicationId": pid, "planId": line["continuePlan"]}
+            for pid, line in (result.get("monitorStories") or {}).items() if isinstance(line, dict) and line.get("continuePlan")]
+
+
 def invoke_self(context, payload: dict) -> None:
     """Starts this function again, asynchronously, with `payload`. The function's own ARN comes from the Lambda context. The function's event
     invoke config sets zero async retries, so a publication run that fails is not repeated (the next day's fan-out, or a hand run, covers it);
@@ -3626,6 +3636,8 @@ def handler(event, context):
     story_transport = lambda_story_transport() if event.get("task") == "monitor-stories" and event.get("publicationId") else None   # the fan-out run drafts nothing
     embedding_key = lambda_openai_key() if event.get("task") == "monitor-stories" and event.get("publicationId") else None
     cap = event.get("maxDecisions")
+    if "planId" in event and not (isinstance(event["planId"], str) and event["planId"]):
+        raise ValueError("planId must be a plan's id")
     if "maxDecisions" in event and (not isinstance(cap, int) or isinstance(cap, bool) or cap < 1):
         raise ValueError("maxDecisions must be a positive integer")
     if event.get("task") == "collect" and event.get("heldMonitors") is True:
@@ -3639,9 +3651,13 @@ def handler(event, context):
                         cognito=cognito, start_procedure=starter, enricher=enricher, previewer=attach_preview, max_decisions=cap,
                         story_transport=story_transport, embedding_key=embedding_key,
                         hold_override=event.get("holdOverride") is False,
-                        publication_id=event.get("publicationId"),
+                        publication_id=event.get("publicationId"), plan_id=event.get("planId"),
                         suggest_queue=suggest_queue_from_environment(), story_queue=story_queue_from_environment() if event.get("task") == "monitor-stories" else None,
                         write=event.get("write") is True, monitor_stories_spend=monitor_stories_spend_for(store, event),
                         fan_out=lambda pid: invoke_self(context, {**event, "publicationId": pid}))   # only false lifts the hold, and only for this invocation
     print(json.dumps({k: v for k, v in result.items() if k != "errors"} | {"errors": result.get("errors", [])[:3]}))
+    follow_ups = plan_follow_ups(result, str(event.get("monitorId") or "hn"))
+    for payload in follow_ups:
+        invoke_self(context, payload)
+        print(json.dumps({"monitorStories": "continuing", "monitorId": payload["monitorId"], "publicationId": payload["publicationId"], "planId": payload["planId"]}))
     return {k: result.get(k) for k in ("runId", "status", "reopened", "mode", "stoppedBy", "counts", "feedback", "autoAccept", "monitorStories", "suggestUnchecked", "researchAssignments", "waitingForClassifier", "posted", "reason", "publications")}

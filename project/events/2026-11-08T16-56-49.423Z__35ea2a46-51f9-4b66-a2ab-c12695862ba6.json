@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "35ea2a46-51f9-4b66-a2ab-c12695862ba6",
+  "issue_id": "PPY-b080c86d-a74a-4b74-ac44-b3daf11688ce",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:56:49.423Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Per-section trending pages",
+    "description": "Trending list for each section, from the same precomputed data.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-d0f0282f-0949-4f47-93ba-a9839e98154c",
+    "labels": []
+  }
+}
