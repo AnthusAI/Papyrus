@@ -23,14 +23,13 @@ the next time anyone reads the issue (its address is no longer in the words) and
 * Rendered text is in S3 and never on the row: the catalog row holds only the key and hash of each version.
 * At the lock time the version a person approved is the one that goes, not a machine's newer refill (``delivery_lock.decide``); a person's edit after the approval needs approving again.
 
-Nothing here decides when to run. A burst of qualifying Stories is folded by the wake gate (``wake_for``): one timer for the issue, replaced by each new Story, so a quiet issue is refilled once.
+Nothing here decides when to run: the assembler agent (``list_cadence/assembler.py``) is woken by the Stories that qualify, and the wake gate folds a burst of them into one run.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
-from papyrus_content import wake_keys
 from papyrus_content.newsletter import slot_links
 
 from . import delivery_text as dt
@@ -42,7 +41,6 @@ from .records import EMAIL, RecordError, now_iso
 
 
 EXCLUDED, BELOW_FLOOR = "excluded", "below_floor"
-WAKE_AGENT = "assembler"
 #: Why a Story was left out of a refill, in the words a person reads.
 ALREADY_IN, REMOVED_BY_PERSON, UNDER_FLOOR, BAD_LINK, REPEATS_LAST = "already in the issue", "a person removed it from this issue", "under the three-star floor", "its link is not allowed", "repeats the last issue"
 
@@ -286,26 +284,12 @@ class Assembly:
 # --- when to run ------------------------------------------------------------------------------------------------------------------------------
 
 
-def issue_subject(list_id: str, period: str) -> str:
-    """The subject a burst of qualifying Stories is folded on: one for each list and period, never one for each Story."""
-    return f"issue:{list_id}:{period}"
-
-
-def wake_for(list_id: str, period: str, story: str, *, at: str, actor_kind: str = "agent") -> dict[str, Any]:
-    """The wake request a qualifying Story makes for its list's issue. It is a paid step (a refill writes blurbs), so the wake gate does not start it at once: it sets or replaces the one timer
-    for the issue (``wake_gate.WakeGate``), due when the issue has been quiet for the site's window (shorter after a person acts), and the run that fires takes every Story that
-    qualified by then. Ten Stories in a minute are one refill."""
-    subject = issue_subject(list_id, period)
-    return {"wakeKey": wake_keys.change_key(WAKE_AGENT, subject, None, "story_qualified"), "input": {"subject": subject, "story": story, "list": list_id, "period": period},
-            "trigger": {"automationId": WAKE_AGENT, "paid": True, "actorKind": actor_kind, "at": at, "subject": {"type": "issue", "id": subject}, "story": None,
-                        "summary": f"{story} qualified for the issue of {list_id} for {period}"}}
-
-
-def last_issue_of(deliveries: Deliveries, account_id: str, *, besides: str | None = None) -> str | None:
-    """The words of the account's last sent email Delivery (the last issue), read newest first through the account index; reading stops at the first one sent."""
+def last_issue_of(deliveries: Deliveries, account_id: str, *, besides: str | None = None, list_id: str | None = None) -> str | None:
+    """The words of the account's last sent email Delivery (the last issue; of one list when ``list_id`` is given, the list in a Delivery's audience), read newest first through the account
+    index; reading stops at the first one sent."""
     from .records import SENT
 
     for row in deliveries.for_account(EMAIL, account_id):
-        if row["id"] != besides and row.get("state") == SENT:
+        if row["id"] != besides and row.get("state") == SENT and (list_id is None or list_id in (row.get("audience") or ())):
             return deliveries.sent_text(row)
     return None

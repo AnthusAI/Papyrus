@@ -21,6 +21,13 @@ def test_build_is_keyed_by_change_in_agent_order_and_ignores_schedule_only_agent
     assert document["changes"]["Item/version_created"][0]["filter"] == {"type": "story"}
 
 
+def test_a_definition_that_folds_its_wakes_says_so_in_the_index_and_one_that_does_not_adds_nothing():
+    folded = definition("a", {"kind": "Item", "change": "rated"}, paid=True)
+    folded.data["foldedBy"] = "agent"
+    document = listeners.build([folded, definition("b", {"kind": "Item", "change": "rated"})])
+    assert [(entry["agent"], entry.get("foldedBy")) for entry in document["changes"]["Item/rated"]] == [("a", "agent"), ("b", None)]
+
+
 def test_publish_writes_once_and_only_a_change_writes_again():
     site = store()
     first = listeners.publish(site, "alpha", [definition("a", {"kind": "Item", "change": "stage_entered"})], actor="release", apply=True)

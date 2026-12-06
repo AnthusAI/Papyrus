@@ -1,9 +1,8 @@
 """Newsletter assembly (features_backend/announcements/newsletter-assembly.feature, PPY-cb3cc9): the issue is the words of an email Delivery, a slot is one block that links its Story, over the
-in-memory records of the records specs. The burst fold goes through the real wake gate with timers that, like the real ones, keep one for each subject."""
+in-memory records of the records specs. A burst of Stories is one wake: that is the assembler agent's (newsletter-assembler-agent.feature)."""
 from __future__ import annotations
 
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 from behave import given, step, then, when
@@ -14,7 +13,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, Path(__file__).resolve().parent):
         sys.path.insert(0, str(entry))
 
 from announcement_records_steps import attempt, decide  # noqa: E402
-from papyrus_content import wake_gate  # noqa: E402
 from papyrus_content.announcements import assembly, delivery_lock, delivery_text  # noqa: E402
 from papyrus_content.announcements.assembly import Assembly, Pick  # noqa: E402
 from papyrus_content.announcements.deliveries import Plan  # noqa: E402
@@ -252,70 +250,3 @@ def lock_locked(context, action, number):
 def lock_nothing(context, action):
     assert context.lock.action == action and not issue(context).get("lockedVersion"), (context.lock.action, issue(context))
 
-
-# --- a burst of Stories -------------------------------------------------------------------------------------------------------------------------------
-
-
-class OneTimerEach:
-    """What the follow-up timers do: one for each step and subject, set again each time (the schedule is replaced)."""
-
-    def __init__(self):
-        self.timers = {}
-
-    def sync(self, kind, record, due_at, *, owner, base, waiting_for):
-        self.timers[(kind, record)] = {"dueAt": due_at, "owner": owner, "base": base, "waitingFor": waiting_for}
-
-
-class NoChain:
-    def read(self, subject):
-        return {"hops": 0, "round": 0}
-
-    def write(self, subject, hops):
-        raise AssertionError("an issue's wake is not a Story's chain")
-
-    def reset(self, subject, version):
-        return False
-
-
-@given("the site's agent policy has its own quiet windows of {agent:d} minutes and {person:d} minutes after a person")
-def windows(context, agent, person):
-    context.policy_document = {"site": {"coalescing": {"windowSeconds": agent * 60, "afterPersonSeconds": person * 60}}}
-
-
-@when('{count:d} Stories qualify for the issue of the list "{list_id}" for "{period}" one every {seconds:d} seconds from "{start}"')
-def burst(context, count, list_id, period, seconds, start):
-    context.timers, context.sent_wakes = OneTimerEach(), []
-    gate = wake_gate.WakeGate(policy=lambda: getattr(context, "policy_document", {}), timers=context.timers, chain=NoChain(), review=lambda **found: None,
-                              clock=lambda: datetime(2026, 11, 17, tzinfo=timezone.utc))
-    moment = datetime.fromisoformat(start.replace("Z", "+00:00"))
-    context.outcomes_of_gate = []
-    context.picks = [Pick(story=f"story-{number + 1}", url=url_of(f"story-{number + 1}"), blurb=f"[Story {number + 1}]({url_of(f'story-{number + 1}')}) Words for story {number + 1}.", stars=4) for number in range(count)]
-    context.ratings = {pick.story: pick.stars for pick in context.picks}
-    for number in range(count):
-        at = (moment.timestamp() + number * seconds)
-        stamp = datetime.fromtimestamp(at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        context.outcomes_of_gate.append(gate.release(assembly.wake_for(list_id, period, f"story-{number + 1}", at=stamp), context.sent_wakes.append))
-
-
-@then("no wake was started at once")
-def none_at_once(context):
-    assert context.sent_wakes == [] and all(outcome["status"] == "waiting" for outcome in context.outcomes_of_gate), context.outcomes_of_gate
-
-
-@then("the issue has one timer, due at \"{due}\"")
-def one_timer(context, due):
-    assert len(context.timers.timers) == 1, context.timers.timers
-    assert next(iter(context.timers.timers.values()))["dueAt"] == due, context.timers.timers
-
-
-@then('the timer is for the issue of "{list_id}" for "{period}" and not for any Story')
-def timer_subject(context, list_id, period):
-    (kind, record), = context.timers.timers
-    assert (kind, record) == ("quiet:assembler", assembly.issue_subject(list_id, period)), (kind, record)
-
-
-@when("the timer fires and the assembler refills the issue once")
-def timer_fires(context):
-    assert len(context.timers.timers) == 1
-    refill(context)
-    context.runs = 1

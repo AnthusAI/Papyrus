@@ -443,7 +443,9 @@ Between the Item feed and the queue stands `src/papyrus_content/wake_gate.py` (P
   `site.coalescing.afterPersonSeconds` after a person's. The ruling is 30 minutes to 24 hours and about 5 minutes after a person; a site that has set none starts
   with 30 and 5 minutes, and the policy refuses a window outside 1800 to 86400 seconds (`AgentPolicyStore.set_value` takes the `coalescing` field; no command-line verb sets it yet). The timer's wake key
   is `<agent>|<Story>|<due time>|due` and the request carries no version, so the run takes the version current when it fires. A changed window changes only
-  the waits set after it.
+  the waits set after it. A paid agent whose run reads everything that changed (the newsletter assembler fills the whole coming issue) says `foldedBy: agent` in its
+  definition (`assembler.yaml`): its wakes then wait on ONE timer for the agent (entry named from `quiet:<agent>` and the agent), whichever Story each is about, so ten Stories
+  going live in a minute are one wake. The listener index and the wake's trigger carry `foldedBy`; the definition check refuses it on an agent that is not paid.
 * **The loop guard.** `Item.metadata.botChain.hops` (the Stage Bots' counter, now general) counts the wakes caused by an agent's change since a person last acted on the Story; a
   person's change clears it and starts the next `round`. At `agents.<responsibility>.loopLimit` (starts at 5) nothing more starts and ONE hard-gate review request, `rr-agent-loop-<story>-<limit>-<round>`, says so.
 * **What the feed's role may do for it:** read the policy's objects, set and clear `follow-up-*` entries in the site's schedule group, read a Story's versions, write the count on its
