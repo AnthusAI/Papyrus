@@ -31,9 +31,15 @@ export function wireSpendLedger(lambda: LambdaFunction, tenantId: string | undef
   if (recordOpportunityRuns) {
     lambda.addToRolePolicy(new PolicyStatement({
       effect: Effect.ALLOW,
-      actions: ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"],
+      actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"],
       resources: monitoringViewTableArns(stack.region, stack.account).slice(0, 1),
       conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": [`OPPORTUNITY_RUN#${tenant}`] } },
+    }));
+    lambda.addToRolePolicy(new PolicyStatement({
+      effect: Effect.ALLOW,
+      actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"],
+      resources: monitoringViewTableArns(stack.region, stack.account).slice(0, 1),
+      conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": [`OPPORTUNITY_DECISION#${tenant}`] } },
     }));
   }
 }

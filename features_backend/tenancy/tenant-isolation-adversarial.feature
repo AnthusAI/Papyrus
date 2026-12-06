@@ -943,6 +943,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | newsletterStopIssue                  | denied, or returns nothing of "beta" |
       | newsletterSubscribers                | denied, or returns nothing of "beta" |
       | newsletterTestSend                   | denied, or returns nothing of "beta" |
+      | opportunitiesDecide                  | denied, or returns nothing of "beta" |
+      | opportunitiesInbox                   | denied, or returns nothing of "beta" |
       | opportunitiesRunHistory              | denied, or returns nothing of "beta" |
       | opportunitiesXSearch                 | denied, or returns nothing of "beta" |
       | postMessage                          | denied, or returns nothing of "beta" |

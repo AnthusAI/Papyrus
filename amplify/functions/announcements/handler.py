@@ -43,10 +43,23 @@ def _run_store() -> RunStore:
     return RunStore(ledger.table, ledger.tenant_id)
 
 
+def _reference(reference_id: str) -> dict | None:
+    table = os.environ.get("OPPORTUNITY_REFERENCE_TABLE")
+    if not table:
+        return None
+    return _dynamodb.Table(table).get_item(
+        Key={"id": reference_id}, ConsistentRead=True,
+        ProjectionExpression="#tenant, #version, #curation, #title, #source",
+        ExpressionAttributeNames={"#tenant": "tenantId", "#version": "versionState", "#curation": "curationStatus",
+                                  "#title": "title", "#source": "sourceUri"},
+    ).get("Item")
+
+
 def _account(context: Any) -> str | None:
     parts = str(getattr(context, "invoked_function_arn", None) or "").split(":")
     return parts[4] if len(parts) > 4 and parts[4] else None
 
 
 def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
-    return handle_event(event, _accounts, _settings, _ledger, account_id=_account(context), run_store=_run_store)
+    return handle_event(event, _accounts, _settings, _ledger, account_id=_account(context), run_store=_run_store,
+                        reference_lookup=_reference if os.environ.get("OPPORTUNITY_REFERENCE_TABLE") else None)

@@ -462,3 +462,87 @@ def retry_confirms_original(context):
     assert context.retried_decision.decision["decidedAt"] == "2026-11-30T21:14:00+00:00"
     assert context.retried_decision.decision["target_post_id"] == "102"
     assert context.opp_table.scan()["Count"] == 1
+
+
+REF = "reference-a-v1"
+
+def editor(context, operation, body, *, who=None):
+    return handle_event(amplify_function_event(
+        "Query" if operation == "opportunitiesInbox" else "Mutation",
+        operation, {"input": json.dumps(body)}, who or identity()),
+        context.opp_accounts, context.opp_settings, context.opp_ledger,
+        run_store=lambda: RunStore(context.opp_table, "alpha"),
+        reference_lookup=lambda ref: context.inbox_references.get(ref))
+
+
+@given("a newsroom editor briefs an accepted Reference for the search")
+def brief(context):
+    context.inbox_references = {
+        REF: {"tenantId": "alpha", "title": "Official audit", "sourceUri": "https://example.org/audit",
+              "curationStatus": "accepted", "versionState": "current"},
+        "foreign": {"tenantId": "beta", "title": "Private source", "sourceUri": "https://example.org/private",
+                    "curationStatus": "accepted", "versionState": "current"},
+    }
+    context.opp_settings.read.return_value["opportunities"]["budget"] = "0.30"
+    context.inbox_inputs = {"query": QUERY, "maxResults": 10, "brief": {
+        "referenceId": REF, "keywords": ["independent audit"], "evidence": "The auditor reports missing requests.",
+        "contribution": "The report records logins without written requests.",
+    }}
+
+
+def decide(context, result, action="saved", **override):
+    candidate = result["candidate"]
+    values = {"run_id": result["runId"], "reference_id": REF, "target_post_id": candidate["target_post_id"],
+              "conversation_id": candidate["conversation_id"], "action": action, "reason": "",
+              "draft": "A useful sourced note." if action == "saved" else ""}
+    return editor(context, "opportunitiesDecide", {**values, **override})
+
+
+@when("the editor searches and saves the suggested contribution")
+def search_and_save(context):
+    context.inbox_result = editor(context, "opportunitiesXSearch", context.inbox_inputs)
+    assert context.inbox_result["candidate"]["supporting_passage"] == "The auditor reports missing requests."
+    assert not context.inbox_result["candidate"]["coverage"]["live_target_checked"]
+    context.inbox_saved = decide(context, context.inbox_result)
+
+
+@then("the inbox reopens the same decision without searching X again")
+def reopen(context):
+    result = editor(context, "opportunitiesInbox", {})
+    assert result["decisions"] == [context.inbox_saved["decision"]]
+    assert result["decisions"][0]["draft"] == "A useful sourced note."
+    assert context.opp_open.call_count == 1
+
+
+@then("substituting another target or Reference does not record a decision")
+def refuses_changed_binding(context):
+    for change in ({"target_post_id": "200"}, {"reference_id": "foreign"}, {"run_id": "other"}):
+        assert not decide(context, context.inbox_result, **change)["ok"]
+    assert len(editor(context, "opportunitiesInbox", {})["decisions"]) == 1
+    assert not editor(context, "opportunitiesInbox", {}, who=identity(tenant="beta"))["ok"]
+    assert context.opp_open.call_count == 1
+
+
+@when("the editor dismisses its suggestion and runs the search again")
+def dismiss_and_repeat(context):
+    result = editor(context, "opportunitiesXSearch", context.inbox_inputs)
+    assert decide(context, result, "dismissed")["ok"]
+    context.inbox_repeat = editor(context, "opportunitiesXSearch", context.inbox_inputs)
+
+
+@then("the next search has no suggestion for the dismissed conversation")
+def repeats_without_suggestion(context):
+    assert context.inbox_repeat["ok"] and context.inbox_repeat["candidate"] is None
+    assert context.opp_open.call_count == 2
+
+
+@when("the editor searches with a Reference from another site")
+def foreign_reference(context):
+    context.inbox_inputs["brief"]["referenceId"] = "foreign"
+    context.inbox_result = editor(context, "opportunitiesXSearch", context.inbox_inputs)
+
+
+@then("the newsroom refuses before contacting X")
+def refusal(context):
+    assert context.inbox_result["error"] == "opportunity_reference_unavailable"
+    assert context.opp_open.call_count == 0

@@ -97,8 +97,9 @@ const opportunitiesPolicies = JSON.stringify(Template.fromStack(opportunitiesSta
 assert.equal(opportunitiesPolicies.match(/OPPORTUNITY_RUN#mom/g)?.length, 1, "only the newsroom handler can record runs");
 assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_RUN#mom"\]\}/, "receipt reads and writes are scoped to the exact tenant partition");
 
-assert.equal(opportunitiesPolicies.match(/dynamodb:Query/g)?.length, 1, "only the newsroom handler can query the run partition");
+assert.equal(opportunitiesPolicies.match(/dynamodb:Query/g)?.length, 2, "only the newsroom handler can query the run and decision partitions");
 assert.match(announcementOperationDocument("opportunitiesRunHistory"), /^query /);
+assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_DECISION#mom"\]\}/, "the inbox grant is scoped to the exact tenant");
 
 // The page's words.
 assert.equal(callbackUrl("https://mom.example/", "/newsroom"), "https://mom.example/newsroom/settings/announcements/x/callback");
@@ -158,7 +159,7 @@ const pageCalls: [AnnouncementOperation, Record<string, unknown>][] = [
   ["announcementsXComplete", { code: "c", state: "s", redirectUri: "https://mom.example/cb" }], ["announcementsXDisconnect", {}],
 ];
 const COMMAND_LINE_ONLY: readonly string[] = ["announcementsXSpend"]; // the budget's spend reads, asked by `papyrus announcements` through the function, never by the page
-assert.deepEqual(pageCalls.map(([name]) => name).sort(), [...ANNOUNCEMENT_QUERY_OPERATIONS, ...ANNOUNCEMENT_MUTATION_OPERATIONS].filter((name) => !COMMAND_LINE_ONLY.includes(name) && name !== "opportunitiesRunHistory").sort(), "every legacy operation but the command line's is a page call");
+assert.deepEqual(pageCalls.map(([name]) => name).sort(), [...ANNOUNCEMENT_QUERY_OPERATIONS, ...ANNOUNCEMENT_MUTATION_OPERATIONS].filter((name) => !COMMAND_LINE_ONLY.includes(name) && name !== "opportunitiesRunHistory" && name !== "opportunitiesInbox").sort(), "every legacy operation but the command line's is a page call");
 // The function's side (src/papyrus_content/announcements/actions_test.py) feeds this same file to handle_event, so the two sides are
 // held to one contract: the requests the page's calls become on the way to the Lambda.
 const PAGE_REQUESTS = "features_backend/fixtures/announcements-page-requests.json";

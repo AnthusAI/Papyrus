@@ -6,7 +6,7 @@
     "modelCases": 505,
     "indexCases": 232,
     "subscriptionCases": 9,
-    "operationCases": 147,
+    "operationCases": 149,
     "functionCases": 80,
     "surfaceCases": 9
   },
@@ -6793,6 +6793,22 @@
       "subject": "newsletterTestSend",
       "operation": "call-scope",
       "probe": "alpha calls newsletterTestSend with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:opportunitiesDecide",
+      "kind": "operation",
+      "subject": "opportunitiesDecide",
+      "operation": "call-scope",
+      "probe": "alpha calls opportunitiesDecide with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:opportunitiesInbox",
+      "kind": "operation",
+      "subject": "opportunitiesInbox",
+      "operation": "call-scope",
+      "probe": "alpha calls opportunitiesInbox with input chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {

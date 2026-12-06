@@ -19,6 +19,30 @@ PYTHONPATH=src python3 -m papyrus_content.opportunities \
 
 The sample returns two synthetic opportunities, not live places to reply. Matching keeps the exact target separate from the thread root and checks for a verbatim duplicate contribution in the captured conversation. When someone already linked the source, the matcher flags that without assuming they made the same point. Supporting evidence takes precedence over keyword count. Even when the root is in the capture, the reply coverage is partial and the target has not been rechecked. For an existing capture, `--posts` expects the same JSON shape: exact query strings as keys, each containing the search response object (`data` and optional `meta`). Offline read counts count rows in the capture, not network reads or charges.
 
+## Rank and review in the newsroom
+
+On a dedicated site with the inbox deployed, search for an accepted Reference in
+**Administration → Announcements → Opportunities search**. Choose it and add
+up to eight matching phrases, a short supporting passage, and a contribution.
+Then run one bounded X query. The highest-ranked match appears first. It is
+only a suggestion from the captured page; verify the live post, the thread and
+the source before using it. Raw capture remains an optional fallback.
+
+Edit the suggested reply, save it for later, or dismiss the conversation. A
+site keeps its first decision for a conversation; it does not overwrite that
+decision when the thread appears again. **Open opportunity decisions** reads
+the private records without an X request. You still post manually on X.
+
+The AppSync API adds an editor-only inbox query and decision mutation; there
+is no new table, index, or migration. The existing shared monitoring
+table keeps search receipts for 30 days; a ranked receipt carries only the
+Reference, target, and conversation IDs needed to verify a decision. Decisions
+live in their own site-scoped partition and are retained across runs; this
+version has no automatic expiry or reset. Only an edited saved draft and an
+optional note are kept with the decision. Captured posts and profiles are not
+stored, no References are created or modified, and a save or dismissal does
+not post anything or contact X.
+
 ## Capture with the site's existing X connection
 
 This option requires the site frontend and data stack that include the Opportunities search change. The current pilot supports only a dedicated Papyrus site with a fixed tenant ID, the shared-monitoring spend ledger wiring, a person-only console client configured and a connected X account whose grant includes `tweet.read` and `users.read`. If this is not in the site's build, the capture action is not ready. Do not regenerate a bearer token, replace the app secret or reconnect a working account for this feature.

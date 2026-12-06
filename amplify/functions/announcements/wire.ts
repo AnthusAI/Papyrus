@@ -21,7 +21,7 @@ export const announcementsParameterPrefix = (siteId: string) => `/papyrus/${site
  * SecureString parameters under the site's announcements path. The tables are written directly with the function's role,
  * so the console reads them only through the function.
  */
-export function wireAnnouncements(backend: any, siteId: string, personOnlyClientIds: string[]): void {
+export function wireAnnouncements(backend: any, siteId: string, personOnlyClientIds: string[], dedicatedInbox = false): void {
   const lambda = backend.announcements.resources.lambda as LambdaFunction;
   const stack = Stack.of(lambda);
   const tables = backend.data.resources.tables as Record<string, ITable>;
@@ -35,6 +35,11 @@ export function wireAnnouncements(backend: any, siteId: string, personOnlyClient
   lambda.addEnvironment("X_CONNECTION_TABLE", connection.tableName);
   lambda.addEnvironment("X_REFRESH_LEASE_SECONDS", String(ANNOUNCEMENTS_TIMEOUT_SECONDS));
   for (const [name, value] of Object.entries(X_ENDPOINTS)) lambda.addEnvironment(name, value);
+  if (dedicatedInbox && tables.Reference) {
+    const references = tables.Reference;
+    lambda.addEnvironment("OPPORTUNITY_REFERENCE_TABLE", references.tableName);
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["dynamodb:GetItem"], resources: [references.tableArn] }));
+  }
   wireSpendLedger(lambda, undefined, true); // the page's budget reads what the account spent from the ledger, through this function
   lambda.addToRolePolicy(
     new PolicyStatement({

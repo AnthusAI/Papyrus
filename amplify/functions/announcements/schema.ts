@@ -156,12 +156,15 @@ export const announcementsSchemaDefinitions = {
   announcementsXUsage: query(),
   announcementsXSpend: query(),
   opportunitiesRunHistory: query(),
+  opportunitiesInbox: query(),
   announcementsSaveSettings: mutation(),
   announcementsPause: mutation(),
   announcementsXSaveApp: mutation(),
   announcementsXBegin: mutation(),
   announcementsXComplete: mutation(),
   announcementsXDisconnect: mutation(),
+  opportunitiesDecide: a.mutation().arguments({ input: a.json() }).returns(a.json())
+    .authorization((allow) => [allow.groups(editors)]).handler(functionHandler("announcements", announcements)),
   opportunitiesXSearch: a.mutation().arguments({ input: a.json() }).returns(a.json())
     .authorization((allow) => [allow.groups(editors)]).handler(functionHandler("announcements", announcements)),
 };
