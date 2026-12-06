@@ -27,7 +27,7 @@ DISTINCTIVE = "distinctive"
 WEB_PUBLICATIONS = (*SHARED_CYCLOTRON, DISTINCTIVE)
 DISTINCTIVE_ENTRY = {   # as in the TTAB router config, without that monitor's procedure trigger and key
     "publicationId": DISTINCTIVE, "site": "distinctive-mark.com",
-    "appsyncEndpoint": "https://lzc75j6qdjboblirpdtsalilnq.appsync-api.us-east-1.amazonaws.com/graphql"}
+    "appsyncEndpoint": "https://clfuv4t3orfsnbe4kfmkbkocpq.appsync-api.us-east-1.amazonaws.com/graphql"}
 
 
 def monitor_id(publication_id: str) -> str:

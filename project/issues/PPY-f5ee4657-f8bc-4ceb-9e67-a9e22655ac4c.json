@@ -34,10 +34,17 @@
         "model": "gpt-6.2",
         "name": "the dot"
       }
+    },
+    {
+      "id": "9845a3e8-a2ec-4560-9cf9-67e131860dc5",
+      "author": "home",
+      "text": "Dec 6 MVP readback: #1943 merged the ranking and first-decision store, but the released newsroom still lists captured posts, offers JSON download and opens the manual composer. It does not invoke the matcher or persist editor decisions in that path. Keep in progress. MVP acceptance: given one verified captured run with an accepted Reference and two eligible public threads, show the best supported suggestion with exact target and its evidence inside the newsroom; save or dismiss, reopen without provider reads, and keep the dismissal suppressed on rerun. Refuse a mismatched site/run/reference and show incomplete thread coverage or an unavailable target without calling the suggestion ready. Verify zero provider writes and the same flow on a second configured site or explicitly separate that acceptance. Do not add auto-posting, scheduled discovery, or credential changes.",
+      "created_at": "2026-12-06T15:56:29.017456Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T21:36:37.186932Z",
-  "updated_at": "2026-11-30T22:42:58.817873Z",
+  "updated_at": "2026-12-06T15:56:29.017728Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
