@@ -21,11 +21,15 @@ runs:
       uses: actions/cache@v4
       with:
         path: ~/.cache/playwright-system-packages
-        key: playwright-system-packages-${{ runner.os }}-${{ steps.runner-image.outputs.version }}-${{ hashFiles('package-lock.json') }}
+        key: playwright-system-packages-v2-${{ runner.os }}-${{ steps.runner-image.outputs.version }}-${{ hashFiles('package-lock.json') }}
     - shell: bash
       run: |
         kept_packages="$HOME/.cache/playwright-system-packages"
-        if compgen -G "$kept_packages/*.deb" > /dev/null && sudo dpkg --install "$kept_packages"/*.deb; then
+        # apt, not dpkg: the kept files are only what apt downloaded, not what the image already had, so installing
+        # them can need a newer copy of a preinstalled package (libasound2-data 1.2.11-1ubuntu0.6 breaks the image's
+        # libasound2t64 0.5). apt resolves and upgrades that from the mirror; a bare dpkg --install half-installs the
+        # set and leaves apt unable to run the download below as well.
+        if compgen -G "$kept_packages/*.deb" > /dev/null && sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends "$kept_packages"/*.deb; then
           echo "installed $(ls "$kept_packages"/*.deb | wc -l) system packages from the cache"
           npx playwright install chromium
         else
