@@ -189,6 +189,61 @@ def test_a_replacement_hidden_in_the_details_still_counts():
     assert sd.review_changes("s", [hidden], [])[0]
 
 
+def dyn(entity="App.AppId", name="AppId", recreation="Always", evaluation="Dynamic", source="ResourceAttribute"):
+    return {"Target": {"Attribute": "Properties", "Name": name, "RequiresRecreation": recreation}, "Evaluation": evaluation, "ChangeSource": source, "CausingEntity": entity}
+
+
+def amplify(app_replacement="False", app_action="Modify", details=None, replacement="Conditional"):
+    details = [dyn()] if details is None else details
+    return [change("App", app_action, app_replacement), change("Branch", "Modify", replacement, Details=details), change("Domain", "Modify", replacement, Details=[dyn()])]
+
+
+def test_a_conditional_caused_only_by_a_dynamic_attribute_of_an_unreplaced_resource_is_not_a_replace():
+    violations, lines = sd.review_changes("s", amplify(), [])
+    assert violations == []
+    assert "| Modify | `Branch` | AWS::SQS::Queue | Conditional (dynamic App.AppId; App is not replaced) |" in lines
+    assert any(line.startswith("| Modify | `Domain`") and "Conditional (dynamic App.AppId; App is not replaced)" in line for line in lines)
+
+
+def test_a_dynamic_read_of_a_resource_outside_the_change_set_is_not_a_replace():
+    violations, lines = sd.review_changes("s", amplify()[1:], [])
+    assert violations == [] and "App is not changed" in lines[0]
+
+
+def test_a_conditional_caused_by_a_replaced_removed_added_or_conditional_resource_is_refused():
+    for action, replacement in (("Modify", "True"), ("Modify", "Conditional"), ("Remove", "False"), ("Add", "False")):
+        violations, lines = sd.review_changes("s", amplify(app_replacement=replacement, app_action=action)[1:] + [change("App", action, replacement)], [])
+        assert any(v.startswith("Branch") for v in violations), (action, replacement)
+        branch = next(line for line in lines if "`Branch`" in line)
+        assert "NOT ALLOWED" in branch and "dynamic AppId (ResourceAttribute) caused by App.AppId" in branch
+
+
+def test_a_conditional_with_a_static_or_non_attribute_or_missing_detail_is_refused():
+    bad = [[dyn(evaluation="Static")], [dyn(source="DirectModification")], [dyn(source="ParameterReference")], [dyn(), dyn(evaluation="Static", entity="Other.Arn")],
+           [dyn(entity="")], [{"Target": {"Name": "X"}, "CausingEntity": "App.AppId"}], []]
+    for details in bad:
+        violations, lines = sd.review_changes("s", [change("App"), change("Branch", "Modify", "Conditional", Details=details)], [])
+        assert [v.split()[0] for v in violations] == ["Branch"], details
+        assert "NOT ALLOWED" in next(line for line in lines if "`Branch`" in line)
+
+
+def test_a_conditional_ignores_details_that_never_recreate_but_needs_one_that_does():
+    never = dyn(recreation="Never", evaluation="Static", source="DirectModification")
+    assert sd.review_changes("s", [change("App"), change("Branch", "Modify", "Conditional", Details=[never, dyn()])], [])[0] == []
+    assert sd.review_changes("s", [change("App"), change("Branch", "Modify", "Conditional", Details=[never])], [])[0]
+
+
+def test_replacement_true_is_always_a_replace_even_with_only_benign_dynamic_details():
+    violations, _ = sd.review_changes("s", amplify(replacement="True"), [])
+    assert [v.split()[0] for v in violations] == ["Branch", "Domain"]
+
+
+def test_a_refused_conditional_can_still_be_listed_in_allowed_changes():
+    allowed = [{"stack": "s", "logicalId": name, "change": "Replace", "reason": "t"} for name in ("App", "Branch")]
+    violations, lines = sd.review_changes("s", amplify(app_replacement="True")[:2], allowed)
+    assert violations == [] and "Replace allowed by allowed-changes.json" in lines[1]
+
+
 def test_the_allowed_list_in_the_repo_is_well_formed():
     entries = json.loads((PIPELINE / "allowed-changes.json").read_text())["allowed"]
     for entry in entries:

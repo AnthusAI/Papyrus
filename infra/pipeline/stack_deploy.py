@@ -153,9 +153,46 @@ def parameter_plan(template_parameters: dict, current: dict[str, str] | None, ov
     return result
 
 
-def is_replacement(change: dict) -> bool:
-    if change.get("Replacement") in ("True", "Conditional"):
+def _recreating_details(change: dict) -> list[dict]:
+    """The details whose RequiresRecreation is anything but "Never" (a detail with no RequiresRecreation counts: unknown is not safe)."""
+    return [d for d in change.get("Details", []) if d.get("Target", {}).get("RequiresRecreation") != "Never"]
+
+
+def _describe_detail(detail: dict) -> str:
+    target = detail.get("Target", {})
+    cause = f" caused by {detail['CausingEntity']}" if detail.get("CausingEntity") else ""
+    return f"{str(detail.get('Evaluation', 'unknown evaluation')).lower()} {target.get('Name', target.get('Attribute', '?'))} ({detail.get('ChangeSource', 'unknown source')}){cause}"
+
+
+def benign_conditional(change: dict, resource_changes: dict[str, dict]) -> str | None:
+    """For a Replacement "Conditional" change: the reason it is NOT a replacement, or None when it must be treated as one.
+
+    CloudFormation reports a dependent property (Branch.AppId = GetAtt App.AppId) as Conditional/Dynamic whenever the resource it reads is modified,
+    even when that attribute cannot change. It is benign only when EVERY detail that could recreate the resource is a Dynamic ResourceAttribute
+    read of a resource that this change set modifies without replacing it, or does not touch at all. Anything else (a Static detail, a direct or
+    parameter change, a replaced, removed, added or conditional causing resource, no details) stays a replacement."""
+    triggering = _recreating_details(change)
+    if not triggering:
+        return None
+    causes = []
+    for detail in triggering:
+        entity = str(detail.get("CausingEntity") or "")
+        logical = entity.split(".", 1)[0]
+        if detail.get("Evaluation") != "Dynamic" or detail.get("ChangeSource") != "ResourceAttribute" or not logical:
+            return None
+        other = resource_changes.get(logical)
+        if other is not None and not (other.get("Replacement") == "False" and other.get("Action") == "Modify"):
+            return None
+        causes.append((entity, logical, other is not None))
+    return "; ".join(f"dynamic {entity}; {logical} is not {'replaced' if modified else 'changed'}" for entity, logical, modified in causes)
+
+
+def is_replacement(change: dict, resource_changes: dict[str, dict] | None = None) -> bool:
+    """`resource_changes` maps logical id to ResourceChange for the whole change set; without it a Conditional is always a replacement."""
+    if change.get("Replacement") == "True":
         return True
+    if change.get("Replacement") == "Conditional":
+        return benign_conditional(change, resource_changes or {}) is None
     if change.get("Action") == "Dynamic":
         return True
     return any(detail.get("Target", {}).get("RequiresRecreation") == "Always" for detail in change.get("Details", []))
@@ -165,6 +202,7 @@ def review_changes(stack: str, changes: list[dict], allowed: list[dict], importi
     """(violations, report lines). A violation is a Remove or a Replace not listed for this stack and logical id.
     For an IMPORT change set, anything whose Action is not Import is a violation (unless allowed-changes.json lists that Action)."""
     permitted = {(entry["stack"], entry["logicalId"], entry["change"]) for entry in allowed}
+    resource_changes = {i["ResourceChange"]["LogicalResourceId"]: i["ResourceChange"] for i in changes if i.get("Type") == "Resource"}
     violations, lines = [], []
     for item in changes:
         if item.get("Type") != "Resource":
@@ -181,14 +219,20 @@ def review_changes(stack: str, changes: list[dict], allowed: list[dict], importi
                     flag = " (NOT ALLOWED)"
             lines.append(f"| {action} | `{logical}` | {change.get('ResourceType', '')} | {change.get('Replacement', '')}{flag} |")
             continue
-        kinds = (["Remove"] if action == "Remove" else []) + (["Replace"] if is_replacement(change) else [])
+        kinds = (["Remove"] if action == "Remove" else []) + (["Replace"] if is_replacement(change, resource_changes) else [])
         flag = ""
+        if change.get("Replacement") == "Conditional" and "Replace" not in kinds:
+            flag = f" ({benign_conditional(change, resource_changes)})"
         for kind in kinds:
             if (stack, logical, kind) in permitted:
                 flag = f" ({kind} allowed by allowed-changes.json)"
             else:
-                violations.append(f"{logical} ({change.get('ResourceType', '?')}) would be {'Removed' if kind == 'Remove' else 'Replaced'}")
-                flag = " (NOT ALLOWED)"
+                why = ""
+                if kind == "Replace" and change.get("Replacement") == "Conditional":
+                    triggers = _recreating_details(change)
+                    why = f"; {', '.join(_describe_detail(d) for d in triggers)}" if triggers else "; no change details explain it"
+                violations.append(f"{logical} ({change.get('ResourceType', '?')}) would be {'Removed' if kind == 'Remove' else 'Replaced'}{why}")
+                flag = f" (NOT ALLOWED{why.replace('|', '/')})"
         lines.append(f"| {action} | `{logical}` | {change.get('ResourceType', '')} | {change.get('Replacement', '')}{flag} |")
     return violations, lines
 
