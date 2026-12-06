@@ -52,3 +52,41 @@ Feature: The single announcement rule becomes a one-rule list without announcing
     Given the site's stored settings are still the one rules object with a bar of 5 stars for Articles, reviewed only off
     When the settings are read before the deploy has moved them
     Then the reader refuses in words: "The announcement rules are being moved to the new list shape by this site's deploy. Try again when the deploy has finished."
+
+  # --- a review after the move (PPY-ddbda4) -----------------------------------------------------------------------------------------------------------
+  # On a site that announces reviewed Stories only, a person's review of a Story's current version is an event that can make it announceable, like its publication and its rating: the
+  # moment it became announceable is the latest of the three. The move still announces nothing that was never going to be announced: only a review stamped at or after the rule took
+  # effect makes a Story announceable that way.
+
+  Scenario: A Story rated and published before the move, reviewed after it, is announced once
+    Given the site requires a person's review of a Story before it is announced
+    And a 5-star Article went live and was rated before the rules were moved to the list
+    When the deploy moves the announcement rules to the list
+    And a person reviews the Article
+    And the announce agent looks at the Article
+    Then the Story is announced on X once
+    When the announce agent looks at the Article again
+    Then the catalog still holds 1 Announcement
+
+  Scenario: A Story reviewed before the move and never announced is not swept up by it
+    Given the site requires a person's review of a Story before it is announced
+    And a 5-star Article went live, was rated and was reviewed before the rules were moved to the list
+    When the deploy moves the announcement rules to the list
+    And the announce agent looks at the Article
+    Then nothing is announced on X
+    And the reason is "before_rule"
+    And the reason says "reviewed"
+
+  Scenario: A Story reviewed before the move says so in the answer to why it was not announced
+    Given the site requires a person's review of a Story before it is announced
+    And a 5-star Article went live, was rated and was reviewed before the rules were moved to the list
+    When the deploy moves the announcement rules to the list
+    And the announce agent looks at the Article
+    Then the reason says "published, rated up to the bar and reviewed, before the rule for articles took effect"
+
+  Scenario: A site that does not require review is unchanged
+    Given the site's stored settings are still the one rules object with a bar of 5 stars for Articles, reviewed only off
+    And a 5-star Article went live and was rated before the rules were moved to the list
+    When the deploy moves the announcement rules to the list
+    And the announce agent looks at the Article
+    Then the Article is not announced

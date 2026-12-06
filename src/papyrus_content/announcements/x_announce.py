@@ -36,7 +36,7 @@ from .delivery_versions import Versions
 from .drafting import Draft, DraftRefused, Llm, RuleLane, draft_announcement
 from .eligibility import StoryFacts, Verdict, verdict
 from .learned_examples import Read
-from .intake import NOT_REVIEWED, NO_DELIVERY, Held, ReviewStamps, floor_refusal
+from .intake import NOT_REVIEWED, NO_DELIVERY, Held, ReviewStamps, floor_refusal, with_review_time
 from .post import tagged_link
 from .records import BLOCKED, DRAFTED, READY, json_list
 from .review_policy import choose
@@ -142,6 +142,8 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
     settings = settings_view(services)
     if settings["mode"] == OFF:
         return Prepared(held=Held("off", "Announcements are off for this publication, so nothing is announced on X.", CHANNEL))
+    if settings["requireReviewedSource"]:
+        story = with_review_time(story, stamps)   # a person's review of this version is an event that can trigger the announcement (PPY-ddbda4)
     matched = verdict(story, settings)
     if not matched.eligible:
         return Prepared(held=Held(matched.reason, matched.words, CHANNEL))
@@ -193,7 +195,7 @@ def finish(deliveries: Deliveries, row: Mapping[str, Any], settings: Mapping[str
     return dict(row)
 
 
-def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts, *, by: str, now: str | None = None) -> tuple[dict[str, Any], str]:
+def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts, *, by: str, stamps: ReviewStamps, now: str | None = None) -> tuple[dict[str, Any], str]:
     """An X Delivery that was blocked because its checks failed, and the Story woke the agent again. It is drafted again only when an input changed: the Story's version, or the
     guidelines. Otherwise nothing is done (no model call, no second flag). Returns the Delivery as it stands and what was done: ``unchanged``, ``redrafted`` or ``still blocked``."""
     if not blocked_drafts.blocked_for_check(row):
@@ -201,7 +203,9 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     link = tagged_link(services.site_origin().rstrip("/") + story.path)
     guidelines = services.guidelines_for(story)
     learned = _read(services)
-    inputs = inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned, matched=verdict(story, settings_view(services)))
+    settings = settings_view(services)
+    inputs = inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned,
+                       matched=verdict(with_review_time(story, stamps) if settings["requireReviewedSource"] else story, settings))
     earlier = recorded_inputs(row) or {}
     if (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or []) == (inputs["storyVersion"], inputs["guidelines"], inputs["examples"]):
         return dict(row), "unchanged"
@@ -275,7 +279,7 @@ class XAnnouncer:
         if considered.existing is not None:
             row = finish(self.deliveries, considered.existing, settings_view(self.services), by=self.by, now=now)
             if blocked_drafts.blocked_for_check(row):
-                row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
+                row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, stamps=self.stamps, now=now)
                 worked = worked or did in ("redrafted", "still blocked")
                 said.append(f"x: blocked draft, {did}")
             elif row.get("state") != considered.existing.get("state"):

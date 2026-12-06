@@ -3,17 +3,30 @@
   "title": "Reviewed-only sites: a review after the rules move still announces a Story",
   "description": "Follow-up to PPY-daf8fc (announcement rules as a list). Not to be built now: no live site has reviewed-only on.\n\nProblem: a rule announces a Story only if the later of its first publication and its rating came at or after the rule's effectiveFrom. On a site with requireReviewedSource on, a Story that was published and rated before the rules migration (which sets the migrated rule's effectiveFrom to the move) and is reviewed by a person only after it would, under the old single rule, have been announced once reviewed. Under the list it is never announced, because its trigger came before the rule took effect.\n\nIntended: the review of a Story on a reviewed-only site counts as an event that can trigger it, so the trigger is the latest of first publication, the rating reaching the bar and the person's review stamp on its current version. The migration must still announce nothing that was never going to be announced: only Stories whose review is stamped at or after the rule took effect become announceable that way.\n\nGherkin (features_backend/announcements/announcement-rules-migration.feature):\n\n  Scenario: A Story rated and published before the move, reviewed after it, is announced once\n    Given the site requires a person's review of a Story before it is announced\n    And a 5-star Article went live and was rated before the rules were moved to the list\n    When the deploy moves the announcement rules to the list\n    And a person reviews the Article\n    And the announce agent looks at the Article\n    Then the Story is announced on X once\n    When the announce agent looks at the Article again\n    Then the catalog still holds 1 Announcement\n\n  Scenario: A Story reviewed before the move and never announced is not swept up by it\n    Given the site requires a person's review of a Story before it is announced\n    And a 5-star Article went live, was rated and was reviewed before the rules were moved to the list\n    When the deploy moves the announcement rules to the list\n    And the announce agent looks at the Article\n    Then nothing is announced on X\n    And the reason is \"before_rule\"\n\n  Scenario: A site that does not require review is unchanged\n    Given a 5-star Article went live and was rated before the rules were moved to the list\n    When the deploy moves the announcement rules to the list\n    Then the Article is not announced",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "assignee": null,
   "creator": null,
   "parent": "PPY-a3649276-9382-47de-8155-ed4be27dd791",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0a20717e-603e-4a3f-94df-6b499c845214",
+      "author": "home",
+      "text": "Built in this PR: on a reviewed-only site the moment a Story became announceable is the latest of first publication, the rating reaching the bar and the stamp of a person's review of its current version (eligibility.trigger_moment with reviewed_only; intake.with_review_time reads the stamp's time). The announce agent, revisit and explain use it. The three Gherkin scenarios of the ticket are in announcement-rules-migration.feature (plus the explanation's words); the first fails without the change. operations.preview (dry run of the exact post) does not read the stamp (no stamps in its services), so on a reviewed-only site its eligibility line can still say before_rule for a Story the agent would announce; not changed here.",
+      "created_at": "2026-12-06T16:18:45.445859Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "papyrus-closeout"
+      }
+    }
+  ],
   "created_at": "2026-11-30T20:58:31.299837Z",
-  "updated_at": "2026-11-30T20:58:31.300298Z",
-  "closed_at": null,
+  "updated_at": "2026-12-06T16:18:45.853816Z",
+  "closed_at": "2026-12-06T16:18:45.853619Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",

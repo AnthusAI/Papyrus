@@ -87,6 +87,9 @@ def _announce(context, first, second):
         def reviewed(self, lineage, version):
             return False
 
+        def reviewed_at(self, lineage, version):
+            return None
+
     with mock.patch("papyrus_content.announcements.intake.ChecklistReviewStamps", NoStamps):
         context.read = {lineage: read_candidate(context.content, lineage) for lineage in (first, second)}
 
