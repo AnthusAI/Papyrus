@@ -83,18 +83,17 @@ class RunStore:
         if (row.get("status") != "completed" or row.get("actorSubject") != subject
                 or row.get("ttl", 0) <= int(self.clock().timestamp())):
             return None
-        return row.get("candidateBinding")
+        return (row.get("resultSummary") or {}).get("candidateBinding")
 
     def finish(self, run_id: str, status: str, summary: dict, *, reserved_usd: str | None = None,
                candidate_binding: dict | None = None) -> None:
+        if candidate_binding is not None:
+            summary = {**summary, "candidateBinding": candidate_binding}
         update = "SET #status = :status, completedAt = :stamp, resultSummary = :summary"
         values = {":running": "running", ":status": status, ":stamp": self.stamp(), ":summary": summary}
         if reserved_usd is not None:
             update += ", reservedUsd = :usd"
             values[":usd"] = reserved_usd
-        if candidate_binding is not None:
-            update += ", candidateBinding = :candidate"
-            values[":candidate"] = candidate_binding
         self.table.update_item(Key=self.key(run_id), UpdateExpression=update,
                                ConditionExpression="#status = :running",
                                ExpressionAttributeNames={"#status": "status"},

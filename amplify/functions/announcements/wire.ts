@@ -36,6 +36,9 @@ export function wireAnnouncements(backend: any, siteId: string, personOnlyClient
   lambda.addEnvironment("X_REFRESH_LEASE_SECONDS", String(ANNOUNCEMENTS_TIMEOUT_SECONDS));
   for (const [name, value] of Object.entries(X_ENDPOINTS)) lambda.addEnvironment(name, value);
   if (dedicatedInbox && tables.Reference) {
+    const editorDoor = backend.imageService.resources.lambda as LambdaFunction;
+    editorDoor.addEnvironment("OPPORTUNITIES_HANDLER", lambda.functionName);
+    lambda.grantInvoke(editorDoor);
     const references = tables.Reference;
     lambda.addEnvironment("OPPORTUNITY_REFERENCE_TABLE", references.tableName);
     lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["dynamodb:GetItem"], resources: [references.tableArn] }));

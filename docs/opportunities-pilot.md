@@ -33,8 +33,8 @@ site keeps its first decision for a conversation; it does not overwrite that
 decision when the thread appears again. **Open opportunity decisions** reads
 the private records without an X request. You still post manually on X.
 
-The AppSync API adds an editor-only inbox query and decision mutation; there
-is no new table, index, or migration. The existing shared monitoring
+Inbox review uses the existing signed-in read and write APIs. It adds no
+GraphQL field, database table, index, or migration. The existing shared monitoring
 table keeps search receipts for 30 days; a ranked receipt carries only the
 Reference, target, and conversation IDs needed to verify a decision. Decisions
 live in their own site-scoped partition and are retained across runs; this

@@ -467,12 +467,24 @@ def retry_confirms_original(context):
 REF = "reference-a-v1"
 
 def editor(context, operation, body, *, who=None):
-    return handle_event(amplify_function_event(
-        "Query" if operation == "opportunitiesInbox" else "Mutation",
-        operation, {"input": json.dumps(body)}, who or identity()),
-        context.opp_accounts, context.opp_settings, context.opp_ledger,
-        run_store=lambda: RunStore(context.opp_table, "alpha"),
-        reference_lookup=lambda ref: context.inbox_references.get(ref))
+    from papyrus_content.image_service import handle as editor_door
+
+    def dispatch(field, caller, payload):
+        return handle_event(amplify_function_event(
+            "Query" if field == "opportunitiesInbox" else "Mutation", field, {"input": json.dumps(payload)}, caller),
+            context.opp_accounts, context.opp_settings, context.opp_ledger,
+            run_store=lambda: RunStore(context.opp_table, "alpha"),
+            reference_lookup=lambda ref: context.inbox_references.get(ref))
+
+    caller = who or identity()
+    if operation == PAID_SEARCH:
+        return dispatch(operation, caller, body)
+    read = operation == "opportunitiesInbox"
+    return editor_door(amplify_function_event(
+        "Query" if read else "Mutation", "announcementsRead" if read else "announcementsWrite",
+        {"op": "opportunities_inbox" if read else "opportunities_decide",
+         "input": json.dumps(body), **({} if read else {"requestId": "test-review"})}, caller),
+        opportunity_dispatch=dispatch)
 
 
 @given("a newsroom editor briefs an accepted Reference for the search")
@@ -521,6 +533,16 @@ def refuses_changed_binding(context):
     assert len(editor(context, "opportunitiesInbox", {})["decisions"]) == 1
     assert not editor(context, "opportunitiesInbox", {}, who=identity(tenant="beta"))["ok"]
     assert context.opp_open.call_count == 1
+    from papyrus_content.image_service import handle as editor_door
+    never = Mock()
+    for field, actor, op in (("announcementsRead", "person", "opportunities_decide"),
+                             ("announcementsWrite", "agent", "opportunities_decide"),
+                             ("imageRead", "person", "opportunities_inbox")):
+        result = editor_door(amplify_function_event("Query", field,
+                             {"op": op, "input": "{}", "requestId": "test", "actorKind": actor}, identity()),
+                             opportunity_dispatch=never)
+        assert not result["ok"]
+    never.assert_not_called()
 
 
 @when("the editor dismisses its suggestion and runs the search again")
