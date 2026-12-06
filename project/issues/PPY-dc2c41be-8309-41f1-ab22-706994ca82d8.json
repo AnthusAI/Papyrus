@@ -1,0 +1,23 @@
+{
+  "id": "PPY-dc2c41be-8309-41f1-ab22-706994ca82d8",
+  "title": "A conditional replacement caused only by a dynamic attribute of an unreplaced resource is not a replace",
+  "description": "Change-set review treats Replacement Conditional as a Replace, so a dependent AppId (GetAtt App.AppId) on an Amplify Branch/Domain stops a deploy whenever App is modified, though App is not replaced and its AppId cannot change. A Conditional is benign only when every recreating detail is a Dynamic ResourceAttribute read of a resource that is Modify/False or absent from the change set. Gherkin in features/stack-pipeline.feature.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-06T20:26:01.502487Z",
+  "updated_at": "2026-12-06T20:26:08.341127Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

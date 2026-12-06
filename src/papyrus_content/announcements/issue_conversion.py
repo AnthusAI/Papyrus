@@ -1,4 +1,4 @@
-"""Convert the sent roundup issues into Announcements and Deliveries (PPY-1e75aa).
+"""Convert the roundup issues the old rows hold into Announcements and Deliveries (PPY-1e75aa): the sent ones, and the drafts that never went.
 
 Until the roundup moved onto the new records, an issue was a newsletter-table row ``ISSUE#<id>`` / ``META`` (list, kind, the issue Story, subject, status, who approved it and when,
 the send time, the counts, the archive page), its rendered mail was ``ISSUE#<id>`` / ``RENDER`` (HTML and text), and one draft for each list and ISO week was kept by
@@ -12,6 +12,11 @@ This turns each **sent** issue into that, once:
   result address is the archive page;
 * the words are files in S3 and never on a row: the issue Story's Markus body is the Delivery's first version, and the rendered mail (``html`` and ``text``) are kept as files of the
   Delivery (``render-html`` and ``render-text``). The ``RENDER`` attribute is not carried to the catalog.
+
+**The drafts are converted too**, so every issue is one thing after the plugin stops writing the old rows: an issue that was a ``draft``, ``awaiting_approval`` or ``blocked`` (written, never sent) becomes the
+same Announcement (its period is its once-only key, so the week's run finds it and makes no second) and a ``ready`` email Delivery with a hard approval and no approval of a version: the issue Story's title is
+the subject heading of its words and its Markus body the rest, a file in S3. An approval the old row held is not carried (approve again, as the old send did after any edit). The old issue Story stays where it is as
+a draft Story; the archive page is made from the words when the issue goes. ``stopped`` and ``cancelled`` issues are listed and left: they did not finish and nothing about them is recoverable by sending.
 
 **Nothing about a reader is touched.** The per-reader ``SEND#`` ledger, the suppression rows, the subscribers and their consent evidence stay in the newsletter table exactly as
 they are (this reads the table and never writes it), so the history of every address is where it was. Counts are checked against the issue's own after the conversion
@@ -43,12 +48,13 @@ from .counts import COUNT_KEYS
 from .decisions import Announcements
 from .deliveries import Plan
 from .link_reads import StoryRef
-from .records import ATTEMPT_SENT, DRAFTED, EMAIL, HARD, SENT
+from .records import ATTEMPT_SENT, DRAFTED, EMAIL, HARD, READY, SENT
 
 BY = "issue-conversion"
 POLICY = "converted from the issue rows (PPY-1e75aa)"
 ROUNDUP, SENT_STATUS = "roundup", "sent"
 IN_FLIGHT = ("scheduled", "sending")
+DRAFT_STATUSES = ("draft", "awaiting_approval", "blocked")
 PERIOD_PREFIX, ROUNDUP_PREFIX = "PERIOD#", "ROUNDUP#"
 RENDER_HTML, RENDER_TEXT = "render-html", "render-text"
 OLD_PERIOD = re.compile(r"^(\d{4})-(\d{2})$")
@@ -91,9 +97,10 @@ def new_period(period: str) -> str:
 
 @dataclass
 class Found:
-    """What the conversion finds: the sent issues to convert, the ones in flight (which stop a run) and the ones left."""
+    """What the conversion finds: the sent issues to convert, the drafts to carry over, the ones in flight (which stop a run) and the ones left."""
 
     convert: list[Issue] = field(default_factory=list)
+    drafts: list[Issue] = field(default_factory=list)
     in_flight: list[Issue] = field(default_factory=list)
     left: list[Issue] = field(default_factory=list)
 
@@ -123,11 +130,11 @@ def issue_of(row: Mapping[str, Any], periods: Mapping[str, str]) -> Issue:
 
 
 def plan(rows: Sequence[Mapping[str, Any]], periods: Mapping[str, str]) -> Found:
-    """Sort the roundup issues: sent ones convert, ``scheduled`` and ``sending`` ones are in flight, the rest are left. Nothing is read or written."""
+    """Sort the roundup issues: sent ones and drafts convert, ``scheduled`` and ``sending`` ones are in flight, the rest are left. Nothing is read or written."""
     found = Found()
     for row in sorted((row for row in rows if row.get("kind") == ROUNDUP), key=lambda row: (str(row.get("listId")), str(row.get("createdAt")), str(row["issueId"]))):
         issue = issue_of(row, periods)
-        (found.convert if issue.status == SENT_STATUS else found.in_flight if issue.status in IN_FLIGHT else found.left).append(issue)
+        (found.convert if issue.status == SENT_STATUS else found.drafts if issue.status in DRAFT_STATUSES else found.in_flight if issue.status in IN_FLIGHT else found.left).append(issue)
     return found
 
 
@@ -135,11 +142,12 @@ def plan(rows: Sequence[Mapping[str, Any]], periods: Mapping[str, str]) -> Found
 class Result:
     announcements: int = 0     # made by this run
     deliveries_sent: int = 0
+    drafts: int = 0            # draft issues made into ready Deliveries by this run
     unchanged: int = 0         # issues whose Announcement and finished Delivery were already there
     mismatches: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
-        return {"announcements": self.announcements, "deliveriesSent": self.deliveries_sent, "unchanged": self.unchanged, "mismatches": list(self.mismatches)}
+        return {"announcements": self.announcements, "deliveriesSent": self.deliveries_sent, "drafts": self.drafts, "unchanged": self.unchanged, "mismatches": list(self.mismatches)}
 
 
 def _at(issue: Issue, now: str) -> str:
@@ -185,8 +193,46 @@ def convert(found: Found, announcements: Announcements, *, read_render: Callable
         row = announcements.get(outcome.announcement["id"])
         if row and row["state"] == records.PLANNED:
             announcements.release(row, max(now, at), by=BY)
-    result.mismatches = check(found.convert, announcements, account_id=account_id)
+    for issue in found.drafts:
+        item = read_item(issue.item_id) if issue.item_id else None
+        words = draft_words(issue, item)
+        at = _at(issue, now)
+        stories = [StoryRef(str(item.get("lineageId") or item["id"]), str(item["id"]), int(item.get("versionNumber") or 1))] if item else []
+        plan = Plan(channel=EMAIL, account_id=account_id, approval=HARD, approval_policy=POLICY, text=words, audience=(issue.list_id,), drafted_by="machine", state=READY)
+        outcome = announcements.announce(dedupe_key=issue.key, kind=ROUNDUP, stories=stories, plans=[plan], created_by=BY, trigger="conversion", release_at=at, now=now, stories_optional=not stories)
+        assert outcome is not None
+        if outcome.created:
+            result.announcements += 1
+            result.drafts += 1
+        else:
+            result.unchanged += 1
+    result.mismatches = check(found.convert, announcements, account_id=account_id) + check_drafts(found.drafts, announcements, account_id=account_id)
     return result
+
+
+def draft_words(issue: Issue, item: Mapping[str, Any] | None) -> str:
+    """The words of a draft: the issue Story's title as the subject heading, then its Markus body (the issue's own subject when the Story is gone)."""
+    from papyrus_content.newsletter.issue_records import join_words
+
+    subject = str((item or {}).get("title") or (item or {}).get("headline") or issue.subject)
+    return join_words(subject, str((item or {}).get("bodyMarkus") or ""))
+
+
+def check_drafts(issues: Sequence[Issue], announcements: Announcements, *, account_id: str) -> list[str]:
+    """What differs between each converted draft and its Delivery: it must exist, be a draft a person still has to approve, and be about its list."""
+    problems: list[str] = []
+    for issue in issues:
+        decision = announcements.by_dedupe_key(issue.key)
+        rows = [row for row in announcements.deliveries.for_announcement(decision["id"]) if row["channel"] == EMAIL and row["accountId"] == account_id] if decision else []
+        if not rows:
+            problems.append(f"{issue.issue_id}: no email Delivery for the draft {issue.key}")
+            continue
+        row = max(rows, key=lambda each: int(each["generation"]))
+        if row.get("state") not in (READY, DRAFTED, SENT) or (row.get("state") != SENT and row.get("approvedVersion") is not None):
+            problems.append(f"{issue.issue_id}: the draft {issue.key} is {row.get('state')} with an approval; a converted draft waits for a person's approval")
+        if list(row.get("audience") or []) != [issue.list_id]:
+            problems.append(f"{issue.issue_id}: the Delivery's list is {row.get('audience')!r}, the issue's is {issue.list_id!r}")
+    return problems
 
 
 def check(issues: Sequence[Issue], announcements: Announcements, *, account_id: str) -> list[str]:
@@ -210,7 +256,8 @@ def check(issues: Sequence[Issue], announcements: Announcements, *, account_id: 
 
 
 def render(found: Found) -> str:
-    lines = [f"{len(found.convert)} sent issues to convert, {len(found.in_flight)} in flight, {len(found.left)} left as they are."]
+    lines = [f"{len(found.convert)} sent issues and {len(found.drafts)} drafts to convert, {len(found.in_flight)} in flight, {len(found.left)} left as they are."]
+    lines += [f"  convert draft {issue.issue_id}: {issue.key} ({issue.list_id}, {issue.status})" for issue in found.drafts]
     lines += [f"  convert {issue.issue_id}: {issue.key} ({issue.list_id}, sent {issue.sent_at or 'at an unknown time'}, {issue.counts.get('sent', 0)} sent)" for issue in found.convert]
     lines += [f"  IN FLIGHT {issue.issue_id}: {issue.list_id} is {issue.status}; sends must be frozen before the run" for issue in found.in_flight]
     lines += [f"  left {issue.issue_id}: {issue.list_id} is {issue.status}" for issue in found.left]
@@ -226,15 +273,15 @@ def main(argv: Sequence[str] | None = None, *, environment: Mapping[str, str] = 
     parser.add_argument("--sends-frozen", action="store_true", help="the agreed freeze of the site's newsletter sends is on (needed to write)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    from papyrus_content.newsletter.issues import IssueStore
+    from papyrus_content.newsletter.legacy_issue_rows import LegacyIssueRows
     from papyrus_content.newsletter.store import Store
 
     store = Store(args.newsletter_table, table_client)
-    issues = IssueStore(store)
+    issues = LegacyIssueRows(store)
     rows = [row for row in issues.list_all() if row.get("kind") == ROUNDUP]
     found = plan(rows, read_periods(store.client, args.newsletter_table, sorted({str(row["listId"]) for row in rows})))
     if args.command == "plan" or (args.command == "run" and args.dry_run):
-        out.write((json.dumps({"convert": [issue.key for issue in found.convert], "inFlight": [issue.issue_id for issue in found.in_flight], "left": [issue.issue_id for issue in found.left]}, indent=2) if args.json
+        out.write((json.dumps({"convert": [issue.key for issue in found.convert], "drafts": [issue.key for issue in found.drafts], "inFlight": [issue.issue_id for issue in found.in_flight], "left": [issue.issue_id for issue in found.left]}, indent=2) if args.json
                    else render(found)) + "\n")
         return 1 if args.command == "run" and found.in_flight else 0
     if args.command == "run" and not args.sends_frozen:
@@ -250,15 +297,15 @@ def main(argv: Sequence[str] | None = None, *, environment: Mapping[str, str] = 
     client = client_factory()
     announcements = announcements or Announcements(client)   # a spec hands over the records and the words' files it runs over
     if args.command == "check":
-        problems = check(found.convert, announcements, account_id=account)
-        out.write(("\n".join(problems) if problems else f"{len(found.convert)} converted issues match their Deliveries.") + "\n")
+        problems = check(found.convert, announcements, account_id=account) + check_drafts(found.drafts, announcements, account_id=account)
+        out.write(("\n".join(problems) if problems else f"{len(found.convert)} sent issues and {len(found.drafts)} drafts match their Deliveries.") + "\n")
         return 1 if problems else 0
     try:
         result = convert(found, announcements, read_render=issues.get_render, read_item=lambda item_id: client.get_record("Item", item_id), account_id=account)
     except SendsNotFrozen as refused:
         out.write(str(refused) + "\n")
         return 1
-    out.write((json.dumps(result.as_dict()) if args.json else f"Made {result.announcements} Announcements: {result.deliveries_sent} sent, {result.unchanged} already converted, {len(result.mismatches)} counts or addresses differ.") + "\n")
+    out.write((json.dumps(result.as_dict()) if args.json else f"Made {result.announcements} Announcements: {result.deliveries_sent} sent, {result.drafts} drafts, {result.unchanged} already converted, {len(result.mismatches)} counts or addresses differ.") + "\n")
     return 1 if result.mismatches else 0
 
 

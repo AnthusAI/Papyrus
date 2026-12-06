@@ -40,7 +40,7 @@ Feature: Sent roundup issues are converted once into Announcements and Deliverie
     When the sent issues are converted
     Then the email Delivery of "roundup:weekly:2026-W46" counts 412 sent, 3 failed and 9 suppressed
     When the converted issues are checked
-    Then the run said "1 converted issues match their Deliveries."
+    Then the run said "1 sent issues and 0 drafts match their Deliveries."
     And the run exited with 0
 
   Scenario: A difference in the counts is named by the check
@@ -71,12 +71,41 @@ Feature: Sent roundup issues are converted once into Announcements and Deliverie
     And the run exited with 1
     And the catalog holds no Announcement
 
-  Scenario: Issues that were not sent are listed and left as they are
+  Scenario: Issues that did not finish are listed and left as they are
     Given the issue "issue-46" of "weekly" for the old period "2026-46" was sent with 412 sent, 3 failed and 9 suppressed
-    And the issue "issue-47" of "weekly" is awaiting approval
+    And the issue "issue-47" of "weekly" is stopped
     When the conversion is planned
-    Then the run said "1 sent issues to convert, 0 in flight, 1 left as they are."
-    And the run said "left issue-47: weekly is awaiting_approval"
+    Then the run said "1 sent issues and 0 drafts to convert, 0 in flight, 1 left as they are."
+    And the run said "left issue-47: weekly is stopped"
+    And the catalog holds no Announcement
+
+  Scenario: A draft that never went becomes a ready email Delivery that waits for approval, under the week's key
+    Given the issue "issue-47" of "weekly" for the old period "2026-47" is a draft
+    When the sent issues are converted
+    Then the Announcement "roundup:weekly:2026-W47" exists and announces the issue Story
+    And the email Delivery of "roundup:weekly:2026-W47" is a draft for the list "weekly" that no one has approved
+    And the words of the draft "roundup:weekly:2026-W47" are the issue Story's title as a heading and its body
+    And the run said "1 drafts"
+
+  Scenario: An approval the old row held is not carried over
+    Given the issue "issue-47" of "weekly" for the old period "2026-47" is blocked
+    When the sent issues are converted
+    Then the email Delivery of "roundup:weekly:2026-W47" is a draft for the list "weekly" that no one has approved
+
+  Scenario: Converting the drafts twice changes nothing, and the check says they match
+    Given the issue "issue-47" of "weekly" for the old period "2026-47" is a draft
+    When the sent issues are converted
+    And the sent issues are converted again
+    Then the roundup conversion catalog holds 1 Announcement and 1 Delivery
+    And the second run made 0 Announcements and changed no Delivery
+    When the converted issues are checked
+    Then the run said "0 sent issues and 1 drafts match their Deliveries."
+    And the run exited with 0
+
+  Scenario: A draft is listed by the plan and nothing is written
+    Given the issue "issue-47" of "weekly" for the old period "2026-47" is a draft
+    When the conversion is planned
+    Then the run said "convert draft issue-47: roundup:weekly:2026-W47"
     And the catalog holds no Announcement
 
   Scenario: A dry run reads and prints only

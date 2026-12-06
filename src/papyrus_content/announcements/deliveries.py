@@ -380,6 +380,22 @@ class Deliveries:
             raise RecordError(f"{row['id']} is {row.get('state')}; only a live Delivery is approved.")
         return self._change(row, {"approvedVersion": int(version), "approvedBy": by, "approvedAt": now or now_iso()}, by=by, note=f"approved version {version}", now=now)
 
+    def retract_approval(self, row: Mapping[str, Any], *, by: str, now: str | None = None) -> dict[str, Any]:
+        """A person takes their approval back before the Delivery goes: no version is approved, so it waits for approval again. A Delivery that is already sending or final is
+        refused: a send in flight is stopped by closing its attempt, and a sent one cannot be recalled."""
+        if row.get("state") not in BEFORE_SEND_STATES:
+            raise RecordError(f"{row['id']} is {row.get('state')}; an approval is taken back only before the Delivery goes.")
+        if row.get("approvedVersion") is None:
+            return dict(row)
+        return self._change(row, {"approvedVersion": None, "approvedBy": None, "approvedAt": None, "lockedAt": None, "lockedVersion": None}, by=by,
+                            note=f"approval of version {row['approvedVersion']} taken back", now=now)
+
+    def record_result(self, row: Mapping[str, Any], url: str, *, by: str, now: str | None = None) -> dict[str, Any]:
+        """Where the Delivery ended up: the archive page of an issue, or the post. Written once; the same address again changes nothing."""
+        if row.get("resultUrl") == url:
+            return dict(row)
+        return self._change(row, {"resultUrl": url}, by=by, note="result address recorded", now=now)
+
     def change_approval(self, row: Mapping[str, Any], approval: str, *, by: str, now: str | None = None) -> dict[str, Any]:
         """An editor changes the review of this one Delivery, before it goes. The publication's policy and the Announcement's other Deliveries are not touched, and the row
         records that a person chose it (``approvalPolicy``).
@@ -512,6 +528,13 @@ class Deliveries:
         if row.get("state") not in (DRAFTED, READY):
             raise RecordError(f"{row['id']} is {row.get('state')}; only a draft or a ready Delivery is blocked for a failed check.")
         return self._change(row, {"state": BLOCKED, "blockedReason": CHECK_FAILED_CODE}, by=by, note=note, now=now)
+
+    def block(self, row: Mapping[str, Any], reason: str, *, by: str, now: str | None = None) -> dict[str, Any]:
+        """The channel cannot send this draft or ready Delivery yet, and says why (``postal address missing``, ``paused``): it is blocked before any attempt, with nothing pending, until
+        a person answers the reason (``resume``)."""
+        if row.get("state") not in (DRAFTED, READY):
+            raise RecordError(f"{row['id']} is {row.get('state')}; only a draft or a ready Delivery is blocked before an attempt.")
+        return self._change(row, {"state": BLOCKED, "blockedReason": reason, "nextAttemptAt": None, "waitingFor": None}, by=by, note=f"blocked: {reason}", now=now)
 
     def resume(self, row: Mapping[str, Any], *, by: str, now: str | None = None) -> dict[str, Any]:
         """A person lifted the pause (or answered the reason a Delivery was blocked): back to ready, with no wait left on the row. The next try is the next attempt."""

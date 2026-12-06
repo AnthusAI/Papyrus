@@ -49,6 +49,7 @@ from papyrus_content.editorial_checks import GraphQLEditorialStore, ensure_defau
 from papyrus_content.item_deck_backfill import ensure_item_decks
 from papyrus_content.item_language_backfill import ensure_item_languages
 from papyrus_content.localize.legacy_flags import ensure_localize_flags_closed
+from papyrus_content.announcements.records_door import FIELD as RECORDS_DOOR_FIELD, handle as handle_records_door
 from papyrus_content.announcements.rules_migration import RulesMigrationFailed, ensure_rules_are_a_list
 from papyrus_content.reference_intake import IntakeError, intake_email_submission_references, intake_references
 from papyrus_content.publishing import PUBLISHED_TASK_KEY
@@ -1274,6 +1275,8 @@ def _handle_field(event):
             return refresh_site_pages_action(arguments, actor)
         if field == "requestStagingBuild":
             return request_staging_build_action()
+        if field == RECORDS_DOOR_FIELD:   # a plugin's Lambda cannot be granted the Announcement and Delivery models, so it asks this function, which is (announcements/records_door.py)
+            return handle_records_door(authoring_client(), arguments)
     except PublishError as error:
         return failure_response(error)
     raise ValueError(f"Unsupported field {field}")
