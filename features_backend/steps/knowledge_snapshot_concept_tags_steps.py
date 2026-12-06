@@ -3,6 +3,7 @@ in-memory store, read back through the snapshot's own loaders and built into the
 
 from __future__ import annotations
 
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -14,6 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+from papyrus_content.knowledge_snapshot.commands import placed_items  # noqa: E402
 from papyrus_content.knowledge_snapshot.builder import build_files, entity_file  # noqa: E402
 from papyrus_content.knowledge_snapshot.loaders import entity_node, links_and_relations, relations_of_nodes  # noqa: E402
 from papyrus_content.knowledge_snapshot.model import KIND_REFERENCE_DOCUMENT, KnowledgeData, PublishedItem, SnapshotOptions  # noqa: E402
@@ -53,6 +55,8 @@ def concept_tag_world(context):
     if not hasattr(context, "concept_tag_store"):
         context.concept_tag_store = InMemoryRelationStore()
         context.concept_tag_items = []
+        context.concept_tag_story_rows = []
+        context.concept_tag_expected_urls = {}
         context.concept_tag_nodes = {}
     return context.concept_tag_store
 
@@ -67,10 +71,53 @@ def step_accepted_editor_concept(context, name, hashtag):
     }
 
 
+def story_row(name: str, title: str, status: str) -> dict:
+    return {
+        "id": f"published-{name}", "sourceItemId": f"item-{name}-v3", "itemLineageId": f"item-{name}", "versionNumber": 3, "type": "article",
+        "status": status, "slug": name_slug(title), "section": "articles", "title": title, "aliases": [], "publishedAt": PUBLISHED_AT,
+        "metadata": json.dumps({"projection": {"frontMatter": {"title": title}, "pageTitle": title}}),
+    }
+
+
+def name_slug(title: str) -> str:
+    return "-".join(title.lower().split())
+
+
+class StubClient:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def list_published_item_summaries(self):
+        return self.rows
+
+
+class SitePlacingArticles:
+    """The site's projector: an article's page is ``/articles/<slug>/``."""
+
+    policy = None
+
+    def item_page_paths(self, summary):
+        return (f"{summary.section}/{summary.slug}/index.html",)
+
+
+class SitePlacingNothing:
+    policy = None
+
+    def item_page_paths(self, summary):
+        return ()
+
+
 @given('a published story "{name}" titled "{title}" at "{url}"')
 def step_published_story(context, name, title, url):
     concept_tag_world(context)
-    context.concept_tag_items.append(PublishedItem(key=f"item-{name}", item_id=f"item-{name}-v3", title=title, url=url, published_at=PUBLISHED_AT))
+    context.concept_tag_story_rows.append(story_row(name, title, "published"))
+    context.concept_tag_expected_urls[name] = url
+
+
+@given('a draft story "{name}" titled "{title}"')
+def step_draft_story(context, name, title):
+    concept_tag_world(context)
+    context.concept_tag_story_rows.append(story_row(name, title, "draft"))
 
 
 def story_record(name: str) -> dict:
@@ -112,7 +159,10 @@ def step_build_snapshot(context):
     store = concept_tag_world(context)
     node_rows = list(context.concept_tag_nodes.values())
     links, relations = links_and_relations(relations_of_nodes(store, node_rows))
-    data = KnowledgeData(items=tuple(context.concept_tag_items), nodes=tuple(entity_node(row) for row in node_rows), links=tuple(links), relations=tuple(relations))
+    stories = placed_items(StubClient(context.concept_tag_story_rows), SitePlacingArticles())
+    for name, expected in context.concept_tag_expected_urls.items():  # the projector places each story where the feature says its page is
+        assert next(item.url for item in stories if item.key == f"item-{name}") == expected, [(item.key, item.url) for item in stories]
+    data = KnowledgeData(items=(*stories, *context.concept_tag_items), nodes=tuple(entity_node(row) for row in node_rows), links=tuple(links), relations=tuple(relations))
     context.snapshot_files = build_files(data, SnapshotOptions(as_of=SNAPSHOT_DAY))
 
 
@@ -133,3 +183,29 @@ def step_related_coverage(context, title, url):
 @then('the snapshot has no entity file "{key}"')
 def step_no_entity_file(context, key):
     assert entity_file(key) not in context.snapshot_files, sorted(context.snapshot_files)
+
+
+@then('its related coverage does not list "{title}"')
+def step_related_coverage_excludes(context, title):
+    titles = [item.get("title") for item in context.snapshot_entity["relatedItems"]]
+    assert title not in titles, titles
+
+
+@given("the site's projector places no page for any published story")
+def step_projector_places_nothing(context):
+    concept_tag_world(context)
+    context.concept_tag_projector = SitePlacingNothing()
+
+
+@when("the published stories are loaded for the snapshot")
+def step_load_published_stories(context):
+    context.concept_tag_refusal = None
+    try:
+        placed_items(StubClient(context.concept_tag_story_rows), context.concept_tag_projector)
+    except ValueError as error:
+        context.concept_tag_refusal = str(error)
+
+
+@then("the load is refused with a message about the site's static directory")
+def step_load_refused(context):
+    assert context.concept_tag_refusal and "--static-dir" in context.concept_tag_refusal, context.concept_tag_refusal
