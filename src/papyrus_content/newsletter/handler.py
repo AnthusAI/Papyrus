@@ -393,6 +393,9 @@ class Newsletter:
     def task_start_send(self, event: Mapping[str, Any]) -> Response:
         return self.issues.start_send(event)
 
+    def task_archive_issue(self, event: Mapping[str, Any]) -> Response:
+        return self.issues.archive_issue(event)
+
 
 ACTIONS: dict[str, str] = {
     "subscribe": "subscribe",
@@ -409,6 +412,7 @@ ACTIONS: dict[str, str] = {
     # EventBridge Scheduler tasks, named by "task"
     "assemble-roundup": "task_assemble_roundup",
     "start-send": "task_start_send",
+    "archive-issue": "task_archive_issue",
 }
 
 _default: Newsletter | None = None

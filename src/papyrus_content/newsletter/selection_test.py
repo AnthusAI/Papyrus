@@ -95,7 +95,7 @@ def test_a_list_must_declare_its_types():
 
 def body_of(rig: Rig) -> tuple[dict, str]:
     created = rig.task("assemble-roundup", listId="weekly")
-    return created, rig.content.items[created["itemId"]]["bodyMarkus"] if "itemId" in created else ""
+    return created, rig.words(created["issueId"]) if "issueId" in created else ""
 
 
 def test_the_first_window_opens_at_the_start_of_the_period_and_no_fixed_days_apply(rig: Rig) -> None:
@@ -113,7 +113,7 @@ def test_wiki_pages_are_left_out_with_the_reason(rig: Rig) -> None:
     assert "[Story]" in kept and "[Wiki page]" in left and f"({WRONG_TYPE})" in left
 
 
-def test_the_issue_remembers_the_entries_it_carries(rig: Rig) -> None:
+def test_the_announcement_is_about_the_stories_the_issue_carries(rig: Rig) -> None:
     rig.content.publish(slug="carried", title="Carried", section="tools", at=START - 3 * DAY)
     first, _body = body_of(rig)
-    assert rig.issue(first["issueId"])["entryIds"] == ["lineage-carried"]
+    assert [link["objectId"] for link in rig.announcements.stories(first["announcementId"])] == ["item-carried-v1"]

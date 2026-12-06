@@ -114,6 +114,16 @@ def given_manual_issue(context, issue_id, list_id, sent):
     add_issue(context, issue_id, status="sent", list_id=list_id, counts={"queued": sent, "sent": sent})
 
 
+@given('the issue "{issue_id}" of "{list_id}" for the old period "{period}" is a draft')
+def given_draft_issue(context, issue_id, list_id, period):
+    add_issue(context, issue_id, status="draft", list_id=list_id, period=period)
+
+
+@given('the issue "{issue_id}" of "{list_id}" for the old period "{period}" is {status}')
+def given_status_period_issue(context, issue_id, list_id, period, status):
+    add_issue(context, issue_id, status=status.replace(" ", "_"), list_id=list_id, period=period)
+
+
 @given('the issue "{issue_id}" of "{list_id}" is {status}')
 def given_status_issue(context, issue_id, list_id, status):
     add_issue(context, issue_id, status=status.replace(" ", "_"), list_id=list_id, period="2026-47" if status == "scheduled" else None)
@@ -203,7 +213,7 @@ def one_attempt(context, key):
 
 
 @then("the catalog holds {count:d} Announcements and {deliveries:d} Deliveries")
-@then("the catalog holds {count:d} Announcement and {deliveries:d} Delivery")
+@then("the roundup conversion catalog holds {count:d} Announcement and {deliveries:d} Delivery")
 def holds(context, count, deliveries):
     assert len(context.backend.rows("AnnouncementDecision")) == count and len(context.backend.rows("Delivery")) == deliveries, (len(context.backend.rows("AnnouncementDecision")), len(context.backend.rows("Delivery")))
 
@@ -281,3 +291,23 @@ def when_not_frozen(context):
 def refused(context):
     assert context.refused == 2, context.refused
     assert len(context.backend.writes) == context.writes_before
+
+
+@then('the Announcement "{key}" exists and announces the issue Story')
+def announces_issue_story(context, key):
+    stories = context.announcements.stories(decision(context, key)["id"])
+    assert [link["objectId"] for link in stories] == ["item-issue-47"], stories
+
+
+@then('the email Delivery of "{key}" is a draft for the list "{list_id}" that no one has approved')
+def draft_delivery(context, key, list_id):
+    row = email(context, key)
+    assert (row["state"], row["approval"], list(row["audience"]), row.get("approvedVersion"), row.get("approvedBy")) == ("ready", "hard", [list_id], None, None), row
+    assert not records.attempt_log(row)
+
+
+@then('the words of the draft "{key}" are the issue Story\'s title as a heading and its body')
+def draft_words(context, key):
+    row = email(context, key)
+    assert context.deliveries.text(row) == f"# Machines: Nov 10 to Nov 16, 2026\n\n{WORDS}\n"
+    assert WORDS not in json.dumps(row, default=str)

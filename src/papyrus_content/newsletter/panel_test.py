@@ -374,6 +374,7 @@ def test_resume_turns_sending_back_on(rig: Rig) -> None:
 
 def test_deliveries_mask_addresses_for_editors_and_show_them_to_admins(rig: Rig) -> None:
     issue_id = scheduled_issue(rig, members=3)
+    rig.now += 3600
     rig.fire(issue_id)
     rig.drain()
     gone = addresses.hid(rig.harness.keys.hash, "reader0@example.com")
@@ -390,6 +391,7 @@ def test_deliveries_mask_addresses_for_editors_and_show_them_to_admins(rig: Rig)
 
 def test_deliveries_page_and_refuse_unknown_issues_and_foreign_cursors(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
     issue_id = scheduled_issue(rig, members=3)
+    rig.now += 3600
     rig.fire(issue_id)
     rig.drain()
     monkeypatch.setattr(panel, "DELIVERY_PAGE", 2)

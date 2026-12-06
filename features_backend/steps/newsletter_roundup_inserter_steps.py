@@ -195,7 +195,7 @@ def never_sent(context) -> None:
 
 @then("the window opens at the start of the current period and the older article is not in it")
 def period_window(context) -> None:
-    body = context.rig.content.items[context.assembled["itemId"]]["bodyMarkus"]
+    body = context.rig.words(context.assembled["issueId"])
     assert "[This week]" in body and "Last week" not in body
 
 
