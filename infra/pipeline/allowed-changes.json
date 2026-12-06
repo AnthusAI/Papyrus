@@ -71,6 +71,24 @@
       "logicalId": "RouterProcedureRunnerPolicy",
       "change": "Remove",
       "reason": "The router no longer invokes the procedure runner; it puts a wake on the site's queue (PPY-567bf9). Its permission to invoke the runner is replaced by RouterWakeQueuePolicy, which may send to the wake queues and nothing else."
+    },
+    {
+      "stack": "amplify-app-shell-machines-on-machines-cms",
+      "logicalId": "Branch",
+      "change": "Replace",
+      "reason": "Temporary (Ryan, 2026-12-06), remove after MoM's app-shell deploy: CloudFormation reports Conditional only because Branch.AppId reads App.AppId and the App is modified in place (Replacement False); the app id does not change."
+    },
+    {
+      "stack": "amplify-app-shell-machines-on-machines-cms",
+      "logicalId": "ProspectusSessionSealingParameter8F1949AF",
+      "change": "Replace",
+      "reason": "Temporary (Ryan, 2026-12-06), remove after MoM's app-shell deploy: Conditional only because ServiceToken reads the provider Lambda's Arn, which a tag update does not change; the parameter is Retain on delete and replace, and the handler never deletes."
+    },
+    {
+      "stack": "amplify-app-shell-machines-on-machines-cms",
+      "logicalId": "CDKMetadata",
+      "change": "Remove",
+      "reason": "Temporary (Ryan, 2026-12-06), remove after MoM's app-shell deploy: papyrus-infra synth emits no CDK analytics metadata; the live stack has it from an earlier CDK CLI deploy."
     }
   ]
 }
