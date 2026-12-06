@@ -53,7 +53,7 @@ Feature: The single announcement rule becomes a one-rule list without announcing
     When the settings are read before the deploy has moved them
     Then the reader refuses in words: "The announcement rules are being moved to the new list shape by this site's deploy. Try again when the deploy has finished."
 
-  # --- a review after the move (PPY-ddbda4) -----------------------------------------------------------------------------------------------------------
+  # --- a review after the move ---
   # On a site that announces reviewed Stories only, a person's review of a Story's current version is an event that can make it announceable, like its publication and its rating: the
   # moment it became announceable is the latest of the three. The move still announces nothing that was never going to be announced: only a review stamped at or after the rule took
   # effect makes a Story announceable that way.
