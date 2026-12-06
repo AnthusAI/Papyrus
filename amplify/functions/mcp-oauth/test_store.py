@@ -30,10 +30,12 @@ class Dynamo:
 def test_large_credentials_round_trip_and_are_bound_to_site():
     kms, dynamo = Kms(), Dynamo()
     store = module.DynamoGrantStore(dynamo, kms, "table", "key", "https://one.example")
-    value = {"version": 0, "expires": 100, "principal": {"accessToken": "jwt" * 2000}}
+    # A marker long enough that random ciphertext never contains it by chance ("jwt" did, about once in a few thousand runs).
+    marker = "plaintext-access-token-marker"
+    value = {"version": 0, "expires": 100, "principal": {"accessToken": marker * 250}}
     assert store.create("grant", value)
     assert store.get("grant") == value
-    assert "jwt" not in str(dynamo.items)
+    assert marker not in str(dynamo.items)
     other = module.DynamoGrantStore(dynamo, kms, "table", "key", "https://two.example")
     with pytest.raises(ValueError, match="context mismatch"):
         other.get("grant")
