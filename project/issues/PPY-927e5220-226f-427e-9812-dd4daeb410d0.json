@@ -52,10 +52,22 @@
       "text": "Dec 6 MVP readback: #1943 and #1977 shipped bounded editor-initiated X search, tenant-scoped run receipts/history and editable manual X composer handoff; MoM #399 deployed the newer 5.167.0 pin (exact commit Amplify job https://github.com/AnthusAI/Machines-on-Machines/actions/runs/47590999940/job/145898156517). The recorded offline fixture returns two candidates; this does not establish current live provider entitlement, usefulness or second-site acceptance. Keep the epic in progress. Close the editor MVP after PPY-f5ee46 flows through the newsroom and a signed-in reporter verifies one real, sourced, saved/dismissed result, receipt and manual handoff without JSON export or an X write. The original epic also calls for second-site reuse; make any scope deferral explicit rather than silently dropping it. CLI/MCP admission, broader coordination and production changes stay separate. Public guide https://github.com/AnthusAI/p.apyr.us/pull/120 remains draft.",
       "created_at": "2026-12-06T15:56:28.884869Z",
       "comment_type": "default"
+    },
+    {
+      "id": "1ec11add-0fb9-41bb-aae3-5caa792b9d8d",
+      "author": "home",
+      "text": "Editorial pilot passed: Ryan confirmed posting a manual reply to Thomas Bloom (https://x.com/thomasfbloom/status/2129542777356644834) based on a same-day four-star Reference. Separately, the deployed MoM newsroom ran a source-led live X query in Safari on Dec 6 at 17:53 UTC: run 20261206T175336375660Z-90881430-a77c-48c1-9a68-f90347f0590c, 10 public posts, $0.12 estimated / $0.15 reserved. Receipt survived history refresh; manual X intent carried exact target and draft without posting. This proves provider access, not the unreleased ranked inbox. Keep MVP open until ranked inbox acceptance and rollout. Scoped agent CLI/MCP remains PPY-676294.",
+      "created_at": "2026-12-06T17:54:31.348106Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2",
+        "name": "the dot"
+      }
     }
   ],
   "created_at": "2026-11-22T22:38:38.176199Z",
-  "updated_at": "2026-12-06T15:56:28.885430Z",
+  "updated_at": "2026-12-06T17:54:31.348822Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

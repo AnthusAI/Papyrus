@@ -19,7 +19,7 @@ follows every rule above. The ones not chosen are kept.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Mapping, Sequence
 
 from . import delivery_text as dt
@@ -29,6 +29,8 @@ from .records import (
 )
 
 SAVED, PREFERRED, UNCHANGED, DROPPED = "saved", "preferred", "unchanged", "dropped"
+#: The fields of a version's log line that an assembly keeps beside its words (``assembly.py``): each later version carries them forward, whoever saves it, so a person's ordinary save never loses them.
+CARRIED = ("stories", "removed")
 EDITABLE_STATES = (DRAFTED, READY, BLOCKED)
 
 
@@ -187,6 +189,7 @@ class Versions:
             head_text = self.deliveries.text(row) if head else ""
             number = int(row["version"]) + (1 if head else 0)   # a draft with no words yet is at version 1 and its first words are that version
             made = compose(row, head, head_text or "", number)
+            made = replace(made, entry_extra={**{name: head[name] for name in CARRIED if head and name in head}, **made.entry_extra})   # what an assembly keeps beside the words rides along every save
             text = made.text if made.text is not None else dt.join_blocks(made.texts)
             if not text.strip():
                 raise RecordError("A version has words: a Delivery's words are not saved empty.")

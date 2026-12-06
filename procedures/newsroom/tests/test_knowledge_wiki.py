@@ -746,7 +746,10 @@ def test_a_page_marked_retired_by_an_earlier_run_comes_back_as_a_draft_when_its_
     assert live(mixed, AUTHOR_SLUG)
 
 
-def test_the_snapshot_links_only_public_kinds_and_leaves_bookkeeping_kinds_out(mixed, tmp_path):
+def test_the_snapshot_links_only_public_kinds_and_leaves_bookkeeping_kinds_out(mixed, tmp_path, monkeypatch):
+    from papyrus_content.knowledge_snapshot.commands_test import snapshot_context
+
+    monkeypatch.setattr(snapshot_commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))  # the site's projector
     out = tmp_path / "snapshot"
     snapshot_commands.knowledge_snapshot(["--out", str(out), "--as-of", "2026-10-19", "--entity-href", "/wiki/{slug}/", "--vocabulary", vocabulary(tmp_path)])
     index = json.loads((out / "_data" / "knowledge" / "index.json").read_text())
