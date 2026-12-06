@@ -37,6 +37,29 @@ Feature: Shared stacks deploy from the release, never by hand
     And the run fails and names the resource
     And adding a reviewed entry with a reason to allowed-changes.json lets the next release go ahead
 
+  Scenario: A conditional replacement caused only by a dynamic attribute of an unreplaced resource is not a replace
+    Given the change set modifies App without replacing it
+    And Branch and Domain report Replacement Conditional only because their AppId reads the dynamic attribute App.AppId
+    When the deploy reads the change set
+    Then Branch and Domain are not counted as replaced and the change set is executed
+    And the report says "Conditional (dynamic App.AppId; App is not replaced)" for each
+
+  Scenario: A conditional replacement caused by a resource that is itself replaced is refused
+    Given the change set replaces App
+    And Branch reports Replacement Conditional because of the dynamic attribute App.AppId
+    When the deploy reads the change set
+    Then Branch is refused as a replace and the report lists the triggering detail
+
+  Scenario: A conditional replacement with a static detail requiring recreation is refused
+    Given a resource reports Replacement Conditional with a Static detail that requires recreation
+    When the deploy reads the change set
+    Then the resource is refused as a replace
+
+  Scenario: Replacement True is always refused
+    Given a resource reports Replacement True
+    When the deploy reads the change set
+    Then the resource is refused as a replace even if its details are all dynamic reads of unreplaced resources
+
   Scenario: A stack in a failed state stops the release
     Given the stack is in UPDATE_ROLLBACK_FAILED
     When the deploy starts
