@@ -73,10 +73,17 @@
       "text": "Schema authorization resolved in PR 2109: a plugin Lambda cannot be named in the schema-level allow.resource grants, so the newsletter function and send worker no longer call the Announcement, Delivery, SemanticRelation or ModelAttachment fields. They invoke content-actions (granted by allow.resource(contentActions), and already invoked by the plugin to publish) with the field recordsDoor (announcements/records_door.py), which runs an allowlist of authoring-client calls on those four models. Tests: records_door_test.py and scripts/test-newsletter-plugin.ts fail if the plugin is given an IAM field for a records model, if content-actions loses its grant or the door, or if the door opens another model or index. Item fields stay direct as before. Point (2) of the earlier comment is therefore closed; the other items still wait.",
       "created_at": "2026-12-06T19:19:05.193961Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e5ed8b61-d337-49e8-91c2-51e7f210d3ad",
+      "author": "home",
+      "text": "Merged develop (assembler PR 2106, guidelines and draft editor). Wiring NOT done: the assembler runs in the engine and makes the same key (roundup:<list>:<period>) with an empty draft it then fills; it does not call the plugin's IssueService. Either creator finds the other's issue; the plugin sends and archives both (no '# ' subject heading means the list name is the subject). The plugin's assemble-roundup schedule stays until the assembler replaces it.",
+      "created_at": "2026-12-06T19:29:26.404924Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-16T21:48:37.431360Z",
-  "updated_at": "2026-12-06T19:19:05.194551Z",
+  "updated_at": "2026-12-06T19:29:26.405400Z",
   "closed_at": "2026-12-06T18:35:08.788831Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
