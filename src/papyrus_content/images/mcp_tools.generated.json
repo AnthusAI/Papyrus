@@ -5377,6 +5377,99 @@
       }
     },
     {
+      "name": "announcements_preview",
+      "audience": "staff",
+      "description": "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.",
+      "agentAllowed": true,
+      "agentRung": "observe",
+      "agentRefusal": "human_required",
+      "effect": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "delivery": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Delivery's id."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Show this saved version; the newest when left out."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Show these words instead, before they are saved. Nothing is saved."
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The language the words are written in, so rule files for that language are decided."
+          }
+        },
+        "required": [
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "False when the words shown are the ones given, not a saved version."
+          },
+          "rendering": {
+            "type": "object",
+            "description": "How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url."
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Each check with its name, passed and problems: length for X and rules for every channel."
+          },
+          "rules": {
+            "type": "object",
+            "description": "The channel's rule files laid over the writing guidelines: applied (name, severity, scope), findings (what a program decided) and notChecked (what needs judgement)."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "False when a check failed, which a finding at error severity or a post over X's limit does."
+          },
+          "guidelines": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The guideline layers read."
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "rendering",
+          "checks",
+          "rules",
+          "passed"
+        ]
+      }
+    },
+    {
       "name": "announcements_pinned_change",
       "audience": "staff",
       "description": "Change or unpin a block a person pinned, as the next version.",
@@ -6168,6 +6261,21 @@
                           "null"
                         ]
                       },
+                      "editing": {
+                        "type": "object",
+                        "description": "The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open)."
+                      },
+                      "lastEditor": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "description": "Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet."
+                      },
+                      "humanTouched": {
+                        "type": "object",
+                        "description": "Whether any person has changed the words, in words and a mark: touched, words and mark."
+                      },
                       "attention": {
                         "type": "array",
                         "items": {
@@ -6420,6 +6528,21 @@
                           "null"
                         ]
                       },
+                      "editing": {
+                        "type": "object",
+                        "description": "The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open)."
+                      },
+                      "lastEditor": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "description": "Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet."
+                      },
+                      "humanTouched": {
+                        "type": "object",
+                        "description": "Whether any person has changed the words, in words and a mark: touched, words and mark."
+                      },
                       "attention": {
                         "type": "array",
                         "items": {
@@ -6589,6 +6712,21 @@
                     "string",
                     "null"
                   ]
+                },
+                "editing": {
+                  "type": "object",
+                  "description": "The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open)."
+                },
+                "lastEditor": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet."
+                },
+                "humanTouched": {
+                  "type": "object",
+                  "description": "Whether any person has changed the words, in words and a mark: touched, words and mark."
                 },
                 "attention": {
                   "type": "array",

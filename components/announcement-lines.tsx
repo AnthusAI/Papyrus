@@ -25,6 +25,13 @@ export function DeliveryLineView({ line }: { line: DeliveryLine }) {
         ))}
       </p>
       {line.approval ? <p className="ann-line__review" data-delivery-review><MarkIcon mark={line.approval.mark} /> {line.approval.words}</p> : null}
+      {line.editing || line.lastEditor || line.humanTouched ? (
+        <p className="ann-line__quiet" data-delivery-effort>
+          {line.editing ? <span data-delivery-editing={line.editing.state}><MarkIcon mark={line.editing.mark} /> {line.editing.words}{line.editing.until ? ` until ${formatWhen(line.editing.until)}` : ""}</span> : null}
+          {line.lastEditor ? <> &middot; <span data-delivery-last-editor>{line.lastEditor.words}{line.lastEditor.at ? `, ${formatWhen(line.lastEditor.at)}` : ""}</span></> : null}
+          {line.humanTouched ? <> &middot; <span data-delivery-human-touched={String(line.humanTouched.touched)}><MarkIcon mark={line.humanTouched.mark} /> {line.humanTouched.words}</span></> : null}
+        </p>
+      ) : null}
       {line.rule ? <p className="ann-line__review" data-delivery-rule><ListChecks aria-hidden="true" size={14} /> {line.rule}</p> : null}
       {waiting ? <p className="ann-line__quiet" data-delivery-waiting>{waiting}</p> : null}
       {line.lastAttempt ? (

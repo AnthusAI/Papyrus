@@ -19,7 +19,7 @@ the next time anyone reads the issue (its address is no longer in the words) and
 * The floor outranks pins: a Story in a slot whose rating fell under three stars (``intake.QUALITY_FLOOR_STARS``) is removed even when pinned, and recorded as ``below_floor``, which
   is not an exclusion: rated up again, a later refill may add it back.
 * A blurb's links are the site's own Story page or in the Story (``newsletter.slot_links``), whoever writes it.
-* A refill does not repeat last issue's words: a blurb that opens the way, or repeats a sentence, of the list's last sent issue is left out and said (``repeats_last_issue``).
+* A refill does not repeat last issue's words: a blurb that opens the way, or repeats a sentence, of the list's last sent issue is left out and said (``repeats_last_issue``, which is ``previous_said.repeats``).
 * Rendered text is in S3 and never on the row: the catalog row holds only the key and hash of each version.
 * At the lock time the version a person approved is the one that goes, not a machine's newer refill (``delivery_lock.decide``); a person's edit after the approval needs approving again.
 
@@ -27,7 +27,6 @@ Nothing here decides when to run. A burst of qualifying Stories is folded by the
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
@@ -35,15 +34,12 @@ from papyrus_content import wake_keys
 from papyrus_content.newsletter import slot_links
 
 from . import delivery_text as dt
+from . import previous_said
 from .deliveries import Deliveries
 from .delivery_versions import DROPPED, Composed, Locked, NotEditable, Saved, StaleVersion, Versions
 from .intake import QUALITY_FLOOR_STARS
-from .post import LINK
 from .records import EMAIL, RecordError, now_iso
 
-_LINKED = re.compile(r"\[[^\]]*\]\([^)]*\)")   # a Markdown link: its text is the Story's title, not a sentence of the blurb
-_NOT_WORDS = re.compile(r"[\W_]+", re.UNICODE)
-_SENTENCES = re.compile(r"(?<=[.!?])\s+|\n+")
 
 EXCLUDED, BELOW_FLOOR = "excluded", "below_floor"
 WAKE_AGENT = "assembler"
@@ -83,17 +79,9 @@ class AssemblyRefused(RecordError):
     code = "constraint_conflict"
 
 
-def _words(sentence: str) -> str:
-    return _NOT_WORDS.sub(" ", sentence.lower()).strip()
-
-
 def repeats_last_issue(blurb: str, last_issue: str | None) -> bool:
-    """Whether the blurb repeats a sentence of the last sent issue: compared by words alone, ignoring case, punctuation and links. A Markdown link (the Story's title) is not a sentence."""
-    if not last_issue:
-        return False
-    earlier = {_words(sentence) for sentence in _SENTENCES.split(LINK.sub("", _LINKED.sub("", last_issue))) if sentence.strip()} - {""}
-    mine = {_words(sentence) for sentence in _SENTENCES.split(LINK.sub("", _LINKED.sub("", blurb))) if sentence.strip()} - {""}
-    return bool(mine & earlier)
+    """Whether the blurb repeats a sentence of the last sent issue: compared by words alone (``previous_said.repeats``), ignoring case, punctuation, links and a Markdown link's text."""
+    return bool(last_issue) and bool(previous_said.repeats(blurb, previous_said.Said("last-issue", str(last_issue))))
 
 
 def slots_of(head: Mapping[str, Any] | None) -> dict[str, str]:

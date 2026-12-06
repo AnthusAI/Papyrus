@@ -736,6 +736,7 @@ papyrus announcements record-manual 'announcement-1#x#handle#g1' --url https://e
 papyrus announcements correct 'announcement-1#x#handle#g1' --text 'A look at how slow water shapes stone, corrected.'
 papyrus announcements withdraw 'announcement-1#x#handle#g1'                        # stop it, or take it back where the channel can: a post on X is deleted
 papyrus announcements versions 'announcement-1#x#handle#g1'                       # who saved each version, which blocks are pinned; --version N shows its words
+papyrus announcements preview 'announcement-1#x#handle#g1' --text 'Slow water has landed.'   # how the channel shows these words (X weight and card, email subject), and the rules of that channel that apply; saves nothing
 papyrus announcements draft 'announcement-1#x#handle#g1' --replaces 1 --text 'Slow water has landed.'   # the next version; name the version you read
 papyrus announcements draft 'announcement-1#x#handle#g1' --candidate --text 'Another wording.'          # kept beside the draft, nothing changes
 papyrus announcements candidate choose 'announcement-1#x#handle#g1' c1 --replaces 2
