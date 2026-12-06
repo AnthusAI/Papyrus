@@ -83,6 +83,8 @@ class RecordsBackend:
         return "created"
 
     def list_by_index(self, index: str, key: str, *, limit: int = 100, sort_eq: str | None = None, sort_condition: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        if index == "itemBySlug":   # the guideline store reads its documents by slug: this backend holds none, so a draft is previewed under no rule files
+            return []
         definition = INDEX_DEFINITIONS[index]
         self.reads.append((index, key))
         rows = self._partition(index, definition, key)
