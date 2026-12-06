@@ -44,6 +44,16 @@ export type CiGateConfig = {
 
 export const DEFAULT_CI_STATUS_CONTEXT = "leftblock/ci";
 
+export type McpConfig = {
+  enabled: boolean;
+  /** Registered public OAuth client IDs, each with its exact redirect URIs (HTTPS, or HTTP on loopback). */
+  oauthClients: Record<string, string[]>;
+  /** Exposes the Reference and Story App resources (`PAPYRUS_MCP_APPS`). */
+  apps?: boolean;
+  /** Enables Reference decisions on a verified single-tenant backend (`PAPYRUS_MCP_REFERENCE_SINGLE_TENANT`). */
+  referenceSingleTenant?: boolean;
+};
+
 export type CmsConfig = {
   appName?: string;
   domainName?: string;
@@ -89,6 +99,12 @@ export type CmsConfig = {
    * allowed to invoke the approval pages function) on the branch. Off when absent: the branch is unchanged.
    */
   cliRemoteLogin?: boolean;
+  /**
+   * Switch on this site's MCP service (docs/mcp.md "Turn it on for a site"). The stack then sets `PAPYRUS_ENABLE_MCP`,
+   * `PAPYRUS_MCP_INVOKER_ROLE_ARN` (this app's compute role, the only principal allowed to invoke the grant and tools
+   * functions), `PAPYRUS_MCP_OAUTH_CLIENTS` and the optional flags on the production branch. Off when absent: the branch is unchanged.
+   */
+  mcp?: McpConfig;
   /**
    * Move `papyrus login` (and `--remote`) onto this site's registered Prospectus federation client (docs/cli-login.md
    * "Which client"). The stack then sets `PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT` on the production branch and the backend
@@ -257,7 +273,7 @@ const GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+$/;
 const COGNITO_DOMAIN_PREFIX_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const COGNITO_RESERVED_WORDS = ["aws", "amazon", "cognito"];
 const PROSPECTUS_ACCOUNTS_API_STAGE_ARN_PATTERN = /^arn:aws:execute-api:[a-z0-9-]+:\d{12}:[a-z0-9]+\/api$/;
-const TEMPLATE_MANAGED_ENVIRONMENT_KEYS = ["PAPYRUS_EMAIL_FROM_ADDRESS", "PAPYRUS_EMAIL_IDENTITY_ARN", "PAPYRUS_EMAIL_CONFIGURATION_SET", "PAPYRUS_EMAIL_EVENT_TOPIC_NAME", "PAPYRUS_COGNITO_DOMAIN_PREFIX", "PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX", "PAPYRUS_DISABLE_GOOGLE_OAUTH", "PAPYRUS_REVALIDATE_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT", "PAPYRUS_READER_POLL_SECRET_PARAMETER", "PAPYRUS_SITE_ORIGIN", "PAPYRUS_CONSOLE_ORIGIN", "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", "PAPYRUS_CLI_INVOKER_ROLE_ARN", "PAPYRUS_ALARM_TOPIC_ARN", "PAPYRUS_AMPLIFY_APP_ID", "PAPYRUS_COMPUTE_ROLE_ARN", "PAPYRUS_PERMISSIONS_BOUNDARY_NAME"];
+const TEMPLATE_MANAGED_ENVIRONMENT_KEYS = ["PAPYRUS_EMAIL_FROM_ADDRESS", "PAPYRUS_EMAIL_IDENTITY_ARN", "PAPYRUS_EMAIL_CONFIGURATION_SET", "PAPYRUS_EMAIL_EVENT_TOPIC_NAME", "PAPYRUS_COGNITO_DOMAIN_PREFIX", "PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX", "PAPYRUS_DISABLE_GOOGLE_OAUTH", "PAPYRUS_REVALIDATE_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT", "PAPYRUS_READER_POLL_SECRET_PARAMETER", "PAPYRUS_SITE_ORIGIN", "PAPYRUS_CONSOLE_ORIGIN", "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", "PAPYRUS_CLI_INVOKER_ROLE_ARN", "PAPYRUS_ENABLE_MCP", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_ALARM_TOPIC_ARN", "PAPYRUS_AMPLIFY_APP_ID", "PAPYRUS_COMPUTE_ROLE_ARN", "PAPYRUS_PERMISSIONS_BOUNDARY_NAME"];
 
 /** Routes Prospectus admits for a registered Papyrus site (Prospectus accounts/papyrus-sites.ts). */
 export const PROSPECTUS_PAPYRUS_SITE_ROUTES = [
@@ -520,7 +536,7 @@ export function resolveBuildTimeoutMinutes(cms: Pick<CmsConfig, "buildTimeoutMin
 
 function parseCms(value: unknown, environment: Record<string, string | undefined>): CmsConfig {
   const cmsRecord = requireObject(value, "cms");
-  rejectUnknownKeys(cmsRecord, ["appName", "domainName", "staging", "cognitoDomainPrefix", "applyCognitoDomainPrefix", "buildComputeType", "buildTimeoutMinutes", "environment", "stagingDomainName", "domainPrefix", "siteOrigin", "consoleOrigin", "stagingDomainPrefix", "redirects", "wwwRedirect", "stagingPreview", "prospectusAccountsApiStageArn", "readerRetirementPoll", "cliRemoteLogin", "deployStackInBuild", "cms", "alarmTopicArn", "cms", "cliOnFederationClient", "buildRole"], "cms");
+  rejectUnknownKeys(cmsRecord, ["appName", "domainName", "staging", "cognitoDomainPrefix", "applyCognitoDomainPrefix", "buildComputeType", "buildTimeoutMinutes", "environment", "stagingDomainName", "domainPrefix", "siteOrigin", "consoleOrigin", "stagingDomainPrefix", "redirects", "wwwRedirect", "stagingPreview", "prospectusAccountsApiStageArn", "readerRetirementPoll", "cliRemoteLogin", "mcp", "deployStackInBuild", "cms", "alarmTopicArn", "cms", "cliOnFederationClient", "buildRole"], "cms");
   const buildComputeType = cmsRecord.buildComputeType;
   if (buildComputeType !== undefined && buildComputeType !== "STANDARD" && buildComputeType !== "STANDARD_8GB") {
     fail("cms.buildComputeType", `must be "STANDARD" or "STANDARD_8GB", got ${JSON.stringify(buildComputeType)}`);
@@ -587,6 +603,7 @@ function parseCms(value: unknown, environment: Record<string, string | undefined
     buildRole: cmsRecord.buildRole as BuildRoleKind | undefined,
     readerRetirementPoll: cmsRecord.readerRetirementPoll as boolean | undefined,
     cliRemoteLogin: cmsRecord.cliRemoteLogin as boolean | undefined,
+    mcp: parseMcp(cmsRecord.mcp),
     cliOnFederationClient: cmsRecord.cliOnFederationClient as boolean | undefined,
     alarmTopicArn: cmsRecord.alarmTopicArn as string | undefined,
     stagingPreview: parseStagingPreview(cmsRecord.stagingPreview),
@@ -621,6 +638,9 @@ function parseCms(value: unknown, environment: Record<string, string | undefined
   }
   if (cms.consoleOrigin && cms.consoleOrigin === cms.siteOrigin) {
     fail("cms.consoleOrigin", "must differ from cms.siteOrigin; omit it when the console is served from the site origin");
+  }
+  if (cms.mcp?.enabled && !cms.consoleOrigin && !cms.siteOrigin && !cms.domainName) {
+    fail("cms.mcp.enabled", "needs a console origin: MCP is served from <console origin>/api/mcp and the origin is never inferred from a request. Set cms.consoleOrigin (a console on its own host, with cms.siteOrigin), or cms.siteOrigin or cms.domainName when the console is served from the site host");
   }
   if (cms.staging === false && cms.stagingDomainName) {
     fail("cms.stagingDomainName", "must not be set when cms.staging is false");
@@ -738,6 +758,45 @@ const OPTIONAL_FEATURES: ReadonlyArray<{ flag: string; needs: readonly string[];
   { flag: "PAPYRUS_ENABLE_SLACK", needs: [], why: "" },
   { flag: "PAPYRUS_ENABLE_STORAGE_BACKUPS", needs: [], why: "" },
 ];
+
+const MCP_REDIRECT_HOST_PATTERN = /^[a-z0-9.-]+$/;
+const MCP_LOOPBACK_HOSTS = ["127.0.0.1", "[::1]", "localhost"];
+
+/** An exact redirect URI: HTTPS, or HTTP on loopback; no wildcard, credentials or fragment (the same rule as lib/mcp/oauth-clients.ts). */
+function assertMcpRedirect(value: unknown, field: string): void {
+  if (typeof value !== "string" || value === "") fail(field, `must be a non-empty string, got ${JSON.stringify(value)}`);
+  if (value.includes("*")) fail(field, `must be an exact redirect URI; wildcards are not allowed, got ${JSON.stringify(value)}`);
+  let url: URL;
+  try { url = new URL(value); } catch { fail(field, `must be an absolute URL, got ${JSON.stringify(value)}`); }
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && MCP_LOOPBACK_HOSTS.includes(url.hostname))) {
+    fail(field, `must be an HTTPS URL, or HTTP on a loopback host (127.0.0.1, [::1], localhost), got ${JSON.stringify(value)}`);
+  }
+  if (url.hostname !== "[::1]" && !MCP_REDIRECT_HOST_PATTERN.test(url.hostname)) fail(field, `has an unsupported host, got ${JSON.stringify(value)}`);
+  if (url.username || url.password || url.hash) fail(field, `must not carry credentials or a fragment, got ${JSON.stringify(value)}`);
+}
+
+function parseMcp(value: unknown): McpConfig | undefined {
+  if (value === undefined) return undefined;
+  const record = requireObject(value, "cms.mcp");
+  rejectUnknownKeys(record, ["enabled", "oauthClients", "apps", "referenceSingleTenant"], "cms.mcp");
+  if (typeof record.enabled !== "boolean") fail("cms.mcp.enabled", `must be a boolean, got ${JSON.stringify(record.enabled)}`);
+  for (const flag of ["apps", "referenceSingleTenant"] as const) {
+    if (record[flag] !== undefined && typeof record[flag] !== "boolean") fail(`cms.mcp.${flag}`, `must be a boolean, got ${JSON.stringify(record[flag])}`);
+  }
+  const clients = record.oauthClients === undefined ? {} : requireObject(record.oauthClients, "cms.mcp.oauthClients");
+  const oauthClients: Record<string, string[]> = {};
+  for (const [clientId, redirects] of Object.entries(clients)) {
+    const field = `cms.mcp.oauthClients[${JSON.stringify(clientId)}]`;
+    if (clientId.trim() === "") fail("cms.mcp.oauthClients", "client IDs must be non-empty");
+    if (!Array.isArray(redirects) || redirects.length === 0) fail(field, "must be a non-empty array of exact redirect URIs");
+    redirects.forEach((redirect, index) => assertMcpRedirect(redirect, `${field}[${index}]`));
+    oauthClients[clientId] = redirects as string[];
+  }
+  if (record.enabled && Object.keys(oauthClients).length === 0) {
+    fail("cms.mcp.oauthClients", "needs at least one registered client when cms.mcp.enabled is true: without one MCP stays unavailable");
+  }
+  return { enabled: record.enabled, oauthClients, apps: record.apps as boolean | undefined, referenceSingleTenant: record.referenceSingleTenant as boolean | undefined };
+}
 
 function assertOptionalFeatures(environment: Record<string, string>): void {
   for (const { flag, needs, why } of OPTIONAL_FEATURES) {

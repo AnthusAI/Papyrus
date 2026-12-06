@@ -314,6 +314,15 @@ export class AmplifyAppShellStack extends Stack {
         ...(config.cms.cliRemoteLogin
           ? { PAPYRUS_ENABLE_CLI_REMOTE_LOGIN: "true", PAPYRUS_CLI_INVOKER_ROLE_ARN: computeRole.roleArn }
           : {}),
+        ...(config.cms.mcp?.enabled
+          ? {
+              PAPYRUS_ENABLE_MCP: "true",
+              PAPYRUS_MCP_INVOKER_ROLE_ARN: computeRole.roleArn,
+              PAPYRUS_MCP_OAUTH_CLIENTS: JSON.stringify(config.cms.mcp.oauthClients),
+              ...(config.cms.mcp.apps ? { PAPYRUS_MCP_APPS: "true" } : {}),
+              ...(config.cms.mcp.referenceSingleTenant ? { PAPYRUS_MCP_REFERENCE_SINGLE_TENANT: "true" } : {}),
+            }
+          : {}),
         ...(config.cms.cliOnFederationClient ? { PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT: "true" } : {}),
         ...(config.cms.alarmTopicArn ? { PAPYRUS_ALARM_TOPIC_ARN: config.cms.alarmTopicArn } : {}),
         ...(revalidateSecretParameterName ? { PAPYRUS_REVALIDATE_SECRET_PARAMETER: revalidateSecretParameterName } : {}),
