@@ -176,7 +176,8 @@ monitor, `papyrus-monitoring-web-<id>-route`, at staggered minutes.
 **Routing.** The six shared-Cyclotron monitors each list **all six** shared publications and reuse the `hn` router's `cyclotron`
 block, so a find is decided for every publication in one combined `POST /machine/decisions`, as Hacker News items are.
 Distinctive Mark has no Cyclotron yet, so its router config is `decisions: "hold"` with no `cyclotron` block (validation accepts
-that): items are collected and enriched, never decided, and its candidates are its own group. When Cyclotron bootstraps
+that): items are collected and enriched, never decided, and its candidates are its own group. See [Hold settles what was already
+posted](#hold-settles-what-was-already-posted) for a held monitor that does carry a block. When Cyclotron bootstraps
 Distinctive's own run, re-seed its router config with `decisions: "cyclotron"` and the cyclotron block. Every web router config
 sets `holdDecisions: true` and `mode: "live"`: enrichment runs, no decide request is posted, and the receipt says
 `stoppedBy: decisions_held`. Release by putting each monitor's router config under Git (`infra/monitoring/router-config/web-<id>.json`, [router config in Git](#router-config-in-git)) with `holdDecisions` set to `false` (all six
@@ -609,6 +610,29 @@ and runs once per publication. A second schedule runs `{"task":"collect"}` every
 were still running when the route run ended ([post first, then collect](#post-first-then-collect)). That schedule and the
 decision-ready doorbell follow their own stack parameter, `DecisionCollectionState`, not `ScheduleState`: collect posts nothing
 new, so the decisions on jobs already posted are delivered even while the monitors' schedules are off.
+
+## Hold settles what was already posted
+
+`decisions: "hold"` never posts a decision, and the monitors' schedules stay off (`ScheduleState`). It does not abandon jobs the monitor
+**already posted** (Ryan, 2026-12-05): those are finished or running at the Cyclotron, and their decisions are delivered as References.
+
+- **`hold` with a `cyclotron` block means settle only.** Validation checks the block exactly as for a Cyclotron monitor (execute-api endpoint,
+  `accountId`, `bindingRevision`, `roleArn` in live mode, ...) and keeps it, so the collector and the doorbell can build the client. Routing, new
+  posts (`holdDecisions` is forced on, and `holdOverride=false` cannot lift it for a `hold` monitor), editor feedback, prediction and status stay off. Delivery leaves no
+  feedback row, so nothing a held monitor delivered is sent back to the Cyclotron.
+- **`hold` with no block has no Cyclotron at all** (`web-distinctive` in the repository; it has no posted jobs). No client is built, `collect` and the
+  bell return at once, nothing changes. One client path serves both: the client exists exactly when the validated config has a `cyclotron` block.
+- **A held route with a posted job** goes through the same `decide` path as a Cyclotron monitor's, which only polls a stored job; a held route with no job
+  is enriched and left (`NotPosting`), as before.
+- **Doorbell.** The roster `infra/monitoring/router-config/monitors.txt` (shipped in the router zip, read by `monitor_roster()`) lists every monitor that can hold a router config, so a bell for a `web-*` or `papers-*` job finds its pointer. Add a new monitor there.
+- **Safety net.** `papyrus-monitoring-held-router-collect` (`rate(15 minutes)`, state `DecisionCollectionState`) invokes the router with
+  `{"task":"collect","heldMonitors":true}`; the handler reads each roster monitor's stored config and starts one `collect` per monitor that is live,
+  enabled and `decisions: "hold"` with a cyclotron block, each in its own invocation (own lock and time budget). The template names no monitor: a monitor
+  that is held later is picked up from its stored config.
+- **Pointers for jobs posted before pointers existed.** The `backfill-job-pointers` task is per monitor and works for a held one (it reads the sparse
+  `routing` GSI, `collected` partition). After the release, run it once for each held monitor that posted jobs (web-anth-us, web-p-apyr-us, web-threat-intelligence, web-data-parade, web-pilobol-us, web-shipped, papers-arxiv-security, papers-huggingface):
+  `aws lambda invoke --function-name papyrus-monitoring-router --payload '{"task":"backfill-job-pointers","monitorId":"web-shipped"}' --cli-binary-format raw-in-base64-out out.json`
+  (idempotent; a second run writes nothing). Until it has run, the 15-minute collect still delivers those jobs; the bell only speeds them.
 
 ## Dry-run and live
 
@@ -1197,8 +1221,7 @@ its signed GET.
   Lambda with the event unchanged, with a small retry policy and the router dead-letter queue.
 - **Handler**: a strictly validated event is accepted; anything malformed is dropped with a log line
   (it never raises, so EventBridge never retries it). Monitors are not derived from `itemId`. The
-  handler looks at every monitor that can hold a router config (`DOORBELL_MONITORS`: `hn`,
-  `huggingface`, `ttab`; add a new monitor there) and skips any whose `CONFIG#router` `cyclotron.accountId`
+  handler looks at every monitor that can hold a router config, held ones included (the roster file `router-config/monitors.txt`; a test keeps it a superset of the monitors the stack schedules) and skips any whose `CONFIG#router` `cyclotron.accountId`
   or `cyclotron.runId` differs from the event's (counted in the log). For the rest it runs the `doorbell` task
   with the event's `jobId`: it delivers that one job and nothing else.
 - **Job pointer.** When the router records a posted job (a combined `/machine/decisions` job or a per-publication one) it also
@@ -1211,8 +1234,8 @@ its signed GET.
   same claim around each route they work on, so a bell and a pass never save the same route at once; a route whose claim is held is left
   awaiting (a pass) or reported `busy` (a bell) and is picked up by the 2-minute collect.
 - **Outcomes** (one log line per bell, `monitors`): `checked` (the route was looked at; delivered when the lab had answered), `awaiting`,
-  `busy`, `settled` (a duplicate bell: nothing waits for that job any more), `unknown_job` (no pointer: a held web or papers monitor's job, or one
-  this monitor does not own; ignored cheaply), `lab_backoff` and `stopped`. A duplicate bell is harmless.
+  `busy`, `settled` (a duplicate bell: nothing waits for that job any more), `unknown_job` (no pointer: a job this monitor does not own, or one posted before pointers
+  existed and not yet backfilled; ignored cheaply), `lab_backoff` and `stopped`. A duplicate bell is harmless.
 - **Backfill (one time).** Jobs posted before pointers existed have none. `{"monitorId":"hn","task":"backfill-job-pointers"}` (under the router
   lock, run once per monitor after the release that adds pointers is deployed) reads the `collected` partition of the `routing` index, finds the
   jobs each route still waits for and writes the missing pointers with a conditional put. Running it again writes nothing and

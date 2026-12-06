@@ -5,8 +5,8 @@ Feature: A decision-ready event rings the router's doorbell
   pointer written when the job was posted (a key read, never a scan), asks the lab about that job
   with the signed request, exactly as it always does, and delivers that one story. It does not take the
   monitor's router lock, which a collect pass holds for minutes: the route's own claim keeps the bell and
-  a pass from writing the same route at once. A job no route points at (the web and papers monitors that
-  are held, or a job another account owns) is ignored with one log line. The doorbell does not trust the
+  a pass from writing the same route at once. A job no route points at (or a job another account
+  owns) is ignored with one log line. Held monitors with a cyclotron block are rung like any other (monitoring-held-settles-posted-jobs.feature). The doorbell does not trust the
   lab's item names to pick a monitor: it rings every monitor whose router configuration is bound to the
   event's Account and run. Events for another run or Account are ignored, malformed events are dropped
   quietly, and the scheduled runs, which stay the safety net, behave exactly as before.
