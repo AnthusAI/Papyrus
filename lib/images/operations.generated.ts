@@ -51,6 +51,7 @@ export type ImageOperationName =
   | "announcements_draft"
   | "announcements_candidate_choose"
   | "announcements_versions"
+  | "announcements_preview"
   | "announcements_pinned_change"
   | "announcements_release"
   | "announcements_unlock"
@@ -1539,6 +1540,36 @@ export type AnnouncementsVersionsResult = {
   text?: string;
 };
 
+/** Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel. */
+export type AnnouncementsPreviewInput = {
+  /** The Delivery's id. */
+  delivery: string;
+  /** Show this saved version; the newest when left out. */
+  version?: number;
+  /** Show these words instead, before they are saved. Nothing is saved. */
+  text?: string;
+  /** The language the words are written in, so rule files for that language are decided. */
+  language?: string;
+};
+
+export type AnnouncementsPreviewResult = {
+  id: string;
+  channel: string;
+  version?: number;
+  /** False when the words shown are the ones given, not a saved version. */
+  saved?: boolean;
+  /** How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url. */
+  rendering: Record<string, unknown>;
+  /** Each check with its name, passed and problems: length for X and rules for every channel. */
+  checks: Record<string, unknown>[];
+  /** The channel's rule files laid over the writing guidelines: applied (name, severity, scope), findings (what a program decided) and notChecked (what needs judgement). */
+  rules: Record<string, unknown>;
+  /** False when a check failed, which a finding at error severity or a post over X's limit does. */
+  passed: boolean;
+  /** The guideline layers read. */
+  guidelines?: Record<string, unknown>[];
+};
+
 /** Change or unpin a block a person pinned, as the next version. */
 export type AnnouncementsPinnedChangeInput = {
   /** The Delivery's id. */
@@ -1753,6 +1784,12 @@ export type AnnouncementsWhereResult = {
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
       resultUrl?: string | null;
+      /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
+      editing?: Record<string, unknown>;
+      /** Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet. */
+      lastEditor?: Record<string, unknown> | null;
+      /** Whether any person has changed the words, in words and a mark: touched, words and mark. */
+      humanTouched?: Record<string, unknown>;
       /** What needs a person's eye: Overdue (due, with no attempt), Outcome unknown (an attempt with no answer yet, until Caducus settles it), or a failed check. */
       attention: ({
         kind: "overdue" | "outcome_unknown" | "check_failed";
@@ -1815,6 +1852,12 @@ export type AnnouncementsRecentResult = {
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
       resultUrl?: string | null;
+      /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
+      editing?: Record<string, unknown>;
+      /** Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet. */
+      lastEditor?: Record<string, unknown> | null;
+      /** Whether any person has changed the words, in words and a mark: touched, words and mark. */
+      humanTouched?: Record<string, unknown>;
       /** What needs a person's eye: Overdue (due, with no attempt), Outcome unknown (an attempt with no answer yet, until Caducus settles it), or a failed check. */
       attention: ({
         kind: "overdue" | "outcome_unknown" | "check_failed";
@@ -1855,6 +1898,12 @@ export type AnnouncementsRecentResult = {
     /** The last attempt: number, at, outcome, code, words and mark. */
     lastAttempt?: Record<string, unknown> | null;
     resultUrl?: string | null;
+    /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
+    editing?: Record<string, unknown>;
+    /** Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet. */
+    lastEditor?: Record<string, unknown> | null;
+    /** Whether any person has changed the words, in words and a mark: touched, words and mark. */
+    humanTouched?: Record<string, unknown>;
     /** What needs a person's eye: Overdue (due, with no attempt), Outcome unknown (an attempt with no answer yet, until Caducus settles it), or a failed check. */
     attention: ({
       kind: "overdue" | "outcome_unknown" | "check_failed";
@@ -2253,6 +2302,7 @@ export interface ImageOperations {
   announcements_draft: { input: AnnouncementsDraftInput; result: AnnouncementsDraftResult };
   announcements_candidate_choose: { input: AnnouncementsCandidateChooseInput; result: AnnouncementsCandidateChooseResult };
   announcements_versions: { input: AnnouncementsVersionsInput; result: AnnouncementsVersionsResult };
+  announcements_preview: { input: AnnouncementsPreviewInput; result: AnnouncementsPreviewResult };
   announcements_pinned_change: { input: AnnouncementsPinnedChangeInput; result: AnnouncementsPinnedChangeResult };
   announcements_release: { input: AnnouncementsReleaseInput; result: AnnouncementsReleaseResult };
   announcements_unlock: { input: AnnouncementsUnlockInput; result: AnnouncementsUnlockResult };
@@ -2330,6 +2380,7 @@ export const IMAGE_OPERATIONS = {
   announcements_draft: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements draft" },
   announcements_candidate_choose: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements candidate choose" },
   announcements_versions: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements versions" },
+  announcements_preview: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements preview" },
   announcements_pinned_change: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements pinned" },
   announcements_release: { effect: "write", agentAllowed: true, agentRung: "publish_auto", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements release" },
   announcements_unlock: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements unlock" },

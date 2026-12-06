@@ -868,6 +868,25 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         notes="Read this to know the version to name when you save: a save names the version it replaces.",
     ),
     Operation(
+        "announcements_preview", ("preview",), "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.", "read",
+        obj({"delivery": text("The Delivery's id."), "version": whole("Show this saved version; the newest when left out."),
+             "text": text("Show these words instead, before they are saved. Nothing is saved."), "language": text("The language the words are written in, so rule files for that language are decided.")}, ("delivery",)),
+        record({"id": text(), "channel": text(), "version": whole(), "saved": flag("False when the words shown are the ones given, not a saved version."),
+                "rendering": {"type": "object", "description": "How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url."},
+                "checks": many({"type": "object"}, "Each check with its name, passed and problems: length for X and rules for every channel."),
+                "rules": {"type": "object", "description": "The channel's rule files laid over the writing guidelines: applied (name, severity, scope), findings (what a program decided) and notChecked (what needs judgement)."},
+                "passed": flag("False when a check failed, which a finding at error severity or a post over X's limit does."), "guidelines": many({"type": "object"}, "The guideline layers read.")},
+               ("id", "channel", "rendering", "checks", "rules", "passed")), ("not_found", "invalid_input"),
+        (Example({"delivery": "announcement-1#x#handle#g1", "text": "The tide tables are out."},
+                 {"id": "announcement-1#x#handle#g1", "channel": "x", "version": 1, "saved": False,
+                  "rendering": {"kind": "x", "weight": 24, "limit": 280, "over": 0, "card": None, "lines": ["The tide tables are out."], "words": "24 of 280"},
+                  "checks": [{"name": "length", "passed": True, "problems": []}, {"name": "rules", "passed": True, "problems": []}],
+                  "rules": {"applied": [], "findings": [], "notChecked": []}, "passed": True, "guidelines": []}),),
+        group="announcements", positional=("delivery",),
+        notes="Reads only. The rule files are the publication's writing guidelines scoped to the Delivery's channel (channel/x, channel/linkedin, channel/email), laid over the section's; a rule a program can decide "
+              "(a word to avoid, a pattern, a length) is decided here and the rest are listed as needing judgement. The newsroom's editor and this command show the same answer.",
+    ),
+    Operation(
         "announcements_pinned_change", ("pinned",), "Change or unpin a block a person pinned, as the next version.", "write",
         obj({"delivery": text("The Delivery's id."), "replaces": whole("The version of the Delivery you read."), "block": whole("The block, counting from 1."),
              "text": text("The block's new words, one paragraph. It stays pinned."), "unpin": flag("Unpin the block, so a later redraft may rewrite it.")}, ("delivery", "replaces", "block")),
@@ -979,6 +998,9 @@ DELIVERY_LINE = record({
     "waitingFor": {"type": ["string", "null"]}, "nextAttemptAt": {"type": ["string", "null"]}, "blockedReason": {"type": ["string", "null"]},
     "attempts": whole("How many attempts were opened.", minimum=0), "lastAttempt": {"type": ["object", "null"], "description": "The last attempt: number, at, outcome, code, words and mark."},
     "resultUrl": {"type": ["string", "null"]},
+    "editing": {"type": "object", "description": "The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open)."},
+    "lastEditor": {"type": ["object", "null"], "description": "Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet."},
+    "humanTouched": {"type": "object", "description": "Whether any person has changed the words, in words and a mark: touched, words and mark."},
     "attention": many(_ATTENTION, "What needs a person's eye: Overdue (due, with no attempt), Outcome unknown (an attempt with no answer yet, until Caducus settles it), "
                                   "or a failed check."),
 }, ("id", "announcementId", "channel", "accountId", "state", "words", "mark", "attempts", "attention"))
