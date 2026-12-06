@@ -24,10 +24,22 @@
         "model": "claude-opus-5-5",
         "name": "claude"
       }
+    },
+    {
+      "id": "229a332e-170e-43e5-9247-a78a0a64a074",
+      "author": "home",
+      "text": "2026-12-06: the head-row fix (#2000) is released (5.161.0). The run-time bug that kept it from being proven is PPY-a8e87b (partly fixed by #2032 in 5.164.0; continuation across invocations in a follow-up PR). Live proof is the one approved manual machines-on-machines monitor-stories run after that PR is released: the log shows a planId and queued steps, and the head row STORYPLAN#machines-on-machines#<plan>#HEAD exists.\n",
+      "created_at": "2026-12-06T16:06:32.056010Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude",
+        "model": "claude-opus-5-5",
+        "name": "claude-code"
+      }
     }
   ],
   "created_at": "2026-12-02T12:27:15.539245Z",
-  "updated_at": "2026-12-02T17:40:38.083100Z",
+  "updated_at": "2026-12-06T16:06:32.056254Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
