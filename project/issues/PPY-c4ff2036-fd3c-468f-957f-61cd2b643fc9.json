@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "44ec1baa-1343-491f-82b4-0ead2e4fc13b",
+      "author": "home",
+      "text": "Second cause found. The 5.165.1 fix works: concept tags count as links (cognitive-debt itemCount 3). relatedItems stayed empty because the snapshot was built without --static-dir: the default projector places no page, so every published item had url=None and _related_items dropped all of them, for every entity (human-oversight too, not only tagged concepts). The linked items are real published stories (not drafts, not records). With the site's static dir the same data lists 3 related stories. Fix: knowledge snapshot refuses to build when the projector places no page for any published item. Operators must pass --static-dir with a current checkout of the site, then re-run snapshot --reproject for MoM.",
+      "created_at": "2026-12-06T16:10:56.272153Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-05T12:29:25.741807Z",
-  "updated_at": "2026-12-05T12:29:33.249354Z",
+  "updated_at": "2026-12-06T16:10:56.272466Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
