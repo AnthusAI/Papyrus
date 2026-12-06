@@ -21,7 +21,8 @@ import {
   ANY_RULE_WORDS, NO_BACKLOG_WORDS, RULES_NEEDED_WORDS, callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, newRule, pauseText, ruleWords, setupSteps, toggled,
   type AnnouncementFailure, type AnnouncementMode, type AnnouncementRule, type AnnouncementSettings, type OpportunitySettings, type XStatus, type XUsage,
 } from "../lib/announcements-model";
-import { getPublicNewsroomBasePath } from "../lib/newsroom-base-path";
+import { getPublicNewsroomBasePath, newsroomHref } from "../lib/newsroom-base-path";
+import { getNewsroomNavHref } from "../lib/newsroom-nav";
 import { AnnouncementsList } from "./announcement-lines";
 
 import { OpportunitiesRunHistory } from "./opportunities-run-history";
@@ -633,7 +634,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
       ) : null}
 
       <Card title="Announcements" note="Where each Story was announced, one line for each channel." id="list">
-        <AnnouncementsList door={door} />
+        <AnnouncementsList door={door} editHref={(line) => getNewsroomNavHref(newsroomHref("announcements", encodeURIComponent(line.id)), isDemo)} />
       </Card>
     </div>
   );

@@ -205,6 +205,11 @@ module.exports = {
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
     format: ["summary"],
   },
+  newsroomDraftEditor: {
+    paths: ["features/newsroom-draft-editor.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js"],
+    format: ["summary"],
+  },
   coverImagePicker: {
     paths: ["features/cover-image-picker.feature"],
     require: ["features/step_definitions/cover-image-picker.steps.js"],

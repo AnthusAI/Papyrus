@@ -26,11 +26,12 @@ ANY_LANGUAGE = "*"
 GUIDANCE = "guidance"
 
 
-def resolve_rules(client: Any, section: str | None, language: str | None, channel: str) -> dict[str, Any]:
-    """The site's writing guidelines resolved for the channel (and the section and language, when given): the answer of ``guidelines.resolve_guidelines``."""
+def resolve_rules(client: Any, section: str | None, language: str | None, channel: str, files: Any = None) -> dict[str, Any]:
+    """The site's writing guidelines resolved for the channel (and the section and language, when given): the answer of ``guidelines.resolve_guidelines``. ``files`` is where the
+    guideline documents are kept (the guidelines door's S3 files in the service function; the store's own attachments when None)."""
     from papyrus_content.guidelines import GuidelineStore, resolve_guidelines
 
-    return resolve_guidelines(GuidelineStore(client), "writing", section, language=language, channel=channel)
+    return resolve_guidelines(GuidelineStore(client, files), "writing", section, language=language, channel=channel)
 
 
 def render(channel: str, text: str) -> dict[str, Any]:
