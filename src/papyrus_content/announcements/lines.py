@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from typing import Any, Iterator, Mapping
 
+from . import delivery_text as dt
 from . import link_reads
 from .attempts import shown
 from .blocked_drafts import blocked_for_check, open_flag
@@ -47,7 +48,14 @@ FLAG_MARK = "flag"
 REVIEW_SHOWN_IN = (*LIVE_STATES, SENT, FAILED)
 CHECK_FAILED_WORDS, CHECK_FAILED_MARK = "The checks on its words failed", "shield-alert"
 #: Every mark (a Lucide icon name) a line, an attention item or a flag can say; the console draws each one (``components/announcement-marks.tsx``).
-MARKS = (*(mark for mark, _ in STATE_SHOWN.values()), OVERDUE_MARK, UNKNOWN_MARK, FLAG_MARK, CHECK_FAILED_MARK, *APPROVAL_MARKS)
+#: The edit window, who last edited the words and whether a person has touched them, each in words and a mark (PPY-9c6b89).
+EDITING_OPEN = ("pencil", "Editing open")
+EDITING_LOCKED = ("lock", "Locked: this version goes")
+EDITING_CLOSED = ("lock", "Editing closed")
+TOUCHED_BY_PERSON = ("user-pen", "A person has edited it")
+UNTOUCHED = ("bot", "No person has edited it")
+MARKS = (*(mark for mark, _ in STATE_SHOWN.values()), OVERDUE_MARK, UNKNOWN_MARK, FLAG_MARK, CHECK_FAILED_MARK, *APPROVAL_MARKS,
+         EDITING_OPEN[0], EDITING_LOCKED[0], TOUCHED_BY_PERSON[0], UNTOUCHED[0])
 
 
 def is_overdue(row: Mapping[str, Any], now: str) -> bool:
@@ -79,8 +87,39 @@ def delivery_line(row: Mapping[str, Any], now: str) -> dict[str, Any]:
         "waitingFor": row.get("waitingFor"), "nextAttemptAt": row.get("nextAttemptAt"), "blockedReason": row.get("blockedReason"),
         "attempts": len(log), "lastAttempt": _attempt(last) if last else None,
         "resultUrl": row.get("resultUrl"), "attention": attention, "rule": matched_rule(row),
+        "editing": editing_of(row), "lastEditor": last_editor_of(row), "humanTouched": human_touched_of(row),
     }
     return line
+
+
+def editing_of(row: Mapping[str, Any]) -> dict[str, Any]:
+    """Whether the words can still be edited: ``open`` until the lock time (the console adds when), ``locked`` once a version is locked to go, ``closed`` once the Delivery is
+    no longer live. The time is the one the Delivery has: its lock time, else its release time."""
+    if row.get("state") not in LIVE_STATES:
+        mark, words = EDITING_CLOSED
+        return {"state": "closed", "words": words, "mark": mark, "until": None}
+    if row.get("lockedVersion") is not None:
+        mark, words = EDITING_LOCKED
+        return {"state": "locked", "words": f"{words} (version {int(row['lockedVersion'])})", "mark": mark, "until": None}
+    mark, words = EDITING_OPEN
+    return {"state": "open", "words": words, "mark": mark, "until": row.get("lockAt") or row.get("releaseAt")}
+
+
+def last_editor_of(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Who saved the newest version of the words, and when; None for a draft that has no words yet."""
+    entry = dt.head_entry(row) if row.get("version") is not None else None
+    if entry is None:
+        return None
+    by, owner = str(entry.get("by") or ""), str(entry.get("owner") or dt.MACHINE)
+    words = f"Last edited by {by}" if owner == dt.HUMAN else "Last drafted by the machine"
+    return {"by": by, "owner": owner, "version": int(entry["number"]), "at": entry.get("at"), "words": words}
+
+
+def human_touched_of(row: Mapping[str, Any]) -> dict[str, Any]:
+    """Whether any person has changed the words in any version, kept or since replaced. A person's save is a version owned by a person."""
+    touched = any(entry.get("owner") == dt.HUMAN for entry in dt.versions_of(row))
+    mark, words = TOUCHED_BY_PERSON if touched else UNTOUCHED
+    return {"touched": touched, "words": words, "mark": mark}
 
 
 def matched_rule(row: Mapping[str, Any]) -> str | None:

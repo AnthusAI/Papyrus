@@ -1,0 +1,24 @@
+"use client";
+
+/**
+ * The newsroom's front end for the announcements write door: `announcementsWrite`, which takes a person's decision about one Delivery. The draft editor saves the next version of
+ * a Delivery's words through it (`announcements_draft`). The door takes who is asking from the signed-in session and writes with the service's own role, because the person's own
+ * credential may not write Delivery records; the browser only says which operation and its input. A request id names each save, so a retried request is the same save.
+ */
+import { generateClient } from "aws-amplify/data";
+import { configureAmplifyClient } from "../components/amplify-client-provider";
+import { callImageOperation, type ImageEnvelope, type ImageOperations } from "./images/operations.generated";
+
+const GRAPHQL_WRITE = `mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!) { announcementsWrite(op: $op, input: $input, requestId: $requestId) }`;
+
+/** What the draft editor asks of the write door: one operation. The demo answers it from memory. */
+export type AnnouncementsWriteDoor = (op: "announcements_draft", input: ImageOperations["announcements_draft"]["input"]) => Promise<ImageEnvelope<ImageOperations["announcements_draft"]["result"]>>;
+
+export const announcementsWriteDoor: AnnouncementsWriteDoor = (op, input) => callImageOperation(op, input, async ({ op: name, input: body }) => {
+  configureAmplifyClient();
+  const client = generateClient({ authMode: "userPool" });
+  const response = (await client.graphql({ query: GRAPHQL_WRITE, variables: { op: name, input: JSON.stringify(body ?? {}), requestId: crypto.randomUUID() } })) as { data?: Record<string, unknown>; errors?: { message?: string }[] };
+  if (response.errors?.length) throw new Error("The announcements service did not answer. Nothing was saved.");
+  const raw = response.data?.announcementsWrite;
+  return typeof raw === "string" ? JSON.parse(raw) : raw;
+});

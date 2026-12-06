@@ -389,6 +389,8 @@ _ENTRIES = dict([
      "DELIVERY_ID CANDIDATE --replaces N [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
   _e("announcements versions", "List a Delivery's versions and candidates: who saved each, when, what it replaced and which blocks are pinned. With a version or a candidate, its words.",
      "DELIVERY_ID [--version N] [--candidate TEXT] [--input-file PATH]", "editor", "reads", "announcements"),
+  _e("announcements preview", "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.",
+     "DELIVERY_ID [--version N] [--text TEXT] [--language TEXT] [--input-file PATH]", "editor", "reads", "announcements"),
   _e("announcements pinned", "Change or unpin a block a person pinned, as the next version.",
      "DELIVERY_ID --replaces N --block N [--text TEXT] [--unpin | --no-unpin] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
   _e("announcements release", "Release a Delivery: hand it to its channel now.", "DELIVERY_ID [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),

@@ -21,16 +21,20 @@ import {
   ANY_RULE_WORDS, NO_BACKLOG_WORDS, RULES_NEEDED_WORDS, callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, newRule, pauseText, ruleWords, setupSteps, toggled,
   type AnnouncementFailure, type AnnouncementMode, type AnnouncementRule, type AnnouncementSettings, type OpportunitySettings, type XStatus, type XUsage,
 } from "../lib/announcements-model";
-import { getPublicNewsroomBasePath } from "../lib/newsroom-base-path";
+import { getPublicNewsroomBasePath, newsroomHref } from "../lib/newsroom-base-path";
+import { getNewsroomNavHref } from "../lib/newsroom-nav";
 import { AnnouncementsList } from "./announcement-lines";
 
 import { OpportunitiesRunHistory } from "./opportunities-run-history";
+import { OpportunityBriefFields, OpportunityInbox, RankedOpportunity, type OpportunityBrief, type OpportunityCandidate } from "./opportunities-inbox";
 import { OpportunityXReply } from "./opportunity-x-reply";
 
 type Message = { kind: "ok" | "problem"; text: string } | null;
 type Section = { id: string; title: string };
 type OpportunityCapture = {
   runId?: string;
+  candidate?: OpportunityCandidate | null;
+  candidateError?: string;
   capture: Record<string, { data: { id: string; conversation_id?: string; text: string }[]; meta: { more_available?: boolean } }>;
   receipt: { publicPosts: number; postsReturnedByX: number; usersReturnedByX: number; reservedUsd: string; estimatedUsd: string };
 };
@@ -82,6 +86,9 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   const [timing, setTiming] = useState<TimingFields>({ windowMinutes: "", lockLeadMinutes: "" });
   const [opportunityQuery, setOpportunityQuery] = useState("");
   const [capture, setCapture] = useState<OpportunityCapture | null>(null);
+  const [opportunityBrief, setOpportunityBrief] = useState<OpportunityBrief | null>(null);
+  const [decisionRevision, setDecisionRevision] = useState(0);
+  const incompleteBrief = opportunityBrief !== null && (!opportunityBrief.keywords.length || !opportunityBrief.evidence.trim() || !opportunityBrief.contribution.trim());
   const captureInFlight = useRef(false);
   const [replyTarget, setReplyTarget] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -223,7 +230,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     captureInFlight.current = true;
     try {
       await act("opportunities", async () => {
-        const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10 });
+        const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10, ...(opportunityBrief ? { brief: opportunityBrief } : {}) });
         if (live.current) setHistoryRevision((value) => value + 1);
         if (isFailure(result)) {
           const run = result.runId ? ` Search run: ${result.runId}.` : "";
@@ -399,7 +406,8 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
             <span>X search query</span>
             <input value={opportunityQuery} maxLength={4096} onChange={(event) => setOpportunityQuery(event.target.value)} disabled={busy !== null} />
           </label>
-          <button type="button" className="announcements__button" disabled={busy !== null || !opportunityQuery.trim()} onClick={() => void runOpportunitySearch()}>
+          <OpportunityBriefFields disabled={busy !== null} onChange={setOpportunityBrief} />
+          <button type="button" className="announcements__button" disabled={busy !== null || !opportunityQuery.trim() || incompleteBrief} onClick={() => void runOpportunitySearch()}>
             Search X (up to {formatMoney(worstSearchCost)} reserved)
           </button>
         </> : <p className="announcements__quiet">Search needs an active connection and enabled search settings.</p>}
@@ -407,6 +415,10 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           <strong>Last successful search: {Object.keys(capture.capture)[0]}</strong>
           <span>{capture.receipt.publicPosts} public posts. Estimated USD {capture.receipt.estimatedUsd}; reserved USD {capture.receipt.reservedUsd}.</span>
           {capture.runId ? <span>Search run: {capture.runId}</span> : null}
+          {capture.candidate && capture.runId ? <RankedOpportunity key={capture.runId} candidate={capture.candidate} runId={capture.runId} api={api}
+            onDecision={() => setDecisionRevision((value) => value + 1)} /> : null}
+          {capture.candidateError ? <p role="status">{capture.candidateError}</p> :
+            capture.candidate === null ? <p>No eligible sourced contribution on this search page.</p> : null}
           {Object.values(capture.capture).flatMap((page) => page.data).length ? <ul>
             {Object.values(capture.capture).flatMap((page) => page.data).filter((post) => /^[0-9]{1,20}$/.test(post.id)).map((post) =>
               <li key={post.id}><p>{post.text}</p>
@@ -424,6 +436,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           {Object.values(capture.capture).some((page) => page.meta.more_available) ? <p>Showing one page. More posts may exist on X.</p> : null}
           <button type="button" className="announcements__button" onClick={downloadOpportunityCapture}>Download for offline matching</button>
         </div> : null}
+        <OpportunityInbox api={api} revision={decisionRevision} />
         <OpportunitiesRunHistory api={api} revision={historyRevision} searchEnabled={savedOpportunities.enabled} />
       </Card> : null}
 
@@ -633,7 +646,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
       ) : null}
 
       <Card title="Announcements" note="Where each Story was announced, one line for each channel." id="list">
-        <AnnouncementsList door={door} />
+        <AnnouncementsList door={door} editHref={(line) => getNewsroomNavHref(newsroomHref("announcements", encodeURIComponent(line.id)), isDemo)} />
       </Card>
     </div>
   );

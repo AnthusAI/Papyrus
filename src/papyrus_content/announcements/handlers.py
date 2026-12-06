@@ -143,13 +143,27 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
 
         return learned_examples.load(Deliveries(client), channel="x", kind="story_published", words_of=lambda text: LINK.sub("", text).strip())
 
+    def said(story):
+        from . import previous_said
+        from .x_announce import CHANNEL
+
+        settings = functions.read()
+        account = str(settings.get("accountId") or "")
+        if not account:
+            return None
+        def concepts_of(lineage):
+            return story_hashtags(client, lineage)
+
+        about = {story.lineage_id, *concepts_of(story.lineage_id)}
+        return previous_said.read_previous(Deliveries(client), channel=CHANNEL, account_id=account, about=about, subject_of=previous_said.subject_reader(client, concepts_of))
+
     if model and llm is None:
         llm, judge = _lazy_model()
     functions = functions or Functions(client)
     style = environment.get(STYLE_ENV, "html")
     return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, item_url_style=style), site_origin=origin,
                      guidelines_for=guidelines_for, llm=llm, judge=judge, model=DEFAULT_LLM_MODEL, learned=learned, guideline_layers=guideline_layers,
-                     hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status))
+                     hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status), said=said)
 
 
 def build_services(client: Any, environ: Mapping[str, str] | None = None, *, model: bool = False, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,

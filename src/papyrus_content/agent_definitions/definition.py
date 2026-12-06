@@ -12,6 +12,7 @@ One agent is one file, ``<id>.yaml``, in a folder under Git::
       schedule: {cron: "0 6 * * *", timeZone: America/New_York}      # optional; either or both
       dispatcher: localization        # or: an engine dispatcher starts each run with its input (DISPATCHERS); no feed wakes it
     serialBy: subject                 # subject | agent | key:<name>
+    foldedBy: agent                   # optional, and only for a paid agent: every change's wake waits on ONE quiet-window timer for the agent, not one for each subject
     paid: true
     safeToRepeat: false
     operations: {image_search: observe, image_apply: draft}          # each operation and the lowest rung that allows it
@@ -56,7 +57,7 @@ CORE_DIRECTORY = Path(__file__).parent / "core"
 TEMPLATE_LINES = ("trigger", "inputs", "decision", "mayWrite", "mustNever", "seenAndReversed", "records", "fails", "costAndBound", "measured", "gherkin")
 LIST_LINES = ("mayWrite", "mustNever", "gherkin")
 REQUIRED = ("schemaVersion", "id", "version", "responsibility", "procedure", "wakes", "serialBy", "paid", "safeToRepeat", "operations", "tier", "template")
-OPTIONAL = ("executor", "instructions")
+OPTIONAL = ("executor", "instructions", "foldedBy")
 FIELDS = (*REQUIRED, *OPTIONAL)
 #: What a person changes on the site, never in a definition. Naming one is refused so that a deploy can never move a rung, a pause, a budget or a model.
 POLICY_FIELDS = ("rung", "paused", "pausedReason", "budget", "budgetUsdPerRun", "quietWindow", "model", "loopLimit", "overrides")
@@ -71,6 +72,7 @@ _ID = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 _WORD = re.compile(r"^[a-z][a-z0-9_]*$")
 _PROCEDURE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,127}$")   # a procedure kind as the registry names it (references.curate), the same form as an Automation's procedureKey
 _KIND = re.compile(r"^[A-Z][A-Za-z0-9]*$")
+FOLDED_BY = ("agent",)
 _SERIAL = re.compile(r"^(?:subject|agent|key:[a-z][a-z0-9_]*)$")
 _CRON_FIELD = re.compile(r"^[0-9A-Za-z*/,\-?#]+$")
 _FEATURE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-/]*\.feature$")
@@ -248,6 +250,8 @@ def validate_definition(name: str, data: Any) -> list[Problem]:
         _wakes(data["wakes"], add)
     if "serialBy" in data and not (isinstance(data["serialBy"], str) and _SERIAL.match(data["serialBy"])):
         add("serialBy", "must be subject, agent, or key:<name>")
+    if "foldedBy" in data and (data["foldedBy"] not in FOLDED_BY or data.get("paid") is not True):
+        add("foldedBy", "is agent, and only for a paid agent: a free wake never waits, so there is nothing to fold. It makes all of the agent's wakes one timer, for an agent whose run reads everything that changed and not the one change that woke it")
     for flag in ("paid", "safeToRepeat"):
         if flag in data and not isinstance(data[flag], bool):
             add(flag, "must be true or false")

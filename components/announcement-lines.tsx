@@ -2,7 +2,8 @@
 import "./announcement-lines.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ListChecks, Megaphone, TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { ListChecks, Megaphone, Pencil, TriangleAlert } from "lucide-react";
 import { channelName, kindName, readDoor, waitingWords, type AnnouncementEntry, type AnnouncementsDoor, type AnnouncementsRecent, type DeliveryLine } from "../lib/announcement-lines";
 import { formatWhen } from "../lib/announcements-model";
 import { MarkIcon } from "./announcement-marks";
@@ -13,7 +14,8 @@ const OUTCOME_MARK = { started: "circle-help", unknown: "circle-help", sent: "ci
  * One Delivery as one line: the channel and account, its state, how it is reviewed, what it waits for, its last attempt, and what needs a person's eye. Every state is a mark and
  * words together (a flat fill only repeats them), so the line reads without colour. The words and marks are the backend's (`lines.py`).
  */
-export function DeliveryLineView({ line }: { line: DeliveryLine }) {
+export function DeliveryLineView({ line, editHref }: { line: DeliveryLine; editHref?: (line: DeliveryLine) => string | null }) {
+  const edit = editHref?.(line) ?? null;
   const waiting = waitingWords(line, formatWhen);
   return (
     <li className="ann-line" data-delivery-line={`${line.channel}#${line.accountId}`} data-delivery-state={line.state}>
@@ -25,6 +27,14 @@ export function DeliveryLineView({ line }: { line: DeliveryLine }) {
         ))}
       </p>
       {line.approval ? <p className="ann-line__review" data-delivery-review><MarkIcon mark={line.approval.mark} /> {line.approval.words}</p> : null}
+      {line.editing || line.lastEditor || line.humanTouched ? (
+        <p className="ann-line__quiet" data-delivery-effort>
+          {line.editing ? <span data-delivery-editing={line.editing.state}><MarkIcon mark={line.editing.mark} /> {line.editing.words}{line.editing.until ? ` until ${formatWhen(line.editing.until)}` : ""}</span> : null}
+          {line.lastEditor ? <> &middot; <span data-delivery-last-editor>{line.lastEditor.words}{line.lastEditor.at ? `, ${formatWhen(line.lastEditor.at)}` : ""}</span></> : null}
+          {line.humanTouched ? <> &middot; <span data-delivery-human-touched={String(line.humanTouched.touched)}><MarkIcon mark={line.humanTouched.mark} /> {line.humanTouched.words}</span></> : null}
+        </p>
+      ) : null}
+      {edit && line.lastEditor ? <p className="ann-line__quiet" data-delivery-edit><Link href={edit} className="ann-line__edit"><Pencil aria-hidden="true" size={14} /> Open the draft</Link></p> : null}
       {line.rule ? <p className="ann-line__review" data-delivery-rule><ListChecks aria-hidden="true" size={14} /> {line.rule}</p> : null}
       {waiting ? <p className="ann-line__quiet" data-delivery-waiting>{waiting}</p> : null}
       {line.lastAttempt ? (
@@ -39,7 +49,7 @@ export function DeliveryLineView({ line }: { line: DeliveryLine }) {
 }
 
 /** One Announcement: what decided it, when it goes, its one open review flag, and one line for each of its Deliveries. */
-export function AnnouncementView({ entry, showStories = false }: { entry: AnnouncementEntry; showStories?: boolean }) {
+export function AnnouncementView({ entry, showStories = false, editHref }: { entry: AnnouncementEntry; showStories?: boolean; editHref?: (line: DeliveryLine) => string | null }) {
   return (
     <section className="ann-entry" data-announcement-entry={entry.id} data-announcement-kind={entry.kind}>
       <header className="ann-entry__head">
@@ -56,7 +66,7 @@ export function AnnouncementView({ entry, showStories = false }: { entry: Announ
         </p>
       ) : null}
       <ul className="ann-lines" data-delivery-lines>
-        {entry.deliveries.map((line) => <DeliveryLineView key={line.id} line={line} />)}
+        {entry.deliveries.map((line) => <DeliveryLineView key={line.id} line={line} editHref={editHref} />)}
       </ul>
     </section>
   );
@@ -98,7 +108,7 @@ export function StoryAnnouncementsCard({ lineageId, door }: { lineageId: string;
  * The Announcements list: what is overdue first, then the Announcements newest first, one line for each Delivery. A page ends where the release time changes; "Show older" asks for the
  * page after it. It reads on open and when asked, and never subscribes to anything.
  */
-export function AnnouncementsList({ door }: { door: AnnouncementsDoor }) {
+export function AnnouncementsList({ door, editHref }: { door: AnnouncementsDoor; editHref?: (line: DeliveryLine) => string | null }) {
   const [first, setFirst] = useState<Read<AnnouncementsRecent>>({ status: "loading" });
   const [older, setOlder] = useState<AnnouncementEntry[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -145,12 +155,12 @@ export function AnnouncementsList({ door }: { door: AnnouncementsDoor }) {
       {overdue.length ? (
         <section className="ann-entry" data-announcements-overdue aria-label="Overdue">
           <header className="ann-entry__head"><strong>Overdue</strong><span className="ann-line__quiet">{overdue.length} {overdue.length === 1 ? "Delivery was" : "Deliveries were"} due and nothing was tried</span></header>
-          <ul className="ann-lines">{overdue.map((line) => <DeliveryLineView key={line.id} line={line} />)}</ul>
+          <ul className="ann-lines">{overdue.map((line) => <DeliveryLineView key={line.id} line={line} editHref={editHref} />)}</ul>
         </section>
       ) : null}
       {unknown ? <p className="ann-line__quiet" data-announcements-unknown>{unknown} {unknown === 1 ? "Delivery has" : "Deliveries have"} an attempt with no answer yet. Each stays &quot;Outcome unknown&quot; until Caducus settles it.</p> : null}
       {announcements.length + older.length === 0 ? <p className="ann-line__quiet" data-announcements-empty>Nothing has been announced yet.</p> : null}
-      {[...announcements, ...older].map((entry) => <AnnouncementView entry={entry} showStories key={entry.id} />)}
+      {[...announcements, ...older].map((entry) => <AnnouncementView entry={entry} showStories editHref={editHref} key={entry.id} />)}
       {olderProblem ? <Problem text={olderProblem} /> : null}
       {next ? <button type="button" className="ann-more" disabled={loadingOlder} onClick={() => void showOlder()} data-announcements-older>Show older announcements</button> : null}
     </div>

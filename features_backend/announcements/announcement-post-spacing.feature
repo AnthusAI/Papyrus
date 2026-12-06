@@ -78,3 +78,25 @@ Feature: Post spacing on one account
     When the worker sends the Delivery of "story-published:slow-water" for "x" "handle-1"
     And the worker sends the Delivery of "story-published:tide-pools" for "x" "handle-1"
     Then the Delivery of "story-published:tide-pools" for "x" "handle-1" is "sent"
+
+  Scenario: Posts held until the same time go in the order they were released
+    Given the clock reads "2026-11-17T09:01:00Z"
+    And the decision "story-published:slow-water:first" of kind "story_published" is made for the Story "slow-water" with a release time "2026-11-17T08:58:00Z" and these Deliveries
+      | channel | account  | approval | text        |
+      | x       | handle-1 | none     | Older words |
+    And the clock reads "2026-11-17T09:02:00Z"
+    And the decision "story-published:tide-pools:second" of kind "story_published" is made for the Story "tide-pools" with a release time "2026-11-17T08:59:00Z" and these Deliveries
+      | channel | account  | approval | text        |
+      | x       | handle-1 | none     | Newer words |
+    And one worker serves the channel "x" account "handle-1" with post spacing of 30 minutes
+    And one X runner serves the account "handle-1" with post spacing of 30 minutes and a due index that lists the later release first
+    When the worker sends the Delivery of "story-published:slow-water" for "x" "handle-1"
+    And the clock reads "2026-11-17T09:10:00Z"
+    And the runner sends what is due
+    Then the Delivery of "story-published:tide-pools:second" for "x" "handle-1" is waiting for "post spacing" until "2026-11-17T09:32:00Z"
+    And the Delivery of "story-published:slow-water:first" for "x" "handle-1" is waiting for "post spacing" until "2026-11-17T09:32:00Z"
+    When the clock reads "2026-11-17T09:32:00Z"
+    And the runner sends what is due
+    Then the Delivery of "story-published:slow-water:first" for "x" "handle-1" is "sent"
+    And the Delivery of "story-published:tide-pools:second" for "x" "handle-1" is "ready"
+    And exactly 3 posts were made

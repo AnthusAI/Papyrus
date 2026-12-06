@@ -68,3 +68,46 @@ def open_for_decision_and_die(context, key, channel, account):
 
     attempt(context, lambda: Attempts(context.deliveries).open(row_for(context, key, channel, account)["id"], by="worker", now=context.now))
     assert context.error is None, context.error
+
+
+class LaterReleaseFirst:
+    """The Deliveries with their due index answering the later release first, the order that lets a tie go the wrong way."""
+
+    def __init__(self, deliveries):
+        self.deliveries = deliveries
+
+    def __getattr__(self, name):
+        return getattr(self.deliveries, name)
+
+    def due(self, now):
+        return sorted(self.deliveries.due(now), key=lambda row: str(row.get("releaseAt")), reverse=True)
+
+
+class SpacedSettings:
+    def __init__(self, spacing):
+        self.spacing = spacing
+
+    def read(self):
+        return {"spacing": self.spacing}
+
+
+class SendingControl:
+    """X is on and ready: the settings are only the post spacing."""
+
+    def __init__(self, spacing):
+        self.settings = SpacedSettings(spacing)
+
+    def ready_to_send(self):
+        return self.settings.read()
+
+
+@step('one X runner serves the account "{account:Q}" with post spacing of {minutes:d} minutes and a due index that lists the later release first')
+def runner_with_spacing(context, account, minutes):
+    from papyrus_content.announcements.x_runner import XRunner
+
+    context.x_runner = XRunner(LaterReleaseFirst(context.deliveries), None, channel_of(context), SendingControl({f"x#{account}": minutes}), by="worker")
+
+
+@step("the runner sends what is due")
+def runner_sends_due(context):
+    context.sent_due = context.x_runner.send_due(context.now)
