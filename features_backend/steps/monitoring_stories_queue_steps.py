@@ -389,7 +389,24 @@ def step_step_reads_own(context):
 def step_no_time(context, ):
     from unittest import mock
 
-    mock.patch("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9).start()
+    state(context).reserve_patch = mock.patch("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9)
+    state(context).reserve_patch.start()
+
+
+@when("the router has its time again")
+def step_time_again(context):
+    state(context).reserve_patch.stop()
+
+
+@then("no step is queued and the plan is stored with no step, still being planned")
+def step_stored_without_step(context):
+    held = state(context)
+    plan_id = held.lines[0]["planned"]["planId"]
+    head = held.store.get_any("hn", story_plan.head_key(held.publication, plan_id))
+    pointer = held.store.get_any("hn", story_plan.pointer_key(held.publication))
+    assert not held.sqs.sent and not [key for key in held.table.items if "#E#" in key[1]], held.table.items.keys()
+    assert (head["total"], head["planning"], pointer["planId"], pointer["finalized"]) == (0, "open", plan_id, False), (head, pointer)
+    assert story_plan.open_plan(held.store, "hn", held.publication)["planning"] is True
 
 
 @then("nothing of the plan is stored and no step is queued")
