@@ -37,7 +37,7 @@
     "siteBucket": "amplify-d2xke8ygmrzqpp-main-bra-sitebucket397a1860-dbdg2ccpq0bc",
     "edgeDistributionId": "EHJUVNTK7AFXH",
     "redirectsKvsArn": "arn:aws:cloudfront::712236451410:key-value-store/81c593f0-0b73-442c-8c18-60de9adbfbf4",
-    "appSyncApiId": "xcobakwl4jagvhdq54qc55flii",
+    "appSyncApiId": "<appsync-api-id>",
     "amplifyAppId": "d2xke8ygmrzqpp",
     "contentActionsFunction": "amplify-d2xke8ygmrzqpp-ma-papyruscontentactionsE8B-8zprEcWtpmPK",
     "plugins": [
