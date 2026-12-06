@@ -114,7 +114,7 @@ def setup(context):
     context.refusal = None
     context.send_refusal = None
     context.require_reviewed = False
-    context.reviewed_stories = set()
+    context.reviewed_stories = {}   # lineage -> when a person's review of it was stamped
     context.removal_crash = False
     s3, catalogue = FakeS3(), FakeTable()
     clock = iter(f"2026-11-16T00:{minute:02d}:{second:02d}Z" for minute in range(60) for second in range(60))
@@ -132,6 +132,9 @@ class Stamps:
 
     def reviewed(self, lineage, version):
         return lineage in self.context.reviewed_stories
+
+    def reviewed_at(self, lineage, version):
+        return self.context.reviewed_stories.get(lineage)
 
 
 def policy_state(context):
