@@ -524,11 +524,10 @@ def based_template(projector: Any, template: str | None) -> str | None:
     return template if template.startswith("/" + policy.root) else policy.path(template)
 
 
-def placed_items(client: Any, projector: Any) -> list[PublishedItem]:
-    """The published items, each with the address of its page. A snapshot lists an item as related coverage only with a title and an address, so a
-    projector that places no page for any published item (the default projector, run without the site's ``--static-dir``) would leave every entity
+def require_placed_pages(items: list[PublishedItem]) -> list[PublishedItem]:
+    """The published items already loaded, checked for page addresses. A snapshot lists an item as related coverage only with a title and an address, so
+    a projector that places no page for any published item (the default projector, run without the site's ``--static-dir``) would leave every entity
     without related coverage and say nothing. That is refused here, not built."""
-    items = published_items(client.list_published_item_summaries(), url_resolver(projector))
     if items and not any(item.url for item in items):
         raise ValueError(
             f"The projector places no page for any of the {len(items)} published items, so no entity could list its related coverage. "
@@ -540,7 +539,9 @@ def placed_items(client: Any, projector: Any) -> list[PublishedItem]:
 def load_knowledge_data(client: Any, projector: Any, options: dict[str, Any], *, needs_pages: bool = False) -> KnowledgeData:
     """The records a snapshot is built from. ``needs_pages``: the snapshot names its items by page address, so a projector that places none is refused;
     the wiki sync reads the same records without addresses."""
-    items = placed_items(client, projector) if needs_pages else published_items(client.list_published_item_summaries(), url_resolver(projector))
+    items = published_items(client.list_published_item_summaries(), url_resolver(projector))
+    if needs_pages:
+        require_placed_pages(items)
     if normalize_string(options.get("reference-documents")):  # Reference documents count as dated sources that cite their Reference's address
         items = [*items, *(document.as_item() for document in read_documents_file(options["reference-documents"]))]
     if normalize_string(options.get("monitor-records")):  # monitor records count in the data; they are never pages

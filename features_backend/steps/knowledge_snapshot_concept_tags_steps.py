@@ -15,7 +15,8 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content.knowledge_snapshot.commands import placed_items  # noqa: E402
+from papyrus_content.knowledge_snapshot.commands import require_placed_pages, url_resolver  # noqa: E402
+from papyrus_content.knowledge_snapshot.loaders import published_items  # noqa: E402
 from papyrus_content.knowledge_snapshot.builder import build_files, entity_file  # noqa: E402
 from papyrus_content.knowledge_snapshot.loaders import entity_node, links_and_relations, relations_of_nodes  # noqa: E402
 from papyrus_content.knowledge_snapshot.model import KIND_REFERENCE_DOCUMENT, KnowledgeData, PublishedItem, SnapshotOptions  # noqa: E402
@@ -159,7 +160,7 @@ def step_build_snapshot(context):
     store = concept_tag_world(context)
     node_rows = list(context.concept_tag_nodes.values())
     links, relations = links_and_relations(relations_of_nodes(store, node_rows))
-    stories = placed_items(StubClient(context.concept_tag_story_rows), SitePlacingArticles())
+    stories = published_items(StubClient(context.concept_tag_story_rows).list_published_item_summaries(), url_resolver(SitePlacingArticles()))
     for name, expected in context.concept_tag_expected_urls.items():  # the projector places each story where the feature says its page is
         assert next(item.url for item in stories if item.key == f"item-{name}") == expected, [(item.key, item.url) for item in stories]
     data = KnowledgeData(items=(*stories, *context.concept_tag_items), nodes=tuple(entity_node(row) for row in node_rows), links=tuple(links), relations=tuple(relations))
@@ -201,7 +202,7 @@ def step_projector_places_nothing(context):
 def step_load_published_stories(context):
     context.concept_tag_refusal = None
     try:
-        placed_items(StubClient(context.concept_tag_story_rows), context.concept_tag_projector)
+        require_placed_pages(published_items(StubClient(context.concept_tag_story_rows).list_published_item_summaries(), url_resolver(context.concept_tag_projector)))
     except ValueError as error:
         context.concept_tag_refusal = str(error)
 
