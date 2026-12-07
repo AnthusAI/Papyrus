@@ -103,12 +103,12 @@ def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) 
     return {"settings": services.control.settings.read(), "released": _release(services, by)}
 
 
-def pause_announcements(services: Services, *, by: str) -> dict[str, Any]:
-    return services.control.settings.manual_pause(True, by)
+def pause_announcements(services: Services, *, by: str, reason: str | None = None) -> dict[str, Any]:
+    return services.control.settings.manual_pause(True, by, reason)
 
 
-def resume_announcements(services: Services, *, by: str) -> dict[str, Any]:
-    document = services.control.settings.manual_pause(False, by)
+def resume_announcements(services: Services, *, by: str, reason: str | None = None) -> dict[str, Any]:
+    document = services.control.settings.manual_pause(False, by, reason)
     return {"released": _release(services, by), "settings": document}
 
 

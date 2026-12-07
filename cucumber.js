@@ -220,6 +220,11 @@ module.exports = {
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
     format: ["summary"],
   },
+  newsroomAnnouncementsPage: {
+    paths: ["features/newsroom-announcements-page.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
+    format: ["summary"],
+  },
   newsroomDraftEditor: {
     paths: ["features/newsroom-draft-editor.feature"],
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js"],

@@ -520,6 +520,39 @@ def resume(context):
     call(context, "ryan", "announcementsPause", paused=False)
 
 
+@step('ryan pauses announcements because "{reason}"')
+def pause_because(context, reason):
+    call(context, "ryan", "announcementsPause", paused=True, reason=reason)
+
+
+@step('ryan resumes announcements because "{reason}"')
+def resume_because(context, reason):
+    call(context, "ryan", "announcementsPause", paused=False, reason=reason)
+
+
+@step('the pause says "{reason}"')
+def pause_says(context, reason):
+    assert context.settings.read()["pause"]["detail"] == reason
+
+
+@step('the settings keep the last pause by "{who}" for "{reason}"')
+def keeps_last_pause(context, who, reason):
+    last = context.settings.read()["pause"]["lastPause"]
+    assert last["by"] == who and last["detail"] == reason and last["reason"] == "manual" and last["at"], last
+
+
+@step('the settings {still} keep the last resume by "{who}" saying "{reason}"')
+@step('the settings keep the last resume by "{who}" saying "{reason}"')
+def keeps_last_resume(context, who, reason, still=None):
+    last = context.settings.read()["pause"]["lastResume"]
+    assert last["by"] == who and last["detail"] == reason and last["at"], last
+
+
+@step("the settings keep no last resume")
+def keeps_no_resume(context):
+    assert "lastResume" not in context.settings.read()["pause"]
+
+
 @step('the pause names "{who}"')
 def pause_names(context, who):
     assert context.settings.read()["pause"]["by"] == who

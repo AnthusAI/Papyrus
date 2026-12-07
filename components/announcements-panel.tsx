@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Ban, Check, CircleCheck, CirclePause, CirclePlay, CircleX, Clock, Copy, FlaskConical, KeyRound, ListChecks, Megaphone, Plug, Plus, Power, Save, Send, ShieldCheck, Star, Trash2, TriangleAlert, Unplug, UserCheck,
+  Ban, Check, CircleCheck, CircleX, Clock, Copy, FlaskConical, KeyRound, ListChecks, Megaphone, Plug, Plus, Power, Save, Send, ShieldCheck, Star, Trash2, TriangleAlert, Unplug, UserCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { callAnnouncements, type AnnouncementsApi } from "../lib/announcements-client";
@@ -18,12 +18,13 @@ import {
 } from "../lib/announcement-review-timing";
 import {
   MODE_OPTIONS, QUALITY_FLOOR_STARS, SETUP_INTRO, STAR_CHOICES, STORY_TYPE_OPTIONS, X_PRICING_URL, X_STATE_STORAGE_KEY,
-  ANY_RULE_WORDS, NO_BACKLOG_WORDS, RULES_NEEDED_WORDS, callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, newRule, pauseText, ruleWords, setupSteps, toggled,
+  ANY_RULE_WORDS, NO_BACKLOG_WORDS, RULES_NEEDED_WORDS, callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, newRule, ruleWords, setupSteps, toggled,
   type AnnouncementFailure, type AnnouncementMode, type AnnouncementRule, type AnnouncementSettings, type OpportunitySettings, type XStatus, type XUsage,
 } from "../lib/announcements-model";
 import { getPublicNewsroomBasePath, newsroomHref } from "../lib/newsroom-base-path";
 import { getNewsroomNavHref } from "../lib/newsroom-nav";
 import { AnnouncementsList } from "./announcement-lines";
+import { AnnouncementsPauseCard } from "./announcements-pause";
 
 import { OpportunitiesRunHistory } from "./opportunities-run-history";
 import { OpportunityBriefFields, OpportunityInbox, RankedOpportunity, type OpportunityBrief, type OpportunityCandidate } from "./opportunities-inbox";
@@ -182,13 +183,6 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     return { kind: "ok", text: "Disconnected. The permission was removed at X and the stored token was deleted. Announcements are paused." };
   });
 
-  const setPaused = (paused: boolean) => act("pause", async () => {
-    const result = await api("announcementsPause", { paused });
-    if (isFailure(result)) return { kind: "problem", text: failureText(result) };
-    await load();
-    return { kind: "ok", text: paused ? "Announcements are paused." : "Announcements are running again." };
-  });
-
   const saveSettings = () => act("save", async () => {
     if (!draft) return null;
     const result = await api("announcementsSaveSettings", { settings: draft });
@@ -287,16 +281,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     <div className="announcements" data-news-desk-admin-panel="announcements">
       <Heading />
 
-      <section className="announcements__pause" data-announcements-pause data-paused={saved.pause.paused ? "true" : "false"} aria-labelledby="ann-pause">
-        {saved.pause.paused ? <CirclePause aria-hidden="true" size={22} /> : <CirclePlay aria-hidden="true" size={22} />}
-        <div>
-          <strong id="ann-pause">{saved.pause.paused ? "Announcements are paused" : "Announcements are not paused"}</strong>
-          <p data-announcements-pause-text>{pauseText(saved.pause)}</p>
-        </div>
-        <button type="button" className="announcements__button" disabled={disabled} onClick={() => void setPaused(!saved.pause.paused)} data-announcements-pause-switch>
-          {saved.pause.paused ? <><CirclePlay aria-hidden="true" size={16} /> Resume announcements</> : <><CirclePause aria-hidden="true" size={16} /> Pause announcements</>}
-        </button>
-      </section>
+      <AnnouncementsPauseCard api={api} pause={saved.pause} canChange={isAdmin} onChanged={load} />
 
       {!isAdmin ? <p className="announcements__quiet" data-announcements-readonly>Only an admin can change these settings.</p> : null}
       {message ? <p className="announcements__notice" data-kind={message.kind} role="status" data-announcements-message>{message.kind === "ok" ? <Check aria-hidden="true" size={18} /> : <TriangleAlert aria-hidden="true" size={18} />} {message.text}</p> : null}

@@ -34,7 +34,16 @@ export function createFixtureApi(initial?: { connected?: boolean }): Announcemen
         settings = { ...settings, pause: { paused: true, reason: "disconnected", detail: "The X account was disconnected.", by: "demo", at: new Date().toISOString() } };
         return { ok: true, status, settings };
       case "announcementsPause":
-        settings = { ...settings, pause: input.paused ? { paused: true, reason: "manual", detail: "Paused by hand.", by: "demo", at: new Date().toISOString() } : { paused: false, reason: null, detail: null, by: null, at: null } };
+        {
+          const now = new Date().toISOString();
+          const reason = typeof input.reason === "string" && input.reason.trim() ? input.reason.trim() : null;
+          const was = settings.pause;
+          settings = { ...settings, pause: input.paused
+            ? { paused: true, reason: "manual", detail: reason ?? "Paused by hand.", by: "demo", at: now, ...(was.lastResume ? { lastResume: was.lastResume } : {}) }
+            : was.paused
+              ? { paused: false, reason: null, detail: null, by: null, at: null, lastPause: { reason: was.reason, detail: was.detail, by: was.by, at: was.at }, lastResume: { by: "demo", at: now, detail: reason } }
+              : was };
+        }
         return { ok: true, settings };
       case "announcementsSaveSettings": {
         const proposed = input.settings as AnnouncementSettings;

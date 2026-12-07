@@ -646,7 +646,7 @@ SETTINGS = record({
     "budget": {"type": ["number", "null"], "description": "Dollars for each X billing cycle. No default."}, "billingCycleDay": {"type": ["integer", "null"]},
     "prices": {"type": "object", "description": "X's price list: createPost, createPostWithUrl, deletePost, readPost in dollars, and asOf, the date it was copied."},
     "labelConfirmed": flag(), "spacing": {"type": "object", "description": "Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing."},
-    "pause": {"type": "object", "description": "paused, reason (budget, disconnected or manual), detail, by and at."},
+    "pause": {"type": "object", "description": "paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why)."},
     "editWindows": many(EDIT_WINDOW),
 }, ("mode",))
 _EX_SETTINGS = {"mode": "dry_run", "rules": [{"storyTypes": ["article"], "sections": [], "minStars": 5, "effectiveFrom": "2026-11-12T10:00:00Z"}], "requireReviewedSource": False, "budget": 10, "billingCycleDay": 1,
@@ -685,7 +685,7 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "announcements_pause", ("pause",), "Pause announcements: nothing is posted, and an X Delivery that comes due waits as Blocked: paused.", "write",
-        obj({}),
+        obj({"reason": text("Why it is paused, in a few words. It is kept beside who paused and when.")}),
         record({"paused": flag(), "pausedBy": text(), "pausedAt": text(), "pauseReason": text()}, ("paused",)), (),
         (Example({}, {"paused": True, "pausedBy": "Ada Admin", "pausedAt": "2026-11-13T10:02:00Z", "pauseReason": "Paused by hand."}),), group="announcements",
         notes="The site's announcements function lets only an admin change the pause. Announcements also pause by themselves, for the budget or a broken X connection, and say why.",
@@ -693,7 +693,8 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "announcements_resume", ("resume",), "Resume announcements and put back the X Deliveries that waited.", "write",
-        obj({}), record({"released": many({"type": "object"}), "paused": flag()}, ("released", "paused")), (),
+        obj({"reason": text("Why it is resumed, in a few words. It is kept with who resumed and when (`settings show` lists it as the pause's lastResume).")}),
+        record({"released": many({"type": "object"}), "paused": flag(), "lastResume": {"type": ["object", "null"], "description": "Who resumed, when and why: by, at and detail."}}, ("released", "paused")), (),
         (Example({}, {"released": [], "paused": False}),), group="announcements",
         agent_rung=PERSON_ONLY,
     ),
