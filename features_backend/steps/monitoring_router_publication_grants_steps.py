@@ -45,3 +45,13 @@ def both(context):
 def limits(context):
     assert TEMPLATE.read_text().count("Roles: [!Ref RouterRole]") <= 20
     passed(context.size_result)
+
+
+@when("the router role's table grant is read")
+def table_grant(context):
+    context.batch_result = pytest("test_monitoring_router.py", "router_role_may_batch_write_its_own_table_only")
+
+
+@then("it allows batch writes on the monitoring table and on no other resource")
+def batch_writes(context):
+    passed(context.batch_result)
