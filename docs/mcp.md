@@ -50,6 +50,16 @@ OAuth clients use authorization code with PKCE S256 and registered redirects. Ac
 
 For a reproducible, not-yet-run ChatGPT host trial and registered public-client manifest example, see [MCP host trial](mcp-host-trial.md).
 
+## Renewable staff access
+
+Off by default and a separate opt-in on top of MCP: `"renewableStaff": true` in `cms.mcp` (site.json) sets `PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF`, or `features.mcpRenewableStaff: true` in the site's backend settings. It needs `mcp`, Google sign-in and the console origin. A site without it synthesizes exactly as before, and its grants keep the shorter deadline described in [MCP OAuth](mcp-oauth.md).
+
+When on, the site's existing publication user pool gets one more app client, `papyrus-mcp-staff`, used only by the private grant service. It is public and Google-only, takes the authorization code grant with one exact callback, `<console origin>/mcp/callback`, enables token revocation and refresh-token rotation with no retry grace, and signs 15 minute access and ID tokens with a seven day refresh token. Password, SRP, custom, implicit, client-credentials and legacy refresh-token flows are off. The identity pool does not trust it, so its tokens never become AWS credentials. PKCE S256 is applied by the grant service on each authorization request; Cognito has no stack setting that forces it on a public client. The callback route and the token exchange arrive with the grant service's renewal slice; until then nothing signs in on this client.
+
+The backend also tells the curation Lambda the client's ID (`CURATION_MCP_CLIENT_ID`) next to the web and CLI client IDs, so a connected agent decides as the verified person but can never approve, create, list, deny or revoke a delegation (see [story reporting](story-reporting.md)). The build refuses an agent client that equals the web or CLI client, or a missing client ID. The grant function receives the pool, region, client, exact callback and token endpoint as its own environment (`MCP_STAFF_*`); `staff_provider.py` there verifies tokens against exactly those: signature, issuer, token use, app client, expiry, matching subject, username and authentication time, the initial nonce and a staff group.
+
+Do not turn it on for a production site as part of the review of the client itself. Whether Cognito managed login returns a fresh, signed authentication time after the previous deadline must be proven on the isolated HTTPS pilot before a site relies on renewal; a site that cannot prove it stays on the shorter grant.
+
 ## Verification and limits
 
 Run `npm run test:mcp-integration` locally for seeded staff and reader protocol, access, disabled-state, App and infrastructure checks. Run the other MCP transport, OAuth and domain checks in CI; these use fakes and make no AWS calls. To check a configured site after its normal release, use a registered client to discover the protected resource, complete consent, list tools and read a permitted record. Verify an unauthenticated call is challenged and a reader cannot call a staff tool. Do not include bearer tokens or private identity claims in logs or reports.

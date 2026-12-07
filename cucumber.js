@@ -22,6 +22,16 @@ module.exports = {
     require: ["features/step_definitions/mcp-oauth.steps.js"],
     format: ["summary"],
   },
+  mcpConnections: {
+    paths: ["features/mcp/connections.feature"],
+    require: ["features/step_definitions/mcp-connections.steps.js"],
+    format: ["summary"],
+  },
+  mcpOAuthDiagnostics: {
+    paths: ["features/mcp/oauth-diagnostics.feature"],
+    require: ["features/step_definitions/mcp-oauth-diagnostics.steps.js"],
+    format: ["summary"],
+  },
   mcpSiteIntegration: {
     paths: ["features/mcp/site-integration.feature"],
     require: ["features/step_definitions/mcp-site-integration.steps.js"],

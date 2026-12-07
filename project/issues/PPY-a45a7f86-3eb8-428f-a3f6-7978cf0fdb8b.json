@@ -19,9 +19,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "524dad5b-2719-46cb-a4a1-8b047d8426bc",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2144 (feat/PPY-a45a7f-mcp-connections): owner-index GSI + list/disconnect in the grant service, /mcp/connections page (Origin, sealed CSRF, fresh session), links in newsroom account menu and reader Settings. Provider revocation not wired (no upstream refresh grant); hook exists, failure redacted. One GSI added to the grants table this release. Local tests pass; real-host proof pending deploy.",
+      "created_at": "2026-12-07T12:54:52.910424Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-06T11:34:10.762854Z",
-  "updated_at": "2026-11-06T11:35:23.995258Z",
+  "updated_at": "2026-12-07T12:54:52.911006Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

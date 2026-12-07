@@ -7,8 +7,11 @@ export type McpOAuthRequest =
   | { operation: "exchange"; code: string; client: string; redirect: string; resource: string; verifier: string }
   | { operation: "refresh"; token: string; client: string; resource: string }
   | { operation: "revoke"; token: string; client: string }
+  | { operation: "list"; kind: "staff" | "reader"; subject: string; cursor?: string }
+  | { operation: "disconnect"; kind: "staff" | "reader"; subject: string; grant: string }
   | { operation: "issue"; client: string; redirect: string; resource: string; challenge: string; principal: McpPrincipal; upstream_expiry: number; transaction_id: string };
-export type McpOAuthResult = { principal: McpPrincipal | null } | { code: string }
+export type McpConnection = { id: string; client: string; approved: number; expires: number; state: "active" | "pending" | "expired" | "revoked" };
+export type McpOAuthResult = { connections: McpConnection[]; next: string | null } | { disconnected: true } | { error: "not_found" } | { principal: McpPrincipal | null } | { code: string }
   | { access_token: string; refresh_token: string; token_type: "Bearer"; expires_in: number }
   | { error: "invalid_grant" | "invalid_request" } | Record<string, never>;
 export type McpOAuthConfig = { functionArn: string; origin: string };
@@ -37,6 +40,10 @@ function isResult(operation: McpOAuthRequest["operation"], result: unknown): res
   if (!result || typeof result !== "object" || Array.isArray(result)) return false;
   const value = result as Record<string, unknown>;
   if (value.error === "invalid_grant" || value.error === "invalid_request") return true;
+  if (operation === "disconnect") return value.disconnected === true || value.error === "not_found";
+  if (operation === "list") return (value.next === null || typeof value.next === "string") && Array.isArray(value.connections)
+    && value.connections.every((c: Record<string, unknown>) => !!c && typeof c.id === "string" && typeof c.client === "string" && Number.isSafeInteger(c.approved) && Number.isSafeInteger(c.expires)
+      && ["active", "pending", "expired", "revoked"].includes(c.state as string));
   if (operation === "revoke") return Object.keys(value).length === 0;
   if (operation === "issue") return typeof value.code === "string" && value.code.length > 0;
   if (operation === "verify") {

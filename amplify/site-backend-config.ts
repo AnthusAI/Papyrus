@@ -387,6 +387,8 @@ export type PapyrusSiteBackendConfig = {
     cliRemoteLogin?: boolean;
     /** Opt in to the private MCP grant service. */
     mcp?: boolean;
+    /** Renewable staff MCP access: adds a distinct MCP agent app client to the site's user pool (docs/mcp.md). Needs `mcp`. Off unless true or PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF=true. */
+    mcpRenewableStaff?: boolean;
     /** The CLI signs in on the registered Prospectus federation client (docs/cli-login.md "Which client"). Off unless true or PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT=true. */
     cliOnFederationClient?: boolean;
   };
