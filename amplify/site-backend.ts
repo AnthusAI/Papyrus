@@ -587,7 +587,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     if (backendTenantId && !singlePublication) throw new Error("MCP Reference decisions on a backend with PAPYRUS_TENANT_ID need PAPYRUS_SINGLE_PUBLICATION_BACKEND=true.");
     const categoryActionLambda = backend.categoryAction.resources.lambda as LambdaFunction;
     categoryActionLambda.addEnvironment("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true");
-    if (backendTenantId && singlePublication) categoryActionLambda.addEnvironment("PAPYRUS_MCP_REFERENCE_ONE_PUBLICATION", "true");
+    if (backendTenantId && singlePublication) categoryActionLambda.addEnvironment("PAPYRUS_SINGLE_PUBLICATION_BACKEND", "true");
     // The decision commits with a guard on the lineage's next version in one transaction (docs/mcp.md#reference-decisions).
     wireMcpReferenceDecisionTable(categoryActionLambda, backend.data.resources.tables);
   }

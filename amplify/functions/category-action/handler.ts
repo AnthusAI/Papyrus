@@ -418,7 +418,7 @@ function requireAgentReferenceDecisions(event: { identity?: unknown }) {
   const context = currentTenantContext();
   if (context.mode === "shared") throw new Error("Reference agent decisions are not available on a shared stack.");
   // A backend that carries a tenant decides References only when it declares one publication: Reference rows carry no tenant authorization.
-  if (context.tenantId && process.env.PAPYRUS_MCP_REFERENCE_ONE_PUBLICATION !== "true") throw new Error("Reference agent decisions are not enabled for this backend.");
+  if (context.tenantId && !context.singlePublication) throw new Error("Reference agent decisions are not enabled for this backend.");
 }
 
 /** The tenant the Reference was stamped for, when it was stamped, is the backend's tenant. */

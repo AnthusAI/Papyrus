@@ -108,6 +108,14 @@ def tenant_id_from_environment() -> str | None:
     return validate_tenant_id(value) if value else None
 
 
+SINGLE_PUBLICATION_ENVIRONMENT_VARIABLE = "PAPYRUS_SINGLE_PUBLICATION_BACKEND"
+
+
+def single_publication_from_environment() -> bool:
+    """A dedicated stack that carries a tenant declares it serves that one publication (exactly ``true``); twin of the TypeScript helper."""
+    return tenant_id_from_environment() is not None and os.environ.get(SINGLE_PUBLICATION_ENVIRONMENT_VARIABLE) == "true"
+
+
 def configured_tenant_id(endpoint: str | None = None) -> str | None:
     """``PAPYRUS_TENANT_ID``, else the tenant the signed-in site that owns the endpoint publishes (the CLI only; None elsewhere)."""
     from .env import site_tenant_id
