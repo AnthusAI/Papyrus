@@ -1,0 +1,25 @@
+{
+  "id": "PPY-c494e051-77c7-4552-856f-03842b9e23d9",
+  "title": "X post spacing reads the account's recorded last post, not the newest Delivery",
+  "description": "Spacing inferred the account's last post from the newest-created Delivery with a post. Posts go out in a different order from creation, so on 2026-12-06 two posts went out in the same second. Fix: the account's last post time is its own record in the spend ledger table, claimed by a conditional write when an attempt opens and given back when it is refused; accounts with no record take the greatest post time over their Deliveries once.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T12:17:22.787976Z",
+  "updated_at": "2026-12-07T12:17:25.921332Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
