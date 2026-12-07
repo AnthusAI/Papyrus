@@ -1,0 +1,20 @@
+{
+  "id": "PPY-e57be668-0dd0-4f2d-a444-3c7536fa7c49",
+  "title": "Deploy render runs only when rendering inputs change",
+  "description": "ReprojectOnDeploy's DeployToken is job-<AWS_JOB_ID>, so every deploy re-renders the whole site (about 9 of 24 build minutes on MoM; latest run wrote 0 pages). Key the token to a fingerprint of the render code and inputs so unchanged deploys skip it; keep the rollback guard and the job-<n> transition safe. Tests + Gherkin.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3d905dde-4a01-467b-95b8-53abe6f9e1ef",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T21:41:05.992270Z",
+  "updated_at": "2026-12-07T21:41:30.474238Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

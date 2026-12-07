@@ -32,6 +32,7 @@ class BookmarkMonitorSource:
     reserve: Callable[[int], bool]
     deliver: Callable
     fetch: Callable
+    verify_destination: Callable[[str], None]
 
     def __call__(self, config: dict, resume: dict, now: str, can_read: Callable[[], bool]) -> tuple[dict, dict]:
         binding = self.binding
@@ -39,6 +40,8 @@ class BookmarkMonitorSource:
         if not grant or (config["siteId"], config["accountId"], config["sourceType"]) != (
                 binding.site_id, binding.account_id, binding.source):
             raise AnnouncementError("bookmark_monitor_not_connected", "This monitor has no matching bookmark read grant.")
+        if can_read():
+            self.verify_destination(now)
         cursor = resume.get("cursor") if resume.get("consentId") == grant.consent_id else None
         next_cursor = cursor
         counts = dict(new=0, unchanged=0, itemCount=0)

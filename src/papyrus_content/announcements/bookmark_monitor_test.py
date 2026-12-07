@@ -14,7 +14,7 @@ from .x_saved_signals import read_page
 
 @mock_aws
 def test_existing_scheduler_imports_bookmark_without_preview_and_keeps_budgeted_backlog_separate():
-    corpus = knowledge_corpus_id({"key": "mom"}, "tenant")
+    corpus = knowledge_corpus_id({"key": "news-research"}, "tenant")
     client = Memory(corpus)
     client.tenant_id = "tenant"
     table = boto3.resource("dynamodb", region_name="us-east-1").create_table(
@@ -41,7 +41,8 @@ def test_existing_scheduler_imports_bookmark_without_preview_and_keeps_budgeted_
                 "meta": {} if cursor else {"next_token": "next"}})
 
     allowance = [True, True, False, True, True]
-    adapter = BookmarkMonitorSource(binding, lambda: grant, lambda _: allowance.pop(0), lambda urls, now: deliver_bookmark_urls(client, binding, urls, now), fetch)
+    adapter = BookmarkMonitorSource(binding, lambda: grant, lambda _: allowance.pop(0), lambda urls, now: deliver_bookmark_urls(client, binding, urls, now), fetch,
+                                    lambda now: deliver_bookmark_urls(client, binding, (), now))
 
     def source(monitor_id, *args):
         assert monitor_id == monitor

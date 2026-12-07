@@ -79,4 +79,14 @@ def source_from_environment(environment: Mapping[str, str], table, monitor_id: s
             raise RuntimeError("Bookmark Reference intake did not confirm delivery.")
         return count
 
-    return BookmarkMonitorSource(binding, resolve, reserve, deliver, fetch)
+    def verify_destination(now):
+        # A zero-link intake validates the actual router binding without making a Reference or contacting X.
+        try:
+            deliver((), now)
+        except RuntimeError:
+            from .x_account import AnnouncementError
+
+            raise AnnouncementError("bookmark_destination_unavailable",
+                                    "The configured Reference library could not be verified. No X request was made.") from None
+
+    return BookmarkMonitorSource(binding, resolve, reserve, deliver, fetch, verify_destination)
