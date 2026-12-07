@@ -58,6 +58,41 @@ for (const statement of grantedStatements.filter((candidate) => candidate.Effect
   assert.ok(!asList(statement.Action).some((action: string) => action === "*" || action === "iam:*" || action === "sts:*"), `${statement.Sid} allows no wildcard over identity services`);
 }
 
+// Scenario: the scoped role covers every AWS call of the agents, schedules, listeners and Alexa steps
+const resourcesJson = (sid: string): string => JSON.stringify(bySid(sid).Resource);
+const actionsOf = (sid: string): string[] => asList(bySid(sid).Action);
+for (const sid of ["ReadMonitoringTableName", "ReadMonitoringRouterConfig", "ReadSiteListSettings", "WriteSiteListenerIndex", "ReadAlexaDeveloperCredentials", "WriteThisSitesAlexaParameters", "ScopeThisSitesAlexaSkillFunction", "ReadAlexaAccountLinkingClient"]) {
+  assert.ok(bySid(sid), `the scoped build role has ${sid}`);
+  assert.equal(bySid(sid).Effect, "Allow");
+}
+// `papyrus agents schedules` reads the monitoring table's name parameter, then the table, and nothing else of it.
+assert.deepEqual(actionsOf("ReadMonitoringTableName"), ["ssm:GetParameter"]);
+assert.ok(resourcesJson("ReadMonitoringTableName").includes("parameter/papyrus/monitoring/table-name"));
+assert.deepEqual(actionsOf("ReadMonitoringRouterConfig").sort(), ["dynamodb:GetItem", "dynamodb:Query"]);
+assert.ok(resourcesJson("ReadMonitoringRouterConfig").includes("table/papyrus-monitoring-MonitoringTable-*"));
+assert.ok(!resourcesJson("ReadMonitoringRouterConfig").includes('"*"') && !JSON.stringify(asList(bySid("ReadMonitoringRouterConfig").Resource)).includes("table/*"), "the monitoring grant names the monitoring stack's table only");
+// The site store's S3 objects: the lists document is read, the listeners document is read and written, in this app's bucket only.
+assert.deepEqual(actionsOf("ReadSiteListSettings"), ["s3:GetObject"]);
+assert.ok(resourcesJson("ReadSiteListSettings").includes("tenants/*/site/lists/*") && resourcesJson("ReadSiteListSettings").includes("amplify-"));
+assert.deepEqual(actionsOf("WriteSiteListenerIndex").sort(), ["s3:GetObject", "s3:PutObject"]);
+assert.ok(resourcesJson("WriteSiteListenerIndex").includes("tenants/*/site/listeners/*"));
+for (const sid of ["ReadSiteListSettings", "WriteSiteListenerIndex"]) assert.ok(!resourcesJson(sid).includes("amplify-*"), `${sid} is limited to this site's app`);
+// `papyrus-app alexa-sync`: shared developer credentials by name, this site's skill parameters, this site's skill function, the Cognito client read.
+assert.deepEqual(actionsOf("ReadAlexaDeveloperCredentials"), ["ssm:GetParameter"]);
+for (const name of ["lwa-client-id", "lwa-client-secret", "lwa-refresh-token", "vendor-id"]) assert.ok(resourcesJson("ReadAlexaDeveloperCredentials").includes(`parameter/papyrus/alexa/${name}`), `reads ${name}`);
+assert.deepEqual(actionsOf("WriteThisSitesAlexaParameters"), ["ssm:PutParameter"]);
+assert.ok(resourcesJson("WriteThisSitesAlexaParameters").includes("parameter/papyrus/machines-on-machines/alexa/*"));
+assert.deepEqual(actionsOf("ScopeThisSitesAlexaSkillFunction").sort(), ["lambda:AddPermission", "lambda:GetPolicy", "lambda:RemovePermission"]);
+assert.ok(resourcesJson("ScopeThisSitesAlexaSkillFunction").includes("function:amplify-") && resourcesJson("ScopeThisSitesAlexaSkillFunction").includes("AppId") && resourcesJson("ScopeThisSitesAlexaSkillFunction").includes("-*papyrusalexaskill*"), "only this app's alexa skill function");
+assert.deepEqual(actionsOf("ReadAlexaAccountLinkingClient"), ["cognito-idp:DescribeUserPoolClient"]);
+// The scheduler step's existing grants stay: the queue address, the group's entries, the role handed to the scheduler.
+assert.ok(resourcesJson("WakeQueueAddress").includes("papyrus-machines-on-machines-agent-wakes.fifo"));
+assert.ok(resourcesJson("SiteScheduleGroupEntries").includes("papyrus-machines-on-machines-agent-schedules/*"));
+// The new grants are read-only except the listener index and this site's Alexa parameters, and never touch identity services.
+for (const statement of grantedStatements.filter((candidate) => candidate.Effect === "Allow")) {
+  assert.ok(!asList(statement.Action).some((action: string) => /^(iam|sts|kms|cloudformation):/.test(action) && action !== "iam:PassRole"), `${statement.Sid} grants no IAM, STS, KMS or CloudFormation action`);
+}
+
 // Scenario: the scoped build role can never change the pipeline's own roles or stacks
 const roleDeny = bySid("DenyChangesToThePipelinesOwnRoles");
 const stackDeny = bySid("DenyChangesToThePipelinesOwnStacks");
