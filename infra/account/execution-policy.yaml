@@ -466,6 +466,8 @@ Resources:
                   - "states.amazonaws.com"
                   - "backup.amazonaws.com"
                   - "cloudformation.amazonaws.com"
+                  - "cognito-idp.amazonaws.com"
+                  - "cognito-identity.amazonaws.com"
           # CloudFormation passes the role it runs as to every nested stack it creates (AWS::CloudFormation::Stack), so the cfn-exec role passes itself, to
           # CloudFormation only. `cdk-*` takes the bootstrap qualifier as the boundary's CdkRoles and the CdkAssetsRead statement do (a parameter would
           # be one more stack parameter to keep in step in every account definition); the name stays that of the CloudFormation execution role of this
@@ -718,7 +720,7 @@ Resources:
 Outputs:
   PolicyVersion:
     Description: Bumped in the same change as any statement. A site build refuses to run when the deployed value is older than this checkout's.
-    Value: "8"
+    Value: "9"
   ExecutionPolicyArns:
     Description: The value for `cdk bootstrap --cloudformation-execution-policies` (comma-separated).
     Value: !Join [",", [!Ref AllowDataAndCompute, !Ref AllowEdgeIdentityAndIam, !Ref DenyProductNamesCompute, !Ref DenyProductNamesControl, !Ref DenyNotTheNewsroom]]
