@@ -3,17 +3,25 @@
   "title": "A conditional replacement caused only by a dynamic attribute of an unreplaced resource is not a replace",
   "description": "Change-set review treats Replacement Conditional as a Replace, so a dependent AppId (GetAtt App.AppId) on an Amplify Branch/Domain stops a deploy whenever App is modified, though App is not replaced and its AppId cannot change. A Conditional is benign only when every recreating detail is a Dynamic ResourceAttribute read of a resource that is Modify/False or absent from the change set. Gherkin in features/stack-pipeline.feature.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6501c390-2ce1-4b5b-9a51-8c2c8622536f",
+      "author": "home",
+      "text": "Live proof 2026-12-07: MoM app-shell change sets papyrus-release-local-81d7905-20261207T044242Z and ...T112501Z listed Branch (AWS::Amplify::Branch) as Conditional while App was modified in place, with no allowed-changes.json entry (the temporary entries were removed in #2127); the gate passed them and the second executed UPDATE_COMPLETE. Released in #2113.",
+      "created_at": "2026-12-07T12:08:05.798582Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-06T20:26:01.502487Z",
-  "updated_at": "2026-12-06T20:26:08.341127Z",
-  "closed_at": null,
+  "updated_at": "2026-12-07T12:08:06.445879Z",
+  "closed_at": "2026-12-07T12:08:06.445825Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
