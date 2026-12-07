@@ -16,6 +16,8 @@ import {
 import { validatePublicationConfig } from "../amplify/site-backend-config";
 import { DEFAULT_MARKUS_PUBLICATION, resolveSitePublication } from "../amplify/publication/default-publication";
 import { DEPLOY_RENDER_HANDLER_SOURCE, addReprojectOnDeploy, reprojectDeployToken } from "../amplify/publication/reproject-on-deploy";
+import { bundleCodeFingerprint } from "../amplify/functions/shared/python-bundle";
+import { CONTENT_ACTIONS_RENDER_INPUTS, renderCodeHash, renderCodeHashDocument, renderCodeHashPath } from "../amplify/functions/shared/render-code-hash.mjs";
 import { renderFingerprint, type RenderFingerprintInputs } from "../amplify/publication/render-fingerprint";
 import { copySiteFiles, siteFilesContentHash } from "../amplify/functions/shared/python-bundle";
 
@@ -509,6 +511,48 @@ assert.equal(reprojectDeployToken({ AWS_JOB_ID: "17" }, "fp-abc"), "fp-abc", "a 
     assert.notEqual(properties(before), properties(renderFingerprint(inputs())), "a changed fingerprint changes them");
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+// The code part of the fingerprint is the hash of the render code that the release ships, so a version bump alone changes nothing.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "render-code-test-"));
+  try {
+    const checkout = (code: string) => {
+      const dir = fs.mkdtempSync(path.join(root, "checkout-"));
+      for (const [relative, text] of [["amplify/functions/content-actions/handler.py", code], ["amplify/functions/content-actions/requirements.txt", "PyYAML\n"], ["src/papyrus_content/a.py", "A = 1\n"], ["src/papyrus_knowledge_query/q.py", "Q = 1\n"]]) {
+        fs.mkdirSync(path.dirname(path.join(dir, relative)), { recursive: true });
+        fs.writeFileSync(path.join(dir, relative), text);
+      }
+      return dir;
+    };
+    const packaged = (source: string, version: string, ship = true) => {
+      const dir = fs.mkdtempSync(path.join(root, "package-"));
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version }));
+      if (ship) {
+        fs.mkdirSync(path.dirname(renderCodeHashPath(dir)), { recursive: true });
+        fs.writeFileSync(renderCodeHashPath(dir), renderCodeHashDocument(source));
+      }
+      return dir;
+    };
+    const options = { ...CONTENT_ACTIONS_RENDER_INPUTS, requirements: ["PyYAML"] };
+    const one = checkout("R = 1");
+    const fingerprintOf = (dir: string) => bundleCodeFingerprint(options, { root: dir, packageMode: true });
+    assert.equal(fingerprintOf(packaged(one, "5.1.0")), fingerprintOf(packaged(one, "5.2.0")), "a version bump that does not touch render code changes nothing");
+    assert.notEqual(fingerprintOf(packaged(one, "5.1.0")), fingerprintOf(packaged(checkout("R = 2"), "5.2.0")), "a change to render code changes it");
+    assert.equal(bundleCodeFingerprint(options, { root: one, packageMode: false }), fingerprintOf(packaged(one, "5.1.0")), "a checkout and the package made from it agree");
+    fs.writeFileSync(path.join(one, "src/papyrus_content/__pycache__.pyc"), "x");
+    assert.equal(renderCodeHash(one), renderCodeHash(one), "stable");
+    const quiet = console.warn;
+    console.warn = () => undefined;
+    try {
+      const missing = (version: string) => bundleCodeFingerprint(options, { root: packaged(one, version, false), packageMode: true, pipSpec: `papyrus-newsroom==${version}` });
+      assert.notEqual(missing("5.1.0"), missing("5.2.0"), "without the shipped hash every version renders");
+    } finally {
+      console.warn = quiet;
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 }
 

@@ -62,3 +62,18 @@ Feature: The post-deploy render runs only when it could write different pages
     And the stack status cannot be read
     When CloudFormation updates the render resource to the token "job-8" and the render function fails
     Then the resource update succeeds without invoking the render function
+
+  Scenario: A Papyrus version bump that does not touch render code leaves the deploy render's properties unchanged
+    Given Papyrus 5.1.0 whose render code is "RENDER = 1"
+    When a site built on Papyrus 5.1.0 and a site built on Papyrus 5.2.0 with the same render code are fingerprinted
+    Then the resource properties of both builds are identical
+
+  Scenario: A Papyrus release that changes render code changes the deploy render's properties
+    Given Papyrus 5.1.0 whose render code is "RENDER = 1"
+    When a site built on Papyrus 5.1.0 and a site built on Papyrus 5.2.0 whose render code is "RENDER = 2" are fingerprinted
+    Then the deploy tokens differ
+
+  Scenario: A package without the shipped render-code hash renders on every version
+    Given Papyrus 5.1.0 whose render code is "RENDER = 1"
+    When a site built on Papyrus 5.1.0 and a site built on Papyrus 5.2.0 with the same render code are fingerprinted, and neither package ships the hash
+    Then the deploy tokens differ

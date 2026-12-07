@@ -78,6 +78,33 @@ def tokens_differ(context) -> None:
     assert first["properties"] != second["properties"], context.results
 
 
+@given('Papyrus {version} whose render code is "{code}"')
+def papyrus_release(context, version: str, code: str) -> None:
+    context.release = {"version": version, "code": code}
+
+
+def built_on(context, version: str, code: str, *, ship_hash: bool = True) -> dict:
+    release = {"version": version, "code": code, "shipHash": ship_hash}
+    return fingerprinted({**context.inputs, "release": release}, 1)
+
+
+@when("a site built on Papyrus {first} and a site built on Papyrus {second} with the same render code are fingerprinted")
+def release_bump_same_code(context, first: str, second: str) -> None:
+    code = context.release["code"]
+    context.results = [built_on(context, first, code), built_on(context, second, code)]
+
+
+@when('a site built on Papyrus {first} and a site built on Papyrus {second} whose render code is "{code}" are fingerprinted')
+def release_bump_new_code(context, first: str, second: str, code: str) -> None:
+    context.results = [built_on(context, first, context.release["code"]), built_on(context, second, code)]
+
+
+@when("a site built on Papyrus {first} and a site built on Papyrus {second} with the same render code are fingerprinted, and neither package ships the hash")
+def release_bump_without_hash(context, first: str, second: str) -> None:
+    code = context.release["code"]
+    context.results = [built_on(context, first, code, ship_hash=False), built_on(context, second, code, ship_hash=False)]
+
+
 # The handler of the resource: the stack status it reads, and the render function it calls
 
 
