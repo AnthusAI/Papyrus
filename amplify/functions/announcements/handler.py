@@ -61,5 +61,9 @@ def _account(context: Any) -> str | None:
 
 
 def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
+    if event.get("task") == "saved-x-reference-read":
+        from papyrus_content.announcements.reference_reads import saved_reference_read
+
+        return saved_reference_read(event, _accounts)
     return handle_event(event, _accounts, _settings, _ledger, account_id=_account(context), run_store=_run_store,
                         reference_lookup=_reference if os.environ.get("OPPORTUNITY_REFERENCE_TABLE") else None)

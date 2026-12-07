@@ -23,6 +23,7 @@ HUMAN = "human"
 AGENT = "agent"
 CYCLOTRON = "cyclotron"
 RULE = "rule"
+RULE_ACTOR = "auto:rule"
 CATALOG = "catalog"
 ACTOR_KINDS = (HUMAN, AGENT, CYCLOTRON, RULE, CATALOG)
 

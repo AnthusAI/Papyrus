@@ -1,0 +1,20 @@
+{
+  "id": "PPY-38b22a9b-c46e-446a-99b6-4d0769daa010",
+  "title": "Build read-only X Likes monitor for connected accounts",
+  "description": "One monitor per explicitly connected identity with like.read. X treats likes as private, so do not use app-only credentials or probe other accounts. If a supported public source is required, treat a public X List as a different monitor. No automatic publication.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e5c2567-6eff-4c5d-88eb-42ce46254e30",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-06T23:36:29.363973Z",
+  "updated_at": "2026-12-06T23:37:05.973023Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

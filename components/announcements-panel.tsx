@@ -162,8 +162,8 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     return { kind: "ok", text: "Secret saved. It is stored encrypted and will not be shown again." };
   });
 
-  const connect = () => act("connect", async () => {
-    const begun = await api<{ authorizeUrl: string; state: string }>("announcementsXBegin", { redirectUri: callback });
+  const connect = (referenceReads = false) => act("connect", async () => {
+    const begun = await api<{ authorizeUrl: string; state: string }>("announcementsXBegin", { redirectUri: callback, ...(referenceReads ? { referenceReads: true } : {}) });
     if (isFailure(begun)) return { kind: "problem", text: failureText(begun) };
     if (isDemo) {
       await api("announcementsXComplete", { code: "demo", state: begun.state, redirectUri: callback });
@@ -363,9 +363,14 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           </dl>
         ) : null}
         <div className="announcements__actions">
-          {connected ? (
+          {connected ? (<>
+            {(!status.scopes.includes("bookmark.read") || !status.scopes.includes("like.read")) && !isDemo ? (
+              <button type="button" className="announcements__button" disabled={disabled} onClick={() => void connect(true)}>
+                Allow bookmark and like reads
+              </button>
+            ) : null}
             <button type="button" className="announcements__button" disabled={disabled} onClick={() => void disconnect()} data-announcements-disconnect><Unplug aria-hidden="true" size={16} /> Disconnect</button>
-          ) : (
+          </>) : (
             <button type="button" className="announcements__button announcements__button--primary" disabled={disabled || !status.secretSaved} onClick={() => void connect()} data-announcements-connect>
               <Plug aria-hidden="true" size={16} /> Connect X account
             </button>
