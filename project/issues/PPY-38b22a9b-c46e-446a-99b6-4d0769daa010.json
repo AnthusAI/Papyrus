@@ -3,17 +3,25 @@
   "title": "Build read-only X Likes monitor for connected accounts",
   "description": "One monitor per explicitly connected identity with like.read. X treats likes as private, so do not use app-only credentials or probe other accounts. If a supported public source is required, treat a public X List as a different monitor. No automatic publication.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-8e5c2567-6eff-4c5d-88eb-42ce46254e30",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7adae2f9-39e3-4085-b66a-bc2fe5b88493",
+      "author": "home",
+      "text": "Implemented on fix/PPY-d5cab0-x-corpus-binding (https://github.com/AnthusAI/Papyrus/pull/2164), released via #2166; shared-stack deployment verified (https://github.com/AnthusAI/Papyrus/actions/runs/47931277925). Before release the patched local worker read both real X feeds in one capped pilot. Production replay used the captured public destinations only: 12 new accepted References from likes, zero duplicates from overlapping bookmarks, all 12 read back from the configured corpus. No additional X reads in production replay. Existing curation is preserved. Automatic scans remain off. The connected account's likes are supported; other accounts' private likes are not read.",
+      "created_at": "2026-12-07T22:24:24.431698Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-06T23:36:29.363973Z",
-  "updated_at": "2026-12-06T23:37:05.973023Z",
-  "closed_at": null,
+  "updated_at": "2026-12-07T22:24:24.545408Z",
+  "closed_at": "2026-12-07T22:24:24.545366Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
