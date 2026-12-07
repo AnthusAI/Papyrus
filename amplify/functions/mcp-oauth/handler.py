@@ -1,10 +1,13 @@
 """Private IAM-invoked grant operations; browser identity is established by the CMS."""
 import json
 import os
+import time
 
 import boto3
 
 from grants import Grants, InvalidGrant
+from staff_provider import StaffProvider, fetch_jwks
+from staff_upstream import CognitoDirectory, StaffUpstream
 from store import DynamoGrantStore
 
 # Bearer values, codes and verifiers are fixed-shape and short; client and redirect identifiers are URLs. Oversized fields
@@ -13,19 +16,39 @@ MAX_FIELD = 2048
 MAX_PRINCIPAL = 32768
 
 
+_JWKS: dict[str, tuple[float, dict]] = {}
+
+
+def _jwks(issuer: str):
+    """The pool's signing keys, cached for an hour; an unknown key id after that is simply refused."""
+    cached = _JWKS.get(issuer)
+    if cached is None or time.time() - cached[0] > 3600:
+        cached = _JWKS[issuer] = (time.time(), dict(fetch_jwks(issuer)))
+    return cached[1]
+
+
+def staff_upstream():
+    """The staff provider, only when the site opted in. Partial or mismatched settings raise: the staff lane stays closed, never half open."""
+    if not any(key.startswith("MCP_STAFF_") for key in os.environ):
+        return None
+    provider = StaffProvider.from_environment(os.environ)   # raises ProviderConfigError on partial settings
+    return StaffUpstream(provider, jwks=_jwks, directory=CognitoDirectory(boto3.client("cognito-idp", region_name=provider.region), provider.user_pool_id))
+
+
 def handler(event, _context):
     origin = os.environ["MCP_ORIGIN"]
     store = DynamoGrantStore(boto3.client("dynamodb"), boto3.client("kms"), os.environ["MCP_GRANT_TABLE"],
                              os.environ["MCP_KMS_KEY"], origin)
-    grants = Grants(store, origin)
     if not isinstance(event, dict):
         return {"error": "invalid_request"}
     operation = event.get("operation")
+    grants = Grants(store, origin, staff=staff_upstream() if operation in ("verify", "refresh", "revoke", "issue_staff") else None)
     fields = {
         "verify": ("token", "resource"),
         "exchange": ("code", "client", "redirect", "resource", "verifier"),
         "refresh": ("token", "client", "resource"),
         "revoke": ("token", "client"),
+        "issue_staff": ("client", "redirect", "resource", "challenge", "transaction_id", "upstream_code", "upstream_verifier", "nonce"),
         "issue": ("client", "redirect", "resource", "challenge", "principal", "upstream_expiry", "transaction_id"),
     }
     if not isinstance(operation, str) or operation not in fields or any(key not in event for key in fields[operation]):
@@ -54,6 +77,10 @@ def handler(event, _context):
             return {"code": grants.issue_code(client=event["client"], redirect=event["redirect"],
                     resource=event["resource"], challenge=event["challenge"], principal=event["principal"],
                     upstream_expiry=event["upstream_expiry"], transaction_id=event["transaction_id"])}
+        if operation == "issue_staff":
+            return {"code": grants.issue_staff_code(client=event["client"], redirect=event["redirect"], resource=event["resource"],
+                    challenge=event["challenge"], transaction_id=event["transaction_id"], upstream_code=event["upstream_code"],
+                    upstream_verifier=event["upstream_verifier"], nonce=event["nonce"])}
     except InvalidGrant:
         return {"error": "invalid_grant"}
     return {"error": "invalid_request"}

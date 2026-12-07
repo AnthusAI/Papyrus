@@ -1,12 +1,14 @@
 import { readAmplifyOutputsFile } from "../amplify-outputs-path";
 
-export type McpPrincipal = { kind: "staff"; subject: string; accessToken: string; idToken: string; expiresAt?: number }
+/** A renewable staff grant never discloses the upstream access token: only the fresh ID token the private staff handler needs. */
+export type McpPrincipal = { kind: "staff"; subject: string; accessToken?: string; idToken: string; expiresAt?: number }
   | { kind: "reader"; siteSubject: string };
 export type McpOAuthRequest =
   | { operation: "verify"; token: string; resource: string }
   | { operation: "exchange"; code: string; client: string; redirect: string; resource: string; verifier: string }
   | { operation: "refresh"; token: string; client: string; resource: string }
   | { operation: "revoke"; token: string; client: string }
+  | { operation: "issue_staff"; client: string; redirect: string; resource: string; challenge: string; transaction_id: string; upstream_code: string; upstream_verifier: string; nonce: string }
   | { operation: "issue"; client: string; redirect: string; resource: string; challenge: string; principal: McpPrincipal; upstream_expiry: number; transaction_id: string };
 export type McpOAuthResult = { principal: McpPrincipal | null } | { code: string }
   | { access_token: string; refresh_token: string; token_type: "Bearer"; expires_in: number }
@@ -38,12 +40,12 @@ function isResult(operation: McpOAuthRequest["operation"], result: unknown): res
   const value = result as Record<string, unknown>;
   if (value.error === "invalid_grant" || value.error === "invalid_request") return true;
   if (operation === "revoke") return Object.keys(value).length === 0;
-  if (operation === "issue") return typeof value.code === "string" && value.code.length > 0;
+  if (operation === "issue" || operation === "issue_staff") return typeof value.code === "string" && value.code.length > 0;
   if (operation === "verify") {
     if (value.principal === null) return true;
     if (!value.principal || typeof value.principal !== "object") return false;
     const principal = value.principal as Record<string, unknown>;
-    return principal.kind === "staff" ? typeof principal.subject === "string" && !!principal.subject && typeof principal.accessToken === "string" && !!principal.accessToken && typeof principal.idToken === "string" && !!principal.idToken
+    return principal.kind === "staff" ? typeof principal.subject === "string" && !!principal.subject && (principal.accessToken === undefined || (typeof principal.accessToken === "string" && !!principal.accessToken)) && typeof principal.idToken === "string" && !!principal.idToken
       : principal.kind === "reader" && typeof principal.siteSubject === "string" && /^ss1_[A-Za-z0-9_-]{43}$/.test(principal.siteSubject);
   }
   return typeof value.access_token === "string" && !!value.access_token && typeof value.refresh_token === "string" && !!value.refresh_token
