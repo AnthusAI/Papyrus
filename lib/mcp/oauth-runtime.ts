@@ -8,12 +8,9 @@ export type McpOAuthRequest =
   | { operation: "exchange"; code: string; client: string; redirect: string; resource: string; verifier: string }
   | { operation: "refresh"; token: string; client: string; resource: string }
   | { operation: "revoke"; token: string; client: string }
-<<<<<<< HEAD
   | { operation: "list"; kind: "staff" | "reader"; subject: string; cursor?: string }
   | { operation: "disconnect"; kind: "staff" | "reader"; subject: string; grant: string }
-=======
   | { operation: "issue_staff"; client: string; redirect: string; resource: string; challenge: string; transaction_id: string; upstream_code: string; upstream_verifier: string; nonce: string }
->>>>>>> e0791d84c (feat: renew staff upstream credentials inside the grant service)
   | { operation: "issue"; client: string; redirect: string; resource: string; challenge: string; principal: McpPrincipal; upstream_expiry: number; transaction_id: string };
 export type McpConnection = { id: string; client: string; approved: number; expires: number; state: "active" | "pending" | "expired" | "revoked" };
 export type McpOAuthResult = { connections: McpConnection[]; next: string | null } | { disconnected: true } | { error: "not_found" } | { principal: McpPrincipal | null } | { code: string }
