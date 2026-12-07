@@ -73,3 +73,38 @@ def test_connection_operations_validate_input_and_map_outcomes(monkeypatch):
     assert handler.handler({'operation': 'list', 'kind': 'staff', 'subject': 's', 'cursor': 'x'}, None) == {'error': 'invalid_request'}
     store.query_owner.side_effect = ValueError('corrupt')
     with pytest.raises(ValueError): handler.handler({'operation': 'list', 'kind': 'staff', 'subject': 's'}, None)
+
+
+def test_pending_operations_are_validated_before_storage(monkeypatch):
+    for key, value in {'MCP_ORIGIN': 'https://cms.example', 'MCP_GRANT_TABLE': 'table', 'MCP_KMS_KEY': 'key'}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(handler.boto3, 'client', lambda service: Mock())
+    store = Mock()
+    monkeypatch.setattr(handler, 'DynamoGrantStore', lambda *args: store)
+    handle = 'a' * 43 + '.' + 'b' * 43
+    assert handler.handler({'operation': 'pending_read'}, None) == {'error': 'invalid_request'}
+    assert handler.handler({'operation': 'pending_approve', 'handle': handle}, None) == {'error': 'invalid_request'}
+    assert handler.handler({'operation': 'pending_approve', 'handle': handle, 'kind': 'staff', 'upstream_expiry': True}, None) == {'error': 'invalid_request'}
+    assert handler.handler({'operation': 'pending_provider_complete', 'handle': handle, 'provider_state': 's', 'upstream_code': 7}, None) == {'error': 'invalid_request'}
+    assert handler.handler({'operation': 'pending_create', 'client': 'c', 'redirect': 'r', 'resource': 'x', 'challenge': 'c', 'host_state': 's' * (handler.MAX_FIELD + 1)}, None) == {'error': 'invalid_request'}
+    store.get.assert_not_called()
+    store.create.assert_not_called()
+
+
+def test_pending_round_trip_through_the_handler(monkeypatch):
+    for key, value in {'MCP_ORIGIN': 'https://cms.example', 'MCP_GRANT_TABLE': 'table', 'MCP_KMS_KEY': 'key'}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(handler.boto3, 'client', lambda service: Mock())
+    rows = {}
+    store = Mock()
+    store.create.side_effect = lambda key, value: rows.setdefault(key, value) is value
+    store.get.side_effect = lambda key: rows.get(key)
+    store.replace.side_effect = lambda key, version, value: rows.__setitem__(key, value) or True
+    monkeypatch.setattr(handler, 'DynamoGrantStore', lambda *args: store)
+    created = handler.handler({'operation': 'pending_create', 'client': 'c', 'redirect': 'https://c.example/cb', 'resource': 'https://cms.example/api/mcp',
+                               'challenge': 'A' * 43, 'host_state': 'abc'}, None)
+    read = handler.handler({'operation': 'pending_read', 'handle': created['handle']}, None)
+    assert read['redirect'] == 'https://c.example/cb' and read['host_state'] == 'abc' and read['identity'] is None
+    assert handler.handler({'operation': 'pending_read', 'handle': 'a' * 43 + '.' + 'b' * 43}, None) == {'error': 'invalid_grant'}
+    assert handler.handler({'operation': 'pending_deny', 'handle': created['handle']}, None) == {}
+    assert handler.handler({'operation': 'pending_read', 'handle': created['handle']}, None) == {'error': 'invalid_grant'}

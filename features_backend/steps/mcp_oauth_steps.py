@@ -302,3 +302,117 @@ def step(context):
     assert all(set(e) == {'stage', 'outcome', 'grant'} for e in context.events)
     for secret in (*context.tokens.values(), context.person['accessToken'], context.person['idToken']):
         assert str(secret) not in context.audit_text
+
+
+# --- Pending authorization ---------------------------------------------------------------------------------------
+
+def pending_setup(context):
+    setup(context)
+    context.created = context.grants.pending_create(**context.args, challenge=g.pkce(context.verifier), host_state="host-state")
+    context.handle = context.created["handle"]
+    context.reader = dict(kind="reader", siteSubject="ss1_" + "A" * 43)
+
+
+def pending_row(context):
+    return context.store.rows[g.PENDING_PREFIX + context.handle.split(".")[0]]
+
+
+@given('a host has started an authorization request in one browser')
+def step(context): pending_setup(context)
+
+@given('staff sign-in escrowed a provider authorization code')
+def step(context):
+    context.started = context.grants.pending_provider_start(context.handle)
+    context.grants.pending_provider_complete(context.handle, context.started["provider_state"], "provider-code")
+
+@when('the person signs in as a reader and approves it from that browser')
+def step(context):
+    context.code = context.grants.pending_approve(context.handle, kind="reader", principal=context.reader, upstream_expiry=context.now + 3000)["code"]
+
+@then('the host receives one code that only the original verifier can redeem')
+def step(context):
+    refused(lambda: context.grants.exchange(context.code, **context.args, verifier="w" * 43))
+    assert context.grants.exchange(context.code, **context.args, verifier=context.verifier)["access_token"]
+
+@then('the same pending request cannot be approved again')
+def step(context): refused(lambda: context.grants.pending_approve(context.handle, kind="reader", principal=context.reader, upstream_expiry=context.now + 3000))
+
+@when('another browser, a forged handle or an expired handle tries to use it')
+def step(context):
+    key, secret = context.handle.split(".")
+    context.attempts = [lambda: context.grants.pending_read(key + "." + g.token()), lambda: context.grants.pending_read(g.token() + "." + secret),
+                        lambda: context.grants.pending_approve(key + "." + g.token(), kind="reader", principal=context.reader, upstream_expiry=context.now + 3000),
+                        lambda: context.grants.pending_read("not-a-handle")]
+    for attempt in context.attempts: refused(attempt)
+    context.now += g.PENDING_LIFETIME
+    refused(lambda: context.grants.pending_read(context.handle))
+    refused(lambda: context.grants.pending_approve(context.handle, kind="reader", principal=context.reader, upstream_expiry=context.now + 3000))
+
+@then('every attempt is refused and no code or grant exists')
+def step(context):
+    assert [key for key in context.store.rows if not key.startswith(g.PENDING_PREFIX)] == []
+
+@when('the staff provider sign-in is started and completed twice')
+def step(context):
+    context.started = context.grants.pending_provider_start(context.handle)
+    context.completed = context.grants.pending_provider_complete(context.handle, context.started["provider_state"], "provider-code")
+
+@then('the state, nonce, challenge and consent check value are all different')
+def step(context):
+    escrow = pending_row(context)["staff_upstream"]
+    values = [context.started["provider_state"], context.started["nonce"], context.started["code_challenge"],
+              context.grants.pending_read(context.handle)["csrf"], escrow["verifier"], context.created["handle"].split(".")[1]]
+    assert len(set(values)) == len(values)
+    assert g.pkce(escrow["verifier"]) == context.started["code_challenge"] and escrow["nonce"] == context.started["nonce"]
+    assert context.completed["identity"] == {"kind": "staff", "subject": "newsroom account"}
+
+@then('the second completion and a completion with another state are refused')
+def step(context):
+    refused(lambda: context.grants.pending_provider_complete(context.handle, context.started["provider_state"], "other-code"))
+    refused(lambda: context.grants.pending_provider_complete(context.handle, g.token(), "other-code"))
+
+@when('the person denies the pending request')
+def step(context): context.denied = context.grants.pending_deny(context.handle)
+
+@then('the unredeemed code is discarded and no copy remains')
+def step(context):
+    assert context.denied == {}
+    text = repr(pending_row(context))
+    assert "provider-code" not in text and "user-token" not in text
+
+@then('no grant exists and the request cannot be approved')
+def step(context):
+    refused(lambda: context.grants.pending_approve(context.handle, kind="reader", principal=context.reader, upstream_expiry=context.now + 3000))
+    assert [key for key in context.store.rows if not key.startswith(g.PENDING_PREFIX)] == []
+
+@when('the person chooses the reader identity instead')
+def step(context):
+    context.code = context.grants.pending_approve(context.handle, kind="reader", principal=context.reader, upstream_expiry=context.now + 3000)["code"]
+    context.tokens = exchange(context, context.code)
+
+@then('the grant carries the reader identity and none of the staff credentials')
+def step(context):
+    assert context.grants.verify(context.tokens["access_token"], resource=context.args["resource"]) == context.reader
+    row = context.store.get(context.code.split(".")[0])
+    assert "user-token" not in repr(row) and "provider-code" not in repr(row)
+
+@then('approving staff without a staff sign-in is refused')
+def step(context):
+    pending_setup(context)
+    refused(lambda: context.grants.pending_approve(context.handle, kind="staff"))
+
+def run_pending_staff(context, expression):
+    import subprocess
+    function = Path(__file__).resolve().parents[2] / "amplify/functions/mcp-oauth"
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-k", expression, "test_pending_staff.py"], cwd=function, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0 and "passed" in done.stdout and "no tests ran" not in done.stdout, done.stdout + done.stderr
+
+# The staff exchange needs a fake Cognito, directory and token verification, so these run the grant function's own pytest file.
+@when('the person approves the staff identity')
+def step(context): run_pending_staff(context, "escrowed_and_exchanged_only_when")
+
+@then('the code is exchanged only now and the grant carries the verified staff identity')
+def step(context): run_pending_staff(context, "escrowed_and_exchanged_only_when")
+
+@then('the pending record no longer holds the code')
+def step(context): run_pending_staff(context, "escrowed_and_exchanged_only_when")

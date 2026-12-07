@@ -51,6 +51,7 @@ class Cognito:
     def __init__(self, clock):
         self.clock, self.live, self.revoked, self.calls, self.counter = clock, set(), [], [], 0
         self.mode, self.during = None, None
+        self.nonce = "nonce-1"
         self.sub, self.username, self.auth_time = "sub-1", "google_1", START - 10
     def _issue(self):
         now = self.clock[0]
@@ -58,7 +59,7 @@ class Cognito:
         refresh = f"provider-refresh-{self.counter}"
         self.live.add(refresh)
         id_claims = {"iss": ISS, "token_use": "id", "aud": CLIENT, "sub": self.sub, "cognito:username": self.username, "auth_time": self.auth_time,
-                     "exp": now + 900, "nonce": "nonce-1", "cognito:groups": ["editor"]}
+                     "exp": now + 900, "nonce": self.nonce, "cognito:groups": ["editor"]}
         access = {"iss": ISS, "token_use": "access", "client_id": CLIENT, "sub": self.sub, "username": self.username, "auth_time": self.auth_time, "exp": now + 900}
         return {"id_token": sign(id_claims), "access_token": sign(access), "refresh_token": refresh}
     def post(self, url, fields, timeout):
