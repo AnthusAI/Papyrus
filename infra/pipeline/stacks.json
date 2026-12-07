@@ -88,8 +88,8 @@
       "parameters": {
         "ScheduleState": "DISABLED",
         "DecisionCollectionState": "ENABLED",
-        "BookmarkMonitorConfig": { "fromEnv": "MOM_X_PILOT_BINDINGS" },
-        "BookmarkConnectionFunctionArns": { "fromEnv": "MOM_X_PILOT_ANNOUNCEMENTS_ARN" }
+        "BookmarkMonitorConfigSsm": "/papyrus/monitoring/x-saved-pilot/bindings:1",
+        "BookmarkConnectionArnSsm": "/papyrus/monitoring/x-saved-pilot/connection-arn:1"
       },
       "builds": [
         { "parameter": "CodeKey", "script": "infra/monitoring/build.py", "args": [] },

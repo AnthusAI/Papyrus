@@ -70,8 +70,6 @@ jobs:
         if: steps.scope.outputs.stacks != '' && vars.AWS_ACCOUNT_ID != ''
         env:
           AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
-          MOM_X_PILOT_BINDINGS: ${{ secrets.MOM_X_PILOT_BINDINGS }}
-          MOM_X_PILOT_ANNOUNCEMENTS_ARN: ${{ secrets.MOM_X_PILOT_ANNOUNCEMENTS_ARN }}
           STACKS: ${{ steps.scope.outputs.stacks }}
         run: |
           args=()
@@ -173,8 +171,6 @@ jobs:
       - name: Deploy the stacks whose inputs changed
         env:
           AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
-          MOM_X_PILOT_BINDINGS: ${{ secrets.MOM_X_PILOT_BINDINGS }}
-          MOM_X_PILOT_ANNOUNCEMENTS_ARN: ${{ secrets.MOM_X_PILOT_ANNOUNCEMENTS_ARN }}
           STACKS: ${{ needs.scope.outputs.stacks }}
         run: |
           args=()
