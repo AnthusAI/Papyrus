@@ -21,6 +21,7 @@ const clone = <T,>(value: T): T => structuredClone(value);
 
 const CLI_CLIENT = "cli-client-example";
 const WEB_CLIENT = "web-client-example";
+const MCP_CLIENT = "mcp-client-example";
 const EDITOR = "editor@example.test";
 const referenceId = "reference-fixture-v1";
 
@@ -39,7 +40,7 @@ const operatorOnAwsCredentials = { accountId: "fixture", cognitoIdentityId: "fix
 async function makeBackend(options: { cliClientId?: string | null } = {}) {
   const rows = new Map<string, Map<string, RecordValue>>();
   const payloads = new Map<string, unknown>();
-  const environment: Record<string, string> = {};
+  const environment: Record<string, string> = { CURATION_WEB_CLIENT_ID: WEB_CLIENT, CURATION_MCP_CLIENT_ID: MCP_CLIENT };
   if (options.cliClientId !== null) environment.CURATION_CLI_CLIENT_ID = options.cliClientId ?? CLI_CLIENT;
   const table = (name: string) => {
     if (!rows.has(name)) rows.set(name, new Map());
@@ -135,6 +136,22 @@ const relay = (backend: Backend, fieldName: string, request: { delegationId: str
   });
 
 const behaviours: Record<string, () => Promise<void>> = {
+  async explicit_client_identity_guards_delegations() {
+    const backend = await makeBackend();
+    const request = await requested(backend);
+    for (const identity of [idToken(MCP_CLIENT, ["editor"]), idToken("unknown-client", ["editor"]), { claims: { sub: "editor-sub-1", "cognito:groups": ["editor"] } }, { claims: { aud: WEB_CLIENT, "cognito:groups": ["editor"] } }]) {
+      await assert.rejects(backend.call("approveCurationDelegation", identity, { userCode: request.userCode }));
+    }
+    const secret = agentSecret();
+    await assert.rejects(backend.call("requestCurationDelegation", { claims: { aud: CLI_CLIENT } }, { delegationId: secret.delegationId, tokenHash: secret.tokenHash, agentLabel: "agent" }));
+    for (const field of ["reviewReferenceCuration", "setReferenceStars", "setItemStars"]) {
+      await assert.rejects(backend.call(field, { claims: { aud: CLI_CLIENT } }, { referenceId, itemId: "item-1", action: "accept", stars: 3 }), /verified caller identity/);
+    }
+    await backend.call("reviewReferenceCuration", idToken(MCP_CLIENT, ["editor"]), { referenceId, action: "accept" });
+    assert.equal(backend.reference().curationActorKind, "human");
+    assert.match(String(backend.reference().curationStatusUpdatedBy), /via signed-in/);
+    assert.equal((await backend.call("approveCurationDelegation", newsroomSession, { userCode: request.userCode })).state, "approved");
+  },
   async the_cli_session_asks_a_person_approves_and_the_agent_relays() {
     const backend = await makeBackend();
     const request = await requested(backend);
@@ -177,13 +194,13 @@ const behaviours: Record<string, () => Promise<void>> = {
     const backend = await makeBackend({ cliClientId: null });
     const secret = agentSecret();
     const asking = { delegationId: secret.delegationId, tokenHash: secret.tokenHash, agentLabel: "Claude", hours: 2 };
-    await assert.rejects(backend.call("requestCurationDelegation", cliSession, asking), /cliOnFederationClient/);
     await assert.rejects(backend.call("requestCurationDelegation", newsroomSession, asking), /cliOnFederationClient/);
-    await assert.rejects(backend.call("getCurationDelegationStatus", cliSession, { delegationId: secret.delegationId }), /cliOnFederationClient/);
+    await assert.rejects(backend.call("requestCurationDelegation", cliSession, asking), /could not be read or is not configured/, "a CLI-client token on a site with no CLI client is an unknown client");
+    await assert.rejects(backend.call("getCurationDelegationStatus", newsroomSession, { delegationId: secret.delegationId }), /cliOnFederationClient/);
     assert.equal(backend.table("CurationDelegationRecord").size, 0, "nothing was stored");
     const operator = await requested(backend, operatorOnAwsCredentials);
     assert.equal((await backend.call("approveCurationDelegation", newsroomSession, { userCode: operator.userCode })).state, "approved", "the Newsroom approves as before");
-    await assert.rejects(relay(backend, "recordDelegatedStars", operator, { stars: 3 }, cliSession), /cliOnFederationClient/);
+    await assert.rejects(relay(backend, "recordDelegatedStars", operator, { stars: 3 }, newsroomSession), /cliOnFederationClient/);
   },
 
   async a_newsroom_session_does_not_make_requests() {
@@ -339,14 +356,15 @@ const behaviours: Record<string, () => Promise<void>> = {
     assert.equal(backend.reference().curationDelegation, null, "no delegation is needed or recorded");
     assert.match(String(backend.reference().curationStatusUpdatedBy), /via cli \(Claude\)$/, "where it came from is a plain note");
     const unreadable = { sub: "editor-sub-1", claims: { sub: "editor-sub-1", email: EDITOR, "cognito:groups": ["editor"] } };
-    await backend.call("reviewReferenceCuration", unreadable, { referenceId, action: "accept" });
-    assert.match(String(backend.reference().curationStatusUpdatedBy), /via signed-in$/);
+    await assert.rejects(backend.call("reviewReferenceCuration", unreadable, { referenceId, action: "accept" }), /client is not recognized/, "a token that names no client is untrusted");
     await assert.rejects(backend.call("reviewReferenceCuration", idToken(CLI_CLIENT, []), { referenceId, action: "accept" }), /Only an editor or administrator/);
     await backend.call("reviewReferenceCuration", newsroomSession, { referenceId, action: "accept" });
     assert.equal(backend.reference().curationActorKind, "human");
     const unseparated = await makeBackend({ cliClientId: null });
-    await unseparated.call("reviewReferenceCuration", cliSession, { referenceId, action: "accept" });
-    assert.equal(unseparated.reference().curationActorKind, "human", "without a separate CLI client nothing tells the two apart, so the vote is unchanged");
+    await unseparated.call("reviewReferenceCuration", newsroomSession, { referenceId, action: "accept", agentLabel: "Claude" });
+    assert.equal(unseparated.reference().curationActorKind, "human", "without a separate CLI client the CLI uses the web client, nothing tells the two apart, and the vote is unchanged");
+    assert.match(String(unseparated.reference().curationStatusUpdatedBy), /via signed-in \(Claude\)$/);
+    await assert.rejects(unseparated.call("reviewReferenceCuration", cliSession, { referenceId, action: "accept" }), /not recognized/, "a CLI client the site never configured is an unknown client");
   },
 
   async stars_follow_the_set_reference_stars_rules() {
@@ -441,6 +459,73 @@ const behaviours: Record<string, () => Promise<void>> = {
       await assert.rejects(backend.call("getCurationDelegationStatus", identity, { delegationId: request.delegationId }), /could not be read/);
     }
     assert.equal((await backend.call("getCurationDelegationStatus", cliSession, { delegationId: request.delegationId })).state, "pending", "the request is still waiting");
+  },
+
+  async an_mcp_agent_client_cannot_approve_its_own_delegation() {
+    const backend = await makeBackend();
+    const request = await requested(backend);
+    const mcpIdToken = idToken(MCP_CLIENT, ["editor", "admin"]);
+    const mcpAccessToken = accessToken(MCP_CLIENT, ["editor", "admin"]);
+    const secret = agentSecret();
+    for (const identity of [mcpIdToken, mcpAccessToken]) {
+      await assert.rejects(backend.call("approveCurationDelegation", identity, { userCode: request.userCode }), /not an agent client/);
+      await assert.rejects(backend.call("createCurationDelegation", identity, { agentLabel: "Claude", hours: 1 }), /not an agent client/);
+      await assert.rejects(backend.call("listCurationDelegations", identity), /not an agent client/);
+      await assert.rejects(backend.call("denyCurationDelegation", identity, { userCode: request.userCode }), /could not be read/);
+      await assert.rejects(backend.call("revokeCurationDelegation", identity, { delegationId: request.delegationId }), /could not be read/);
+      await assert.rejects(backend.call("requestCurationDelegation", identity, { delegationId: secret.delegationId, tokenHash: secret.tokenHash, agentLabel: "Claude" }), /not available for this client/);
+      await assert.rejects(backend.call("getCurationDelegationStatus", identity, { delegationId: request.delegationId }), /not available for this client/);
+    }
+    assert.equal((await backend.call("getCurationDelegationStatus", cliSession, { delegationId: request.delegationId })).state, "pending", "the request is still waiting");
+    assert.equal((await backend.call("approveCurationDelegation", newsroomSession, { userCode: request.userCode })).state, "approved", "the same person approves in the Newsroom");
+    await assert.rejects(relay(backend, "recordDelegatedCuration", request, { action: "accept" }, mcpIdToken), /not available for this client/);
+    assert.equal(backend.reference().curationStatus, "pending", "no decision was recorded through the agent client");
+  },
+
+  async a_token_from_an_unexpected_client_is_denied_and_no_privileged_operation_runs() {
+    const backend = await makeBackend();
+    const request = await requested(backend);
+    const unexpected = [idToken("unexpected-client", ["editor"]), accessToken("unexpected-client", ["admin"]), idToken("  ", ["editor"]),
+      { sub: "editor-sub-1", claims: { sub: "editor-sub-1", "cognito:groups": ["editor"] } },
+      { sub: "editor-sub-1", claims: { sub: "editor-sub-1", aud: WEB_CLIENT, client_id: CLI_CLIENT, "cognito:groups": ["editor"] } },
+      { sub: "editor-sub-1", claims: { sub: "editor-sub-1", aud: WEB_CLIENT, token_use: "refresh", "cognito:groups": ["editor"] } }];
+    for (const identity of unexpected) {
+      await assert.rejects(backend.call("approveCurationDelegation", identity, { userCode: request.userCode }), /could not be read|Only a person/);
+      await assert.rejects(backend.call("reviewReferenceCuration", identity, { referenceId, action: "accept" }), /not recognized/);
+      await assert.rejects(backend.call("setReferenceStars", identity, { referenceId, stars: 5 }), /not recognized/);
+      await assert.rejects(backend.call("setItemStars", identity, { itemId: "item-1", stars: 5 }), /not recognized/);
+    }
+    assert.equal(backend.reference().curationStatus, "pending", "no decision ran");
+    assert.equal(backend.reference().starRating, undefined, "no rating ran");
+    assert.equal((await backend.call("getCurationDelegationStatus", cliSession, { delegationId: request.delegationId })).state, "pending", "no delegation changed");
+  },
+
+  async an_mcp_agent_decision_is_the_verified_person_with_a_signed_in_note() {
+    const backend = await makeBackend();
+    await backend.call("reviewReferenceCuration", idToken(MCP_CLIENT, ["editor"]), { referenceId, action: "accept", agentLabel: "ChatGPT" });
+    assert.equal(backend.reference().curationActorKind, "human", "the verified person's decision, not a new actor");
+    assert.equal(backend.reference().curationDelegation, null);
+    assert.match(String(backend.reference().curationStatusUpdatedBy), new RegExp(`^${EDITOR} via signed-in \\(ChatGPT\\)$`), "the AI attribution is kept");
+    await assert.rejects(backend.call("reviewReferenceCuration", idToken(MCP_CLIENT, ["reader"]), { referenceId, action: "reject" }), /Only an editor or administrator/);
+    await assert.rejects(backend.call("reviewReferenceCuration", idToken(MCP_CLIENT, []), { referenceId, action: "reject" }), /Only an editor or administrator/);
+    assert.equal(backend.reference().curationStatus, "accepted", "a person without the staff role changed nothing");
+  },
+
+  async duplicated_or_incomplete_client_settings_trust_no_agent_client() {
+    for (const [label, change] of [
+      ["the agent client equals the Newsroom client", { CURATION_MCP_CLIENT_ID: WEB_CLIENT }],
+      ["the agent client equals the CLI client", { CURATION_MCP_CLIENT_ID: CLI_CLIENT }],
+      ["the Newsroom client is missing", { CURATION_WEB_CLIENT_ID: "" }],
+    ] as const) {
+      const backend = await makeBackend();
+      const asked = await requested(backend);
+      Object.assign(backend.environment, change);
+      await assert.rejects(backend.call("approveCurationDelegation", idToken(MCP_CLIENT, ["editor"]), { userCode: asked.userCode }), /./, label);
+      await assert.rejects(backend.call("approveCurationDelegation", idToken(CLI_CLIENT, ["editor"]), { userCode: asked.userCode }), /./, label);
+      if (change.CURATION_MCP_CLIENT_ID === WEB_CLIENT || change.CURATION_WEB_CLIENT_ID === "") {
+        await assert.rejects(backend.call("approveCurationDelegation", newsroomSession, { userCode: asked.userCode }), /could not be read/, `${label}: not even the Newsroom client is trusted on an ambiguous setting`);
+      }
+    }
   },
 
   async a_cli_session_rates_as_the_person_with_a_via_note() {

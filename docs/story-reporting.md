@@ -705,7 +705,9 @@ app client the session's token was issued to, which Cognito signs and a session 
 | --- | --- | --- | --- |
 | Operator on AWS credentials | yes | no | no |
 | Editor or admin, token for the CLI's own client | yes | **no** | yes |
-| Editor or admin, token for any other client (the Newsroom) | no | yes | yes |
+| Editor or admin, token for the Newsroom's web client | no | yes | yes |
+| Editor or admin, token for the MCP agent client (a site with renewable MCP staff access) | no | **no** | no |
+| Editor or admin, token for any other client, or none | no | no | no |
 | Anyone not an editor or admin | no | no | no |
 
 Approving, creating and listing (which shows pending codes) refuse the CLI client's sessions, so
@@ -713,7 +715,10 @@ an agent cannot approve its own request, create an already approved delegation, 
 else's pending code. Denying and revoking only reduce what an agent may do, so they stay open to
 the session that asked. The groups are checked in the schema rules and again in the handler.
 
-The backend learns the CLI's client from `CURATION_CLI_CLIENT_ID`, which the site backend sets
+The backend learns the clients it trusts from three variables the site backend sets: `CURATION_WEB_CLIENT_ID` (the Newsroom's web client, always),
+`CURATION_CLI_CLIENT_ID` and `CURATION_MCP_CLIENT_ID` (the distinct MCP agent client, [MCP](mcp.md#renewable-staff-access)). The site's user pool
+admits tokens from every one of its app clients, so these exact IDs are the audience gate: a token whose client matches none of them, or names none, is
+untrusted, and an agent client that is configured to equal the web client (or the CLI client) is trusted as nothing. The CLI's client is set
 only when the site signs the CLI in on its own client (`cliOnFederationClient`, see
 [CLI login](cli-login.md#which-client)). **A site that has not done that refuses every
 signed-in request** with a message naming the setting, because there the CLI and the Newsroom
@@ -723,9 +728,10 @@ change; nothing about the Newsroom's own approval changes. The federation client
 the site's server uses for Prospectus sign-in; a token from it is treated as a CLI session
 (it can ask, not approve), which is the safe direction.
 
-A token whose client cannot be read (no `aud` or `client_id`) is refused on the delegation routes. Direct
-accepts, rejects and ratings are not affected: any editor or admin session may make them, whichever client
-it came from (see the section above).
+A token whose client cannot be read, or is not one of the configured clients, is refused on the delegation routes and on direct
+accepts, rejects and ratings. A session on a configured client (the Newsroom, the CLI, the MCP agent) that is an editor or admin may make
+those direct decisions as that person; a decision through the MCP agent client is recorded as the person's with a `via signed-in` note and the agent's
+name. An agent client can never approve, create, list, deny or revoke a delegation.
 
 **About containment.** Delegation approval stops one session from approving its own request. It does not stop an editor-group session from writing some data
 directly through the model API: `Item` (including a Story's `starRating`) is writable by the editor
