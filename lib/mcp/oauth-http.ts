@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { safeMcpRedirect } from "./oauth-clients";
+import { logOAuthUnavailable } from "./oauth-log";
 import { openProspectusCookie, sealProspectusCookie } from "../prospectus-session";
 
 type Principal = { kind: "staff"; subject: string; accessToken: string; idToken: string; expiresAt?: number } | { kind: "reader"; siteSubject: string };
@@ -79,7 +80,7 @@ export function createOAuthHttp(options: Options) {
         const kind = params?.get("identity");
         if (kind !== "staff" && kind !== "reader") return failure(400, "invalid_request");
         let signedIn: Awaited<ReturnType<typeof identity>>;
-        try { signedIn = await identity(request, kind); } catch { return failure(503, "temporarily_unavailable"); }
+        try { signedIn = await identity(request, kind); } catch (error) { logOAuthUnavailable("identity", error, kind); return failure(503, "temporarily_unavailable"); }
         if (!signedIn || signedIn.upstream_expiry <= Math.floor(Date.now() / 1000)) {
           const signIn = kind === "staff" ? '<p><a href="/newsroom" target="_blank" rel="noopener noreferrer">Sign in to the newsroom</a>, then return to this page.</p>' : (options.readerSignInAvailable === false || !options.readerSignIn) ? '<p>Reader authorization is unavailable on this console.</p>' : '<p><a href="/mcp/authorize?sign_in=reader">Sign in as a reader</a></p>';
           return new Response(`<!doctype html><html><head><meta charset="utf-8"><title>Sign in</title></head><body><main><h1>Sign in to continue</h1>${signIn}<p><a href="/mcp/authorize">Return to authorization</a></p></main></body></html>`, { status: 401, headers: { ...noStore, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", "Referrer-Policy": "same-origin" } });
@@ -88,7 +89,7 @@ export function createOAuthHttp(options: Options) {
           const issued = await invoke({ operation: "issue", client: tx.client, redirect: tx.redirect, resource, challenge: tx.challenge, transaction_id: tx.csrf, ...signedIn });
           if (typeof issued.code !== "string") return failure(503, "temporarily_unavailable");
           target.searchParams.set("code", issued.code);
-        } catch { return failure(503, "temporarily_unavailable"); }
+        } catch (error) { logOAuthUnavailable("issue", error, kind); return failure(503, "temporarily_unavailable"); }
       }
       return new Response(null, { status: 303, headers: { ...noStore, Location: target.href, "Set-Cookie": `${cookieName}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`, "Referrer-Policy": "no-referrer" } });
     },
@@ -103,12 +104,12 @@ export function createOAuthHttp(options: Options) {
         operation = { operation: "exchange", code, client, redirect, resource, verifier };
       } else if (grant === "refresh_token" && p.get("refresh_token")) operation = { operation: "refresh", token: p.get("refresh_token")!, client, resource };
       else return failure(400, "unsupported_grant_type");
-      try { const result = await invoke(operation); return json(result, result.error ? 400 : 200); } catch { return failure(503, "temporarily_unavailable"); }
+      try { const result = await invoke(operation); return json(result, result.error ? 400 : 200); } catch (error) { logOAuthUnavailable(operation.operation, error); return failure(503, "temporarily_unavailable"); }
     },
     revoke: async (request: Request) => {
       const p = await form(request); const client = p?.get("client_id") ?? "", token = p?.get("token") ?? "";
       if (!p || !Object.hasOwn(clients, client) || !token || p.has("client_secret") || request.headers.has("authorization")) return failure(400, "invalid_request");
-      try { await invoke({ operation: "revoke", token, client }); return new Response(null, { status: 200, headers: noStore }); } catch { return failure(503, "temporarily_unavailable"); }
+      try { await invoke({ operation: "revoke", token, client }); return new Response(null, { status: 200, headers: noStore }); } catch (error) { logOAuthUnavailable("revoke", error); return failure(503, "temporarily_unavailable"); }
     },
   };
 }
