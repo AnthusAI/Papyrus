@@ -16,7 +16,7 @@ Feature: A site's Amplify build can run with a scoped role instead of account ad
   Scenario: A scoped build role carries no administrator policy anywhere
     Given a site config with cms.buildRole "scoped"
     When the app shell template is synthesized
-    Then the build role carries AmplifyBackendDeployFullAccess
+    Then the build role carries AmplifyBackendDeployFullAccess by its service-role path, the only ARN IAM attaches
     And no template resource names AdministratorAccess, PowerUserAccess or IAMFullAccess
 
   Scenario: The scoped role is granted what this site's build commands use
