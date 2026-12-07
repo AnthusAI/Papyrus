@@ -127,10 +127,12 @@ jobs:
           npx tsx scripts/test-mcp-oauth-runtime.ts
           npx tsx scripts/test-mcp-oauth-browser.ts
           npx tsx scripts/test-mcp-connections.ts
+          npx tsx scripts/test-mcp-oauth-diagnostics.ts
           npx cucumber-js --profile mcpCards
           npx cucumber-js --profile mcpTransport
           npx cucumber-js --profile mcpOAuth
           npx cucumber-js --profile mcpConnections
+          npx cucumber-js --profile mcpOAuthDiagnostics
 
   # `npm test` as three shards. The file list is the same set of globs package.json's `test` script uses, sorted, and shard N takes every
   # third file starting at N; the three shards together are exactly the files `npm test` would run, none dropped, none repeated.
