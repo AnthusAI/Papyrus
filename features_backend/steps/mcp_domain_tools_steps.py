@@ -92,6 +92,9 @@ def reference_site(context):
     class ReferenceSite(Site):
         tenant_id = None
         def graphql(self, query, variables):
+            if "AgentReferenceStars" in query:
+                self.rating = variables
+                return {"agentSetReferenceStars": {"ok": True, "referenceId": variables["referenceId"], "stars": variables["stars"], "status": "accepted"}}
             if "AgentReviewReference" in query:
                 self.decision = variables
                 return {"agentReviewReferenceCuration": {"ok": True, "action": variables["action"], "referenceId": variables["referenceId"], "status": "accepted"}}
@@ -163,11 +166,11 @@ def list_staff_tools(context):
             os.environ[key] = value
 
 
-@then('the Reference decision is offered and no other Reference tool is')
+@then('the Reference decision and rating are offered and no other Reference tool is')
 def only_decision(context):
     names = {tool["name"] for tool in context.result["tools"]}
-    assert "references_decide" in names
-    assert not {name for name in names if name.startswith("references_")} - {"references_decide"}
+    assert {"references_decide", "references_set-stars"} <= names
+    assert not {name for name in names if name.startswith("references_")} - {"references_decide", "references_set-stars"}
 
 
 @then('no Reference tool is offered')
@@ -207,6 +210,35 @@ def decision_result(context):
     assert context.result["decision"]["ok"]
     assert context.staff.client.decision["referenceId"] == "ref-v2"
     assert context.staff.client.decision["expectedRevision"] == "revision"
+
+
+@when('the agent rates the Reference shown on the card with four stars')
+def rate_reference(context):
+    try:
+        context.result = call_tool(context.principal, "references_set-stars", {"lineageId": "ref", "expectedCurrentVersionId": "ref-v2", "expectedRevision": "revision", "stars": 4}, staff=context.staff)
+    except PermissionError as error:
+        context.error = error
+
+
+@then('the site receives the current version, revision and four stars for an agent rating')
+def rating_result(context):
+    assert context.result["rating"]["ok"]
+    sent = context.staff.client.rating
+    assert (sent["referenceId"], sent["expectedRevision"], sent["stars"]) == ("ref-v2", "revision", 4)
+
+
+@when('the agent rates an outdated Reference card')
+def stale_rating(context):
+    try:
+        call_tool(context.principal, "references_set-stars", {"lineageId": "ref", "expectedCurrentVersionId": "ref-v1", "expectedRevision": "old", "stars": 4}, staff=context.staff)
+    except ValueError as error:
+        context.error = error
+
+
+@then('the Reference rating is refused')
+def rating_refused(context):
+    assert context.error
+    assert not hasattr(context.staff.client, "rating")
 
 
 @when('the agent accepts an outdated Reference card')

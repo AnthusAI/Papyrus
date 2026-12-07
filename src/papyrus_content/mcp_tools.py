@@ -175,6 +175,23 @@ class StaffReads(StaffStoryWrites):
             raise RuntimeError("The site did not confirm the Reference decision.")
         return {"decision": answer, **self.reference_get(principal, lineageId=lineageId)}
 
+    def reference_star(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
+                       expectedRevision: str, stars: int) -> dict:
+        self._reference_scope()
+        current = self.reference_get(principal, lineageId=lineageId)["reference"]
+        if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
+            raise ValueError("stale_revision: The Reference changed. Refresh the card and try again.")
+        mutation = """mutation AgentReferenceStars($referenceId: ID!, $lineageId: ID!, $stars: Int!, $expectedRevision: String!) {
+          agentSetReferenceStars(referenceId: $referenceId, lineageId: $lineageId, stars: $stars, expectedRevision: $expectedRevision) {
+            ok referenceId stars status
+          }
+        }"""
+        result = self.client.graphql(mutation, {"referenceId": expectedCurrentVersionId, "lineageId": lineageId,
+                                                "stars": stars, "expectedRevision": expectedRevision})
+        if not (result.get("agentSetReferenceStars") or {}).get("ok"):
+            raise RuntimeError("The site did not confirm the Reference rating.")
+        return {"rating": result["agentSetReferenceStars"], **self.reference_get(principal, lineageId=lineageId)}
+
     def _story_versions(self, lineage_id: str) -> list[dict]:
         from .editorial_context import _check_tenant
         operation = """query StoryVersions($lineageId: ID!, $limit: Int!) {

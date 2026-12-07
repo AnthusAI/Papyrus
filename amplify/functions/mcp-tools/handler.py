@@ -85,11 +85,11 @@ def handler(event: dict, context: Any) -> dict:
             if tenant:
                 # A tenant-scoped backend offers only the Reference decision, and only when it declares one publication (PPY-427b05).
                 reference_decisions = reference_decisions and single_publication
-                available -= {"references_show", "references_search", "references_decide", "references_concept-get", "references_concept-search", "stories_evidence", "assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer"}
+                available -= {"references_show", "references_search", "references_decide", "references_set-stars", "references_concept-get", "references_concept-search", "stories_evidence", "assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer"}
             if not reference_decisions:
-                available.discard("references_decide")
+                available -= {"references_decide", "references_set-stars"}
             elif tenant:
-                available.add("references_decide")
+                available |= {"references_decide", "references_set-stars"}
             staff.available_tools = frozenset(available)
         elif kind == "reader" and isinstance(raw.get("siteSubject"), str) and re.fullmatch(r"ss1_[A-Za-z0-9_-]{43}", raw["siteSubject"]):
             if set(raw) - {"kind", "siteSubject", "expiresAt"}:

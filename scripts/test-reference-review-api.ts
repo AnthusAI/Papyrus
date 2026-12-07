@@ -203,6 +203,36 @@ async function main() {
   delete environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND;
   delete environment.PAPYRUS_REFERENCE_TABLE;
 
+  // A star rating from an agent: same revision, tenant and lineage guard, and a star on a pending Reference accepts it as the newsroom does.
+  const starEvent = (revision: string, stars = 4) => ({ info: { fieldName: "agentSetReferenceStars" }, identity: editor,
+    arguments: { referenceId, lineageId: "reference-fixture", expectedRevision: revision, stars } });
+  environment.PAPYRUS_REFERENCE_TABLE = "reference-table";
+  current().curationStatus = "pending"; current().updatedAt = "revision-star";
+  const starred = await handler(starEvent("revision-star")) as unknown as { ok: boolean; stars: number; status: string };
+  assert.deepEqual([starred.stars, starred.status, current().starRating, current().starRatedBy], [4, "accepted", 4, "agent:fixture-editor"]);
+  assert.equal(current().starFeedKey, "corpus-fixture#stars#4");
+  assert.equal(current().curationActorKind, "agent", "the accept that a star on a pending Reference makes is an agent decision");
+  await assert.rejects(handler(starEvent("revision-star")), /stale_revision/, "a card older than the rating cannot rate again");
+  await assert.rejects(handler(starEvent(String(current().updatedAt), 6)), /stars must be an integer/);
+  table("Reference").set("reference-fixture-v2", { id: "reference-fixture-v2", lineageId: "reference-fixture", versionNumber: 2, versionState: "current", corpusId: "corpus-fixture" });
+  const ratedBefore = current().starRating;
+  await assert.rejects(handler(starEvent(String(current().updatedAt), 2)), /stale_revision/);
+  assert.equal(current().starRating, ratedBefore, "a rating on a replaced version is not written");
+  table("Reference").delete("reference-fixture-v2");
+  console.log("agent-guard: a star rating from an agent is guarded like a decision and accepts a pending Reference");
+  environment.PAPYRUS_TENANT_ID = "tenant-a";
+  await assert.rejects(handler(starEvent(String(current().updatedAt))), /not enabled/, "a tenant-scoped backend without the declaration refuses the rating");
+  environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND = "true";
+  current().tenantId = "tenant-b";
+  await assert.rejects(handler(starEvent(String(current().updatedAt))), /outside this site's scope/);
+  current().tenantId = "tenant-a";
+  assert.equal(((await handler(starEvent(String(current().updatedAt), 5))) as unknown as { stars: number }).stars, 5);
+  console.log("agent-guard: a star rating is scoped to the backend's tenant");
+  delete current().tenantId;
+  delete environment.PAPYRUS_TENANT_ID;
+  delete environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND;
+  delete environment.PAPYRUS_REFERENCE_TABLE;
+
   const accepted = await invoke({ action: "accept", note: "   " });
   assert.equal(accepted.ok, true);
   assert.equal(current().curationStatus, "accepted");

@@ -62,6 +62,7 @@ type ReferenceSectionHandler = Schema["setReferenceSection"]["functionHandler"];
 type RecordDelegatedStarsHandler = Schema["recordDelegatedStars"]["functionHandler"];
 type ItemStarsHandler = Schema["setItemStars"]["functionHandler"];
 type AgentItemStarsHandler = Schema["agentSetItemStars"]["functionHandler"];
+type AgentReferenceStarsHandler = Schema["agentSetReferenceStars"]["functionHandler"];
 type ReferenceQualityHandler = Schema["setReferenceQualityRating"]["functionHandler"];
 type ReferenceNoteHandler = Schema["createReferenceNote"]["functionHandler"];
 type MoveReferenceCorpusHandler = Schema["moveReferenceCorpus"]["functionHandler"];
@@ -106,6 +107,7 @@ type CategoryActionEvent =
   | Parameters<ReferenceStarsHandler>[0]
   | Parameters<ItemStarsHandler>[0]
   | Parameters<AgentItemStarsHandler>[0]
+  | Parameters<AgentReferenceStarsHandler>[0]
   | Parameters<ReferenceQualityHandler>[0]
   | Parameters<ReferenceNoteHandler>[0]
   | Parameters<MoveReferenceCorpusHandler>[0]
@@ -200,6 +202,7 @@ async function handleField(event: CategoryActionEvent) {
   if (fieldName === "setReferenceSection") return setReferenceSection(event as Parameters<ReferenceSectionHandler>[0]);
   if (fieldName === "setReferenceStars") return setReferenceStars(event as Parameters<ReferenceStarsHandler>[0]);
   if (fieldName === "setItemStars") return setItemStars(event as Parameters<ItemStarsHandler>[0]);
+  if (fieldName === "agentSetReferenceStars") return agentSetReferenceStars(event as Parameters<AgentReferenceStarsHandler>[0]);
   if (fieldName === "agentSetItemStars") return agentSetItemStars(event as Parameters<AgentItemStarsHandler>[0]);
   if (fieldName === "setReferenceQualityRating") return setReferenceQualityRating(event as Parameters<ReferenceQualityHandler>[0]);
   if (fieldName === "createReferenceNote") return createReferenceNote(event as Parameters<ReferenceNoteHandler>[0]);
@@ -806,6 +809,53 @@ async function requireSectionDecision(client: DataClient, relationId: string, re
 
 function starsAcceptNote(stars: number): string {
   return `Accepted by rating it ${stars} of 5 stars.`;
+}
+
+/**
+ * A hosted-MCP Reference star rating: the same 1-5 stars the newsroom sets, from the signed-in editor's own session, under the same scope and
+ * guard as `agentReviewReferenceCuration` (the deployment's switch, the single-publication declaration on a tenant backend, no row stamped for
+ * another tenant, the exact current version and revision, and the lineage's next-version transaction). A star on a pending Reference accepts it,
+ * as in the newsroom, through the same guarded decision.
+ */
+async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandler>[0]) {
+  requireAgentReferenceDecisions();
+  if (getIdentitySub(event)) requireEditorGroups(event, "rate");
+  const sub = normalizeRequiredString(getIdentitySub(event), "identity.sub");
+  const client = await getDataClient();
+  const referenceId = normalizeRequiredString(event.arguments.referenceId, "referenceId");
+  const lineageId = normalizeRequiredString(event.arguments.lineageId, "lineageId");
+  const expectedRevision = normalizeRequiredString(event.arguments.expectedRevision, "expectedRevision");
+  const stars = normalizeReferenceStars(event.arguments.stars);
+  if (stars === null) throw new Error("stars must be an integer from 1 to 5");
+  const reference = await getRequiredRecord(client.models.Reference, referenceId, "Reference");
+  if (reference.lineageId !== lineageId || reference.versionState !== "current" || reference.updatedAt !== expectedRevision) {
+    throw new Error("stale_revision: The Reference changed. Refresh the card and try again.");
+  }
+  requireReferenceInBackendScope(reference);
+  const current = (await listReferenceVersionsByLineage(client, lineageId)).filter((row) => row.versionState === "current");
+  if (current.length !== 1 || current[0].id !== referenceId) throw new Error("stale_revision: The Reference has moved or has ambiguous current versions.");
+  const condition: AgentReferenceCondition = { lineageId, expectedRevision, versionNumber: Number(reference.versionNumber), tenant: currentTenantContext().tenantId ?? null };
+  const now = nextReferenceRevision(reference.updatedAt);
+  await requireDataResult(
+    updateReferenceCuration(client, {
+      id: referenceId,
+      ...referenceStarFields(stars, `agent:${sub}`, now),
+      starFeedKey: starFeedKeyFor(normalizeOptionalString(reference.corpusId), stars),
+      updatedAt: now,
+      ...(normalizeOptionalString(reference.feedArrivalAt) ? {} : { feedArrivalAt: referenceFeedArrivalAt(reference as Parameters<typeof referenceFeedArrivalAt>[0]) }),
+    }, condition),
+    "update Reference stars",
+  );
+  await requireDecisionOnCurrentVersion(client, lineageId, referenceId);
+  const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
+  if (status === "pending") {
+    const accepted = await reviewReferenceCuration(
+      { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars) } } as unknown as Parameters<ReferenceCurationHandler>[0],
+      null, { lineageId, expectedRevision: now },
+    );
+    return { ok: true, referenceId, stars, status: accepted.status };
+  }
+  return { ok: true, referenceId, stars, status };
 }
 
 async function writeReferenceStars(

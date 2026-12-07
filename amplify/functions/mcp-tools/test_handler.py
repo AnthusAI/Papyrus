@@ -123,8 +123,8 @@ def _tenant_tools(monkeypatch, *, decisions, declared):
 
 def test_tenant_backend_offers_only_the_reference_decision_when_it_declares_one_publication(monkeypatch):
     names = _tenant_tools(monkeypatch, decisions=True, declared=True)
-    assert "references_decide" in names
-    assert not {name for name in names if name.startswith("references_")} - {"references_decide"}
+    assert {"references_decide", "references_set-stars"} <= names
+    assert not {name for name in names if name.startswith("references_")} - {"references_decide", "references_set-stars"}
 
 
 def test_tenant_backend_without_the_declaration_or_the_switch_offers_no_reference_tool(monkeypatch):

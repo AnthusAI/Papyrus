@@ -15,6 +15,14 @@ Feature: A Reference decision is scoped to the backend and to the version the ca
     Given the Reference decision handler is run against fixture backends
     Then the decision committed conditioned on the backend's tenant
 
+  Scenario: A star rating is guarded like a decision
+    Given the Reference decision handler is run against fixture backends
+    Then a star rating from an agent was guarded like a decision and accepted a pending Reference
+
+  Scenario: A star rating is scoped to the backend's tenant
+    Given the Reference decision handler is run against fixture backends
+    Then a star rating was scoped to the backend's tenant
+
   Scenario: A version written before the decision refuses it
     Given the Reference decision handler is run against fixture backends
     Then a version written before the decision refused it and left the row unchanged
