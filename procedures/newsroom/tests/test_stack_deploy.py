@@ -441,6 +441,24 @@ def test_the_workflow_deploys_only_from_main_with_oidc_and_no_stored_keys():
     assert "workflow_call" in yaml.safe_load((ROOT / ".github" / "workflows" / "tests.yml").read_text())[True]
 
 
+def test_the_x_saved_pilot_uses_versioned_aws_bindings_without_enabling_schedules():
+    stacks = json.loads((PIPELINE / "stacks.json").read_text())["stacks"]
+    cfg = next(stack for stack in stacks if stack["name"] == "papyrus-monitoring")
+    params = cfg["parameters"]
+    assert params["ScheduleState"] == "DISABLED"
+    for path in (params["BookmarkMonitorConfigSsm"], params["BookmarkConnectionArnSsm"]):
+        assert re.fullmatch(r"/papyrus/monitoring/[a-z0-9/-]+:[1-9][0-9]*", path)
+    resources = sd.parse_template((ROOT / cfg["template"]).read_text())["Resources"]
+    for handler in ("CollectorFunction", "RouterFunction"):
+        env = resources[handler]["Properties"]["Environment"]["Variables"]
+        assert env["PAPYRUS_BOOKMARK_MONITORS"]["Fn::If"][1] == {
+            "Fn::Sub": "{{resolve:ssm:${BookmarkMonitorConfigSsm}}}",
+        }
+    policy = resources["CollectorBookmarkAccess"]["Properties"]["PolicyDocument"]["Statement"][0]
+    assert policy["Action"] == "lambda:InvokeFunction"
+    assert policy["Resource"]["Fn::If"][1] == {"Fn::Sub": "{{resolve:ssm:${BookmarkConnectionArnSsm}}}"}
+
+
 def test_the_bootstrap_template_trusts_only_this_repos_main_and_its_pull_requests():
     template = sd.parse_template((PIPELINE / "papyrus-stack-pipeline.yaml").read_text())
     resources = template["Resources"]
