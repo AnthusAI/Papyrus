@@ -96,3 +96,9 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     Then the policy allows iam:PassRole on the CDK CloudFormation execution role of this account and region, and only for cloudformation.amazonaws.com
     And no other bootstrap role, and no execution role of another account or region, can be passed
 
+  Scenario: CloudFormation can hand the newsroom's roles to every service that a newsroom resource gives a role
+    Given the Amplify backend's auth stack, whose admin, editor and curator groups and identity pool role attachment each name a newsroom role
+    When the cfn-exec role creates them under the narrowed execution policy
+    Then the policy allows iam:PassRole on the newsroom's roles to cognito-idp.amazonaws.com and cognito-identity.amazonaws.com
+    And every resource type of the synthesized newsroom that takes a role has its service in the condition, so a pass to a service not listed is refused
+

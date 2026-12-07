@@ -761,3 +761,34 @@ def test_cloudformation_can_pass_its_own_role_to_nested_stacks_and_every_pass_is
         assert "Condition" in st, st["Sid"]
     # the boundary caps the roles a deploy creates, not the bootstrap role, so it does not carry this statement
     assert not any(st.get("Sid") == "IamPassCdkExecRoleToCloudFormation" for st in statements("Boundary"))
+
+
+# The service each resource type of the synthesized newsroom hands a role to, when it names one (Lambda's execution role, a group's role, ...).
+# The first dedicated build (2026-12-07) failed at auth/amplifyAuth adminGroup, editorGroup, curatorGroup and IdentityPoolRoleAttachment with
+# "not authorized to perform: iam:PassRole on ... amplify-<app>-...Role" because cognito-idp and cognito-identity were not in the condition.
+ROLE_TAKING_TYPES = {
+    "AWS::Lambda::Function": "lambda.amazonaws.com",
+    "AWS::AppSync::GraphQLApi": "appsync.amazonaws.com",
+    "AWS::AppSync::DataSource": "appsync.amazonaws.com",
+    "AWS::Amplify::App": "amplify.amazonaws.com",
+    "AWS::Scheduler::Schedule": "scheduler.amazonaws.com",
+    "AWS::Events::Rule": "events.amazonaws.com",
+    "AWS::StepFunctions::StateMachine": "states.amazonaws.com",
+    "AWS::Backup::BackupSelection": "backup.amazonaws.com",
+    "AWS::CloudFormation::Stack": "cloudformation.amazonaws.com",
+    "AWS::Cognito::UserPool": "cognito-idp.amazonaws.com",
+    "AWS::Cognito::UserPoolGroup": "cognito-idp.amazonaws.com",
+    "AWS::Cognito::IdentityPoolRoleAttachment": "cognito-identity.amazonaws.com",
+}
+
+
+def test_the_newsrooms_roles_can_be_passed_to_every_service_a_newsroom_resource_gives_a_role():
+    (passes,) = [st for st in statements("AllowEdgeIdentityAndIam") if st.get("Sid") == "IamPassNewsroomRolesToServices"]
+    services = set(as_list(passes["Condition"]["StringEquals"]["iam:PassedToService"]))
+    inventory = set(json.loads(cov.INVENTORY.read_text(encoding="utf-8"))["resourceTypes"])
+    needed = {service for kind, service in ROLE_TAKING_TYPES.items() if kind in inventory}
+    assert {"cognito-idp.amazonaws.com", "cognito-identity.amazonaws.com"} <= needed
+    assert needed <= services, sorted(needed - services)
+    # still a closed list: no wildcard service and nothing a newsroom does not create
+    assert all("*" not in service for service in services)
+    assert services <= set(ROLE_TAKING_TYPES.values()), sorted(services - set(ROLE_TAKING_TYPES.values()))
