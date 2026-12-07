@@ -15,12 +15,19 @@
       "id": "9291dd10-51a4-4291-aa23-900850c60808",
       "author": "claude",
       "text": "Moved back from in progress in the sweep: no child is in progress and no activity since 2026-11-06; paused.",
-      "created_at": "2026-11-20T13:52:20.000000Z",
+      "created_at": "2026-11-20T13:52:20Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8eb336da-eb73-42c6-840e-0f008b93895d",
+      "author": "ryan",
+      "text": "Live acceptance testing on papyrus-mom (Antigravity / golang.org/x/oauth2) hit a P0 refresh blocker: PPY-3dec39. After the 15-minute access token expires, token refresh fails with 400 invalid_request because lib/mcp/oauth-http.ts requires RFC 8707 resource on grant_type=refresh_token. Fixing PPY-3dec39 alongside landing PPY-c898ac / PPY-cf2ab5 / PPY-cc5b44 is needed so users stay logged in for up to 7 days without manual re-auth.",
+      "created_at": "2026-12-07T22:51:57.733048Z",
       "comment_type": "default"
     }
   ],
   "created_at": "2026-11-05T20:04:41.562241Z",
-  "updated_at": "2026-11-20T13:52:20.000000Z",
+  "updated_at": "2026-12-07T22:51:57.733450Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -1,0 +1,23 @@
+{
+  "id": "PPY-388a28cc-a0e4-47e4-94c7-cbc4727adb25",
+  "title": "Quality- and recency-ranked discovery for Stories and References",
+  "description": "## User story\nAs an editor talking to my agent about what's happening in the newsroom, I want to ask about recent articles, posts, and references biased toward higher quality—combining recency, human star ratings, and Cyclotron relevance predictions—so the agent immediately surfaces the most important items without sifting through noise, spiked drafts, or unsorted scan pages.\n\n## Requirements & acceptance criteria\n1. **First-class list & search for both Stories and References**:\n   - `stories list` and `stories search <query>`\n   - `references list` and `references search <query>`\n2. **Quality + recency ranking**:\n   - Support `--sort quality|stars|prediction|recent` (with a sensible default that blends recency and quality signals: human star rating when present, Cyclotron relevance prediction for references, and recency).\n   - Return the quality signals clearly on every row (`starRating`, Cyclotron prediction score/label for references, `updatedAt` / `publishedAt`, `stage`, `status`, `section`, `type`).\n3. **Practical editorial filters**:\n   - Stories: `--stage`, `--status`, `--type` (`article|post`), `--section`, `--min-stars`, `--since <date|duration>`, `--include-archived` (excluding `spiked` and `retired` by default).\n   - References: `--status` (`pending|accepted|rejected`), `--section`, `--min-stars`, `--min-prediction`, `--since <date|duration>`.\n4. **Reliable pagination & compact rows**: Never return empty pages with a `nextToken` when matches exist; keep list rows lightweight (no full body text).",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:51:58.443528Z",
+  "updated_at": "2026-12-07T22:51:58.443576Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
