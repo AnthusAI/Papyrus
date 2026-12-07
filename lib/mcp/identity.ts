@@ -10,7 +10,9 @@ import type { McpPrincipal } from "./oauth-runtime";
 
 /** The verified person behind this browser request for one identity kind, or null. Used to consent and to manage connections. */
 export async function verifiedSiteIdentity(origin: string, secret: string, request: Request, kind: "staff" | "reader"): Promise<{ principal: McpPrincipal; upstream_expiry: number } | null> {
-  const nextRequest = new NextRequest(request);
+  // Identity comes only from the URL and the cookies. The consent POST has already read its form body, and a Request whose body
+  // was read cannot be copied, so never copy the request itself.
+  const nextRequest = new NextRequest(request.url, { headers: request.headers });
   if (kind === "reader") {
     if (process.env.PAPYRUS_SITE_ORIGIN !== origin) return null;
     const reader = signedInProspectusSession(nextRequest, secret);

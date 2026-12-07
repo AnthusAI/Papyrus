@@ -50,6 +50,11 @@ Feature: Authorize an MCP client
     Then the browser may follow the response to that callback
     And foreign origins and invalid CSRF tokens remain refused
 
+  Scenario: Allow checks the signed-in identity after reading the consent form
+    Given a valid authorization request and a signed-in person
+    When the person clicks Allow and the site has already read the consent form
+    Then the site still verifies who is signed in instead of reporting authorization unavailable
+
   Scenario: A reader starts sign-in from a pending authorization
     Given a pending client authorization and a signed-out reader
     When the reader follows the clean sign-in link

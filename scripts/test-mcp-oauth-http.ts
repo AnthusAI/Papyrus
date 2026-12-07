@@ -6,6 +6,7 @@ import { describeDestination } from "../lib/mcp/oauth-destinations";
 import { cognitoStaffProvider } from "../lib/mcp/staff-provider";
 import { mcpResumePath } from "../lib/mcp/sign-in-resume";
 import { fakeGrantService } from "./mcp-oauth-fake-service";
+import { verifiedSiteIdentity } from "../lib/mcp/identity";
 
 const origin = "https://example.test";
 const resource = `${origin}/api/mcp`;
@@ -251,6 +252,15 @@ async function main() {
     for (const name of ["consent", "callback", "authorize"] as const) {
       response = await oauthRoute(name, new Request(`${origin}/mcp/authorize`), dependencies); assert.equal(response.status, 503); assert.match(await response.text(), /Try again later/); assert.equal(response.headers.get("cache-control"), "no-store");
     }
+  }
+  // Allow reads the form body before it checks who is signed in; the real identity check must accept that already-read request.
+  {
+    const submitted = post("pending=x", { decision: "allow", identity: "reader", csrf: "x" });
+    await submitted.formData();
+    assert.equal(submitted.bodyUsed, true);
+    const previous = process.env.PAPYRUS_SITE_ORIGIN; delete process.env.PAPYRUS_SITE_ORIGIN;
+    try { assert.equal(await verifiedSiteIdentity(origin, "secret", submitted, "reader"), null); }
+    finally { if (previous === undefined) delete process.env.PAPYRUS_SITE_ORIGIN; else process.env.PAPYRUS_SITE_ORIGIN = previous; }
   }
   // The engine ships a route for every path the host and browser use; a consumer must forward exactly these.
   const { existsSync } = await import("node:fs");
