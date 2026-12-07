@@ -16,6 +16,10 @@ from staff_upstream import DirectoryUnavailable, ProviderAmbiguous, ProviderNotC
 
 MAX_LIFETIME = 7 * 24 * 60 * 60
 CODE_LIFETIME = 300
+# A pending authorization (the request the host started, any provider credentials escrowed while the person signs in) lives
+# ten minutes from creation and is never extended; approval consumes it once, denial and expiry discard it.
+PENDING_LIFETIME = 600
+PENDING_PREFIX = "pending#"
 ACCESS_LIFETIME = 15 * 60
 # Records written before renewable grants carry no schema. They are bounded by their original deadline and are never
 # upgraded by inference: verify, exchange and refresh refuse them, so the person authorizes again on the same connection.
@@ -105,10 +109,9 @@ class Grants:
     def renewable(row: dict[str, Any] | None) -> bool:
         return bool(row) and row.get("schema") == SCHEMA
 
-    def issue_code(self, *, client: str, redirect: str, resource: str, challenge: str,
-                   principal: dict[str, Any], upstream_expiry: int, transaction_id: str) -> str:
-        now = int(self.clock())
-        if resource != self.origin + "/api/mcp" or not client or not redirect or not re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", transaction_id):
+    @staticmethod
+    def _check_principal(principal: Any) -> str:
+        if not isinstance(principal, dict):
             raise InvalidGrant()
         if principal.get("kind") == "reader":
             subject = principal.get("siteSubject", "")
@@ -120,6 +123,14 @@ class Grants:
             subject = principal["subject"]
         else:
             raise InvalidGrant()
+        return subject
+
+    def issue_code(self, *, client: str, redirect: str, resource: str, challenge: str,
+                   principal: dict[str, Any], upstream_expiry: int, transaction_id: str) -> str:
+        now = int(self.clock())
+        if resource != self.origin + "/api/mcp" or not client or not redirect or not re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", transaction_id):
+            raise InvalidGrant()
+        subject = self._check_principal(principal)
         expires = min(now + MAX_LIFETIME, upstream_expiry)
         if expires <= now:
             raise InvalidGrant()
@@ -128,6 +139,7 @@ class Grants:
                "challenge": challenge, "principal": principal, "expires": expires, "storage_expiry": max(expires, now + CODE_LIFETIME),
                "code_expires": min(now + CODE_LIFETIME, expires), "code": digest(secret),
                "state": "code", "approved": now, "owner": owner_key(self.origin, principal["kind"], subject)}
+
         if not self.store.create(key, row):
             self.audit("issue", "refused", key)
             raise InvalidGrant()
@@ -192,6 +204,113 @@ class Grants:
             raise InvalidGrant()
         self.audit("issue_staff", "ok", key)
         return key + "." + secret
+
+    # --- Pending authorization: the request survives sign-in, in one browser, for ten minutes -----------------------
+
+    def pending_create(self, *, client: str, redirect: str, resource: str, challenge: str, host_state: str) -> dict[str, str]:
+        now = int(self.clock())
+        if (resource != self.origin + "/api/mcp" or not client or not redirect or len(host_state) > 1024
+                or not re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge)):
+            self.audit("pending_create", "refused")
+            raise InvalidGrant()
+        key, secret = token(), token()
+        # The browser holds `key.secret`; the record holds only a digest of the secret. The CSRF value, and later the provider
+        # state, nonce and PKCE verifier, are independent random values and never derive from one another.
+        row = {"schema": SCHEMA, "version": 0, "kind": "pending", "status": "open", "client": client, "redirect": redirect,
+               "resource": resource, "challenge": challenge, "host_state": host_state, "csrf": token(),
+               "binding": digest(secret), "expires": now + PENDING_LIFETIME, "storage_expiry": now + PENDING_LIFETIME,
+               "provider": None, "staff_upstream": None}
+        if not self.store.create(PENDING_PREFIX + key, row):
+            self.audit("pending_create", "refused", key)
+            raise InvalidGrant()
+        self.audit("pending_create", "ok", key)
+        return {"handle": key + "." + secret}
+
+    def _pending(self, handle: str, stage: str, *, allow: tuple[str, ...] = ("open", "signed_in")) -> tuple[str, dict[str, Any]]:
+        try:
+            key, secret = split(handle)
+        except (InvalidGrant, UnicodeError, ValueError):
+            self.audit(stage, "refused")
+            raise InvalidGrant()
+        row = self.store.get(PENDING_PREFIX + key)
+        now = int(self.clock())
+        if (not row or row.get("kind") != "pending" or row["status"] not in allow or now >= row["expires"]
+                or row["resource"] != self.origin + "/api/mcp" or not hmac.compare_digest(row["binding"], digest(secret))):
+            self.audit(stage, "refused", key)
+            raise InvalidGrant()
+        return key, row
+
+    def _pending_write(self, key: str, row: dict[str, Any], stage: str, **changes: Any) -> dict[str, Any]:
+        updated = dict(row, version=row["version"] + 1, **changes)
+        if not self.store.replace(PENDING_PREFIX + key, row["version"], updated):
+            self.audit(stage, "refused", key)
+            raise InvalidGrant()
+        return updated
+
+    def pending_read(self, handle: str) -> dict[str, Any]:
+        _key, row = self._pending(handle, "pending_read")
+        # A staff identity is only verified when approval redeems the escrowed code, so the page names it generically.
+        identity = {"kind": "staff", "subject": "newsroom account"} if row.get("staff_upstream") else None
+        return {"client": row["client"], "redirect": row["redirect"], "resource": row["resource"], "host_state": row["host_state"],
+                "csrf": row["csrf"], "status": row["status"], "identity": identity, "expires": row["expires"]}
+
+    def pending_provider_start(self, handle: str) -> dict[str, str]:
+        key, row = self._pending(handle, "pending_provider_start", allow=("open",))
+        provider = {"state": token(), "nonce": token(), "verifier": token()}
+        self._pending_write(key, row, "pending_provider_start", provider=provider)
+        self.audit("pending_provider_start", "ok", key)
+        return {"provider_state": provider["state"], "nonce": provider["nonce"], "code_challenge": pkce(provider["verifier"])}
+
+    def pending_provider_complete(self, handle: str, provider_state: str, upstream_code: str) -> dict[str, Any]:
+        """The upstream provider returned: escrow its single-use code with the verifier and nonce that never leave this service.
+
+        Nothing is exchanged yet. Approval hands all three to `issue_staff_code`, so no upstream credential exists before consent.
+        """
+        key, row = self._pending(handle, "pending_provider_complete", allow=("open",))
+        provider = row.get("provider")
+        try:
+            matches = bool(provider) and hmac.compare_digest(provider["state"], provider_state)
+        except (UnicodeError, ValueError, TypeError):
+            matches = False
+        if not matches or not upstream_code:
+            self.audit("pending_provider_complete", "refused", key)
+            raise InvalidGrant()
+        self._pending_write(key, row, "pending_provider_complete", status="signed_in", provider=None,
+                            staff_upstream={"code": upstream_code, "verifier": provider["verifier"], "nonce": provider["nonce"]})
+        self.audit("pending_provider_complete", "ok", key)
+        return self.pending_read(handle)
+
+    def pending_approve(self, handle: str, *, kind: str, principal: dict[str, Any] | None = None,
+                        upstream_expiry: int | None = None) -> dict[str, str]:
+        """Consume the pending request exactly once and issue the host's code for the chosen identity only."""
+        key, row = self._pending(handle, "pending_approve")
+        if principal is None:
+            # The renewable staff path: only the escrowed provider code can stand behind a staff identity the browser did not supply.
+            upstream = row.get("staff_upstream")
+            if kind != "staff" or not upstream:
+                self.audit("pending_approve", "refused", key)
+                raise InvalidGrant()
+            self._pending_write(key, row, "pending_approve", status="consumed", provider=None, staff_upstream=None)
+            code = self.issue_staff_code(client=row["client"], redirect=row["redirect"], resource=row["resource"], challenge=row["challenge"],
+                                         transaction_id=key, upstream_code=upstream["code"], upstream_verifier=upstream["verifier"], nonce=upstream["nonce"])
+        else:
+            # A verified browser-session identity, chosen explicitly. Any escrowed provider code is discarded unredeemed.
+            if principal.get("kind") != kind or not isinstance(upstream_expiry, int) or isinstance(upstream_expiry, bool):
+                self.audit("pending_approve", "refused", key)
+                raise InvalidGrant()
+            self._check_principal(principal)
+            self._pending_write(key, row, "pending_approve", status="consumed", provider=None, staff_upstream=None)
+            code = self.issue_code(client=row["client"], redirect=row["redirect"], resource=row["resource"], challenge=row["challenge"],
+                                   principal=principal, upstream_expiry=upstream_expiry, transaction_id=key)
+        self.audit("pending_approve", "ok", key)
+        return {"code": code}
+
+    def pending_deny(self, handle: str) -> dict[str, Any]:
+        """Discard the pending request and the unredeemed upstream code escrowed with it."""
+        key, row = self._pending(handle, "pending_deny")
+        self._pending_write(key, row, "pending_deny", status="denied", principal=None, provider=None, staff_upstream=None)
+        self.audit("pending_deny", "ok", key)
+        return {}
 
     def exchange(self, code: str, *, client: str, redirect: str, resource: str, verifier: str) -> dict[str, Any]:
         try:

@@ -52,10 +52,18 @@ def handler(event, _context):
         "disconnect": ("kind", "subject", "grant"),
         "issue_staff": ("client", "redirect", "resource", "challenge", "transaction_id", "upstream_code", "upstream_verifier", "nonce"),
         "issue": ("client", "redirect", "resource", "challenge", "principal", "upstream_expiry", "transaction_id"),
+        "pending_create": ("client", "redirect", "resource", "challenge", "host_state"),
+        "pending_read": ("handle",),
+        "pending_provider_start": ("handle",),
+        "pending_provider_complete": ("handle", "provider_state", "upstream_code"),
+        "pending_approve": ("handle", "kind"),
+        "pending_deny": ("handle",),
     }
+    # Fields a caller may add; each is checked with the same type and size rules as the required ones.
+    optional = {"pending_approve": ("principal", "upstream_expiry")}
     if not isinstance(operation, str) or operation not in fields or any(key not in event for key in fields[operation]):
         return {"error": "invalid_request"}
-    for key in fields[operation]:
+    for key in (*fields[operation], *(k for k in optional.get(operation, ()) if k in event)):
         expected = dict if key == "principal" else int if key == "upstream_expiry" else str
         if not isinstance(event[key], expected) or isinstance(event[key], bool):
             return {"error": "invalid_request"}
@@ -89,6 +97,20 @@ def handler(event, _context):
             return {"code": grants.issue_staff_code(client=event["client"], redirect=event["redirect"], resource=event["resource"],
                     challenge=event["challenge"], transaction_id=event["transaction_id"], upstream_code=event["upstream_code"],
                     upstream_verifier=event["upstream_verifier"], nonce=event["nonce"])}
+        if operation == "pending_create":
+            return grants.pending_create(client=event["client"], redirect=event["redirect"], resource=event["resource"],
+                                         challenge=event["challenge"], host_state=event["host_state"])
+        if operation == "pending_read":
+            return grants.pending_read(event["handle"])
+        if operation == "pending_provider_start":
+            return grants.pending_provider_start(event["handle"])
+        if operation == "pending_provider_complete":
+            return grants.pending_provider_complete(event["handle"], event["provider_state"], event["upstream_code"])
+        if operation == "pending_approve":
+            return grants.pending_approve(event["handle"], kind=event["kind"], principal=event.get("principal"),
+                                          upstream_expiry=event.get("upstream_expiry"))
+        if operation == "pending_deny":
+            return grants.pending_deny(event["handle"])
     except InvalidGrant:
         return {"error": "invalid_request"} if operation in ("list", "disconnect") else {"error": "invalid_grant"}
     except ValueError as error:

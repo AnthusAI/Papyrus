@@ -82,3 +82,41 @@ Feature: A person grants an MCP client access to one publication
     Given a client holds a valid refresh token
     When it exchanges, refreshes and replays a spent token
     Then the audit events record only stage, outcome and an opaque grant identifier
+
+  Scenario: A started authorization waits ten minutes while the person signs in
+    Given a host has started an authorization request in one browser
+    When the person signs in as a reader and approves it from that browser
+    Then the host receives one code that only the original verifier can redeem
+    And the same pending request cannot be approved again
+
+  Scenario: A pending authorization belongs to one browser and ten minutes
+    Given a host has started an authorization request in one browser
+    When another browser, a forged handle or an expired handle tries to use it
+    Then every attempt is refused and no code or grant exists
+
+  Scenario: Provider sign-in values are independent and used once
+    Given a host has started an authorization request in one browser
+    When the staff provider sign-in is started and completed twice
+    Then the state, nonce, challenge and consent check value are all different
+    And the second completion and a completion with another state are refused
+
+  Scenario: Denying discards what sign-in escrowed
+    Given a host has started an authorization request in one browser
+    And staff sign-in escrowed a provider authorization code
+    When the person denies the pending request
+    Then the unredeemed code is discarded and no copy remains
+    And no grant exists and the request cannot be approved
+
+  Scenario: Only the identity the person chose becomes the grant
+    Given a host has started an authorization request in one browser
+    And staff sign-in escrowed a provider authorization code
+    When the person chooses the reader identity instead
+    Then the grant carries the reader identity and none of the staff credentials
+    And approving staff without a staff sign-in is refused
+
+  Scenario: Approval moves escrowed credentials into the durable grant
+    Given a host has started an authorization request in one browser
+    And staff sign-in escrowed a provider authorization code
+    When the person approves the staff identity
+    Then the code is exchanged only now and the grant carries the verified staff identity
+    And the pending record no longer holds the code

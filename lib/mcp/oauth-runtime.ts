@@ -11,9 +11,15 @@ export type McpOAuthRequest =
   | { operation: "list"; kind: "staff" | "reader"; subject: string; cursor?: string }
   | { operation: "disconnect"; kind: "staff" | "reader"; subject: string; grant: string }
   | { operation: "issue_staff"; client: string; redirect: string; resource: string; challenge: string; transaction_id: string; upstream_code: string; upstream_verifier: string; nonce: string }
-  | { operation: "issue"; client: string; redirect: string; resource: string; challenge: string; principal: McpPrincipal; upstream_expiry: number; transaction_id: string };
+  | { operation: "issue"; client: string; redirect: string; resource: string; challenge: string; principal: McpPrincipal; upstream_expiry: number; transaction_id: string }
+  | { operation: "pending_create"; client: string; redirect: string; resource: string; challenge: string; host_state: string }
+  | { operation: "pending_read" | "pending_provider_start" | "pending_deny"; handle: string }
+  | { operation: "pending_provider_complete"; handle: string; provider_state: string; upstream_code: string }
+  | { operation: "pending_approve"; handle: string; kind: "staff" | "reader"; principal?: McpPrincipal; upstream_expiry?: number };
 export type McpConnection = { id: string; client: string; approved: number; expires: number; state: "active" | "pending" | "expired" | "revoked" };
-export type McpOAuthResult = { connections: McpConnection[]; next: string | null } | { disconnected: true } | { error: "not_found" } | { principal: McpPrincipal | null } | { code: string }
+export type PendingView = { client: string; redirect: string; resource: string; host_state: string; csrf: string; status: "open" | "signed_in"; identity: { kind: "staff" | "reader"; subject: string } | null; expires: number };
+export type McpOAuthResult = { principal: McpPrincipal | null } | { code: string } | { handle: string } | PendingView
+  | { connections: McpConnection[]; next: string | null } | { disconnected: true } | { error: "not_found" } | { provider_state: string; nonce: string; code_challenge: string }
   | { access_token: string; refresh_token: string; token_type: "Bearer"; expires_in: number }
   | { error: "invalid_grant" | "invalid_request" } | Record<string, never>;
 export type McpOAuthConfig = { functionArn: string; origin: string };
@@ -47,7 +53,15 @@ function isResult(operation: McpOAuthRequest["operation"], result: unknown): res
     && value.connections.every((c: Record<string, unknown>) => !!c && typeof c.id === "string" && typeof c.client === "string" && Number.isSafeInteger(c.approved) && Number.isSafeInteger(c.expires)
       && ["active", "pending", "expired", "revoked"].includes(c.state as string));
   if (operation === "revoke") return Object.keys(value).length === 0;
-  if (operation === "issue" || operation === "issue_staff") return typeof value.code === "string" && value.code.length > 0;
+  const text = (key: string) => typeof value[key] === "string" && (value[key] as string).length > 0;
+  if (operation === "pending_create") return text("handle");
+  if (operation === "pending_read" || operation === "pending_provider_complete") {
+    const identity = value.identity as Record<string, unknown> | null;
+    return text("client") && text("redirect") && text("resource") && typeof value.host_state === "string" && text("csrf") && (value.status === "open" || value.status === "signed_in")
+      && typeof value.expires === "number" && (identity === null || (!!identity && typeof identity === "object" && (identity.kind === "staff" || identity.kind === "reader") && typeof identity.subject === "string"));
+  }
+  if (operation === "pending_provider_start") return text("provider_state") && text("nonce") && text("code_challenge");
+  if (operation === "issue" || operation === "issue_staff" || operation === "pending_approve") return typeof value.code === "string" && value.code.length > 0;
   if (operation === "verify") {
     if (value.principal === null) return true;
     if (!value.principal || typeof value.principal !== "object") return false;

@@ -10,9 +10,17 @@
   "parent": "PPY-9bf332ad-6651-4358-883c-dcd601e22d9b",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "9ceeb768-1e31-4488-a2d9-6e7ca684e0ee",
+      "author": "home",
+      "text": "Implementation complete on feat/PPY-cf2ab5-mcp-consent-resume. Pending request persisted in grant service, /mcp/sign-in and /mcp/callback routes, destination labels, explicit identity choice. Verified: mcp-oauth pytest (26), behave mcp-oauth (21 scenarios), tsc, eslint, test:mcp-integration, mcp oauth http/runtime/browser, cucumber mcpOAuth/mcpCards/mcpTransport, cards, transport, site-switch, story-availability all pass.",
+      "created_at": "2026-12-07T12:56:45.456530Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-06T11:33:11.839969Z",
-  "updated_at": "2026-11-06T13:40:41.628886Z",
+  "updated_at": "2026-12-07T12:56:45.457607Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
