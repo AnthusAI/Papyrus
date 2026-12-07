@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { safeMcpRedirect } from "./oauth-clients";
 import { openProspectusCookie, sealProspectusCookie } from "../prospectus-session";
 
-type Principal = { kind: "staff"; subject: string; accessToken: string; idToken: string; expiresAt?: number } | { kind: "reader"; siteSubject: string };
+type Principal = { kind: "staff"; subject: string; accessToken?: string; idToken: string; expiresAt?: number } | { kind: "reader"; siteSubject: string };
 type Operation = { operation: "issue"; client: string; redirect: string; resource: string; challenge: string; principal: Principal; upstream_expiry: number; transaction_id: string } | { operation: "exchange"; code: string; client: string; redirect: string; resource: string; verifier: string } | { operation: "refresh"; token: string; client: string; resource: string } | { operation: "revoke"; token: string; client: string };
 type Options = { readerSignInAvailable?: boolean; readerSignIn?: (request: Request) => Promise<Response>; origin: string; clients: Record<string, string[]>; secret: string; invoke: (request: Operation) => Promise<Record<string, unknown>>; identity: (request: Request, kind: "staff" | "reader") => Promise<{ principal: Principal; upstream_expiry: number } | null> };
 type Transaction = { client: string; redirect: string; resource: string; challenge: string; state: string; csrf: string };
