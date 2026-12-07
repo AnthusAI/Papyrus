@@ -23,9 +23,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a3bd262f-85e2-4254-a64f-4fed073abb2d",
+      "author": "home",
+      "text": "Implemented in PR https://github.com/AnthusAI/Papyrus/pull/2149 (stacked on #2147 for PPY-c898ac; not merged). issue_staff code exchange in the grant function, fenced single-flight renewal with atomic commit, fail-closed on invalid_grant/lost response/expired reservation/storage failure, current-permission checks on every verify and refresh, revoke race safe, Gherkin plus deterministic tests incl. 7 day cadence. Not done: same-origin reader currentPerson check, CMS callback that calls issue_staff (PPY-cf2ab5), and all real-Cognito/HTTPS pilot proof (PPY-17c201).",
+      "created_at": "2026-12-07T13:10:44.715174Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-06T11:34:10.557875Z",
-  "updated_at": "2026-11-06T13:40:42.270376Z",
+  "updated_at": "2026-12-07T13:10:44.715633Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

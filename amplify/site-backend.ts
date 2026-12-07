@@ -280,6 +280,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }
   const mcpStaffProvider = mcpStaffPlan && mcpStaffClient ? {
     userPoolId: backend.auth.resources.userPool.userPoolId,
+    userPoolArn: backend.auth.resources.userPool.userPoolArn,
     region: backend.auth.stack.region,
     clientId: mcpStaffClient.ref,
     redirectUri: mcpStaffPlan.callbackUrl,

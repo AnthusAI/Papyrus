@@ -1,6 +1,7 @@
 import { readAmplifyOutputsFile } from "../amplify-outputs-path";
 
-export type McpPrincipal = { kind: "staff"; subject: string; accessToken: string; idToken: string; expiresAt?: number }
+/** A renewable staff grant never discloses the upstream access token: only the fresh ID token the private staff handler needs. */
+export type McpPrincipal = { kind: "staff"; subject: string; accessToken?: string; idToken: string; expiresAt?: number }
   | { kind: "reader"; siteSubject: string };
 export type McpOAuthRequest =
   | { operation: "verify"; token: string; resource: string }
@@ -9,6 +10,7 @@ export type McpOAuthRequest =
   | { operation: "revoke"; token: string; client: string }
   | { operation: "list"; kind: "staff" | "reader"; subject: string; cursor?: string }
   | { operation: "disconnect"; kind: "staff" | "reader"; subject: string; grant: string }
+  | { operation: "issue_staff"; client: string; redirect: string; resource: string; challenge: string; transaction_id: string; upstream_code: string; upstream_verifier: string; nonce: string }
   | { operation: "issue"; client: string; redirect: string; resource: string; challenge: string; principal: McpPrincipal; upstream_expiry: number; transaction_id: string };
 export type McpConnection = { id: string; client: string; approved: number; expires: number; state: "active" | "pending" | "expired" | "revoked" };
 export type McpOAuthResult = { connections: McpConnection[]; next: string | null } | { disconnected: true } | { error: "not_found" } | { principal: McpPrincipal | null } | { code: string }
@@ -45,12 +47,12 @@ function isResult(operation: McpOAuthRequest["operation"], result: unknown): res
     && value.connections.every((c: Record<string, unknown>) => !!c && typeof c.id === "string" && typeof c.client === "string" && Number.isSafeInteger(c.approved) && Number.isSafeInteger(c.expires)
       && ["active", "pending", "expired", "revoked"].includes(c.state as string));
   if (operation === "revoke") return Object.keys(value).length === 0;
-  if (operation === "issue") return typeof value.code === "string" && value.code.length > 0;
+  if (operation === "issue" || operation === "issue_staff") return typeof value.code === "string" && value.code.length > 0;
   if (operation === "verify") {
     if (value.principal === null) return true;
     if (!value.principal || typeof value.principal !== "object") return false;
     const principal = value.principal as Record<string, unknown>;
-    return principal.kind === "staff" ? typeof principal.subject === "string" && !!principal.subject && typeof principal.accessToken === "string" && !!principal.accessToken && typeof principal.idToken === "string" && !!principal.idToken
+    return principal.kind === "staff" ? typeof principal.subject === "string" && !!principal.subject && (principal.accessToken === undefined || (typeof principal.accessToken === "string" && !!principal.accessToken)) && typeof principal.idToken === "string" && !!principal.idToken
       : principal.kind === "reader" && typeof principal.siteSubject === "string" && /^ss1_[A-Za-z0-9_-]{43}$/.test(principal.siteSubject);
   }
   return typeof value.access_token === "string" && !!value.access_token && typeof value.refresh_token === "string" && !!value.refresh_token
