@@ -1102,6 +1102,7 @@ Resources:
                   - dynamodb:UpdateItem
                   - dynamodb:DeleteItem
                   - dynamodb:Query
+                  - dynamodb:BatchWriteItem   # the monitor-stories plan writes its step rows 25 to a request (story_plan.ROW_BATCH, monitoring_router batch_writer)
                 Resource:
                   - !GetAtt MonitoringTable.Arn
                   - !Sub "${MonitoringTable.Arn}/index/routing"
