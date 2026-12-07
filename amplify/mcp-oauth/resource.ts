@@ -1,5 +1,5 @@
 import { AssetHashType, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
-import { AttributeType, BillingMode, Table, TableEncryption } from "aws-cdk-lib/aws-dynamodb";
+import { AttributeType, BillingMode, ProjectionType, Table, TableEncryption } from "aws-cdk-lib/aws-dynamodb";
 import { ArnPrincipal, Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { Key } from "aws-cdk-lib/aws-kms";
 import { Architecture, Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
@@ -27,6 +27,10 @@ export function addMcpOAuth(stack: Stack, plan: McpOAuthPlan, bundledCode?: Code
   const table = new Table(stack, "Grants", { partitionKey: { name: "pk", type: AttributeType.STRING },
     billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: "expiresAt", encryption: TableEncryption.AWS_MANAGED,
     removalPolicy: RemovalPolicy.RETAIN });
+  // Sparse owner index (PPY-a45a7f): only grant rows carry `owner`, so spent-refresh tombstones never appear in it. This is the
+  // only GSI this table gains in this release; a deploy can add only one GSI per table, so the next one needs its own release.
+  table.addGlobalSecondaryIndex({ indexName: "owner-index", partitionKey: { name: "owner", type: AttributeType.STRING },
+    sortKey: { name: "approved", type: AttributeType.NUMBER }, projectionType: ProjectionType.INCLUDE, nonKeyAttributes: ["version", "sealed"] });
   const key = new Key(stack, "GrantKey", { enableKeyRotation: true, removalPolicy: RemovalPolicy.RETAIN });
   const functionDir = path.join(packageRoot, "amplify/functions/mcp-oauth");
   const code = bundledCode ?? Code.fromAsset(functionDir, { assetHashType: AssetHashType.OUTPUT, bundling: {
@@ -45,6 +49,7 @@ export function addMcpOAuth(stack: Stack, plan: McpOAuthPlan, bundledCode?: Code
     handler: "handler.handler", code, timeout: Duration.seconds(10), memorySize: 256,
     environment: { MCP_ORIGIN: plan.origin, MCP_GRANT_TABLE: table.tableName, MCP_KMS_KEY: key.keyArn } });
   fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["dynamodb:GetItem", "dynamodb:PutItem"], resources: [table.tableArn] }));
+  fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["dynamodb:Query"], resources: [`${table.tableArn}/index/owner-index`] }));
   key.grant(fn, "kms:GenerateDataKey", "kms:Decrypt");
   fn.addPermission("SiteComputeInvoke", { principal: new ArnPrincipal(plan.invokerRoleArn), action: "lambda:InvokeFunction" });
   return { functionArn: fn.functionArn, origin: plan.origin };

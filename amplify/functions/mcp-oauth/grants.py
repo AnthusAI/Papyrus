@@ -41,10 +41,19 @@ class Store(Protocol):
     def replace(self, key: str, version: int, value: dict[str, Any]) -> bool: ...
     def rotate(self, key: str, version: int, value: dict[str, Any], spent: str) -> bool: ...
     def is_spent(self, key: str, spent: str) -> bool: ...
+    def query_owner(self, owner: str, limit: int, cursor: str | None) -> tuple[list[tuple[str, dict[str, Any]]], str | None]: ...
 
 
 def digest(value: str) -> str:
     return hashlib.sha256(value.encode("ascii")).hexdigest()
+
+
+def owner_key(origin: str, kind: str, subject: str) -> str:
+    """Partition key of the sparse owner index: an unambiguous (length-delimited JSON) encoding of site, identity kind and verified subject."""
+    return hashlib.sha256(json.dumps(["papyrus-mcp-owner-v1", origin, kind, subject], separators=(",", ":")).encode()).hexdigest()
+
+
+LIST_LIMIT = 50
 
 
 def pkce(verifier: str) -> str:
@@ -63,8 +72,11 @@ def split(value: str) -> tuple[str, str]:
 
 
 class Grants:
-    def __init__(self, store: Store, origin: str, *, clock=time.time, audit=None):
+    def __init__(self, store: Store, origin: str, *, clock=time.time, audit=None, upstream_revoke=None):
         self.store, self.origin, self.clock = store, origin, clock
+        # Optional provider revocation, called with the dropped credentials after local revocation is durable. The current
+        # browser federation holds no upstream refresh grant, so none is wired in production; a failure never restores access.
+        self.upstream_revoke = upstream_revoke
         self._audit = audit or (lambda event: audit_log.info(json.dumps(event, sort_keys=True, separators=(",", ":"))))
 
     def audit(self, stage: str, outcome: str, key: str | None = None) -> None:
@@ -87,6 +99,7 @@ class Grants:
         elif principal.get("kind") == "staff":
             if not all(isinstance(principal.get(key), str) and principal[key] for key in ("subject", "accessToken", "idToken")):
                 raise InvalidGrant()
+            subject = principal["subject"]
         else:
             raise InvalidGrant()
         expires = min(now + MAX_LIFETIME, upstream_expiry)
@@ -96,7 +109,7 @@ class Grants:
         row = {"schema": SCHEMA, "version": 0, "client": client, "redirect": redirect, "resource": resource,
                "challenge": challenge, "principal": principal, "expires": expires, "storage_expiry": max(expires, now + CODE_LIFETIME),
                "code_expires": min(now + CODE_LIFETIME, expires), "code": digest(secret),
-               "state": "code"}
+               "state": "code", "approved": now, "owner": owner_key(self.origin, principal["kind"], subject)}
         if not self.store.create(key, row):
             self.audit("issue", "refused", key)
             raise InvalidGrant()
@@ -211,3 +224,49 @@ class Grants:
                 return
         self.audit("revoke", "unavailable", key)
         raise GrantUnavailable("Revocation contention")
+
+    def _owner(self, kind: str, subject: str) -> str:
+        if kind not in ("staff", "reader") or not isinstance(subject, str) or not subject:
+            raise InvalidGrant()
+        return owner_key(self.origin, kind, subject)
+
+    def list_owned(self, kind: str, subject: str, cursor: str | None = None) -> dict[str, Any]:
+        """One page of the owner's connections. Only display fields leave this method; every row is re-checked against the owner."""
+        owner = self._owner(kind, subject)
+        rows, next_cursor = self.store.query_owner(owner, LIST_LIMIT, cursor)
+        now = int(self.clock())
+        connections = []
+        for key, row in rows:
+            if row.get("owner") != owner or row.get("resource") != self.origin + "/api/mcp" or not self.renewable(row):
+                continue
+            state = "revoked" if row["state"] == "revoked" else "expired" if now >= row["expires"] else "pending" if row["state"] == "code" else "active"
+            connections.append({"id": key, "client": row["client"], "approved": row["approved"], "expires": row["expires"], "state": state})
+        return {"connections": connections, "next": next_cursor}
+
+    def disconnect(self, kind: str, subject: str, key: str) -> bool:
+        """Revoke one grant owned by this verified person. False means no such connection for this owner (never says why)."""
+        owner = self._owner(kind, subject)
+        if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", key):
+            return False
+        for _ in range(4):
+            row = self.store.get(key)
+            if not row or row.get("owner") != owner or row.get("resource") != self.origin + "/api/mcp":
+                self.audit("disconnect", "refused", key)
+                return False
+            if row["state"] == "revoked":
+                self.audit("disconnect", "repeat", key)
+                return True
+            if self.store.replace(key, row["version"], dict(row, state="revoked", principal=None, version=row["version"] + 1)):
+                self.audit("disconnect", "ok", key)
+                self._revoke_upstream(key, row.get("principal"))
+                return True
+        self.audit("disconnect", "unavailable", key)
+        raise GrantUnavailable("Disconnect contention")
+
+    def _revoke_upstream(self, key: str, principal: dict[str, Any] | None) -> None:
+        if not self.upstream_revoke or not principal:
+            return
+        try:
+            self.upstream_revoke(principal)
+        except Exception:
+            self.audit("disconnect", "upstream_revocation_failed", key)

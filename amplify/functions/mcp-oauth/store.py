@@ -6,6 +6,9 @@ import os
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 
+OWNER_INDEX = "owner-index"
+
+
 class DynamoGrantStore:
     def __init__(self, dynamodb, kms, table, key_id, site):
         self.dynamodb, self.kms, self.table, self.key_id, self.site = dynamodb, kms, table, key_id, site
@@ -24,8 +27,12 @@ class DynamoGrantStore:
                            "data": base64.b64encode(ciphertext).decode()}, separators=(",", ":"))
 
     def _item(self, key, value):
-        return {"pk": {"S": key}, "version": {"N": str(value["version"])},
+        item = {"pk": {"S": key}, "version": {"N": str(value["version"])},
                 "expiresAt": {"N": str(value.get("storage_expiry", value["expires"]))}, "sealed": {"S": self._seal(key, value)}}
+        if value.get("owner"):
+            # Sparse owner index: only grant records carry these attributes (spent-refresh tombstones never do).
+            item["owner"], item["approved"] = {"S": value["owner"]}, {"N": str(value["approved"])}
+        return item
 
     @staticmethod
     def _conditional_failure(error):
@@ -42,8 +49,9 @@ class DynamoGrantStore:
 
     def get(self, key):
         item = self.dynamodb.get_item(TableName=self.table, Key={"pk": {"S": key}}, ConsistentRead=True).get("Item")
-        if item is None:
-            return None
+        return None if item is None else self._open(key, item)
+
+    def _open(self, key, item):
         envelope = json.loads(item["sealed"]["S"])
         context = {"site": self.site, "grant": key}
         data_key = self.kms.decrypt(KeyId=self.key_id, CiphertextBlob=base64.b64decode(envelope["key"], validate=True),
@@ -55,6 +63,24 @@ class DynamoGrantStore:
         if value["version"] != int(item["version"]["N"]):
             raise ValueError("Grant version mismatch")
         return value
+
+    def query_owner(self, owner, limit, cursor):
+        """Newest first, one page. The opaque cursor is only accepted for the owner it was issued for."""
+        request = {"TableName": self.table, "IndexName": OWNER_INDEX, "Limit": limit, "ScanIndexForward": False,
+                   "KeyConditionExpression": "#o = :o", "ExpressionAttributeNames": {"#o": "owner"},
+                   "ExpressionAttributeValues": {":o": {"S": owner}}}
+        if cursor:
+            try:
+                start = json.loads(base64.urlsafe_b64decode(cursor.encode("ascii")))
+                if set(start) != {"pk", "owner", "approved"} or start["owner"].get("S") != owner:
+                    raise ValueError
+            except (ValueError, TypeError, AttributeError, KeyError):
+                raise ValueError("Invalid cursor")
+            request["ExclusiveStartKey"] = start
+        result = self.dynamodb.query(**request)
+        rows = [(item["pk"]["S"], self._open(item["pk"]["S"], item)) for item in result.get("Items", [])]
+        last = result.get("LastEvaluatedKey")
+        return rows, (base64.urlsafe_b64encode(json.dumps(last, separators=(",", ":")).encode()).decode("ascii") if last else None)
 
     def replace(self, key, version, value):
         try:
