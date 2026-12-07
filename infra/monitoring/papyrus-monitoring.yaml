@@ -425,7 +425,7 @@ Resources:
     Type: AWS::IAM::ManagedPolicy
     Condition: HasBookmarkMonitors
     Properties:
-      ManagedPolicyName: bookmark-source-access
+      ManagedPolicyName: !Sub "${AWS::StackName}-bookmark-source-access"
       Roles: [!Ref CollectorRole]
       PolicyDocument:
         Version: "2012-10-17"

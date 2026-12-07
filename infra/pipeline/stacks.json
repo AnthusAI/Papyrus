@@ -85,7 +85,12 @@
       ],
       "capabilities": ["CAPABILITY_NAMED_IAM"],
       "tags": {},
-      "parameters": { "ScheduleState": "DISABLED", "DecisionCollectionState": "ENABLED" },
+      "parameters": {
+        "ScheduleState": "DISABLED",
+        "DecisionCollectionState": "ENABLED",
+        "BookmarkMonitorConfig": { "fromEnv": "MOM_X_PILOT_BINDINGS" },
+        "BookmarkConnectionFunctionArns": { "fromEnv": "MOM_X_PILOT_ANNOUNCEMENTS_ARN" }
+      },
       "builds": [
         { "parameter": "CodeKey", "script": "infra/monitoring/build.py", "args": [] },
         { "parameter": "RouterCodeKey", "script": "infra/monitoring/build.py", "args": ["--router"] },
