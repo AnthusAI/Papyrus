@@ -99,19 +99,29 @@ class StaffReads(StaffStoryWrites):
 
     available_tools = frozenset(command.tool_name for command in REGISTRY if command.audience == STAFF)
 
-    def __init__(self, client: Any):
+    def __init__(self, client: Any, *, single_publication: bool = False):
         self.client = client
+        # The backend's own declaration that it serves one publication (PAPYRUS_SINGLE_PUBLICATION_BACKEND=true, docs/multi-tenancy.md).
+        self.single_publication = single_publication
 
     def _reference_scope(self) -> None:
-        # Reference has no tenant key. A shared backend cannot establish ownership.
-        if getattr(self.client, "tenant_id", None):
+        # Knowledge rows carry no tenant authorization. A tenant-scoped backend establishes ownership only by declaring that it
+        # serves one publication; a shared backend never does.
+        if getattr(self.client, "tenant_id", None) and not self.single_publication:
             raise PermissionError("References are unavailable without a tenant ownership key.")
+
+    def _reference_belongs(self, row: dict) -> None:
+        """A row stamped for another tenant is never this backend's, whatever the declaration says."""
+        tenant = getattr(self.client, "tenant_id", None)
+        stamped = row.get("tenantId")
+        if tenant and stamped and stamped != tenant:
+            raise PermissionError("The Reference belongs to another publication.")
 
     def reference_get(self, principal: Principal, *, lineageId: str) -> dict:
         self._reference_scope()
         query = """query CurrentReference($lineageId: ID!, $limit: Int!) {
           listReferencesByLineageAndVersion(lineageId: $lineageId, limit: $limit) {
-            items { id lineageId versionNumber versionState title sourceUri curationStatus starRating updatedAt }
+            items { id lineageId tenantId versionNumber versionState title sourceUri curationStatus starRating updatedAt }
             nextToken
           }
         }"""
@@ -122,6 +132,7 @@ class StaffReads(StaffStoryWrites):
         rows = [r for r in page.get("items", []) if r and r.get("lineageId") == lineageId and r.get("versionState") == "current"]
         if len(rows) != 1 or not rows[0].get("updatedAt"):
             raise ValueError("Reference has no unambiguous current version and revision.")
+        self._reference_belongs(rows[0])
         return {"reference": rows[0]}
 
     def reference_search(self, principal: Principal, *, query: str, limit: int | None = None, nextToken: str | None = None,
@@ -163,6 +174,23 @@ class StaffReads(StaffStoryWrites):
         if not isinstance(answer, dict) or not answer.get("ok"):
             raise RuntimeError("The site did not confirm the Reference decision.")
         return {"decision": answer, **self.reference_get(principal, lineageId=lineageId)}
+
+    def reference_star(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
+                       expectedRevision: str, stars: int) -> dict:
+        self._reference_scope()
+        current = self.reference_get(principal, lineageId=lineageId)["reference"]
+        if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
+            raise ValueError("stale_revision: The Reference changed. Refresh the card and try again.")
+        mutation = """mutation AgentReferenceStars($referenceId: ID!, $lineageId: ID!, $stars: Int!, $expectedRevision: String!) {
+          agentSetReferenceStars(referenceId: $referenceId, lineageId: $lineageId, stars: $stars, expectedRevision: $expectedRevision) {
+            ok referenceId stars status
+          }
+        }"""
+        result = self.client.graphql(mutation, {"referenceId": expectedCurrentVersionId, "lineageId": lineageId,
+                                                "stars": stars, "expectedRevision": expectedRevision})
+        if not (result.get("agentSetReferenceStars") or {}).get("ok"):
+            raise RuntimeError("The site did not confirm the Reference rating.")
+        return {"rating": result["agentSetReferenceStars"], **self.reference_get(principal, lineageId=lineageId)}
 
     def _story_versions(self, lineage_id: str) -> list[dict]:
         from .editorial_context import _check_tenant

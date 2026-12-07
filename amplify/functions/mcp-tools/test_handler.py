@@ -110,3 +110,32 @@ def test_publish_request_needs_deployed_capability_and_unscoped_backend(monkeypa
     assert "stories_publish" not in names()
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "tenant-one")
     assert "stories_request-publish" not in names()
+
+
+def _tenant_tools(monkeypatch, *, decisions, declared):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
+    for name, on in (("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", decisions), ("PAPYRUS_SINGLE_PUBLICATION_BACKEND", declared)):
+        monkeypatch.setenv(name, "true") if on else monkeypatch.delenv(name, raising=False)
+    result = module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
+    return {tool["name"] for tool in result["tools"]}
+
+
+def test_tenant_backend_offers_only_the_reference_decision_when_it_declares_one_publication(monkeypatch):
+    names = _tenant_tools(monkeypatch, decisions=True, declared=True)
+    assert {"references_decide", "references_set-stars"} <= names
+    assert not {name for name in names if name.startswith("references_")} - {"references_decide", "references_set-stars"}
+
+
+def test_tenant_backend_without_the_declaration_or_the_switch_offers_no_reference_tool(monkeypatch):
+    for decisions, declared in ((True, False), (False, True), (False, False)):
+        assert not {name for name in _tenant_tools(monkeypatch, decisions=decisions, declared=declared) if name.startswith("references_")}
+
+
+def test_declaration_must_be_exactly_true(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_SINGLE_PUBLICATION_BACKEND", "True")
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
+    monkeypatch.setenv("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true")
+    names = {tool["name"] for tool in module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)["tools"]}
+    assert "references_decide" not in names

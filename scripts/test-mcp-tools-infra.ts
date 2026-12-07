@@ -15,3 +15,28 @@ assert.equal(readerPublication(undefined), ''); assert.equal(readerPublication('
 assert.deepEqual(mcpBrowserOptions({}), { appsEnabled: false, allowedOrigins: [] });
 assert.deepEqual(mcpBrowserOptions({ PAPYRUS_MCP_APPS: 'true', PAPYRUS_MCP_ALLOWED_ORIGINS: 'https://one.example,https://two.example' }).allowedOrigins, ['https://one.example', 'https://two.example']);
 for (const bad of ['*', 'http://one.example', 'https://one.example/path']) assert.throws(() => mcpBrowserOptions({ PAPYRUS_MCP_ALLOWED_ORIGINS: bad }));
+
+// A tenant-scoped backend decides References only when it declares one publication; the decision's guard gets the table and only the transactional actions.
+import { Table, AttributeType } from 'aws-cdk-lib/aws-dynamodb';
+import { wireMcpReferenceDecisionTable } from '../amplify/mcp-tools/reference-availability';
+const toolsEnvironment = (options: { tenant: string; singlePublication?: boolean }) => {
+  const scoped = new Stack(new App(), 'Scoped', { env: { account: '123456789012', region: 'us-east-1' } });
+  addMcpTools(scoped, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', publication: '', referenceSingleTenant: true, ...options }, Code.fromInline('def handler(event, context): pass'));
+  const functions = Object.values(Template.fromStack(scoped).findResources('AWS::Lambda::Function')) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
+  return functions[0].Properties.Environment.Variables;
+};
+const declared = toolsEnvironment({ tenant: 'tenant-one', singlePublication: true });
+assert.equal(declared.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT, 'true');
+assert.equal(declared.PAPYRUS_SINGLE_PUBLICATION_BACKEND, 'true');
+assert.equal(toolsEnvironment({ tenant: 'tenant-one' }).PAPYRUS_MCP_REFERENCE_SINGLE_TENANT, undefined, 'a tenant-scoped backend that does not declare one publication offers no Reference decision');
+assert.equal(toolsEnvironment({ tenant: '' }).PAPYRUS_SINGLE_PUBLICATION_BACKEND, undefined);
+const guardStack = new Stack(new App(), 'Guard', { env: { account: '123456789012', region: 'us-east-1' } });
+const referenceTable = new Table(guardStack, 'Reference', { partitionKey: { name: 'id', type: AttributeType.STRING } });
+const guarded = new LambdaFunction(guardStack, 'Guarded', { runtime: Runtime.NODEJS_20_X, handler: 'index.handler', code: Code.fromInline('exports.handler = async () => {}') });
+wireMcpReferenceDecisionTable(guarded, { Reference: referenceTable });
+const guardTemplate = Template.fromStack(guardStack);
+guardTemplate.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: { PAPYRUS_REFERENCE_TABLE: Match.anyValue() } } });
+guardTemplate.hasResourceProperties('AWS::IAM::Policy', { PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+  Action: ['dynamodb:UpdateItem', 'dynamodb:ConditionCheckItem'], Condition: { 'ForAnyValue:StringEquals': { 'dynamodb:EnclosingOperation': ['TransactWriteItems'] } },
+})]) } });
+assert.throws(() => wireMcpReferenceDecisionTable(guarded, {}), /Reference table/);

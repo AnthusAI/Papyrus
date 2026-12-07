@@ -44,6 +44,7 @@ import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from 
 import { addMcpTools, mcpBrowserOptions, readerPublication } from "./mcp-tools/resource";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
 import { cognitoAuthorizeEndpoint, cognitoTokenEndpoint } from "./cli-login/cognito-endpoint";
+import { wireMcpReferenceDecisionTable } from "./mcp-tools/reference-availability";
 import { defineSiteData } from "./data/resource";
 import { agentPieces } from "./agents/pieces";
 import { enableItemStream } from "./agents/item-change-feed";
@@ -280,6 +281,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }
   const mcpStaffProvider = mcpStaffPlan && mcpStaffClient ? {
     userPoolId: backend.auth.resources.userPool.userPoolId,
+    userPoolArn: backend.auth.resources.userPool.userPoolArn,
     region: backend.auth.stack.region,
     clientId: mcpStaffClient.ref,
     redirectUri: mcpStaffPlan.callbackUrl,
@@ -293,6 +295,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     publication: readerPublication((process.env.PAPYRUS_SITE_ORIGIN ?? "").trim()),
     reader: readerResource?.resources.lambda,
     referenceSingleTenant: (process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT ?? "").trim() === "true",
+    singlePublication: (process.env.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true",
     storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),
     storyDrafts: Boolean(backend.data.resources.tables.Item),
   }) : undefined;
@@ -575,10 +578,18 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       (tenantLambda as LambdaFunction).addEnvironment("PAPYRUS_TENANT_ID", backendTenantId);
     }
   }
-  // Explicit operator attestation; never enable Reference decisions on a tenant-scoped backend.
+  // Explicit operator attestation. A backend with no tenant is one publication. A backend that carries a tenant (Machines on Machines) decides
+  // References only when it also declares it serves one publication (the declaration Reference intake already uses, docs/multi-tenancy.md):
+  // Reference rows carry no tenant authorization, so the declaration is what says the backend's References are the tenant's. Never a shared stack.
   if ((process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT ?? "").trim() === "true") {
-    if (backendTenantId) throw new Error("MCP Reference decisions require a dedicated backend without PAPYRUS_TENANT_ID.");
-    (backend.categoryAction.resources.lambda as LambdaFunction).addEnvironment("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true");
+    const singlePublication = (process.env.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true";
+    if (tenancyMode === "shared") throw new Error("MCP Reference decisions are not available on a shared stack.");
+    if (backendTenantId && !singlePublication) throw new Error("MCP Reference decisions on a backend with PAPYRUS_TENANT_ID need PAPYRUS_SINGLE_PUBLICATION_BACKEND=true.");
+    const categoryActionLambda = backend.categoryAction.resources.lambda as LambdaFunction;
+    categoryActionLambda.addEnvironment("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true");
+    if (backendTenantId && singlePublication) categoryActionLambda.addEnvironment("PAPYRUS_SINGLE_PUBLICATION_BACKEND", "true");
+    // The decision commits with a guard on the lineage's next version in one transaction (docs/mcp.md#reference-decisions).
+    wireMcpReferenceDecisionTable(categoryActionLambda, backend.data.resources.tables);
   }
   // The CLI's own sign-in client, so the curation delegation routes can tell a CLI session from the Newsroom's: a token's client is signed by
   // Cognito, so an agent working in an editor's CLI session can ask for a delegation but cannot approve it. Without a separate CLI client,

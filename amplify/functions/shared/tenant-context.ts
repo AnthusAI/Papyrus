@@ -6,7 +6,7 @@
  * Python twin: src/papyrus_content/tenant_context.py; both read features_backend/fixtures/tenant-context/vectors.json.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { isSharedStack, tenantIdFromEnvironment, validateTenantId } from "../../../lib/tenant-keys";
+import { isSharedStack, singlePublicationFromEnvironment, tenantIdFromEnvironment, validateTenantId } from "../../../lib/tenant-keys";
 
 export const ROLE_CLAIMS = [
   ["admin", "papyrus_tenant_admin"],
@@ -38,6 +38,8 @@ export type TenantContext = {
   roles: TenantRole[];
   mode: "shared" | "dedicated";
   operator: boolean;
+  /** A dedicated stack's own declaration that it serves its one tenant's publication only; never true on a shared stack (docs/multi-tenancy.md). */
+  singlePublication: boolean;
 };
 
 export type TenantContextOptions = {
@@ -90,13 +92,13 @@ export function buildTenantContext(identity: Identity, options: TenantContextOpt
   const requested = isIam && explicitTenant ? checked(explicitTenant) : tenant;
   if (shared) {
     if (requested === null) throw new TenantContextRefusal("no_tenant_claim", "The caller's token carries no tenant claim.");
-    return { tenantId: requested, roles, mode, operator: isIam };
+    return { tenantId: requested, roles, mode, operator: isIam, singlePublication: false };
   }
   const fixed = tenantIdFromEnvironment(environment) ?? null;
   if (requested !== null && requested !== fixed) {
     throw new TenantContextRefusal("foreign_tenant", "The call names a tenant other than this stack's fixed tenant.");
   }
-  return { tenantId: fixed, roles, mode, operator: isIam };
+  return { tenantId: fixed, roles, mode, operator: isIam, singlePublication: singlePublicationFromEnvironment(environment) };
 }
 
 export function isIamIdentity(identity: Identity): boolean {

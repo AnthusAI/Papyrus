@@ -1,9 +1,12 @@
 import copy
 import importlib.util
+import sys
 from pathlib import Path
 
 from behave import given, when, then
 
+# grants.py imports its sibling modules, as it does when deployed.
+sys.path.append(str(Path(__file__).resolve().parents[2] / "amplify/functions/mcp-oauth"))
 path = Path(__file__).resolve().parents[2] / "amplify/functions/mcp-oauth/grants.py"
 spec = importlib.util.spec_from_file_location("mcp_grants_connections", path)
 g = importlib.util.module_from_spec(spec)

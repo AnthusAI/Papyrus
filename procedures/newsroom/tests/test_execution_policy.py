@@ -740,3 +740,24 @@ def test_cloudformation_can_read_cdk_asset_objects_and_nothing_else_of_the_boots
     assert len(assets) == 1, assets
     assert assets[0]["Action"] == "s3:GetObject"
     assert "s3:::cdk-*-assets-${AWS::AccountId}-*/*" in json.dumps(assets[0]["Resource"])
+
+
+def test_cloudformation_can_pass_its_own_role_to_nested_stacks_and_every_pass_is_conditioned():
+    # CloudFormation passes the role it runs as to every AWS::CloudFormation::Stack it creates. Without this the first Amplify backend build failed
+    # at auth, reference-word-table and knowledge-vectors with "not authorized to perform: iam:PassRole on ... cdk-<qualifier>-cfn-exec-role-..."
+    # (a dedicated newsroom, 2026-12-07). The newsroom's own role stems do not match the bootstrap role, so it needs its own statement.
+    passes = [st for name in ALLOW_POLICIES for st in statements(name) if st["Effect"] == "Allow" and "iam:PassRole" in as_list(st["Action"])]
+    own = [st for st in passes if st["Sid"] == "IamPassCdkExecRoleToCloudFormation"]
+    assert len(own) == 1
+    resolved = cov.resolve(own[0], TEMPLATE, PARAMS)
+    assert glob(resolved["Resource"], f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-cfn-exec-role-{ACCOUNT}-us-east-1")
+    for other in (f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-deploy-role-{ACCOUNT}-us-east-1", f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-file-publishing-role-{ACCOUNT}-us-east-1",
+                  f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-lookup-role-{ACCOUNT}-us-east-1", f"arn:aws:iam::{OTHER_ACCOUNT}:role/cdk-hnb659fds-cfn-exec-role-{OTHER_ACCOUNT}-us-east-1",
+                  f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-cfn-exec-role-{ACCOUNT}-eu-west-1"):
+        assert not glob(resolved["Resource"], other), other
+    assert resolved["Condition"] == {"StringEquals": {"iam:PassedToService": "cloudformation.amazonaws.com"}}
+    # every other pass is conditioned too, and names only the newsroom's stems
+    for st in passes:
+        assert "Condition" in st, st["Sid"]
+    # the boundary caps the roles a deploy creates, not the bootstrap role, so it does not carry this statement
+    assert not any(st.get("Sid") == "IamPassCdkExecRoleToCloudFormation" for st in statements("Boundary"))

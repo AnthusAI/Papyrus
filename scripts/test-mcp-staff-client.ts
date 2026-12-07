@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { App, SecretValue, Stack } from "aws-cdk-lib";
-import { Template } from "aws-cdk-lib/assertions";
+import { Match, Template } from "aws-cdk-lib/assertions";
 import { CfnIdentityPool, CfnIdentityPoolRoleAttachment, UserPool, UserPoolIdentityProviderGoogle } from "aws-cdk-lib/aws-cognito";
 import { Code } from "aws-cdk-lib/aws-lambda";
 import { addProspectusGoogleOnlyClient, trustClientOnIdentityPool } from "../amplify/auth/prospectus-google-client";
@@ -112,14 +112,17 @@ const behaviours: Record<string, () => void> = {
   the_grant_service_gets_the_reviewed_provider_configuration_server_side() {
     const plan = planMcpOAuth(true, env)!;
     const inline = Code.fromInline("def handler(event, context): return {}");
-    const staff = { userPoolId: "us-east-1_Fixture", region: "us-east-1", clientId: "mcp-client", redirectUri: callbackUrl, tokenEndpoint: "https://example.auth.us-east-1.amazoncognito.com/oauth2/token" };
+    const staff = { userPoolId: "us-east-1_Fixture", userPoolArn: `arn:aws:cognito-idp:us-east-1:${ACCOUNT}:userpool/us-east-1_Fixture`, region: "us-east-1", clientId: "mcp-client", redirectUri: callbackUrl, tokenEndpoint: "https://example.auth.us-east-1.amazoncognito.com/oauth2/token" };
     const configured = new Stack(new App(), "Oauth", { env: { account: ACCOUNT, region: "us-east-1" } });
     addMcpOAuth(configured, plan, inline, staff);
     Template.fromStack(configured).hasResourceProperties("AWS::Lambda::Function", { Environment: { Variables: {
       MCP_STAFF_USER_POOL_ID: staff.userPoolId, MCP_STAFF_REGION: "us-east-1", MCP_STAFF_CLIENT_ID: "mcp-client", MCP_STAFF_REDIRECT_URI: callbackUrl, MCP_STAFF_TOKEN_ENDPOINT: staff.tokenEndpoint } } });
+    Template.fromStack(configured).hasResourceProperties("AWS::IAM::Policy", { PolicyDocument: { Statement: Match.arrayWith([
+      Match.objectLike({ Action: ["cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser"], Effect: "Allow", Resource: staff.userPoolArn })]) } });
     const plain = new Stack(new App(), "Oauth", { env: { account: ACCOUNT, region: "us-east-1" } });
     addMcpOAuth(plain, plan, inline);
     const functions = Object.values(Template.fromStack(plain).findResources("AWS::Lambda::Function")) as Resource[];
+    assert.equal(JSON.stringify(Template.fromStack(plain).toJSON()).includes("cognito-idp:"), false, "no Cognito permission without the opt-in");
     assert.ok(functions.every((fn) => !Object.keys(fn.Properties.Environment.Variables).some((name) => name.startsWith("MCP_STAFF_"))), "without the opt-in there is no staff provider");
   },
 };

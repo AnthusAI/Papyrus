@@ -1,13 +1,36 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { safeMcpRedirect } from "./oauth-clients";
 import { logOAuthUnavailable } from "./oauth-log";
-import { openProspectusCookie, sealProspectusCookie } from "../prospectus-session";
+import { describeDestination } from "./oauth-destinations";
+import type { McpOAuthRequest, McpPrincipal, PendingView } from "./oauth-runtime";
 
-type Principal = { kind: "staff"; subject: string; accessToken: string; idToken: string; expiresAt?: number } | { kind: "reader"; siteSubject: string };
-type Operation = { operation: "issue"; client: string; redirect: string; resource: string; challenge: string; principal: Principal; upstream_expiry: number; transaction_id: string } | { operation: "exchange"; code: string; client: string; redirect: string; resource: string; verifier: string } | { operation: "refresh"; token: string; client: string; resource: string } | { operation: "revoke"; token: string; client: string };
-type Options = { readerSignInAvailable?: boolean; readerSignIn?: (request: Request) => Promise<Response>; origin: string; clients: Record<string, string[]>; secret: string; invoke: (request: Operation) => Promise<Record<string, unknown>>; identity: (request: Request, kind: "staff" | "reader") => Promise<{ principal: Principal; upstream_expiry: number } | null> };
-type Transaction = { client: string; redirect: string; resource: string; challenge: string; state: string; csrf: string };
+type Principal = McpPrincipal;
+type Operation = Exclude<McpOAuthRequest, { operation: "verify" }>;
+type Identity = { principal: Principal; upstream_expiry: number; display?: string };
+/** Renewable staff sign-in through a dedicated provider client. Absent unless the site opts in; the browser-session path needs none. */
+export type StaffProvider = {
+  /** The provider's authorization URL. The code it returns is exchanged only by the grant service, after consent. */
+  start(values: { state: string; nonce: string; challenge: string }): string;
+};
+/** Reader sign-in on a separate public-site origin (lib/mcp/reader-handoff.ts). Absent unless the site opts in. */
+export type ReaderHandoff = {
+  /** The public-site URL that signs the reader in and returns a ticket for exactly this pending connection. */
+  start(handle: string, pending: PendingView): string;
+  /** The cookie that carries the verified reader to consent, or null when the ticket is not valid for this pending connection. */
+  accept(ticket: string, handle: string, pending: PendingView): string | null;
+  clearCookie: string;
+};
+type Options = {
+  readerHandoff?: ReaderHandoff;
+  readerSignInAvailable?: boolean; readerSignIn?: (request: Request) => Promise<Response>;
+  staffSignInPath?: string; staffProvider?: StaffProvider;
+  origin: string; clients: Record<string, string[]>;
+  invoke: (request: Operation) => Promise<Record<string, unknown>>;
+  identity: (request: Request, kind: "staff" | "reader") => Promise<Identity | null>;
+};
 const cookieName = "__Host-papyrus-mcp-consent";
+const pendingSeconds = 600;
+const handlePattern = /^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/;
 const noStore = { "Cache-Control": "no-store", "Pragma": "no-cache", "X-Content-Type-Options": "nosniff" };
 const json = (value: object, status = 200) => Response.json(value, { status, headers: noStore });
 const failure = (status: number, error: string) => json({ error }, status);
@@ -29,7 +52,18 @@ const form = async (request: Request) => {
   return params;
 };
 const readCookie = (request: Request) => request.headers.get("cookie")?.split(";").map(x => x.trim()).find(x => x.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
-
+const setCookie = (handle: string) => `${cookieName}=${handle}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${pendingSeconds}`;
+const clearCookie = `${cookieName}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+const baseCsp = "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+/** One shape for every visible outcome: no provider text, token or query is ever echoed into a page. */
+const page = (status: number, title: string, body: string, headers: Record<string, string> = {}) => new Response(
+  `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body><main><h1>${escapeHtml(title)}</h1>${body}</main></body></html>`,
+  { status, headers: { ...noStore, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": baseCsp, "Referrer-Policy": "same-origin", ...headers } });
+const restart = "<p>Return to your client and start the connection again.</p>";
+const expiredPage = () => page(400, "Authorization expired", `<p>This connection request has expired or does not belong to this browser.</p>${restart}`, { "Set-Cookie": clearCookie });
+const unavailablePage = () => page(503, "Authorization unavailable", "<p>Try again later or contact the site administrator, then restart authorization from your client.</p>");
+const declinedPage = () => page(400, "Sign-in was not completed", '<p>Sign-in was cancelled or declined.</p><p><a href="/mcp/authorize">Try signing in again</a></p>');
+const errorPage = (status = 400) => page(status, "Sign-in could not be completed", '<p>Something went wrong while signing in.</p><p><a href="/mcp/authorize">Return to authorization</a></p>');
 
 export function oauthMetadata(origin: string, name: "resource" | "metadata") {
   const resource = `${origin}/api/mcp`;
@@ -38,61 +72,148 @@ export function oauthMetadata(origin: string, name: "resource" | "metadata") {
     : json({ issuer: origin, authorization_endpoint: `${origin}/api/mcp/oauth/authorize`, token_endpoint: `${origin}/api/mcp/oauth/token`, revocation_endpoint: `${origin}/api/mcp/oauth/revoke`, response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], token_endpoint_auth_methods_supported: ["none"], code_challenge_methods_supported: ["S256"], authorization_response_iss_parameter_supported: true });
 }
 
+
+/** An identity check failed for a reason other than "not signed in"; already logged. */
+class IdentityUnavailable extends Error {}
+const guarded = (handler: (request: Request) => Promise<Response>) => async (request: Request) => {
+  try { return await handler(request); } catch (error) { if (error instanceof IdentityUnavailable) return unavailablePage(); throw error; }
+};
+
 export function createOAuthHttp(options: Options) {
-  const { origin, clients, secret, invoke, identity } = options;
+  const { origin, clients, invoke, identity } = options;
   const resource = `${origin}/api/mcp`;
   const registered = (client: string, redirect: string) => Object.hasOwn(clients, client) && safeMcpRedirect(redirect) && clients[client].includes(redirect);
+  /** The pending request is the only source of client, redirect, challenge and state: nothing here is read from the browser. */
+  const load = async (request: Request): Promise<{ handle: string; pending: PendingView } | { response: Response }> => {
+    const handle = readCookie(request);
+    if (!handle || !handlePattern.test(handle)) return { response: expiredPage() };
+    let result: Record<string, unknown>;
+    try { result = await invoke({ operation: "pending_read", handle }); } catch (error) { logOAuthUnavailable("pending_read", error); return { response: unavailablePage() }; }
+    const pending = result as unknown as PendingView;
+    if (result.error || typeof pending.client !== "string" || pending.resource !== resource || !registered(pending.client, pending.redirect)) return { response: expiredPage() };
+    return { handle, pending };
+  };
+  const safely = async (kind: "staff" | "reader", request: Request): Promise<Identity | null> => {
+    try {
+      const found = await identity(request, kind);
+      return found && found.principal.kind === kind && found.upstream_expiry > Math.floor(Date.now() / 1000) ? found : null;
+    } catch (error) { logOAuthUnavailable("identity", error, kind); throw new IdentityUnavailable(); }
+  };
+  const backToHost = (pending: PendingView, outcome: { code: string } | { error: string }) => {
+    const target = new URL(pending.redirect);
+    target.searchParams.delete("code"); target.searchParams.delete("error"); target.searchParams.delete("state");
+    target.searchParams.set("iss", origin);
+    if (pending.host_state) target.searchParams.set("state", pending.host_state);
+    if ("code" in outcome) target.searchParams.set("code", outcome.code); else target.searchParams.set("error", outcome.error);
+    const headers = new Headers({ ...noStore, Location: target.href, "Referrer-Policy": "no-referrer" });
+    headers.append("Set-Cookie", clearCookie);
+    if (options.readerHandoff) headers.append("Set-Cookie", options.readerHandoff.clearCookie);
+    return new Response(null, { status: 303, headers });
+  };
+  const signInPage = () => {
+    const links = [`<p><a href="/mcp/authorize?sign_in=staff">Sign in to the newsroom</a></p>`,
+      options.readerSignInAvailable === false || (!options.readerSignIn && !options.readerHandoff) ? "<p>Reader authorization is unavailable on this console.</p>" : '<p><a href="/mcp/authorize?sign_in=reader">Sign in as a reader</a></p>'].join("");
+    return page(401, "Sign in to continue", `${links}<p>You will return to this connection in this tab.</p>`);
+  };
   return {
     resource: async () => oauthMetadata(origin, "resource"),
     metadata: async () => oauthMetadata(origin, "metadata"),
     authorize: async (request: Request) => {
       const params = new URL(request.url).searchParams;
-      if ([...params.keys()].some(key => params.getAll(key).length !== 1)) return failure(400, "invalid_request");
+      const invalid = () => page(400, "Invalid authorization request", "<p>The client sent a request this site cannot accept.</p>");
+      if ([...params.keys()].some(key => params.getAll(key).length !== 1)) return invalid();
       const client = params.get("client_id") ?? "", redirect = params.get("redirect_uri") ?? "", challenge = params.get("code_challenge") ?? "", state = params.get("state") ?? "";
-      if (!registered(client, redirect) || params.get("resource") !== resource || params.get("response_type") !== "code" || params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || state.length > 1024) return failure(400, "invalid_request");
-      const tx: Transaction = { client, redirect, resource, challenge, state, csrf: randomBytes(32).toString("base64url") };
-      const expires = Math.floor(Date.now() / 1000) + 300;
-      const sealed = sealProspectusCookie(secret, cookieName, tx, expires);
-      return new Response(null, { status: 303, headers: { ...noStore, Location: `${origin}/mcp/authorize`, "Set-Cookie": `${cookieName}=${sealed}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=300` } });
+      if (!registered(client, redirect) || params.get("resource") !== resource || params.get("response_type") !== "code" || params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || state.length > 1024) return invalid();
+      let created: Record<string, unknown>;
+      try { created = await invoke({ operation: "pending_create", client, redirect, resource, challenge, host_state: state }); } catch (error) { logOAuthUnavailable("pending_create", error); return unavailablePage(); }
+      if (typeof created.handle !== "string" || !handlePattern.test(created.handle)) return unavailablePage();
+      return new Response(null, { status: 303, headers: { ...noStore, Location: `${origin}/mcp/authorize`, "Set-Cookie": setCookie(created.handle) } });
     },
-    consent: async (request: Request) => {
-      const tx = openProspectusCookie<Transaction>(secret, cookieName, readCookie(request));
-      if (!tx || !registered(tx.client, tx.redirect) || tx.resource !== resource) return new Response("<!doctype html><html><head><title>Authorization expired</title></head><body><main><h1>Authorization expired</h1><p>Return to your client and start authorization again.</p></main></body></html>", { status: 400, headers: { ...noStore, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" } });
+    consent: guarded(async (request: Request) => {
+      const loaded = await load(request);
+      if ("response" in loaded) return loaded.response;
+      const { handle, pending } = loaded;
       if (request.method === "GET") {
-        if (new URL(request.url).searchParams.get("sign_in") === "reader") {
-          if (options.readerSignInAvailable === false || !options.readerSignIn) return failure(404, "invalid_request");
+        const signIn = new URL(request.url).searchParams.get("sign_in");
+        if (signIn === "reader") {
+          if (options.readerSignInAvailable === false) return failure(404, "invalid_request");
+          if (options.readerHandoff) {
+            try { return new Response(null, { status: 303, headers: { ...noStore, Location: options.readerHandoff.start(handle, pending), "Referrer-Policy": "no-referrer" } }); }
+            catch (error) { logOAuthUnavailable("reader_handoff_start", error, "reader"); return unavailablePage(); }
+          }
+          if (!options.readerSignIn) return failure(404, "invalid_request");
           return options.readerSignIn(request);
         }
-        const html = `<!doctype html><html><head><meta charset="utf-8"><title>Authorize client</title></head><body><main><h1>Authorize client</h1><p>Allow ${escapeHtml(tx.client)} to access this publication as you?</p><p>Return address: ${escapeHtml(tx.redirect)}</p><form method="post"><input type="hidden" name="csrf" value="${escapeHtml(tx.csrf)}"><label><input type="radio" name="identity" value="staff" required> Staff</label><label><input type="radio" name="identity" value="reader" required> Reader</label><button name="decision" value="allow">Allow</button><button name="decision" value="deny">Deny</button></form></main></body></html>`;
-        return new Response(html, { headers: { ...noStore, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": `default-src 'none'; form-action 'self' ${new URL(tx.redirect).origin}; frame-ancestors 'none'; base-uri 'none'`, "Referrer-Policy": "same-origin" } });
+        const ticket = new URL(request.url).searchParams.get("handoff");
+        if (ticket !== null) {
+          // The ticket arrives in the URL once; it is exchanged for a host-only cookie and the address is replaced so it is never kept in history.
+          if (!options.readerHandoff) return failure(404, "invalid_request");
+          let cookie: string | null;
+          try { cookie = options.readerHandoff.accept(ticket, handle, pending); }
+          catch (error) { logOAuthUnavailable("reader_handoff_accept", error, "reader"); return unavailablePage(); }
+          if (!cookie) return page(400, "Sign-in could not be completed", '<p>The reader sign-in expired or did not belong to this connection.</p><p><a href="/mcp/authorize">Return to authorization</a></p>');
+          const headers = new Headers({ ...noStore, Location: `${origin}/mcp/authorize`, "Referrer-Policy": "no-referrer" });
+          headers.append("Set-Cookie", cookie);
+          return new Response(null, { status: 303, headers });
+        }
+        if (signIn === "staff") {
+          if (!options.staffProvider) return new Response(null, { status: 303, headers: { ...noStore, Location: options.staffSignInPath ?? "/mcp/sign-in" } });
+          try {
+            const started = await invoke({ operation: "pending_provider_start", handle }) as { provider_state?: string; nonce?: string; code_challenge?: string };
+            if (!started.provider_state || !started.nonce || !started.code_challenge) return unavailablePage();
+            const target = options.staffProvider.start({ state: started.provider_state, nonce: started.nonce, challenge: started.code_challenge });
+            return new Response(null, { status: 303, headers: { ...noStore, Location: target, "Referrer-Policy": "no-referrer" } });
+          } catch (error) { logOAuthUnavailable("pending_provider_start", error, "staff"); return unavailablePage(); }
+        }
+        const staff = pending.identity?.kind === "staff" ? { display: pending.identity.subject } : await safely("staff", request);
+        const reader = await safely("reader", request);
+        const available = [staff && { kind: "staff", label: `Staff: ${staff.display ?? "verified newsroom identity"}` }, reader && { kind: "reader", label: `Reader: ${reader.display ?? "verified site reader"}` }].filter(Boolean) as { kind: string; label: string }[];
+        if (!available.length) return signInPage();
+        const destination = describeDestination(pending.redirect);
+        const choice = available.length === 1
+          ? `<p>Signed in as ${escapeHtml(available[0].label)}.</p><input type="hidden" name="identity" value="${available[0].kind}">`
+          : `<fieldset><legend>Connect as</legend>${available.map(a => `<label><input type="radio" name="identity" value="${a.kind}" required> ${escapeHtml(a.label)}</label>`).join("")}</fieldset>`;
+        const html = `<!doctype html><html><head><meta charset="utf-8"><title>Authorize client</title></head><body><main><h1>Authorize client</h1><p>Allow <strong>${escapeHtml(pending.client)}</strong> to access this publication as you?</p><p>Publication: ${escapeHtml(origin)}</p><p>Return address: ${escapeHtml(destination.address)} (${escapeHtml(destination.label)}${destination.verified ? "" : ", not verified"})</p><form method="post"><input type="hidden" name="csrf" value="${escapeHtml(pending.csrf)}">${choice}<button name="decision" value="allow">Allow</button><button name="decision" value="deny" formnovalidate>Deny</button></form></main></body></html>`;
+        return new Response(html, { headers: { ...noStore, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": `default-src 'none'; form-action 'self' ${new URL(pending.redirect).origin}; frame-ancestors 'none'; base-uri 'none'`, "Referrer-Policy": "same-origin" } });
       }
       if (request.method !== "POST") return failure(405, "invalid_request");
       if (request.headers.get("origin") !== origin) return failure(403, "invalid_request");
       const params = await form(request), csrf = params?.get("csrf") ?? "";
-      const a = Buffer.from(csrf), b = Buffer.from(tx.csrf);
+      const a = Buffer.from(csrf), b = Buffer.from(pending.csrf);
       if (a.length !== b.length || !timingSafeEqual(a, b) || !["allow", "deny"].includes(params?.get("decision") ?? "")) return failure(403, "invalid_request");
-      const target = new URL(tx.redirect);
-      target.searchParams.delete("code"); target.searchParams.delete("error"); target.searchParams.delete("state");
-      target.searchParams.set("iss", origin);
-      if (tx.state) target.searchParams.set("state", tx.state);
-      if (params?.get("decision") === "deny") target.searchParams.set("error", "access_denied");
-      else {
-        const kind = params?.get("identity");
-        if (kind !== "staff" && kind !== "reader") return failure(400, "invalid_request");
-        let signedIn: Awaited<ReturnType<typeof identity>>;
-        try { signedIn = await identity(request, kind); } catch (error) { logOAuthUnavailable("identity", error, kind); return failure(503, "temporarily_unavailable"); }
-        if (!signedIn || signedIn.upstream_expiry <= Math.floor(Date.now() / 1000)) {
-          const signIn = kind === "staff" ? '<p><a href="/newsroom" target="_blank" rel="noopener noreferrer">Sign in to the newsroom</a>, then return to this page.</p>' : (options.readerSignInAvailable === false || !options.readerSignIn) ? '<p>Reader authorization is unavailable on this console.</p>' : '<p><a href="/mcp/authorize?sign_in=reader">Sign in as a reader</a></p>';
-          return new Response(`<!doctype html><html><head><meta charset="utf-8"><title>Sign in</title></head><body><main><h1>Sign in to continue</h1>${signIn}<p><a href="/mcp/authorize">Return to authorization</a></p></main></body></html>`, { status: 401, headers: { ...noStore, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", "Referrer-Policy": "same-origin" } });
-        }
-        try {
-          const issued = await invoke({ operation: "issue", client: tx.client, redirect: tx.redirect, resource, challenge: tx.challenge, transaction_id: tx.csrf, ...signedIn });
-          if (typeof issued.code !== "string") return failure(503, "temporarily_unavailable");
-          target.searchParams.set("code", issued.code);
-        } catch (error) { logOAuthUnavailable("issue", error, kind); return failure(503, "temporarily_unavailable"); }
+      if (params?.get("decision") === "deny") {
+        let denied: Record<string, unknown>;
+        try { denied = await invoke({ operation: "pending_deny", handle }); } catch (error) { logOAuthUnavailable("pending_deny", error); return unavailablePage(); }
+        if (denied.error) return expiredPage();
+        return backToHost(pending, { error: "access_denied" });
       }
-      return new Response(null, { status: 303, headers: { ...noStore, Location: target.href, "Set-Cookie": `${cookieName}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`, "Referrer-Policy": "no-referrer" } });
-    },
+      const kind = params?.get("identity");
+      if (kind !== "staff" && kind !== "reader") return failure(400, "invalid_request");
+      const chosen = kind === "staff" && pending.identity?.kind === "staff" ? null : await safely(kind, request);
+      if (!chosen && !(kind === "staff" && pending.identity?.kind === "staff")) return signInPage();
+      try {
+        const issued = await invoke({ operation: "pending_approve", handle, kind, ...(chosen ? { principal: chosen.principal, upstream_expiry: chosen.upstream_expiry } : {}) });
+        if (issued.error) return expiredPage();
+        if (typeof issued.code !== "string") return unavailablePage();
+        return backToHost(pending, { code: issued.code });
+      } catch (error) { logOAuthUnavailable("pending_approve", error, kind); return unavailablePage(); }
+    }),
+    /** The renewable staff provider returns here. The destination afterwards is fixed; nothing the browser sent chooses it. */
+    callback: guarded(async (request: Request) => {
+      if (!options.staffProvider || request.method !== "GET") return new Response(null, { status: 404, headers: noStore });
+      const loaded = await load(request);
+      if ("response" in loaded) return loaded.response;
+      const params = new URL(request.url).searchParams;
+      if (params.has("error")) return declinedPage();
+      const code = params.get("code"), state = params.get("state");
+      if (!code || !state || [...params.keys()].some(key => params.getAll(key).length !== 1)) return errorPage();
+      // The service checks the provider state, escrows the single-use code with the verifier and nonce it kept, and exchanges nothing yet.
+      try {
+        const attached = await invoke({ operation: "pending_provider_complete", handle: loaded.handle, provider_state: state, upstream_code: code });
+        if (attached.error) return errorPage();
+      } catch (error) { logOAuthUnavailable("pending_provider_complete", error, "staff"); return unavailablePage(); }
+      return new Response(null, { status: 303, headers: { ...noStore, Location: `${origin}/mcp/authorize`, "Referrer-Policy": "no-referrer" } });
+    }),
     token: async (request: Request) => {
       const p = await form(request); if (!p) return failure(400, "invalid_request");
       const client = p.get("client_id") ?? "", grant = p.get("grant_type"), tokenResource = p.get("resource") ?? "";

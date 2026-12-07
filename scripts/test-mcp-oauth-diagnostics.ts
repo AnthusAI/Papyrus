@@ -19,12 +19,13 @@ function expectLine(lines: string[], step: string, kind: string | undefined, nam
   for (const secret of [JWT, "eyJhbGci", "csrf-secret", "code-secret", "verifier-secret", "refresh-secret", "state-value", "cookie"]) assert.ok(!lines[0].includes(secret), `line must not contain ${secret}`);
 }
 
-async function consent(options: { identity: () => Promise<never>; invoke: () => Promise<Record<string, unknown>> }, kind: "staff" | "reader") {
-  const app = createOAuthHttp({ origin: "https://example.test", clients: { chat: [callback] }, secret: "x".repeat(32), invoke: options.invoke, identity: options.identity });
-  const start = await app.authorize(new Request(`https://example.test/api/mcp/oauth/authorize?${params}`));
-  const cookie = start.headers.get("set-cookie")!.split(";")[0];
-  const page = await (await app.consent(new Request("https://example.test/mcp/authorize", { headers: { cookie } }))).text();
-  const csrf = page.match(/name="csrf" value="([^"]+)"/)![1];
+// The pending request lives in the grant service: a stub holds it and delegates the approval to `approve`.
+async function consent(options: { identity: () => Promise<never>; approve: () => Promise<Record<string, unknown>> }, kind: "staff" | "reader") {
+  const handle = `${"h".repeat(43)}.${"k".repeat(43)}`, csrf = "c".repeat(43);
+  const view = { client: "chat", redirect: callback, resource: "https://example.test/api/mcp", host_state: "state-value", csrf, status: "open", identity: null, expires: 2000000000 };
+  const invoke = async (request: { operation: string }) => request.operation === "pending_create" ? { handle } : request.operation === "pending_read" ? view : options.approve();
+  const app = createOAuthHttp({ origin: "https://example.test", clients: { chat: [callback] }, invoke: invoke as never, identity: options.identity });
+  const cookie = `__Host-papyrus-mcp-consent=${handle}`;
   return { app, post: (decision = "allow") => app.consent(new Request("https://example.test/mcp/authorize", { method: "POST", headers: { cookie, origin: "https://example.test", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrf, decision, identity: kind }) })) };
 }
 const never = async (): Promise<never> => { throw new Error("unused"); };
@@ -32,27 +33,27 @@ const never = async (): Promise<never> => { throw new Error("unused"); };
 async function main() {
   // identity step: a verifier-style error keeps its name, a generic error is told apart by message
   class JwtExpiredError extends Error { name = "JwtExpiredError"; }
-  let ctx = await consent({ identity: async () => { throw new JwtExpiredError(`Token expired ${JWT}`); }, invoke: never }, "staff");
+  let ctx = await consent({ identity: async () => { throw new JwtExpiredError(`Token expired ${JWT}`); }, approve: never }, "staff");
   let out = await capture(() => ctx.post());
-  assert.equal(out.response.status, 503); assert.deepEqual(await out.response.json(), { error: "temporarily_unavailable" });
+  assert.equal(out.response.status, 503);
   expectLine(out.lines, "identity", "staff", "JwtExpiredError", /Token expired \[jwt\]/);
-  ctx = await consent({ identity: async () => { throw new Error("Tokens are not from one login"); }, invoke: never }, "staff");
+  ctx = await consent({ identity: async () => { throw new Error("Tokens are not from one login"); }, approve: never }, "staff");
   out = await capture(() => ctx.post()); expectLine(out.lines, "identity", "staff", "Error", /^Tokens are not from one login$/);
-  ctx = await consent({ identity: async () => { throw new Error("Staff identity configuration unavailable"); }, invoke: never }, "staff");
+  ctx = await consent({ identity: async () => { throw new Error("Staff identity configuration unavailable"); }, approve: never }, "staff");
   out = await capture(() => ctx.post()); expectLine(out.lines, "identity", "staff", "Error", /configuration unavailable/);
   // very long messages are truncated
-  ctx = await consent({ identity: async () => { throw new Error("x".repeat(5000)); }, invoke: never }, "reader");
+  ctx = await consent({ identity: async () => { throw new Error("x".repeat(5000)); }, approve: never }, "reader");
   out = await capture(() => ctx.post()); expectLine(out.lines, "identity", "reader", "Error", /^x+$/);
 
-  // issue step
+  // approval step
   const signedIn = { principal: { kind: "reader", siteSubject: "ss1_test" }, upstream_expiry: 2000000000 };
   const withIdentity = async () => signedIn as never;
-  ctx = await consent({ identity: withIdentity, invoke: async () => { throw new Error(`Lambda failed: ${JWT}`); } }, "reader");
+  ctx = await consent({ identity: withIdentity, approve: async () => { throw new Error(`Lambda failed: ${JWT}`); } }, "reader");
   out = await capture(() => ctx.post()); assert.equal(out.response.status, 503);
-  expectLine(out.lines, "issue", "reader", "Error", /Lambda failed/);
+  expectLine(out.lines, "pending_approve", "reader", "Error", /Lambda failed/);
 
   // token and revoke steps
-  const tokenApp = createOAuthHttp({ origin: "https://example.test", clients: { chat: [callback] }, secret: "x".repeat(32), invoke: async () => { throw new Error("grant store down"); }, identity: async () => null });
+  const tokenApp = createOAuthHttp({ origin: "https://example.test", clients: { chat: [callback] }, invoke: async () => { throw new Error("grant store down"); }, identity: async () => null });
   const tokenBody = (extra: Record<string, string>) => new Request("https://example.test/api/mcp/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: "chat", resource: "https://example.test/api/mcp", ...extra }) });
   out = await capture(() => tokenApp.token(tokenBody({ grant_type: "authorization_code", redirect_uri: callback, code_verifier: "A".repeat(43), code: "code-secret" })));
   assert.equal(out.response.status, 503); expectLine(out.lines, "exchange", undefined, "Error", /grant store down/);

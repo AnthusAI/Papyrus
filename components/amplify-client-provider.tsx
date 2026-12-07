@@ -10,6 +10,7 @@ import { assertSandboxAmplifyOutputsForDev } from "../lib/amplify-outputs-guard"
 import amplifyOutputs from "papyrus-amplify-outputs";
 import { getPublicNewsroomBasePath } from "../lib/newsroom-base-path";
 import { prioritizeRedirectUrlsForOrigin } from "../lib/oauth-redirect-priority";
+import { mcpResumePath } from "../lib/mcp/sign-in-resume";
 
 let configured = false;
 
@@ -27,6 +28,12 @@ export function AmplifyClientProvider({ children }: Readonly<{ children: React.R
   useEffect(() => {
     configureAmplifyClient();
     const unsubscribe = Hub.listen("auth", ({ payload }) => {
+      if (payload.event === "customOAuthState") {
+        // Sign-in started from an MCP connection returns to its consent page in this same tab.
+        const resume = mcpResumePath(payload.data);
+        if (resume) window.location.replace(resume);
+        return;
+      }
       if (payload.event !== "signInWithRedirect_failure") return;
       const detail = extractAuthFailureDetail(payload.data);
       if (detail) {
