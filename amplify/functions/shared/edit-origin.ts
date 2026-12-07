@@ -21,7 +21,7 @@ export type EditOrigin = "cli" | "newsroom" | "signed-in" | "operator"
 
 export function editOriginOf(caller: CurationCaller): EditOrigin {
   // A session whose sign-in client cannot be read is still a signed-in person; `via` is a note, never a gate.
-  if (caller.lane === "unreadable-client-session" || caller.lane === "mcp-session" || caller.lane === "invalid-identity") return "signed-in"
+  if (caller.lane === "unreadable-client-session" || caller.lane === "mcp-session" || caller.lane === "direct-session" || caller.lane === "invalid-identity") return "signed-in"
   if (caller.lane === "iam") return "operator"
   if (caller.lane === "cli-session") return "cli"
   if (caller.lane === "newsroom-session") return "newsroom"

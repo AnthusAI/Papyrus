@@ -401,7 +401,7 @@ function curationCaller(event: { identity?: unknown }): CurationCaller {
  */
 function withViaNote(actor: string, event: { identity?: unknown }, agentLabel: string | null | undefined): string {
   const lane = curationCaller(event).lane;
-  const via = lane === "cli-session" ? "cli" : lane === "unseparated-session" || lane === "unreadable-client-session" || lane === "mcp-session" ? "signed-in" : null;
+  const via = lane === "cli-session" ? "cli" : lane === "unseparated-session" || lane === "unreadable-client-session" || lane === "mcp-session" || lane === "direct-session" ? "signed-in" : null;
   if (!via) return actor;
   return `${actor} via ${via}${agentLabel ? ` (${agentLabel})` : ""}`;
 }

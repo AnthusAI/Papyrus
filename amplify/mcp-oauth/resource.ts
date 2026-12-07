@@ -10,6 +10,12 @@ import { packageRoot } from "../functions/shared/python-bundle";
 
 export type McpOAuthPlan = { origin: string; invokerRoleArn: string };
 
+/**
+ * The reviewed upstream staff provider, from the backend that owns the user pool: pool, the one MCP agent client, its exact callback and the token
+ * endpoint. It is trusted server-side configuration of the grant service; nothing in a request can name another pool, client or redirect.
+ */
+export type McpStaffProvider = { userPoolId: string; region: string; clientId: string; redirectUri: string; tokenEndpoint: string };
+
 /** Refuse partial configuration; never infer an issuer from a request Host. */
 export function planMcpOAuth(enabled: boolean, env: Record<string, string | undefined>): McpOAuthPlan | undefined {
   if (!enabled) return undefined;
@@ -23,7 +29,7 @@ export function planMcpOAuth(enabled: boolean, env: Record<string, string | unde
 }
 
 /** The KMS data key and AES-GCM implementation are scoped to this site's grant store. */
-export function addMcpOAuth(stack: Stack, plan: McpOAuthPlan, bundledCode?: Code): { functionArn: string; origin: string } {
+export function addMcpOAuth(stack: Stack, plan: McpOAuthPlan, bundledCode?: Code, staff?: McpStaffProvider): { functionArn: string; origin: string } {
   const table = new Table(stack, "Grants", { partitionKey: { name: "pk", type: AttributeType.STRING },
     billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: "expiresAt", encryption: TableEncryption.AWS_MANAGED,
     removalPolicy: RemovalPolicy.RETAIN });
@@ -36,14 +42,16 @@ export function addMcpOAuth(stack: Stack, plan: McpOAuthPlan, bundledCode?: Code
       execFileSync((process.env.PAPYRUS_PIP_PYTHON ?? "python3").trim(), ["-m", "pip", "install", "--target", outputDir,
         "--no-cache-dir", "--platform", "manylinux2014_aarch64", "--implementation", "cp", "--python-version", "3.12",
         "--only-binary=:all:", ...extra, "cryptography==46.0.5"], { stdio: "inherit" });
-      for (const file of ["handler.py", "grants.py", "store.py"]) copyFileSync(path.join(functionDir, file), path.join(outputDir, file));
+      for (const file of ["handler.py", "grants.py", "store.py", "staff_provider.py"]) copyFileSync(path.join(functionDir, file), path.join(outputDir, file));
       return true;
     } },
     command: ["bash", "-c", "echo 'MCP bundling requires pip on the build host' >&2; exit 1"],
   } });
   const fn = new LambdaFunction(stack, "GrantFunction", { runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64,
     handler: "handler.handler", code, timeout: Duration.seconds(10), memorySize: 256,
-    environment: { MCP_ORIGIN: plan.origin, MCP_GRANT_TABLE: table.tableName, MCP_KMS_KEY: key.keyArn } });
+    environment: { MCP_ORIGIN: plan.origin, MCP_GRANT_TABLE: table.tableName, MCP_KMS_KEY: key.keyArn,
+      ...(staff ? { MCP_STAFF_USER_POOL_ID: staff.userPoolId, MCP_STAFF_REGION: staff.region, MCP_STAFF_CLIENT_ID: staff.clientId,
+        MCP_STAFF_REDIRECT_URI: staff.redirectUri, MCP_STAFF_TOKEN_ENDPOINT: staff.tokenEndpoint } : {}) } });
   fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["dynamodb:GetItem", "dynamodb:PutItem"], resources: [table.tableArn] }));
   key.grant(fn, "kms:GenerateDataKey", "kms:Decrypt");
   fn.addPermission("SiteComputeInvoke", { principal: new ArnPrincipal(plan.invokerRoleArn), action: "lambda:InvokeFunction" });

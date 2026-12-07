@@ -500,6 +500,19 @@ const behaviours: Record<string, () => Promise<void>> = {
     assert.equal((await backend.call("getCurationDelegationStatus", cliSession, { delegationId: request.delegationId })).state, "pending", "no delegation changed");
   },
 
+  async a_configured_direct_client_decides_as_the_person_but_manages_no_delegation() {
+    const backend = await makeBackend();
+    backend.environment.CURATION_DIRECT_CLIENT_IDS = "alexa-client-example";
+    const request = await requested(backend);
+    const alexa = accessToken("alexa-client-example", ["editor"]);
+    await backend.call("reviewReferenceCuration", alexa, { referenceId, action: "accept" });
+    assert.equal(backend.reference().curationActorKind, "human");
+    assert.match(String(backend.reference().curationStatusUpdatedBy), /via signed-in$/);
+    await assert.rejects(backend.call("approveCurationDelegation", alexa, { userCode: request.userCode }), /not an agent client/);
+    await assert.rejects(backend.call("revokeCurationDelegation", alexa, { delegationId: request.delegationId }), /could not be read/);
+    await assert.rejects(backend.call("reviewReferenceCuration", accessToken("another-client", ["editor"]), { referenceId, action: "reject" }), /not recognized/);
+  },
+
   async an_mcp_agent_decision_is_the_verified_person_with_a_signed_in_note() {
     const backend = await makeBackend();
     await backend.call("reviewReferenceCuration", idToken(MCP_CLIENT, ["editor"]), { referenceId, action: "accept", agentLabel: "ChatGPT" });

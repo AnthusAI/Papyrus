@@ -27,8 +27,10 @@ function wireFake(requests: Parameters<typeof resolvePlugins>[0], options: { goo
   const dataStack = new Stack(app, "Data", { env });
   const lambda = new LambdaFunction(dataStack, "Skill", { runtime: Runtime.NODEJS_22_X, handler: "index.handler", code: Code.fromInline("x") });
   const contentActions = new LambdaFunction(dataStack, "ContentActions", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
+  const categoryAction = new LambdaFunction(dataStack, "CategoryAction", { runtime: Runtime.NODEJS_22_X, handler: "index.handler", code: Code.fromInline("x") });
   const outputs: any[] = [];
   const backend = {
+    categoryAction: { resources: { lambda: categoryAction } },
     auth: { stack: authStack, resources: { userPool } },
     data: { resources: { graphqlApi: { apiId: "api" }, cfnResources: { cfnGraphqlApi: { attrGraphQlUrl: "https://example.test/graphql" } } } },
     alexaSkill: { resources: { lambda } },
@@ -36,7 +38,7 @@ function wireFake(requests: Parameters<typeof resolvePlugins>[0], options: { goo
     createStack: (name: string) => new Stack(app, name),
   };
   wirePlugins(backend, resolvePlugins(requests), contentActions, false);
-  return { auth: Template.fromStack(authStack), data: Template.fromStack(dataStack), outputs };
+  return { auth: Template.fromStack(authStack), data: Template.fromStack(dataStack), outputs, categoryAction: Template.fromStack(dataStack).findResources("AWS::Lambda::Function", { Properties: { Environment: { Variables: { CURATION_DIRECT_CLIENT_IDS: Match.anyValue() } } } }) };
 }
 
 const behaviours: Record<string, () => void> = {
@@ -48,6 +50,8 @@ const behaviours: Record<string, () => void> = {
       assert.equal(outputs.some((entry) => entry.custom?.alexa?.accountLinking !== undefined), false);
     }
     wireFake([linked]).auth.resourceCountIs("AWS::Cognito::UserPoolClient", 1);
+    assert.equal(Object.keys(wireFake([linked]).categoryAction).length, 1, "the curation gate learns the linked client, as a direct-decision client only");
+    assert.equal(Object.keys(wireFake([base]).categoryAction).length, 0, "and nothing without account linking");
   },
 
   "the vendor ID is required and checked": () => {

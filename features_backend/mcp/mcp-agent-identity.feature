@@ -43,3 +43,9 @@ Feature: Distinguish a connected agent from the person who approves
     Given a site that signs its CLI in on its own client
     When the Newsroom, the CLI and an operator on AWS credentials each use their usual routes
     Then each keeps the permissions it had before an agent client existed
+
+  Scenario: A linked Alexa client decides as the person but manages no delegation
+    Given a site whose Alexa account-linking client is named to the curation gate
+    When a linked editor votes through that client and tries to approve or revoke a delegation
+    Then the vote is the person's with a signed-in note
+    And the delegation routes refuse the session

@@ -97,7 +97,7 @@ async function main() {
       builder.onResolve({ filter: /\/shared\/model-payloads$/ }, () => ({ path: "fixture:model-payloads", external: true }));
     } }],
   });
-  const environment: Record<string, string> = {};
+  const environment: Record<string, string> = { CURATION_WEB_CLIENT_ID: "web-fixture-client" };
   const fixtureModule = { exports: {} as { handler?: (event: HandlerEvent) => Promise<CurationResult> } };
   runInNewContext(bundle.outputFiles[0].text, {
     module: fixtureModule, exports: fixtureModule.exports, process: { env: environment }, console,
@@ -108,7 +108,7 @@ async function main() {
   });
   assert.ok(fixtureModule.exports.handler);
   const handler = fixtureModule.exports.handler;
-  const editor = { sub: "fixture-editor", claims: { sub: "fixture-editor", name: "Fixture editor", "cognito:groups": ["editor"] } };
+  const editor = { sub: "fixture-editor", claims: { sub: "fixture-editor", aud: "web-fixture-client", token_use: "id", name: "Fixture editor", "cognito:groups": ["editor"] } };
   const invoke = (arguments_: Record<string, unknown>, identity: unknown = editor) => handler({
     info: { fieldName: "reviewReferenceCuration" }, identity, arguments: { referenceId, ...arguments_ },
   });

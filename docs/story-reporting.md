@@ -707,6 +707,7 @@ app client the session's token was issued to, which Cognito signs and a session 
 | Editor or admin, token for the CLI's own client | yes | **no** | yes |
 | Editor or admin, token for the Newsroom's web client | no | yes | yes |
 | Editor or admin, token for the MCP agent client (a site with renewable MCP staff access) | no | **no** | no |
+| Editor or admin, token for a client named in `CURATION_DIRECT_CLIENT_IDS` (the Alexa account-linking client, set by that plugin) | no | no | no (but may accept, reject and rate) |
 | Editor or admin, token for any other client, or none | no | no | no |
 | Anyone not an editor or admin | no | no | no |
 

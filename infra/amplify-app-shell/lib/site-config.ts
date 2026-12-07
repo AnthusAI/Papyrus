@@ -58,6 +58,11 @@ export type McpConfig = {
   apps?: boolean;
   /** Enables Reference decisions on a verified single-tenant backend (`PAPYRUS_MCP_REFERENCE_SINGLE_TENANT`). */
   referenceSingleTenant?: boolean;
+  /**
+   * Renewable staff access (`PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF`): the site's backend adds a distinct Google-only Cognito app client for connected
+   * agents, so a connection can outlive the original sign-in token for up to seven days. Off unless true; needs `enabled` (docs/mcp.md).
+   */
+  renewableStaff?: boolean;
 };
 
 export type CmsConfig = {
@@ -279,7 +284,7 @@ const GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+$/;
 const COGNITO_DOMAIN_PREFIX_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const COGNITO_RESERVED_WORDS = ["aws", "amazon", "cognito"];
 const PROSPECTUS_ACCOUNTS_API_STAGE_ARN_PATTERN = /^arn:aws:execute-api:[a-z0-9-]+:\d{12}:[a-z0-9]+\/api$/;
-const TEMPLATE_MANAGED_ENVIRONMENT_KEYS = ["PAPYRUS_EMAIL_FROM_ADDRESS", "PAPYRUS_EMAIL_IDENTITY_ARN", "PAPYRUS_EMAIL_CONFIGURATION_SET", "PAPYRUS_EMAIL_EVENT_TOPIC_NAME", "PAPYRUS_COGNITO_DOMAIN_PREFIX", "PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX", "PAPYRUS_DISABLE_GOOGLE_OAUTH", "PAPYRUS_REVALIDATE_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT", "PAPYRUS_READER_POLL_SECRET_PARAMETER", "PAPYRUS_SITE_ORIGIN", "PAPYRUS_CONSOLE_ORIGIN", "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", "PAPYRUS_CLI_INVOKER_ROLE_ARN", "PAPYRUS_ENABLE_MCP", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_ALARM_TOPIC_ARN", "PAPYRUS_AMPLIFY_APP_ID", "PAPYRUS_COMPUTE_ROLE_ARN", "PAPYRUS_PERMISSIONS_BOUNDARY_NAME"];
+const TEMPLATE_MANAGED_ENVIRONMENT_KEYS = ["PAPYRUS_EMAIL_FROM_ADDRESS", "PAPYRUS_EMAIL_IDENTITY_ARN", "PAPYRUS_EMAIL_CONFIGURATION_SET", "PAPYRUS_EMAIL_EVENT_TOPIC_NAME", "PAPYRUS_COGNITO_DOMAIN_PREFIX", "PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX", "PAPYRUS_DISABLE_GOOGLE_OAUTH", "PAPYRUS_REVALIDATE_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT", "PAPYRUS_READER_POLL_SECRET_PARAMETER", "PAPYRUS_SITE_ORIGIN", "PAPYRUS_CONSOLE_ORIGIN", "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", "PAPYRUS_CLI_INVOKER_ROLE_ARN", "PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_ALARM_TOPIC_ARN", "PAPYRUS_AMPLIFY_APP_ID", "PAPYRUS_COMPUTE_ROLE_ARN", "PAPYRUS_PERMISSIONS_BOUNDARY_NAME"];
 
 /** Routes Prospectus admits for a registered Papyrus site (Prospectus accounts/papyrus-sites.ts). */
 export const PROSPECTUS_PAPYRUS_SITE_ROUTES = [
@@ -804,9 +809,9 @@ function assertMcpRedirect(value: unknown, field: string): void {
 function parseMcp(value: unknown): McpConfig | undefined {
   if (value === undefined) return undefined;
   const record = requireObject(value, "cms.mcp");
-  rejectUnknownKeys(record, ["enabled", "oauthClients", "apps", "referenceSingleTenant"], "cms.mcp");
+  rejectUnknownKeys(record, ["enabled", "oauthClients", "apps", "referenceSingleTenant", "renewableStaff"], "cms.mcp");
   if (typeof record.enabled !== "boolean") fail("cms.mcp.enabled", `must be a boolean, got ${JSON.stringify(record.enabled)}`);
-  for (const flag of ["apps", "referenceSingleTenant"] as const) {
+  for (const flag of ["apps", "referenceSingleTenant", "renewableStaff"] as const) {
     if (record[flag] !== undefined && typeof record[flag] !== "boolean") fail(`cms.mcp.${flag}`, `must be a boolean, got ${JSON.stringify(record[flag])}`);
   }
   const clients = record.oauthClients === undefined ? {} : requireObject(record.oauthClients, "cms.mcp.oauthClients");
@@ -821,7 +826,10 @@ function parseMcp(value: unknown): McpConfig | undefined {
   if (record.enabled && Object.keys(oauthClients).length === 0) {
     fail("cms.mcp.oauthClients", "needs at least one registered client when cms.mcp.enabled is true: without one MCP stays unavailable");
   }
-  return { enabled: record.enabled, oauthClients, apps: record.apps as boolean | undefined, referenceSingleTenant: record.referenceSingleTenant as boolean | undefined };
+  if (record.renewableStaff === true && !record.enabled) {
+    fail("cms.mcp.renewableStaff", "needs cms.mcp.enabled: renewable staff access is part of the MCP service, and enabling it alone would leave a Cognito client with nothing using it");
+  }
+  return { enabled: record.enabled, oauthClients, apps: record.apps as boolean | undefined, referenceSingleTenant: record.referenceSingleTenant as boolean | undefined, renewableStaff: record.renewableStaff as boolean | undefined };
 }
 
 function assertOptionalFeatures(environment: Record<string, string>): void {

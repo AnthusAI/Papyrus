@@ -37,3 +37,10 @@ Feature: A site turns on its MCP service with cms.mcp in site.json
     Given a site without cms.mcp, or with cms.mcp enabled false
     When the app shell template is synthesized
     Then no MCP variable is set on any branch
+
+  Scenario: Renewable staff access is a separate opt-in that defaults off
+    Given a site with cms.mcp enabled and no renewableStaff setting
+    When the app shell template is synthesized
+    Then PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF is not set on any branch
+    And a site that sets cms.mcp.renewableStaff true gets it "true" on the production branch only
+    And renewableStaff without cms.mcp.enabled is refused

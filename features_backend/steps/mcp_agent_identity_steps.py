@@ -113,3 +113,13 @@ def _only_newsroom(context):
 @then("no configured client means no credential is a person's")
 def _fail_closed(context):
     assert context.verdicts["unconfigured"] is False
+
+
+@given("a site whose Alexa account-linking client is named to the curation gate")
+def _alexa_client(context):
+    context.setup = "alexa"
+
+
+behaviour_step("a linked editor votes through that client and tries to approve or revoke a delegation", SIGNED_IN, "a_configured_direct_client_decides_as_the_person_but_manages_no_delegation", when)
+behaviour_step("the vote is the person's with a signed-in note", SIGNED_IN, "a_configured_direct_client_decides_as_the_person_but_manages_no_delegation", then)
+behaviour_step("the delegation routes refuse the session", SIGNED_IN, "a_configured_direct_client_decides_as_the_person_but_manages_no_delegation", then)

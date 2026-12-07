@@ -4,17 +4,20 @@ import { claimGroups, hasEditorRights } from "../../../lib/staff-groups"
 export const CURATION_CLI_CLIENT_ID_VARIABLE = "CURATION_CLI_CLIENT_ID"
 export const CURATION_WEB_CLIENT_ID_VARIABLE = "CURATION_WEB_CLIENT_ID"
 export const CURATION_MCP_CLIENT_ID_VARIABLE = "CURATION_MCP_CLIENT_ID"
-export type CurationClients = { web: string | null; cli: string | null; mcp: string | null }
+/** Extra exact app clients whose editor sessions may decide directly as the person (the Alexa account-linking client), never manage a delegation. */
+export const CURATION_DIRECT_CLIENT_IDS_VARIABLE = "CURATION_DIRECT_CLIENT_IDS"
+export type CurationClients = { web: string | null; cli: string | null; mcp: string | null; direct?: string[] }
 export type CurationCaller =
   | { lane: "iam" }
   | { lane: "invalid-identity" }
-  | { lane: "cli-session" | "mcp-session" | "newsroom-session" | "unseparated-session" | "unreadable-client-session"; sub: string; groups: string[] }
+  | { lane: "cli-session" | "mcp-session" | "direct-session" | "newsroom-session" | "unseparated-session" | "unreadable-client-session"; sub: string; groups: string[] }
 
 const UNREADABLE_CLIENT_MESSAGE = "This session's sign-in client could not be read or is not configured, so it cannot be used for curation delegations. Sign in again."
 
 export function curationClientsFromEnvironment(environment: Record<string, string | undefined> = process.env): CurationClients {
   const read = (name: string) => (environment[name] ?? "").trim() || null
-  return { web: read(CURATION_WEB_CLIENT_ID_VARIABLE), cli: read(CURATION_CLI_CLIENT_ID_VARIABLE), mcp: read(CURATION_MCP_CLIENT_ID_VARIABLE) }
+  return { web: read(CURATION_WEB_CLIENT_ID_VARIABLE), cli: read(CURATION_CLI_CLIENT_ID_VARIABLE), mcp: read(CURATION_MCP_CLIENT_ID_VARIABLE),
+    direct: (environment[CURATION_DIRECT_CLIENT_IDS_VARIABLE] ?? "").split(",").map((entry) => entry.trim()).filter(Boolean) }
 }
 
 /** Cognito ID tokens use aud; access tokens use client_id, even when they also have a resource audience. */
@@ -46,6 +49,7 @@ export function classifyCurationCaller(identity: unknown, clients: CurationClien
   if (clients.cli && clients.mcp && clients.cli === clients.mcp && client === clients.cli) return { lane: "unreadable-client-session", sub, groups }
   if (clients.cli && clients.cli !== clients.web && client === clients.cli) return { lane: "cli-session", sub, groups }
   if (clients.mcp && clients.mcp !== clients.web && client === clients.mcp) return { lane: "mcp-session", sub, groups }
+  if (clients.direct?.includes(client)) return { lane: "direct-session", sub, groups }
   return { lane: "unreadable-client-session", sub, groups }
 }
 
@@ -57,7 +61,7 @@ export function isDelegationEditor(groups: string[]): boolean {
 export function requireDelegationAgent(caller: CurationCaller): void {
   if (caller.lane === "iam") return
   if (caller.lane === "invalid-identity") throw new Error("A verified caller identity is required.")
-  if (caller.lane === "mcp-session") throw new Error("Agent delegation is not available for this client.")
+  if (caller.lane === "mcp-session" || caller.lane === "direct-session") throw new Error("Agent delegation is not available for this client.")
   if (caller.lane === "cli-session") {
     if (!isDelegationEditor(caller.groups)) throw new Error("Only an editor or administrator can ask for or use a curation delegation.")
     return
@@ -76,7 +80,7 @@ export function requireDelegationAgent(caller: CurationCaller): void {
 export function requireDelegationApprover(caller: CurationCaller): { sub: string; groups: string[] } {
   if (caller.lane === "iam" || caller.lane === "invalid-identity") throw new Error("Only a person signed in to the Newsroom can manage curation delegations.")
   if (caller.lane === "unreadable-client-session") throw new Error(UNREADABLE_CLIENT_MESSAGE)
-  if (caller.lane === "mcp-session") throw new Error("A delegation must be approved by a person in the Newsroom, not an agent client.")
+  if (caller.lane === "mcp-session" || caller.lane === "direct-session") throw new Error("A delegation must be approved by a person in the Newsroom, not an agent client.")
   if (caller.lane === "cli-session") {
     throw new Error("A delegation is approved by a person in the Newsroom, not from the CLI session that asked for it.")
   }
@@ -87,7 +91,7 @@ export function requireDelegationApprover(caller: CurationCaller): { sub: string
 /** Denying and revoking only reduce what an agent may do, so the CLI session that asked may do them too. */
 export function requireDelegationWithdrawer(caller: CurationCaller): { sub: string; groups: string[] } {
   if (caller.lane === "iam" || caller.lane === "invalid-identity") throw new Error("Only a person signed in to the Newsroom can manage curation delegations.")
-  if (caller.lane === "unreadable-client-session" || caller.lane === "mcp-session") throw new Error(UNREADABLE_CLIENT_MESSAGE)
+  if (caller.lane === "unreadable-client-session" || caller.lane === "mcp-session" || caller.lane === "direct-session") throw new Error(UNREADABLE_CLIENT_MESSAGE)
   if (!isDelegationEditor(caller.groups)) throw new Error("Only an editor or administrator can manage curation delegations.")
   return { sub: caller.sub, groups: caller.groups }
 }
