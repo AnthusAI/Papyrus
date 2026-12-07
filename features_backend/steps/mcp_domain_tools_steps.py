@@ -326,15 +326,42 @@ def assignment_refused(context):
     assert context.error
 
 
+class StoryTable(Site):
+    """The version-state index as the site serves it: current rows, newest change first."""
+    tenant_id = None
+
+    def __init__(self, rows=(), versions=(), relations=(), references=(), nodes=()):
+        self.rows, self.versions, self.relations, self.references, self.nodes = list(rows), list(versions), list(relations), list(references), list(nodes)
+
+    def iterate_newest_first(self, index_name, key_value, *, page_size=50, sort_before=None):
+        rows = sorted(self.rows, key=lambda row: row["updatedAt"], reverse=True)
+        yield from [row for row in rows if sort_before is None or row["updatedAt"] < sort_before]
+
+    def graphql(self, query, variables):
+        if "StoryVersions" in query:
+            return {"listItemsByLineageAndVersion": {"items": [v for v in self.versions if v["lineageId"] == variables["lineageId"]], "nextToken": None}}
+        if "StoryLinks" in query:
+            return {"listSemanticRelationsBySubjectState": {"items": self.relations, "nextToken": None}}
+        if "CurrentReference" in query:
+            return {"listReferencesByLineageAndVersion": {"items": self.references, "nextToken": None}}
+        if "Concepts" in query:
+            return {"listSemanticNodes": {"items": self.nodes, "nextToken": None}}
+        raise AssertionError(query)
+
+
+def story_row(n, **fields):
+    return {"id": f"s{n}-v1", "lineageId": f"s{n}", "versionNumber": 1, "versionState": "current", "type": "article", "stage": "published", "status": "published",
+            "title": f"Story {n}", "bodyMarkus": "Plain body.", "updatedAt": f"2026-12-01T00:{99 - n:02d}:00.000Z", **fields}
+
+
+def connect(context, site):
+    context.principal = Principal("staff", "editor")
+    context.staff = StaffReads(site)
+
+
 @given('an editor connected to a site with a searchable Story')
 def searchable_story(context):
-    class SearchSite(Site):
-        tenant_id = None
-        def graphql(self, query, variables):
-            assert variables["limit"] == 2
-            return {"listItems": {"items": [{"id": "story-v1", "lineageId": "story", "type": "article", "title": "Example"}], "nextToken": "more"}}
-    context.principal = Principal("staff", "editor")
-    context.staff = StaffReads(SearchSite())
+    connect(context, StoryTable([story_row(1, title="Example"), story_row(2, title="Example two"), story_row(3, title="Example three")]))
 
 
 @when('the editor searches for the Story with a page size of two')
@@ -344,8 +371,8 @@ def search_story(context):
 
 @then('the result contains the Story and a continuation token')
 def search_result(context):
-    assert context.result["stories"][0]["lineageId"] == "story"
-    assert context.result["nextToken"] == "more"
+    assert [row["lineageId"] for row in context.result["stories"]] == ["s1", "s2"]
+    assert context.result["nextToken"]
 
 
 @given('an editor connected to a site with an open review')
@@ -524,3 +551,174 @@ def request_story_publish(context):
 @then('the tool reports a pending human approval request')
 def pending_publish_request(context):
     assert context.result == {"status": "pending", "requestId": "review", "versionId": "story-v1"}
+
+
+@given('an editor connected to a site whose only match is in the oldest of many Stories')
+def oldest_match(context):
+    rows = [story_row(n) for n in range(1, 121)]
+    rows[-1]["title"] = "An AGENT story"
+    connect(context, StoryTable(rows))
+
+
+@when('the editor searches for a word in any letter case')
+def search_any_case(context):
+    context.result = call_tool(context.principal, "stories_search", {"query": "agent", "limit": 5}, staff=context.staff)
+
+
+@then('the result holds the match and no continuation token')
+def match_without_token(context):
+    assert [row["lineageId"] for row in context.result["stories"]] == ["s120"]
+    assert context.result["nextToken"] is None
+
+
+@given('an editor connected to a site with a published, a spiked and a retired Story that match')
+def inactive_stories(context):
+    connect(context, StoryTable([story_row(1), story_row(2, stage="spiked"), story_row(3, stage="retired")]))
+
+
+@when('the editor searches for the Stories')
+def search_stories(context):
+    context.result = call_tool(context.principal, "stories_search", {"query": "story"}, staff=context.staff)
+
+
+@then('only the published Story is listed')
+def only_published(context):
+    assert [row["lineageId"] for row in context.result["stories"]] == ["s1"]
+
+
+@when('the editor searches for the Stories including inactive ones')
+def search_inactive(context):
+    context.result = call_tool(context.principal, "stories_search", {"query": "story", "includeInactive": True}, staff=context.staff)
+
+
+@then('all three Stories are listed')
+def all_three(context):
+    assert sorted(row["lineageId"] for row in context.result["stories"]) == ["s1", "s2", "s3"]
+
+
+FRONT_MATTER = "subtitle: The subtitle\nblurb: The blurb\nauthors:\n  - Ana Ortiz\n"
+
+
+@given('an editor connected to a site with a published Story that has front matter and a linked Reference and Concept')
+def story_with_links(context):
+    row = {"id": "x-v3", "lineageId": "x", "versionNumber": 3, "versionState": "current", "type": "article", "stage": "published", "section": "gaming", "slug": "roblox",
+           "publishedAt": "2026-12-02T10:00:00.000Z", "bodyMarkus": "Body.", "updatedAt": "2026-12-03T00:00:00.000Z", "metadata": '{"frontMatterYaml": "%s"}' % FRONT_MATTER.replace("\n", "\\n")}
+    connect(context, StoryTable(versions=[row], references=[{"id": "r1", "lineageId": "ref", "versionState": "current", "title": "The paper", "updatedAt": "t"}],
+                                nodes=[{"lineageId": "con", "displayName": "Roblox", "nodeKind": "organization"}],
+                                relations=[{"id": "1", "predicate": "uses_evidence", "objectKind": "reference", "objectLineageId": "ref", "metadata": "{}"},
+                                           {"id": "2", "predicate": "tagged_with", "objectKind": "semanticNode", "objectLineageId": "con", "metadata": "{}"}]))
+
+
+@when('the editor opens the Story')
+def open_story(context):
+    context.result = call_tool(context.principal, "stories_show", {"lineageId": "x"}, staff=context.staff)["story"]
+
+
+@then('the card shows the slug, address, subtitle, blurb, authors, publication time, front matter, Reference and Concept')
+def editorial_card(context):
+    card = context.result
+    assert (card["slug"], card["urlPath"], card["subtitle"], card["blurb"]) == ("roblox", "/gaming/roblox", "The subtitle", "The blurb")
+    assert card["authors"] == ["Ana Ortiz"] and card["publishedAt"] == "2026-12-02T10:00:00.000Z" and "subtitle:" in card["frontMatter"]
+    assert card["links"]["references"][0]["title"] == "The paper" and card["links"]["concepts"][0]["name"] == "Roblox"
+
+
+def two_versions():
+    return [{"id": "x-v1", "lineageId": "x", "versionNumber": 1, "versionState": "superseded", "bodyMarkus": "First text.", "changeReason": "first", "updatedAt": "2026-12-01T00:00:00.000Z"},
+            {"id": "x-v2", "lineageId": "x", "versionNumber": 2, "versionState": "current", "bodyMarkus": "Second text.", "changeReason": "second", "updatedAt": "2026-12-02T00:00:00.000Z",
+             "stage": "copywriting", "type": "article", "starRating": 3, "starRatedBy": "ana"}]
+
+
+@given('an editor connected to a site with a Story saved in two versions')
+def two_version_story(context):
+    connect(context, StoryTable(versions=two_versions()))
+
+
+@when("the editor lists the Story's versions")
+def list_versions(context):
+    context.result = call_tool(context.principal, "stories_versions", {"lineageId": "x"}, staff=context.staff)["versions"]
+
+
+@then('no version carries its text')
+def versions_without_text(context):
+    assert [row["versionNumber"] for row in context.result] == [2, 1]
+    assert not any({"bodyMarkus", "metadata"} & set(row) for row in context.result)
+    assert context.result[1]["changeReason"] == "first"
+
+
+@when('the editor reads the first version')
+def read_first_version(context):
+    context.result = call_tool(context.principal, "stories_show", {"lineageId": "x", "version": 1}, staff=context.staff)["story"]
+
+
+@then("that version's text is returned")
+def first_version_text(context):
+    assert context.result["bodyMarkus"] == "First text."
+
+
+@given('an editor connected to a site with a published Story that has a star rating')
+def rated_published_story(context):
+    row = {**two_versions()[1], "lineageId": "story", "stage": "copywriting", "bodyMarkus": "Draft text."}
+    connect(context, StoryTable(versions=[row]))
+
+
+@then('the answer names no command line or local file')
+def no_commands(context):
+    import json
+    text = json.dumps(context.result)
+    for unrunnable in ("papyrus ", ".agents/", "docs/", "SKILL.md"):
+        assert unrunnable not in text
+
+
+@then('the answer is short and shows the Story as rated')
+def short_and_rated(context):
+    import json
+    assert len(json.dumps(context.result)) < 4000
+    assert {row["key"]: row["state"] for row in context.result["procedure"]["steps"]}["rated"] == "done"
+
+
+@when('the editor asks for a Story that does not exist')
+def ask_missing_story(context):
+    from papyrus_content.mcp_tools import ToolError
+    try:
+        call_tool(context.principal, "stories_show", {"lineageId": "does-not-exist-123"}, staff=context.staff)
+    except ToolError as error:
+        context.refusal = error
+
+
+@then('the refusal is not_found and names the Story')
+def refusal_not_found(context):
+    assert context.refusal.code == "not_found" and "'does-not-exist-123' was not found" in context.refusal.message
+
+
+@when('the editor searches with a page size of five hundred')
+def search_too_many(context):
+    from papyrus_content.mcp_tools import ToolError
+    try:
+        call_tool(context.principal, "stories_search", {"query": "x", "limit": 500}, staff=context.staff)
+    except ToolError as error:
+        context.refusal = error
+
+
+@then('the refusal is invalid_argument and names the limit field')
+def refusal_invalid(context):
+    assert context.refusal.code == "invalid_argument" and context.refusal.field == "limit" and "limit" in context.refusal.message
+
+
+@when('the site-tools service is asked for a Story that does not exist')
+def service_missing_story(context):
+    import importlib.util
+    import os
+    spec = importlib.util.spec_from_file_location("mcp_tools_handler", os.path.join("amplify", "functions", "mcp-tools", "handler.py"))
+    handler = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(handler)
+    handler.StaffReads = lambda *args, **kwargs: context.staff
+    handler.UserPoolClient = lambda *args, **kwargs: object()
+    os.environ["PAPYRUS_GRAPHQL_ENDPOINT"] = "https://example.org/graphql"
+    context.answer = handler.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
+                                      "name": "stories_show", "arguments": {"lineageId": "does-not-exist-123"}}, None)
+
+
+@then('the service answers not_found without any internal detail')
+def service_not_found(context):
+    assert context.answer["isError"] and context.answer["structuredContent"]["code"] == "not_found"
+    assert "arn:" not in context.answer["structuredContent"]["message"] and "Traceback" not in context.answer["structuredContent"]["message"]

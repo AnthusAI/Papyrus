@@ -14,7 +14,7 @@ import urllib.request
 from typing import Any
 
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
-from papyrus_content.mcp_tools import Principal, ReaderSteeringInvoke, StaffReads, call_tool, list_tools
+from papyrus_content.mcp_tools import Principal, ReaderSteeringInvoke, StaffReads, ToolError, ToolForbidden, call_tool, list_tools
 from papyrus_content.operator_errors import GraphQLRequestError
 
 
@@ -110,12 +110,18 @@ def handler(event: dict, context: Any) -> dict:
         if result.get("ok") is False or (kind == "reader" and result.get("statusCode", 500) >= 400):
             return {"isError": True, "content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result}
         return {"content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result}
+    except ToolForbidden as error:
+        return _failure("forbidden", str(error))
     except PermissionError:
         return _failure("forbidden", "This identity cannot use that tool.")
+    except ToolError as error:
+        # The message was written in mcp_tools for an agent to read (it names the field or the record), never taken from a library or the site API.
+        return _failure(error.code, error.message)
     except ValueError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
             return _failure("stale_revision", "The record changed. Refresh the card and try again.")
-        return _failure("invalid_request", "The request could not be accepted.")
+        # Any other ValueError comes from code that does not promise its text is safe to show, so it is not echoed.
+        return _failure("invalid_request", "The request could not be accepted. Check the tool's arguments against its input schema.")
     except GraphQLRequestError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
             return _failure("stale_revision", "The record changed. Refresh the card and try again.")
