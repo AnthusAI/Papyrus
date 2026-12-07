@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "39242133-3e93-4c25-94c5-aed4058f74da",
+  "issue_id": "PPY-38b22a9b-c46e-446a-99b6-4d0769daa010",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-06T23:36:29.363Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Build read-only X Likes monitor for connected accounts",
+    "description": "One monitor per explicitly connected identity with like.read. X treats likes as private, so do not use app-only credentials or probe other accounts. If a supported public source is required, treat a public X List as a different monitor. No automatic publication.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8e5c2567-6eff-4c5d-88eb-42ce46254e30",
+    "labels": []
+  }
+}

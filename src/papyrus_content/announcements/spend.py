@@ -44,18 +44,20 @@ class SpendLedger:
         return str(Decimal(held.microUsd) / MICRO)
 
 
-    def reserve_search(self, account_id: str, start: Any, maximum: Decimal, cap: Decimal, moment: datetime) -> str | None:
+    def reserve_search(self, account_id: str, start: Any, maximum: Decimal, cap: Decimal, moment: datetime, *, purpose: str = "opportunities") -> str | None:
         """Atomically count the page's worst-case charge against its separate, per-cycle read allowance.
 
         A reservation is intentionally not released: provider billing cannot be inferred after a failed/timed-out request.
         Returning None means no reservation was made, so the caller must not search.
         """
+        if purpose not in {"opportunities", "bookmarks"}:
+            raise ValueError("Unknown X read allowance.")
         charge, ceiling = spend_ledger.micro_usd(maximum), spend_ledger.micro_usd(cap)
         if charge <= 0 or charge > ceiling:
             return None
         try:
             answer = self.table.update_item(
-                Key={"pk": spend_ledger.partition_key(self.tenant_id, f"{scope_of(account_id)}:opportunities", start),
+                Key={"pk": spend_ledger.partition_key(self.tenant_id, f"{scope_of(account_id)}:{purpose}", start),
                      "sk": spend_ledger.TOTAL_SORT_KEY},
                 ConditionExpression="attribute_not_exists(microUsd) OR microUsd <= :remaining",
                 UpdateExpression="ADD microUsd :charge, calls :one SET updatedAt = :stamp",

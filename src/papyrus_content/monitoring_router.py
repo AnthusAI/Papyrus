@@ -3616,6 +3616,10 @@ def handler(event, context):
     import boto3  # provided by the Lambda runtime
 
     event = event if isinstance(event, dict) else {}
+    if event.get("task") == "bookmark-intake":
+        from .announcements.bookmark_intake import run_bookmark_intake
+
+        return run_bookmark_intake(event, os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}"), make_appsync_client)
     store = RouterStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
     if is_story_queue_event(event):
         from .monitor_stories_spend import MonitorStoriesSpend
