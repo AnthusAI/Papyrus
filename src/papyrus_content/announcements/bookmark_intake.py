@@ -9,6 +9,7 @@ from ..email_submission import safe_editorial_url
 from ..ids import hash_short
 from ..monitoring import Monitor, SourceItem, canonical_url
 from ..monitoring_intake import ReferenceIntake, ReferenceListing
+from ..tenant_knowledge_keys import corpus_key_of
 from .bookmark_monitor import BookmarkBinding
 
 
@@ -20,7 +21,7 @@ def deliver_bookmark_urls(client, binding: BookmarkBinding, urls, now: str) -> i
     destination = Monitor("editor-selection", binding.publication, binding.corpus_id,
                           binding.endpoint, Path("."), source_url="", source_name="Editor selection")
     intake = ReferenceIntake(client, destination, auth_mode="iam", tenant_id=binding.tenant_id,
-                             listing=ReferenceListing(client))
+                             listing=ReferenceListing(client), canonical_corpus_key=corpus_key_of(binding.corpus_id))
     accepted = 0
     for url in dict.fromkeys(urls):
         item = SourceItem(hash_short([url]), url, url, url, None)
