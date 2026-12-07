@@ -33,7 +33,29 @@ const pendingSeconds = 600;
 const handlePattern = /^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/;
 const noStore = { "Cache-Control": "no-store", "Pragma": "no-cache", "X-Content-Type-Options": "nosniff" };
 const json = (value: object, status = 200) => Response.json(value, { status, headers: noStore });
-const failure = (status: number, error: string) => json({ error }, status);
+const failure = (status: number, error: string, description?: string) => json(description ? { error, error_description: description } : { error }, status);
+/**
+ * Client authentication for the token and revoke endpoints. Clients are public: they authenticate with client_id alone. Some send it in
+ * HTTP Basic with an empty secret (golang.org/x/oauth2 tries that first), and some send client_secret="". Both are accepted; a non-empty
+ * secret, any other Authorization scheme, or a Basic client that disagrees with the body is refused.
+ */
+function publicClient(p: URLSearchParams, request: Request): { client: string } | { problem: string } {
+  const secret = p.get("client_secret");
+  if (secret !== null && secret !== "") return { problem: "This public client must not send a client_secret." };
+  let client = p.get("client_id") ?? "";
+  const header = request.headers.get("authorization");
+  if (header !== null) {
+    const basic = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(header.trim());
+    if (!basic) return { problem: "Only HTTP Basic with an empty secret is accepted in the Authorization header." };
+    const decoded = Buffer.from(basic[1], "base64").toString("utf8"), colon = decoded.indexOf(":");
+    if (colon < 0) return { problem: "The Basic credentials are malformed." };
+    const id = decodeURIComponent(decoded.slice(0, colon).replace(/\+/g, " ")), basicSecret = decoded.slice(colon + 1);
+    if (basicSecret !== "") return { problem: "This public client must not send a client secret." };
+    if (client && client !== id) return { problem: "client_id in the body does not match the Basic credentials." };
+    client = id;
+  }
+  return { client };
+}
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const form = async (request: Request) => {
   if (!/^application\/x-www-form-urlencoded(?:\s*;|\s*$)/i.test(request.headers.get("content-type") ?? "")) return null;
@@ -215,21 +237,36 @@ export function createOAuthHttp(options: Options) {
       return new Response(null, { status: 303, headers: { ...noStore, Location: `${origin}/mcp/authorize`, "Referrer-Policy": "no-referrer" } });
     }),
     token: async (request: Request) => {
-      const p = await form(request); if (!p) return failure(400, "invalid_request");
-      const client = p.get("client_id") ?? "", grant = p.get("grant_type"), tokenResource = p.get("resource") ?? "";
-      if (!Object.hasOwn(clients, client) || tokenResource !== resource || p.has("client_secret") || request.headers.has("authorization")) return failure(400, "invalid_request");
+      const p = await form(request); if (!p) return failure(400, "invalid_request", "The body must be application/x-www-form-urlencoded.");
+      const authenticated = publicClient(p, request);
+      if ("problem" in authenticated) return failure(400, "invalid_request", authenticated.problem);
+      const client = authenticated.client, grant = p.get("grant_type");
+      if (!Object.hasOwn(clients, client)) return failure(400, "invalid_request", "Unknown client_id.");
+      // RFC 8707: the resource indicator is sent with the authorization request and code exchange. A refresh grant is already bound to the
+      // resource it was issued for, and standard clients do not resend it, so it is optional on refresh; a different resource is still refused.
+      const tokenResource = p.get("resource");
+      if (tokenResource !== null && tokenResource !== resource) return failure(400, "invalid_request", `resource must be ${resource}.`);
       let operation: Operation;
       if (grant === "authorization_code") {
+        if (tokenResource === null) return failure(400, "invalid_request", `resource (${resource}) is required when exchanging a code.`);
         const redirect = p.get("redirect_uri") ?? "", verifier = p.get("code_verifier") ?? "", code = p.get("code") ?? "";
-        if (!registered(client, redirect) || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || !code) return failure(400, "invalid_request");
+        if (!code) return failure(400, "invalid_request", "code is required.");
+        if (!registered(client, redirect)) return failure(400, "invalid_request", "redirect_uri is not registered for this client.");
+        if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return failure(400, "invalid_request", "code_verifier must be 43 to 128 unreserved characters.");
         operation = { operation: "exchange", code, client, redirect, resource, verifier };
-      } else if (grant === "refresh_token" && p.get("refresh_token")) operation = { operation: "refresh", token: p.get("refresh_token")!, client, resource };
-      else return failure(400, "unsupported_grant_type");
+      } else if (grant === "refresh_token") {
+        if (!p.get("refresh_token")) return failure(400, "invalid_request", "refresh_token is required.");
+        operation = { operation: "refresh", token: p.get("refresh_token")!, client, resource };
+      } else return failure(400, "unsupported_grant_type", "Use authorization_code or refresh_token.");
       try { const result = await invoke(operation); return json(result, result.error ? 400 : 200); } catch (error) { logOAuthUnavailable(operation.operation, error); return failure(503, "temporarily_unavailable"); }
     },
     revoke: async (request: Request) => {
-      const p = await form(request); const client = p?.get("client_id") ?? "", token = p?.get("token") ?? "";
-      if (!p || !Object.hasOwn(clients, client) || !token || p.has("client_secret") || request.headers.has("authorization")) return failure(400, "invalid_request");
+      const p = await form(request); if (!p) return failure(400, "invalid_request", "The body must be application/x-www-form-urlencoded.");
+      const authenticated = publicClient(p, request);
+      if ("problem" in authenticated) return failure(400, "invalid_request", authenticated.problem);
+      const client = authenticated.client, token = p.get("token") ?? "";
+      if (!Object.hasOwn(clients, client)) return failure(400, "invalid_request", "Unknown client_id.");
+      if (!token) return failure(400, "invalid_request", "token is required.");
       try { await invoke({ operation: "revoke", token, client }); return new Response(null, { status: 200, headers: noStore }); } catch (error) { logOAuthUnavailable("revoke", error); return failure(503, "temporarily_unavailable"); }
     },
   };

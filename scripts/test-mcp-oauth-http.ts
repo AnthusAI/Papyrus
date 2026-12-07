@@ -232,7 +232,7 @@ async function main() {
     assert.match(await (await chat.consent(get(cookie))).text(), /Unverified destination, not verified/);
   }
 
-  // Token and revoke endpoints are unchanged.
+  // Token and revoke endpoints.
   {
     const { app, service } = site();
     const form = (body: Record<string, string>) => new Request(`${origin}/api/mcp/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
@@ -241,6 +241,28 @@ async function main() {
     const revoke = await app.revoke(new Request(`${origin}/api/mcp/oauth/revoke`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: "client", token: "token" }) }));
     assert.equal(revoke.status, 200); assert.equal(service.log.at(-1)?.operation, "revoke");
     assert.equal((await app.token(form({ grant_type: "refresh_token", client_id: "client", resource, refresh_token: "r", client_secret: "x" }))).status, 400);
+
+    // Standard clients (golang.org/x/oauth2, used by Antigravity) do not resend the RFC 8707 resource on refresh: the grant is already bound to it.
+    const refreshed = await app.token(form({ grant_type: "refresh_token", client_id: "client", refresh_token: "r" }));
+    assert.equal(refreshed.status, 200); assert.equal(service.log.at(-1)?.operation, "refresh"); assert.equal((service.log.at(-1) as { resource?: string }).resource, resource);
+    // A different resource is still refused, and says why.
+    const wrong = await app.token(form({ grant_type: "refresh_token", client_id: "client", resource: "https://evil.test/api/mcp", refresh_token: "r" }));
+    assert.equal(wrong.status, 400); const wrongBody = await wrong.json(); assert.equal(wrongBody.error, "invalid_request"); assert.match(wrongBody.error_description, /resource must be/);
+    // The code exchange still requires the resource.
+    const noResource = await app.token(form({ grant_type: "authorization_code", client_id: "client", redirect_uri: callback, code: "code", code_verifier: "A".repeat(43) }));
+    assert.equal(noResource.status, 400); assert.match((await noResource.json()).error_description, /resource/);
+    // Public-client authentication styles: an empty client_secret, and HTTP Basic with an empty secret, are accepted.
+    assert.equal((await app.token(form({ grant_type: "refresh_token", client_id: "client", refresh_token: "r", client_secret: "" }))).status, 200);
+    const basic = (credentials: string, body: Record<string, string>) => new Request(`${origin}/api/mcp/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${Buffer.from(credentials).toString("base64")}` }, body: new URLSearchParams(body) });
+    assert.equal((await app.token(basic("client:", { grant_type: "refresh_token", refresh_token: "r" }))).status, 200);
+    assert.equal(service.log.at(-1)?.operation, "refresh");
+    // A non-empty Basic secret, a mismatched Basic client, or another scheme is refused.
+    assert.equal((await app.token(basic("client:secret", { grant_type: "refresh_token", refresh_token: "r" }))).status, 400);
+    assert.equal((await app.token(basic("other:", { grant_type: "refresh_token", client_id: "client", refresh_token: "r" }))).status, 400);
+    const bearer = new Request(`${origin}/api/mcp/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", authorization: "Bearer x" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: "client", refresh_token: "r" }) });
+    assert.equal((await app.token(bearer)).status, 400);
+    // A missing refresh_token is described, not just refused.
+    assert.match((await (await app.token(form({ grant_type: "refresh_token", client_id: "client" }))).json()).error_description, /refresh_token is required/);
   }
 
   // The route reports configuration outages without losing discovery.
