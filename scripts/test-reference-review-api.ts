@@ -186,7 +186,7 @@ async function main() {
   const tenantEvent = (revision: string) => ({ ...agentEvent, arguments: { ...agentEvent.arguments, expectedRevision: revision, action: "accept" } });
   await assert.rejects(handler(tenantEvent("revision-two")), /not enabled/, "a tenant-scoped backend without the declaration refuses");
   console.log("agent-guard: a tenant-scoped backend without the declaration refuses");
-  environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND = "true";
+  environment.PAPYRUS_MCP_REFERENCE_ONE_PUBLICATION = "true";
   current().tenantId = "tenant-b";
   await assert.rejects(handler(tenantEvent("revision-two")), /outside this site's scope/, "a Reference stamped for another tenant is refused");
   console.log("agent-guard: a Reference stamped for another tenant is refused");
@@ -200,7 +200,7 @@ async function main() {
   assert.equal(current().curationActorKind, "agent", "a row written before stamping belongs to the one publication the backend declares");
   console.log("agent-guard: a declared tenant-scoped backend decides its own Reference under its tenant");
   delete environment.PAPYRUS_TENANT_ID;
-  delete environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND;
+  delete environment.PAPYRUS_MCP_REFERENCE_ONE_PUBLICATION;
   delete environment.PAPYRUS_REFERENCE_TABLE;
 
   // A star rating from an agent: same revision, tenant and lineage guard, and a star on a pending Reference accepts it as the newsroom does.
@@ -222,7 +222,7 @@ async function main() {
   console.log("agent-guard: a star rating from an agent is guarded like a decision and accepts a pending Reference");
   environment.PAPYRUS_TENANT_ID = "tenant-a";
   await assert.rejects(handler(starEvent(String(current().updatedAt))), /not enabled/, "a tenant-scoped backend without the declaration refuses the rating");
-  environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND = "true";
+  environment.PAPYRUS_MCP_REFERENCE_ONE_PUBLICATION = "true";
   current().tenantId = "tenant-b";
   await assert.rejects(handler(starEvent(String(current().updatedAt))), /outside this site's scope/);
   current().tenantId = "tenant-a";
@@ -243,7 +243,7 @@ async function main() {
   delete environment.CURATION_MCP_CLIENT_ID;
   delete current().tenantId;
   delete environment.PAPYRUS_TENANT_ID;
-  delete environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND;
+  delete environment.PAPYRUS_MCP_REFERENCE_ONE_PUBLICATION;
   delete environment.PAPYRUS_REFERENCE_TABLE;
 
   const accepted = await invoke({ action: "accept", note: "   " });
