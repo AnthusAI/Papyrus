@@ -61,7 +61,7 @@ for (const statement of grantedStatements.filter((candidate) => candidate.Effect
 // Scenario: the scoped role covers every AWS call of the agents, schedules, listeners and Alexa steps
 const resourcesJson = (sid: string): string => JSON.stringify(bySid(sid).Resource);
 const actionsOf = (sid: string): string[] => asList(bySid(sid).Action);
-for (const sid of ["ReadMonitoringTableName", "ReadMonitoringRouterConfig", "ReadSiteListSettings", "WriteSiteListenerIndex", "ReadAlexaDeveloperCredentials", "WriteThisSitesAlexaParameters", "ScopeThisSitesAlexaSkillFunction", "ReadAlexaAccountLinkingClient"]) {
+for (const sid of ["ReadMonitoringTableName", "ReadMonitoringRouterConfig", "ReadSiteListSettings", "WriteSiteListenerIndex", "ReadAlexaDeveloperCredentials", "WriteThisSitesAlexaParameters", "ScopeThisSitesAlexaSkillFunction", "ReadAlexaAccountLinkingClient", "WriteThisSitesServerLogs"]) {
   assert.ok(bySid(sid), `the scoped build role has ${sid}`);
   assert.equal(bySid(sid).Effect, "Allow");
 }
@@ -85,6 +85,9 @@ assert.ok(resourcesJson("WriteThisSitesAlexaParameters").includes("parameter/pap
 assert.deepEqual(actionsOf("ScopeThisSitesAlexaSkillFunction").sort(), ["lambda:AddPermission", "lambda:GetPolicy", "lambda:RemovePermission"]);
 assert.ok(resourcesJson("ScopeThisSitesAlexaSkillFunction").includes("function:amplify-") && resourcesJson("ScopeThisSitesAlexaSkillFunction").includes("AppId") && resourcesJson("ScopeThisSitesAlexaSkillFunction").includes("-*papyrusalexaskill*"), "only this app's alexa skill function");
 assert.deepEqual(actionsOf("ReadAlexaAccountLinkingClient"), ["cognito-idp:DescribeUserPoolClient"]);
+// The site's server-side logs: only its own /aws/amplify/<app id> group and its streams, no other log group.
+assert.deepEqual(actionsOf("WriteThisSitesServerLogs"), ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogGroups"]);
+assert.ok(resourcesJson("WriteThisSitesServerLogs").includes("log-group:/aws/amplify/") && !resourcesJson("WriteThisSitesServerLogs").includes("log-group:*"));
 // The scheduler step's existing grants stay: the queue address, the group's entries, the role handed to the scheduler.
 assert.ok(resourcesJson("WakeQueueAddress").includes("papyrus-machines-on-machines-agent-wakes.fifo"));
 assert.ok(resourcesJson("SiteScheduleGroupEntries").includes("papyrus-machines-on-machines-agent-schedules/*"));

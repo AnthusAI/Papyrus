@@ -35,6 +35,11 @@ Feature: A site's Amplify build can run with a scoped role instead of account ad
     And it may read the shared Alexa developer credentials by name, write this site's own /papyrus/<site>/alexa/ parameters, change the invoke permission of this app's Alexa skill function and read the account-linking client of a user pool, which `papyrus-app alexa-sync` does
     And no grant for these steps is on IAM, STS, KMS or CloudFormation, and none names another site's parameters, queue or schedule group
 
+  Scenario: The scoped role lets Amplify write the site's server logs
+    Given a site config with cms.buildRole "scoped"
+    When the app shell template is synthesized
+    Then the build role may create and write only the site's own /aws/amplify/<app id> log group and its streams
+
   Scenario: The scoped role can never change the pipeline's own roles or stacks
     Given a site config with cms.buildRole "scoped"
     When the app shell template is synthesized
