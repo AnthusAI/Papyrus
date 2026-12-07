@@ -10,6 +10,7 @@ from papyrus_content.announcements.bookmark_intake import run_bookmark_intake
 from papyrus_content.announcements.bookmark_monitor_runtime import source_from_environment
 from papyrus_content.announcements.x_account import AnnouncementError
 from papyrus_content.reference_creation_paths_test import Memory
+from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 
 def set_destination(context, corpus_id):
@@ -63,7 +64,7 @@ def run_worker(context):
         return "0.15"
 
     context.bookmark_error = None
-    with (patch.dict("os.environ", {"PAPYRUS_TENANCY_MODE": "dedicated"}),
+    with (patch.dict("os.environ", {TENANCY_MODE_ENVIRONMENT_VARIABLE: "dedicated"}),
           patch("boto3.client", return_value=SimpleNamespace(invoke=invoke)),
           patch("papyrus_content.announcements.bookmark_monitor_runtime.RunStore",
                 return_value=SimpleNamespace(clock=lambda: now)),
