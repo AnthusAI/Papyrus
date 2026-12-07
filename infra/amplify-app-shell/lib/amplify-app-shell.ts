@@ -430,7 +430,7 @@ export class AmplifyAppShellStack extends Stack {
       // A separate policy, not the role's own, because the grants name the app and the app names the role.
       new iam.Policy(this, SCOPED_BUILD_ROLE_GRANTS_POLICY_ID, {
         roles: [cmsServiceRole],
-        statements: [...scopedBuildRoleStatements(this, config), ...this.authoringStatements(config, cmsApp.attrAppId, amplifyAppIds)],
+        statements: [...scopedBuildRoleStatements(this, config, cmsApp.attrAppId), ...this.authoringStatements(config, cmsApp.attrAppId, amplifyAppIds)],
       });
     }
 
