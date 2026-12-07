@@ -152,6 +152,7 @@ const writeCompiled = (rel) => {
     if (compiled.has(base + ".js")) return `${pre}${spec}.js${post}`;
     if (compiled.has(base + "/index.js")) return `${pre}${spec}/index.js${post}`;
     if (compiled.has(base)) return m;
+    if (/\.mjs$/.test(spec) && copied.has(base)) return m;   // a plain ESM module shipped as it is (render-code-hash.mjs)
     throw new Error(`${rel}: relative import "${spec}" does not resolve to a compiled file`);
   });
   fs.writeFileSync(path.join(stage, rel.replace(/\.ts$/, ".js")), out);
@@ -260,6 +261,12 @@ for (const f of ["bin/papyrus-app.mjs", "bin/papyrus-infra.mjs", "src/with-papyr
   fs.copyFileSync(path.join(pkgDir, f), path.join(stage, f));
 }
 fs.copyFileSync(path.join(repo, "LICENSE"), path.join(stage, "LICENSE"));
+
+// ---- the hash of the render code ------------------------------------------
+// A consumer site bundles the content-actions Lambda from this package's wheel, so its post-deploy render must run when the render code changed, not on
+// every version. The hash is computed here, from the same checkout the wheel is built from, and read by amplify/functions/shared/python-bundle.ts.
+const renderHash = await import(path.join(repo, "amplify/functions/shared/render-code-hash.mjs"));
+fs.writeFileSync(renderHash.renderCodeHashPath(stage), renderHash.renderCodeHashDocument(repo));
 
 // ---- pack ---------------------------------------------------------------
 fs.mkdirSync(outRoot, { recursive: true });

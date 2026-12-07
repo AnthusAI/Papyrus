@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 import { App, Stack } from "aws-cdk-lib";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import { Match, Template } from "aws-cdk-lib/assertions";
@@ -14,7 +15,10 @@ import {
 } from "../amplify/publication/s3-projection-settings";
 import { validatePublicationConfig } from "../amplify/site-backend-config";
 import { DEFAULT_MARKUS_PUBLICATION, resolveSitePublication } from "../amplify/publication/default-publication";
-import { addReprojectOnDeploy, reprojectDeployToken } from "../amplify/publication/reproject-on-deploy";
+import { DEPLOY_RENDER_HANDLER_SOURCE, addReprojectOnDeploy, reprojectDeployToken } from "../amplify/publication/reproject-on-deploy";
+import { bundleCodeFingerprint } from "../amplify/functions/shared/python-bundle";
+import { CONTENT_ACTIONS_RENDER_INPUTS, renderCodeHash, renderCodeHashDocument, renderCodeHashPath } from "../amplify/functions/shared/render-code-hash.mjs";
+import { renderFingerprint, type RenderFingerprintInputs } from "../amplify/publication/render-fingerprint";
 import { copySiteFiles, siteFilesContentHash } from "../amplify/functions/shared/python-bundle";
 
 const edgeArn = "arn:aws:cloudfront::123456789012:distribution/E3UMOOJRMY7FK7";
@@ -467,7 +471,121 @@ assert.equal(resolveSitePublication({ publication: false }, "markus", { PAPYRUS_
 assert.match(problemsOf({ kind: "s3-projection", edgeDistributionArn: "arn:aws:s3:::bucket" }), /CloudFront distribution ARN/, "a wrong value is still rejected");
 assert.match(problemsOf({ kind: "s3-projection", reprojectOnDeploy: "yes" }), /reprojectOnDeploy must be a boolean/);
 assert.equal(reprojectDeployToken({ AWS_JOB_ID: "17" }), "job-17");
-assert.equal(reprojectDeployToken({}, () => 5), "time-5");
+assert.equal(reprojectDeployToken({}, undefined, () => 5), "time-5");
+assert.equal(reprojectDeployToken({ AWS_JOB_ID: "17" }, "fp-abc"), "fp-abc", "a fingerprint replaces the build id");
+
+// The deploy token is a fingerprint of what the render reads: the same inputs give the same token on every build; any input that changes a page changes it.
+{
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "fingerprint-test-"));
+  try {
+    fs.writeFileSync(path.join(directory, "projection.json"), "{}");
+    const inputs = (overrides: Partial<RenderFingerprintInputs> = {}): RenderFingerprintInputs => ({
+      code: "checkout:1",
+      siteFiles: [{ from: directory, to: "site_static" }],
+      publication: { kind: "s3-projection", cache: { htmlSMaxAgeSeconds: 300 } },
+      plugins: [],
+      sharedTier: false,
+      environment: { PAPYRUS_SITE_PUBLIC_URL: "https://example.org", AWS_JOB_ID: "1" },
+      ...overrides,
+    });
+    const before = renderFingerprint(inputs());
+    assert.match(before, /^fp-[0-9a-f]{20}$/);
+    assert.equal(renderFingerprint(inputs({ environment: { PAPYRUS_SITE_PUBLIC_URL: "https://example.org", AWS_JOB_ID: "2" } })), before, "a new build id changes nothing");
+    assert.equal(renderFingerprint(inputs({ publication: { cache: { htmlSMaxAgeSeconds: 300 }, kind: "s3-projection" } })), before, "the order of keys changes nothing");
+    assert.notEqual(renderFingerprint(inputs({ code: "checkout:2" })), before, "the code");
+    assert.notEqual(renderFingerprint(inputs({ publication: { kind: "s3-projection", cache: { htmlSMaxAgeSeconds: 60 } } })), before, "the publication");
+    assert.notEqual(renderFingerprint(inputs({ environment: { PAPYRUS_SITE_PUBLIC_URL: "https://example.net" } })), before, "the public origin");
+    assert.notEqual(renderFingerprint(inputs({ plugins: [{ name: "newsletter" }] })), before, "the plugins");
+    fs.writeFileSync(path.join(directory, "projection.json"), '{"site":{"name":"x"}}');
+    assert.notEqual(renderFingerprint(inputs()), before, "a site file");
+    // Identical tokens make identical properties, so CloudFormation skips the resource.
+    const properties = (token: string) => {
+      const app = new App();
+      const stack = new Stack(app, "Render", { env: { account: "123456789012", region: "us-east-1" } });
+      const owner = new Stack(app, "Owner", { env: { account: "123456789012", region: "us-east-1" } });
+      const contentActions = new lambda.Function(owner, "ContentActions", { runtime: lambda.Runtime.PYTHON_3_12, handler: "handler.handler", code: lambda.Code.fromInline("def handler(event, context):\n    return {}\n") });
+      addReprojectOnDeploy(stack, contentActions, token);
+      return JSON.stringify(Object.values(Template.fromStack(stack).findResources("AWS::CloudFormation::CustomResource")).map((resource: any) => resource.Properties));
+    };
+    assert.equal(properties(reprojectDeployToken({ AWS_JOB_ID: "41" }, before)), properties(reprojectDeployToken({ AWS_JOB_ID: "42" }, before)), "an unchanged fingerprint gives identical properties");
+    assert.notEqual(properties(before), properties(renderFingerprint(inputs())), "a changed fingerprint changes them");
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+// The code part of the fingerprint is the hash of the render code that the release ships, so a version bump alone changes nothing.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "render-code-test-"));
+  try {
+    const checkout = (code: string) => {
+      const dir = fs.mkdtempSync(path.join(root, "checkout-"));
+      for (const [relative, text] of [["amplify/functions/content-actions/handler.py", code], ["amplify/functions/content-actions/requirements.txt", "PyYAML\n"], ["src/papyrus_content/a.py", "A = 1\n"], ["src/papyrus_knowledge_query/q.py", "Q = 1\n"]]) {
+        fs.mkdirSync(path.dirname(path.join(dir, relative)), { recursive: true });
+        fs.writeFileSync(path.join(dir, relative), text);
+      }
+      return dir;
+    };
+    const packaged = (source: string, version: string, ship = true) => {
+      const dir = fs.mkdtempSync(path.join(root, "package-"));
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version }));
+      if (ship) {
+        fs.mkdirSync(path.dirname(renderCodeHashPath(dir)), { recursive: true });
+        fs.writeFileSync(renderCodeHashPath(dir), renderCodeHashDocument(source));
+      }
+      return dir;
+    };
+    const options = { ...CONTENT_ACTIONS_RENDER_INPUTS, requirements: ["PyYAML"] };
+    const one = checkout("R = 1");
+    const fingerprintOf = (dir: string) => bundleCodeFingerprint(options, { root: dir, packageMode: true });
+    assert.equal(fingerprintOf(packaged(one, "5.1.0")), fingerprintOf(packaged(one, "5.2.0")), "a version bump that does not touch render code changes nothing");
+    assert.notEqual(fingerprintOf(packaged(one, "5.1.0")), fingerprintOf(packaged(checkout("R = 2"), "5.2.0")), "a change to render code changes it");
+    assert.equal(bundleCodeFingerprint(options, { root: one, packageMode: false }), fingerprintOf(packaged(one, "5.1.0")), "a checkout and the package made from it agree");
+    fs.writeFileSync(path.join(one, "src/papyrus_content/__pycache__.pyc"), "x");
+    assert.equal(renderCodeHash(one), renderCodeHash(one), "stable");
+    const quiet = console.warn;
+    console.warn = () => undefined;
+    try {
+      const missing = (version: string) => bundleCodeFingerprint(options, { root: packaged(one, version, false), packageMode: true, pipSpec: `papyrus-newsroom==${version}` });
+      assert.notEqual(missing("5.1.0"), missing("5.2.0"), "without the shipped hash every version renders");
+    } finally {
+      console.warn = quiet;
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+// The handler: a rollback renders nothing and succeeds; a change of fingerprint, and the first deploy after the old per-build tokens, render.
+void (async () => {
+  const run = async (event: Record<string, unknown>, stackStatus = "UPDATE_IN_PROGRESS", statusError = false) => {
+    let invoked = 0;
+    class LambdaClient { async send() { invoked += 1; return { Payload: Buffer.from("{}") }; } }
+    class CloudFormationClient { async send() { if (statusError) throw new Error("AccessDenied"); return { Stacks: [{ StackStatus: stackStatus }] }; } }
+    const exported = { exports: {} as Record<string, any> };
+    vm.runInNewContext(DEPLOY_RENDER_HANDLER_SOURCE, {
+      module: exported, exports: exported.exports, console: { log() {} }, Buffer,
+      require: (name: string) => (name === "@aws-sdk/client-lambda" ? { LambdaClient, InvokeCommand: class {} } : { CloudFormationClient, DescribeStacksCommand: class {} }),
+    });
+    const result = await exported.exports.handler({ StackId: "stack", ...event });
+    return { result, invoked };
+  };
+  const update = (now: string, before: string) => ({ RequestType: "Update", ResourceProperties: { DeployToken: now, FunctionName: "f", Task: "deploy-render" }, OldResourceProperties: { DeployToken: before } });
+  const rolledBack = await run(update("fp-aaaaaaaaaaaaaaaaaaaa", "fp-bbbbbbbbbbbbbbbbbbbb"), "UPDATE_ROLLBACK_IN_PROGRESS");
+  assert.equal(rolledBack.invoked, 0, "a rollback renders nothing");
+  assert.equal(rolledBack.result.Data.Result, "skipped: rollback");
+  assert.equal((await run(update("fp-aaaaaaaaaaaaaaaaaaaa", "fp-bbbbbbbbbbbbbbbbbbbb"))).invoked, 1, "a new fingerprint renders");
+  assert.equal((await run(update("fp-aaaaaaaaaaaaaaaaaaaa", "job-120"))).invoked, 1, "the first deploy after the per-build tokens renders");
+  assert.equal((await run(update("fp-aaaaaaaaaaaaaaaaaaaa", "job-120"), "UPDATE_IN_PROGRESS", true)).invoked, 1, "and does so when the stack status cannot be read");
+  assert.equal((await run(update("fp-11111111111111111111", "fp-99999999999999999999"))).invoked, 1, "a fingerprint of digits is not an order");
+  assert.equal((await run(update("job-8", "job-9"), "UPDATE_IN_PROGRESS", true)).invoked, 0, "an old numbered token still orders");
+  assert.equal((await run(update("job-10", "job-9"))).invoked, 1, "a newer numbered token renders");
+  assert.equal((await run(update("job-9", "fp-aaaaaaaaaaaaaaaaaaaa"), "UPDATE_ROLLBACK_IN_PROGRESS")).invoked, 0, "a rollback onto a numbered token renders nothing");
+  console.log("deploy render handler ok");
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
 
 {
   const app = new App();

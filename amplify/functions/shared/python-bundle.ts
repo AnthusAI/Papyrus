@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { RENDER_CODE_HASH_FILE, renderCodeHash, renderCodeHashPath } from "./render-code-hash.mjs";
 
 /**
  * Python Lambda bundling that works both in a Papyrus checkout and when
@@ -199,6 +200,36 @@ export function checkoutBundleInputsHash(options: Pick<PythonBundleOptions, "fun
     }
   }
   return hash.digest("hex");
+}
+
+/**
+ * What the Python code of a bundle is, as a string that changes exactly when the code the Lambda runs can change, and not when only the version number does.
+ * It is the render-code hash (`render-code-hash.mjs`: the handler, the `src/` modules it bundles and `requirements.txt`) plus the function's requirements list.
+ * In checkout mode it is computed from the checkout. In package mode (every consumer site) it is read from the file the release shipped in the npm
+ * package, computed at packaging from the same checkout inputs, so a release that does not touch the render code leaves it as it was. Without that file,
+ * or when the site pins its own pip spec (the code is then not the package's), it falls back to the pip spec, which renders on every version: too often, never too rarely.
+ * The post-deploy render's fingerprint reads it (`amplify/publication/render-fingerprint.ts`).
+ */
+export function bundleCodeFingerprint(
+  options: Pick<PythonBundleOptions, "functionDir" | "modules" | "requirements">,
+  where: { root: string; packageMode: boolean; pipSpec?: string } = { root: packageRoot, packageMode: isPackageMode() },
+): string {
+  const requirements = (options.requirements ?? []).join(",");
+  if (!where.packageMode) return `render-code:${renderCodeHash(where.root, options)}:${requirements}`;
+  const pinned = where.pipSpec !== undefined ? true : (process.env.PAPYRUS_PIP_SPEC ?? "").trim() !== "";
+  const shipped = pinned ? undefined : shippedRenderCodeHash(where.root, options.functionDir);
+  if (shipped !== undefined) return `render-code:${shipped}:${requirements}`;
+  console.warn(`The render-code hash is not available (${pinned ? "PAPYRUS_PIP_SPEC is set" : `${RENDER_CODE_HASH_FILE} is missing from the package`}): the post-deploy render will run on every version of Papyrus.`);
+  return `package:${where.pipSpec ?? pipSpec()}:${requirements}`;
+}
+
+function shippedRenderCodeHash(root: string, functionDir: string): string | undefined {
+  try {
+    const document = JSON.parse(fs.readFileSync(renderCodeHashPath(root, functionDir), "utf8")) as { hash?: unknown };
+    return typeof document.hash === "string" && /^[0-9a-f]{64}$/.test(document.hash) ? document.hash : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

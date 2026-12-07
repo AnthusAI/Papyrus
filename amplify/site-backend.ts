@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_RESOLVER_WAVE_SIZE, orderModelStacksInWaves } from "./resolver-waves";
 import { resolveSitePublication } from "./publication/default-publication";
 import { REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS, addReprojectOnDeploy, reprojectDeployToken } from "./publication/reproject-on-deploy";
+import { contentActionsCodeFingerprint, renderFingerprint } from "./publication/render-fingerprint";
 import { addProjectionRetries, addS3ProjectionPublication, type S3ProjectionPublication } from "./publication/s3-projection";
 import { addScheduledPublishing, MAXIMUM_SITE_ID_LENGTH } from "./publication/scheduled-publishing";
 import { planRenditions } from "./publication/renditions-settings";
@@ -76,7 +77,7 @@ import { assignmentAction } from "./functions/assignment-action/resource";
 import { scopeAssignmentDataAccess } from "./functions/assignment-action/data-access";
 import { categoryAction } from "./functions/category-action/resource";
 import { ConsoleChatResponderStack } from "./functions/console-chat-responder/resource";
-import { contentActions, setSiteFilesForContentActionsBundle } from "./functions/content-actions/resource";
+import { contentActions, contentActionsRequirements, setSiteFilesForContentActionsBundle } from "./functions/content-actions/resource";
 import { knowledgeQuery } from "./functions/knowledge-query/resource";
 import { wireReferenceWordIndex } from "./functions/reference-word-index/wire";
 import { manageUserRole } from "./functions/manage-user-role/resource";
@@ -651,7 +652,16 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       // The bootstrap stage leaves out the knowledge models the render reads, so the first deploy of a new site
       // skips the post-deploy render; the second deploy (variable removed) renders as usual.
       if (!isBootstrapStage(process.env)) {
-        addReprojectOnDeploy(backend.createStack("reproject-on-deploy"), contentActionsLambda, reprojectDeployToken(process.env));
+        // Runs again only when something the render reads changed (render-fingerprint.ts): a deploy that changes none of it leaves the resource's properties as they were.
+        const fingerprint = renderFingerprint({
+          code: contentActionsCodeFingerprint(contentActionsRequirements),
+          siteFiles: publicationPlan.siteFiles,
+          publication,
+          plugins: plugins.map(({ plugin, config }) => ({ name: plugin.manifest.name, settings: plugin.publicSettings(config) })),
+          sharedTier: sharedTier !== undefined,
+          environment: process.env,
+        });
+        addReprojectOnDeploy(backend.createStack("reproject-on-deploy"), contentActionsLambda, reprojectDeployToken(process.env, fingerprint));
       }
     }
   }
