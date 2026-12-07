@@ -104,10 +104,49 @@ Feature: Site tools act with the authority of the person behind them
     When the editor opens that Assignment
     Then the Assignment read is refused
 
-  Scenario: A Story search returns a bounded page of matching Stories
+  Scenario: A Story search returns the matching Stories, newest first, with a continuation token while more remain
     Given an editor connected to a site with a searchable Story
     When the editor searches for the Story with a page size of two
     Then the result contains the Story and a continuation token
+
+  Scenario: A Story search keeps reading until it finds a match instead of returning an empty page
+    Given an editor connected to a site whose only match is in the oldest of many Stories
+    When the editor searches for a word in any letter case
+    Then the result holds the match and no continuation token
+
+  Scenario: A Story search leaves out spiked and retired Stories unless asked
+    Given an editor connected to a site with a published, a spiked and a retired Story that match
+    When the editor searches for the Stories
+    Then only the published Story is listed
+    When the editor searches for the Stories including inactive ones
+    Then all three Stories are listed
+
+  Scenario: A Story card carries its editorial metadata and links
+    Given an editor connected to a site with a published Story that has front matter and a linked Reference and Concept
+    When the editor opens the Story
+    Then the card shows the slug, address, subtitle, blurb, authors, publication time, front matter, Reference and Concept
+
+  Scenario: A Story's versions are listed without their text and one version's text is read on demand
+    Given an editor connected to a site with a Story saved in two versions
+    When the editor lists the Story's versions
+    Then no version carries its text
+    When the editor reads the first version
+    Then that version's text is returned
+
+  Scenario: The next-step answer is brief, offers only what the tools can do and sees the Story's rating
+    Given an editor connected to a site with a published Story that has a star rating
+    When the editor asks for the next Story procedure steps
+    Then the answer names no command line or local file
+    And the answer is short and shows the Story as rated
+
+  Scenario: A tool refusal says what was wrong
+    Given an editor connected to a site with a Story saved in two versions
+    When the editor asks for a Story that does not exist
+    Then the refusal is not_found and names the Story
+    When the editor searches with a page size of five hundred
+    Then the refusal is invalid_argument and names the limit field
+    When the site-tools service is asked for a Story that does not exist
+    Then the service answers not_found without any internal detail
 
   Scenario: An agent answers an open review with its own attribution
     Given an editor connected to a site with an open review

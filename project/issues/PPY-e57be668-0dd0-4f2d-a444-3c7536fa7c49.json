@@ -10,9 +10,17 @@
   "parent": "PPY-3d905dde-4a01-467b-95b8-53abe6f9e1ef",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "3d9e25f9-5e49-46c5-81f6-7ca6d26f1b07",
+      "author": "home",
+      "text": "Status 2026-12-07: PR #2167 merged to develop 22:37 (render-code hash shipped in the npm package; fingerprint ignores version-only bumps). Releasing via #2172. Closes when a MoM deploy without render changes shows the ReprojectOnDeploy step skipped.",
+      "created_at": "2026-12-07T22:58:36.281958Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T21:41:05.992270Z",
-  "updated_at": "2026-12-07T21:41:30.474238Z",
+  "updated_at": "2026-12-07T22:58:36.282262Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

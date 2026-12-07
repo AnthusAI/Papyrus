@@ -95,9 +95,9 @@ def test_cli_options_become_the_same_arguments_the_tool_takes(command):
     options = {}
     expected = {}
     for name, rule in {**command.required, **command.optional}.items():
-        value = {"integer": "3", "object": '{"a": 1}'}.get(rule["type"], rule.get("enum", ["text"])[0])
+        value = {"integer": "3", "object": '{"a": 1}', "boolean": "true"}.get(rule["type"], rule.get("enum", ["text"])[0])
         options[option_name(name)] = value
-        expected[name] = {"integer": 3, "object": {"a": 1}}.get(rule["type"], value)
+        expected[name] = {"integer": 3, "object": {"a": 1}, "boolean": True}.get(rule["type"], value)
     assert arguments_from_options(command, options) == expected
 
 
@@ -207,9 +207,9 @@ def test_an_external_principal_asking_for_an_operator_only_option_on_set_stars_i
 
     staff = StaffReads(client=object())
     for refused in ({"dryRun": True}, {"agent": "someone"}):
-        with pytest.raises(ValueError, match="Invalid tool arguments"):
+        with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
             call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 3, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": "[]", **refused}, staff=staff)
-    with pytest.raises(ValueError, match="Invalid tool arguments"):
+    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
         call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 3}, staff=staff)
     with pytest.raises(ValueError, match="0 to 5|1 to 5"):
         call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 0, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": "[]"}, staff=staff)
@@ -232,9 +232,9 @@ def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for
 
     staff = StaffReads(client=object())
     for refused in ({"queue": "q"}, {"status": "open"}, {"type": "research"}, {"section": "news"}):
-        with pytest.raises(ValueError, match="Invalid tool arguments"):
+        with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
             call_tool(STAFF_PRINCIPAL, "assignments_list", {"storyLineageId": "story-1", **refused}, staff=staff)
-    with pytest.raises(ValueError, match="Invalid tool arguments"):
+    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
         call_tool(STAFF_PRINCIPAL, "assignments_list", {}, staff=staff)
 
     import papyrus_content.assignments_commands as assignments_commands
@@ -250,11 +250,11 @@ def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_o
     from .mcp_tools import call_tool
 
     staff = StaffReads(client=object())
-    with pytest.raises(ValueError, match="Invalid tool arguments"):
+    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
         call_tool(STAFF_PRINCIPAL, "reviews_list", {}, staff=staff)
-    with pytest.raises(ValueError, match="Invalid tool arguments"):
+    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
         call_tool(STAFF_PRINCIPAL, "reviews_list", {"subjectType": "story", "subjectId": "s", "raisedBy": "someone"}, staff=staff)
-    with pytest.raises(ValueError, match="Invalid tool arguments"):
+    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
         call_tool(STAFF_PRINCIPAL, "reviews_answer", {"id": "r", "decision": "approve"}, staff=staff)
 
     import papyrus_content.review_requests as review_requests
@@ -276,11 +276,14 @@ def test_story_show_gives_the_operator_the_signals_view_and_an_external_principa
         def _story_versions(self, lineage_id):
             return [{"id": f"{lineage_id}-v1", "versionState": "current", "versionNumber": 1}]
 
+        def _story_links(self, lineage_id):
+            return {"links": None}
+
     staff = CurrentVersionOnlyStaff(client=object())
     operator = Principal("staff", "cli", is_operator=True)
     assert call_tool(operator, "stories_show", {"lineageId": "story-1", "bucket": "week"}, staff=staff) == {"lineageId": "story-1", "bucket": "week"}
     assert call_tool(STAFF_PRINCIPAL, "stories_show", {"lineageId": "story-1"}, staff=staff)["story"]["id"] == "story-1-v1"
-    with pytest.raises(ValueError, match="Invalid tool arguments"):
+    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
         call_tool(STAFF_PRINCIPAL, "stories_show", {"lineageId": "story-1", "bucket": "week"}, staff=staff)
 
 
@@ -302,7 +305,7 @@ def test_references_search_gives_the_operator_word_and_meaning_search_and_an_ext
     assert operator_calls == [{"query": "memory", "show": "rated", "limit": None, "cursor": "c-1"}]
     assert call_tool(STAFF_PRINCIPAL, "references_search", {"query": "memory"}, staff=staff) == {"references": [{"id": "r1"}], "nextToken": None}
     for operator_only in ({"show": "rated"}, {"cursor": "c-1"}):
-        with pytest.raises(ValueError, match="Invalid tool arguments"):
+        with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
             call_tool(STAFF_PRINCIPAL, "references_search", {"query": "memory", **operator_only}, staff=staff)
     with pytest.raises(ValueError, match="cursor"):
         call_tool(operator, "references_search", {"query": "memory", "nextToken": "t"}, staff=staff)

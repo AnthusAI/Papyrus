@@ -23,13 +23,95 @@ class Principal:
 from .command_registry import BY_TOOL_NAME, REGISTRY, STAFF
 
 
-def _story_fields(row: dict) -> dict:
+class ToolError(ValueError):
+    """A tool failure whose code and message are safe to show an agent verbatim (PPY-f8ebe1): written here, never taken from a library or the site API.
+
+    ``code`` is one of not_found, invalid_argument or stale_revision; a refusal is ``ToolForbidden``. A plain ``ValueError`` from deeper code is still
+    reported, but only as a generic invalid request, because its text is not known to be safe."""
+    code = "invalid_argument"
+
+    def __init__(self, message: str, field: str | None = None):
+        super().__init__(message)
+        self.message, self.field = message, field
+
+
+class InvalidArgument(ToolError):
+    code = "invalid_argument"
+
+
+class NotFound(ToolError):
+    code = "not_found"
+
+
+class StaleRevision(ToolError):
+    code = "stale_revision"
+
+    def __init__(self, message: str):
+        super().__init__(f"stale_revision: {message}")
+        self.message = message
+
+
+class ToolForbidden(PermissionError):
+    """A refusal with a message written in this module, safe to show an agent."""
+
+
+def _shown(value: Any) -> str:
+    """An argument echoed in a message: short and on one line, so it cannot carry a payload."""
+    text = " ".join(str(value).split())
+    return repr(text if len(text) <= 80 else text[:77] + "...")
+
+
+_VERSION_KEYS = ("id", "lineageId", "versionNumber", "versionState", "versionCreatedAt", "versionCreatedBy", "changeReason", "updatedAt", "title", "headline",
+                 "type", "section", "stage", "status", "starRating")
+
+
+def _revision(row: dict) -> str | None:
     import json
-    allowed = {"id", "lineageId", "versionNumber", "versionState", "versionCreatedAt", "versionCreatedBy", "changeReason", "updatedAt", "title", "headline", "type", "section", "stage", "status", "bodyMarkus", "starRating"}
-    result = {key: value for key, value in row.items() if key in allowed}
-    if row.get("updatedAt"):
-        result["revision"] = json.dumps([row["updatedAt"], row.get("starRevision")], separators=(",", ":"))
+    return json.dumps([row["updatedAt"], row.get("starRevision")], separators=(",", ":")) if row.get("updatedAt") else None
+
+
+def _version_fields(row: dict) -> dict:
+    """What a version listing carries: who saved it, when, why, and where it stood; never its text (PPY-d0e24e)."""
+    result = {key: row[key] for key in _VERSION_KEYS if key in row}
+    if _revision(row):
+        result["revision"] = _revision(row)
     return result
+
+
+def _editorial_fields(row: dict) -> dict:
+    """The editorial metadata an editor or agent reads before deciding anything about a Story (PPY-08e5a6): its address, dek, subtitle, blurb, authors, front matter."""
+    from .item_front_matter import dek_from_front_matter, front_matter, parse_object
+
+    front = front_matter(row)
+    text = parse_object(row.get("metadata")).get("frontMatterYaml")
+    authors = front.get("authors") or front.get("author") or front.get("byline") or row.get("byline")
+    if isinstance(authors, str):
+        authors = [authors]
+    fields = {"slug": row.get("slug"), "section": row.get("section"), "publishedAt": row.get("publishedAt"),
+              "dek": row.get("deck") or dek_from_front_matter(front), "subtitle": front.get("subtitle"), "blurb": front.get("blurb"),
+              "authors": authors or [], "frontMatter": text if isinstance(text, str) and text.strip() else None}
+    if row.get("slug"):
+        # The site's URL style may add a trailing slash or `.html`; the section and slug are what identify the page.
+        fields["urlPath"] = f"/{row['section']}/{row['slug']}" if row.get("section") else f"/{row['slug']}"
+    return fields
+
+
+def _story_fields(row: dict) -> dict:
+    """The card of one Story version: its metadata, editorial metadata and text."""
+    result = _version_fields(row)
+    if "bodyMarkus" in row:
+        result["bodyMarkus"] = row["bodyMarkus"]
+    return {**result, **_editorial_fields(row)}
+
+
+def _story_summary(row: dict, matched: list[str]) -> dict:
+    """One search hit: enough to choose a Story, without its text."""
+    keys = ("id", "lineageId", "versionNumber", "type", "section", "slug", "stage", "status", "title", "headline", "publishedAt", "updatedAt", "starRating")
+    result = {key: row[key] for key in keys if key in row}
+    result["blurb"] = _editorial_fields(row)["blurb"]
+    if _revision(row):
+        result["revision"] = _revision(row)
+    return {**result, "matchedIn": matched}
 
 
 def list_tools(principal: Principal, *, staff: Any = None, reader: Callable[[dict], dict] | None = None) -> list[dict[str, Any]]:
@@ -42,9 +124,9 @@ def list_tools(principal: Principal, *, staff: Any = None, reader: Callable[[dic
 
 def _identity(principal: Principal) -> None:
     if principal.kind not in ("staff", "reader") or not principal.subject:
-        raise PermissionError("A verified site identity is required.")
+        raise ToolForbidden("A verified site identity is required.")
     if principal.kind == "reader" and not principal.site_subject:
-        raise PermissionError("A verified site subject is required.")
+        raise ToolForbidden("A verified site subject is required.")
 
 
 def _range_hint(rule: dict) -> str:
@@ -54,8 +136,14 @@ def _range_hint(rule: dict) -> str:
 
 
 def _validate(schema: dict, args: Any) -> None:
-    if not isinstance(args, dict) or set(args) - set(schema["properties"]) or set(schema["required"]) - set(args):
-        raise ValueError("Invalid tool arguments.")
+    if not isinstance(args, dict):
+        raise InvalidArgument("Invalid tool arguments: expected an object of named arguments.")
+    unknown = sorted(set(args) - set(schema["properties"]))
+    if unknown:
+        raise InvalidArgument(f"Unknown argument: {_shown(unknown[0])}. This tool accepts: {', '.join(sorted(schema['properties']))}.", field=str(unknown[0])[:64])
+    missing = [name for name in schema["required"] if name not in args]
+    if missing:
+        raise InvalidArgument(f"Missing required argument: {missing[0]}.", field=missing[0])
     for key, value in args.items():
         rule = schema["properties"][key]
         kind = rule["type"]
@@ -64,7 +152,7 @@ def _validate(schema: dict, args: Any) -> None:
             or (kind == "object" and not isinstance(value, dict))
             or (kind == "boolean" and type(value) is not bool)
             or ("enum" in rule and value not in rule["enum"])):
-            raise ValueError(f"Invalid argument: {key}{_range_hint(rule)}.")
+            raise InvalidArgument(f"Invalid argument: {key}{_range_hint(rule)}.", field=key)
 
 
 def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
@@ -78,7 +166,7 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
     _identity(principal)
     command = BY_TOOL_NAME.get(name)
     if command is None or command.audience != principal.kind:
-        raise PermissionError("Tool is unavailable to this identity.")
+        raise ToolForbidden("Tool is unavailable to this identity.")
     _validate(command.schema_for(principal.is_operator), arguments)
     if principal.kind == "reader":
         if reader is None:
@@ -108,14 +196,14 @@ class StaffReads(StaffStoryWrites):
         # Knowledge rows carry no tenant authorization. A tenant-scoped backend establishes ownership only by declaring that it
         # serves one publication; a shared backend never does.
         if getattr(self.client, "tenant_id", None) and not self.single_publication:
-            raise PermissionError("References are unavailable without a tenant ownership key.")
+            raise ToolForbidden("References are unavailable without a tenant ownership key.")
 
     def _reference_belongs(self, row: dict) -> None:
         """A row stamped for another tenant is never this backend's, whatever the declaration says."""
         tenant = getattr(self.client, "tenant_id", None)
         stamped = row.get("tenantId")
         if tenant and stamped and stamped != tenant:
-            raise PermissionError("The Reference belongs to another publication.")
+            raise ToolForbidden("The Reference belongs to another publication.")
 
     def reference_get(self, principal: Principal, *, lineageId: str) -> dict:
         self._reference_scope()
@@ -131,7 +219,7 @@ class StaffReads(StaffStoryWrites):
             raise ValueError("Reference has too many versions to resolve safely.")
         rows = [r for r in page.get("items", []) if r and r.get("lineageId") == lineageId and r.get("versionState") == "current"]
         if len(rows) != 1 or not rows[0].get("updatedAt"):
-            raise ValueError("Reference has no unambiguous current version and revision.")
+            raise NotFound(f"Reference {_shown(lineageId)} was not found, or has no single current version.")
         self._reference_belongs(rows[0])
         return {"reference": rows[0]}
 
@@ -141,7 +229,7 @@ class StaffReads(StaffStoryWrites):
             from .references_search_cli import operator_reference_search
 
             if nextToken is not None:
-                raise ValueError("Invalid argument: nextToken. Use --cursor to continue a References search.")
+                raise InvalidArgument("Invalid argument: nextToken. Use --cursor to continue a References search.", field="nextToken")
             return operator_reference_search(self.client, query=query, show=show, limit=limit, cursor=cursor)
         limit = limit or 20
         self._reference_scope()
@@ -159,10 +247,10 @@ class StaffReads(StaffStoryWrites):
                          expectedRevision: str, decision: str, note: str | None = None) -> dict:
         self._reference_scope()
         if decision == "reject" and not (note or "").strip():
-            raise ValueError("A rejection needs a reason.")
+            raise InvalidArgument("Invalid argument: note. A rejection needs a reason.", field="note")
         current = self.reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
-            raise ValueError("stale_revision: The Reference changed. Refresh the card and try again.")
+            raise StaleRevision("The Reference changed. Refresh the card and try again.")
         mutation = """mutation AgentReviewReference($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!, $action: String!, $note: String) {
           agentReviewReferenceCuration(referenceId: $referenceId, lineageId: $lineageId, expectedRevision: $expectedRevision, action: $action, note: $note) {
             ok action referenceId status reasonCode
@@ -180,7 +268,7 @@ class StaffReads(StaffStoryWrites):
         self._reference_scope()
         current = self.reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
-            raise ValueError("stale_revision: The Reference changed. Refresh the card and try again.")
+            raise StaleRevision("The Reference changed. Refresh the card and try again.")
         mutation = """mutation AgentReferenceStars($referenceId: ID!, $lineageId: ID!, $stars: Int!, $expectedRevision: String!) {
           agentSetReferenceStars(referenceId: $referenceId, lineageId: $lineageId, stars: $stars, expectedRevision: $expectedRevision) {
             ok referenceId stars status
@@ -196,7 +284,7 @@ class StaffReads(StaffStoryWrites):
         from .editorial_context import _check_tenant
         operation = """query StoryVersions($lineageId: ID!, $limit: Int!) {
           listItemsByLineageAndVersion(lineageId: $lineageId, limit: $limit) {
-            items { id lineageId versionNumber versionState versionCreatedAt versionCreatedBy changeReason updatedAt tenantId title headline type section stage status bodyMarkus metadata starRating starRevision }
+            items { id lineageId versionNumber versionState versionCreatedAt versionCreatedBy changeReason updatedAt publishedAt tenantId slug title headline deck byline type section stage status bodyMarkus metadata starRating starRevision starRatedBy starRatedAt }
             nextToken
           }
         }"""
@@ -208,17 +296,68 @@ class StaffReads(StaffStoryWrites):
             _check_tenant(self.client, row)
         return rows
 
-    def story_get(self, principal: Principal, *, lineageId: str, bucket: str | None = None) -> dict:
+    def story_get(self, principal: Principal, *, lineageId: str, bucket: str | None = None, version: int | None = None) -> dict:
         if principal.is_operator:
             from .story_commands import operator_story_show
 
+            if version is not None:
+                raise InvalidArgument("Invalid argument: version. On the command line, read a saved version with stories versions.", field="version")
             return operator_story_show(self.client, lineageId, bucket)
         if bucket is not None:
-            raise ValueError("Invalid tool arguments.")
-        return self._story_current(principal, lineageId=lineageId)
+            raise InvalidArgument("Invalid argument: bucket. It is only available on the command line.", field="bucket")
+        if version is not None:
+            # A saved version's text, on demand: stories_versions lists them without it (PPY-d0e24e).
+            rows = [row for row in self._story_versions(lineageId) if int(row.get("versionNumber") or 0) == version]
+            if not rows:
+                raise NotFound(f"Version {version} of Story {_shown(lineageId)} was not found.")
+            return {"story": _story_fields(rows[0])}
+        story = self._story_current(principal, lineageId=lineageId)
+        links = self._story_links(lineageId)
+        return {"story": {**story["story"], **links}}
+
+    def _story_links(self, lineage_id: str) -> dict:
+        """The References and Concepts linked to a Story. Both models carry no tenant key, so they are read only where References are (``_reference_scope``)."""
+        try:
+            self._reference_scope()
+        except ToolForbidden:
+            return {"links": None, "linksNote": "Linked References and Concepts are not available on a backend shared between publications."}
+        operation = """query StoryLinks($subjectStateKey: String!, $limit: Int!, $nextToken: String) {
+          listSemanticRelationsBySubjectState(subjectStateKey: $subjectStateKey, limit: $limit, nextToken: $nextToken) {
+            items { id predicate objectKind objectLineageId metadata }
+            nextToken
+          }
+        }"""
+        relations, token = [], None
+        while True:
+            page = self.client.graphql(operation, {"subjectStateKey": f"item#{lineage_id}#current", "limit": 100, "nextToken": token}).get("listSemanticRelationsBySubjectState") or {}
+            relations.extend(row for row in page.get("items", []) if row)
+            token = page.get("nextToken")
+            if not token:
+                break
+        import json
+        from .concept_link_predicates import CONCEPT_LINK_PREDICATES
+        references, concepts = [], []
+        for relation in relations:
+            metadata = relation.get("metadata") or {}
+            if isinstance(metadata, str):
+                metadata = json.loads(metadata) if metadata else {}
+            target = relation.get("objectLineageId")
+            if relation.get("predicate") == "uses_evidence" and relation.get("objectKind") == "reference":
+                try:
+                    title = self.reference_get(Principal("staff", "links"), lineageId=target)["reference"].get("title")
+                except NotFound:
+                    title = None   # the link names a Reference that no longer has a current version: listed by id
+                references.append({"referenceLineageId": target, "title": title, "role": metadata.get("role", "consulted"), "citationKey": metadata.get("citationKey")})
+            elif relation.get("objectKind") == "semanticNode" and relation.get("predicate") in CONCEPT_LINK_PREDICATES:
+                page = self._concept_page({"and": [{"lineageId": {"eq": target}}, {"versionState": {"eq": "current"}}]}, 100, None)
+                node = next(iter(page.get("items", [])), None) or {}
+                concepts.append({"conceptLineageId": target, "name": node.get("displayName"), "kind": node.get("nodeKind"), "relation": relation["predicate"]})
+        return {"links": {"references": references, "concepts": concepts}}
 
     def _story_current(self, principal: Principal, *, lineageId: str) -> dict:
         rows = [row for row in self._story_versions(lineageId) if row.get("versionState") == "current"]
+        if not rows:
+            raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(rows) != 1:
             raise ValueError("Story has no unambiguous current version.")
         return {"story": _story_fields(rows[0])}
@@ -230,17 +369,21 @@ class StaffReads(StaffStoryWrites):
             from .story_signals import set_story_stars
 
             return set_story_stars(self.client, lineageId, stars, apply=not dryRun, agent=agent)
-        if expectedCurrentVersionId is None or expectedRevision is None or dryRun or agent is not None:
-            raise ValueError("Invalid tool arguments.")
+        for name, missing in (("expectedCurrentVersionId", expectedCurrentVersionId is None), ("expectedRevision", expectedRevision is None)):
+            if missing:
+                raise InvalidArgument(f"Missing required argument: {name}.", field=name)
+        for name, given in (("dryRun", dryRun), ("agent", agent is not None)):
+            if given:
+                raise InvalidArgument(f"Invalid argument: {name}. It is only available on the command line.", field=name)
         try:
             revision = json.loads(expectedRevision)
             if not isinstance(revision, list) or len(revision) != 2 or not isinstance(revision[0], str) or (revision[1] is not None and not isinstance(revision[1], str)):
                 raise ValueError()
         except (ValueError, TypeError):
-            raise ValueError("Invalid Story revision.") from None
+            raise InvalidArgument("Invalid argument: expectedRevision. Pass the revision exactly as stories_show returned it.", field="expectedRevision") from None
         current = self._story_current(principal, lineageId=lineageId)["story"]
         if current["id"] != expectedCurrentVersionId or current.get("revision") != expectedRevision:
-            raise ValueError("stale_revision: The Story changed.")
+            raise StaleRevision("The Story changed. Read it again and retry with the new revision.")
         query = """mutation AgentStoryStars($itemId: ID!, $lineageId: ID!, $stars: Int!, $expectedUpdatedAt: String!, $expectedStarRevision: String) {
           agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: $stars, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision) {
             ok itemId lineageId stars
@@ -254,12 +397,15 @@ class StaffReads(StaffStoryWrites):
 
     def story_versions(self, principal: Principal, *, lineageId: str) -> dict:
         rows = self._story_versions(lineageId)
-        return {"versions": [_story_fields(row) for row in sorted(rows, key=lambda r: int(r.get("versionNumber") or 0), reverse=True)]}
+        if not rows:
+            raise NotFound(f"Story {_shown(lineageId)} was not found.")
+        return {"versions": [_version_fields(row) for row in sorted(rows, key=lambda r: int(r.get("versionNumber") or 0), reverse=True)],
+                "note": "Metadata only. Read one version's text with stories_show and its version number."}
 
     def story_evidence(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)
         if getattr(self.client, "tenant_id", None):
-            raise PermissionError("Reference evidence has no tenant ownership key.")
+            raise ToolForbidden("Reference evidence has no tenant ownership key.")
         operation = """query StoryEvidence($subjectStateKey: String!, $limit: Int!, $nextToken: String) {
           listSemanticRelationsBySubjectState(subjectStateKey: $subjectStateKey, limit: $limit, nextToken: $nextToken) {
             items { id predicate objectKind objectLineageId metadata }
@@ -279,42 +425,73 @@ class StaffReads(StaffStoryWrites):
                              "role": metadata.get("role", "consulted"), "note": metadata.get("note"), "citationKey": metadata.get("citationKey")})
         return {"evidence": evidence, "nextToken": page.get("nextToken")}
 
-    def story_search(self, principal: Principal, *, query: str, limit: int = 20, nextToken: str | None = None) -> dict:
-        filters: list[dict] = [{"title": {"contains": query}}, {"versionState": {"eq": "current"}}]
-        tenant = getattr(self.client, "tenant_id", None)
-        if tenant:
-            filters.append({"tenantId": {"eq": tenant}})
-        operation = """query SearchStories($limit: Int!, $nextToken: String, $filter: ModelItemFilterInput) {
-          listItems(limit: $limit, nextToken: $nextToken, filter: $filter) {
-            items { id lineageId versionNumber versionState updatedAt tenantId type title headline stage status starRating starRevision }
-            nextToken
-          }
-        }"""
-        page = (self.client.graphql(operation, {"limit": limit, "nextToken": nextToken, "filter": {"and": filters}}).get("listItems") or {})
-        from .content_item_lifecycle import is_story_item_type
-        from .editorial_context import _check_tenant
-        rows = []
-        for row in page.get("items", []):
-            if row and is_story_item_type(row.get("type") or ""):
-                _check_tenant(self.client, row)
-                rows.append(_story_fields(row))
-        return {"stories": rows, "nextToken": page.get("nextToken")}
+    def story_search(self, principal: Principal, *, query: str, limit: int = 20, nextToken: str | None = None, includeInactive: bool = False) -> dict:
+        """Current Stories whose title, headline, dek, subtitle, blurb or text contain the phrase (any case), newest change first (PPY-7653f5).
 
-    def story_next(self, principal: Principal, *, lineageId: str) -> dict:
+        Reads the version-state index newest first and filters here, page after page, until ``limit`` matches are in hand or the Stories run out: a page is
+        never returned empty while a match remains. Spiked and retired Stories are left out unless ``includeInactive``. The continuation token is the change time
+        of the last Story returned, so the next page starts below it."""
+        from .content_item_lifecycle import RETIRED_STAGE, is_story_item_type
+        tenant = getattr(self.client, "tenant_id", None) or None
+        if nextToken is not None and not isinstance(nextToken, str):
+            raise InvalidArgument("Invalid argument: nextToken.", field="nextToken")
+        needle = query.casefold()
+        found: list[tuple[dict, list[str]]] = []
+        more = False
+        for row in self.client.iterate_newest_first("itemSearchFieldsByVersionState", "current", page_size=50, sort_before=nextToken or None):
+            if (row.get("tenantId") or None) != tenant or not is_story_item_type(row.get("type") or ""):
+                continue
+            if not includeInactive and row.get("stage") in ("spiked", RETIRED_STAGE):
+                continue
+            editorial = _editorial_fields(row)
+            matched = [name for name, text in (("title", row.get("title")), ("headline", row.get("headline")), ("subtitle", editorial["subtitle"]),
+                                               ("blurb", editorial["blurb"]), ("dek", editorial["dek"]), ("body", row.get("bodyMarkus")))
+                       if isinstance(text, str) and needle in text.casefold()]
+            if not matched:
+                continue
+            if len(found) == limit:
+                more = True   # one match beyond the page: there is a next page
+                break
+            found.append((row, matched))
+        return {"stories": [_story_summary(row, matched) for row, matched in found],
+                "nextToken": found[-1][0]["updatedAt"] if more else None}
+
+    #: The MCP tool that does what a procedure step asks, where there is one. Any other step is done by a person or on the Papyrus command line.
+    _STEP_TOOLS = {"draft": "stories_save-draft", "rated": "stories_set-stars", "publish": "stories_request-publish"}
+
+    def story_next(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
         if principal.is_operator:
             from .story_commands import operator_story_next
 
             return operator_story_next(self.client, lineageId)
+        from .item_stars import item_stars
         from .newsroom_process import _metadata_of, assess
         rows = [row for row in self._story_versions(lineageId) if row.get("versionState") == "current"]
+        if not rows:
+            raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(rows) != 1:
             raise ValueError("Story has no unambiguous current version.")
         current = rows[0]
+        # Over MCP only the Story's own rating is known. A rating counts when a person recorded it (story_rating.rating_evidence).
+        rating = {"required": True, "stars": item_stars(current), "ratedBy": str(current.get("starRatedBy") or "").strip(), "ratedAt": str(current.get("starRatedAt") or "")}
         facts = {"lineage": lineageId, "stage": current.get("stage") or "idea", "versionId": current["id"],
                  "versionNumber": int(current.get("versionNumber") or 1), "body": current.get("bodyMarkus") or "",
                  "metadata": _metadata_of(current), "assignments": [], "assignmentsUnknown": True,
-                 "checkRun": None, "checkRunError": True}
-        return {"procedure": assess(facts)}
+                 "checkRun": None, "checkRunError": True, "rating": rating}
+        assessment = assess(facts)
+        offered = getattr(self, "available_tools", ())
+
+        def brief(row: dict) -> dict:
+            tool = self._STEP_TOOLS.get(row["key"])
+            result = {"key": row["key"], "title": row["title"], "stage": row["stage"], "state": row["state"], "optional": row["optional"],
+                      "tool": tool if tool in offered else None}
+            if verbose:
+                result.update(role=row["role"], status=row["status"], manual=row["manual"], versioned=row["versioned"])
+            return result
+
+        return {"procedure": {"stage": assessment["stage"], "next": brief(assessment["next"]) if assessment["next"] else None,
+                              "skipped": [brief(row) for row in assessment["skipped"]], "steps": [brief(row) for row in assessment["steps"]],
+                              "note": "A step with no tool is done by a person or on the Papyrus command line; this server cannot run it."}}
 
     def _assignment(self, row: dict) -> dict:
         return {key: row[key] for key in ("id", "itemLineageId", "title", "status", "assignmentTypeKey", "priority", "summary", "createdAt", "updatedAt") if key in row}
@@ -325,10 +502,10 @@ class StaffReads(StaffStoryWrites):
 
             return operator_assignment_show(self.client, id)
         if getattr(self.client, "tenant_id", None):
-            raise PermissionError("Assignments lack a tenant ownership key.")
+            raise ToolForbidden("Assignments lack a tenant ownership key.")
         row = self.client.get_record("Assignment", id)
         if row is None or not row.get("itemLineageId"):
-            raise ValueError("Assignment has no scoped Story.")
+            raise NotFound(f"Assignment {_shown(id)} was not found.")
         self._story_current(principal, lineageId=row["itemLineageId"])
         return {"assignment": self._assignment(row)}
 
@@ -338,11 +515,14 @@ class StaffReads(StaffStoryWrites):
             from .assignments_commands import operator_assignments_list
 
             return operator_assignments_list(self.client, queue=queue, status=status, assignment_type=type, section=section)
-        if storyLineageId is None or any(value is not None for value in (queue, status, type, section)):
-            raise ValueError("Invalid tool arguments.")
+        if storyLineageId is None:
+            raise InvalidArgument("Missing required argument: storyLineageId.", field="storyLineageId")
+        for name, value in (("queue", queue), ("status", status), ("type", type), ("section", section)):
+            if value is not None:
+                raise InvalidArgument(f"Invalid argument: {name}. It is only available on the command line.", field=name)
         self._story_current(principal, lineageId=storyLineageId)
         if getattr(self.client, "tenant_id", None):
-            raise PermissionError("Assignment indexes lack a tenant ownership key.")
+            raise ToolForbidden("Assignment indexes lack a tenant ownership key.")
         operation = """query StoryAssignments($itemLineageId: ID!, $limit: Int!, $nextToken: String) {
           listAssignmentsByItemLineageAndCreatedAt(itemLineageId: $itemLineageId, limit: $limit, nextToken: $nextToken) {
             items { id itemLineageId title status assignmentTypeKey priority summary createdAt updatedAt }
@@ -356,7 +536,7 @@ class StaffReads(StaffStoryWrites):
         self._reference_scope()  # SemanticNode, like Reference, has no tenant key.
         page = self._concept_page({"and": [{"lineageId": {"eq": id}}, {"versionState": {"eq": "current"}}]}, 100, None)
         if page.get("nextToken") or len(page.get("items", [])) != 1:
-            raise ValueError("Concept has no unambiguous current version.")
+            raise NotFound(f"Concept {_shown(id)} was not found.")
         return {"concept": page["items"][0]}
 
     def _concept_page(self, filter_: dict, limit: int, token: str | None) -> dict:
@@ -381,7 +561,7 @@ class StaffReads(StaffStoryWrites):
             raise ValueError("Review subject is invalid.")
         if getattr(self.client, "tenant_id", None):
             if subject.get("type") != "story" or not subject.get("id"):
-                raise PermissionError("Review has no scoped Story.")
+                raise ToolForbidden("Review has no scoped Story.")
             self._story_current(principal, lineageId=subject["id"])
         return {key: review[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}
 
@@ -391,10 +571,10 @@ class StaffReads(StaffStoryWrites):
 
             return {"review": get_review(self.client, id)}
         if getattr(self.client, "tenant_id", None):
-            raise PermissionError("Reviews lack a tenant ownership key.")
+            raise ToolForbidden("Reviews lack a tenant ownership key.")
         row = self.client.get_record("ReviewRequest", id)
         if not row:
-            raise ValueError("Review not found.")
+            raise NotFound(f"Review {_shown(id)} was not found.")
         return {"review": self._scope_review(principal, row)}
 
     def review_answer(self, principal: Principal, *, id: str, decision: str, expectedRevision: str | None = None,
@@ -404,9 +584,9 @@ class StaffReads(StaffStoryWrites):
 
             return operator_review_answer(self.client, id, decision=decision, feedback=feedback, steer=steer)
         if expectedRevision is None:
-            raise ValueError("Invalid tool arguments.")
+            raise InvalidArgument("Missing required argument: expectedRevision.", field="expectedRevision")
         if getattr(self.client, "tenant_id", None):
-            raise PermissionError("Reviews lack a tenant ownership key.")
+            raise ToolForbidden("Reviews lack a tenant ownership key.")
         from .review_requests import answer_review
         from .operator_errors import GraphQLRequestError
         client = self.client
@@ -426,18 +606,18 @@ class StaffReads(StaffStoryWrites):
                         "state": {"eq": "open"}, "updatedAt": {"eq": expectedRevision}}})
                 except GraphQLRequestError as error:
                     if "ConditionalCheckFailed" in str(error):
-                        raise ValueError("stale_revision: The review changed.") from error
+                        raise StaleRevision("The review changed. Read it again and retry.") from error
                     raise
                 if not result.get("updateReviewRequest"):
-                    raise ValueError("stale_revision: The review changed.")
+                    raise StaleRevision("The review changed. Read it again and retry.")
 
         row = client.get_record("ReviewRequest", id)
         if not row or row.get("state") != "open" or row.get("updatedAt") != expectedRevision:
-            raise ValueError("stale_revision: The review changed.")
+            raise StaleRevision("The review changed. Read it again and retry.")
         self._scope_review(principal, row)
         from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
         if row.get("raisedBy") == PUBLISH_GATE_RAISER:
-            raise PermissionError("Publish approval requires a person.")
+            raise ToolForbidden("Publish approval requires a person.")
         result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}", feedback=feedback, steer=steer, roles=["editor"])
         return {"review": {key: result[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 
@@ -447,13 +627,16 @@ class StaffReads(StaffStoryWrites):
             from .review_requests import operator_reviews_list
 
             return operator_reviews_list(self.client, state=state, mode=mode, raised_by=raisedBy, subject_type=subjectType, subject_id=subjectId)
-        if subjectType is None or subjectId is None or raisedBy is not None:
-            raise ValueError("Invalid tool arguments.")
+        for name, missing in (("subjectType", subjectType is None), ("subjectId", subjectId is None)):
+            if missing:
+                raise InvalidArgument(f"Missing required argument: {name}.", field=name)
+        if raisedBy is not None:
+            raise InvalidArgument("Invalid argument: raisedBy. It is only available on the command line.", field="raisedBy")
         if getattr(self.client, "tenant_id", None):
-            raise PermissionError("Reviews lack a tenant ownership key.")
+            raise ToolForbidden("Reviews lack a tenant ownership key.")
         from .review_requests import STATES, read_review, rows_in_state
         if state is not None and state not in STATES:
-            raise ValueError("Invalid tool arguments.")
+            raise InvalidArgument(f"Invalid argument: state. Expected one of: {', '.join(STATES)}.", field="state")
         # Read from the state index, each state's partition when none is named; nextToken is how many matching rows were already returned.
         offset = int(nextToken) if nextToken and nextToken.isdigit() else 0
         def about_the_subject(row: dict) -> bool:
