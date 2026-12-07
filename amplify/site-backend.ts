@@ -40,9 +40,10 @@ import { PROSPECTUS_SIGN_IN_CALLBACK_PATH, addProspectusGoogleOnlyClient, cliFed
 import { cliLoginBrokerCode, cliLoginPagesCode } from "./cli-login/bundle";
 import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-login/remote-login";
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
+import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
 import { addMcpTools, mcpBrowserOptions, readerPublication } from "./mcp-tools/resource";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
-import { cognitoAuthorizeEndpoint } from "./cli-login/cognito-endpoint";
+import { cognitoAuthorizeEndpoint, cognitoTokenEndpoint } from "./cli-login/cognito-endpoint";
 import { defineSiteData } from "./data/resource";
 import { agentPieces } from "./agents/pieces";
 import { enableItemStream } from "./agents/item-change-feed";
@@ -267,7 +268,24 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }
 
   const mcpPlan = planMcpOAuth(featureFlags.mcp, process.env);
-  const mcpOAuth = mcpPlan ? addMcpOAuth(backend.createStack("McpOAuth"), mcpPlan) : undefined;
+  // Renewable staff access (off unless the site opts in): a distinct Google-only app client for connected agents, never trusted on the identity pool.
+  const mcpStaffPlan = planMcpStaffClient(featureFlags, mcpPlan, authConfig.disableGoogleOAuth === true);
+  const mcpStaffClient = mcpStaffPlan ? addMcpStaffClient(backend.auth.stack, backend.auth.resources.userPool, mcpStaffPlan) : undefined;
+  if (mcpStaffClient) {
+    assertDistinctMcpClients({
+      web: backend.auth.resources.userPoolClient.userPoolClientId,
+      cli: prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient ? prospectusGoogleOnlyClient.ref : undefined,
+      mcp: mcpStaffClient.ref,
+    });
+  }
+  const mcpStaffProvider = mcpStaffPlan && mcpStaffClient ? {
+    userPoolId: backend.auth.resources.userPool.userPoolId,
+    region: backend.auth.stack.region,
+    clientId: mcpStaffClient.ref,
+    redirectUri: mcpStaffPlan.callbackUrl,
+    tokenEndpoint: cognitoTokenEndpoint(backend.auth.stack),
+  } : undefined;
+  const mcpOAuth = mcpPlan ? addMcpOAuth(backend.createStack("McpOAuth"), mcpPlan, undefined, mcpStaffProvider) : undefined;
   const readerResource = (backend as unknown as { readerActions?: { resources: { lambda: LambdaFunction } } }).readerActions;
   const mcpTools = mcpPlan ? addMcpTools(backend.createStack("McpTools"), mcpPlan, {
     endpoint: backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl,
@@ -563,11 +581,14 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     (backend.categoryAction.resources.lambda as LambdaFunction).addEnvironment("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true");
   }
   // The CLI's own sign-in client, so the curation delegation routes can tell a CLI session from the Newsroom's: a token's client is signed by
-  // Cognito, so an agent working in an editor's CLI session can ask for a delegation but cannot approve it. Without this variable (the CLI is on the
-  // web client with the Newsroom) a signed-in session can do neither, and only an operator on AWS credentials can ask (docs/story-reporting.md).
+  // Cognito, so an agent working in an editor's CLI session can ask for a delegation but cannot approve it. Without a separate CLI client,
+  // signed-in sessions cannot ask or relay, while the configured web client can approve an operator's request (docs/story-reporting.md).
+  (backend.categoryAction.resources.lambda as LambdaFunction).addEnvironment("CURATION_WEB_CLIENT_ID", backend.auth.resources.userPoolClient.userPoolClientId);
   if (prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient) {
     (backend.categoryAction.resources.lambda as LambdaFunction).addEnvironment("CURATION_CLI_CLIENT_ID", prospectusGoogleOnlyClient.ref);
   }
+  // The MCP agent's own client, so a connected agent can decide as the person but never approve a delegation (docs/story-reporting.md).
+  if (mcpStaffClient) (backend.categoryAction.resources.lambda as LambdaFunction).addEnvironment("CURATION_MCP_CLIENT_ID", mcpStaffClient.ref);
   // A backend that carries a tenant but serves one publication says so (exactly "true"), which lets an editor add References
   // (docs/multi-tenancy.md). Only content-actions runs Reference intake with the tenant set; the monitoring-view Lambda never gets the tenant.
   if (backendTenantId !== "" && (process.env.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true") {
@@ -909,7 +930,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   backend.addOutput({
     custom: {
       publicForms: { endpoint: publicFormsEndpoint },
-      ...(mcpOAuth ? { mcpOAuth } : {}),
+      ...(mcpOAuth ? { mcpOAuth: { ...mcpOAuth, ...(mcpStaffProvider && mcpStaffClient ? { staff: { clientId: mcpStaffProvider.clientId, redirectUri: mcpStaffProvider.redirectUri, authorizeEndpoint: cognitoAuthorizeEndpoint(backend.auth.stack) } } : {}) } } : {}),
       ...(mcpTools ? { mcpTools: { ...mcpTools, ...mcpBrowserOptions(process.env) } } : {}),
       // Lets the operator CLI re-project on publish without PAPYRUS_PUBLICATION_KIND / PAPYRUS_CONTENT_ACTIONS_FUNCTION (PPY-0c0b75).
       publication:

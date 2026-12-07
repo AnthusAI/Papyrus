@@ -11,6 +11,8 @@ export type SiteBackendFeatureFlags = {
   /** The CLI signs in on the site's registered Prospectus federation client instead of the main web client. */
   cliOnFederationClient: boolean;
   mcp: boolean;
+  /** Renewable staff MCP access: a distinct Google-only Cognito app client for connected agents. Needs `mcp`. Off unless a site turns it on. */
+  mcpRenewableStaff: boolean;
 };
 
 export type SiteBackendFeatureInput = Partial<SiteBackendFeatureFlags> | undefined;
@@ -85,6 +87,7 @@ export function resolveSiteBackendFeatureFlags(
     // Off for every site, the legacy production pipeline included: it adds a public function URL and a Cognito callback.
     cliRemoteLogin: features?.cliRemoteLogin ?? readBooleanEnvFlag(environment, "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", false),
     mcp: features?.mcp ?? readBooleanEnvFlag(environment, "PAPYRUS_ENABLE_MCP", false),
+    mcpRenewableStaff: features?.mcpRenewableStaff ?? readBooleanEnvFlag(environment, "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", false),
     cliOnFederationClient: features?.cliOnFederationClient ?? readBooleanEnvFlag(environment, "PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT", false),
   };
 }
