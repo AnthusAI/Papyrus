@@ -24,10 +24,17 @@
       "text": "Ryan selected @0nmachines bookmarks for the first live Machines on Machines test. Read a bounded batch with a separate bookmark read grant; leave announcements untouched. If the batch was saved in a dedicated folder, scope the scan to that folder. Preview unique public destinations without writing, then verify each new Reference is accepted and any existing decision is unchanged. Keep private selection metadata out of References.",
       "created_at": "2026-12-07T00:18:34.158518Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f07affa4-ef84-40c0-a91f-3e70e6ba6504",
+      "author": "home",
+      "text": "Live pilot verified both read scopes and both X reads. The existing Reference intake rejects the configured canonical corpus because its key differs from the publication slug. Fix scoped to the shared monitor with no new schema, permission, API spend or site deployment.",
+      "created_at": "2026-12-07T21:38:28.864407Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-06T23:36:29.197517Z",
-  "updated_at": "2026-12-07T00:18:34.158969Z",
+  "updated_at": "2026-12-07T21:38:28.864698Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

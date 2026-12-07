@@ -72,7 +72,7 @@ def listing_for(client) -> ReferenceListing | None:
 
 class ReferenceIntake:
     def __init__(self, client, monitor: Monitor, *, auth_mode: str, persist=None, listing: ReferenceListing | None = None,
-                 tenant_id: str | None = None):
+                 tenant_id: str | None = None, canonical_corpus_key: str | None = None):
         if auth_mode != "iam":
             raise ValueError("This Monitor worker requires explicitly configured IAM; editorial-session intake is owned by PR367. No IAM fallback.")
         # `tenant_id` is the tenant the publication names (its router entry's `tenantId`), or None. The client must be scoped to exactly that tenant:
@@ -84,7 +84,7 @@ class ReferenceIntake:
             raise ValueError("Monitor endpoint/tenant binding does not match the selected worker client")
         corpora = [r for r in own_corpora(client.list_records("KnowledgeCorpus"), tenant_id) if r.get("role") == "canonical"]
         if (len(corpora) != 1 or corpora[0].get("id") != monitor.corpus_id
-                or knowledge_corpus_id({"key": monitor.publication}, tenant_id) != monitor.corpus_id):
+                or knowledge_corpus_id({"key": canonical_corpus_key or monitor.publication}, tenant_id) != monitor.corpus_id):
             raise ValueError("Monitor binding requires the publication's single verified canonical KnowledgeCorpus")
         self.client, self.monitor = client, monitor
         self.listing = listing   # a run that delivers many items passes one, so the table is read once (see ReferenceListing); without it each delivery reads the table
