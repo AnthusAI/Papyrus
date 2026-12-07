@@ -8,6 +8,7 @@ import { mcpOAuthClients } from "./oauth-clients";
 import { createOAuthHttp, oauthMetadata, type StaffProvider } from "./oauth-http";
 import { cognitoStaffProvider } from "./staff-provider";
 import { invokeMcpOAuth, mcpOAuthConfig } from "./oauth-runtime";
+import { acceptHandoffTicket, clearReaderCookie, handoffReaderIdentity, handoffStartUrl, sealHandoffRequest, splitReaderConfig, splitReaderRequested } from "./reader-handoff";
 
 /** Preserve only the trusted fixed return path, never parameters supplied by the browser. */
 export function mcpReaderSignInRequest(origin: string, request: Request): NextRequest {
@@ -28,6 +29,25 @@ export function renewableStaffProvider(origin: string, env: Record<string, strin
   return cognitoStaffProvider({ domain: auth.oauth.domain, clientId, redirectUri: `${origin}/mcp/callback` });
 }
 
+/**
+ * The reader handoff for a site whose public origin differs from the MCP origin, or undefined when the site has not opted in.
+ * An opted-in site with unusable origins is logged and has no reader sign-in: it never falls back to the same-origin path.
+ */
+export function siteReaderHandoff(origin: string, secret: string, env: Record<string, string | undefined> = process.env) {
+  if (!splitReaderRequested(env)) return undefined;
+  try {
+    const config = splitReaderConfig(origin, env);
+    return {
+      config,
+      handoff: {
+        start: (handle: string, pending: { expires: number }) => handoffStartUrl(config, sealHandoffRequest(secret, config, handle, pending.expires)),
+        accept: (ticket: string, handle: string, pending: { expires: number }) => acceptHandoffTicket(secret, config, ticket, handle, pending.expires),
+        clearCookie: clearReaderCookie,
+      },
+    };
+  } catch (error) { logOAuthUnavailable("reader_handoff_config", error, "reader"); return null; }
+}
+
 /** Configuration is operator-provided; never use Host or client parameters as the issuer. */
 export async function siteOAuth() {
   const config = mcpOAuthConfig();
@@ -35,11 +55,13 @@ export async function siteOAuth() {
   if (!config || !clients) return null;
   const secret = await loadProspectusSessionSealingSecret();
   if (!secret) throw new Error("Consent secret unavailable");
+  const split = siteReaderHandoff(config.origin, secret);
   return createOAuthHttp({
-    origin: config.origin, clients, staffProvider: renewableStaffProvider(config.origin), readerSignInAvailable: process.env.PAPYRUS_SITE_ORIGIN === config.origin,
-    readerSignIn: request => handleProspectusSignInStart(mcpReaderSignInRequest(config.origin, request)),
+    origin: config.origin, clients, staffProvider: renewableStaffProvider(config.origin),
+    readerSignInAvailable: split === undefined ? process.env.PAPYRUS_SITE_ORIGIN === config.origin : split !== null,
+    ...(split ? { readerHandoff: split.handoff } : { readerSignIn: request => handleProspectusSignInStart(mcpReaderSignInRequest(config.origin, request)) }),
     invoke: request => invokeMcpOAuth(request),
-    identity: (request, kind) => verifiedSiteIdentity(config.origin, secret, request, kind),
+    identity: (request, kind) => split && kind === "reader" ? Promise.resolve(handoffReaderIdentity(secret, split.config, request)) : verifiedSiteIdentity(config.origin, secret, request, kind),
   });
 }
 

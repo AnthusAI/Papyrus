@@ -46,9 +46,13 @@ The site backend provisions the conditional Story draft mutation and its transac
 
 The protected resource is `<console-origin>/api/mcp`. Its challenge points to `/api/mcp/oauth/resource`. Authorization server metadata is at `/.well-known/oauth-authorization-server`, the browser consent page is at `/mcp/authorize` (with `/mcp/callback` for the opt-in renewable staff provider and `/mcp/sign-in` for same-tab newsroom sign-in), and the authorization, token and revocation endpoints are under `/api/mcp/oauth/`. A CMS behind an edge distribution must forward all these routes and preserve authorization headers and OAuth query parameters. See [MCP OAuth](mcp-oauth.md).
 
-OAuth clients use authorization code with PKCE S256 and registered redirects. Access tokens last at most 15 minutes. Refresh stops at the upstream browser session expiry, when the user must authorize again. Staff use Google/Cognito. Readers use a valid Prospectus site subject and can authorize only when the CMS and public site share the same canonical origin. Reader writes follow the existing Reader Steering production switch and policy.
+OAuth clients use authorization code with PKCE S256 and registered redirects. Access tokens last at most 15 minutes. Refresh stops at the upstream browser session expiry, when the user must authorize again. Staff use Google/Cognito. Readers use a valid Prospectus site subject. They can authorize when the CMS and public site share the same canonical origin, or, on a site that opts in with `cms.mcp.splitReader`, when the console is on its own origin (see below). Reader writes follow the existing Reader Steering production switch and policy.
 
 For a reproducible, not-yet-run ChatGPT host trial and registered public-client manifest example, see [MCP host trial](mcp-host-trial.md).
+
+## Reader sign-in when the console has its own origin
+
+Off by default and a separate opt-in on top of MCP: `"splitReader": true` in `cms.mcp` (site.json) sets `PAPYRUS_MCP_SPLIT_READER` on the production branch. It needs `cms.mcp.enabled` and a `cms.consoleOrigin` different from `cms.siteOrigin`. Without it a split-origin site keeps reader authorization unavailable, exactly as before; a site that opts in with unusable origins logs `reader_handoff_config` and also offers no reader sign-in, and never falls back to the same-origin path. The public site's edge must forward `/mcp/reader-handoff` to the CMS, in addition to the Prospectus sign-in routes it already forwards. Editorial (staff) sign-in is unchanged. The design, the sealed values and what each side checks are in [MCP OAuth](mcp-oauth.md#reader-sign-in-across-origins).
 
 ## Renewable staff access
 

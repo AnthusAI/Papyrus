@@ -24,7 +24,7 @@ const branchVariables = (template: any, branchName: string) => {
   const branch = resources(template, "AWS::Amplify::Branch").find((b) => b.Properties.BranchName === branchName);
   return Object.fromEntries(branch.Properties.EnvironmentVariables.map((v: any) => [v.Name, v.Value]));
 };
-const MCP_KEYS = ["PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT"];
+const MCP_KEYS = ["PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_MCP_SPLIT_READER"];
 
 test("enabled MCP sets the four variables and the invoker is the compute role", () => {
   const template = synth(withMcp({ enabled: true, oauthClients: CLIENTS }));
@@ -57,6 +57,18 @@ test("renewable staff access is off unless the site asks for it, and needs MCP",
   assert.equal(on.PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF, "true");
   assert.throws(() => parseSiteConfig(withMcp({ enabled: false, oauthClients: CLIENTS, renewableStaff: true })), /cms\.mcp\.renewableStaff/);
   assert.throws(() => parseSiteConfig(withMcp({ enabled: true, oauthClients: CLIENTS, renewableStaff: "yes" })), /cms\.mcp\.renewableStaff/);
+});
+
+test("split-origin reader sign-in is off unless the site asks for it, and needs MCP on a console origin", () => {
+  const plain = branchVariables(synth(withMcp({ enabled: true, oauthClients: CLIENTS })), "main");
+  assert.equal(plain.PAPYRUS_MCP_SPLIT_READER, undefined, "default off");
+  assert.equal(branchVariables(synth(withMcp({ enabled: true, oauthClients: CLIENTS, splitReader: false })), "main").PAPYRUS_MCP_SPLIT_READER, undefined);
+  const on = synth(withMcp({ enabled: true, oauthClients: CLIENTS, splitReader: true }));
+  assert.equal(branchVariables(on, "main").PAPYRUS_MCP_SPLIT_READER, "true");
+  assert.throws(() => parseSiteConfig(withMcp({ enabled: false, oauthClients: CLIENTS, splitReader: true })), /cms\.mcp\.splitReader/);
+  assert.throws(() => parseSiteConfig(withMcp({ enabled: true, oauthClients: CLIENTS, splitReader: "yes" })), /cms\.mcp\.splitReader/);
+  assert.throws(() => parseSiteConfig(site((c) => { delete c.cms.consoleOrigin; c.cms.mcp = { enabled: true, oauthClients: CLIENTS, splitReader: true }; })), /cms\.mcp\.splitReader/);
+  assert.throws(() => parseSiteConfig(site((c) => { c.cms.environment = { ...(c.cms.environment ?? {}), PAPYRUS_MCP_SPLIT_READER: "true" }; })), /PAPYRUS_MCP_SPLIT_READER/);
 });
 
 test("an invalid redirect is refused", () => {
