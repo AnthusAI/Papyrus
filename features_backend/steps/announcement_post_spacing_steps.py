@@ -18,7 +18,17 @@ from papyrus_content.announcements import records  # noqa: E402
 from papyrus_content.announcements.attempts import AccountWorker  # noqa: E402
 from papyrus_content.announcements.records import attempt_log  # noqa: E402
 
+from papyrus_content.announcements.spend import SpendLedger  # noqa: E402
+from papyrus_content.spend_ledger_test import FakeLedgerTable  # noqa: E402
+
 from delivery_attempts_steps import attempt, channel_of  # noqa: E402,F401  (the same parsers and fake channel as the attempt specs)
+
+
+def posts_of(context):
+    """The accounts' last-post records: the shared spend ledger's table, one item for each X account, as a runner holds them."""
+    if getattr(context, "last_posts", None) is None:
+        context.last_posts = SpendLedger(FakeLedgerTable(), "site")
+    return context.last_posts
 
 
 def row_for(context, key, channel, account):
@@ -31,7 +41,7 @@ def row_for(context, key, channel, account):
 @step('one worker serves the channel "{channel:Q}" account "{account:Q}" with post spacing of {minutes:d} minutes')
 def worker_with_spacing(context, channel, account, minutes):
     transport = channel_of(context)
-    context.workers[(channel, account)] = AccountWorker(context.deliveries, transport, channel, account, spacing_minutes=minutes)
+    context.workers[(channel, account)] = AccountWorker(context.deliveries, transport, channel, account, spacing_minutes=minutes, posts=posts_of(context))
     context.worker = context.workers[(channel, account)]
 
 
@@ -66,7 +76,7 @@ def decision_delivery_free(context, key, channel, account):
 def open_for_decision_and_die(context, key, channel, account):
     from papyrus_content.announcements.attempts import Attempts
 
-    attempt(context, lambda: Attempts(context.deliveries).open(row_for(context, key, channel, account)["id"], by="worker", now=context.now))
+    attempt(context, lambda: Attempts(context.deliveries, posts_of(context)).open(row_for(context, key, channel, account)["id"], by="worker", now=context.now))
     assert context.error is None, context.error
 
 
@@ -94,8 +104,9 @@ class SpacedSettings:
 class SendingControl:
     """X is on and ready: the settings are only the post spacing."""
 
-    def __init__(self, spacing):
+    def __init__(self, spacing, ledger):
         self.settings = SpacedSettings(spacing)
+        self.ledger = ledger
 
     def ready_to_send(self):
         return self.settings.read()
@@ -105,9 +116,24 @@ class SendingControl:
 def runner_with_spacing(context, account, minutes):
     from papyrus_content.announcements.x_runner import XRunner
 
-    context.x_runner = XRunner(LaterReleaseFirst(context.deliveries), None, channel_of(context), SendingControl({f"x#{account}": minutes}), by="worker")
+    context.x_runner = XRunner(LaterReleaseFirst(context.deliveries), None, channel_of(context), SendingControl({f"x#{account}": minutes}, posts_of(context)), by="worker")
 
 
 @step("the runner sends what is due")
 def runner_sends_due(context):
     context.sent_due = context.x_runner.send_due(context.now)
+
+
+@step('one X runner serves the account "{account:Q}" with post spacing of {minutes:d} minutes')
+def runner_with_plain_spacing(context, account, minutes):
+    from papyrus_content.announcements.x_runner import XRunner
+
+    context.x_runner = XRunner(context.deliveries, None, channel_of(context), SendingControl({f"x#{account}": minutes}, posts_of(context)), by="worker")
+
+
+@step('the Delivery of "{key:Q}" for "{channel:Q}" "{account:Q}" posted at "{when:Q}"')
+def delivery_posted_at(context, key, channel, account, when):
+    """Data as it was before the account's last post was recorded: the Delivery's own attempt log says when it posted, and nothing else does."""
+    row = row_for(context, key, channel, account)
+    entry = {"number": 1, "at": when, "eventId": f"delivery:{row['id']}:a1", "outcome": "sent", "closedAt": when, "by": "worker", "version": 1}
+    context.deliveries._change(row, {"attempts": [entry], "state": "sent"}, by="history", note="posted before spacing was recorded", now=when)

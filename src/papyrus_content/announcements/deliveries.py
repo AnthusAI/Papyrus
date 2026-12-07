@@ -190,25 +190,19 @@ class Deliveries:
         """The account's Deliveries, newest first, one page at a time. Stop reading and no further page is fetched."""
         yield from (dict(row) for row in self.client.iterate_newest_first(INDEX_BY_ACCOUNT, account_key(channel, account_id)))
 
-    def last_post_at(self, channel: str, account_id: str, *, besides: str | None = None) -> str | None:
-        """When the account last posted, or may have: the time of the latest attempt that was sent or has no answer yet (an unanswered attempt may have posted).
-
-        The account's Deliveries are read newest first (by when each was made), one page at a time, and reading stops at the first that has such an attempt;
-        ``besides`` leaves one Delivery out: the one being asked about. Nothing else is read."""
+    def latest_post_at(self, channel: str, account_id: str, *, besides: str | None = None) -> str | None:
+        """The latest time the account posted, or may have, read from its Deliveries: the greatest time of any attempt that was sent or has no answer yet (an unanswered attempt
+        may have posted). Every one of the account's Deliveries is read, so this is not how spacing is kept: it is the one read an account with no recorded last post gets, once
+        (``Attempts.open`` records the answer). Deliveries are listed by when each was made, which is not the order they posted in, so the greatest time is taken, never the first
+        found. ``besides`` leaves one Delivery out: the one being asked about."""
+        latest: str | None = None
         for row in self.for_account(channel, account_id):
             if row["id"] == besides:
                 continue
             times = [str(entry.get("closedAt") or entry["at"]) for entry in attempt_log(row) if entry.get("outcome") in (ATTEMPT_SENT, STARTED, UNKNOWN)]
-            if times:
-                return max(times)
-        return None
-
-    def spacing_until(self, row: Mapping[str, Any], minutes: int) -> str | None:
-        """The time the account's post spacing ends for this Delivery: the account's last post plus ``minutes``. None when the account has not posted."""
-        last = self.last_post_at(row["channel"], row["accountId"], besides=row["id"])
-        if last is None:
-            return None
-        return utc(datetime.fromisoformat(str(utc(last))[:-1] + "+00:00") + timedelta(minutes=int(minutes)))
+            if times and (latest is None or max(times) > latest):
+                latest = max(times)
+        return latest
 
     def due(self, now: str) -> list[dict[str, Any]]:
         """The Deliveries whose earliest pending time is at or before ``now``, from the sparse due index. A Delivery with nothing pending is not in it."""

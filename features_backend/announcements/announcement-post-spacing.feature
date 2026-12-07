@@ -100,3 +100,26 @@ Feature: Post spacing on one account
     Then the Delivery of "story-published:slow-water:first" for "x" "handle-1" is "sent"
     And the Delivery of "story-published:tide-pools:second" for "x" "handle-1" is "ready"
     And exactly 3 posts were made
+
+  Scenario: Two Deliveries released in the same slot never post together, even when a newer Delivery posted long before
+    Given the clock reads "2026-11-17T09:01:00Z"
+    And the decision "story-published:slow-water:older-post" of kind "story_published" is made for the Story "slow-water" with a release time "2026-11-16T20:00:00Z" and these Deliveries
+      | channel | account  | approval | text         |
+      | x       | handle-1 | none     | Posted words |
+    And the Delivery of "story-published:slow-water:older-post" for "x" "handle-1" posted at "2026-11-16T21:00:00Z"
+    And one X runner serves the account "handle-1" with post spacing of 30 minutes
+    And one worker serves the channel "x" account "handle-1" with post spacing of 30 minutes
+    When the clock reads "2026-11-17T09:10:00Z"
+    And the runner sends what is due
+    Then the Delivery of "story-published:slow-water" for "x" "handle-1" is "sent"
+    And the Delivery of "story-published:tide-pools" for "x" "handle-1" is waiting for "post spacing" until "2026-11-17T09:40:00Z"
+    And the Delivery of "story-published:slow-water" for "x" "handle-2" is "sent"
+    And exactly 2 posts were made
+    When the clock reads "2026-11-17T09:39:59Z"
+    And the runner sends what is due
+    Then the Delivery of "story-published:tide-pools" for "x" "handle-1" is "ready"
+    And exactly 2 posts were made
+    When the clock reads "2026-11-17T09:40:00Z"
+    And the runner sends what is due
+    Then the Delivery of "story-published:tide-pools" for "x" "handle-1" is "sent"
+    And exactly 3 posts were made
