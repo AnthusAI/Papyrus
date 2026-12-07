@@ -44,3 +44,11 @@ Feature: A site turns on its MCP service with cms.mcp in site.json
     Then PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF is not set on any branch
     And a site that sets cms.mcp.renewableStaff true gets it "true" on the production branch only
     And renewableStaff without cms.mcp.enabled is refused
+
+  Scenario: Split-origin reader sign-in is a separate opt-in that defaults off
+    Given a site with cms.mcp enabled and a console origin on its own host
+    When the app shell template is synthesized
+    Then PAPYRUS_MCP_SPLIT_READER is not set on any branch
+    And a site that sets cms.mcp.splitReader true gets it "true" on the production branch
+    And splitReader without cms.mcp.enabled or without a console origin is refused
+    And the template manages the variable so it cannot be set by hand

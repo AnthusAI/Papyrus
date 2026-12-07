@@ -12,7 +12,16 @@ export type StaffProvider = {
   /** The provider's authorization URL. The code it returns is exchanged only by the grant service, after consent. */
   start(values: { state: string; nonce: string; challenge: string }): string;
 };
+/** Reader sign-in on a separate public-site origin (lib/mcp/reader-handoff.ts). Absent unless the site opts in. */
+export type ReaderHandoff = {
+  /** The public-site URL that signs the reader in and returns a ticket for exactly this pending connection. */
+  start(handle: string, pending: PendingView): string;
+  /** The cookie that carries the verified reader to consent, or null when the ticket is not valid for this pending connection. */
+  accept(ticket: string, handle: string, pending: PendingView): string | null;
+  clearCookie: string;
+};
 type Options = {
+  readerHandoff?: ReaderHandoff;
   readerSignInAvailable?: boolean; readerSignIn?: (request: Request) => Promise<Response>;
   staffSignInPath?: string; staffProvider?: StaffProvider;
   origin: string; clients: Record<string, string[]>;
@@ -96,11 +105,14 @@ export function createOAuthHttp(options: Options) {
     target.searchParams.set("iss", origin);
     if (pending.host_state) target.searchParams.set("state", pending.host_state);
     if ("code" in outcome) target.searchParams.set("code", outcome.code); else target.searchParams.set("error", outcome.error);
-    return new Response(null, { status: 303, headers: { ...noStore, Location: target.href, "Set-Cookie": clearCookie, "Referrer-Policy": "no-referrer" } });
+    const headers = new Headers({ ...noStore, Location: target.href, "Referrer-Policy": "no-referrer" });
+    headers.append("Set-Cookie", clearCookie);
+    if (options.readerHandoff) headers.append("Set-Cookie", options.readerHandoff.clearCookie);
+    return new Response(null, { status: 303, headers });
   };
   const signInPage = () => {
     const links = [`<p><a href="/mcp/authorize?sign_in=staff">Sign in to the newsroom</a></p>`,
-      options.readerSignInAvailable === false || !options.readerSignIn ? "<p>Reader authorization is unavailable on this console.</p>" : '<p><a href="/mcp/authorize?sign_in=reader">Sign in as a reader</a></p>'].join("");
+      options.readerSignInAvailable === false || (!options.readerSignIn && !options.readerHandoff) ? "<p>Reader authorization is unavailable on this console.</p>" : '<p><a href="/mcp/authorize?sign_in=reader">Sign in as a reader</a></p>'].join("");
     return page(401, "Sign in to continue", `${links}<p>You will return to this connection in this tab.</p>`);
   };
   return {
@@ -124,8 +136,25 @@ export function createOAuthHttp(options: Options) {
       if (request.method === "GET") {
         const signIn = new URL(request.url).searchParams.get("sign_in");
         if (signIn === "reader") {
-          if (options.readerSignInAvailable === false || !options.readerSignIn) return failure(404, "invalid_request");
+          if (options.readerSignInAvailable === false) return failure(404, "invalid_request");
+          if (options.readerHandoff) {
+            try { return new Response(null, { status: 303, headers: { ...noStore, Location: options.readerHandoff.start(handle, pending), "Referrer-Policy": "no-referrer" } }); }
+            catch (error) { logOAuthUnavailable("reader_handoff_start", error, "reader"); return unavailablePage(); }
+          }
+          if (!options.readerSignIn) return failure(404, "invalid_request");
           return options.readerSignIn(request);
+        }
+        const ticket = new URL(request.url).searchParams.get("handoff");
+        if (ticket !== null) {
+          // The ticket arrives in the URL once; it is exchanged for a host-only cookie and the address is replaced so it is never kept in history.
+          if (!options.readerHandoff) return failure(404, "invalid_request");
+          let cookie: string | null;
+          try { cookie = options.readerHandoff.accept(ticket, handle, pending); }
+          catch (error) { logOAuthUnavailable("reader_handoff_accept", error, "reader"); return unavailablePage(); }
+          if (!cookie) return page(400, "Sign-in could not be completed", '<p>The reader sign-in expired or did not belong to this connection.</p><p><a href="/mcp/authorize">Return to authorization</a></p>');
+          const headers = new Headers({ ...noStore, Location: `${origin}/mcp/authorize`, "Referrer-Policy": "no-referrer" });
+          headers.append("Set-Cookie", cookie);
+          return new Response(null, { status: 303, headers });
         }
         if (signIn === "staff") {
           if (!options.staffProvider) return new Response(null, { status: 303, headers: { ...noStore, Location: options.staffSignInPath ?? "/mcp/sign-in" } });

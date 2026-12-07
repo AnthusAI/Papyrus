@@ -27,6 +27,11 @@ module.exports = {
     require: ["features/step_definitions/mcp-connections.steps.js"],
     format: ["summary"],
   },
+  mcpSplitReader: {
+    paths: ["features/mcp/split-origin-reader.feature"],
+    require: ["features/step_definitions/mcp-split-reader.steps.js"],
+    format: ["summary"],
+  },
   mcpOAuthDiagnostics: {
     paths: ["features/mcp/oauth-diagnostics.feature"],
     require: ["features/step_definitions/mcp-oauth-diagnostics.steps.js"],
