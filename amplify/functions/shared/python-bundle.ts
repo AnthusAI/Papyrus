@@ -202,6 +202,18 @@ export function checkoutBundleInputsHash(options: Pick<PythonBundleOptions, "fun
 }
 
 /**
+ * What the Python code of a bundle is, as a string that changes exactly when the code the Lambda runs can change: in checkout mode the handler and the
+ * `src/` modules (`checkoutBundleInputsHash`) and the function's `requirements.txt`; in package mode the pinned package spec and the requirements list.
+ * The post-deploy render's fingerprint reads it (`amplify/publication/render-fingerprint.ts`).
+ */
+export function bundleCodeFingerprint(options: Pick<PythonBundleOptions, "functionDir" | "modules" | "requirements">): string {
+  if (isPackageMode()) return `package:${pipSpec()}:${(options.requirements ?? []).join(",")}`;
+  const requirementsPath = path.join(packageRoot, "amplify/functions", options.functionDir, "requirements.txt");
+  const requirements = fs.existsSync(requirementsPath) ? createHash("sha256").update(fs.readFileSync(requirementsPath)).digest("hex") : "none";
+  return `checkout:${checkoutBundleInputsHash(options)}:requirements:${requirements}`;
+}
+
+/**
  * CDK Code for a Python Lambda. In package mode the asset hash is derived
  * from the pinned version and pip spec instead of hashing the package root.
  */

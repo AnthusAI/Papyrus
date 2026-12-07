@@ -330,10 +330,11 @@ def previous_token(context, token: str) -> None:
 def probe(context, token: str, *, function_fails: bool) -> dict:
     event = {
         "RequestType": "Update",
+        "StackId": "arn:aws:cloudformation:us-east-1:123456789012:stack/reproject/abc",
         "ResourceProperties": {"DeployToken": token, "FunctionName": "content-actions", "Task": "deploy-render"},
         "OldResourceProperties": {"DeployToken": context.old_token},
     }
-    arguments = {"event": event}
+    arguments = {"event": event, "stackStatus": getattr(context, "stack_status", "UPDATE_IN_PROGRESS"), "stackStatusError": getattr(context, "stack_status_error", False)}
     if function_fails:
         arguments.update(functionError="Unhandled", payload={"errorMessage": "the render function crashed"})
     done = subprocess.run(
@@ -351,6 +352,11 @@ def rolled_back(context, token: str) -> None:
 @when('CloudFormation updates the render resource to the token "{token}" and the render function fails')
 def updated(context, token: str) -> None:
     context.outcome = probe(context, token, function_fails=True)
+
+
+@when('CloudFormation updates the render resource to the token "{token}" and the render function succeeds')
+def updated_and_succeeds(context, token: str) -> None:
+    context.outcome = probe(context, token, function_fails=False)
 
 
 @then("the resource update succeeds without invoking the render function")
