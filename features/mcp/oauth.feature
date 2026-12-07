@@ -55,6 +55,18 @@ Feature: Authorize an MCP client
     When the person clicks Allow and the site has already read the consent form
     Then the site still verifies who is signed in instead of reporting authorization unavailable
 
+  Scenario: A connected client stays signed in when it refreshes without resending the resource
+    Given a client has a registered HTTPS callback
+    When the client refreshes its access token without the resource indicator, as standard OAuth clients do
+    Then the refresh succeeds for the resource the grant was issued for
+    And a refresh that names a different resource is refused with a description of what was wrong
+
+  Scenario: Public clients may authenticate the way common OAuth libraries do
+    Given a client has a registered HTTPS callback
+    When the client sends an empty client secret or HTTP Basic with an empty secret
+    Then the token request is accepted
+    And a real secret, a mismatched client or another authorization scheme is refused with a description
+
   Scenario: A reader starts sign-in from a pending authorization
     Given a pending client authorization and a signed-out reader
     When the reader follows the clean sign-in link

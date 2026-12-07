@@ -3,7 +3,7 @@
   "title": "MCP OAuth token refresh rejects standard clients with 400 invalid_request when resource is omitted",
   "description": "## User impact\nA user signs in to `papyrus-mom` (https://newsroom.machines-on-machines.anth.us/api/mcp) and can list tools immediately, but 15 minutes later when the access token expires, the next tool call fails with:\n\n`Post \"https://newsroom.machines-on-machines.anth.us/api/mcp\": oauth2: \"invalid_request\"`\n\nThe user has to manually re-authorize every 15 minutes instead of staying signed in for a week.\n\n## Root cause observed\nIn `lib/mcp/oauth-http.ts`, the `/api/mcp/oauth/token` handler unconditionally enforces:\n`if (!Object.hasOwn(clients, client) || tokenResource !== resource || p.has(\"client_secret\") || request.headers.has(\"authorization\")) return failure(400, \"invalid_request\");`\n\nStandard OAuth2 clients (including Antigravity's `golang.org/x/oauth2` transport) send `resource` on `authorization_code` exchange, but do **not** resend RFC 8707 `resource` on `grant_type=refresh_token` requests (the refresh grant is already bound to `row[\"resource\"]` in DynamoDB). Some clients may also send an empty `client_secret=\"\"` or Basic Auth on refresh.\n\n## Expected behavior (Product / User acceptance)\n1. On `grant_type=refresh_token`, `resource` is optional: default to the server's canonical `resource` when omitted, and reject only if a mismatched `resource` is supplied.\n2. Tolerate empty `client_secret=\"\"` for public clients where safe (never accept a non-empty secret).\n3. Return a clear `error_description` on 400 responses so client interop failures are diagnosable without guessing.\n4. Pair with PPY-9bf332 / PPY-cc5b44 (and PPY-c898ac / PPY-cf2ab5) so an authorized staff connection stays signed in and renews smoothly for up to 7 days without manual re-authorization.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 0,
   "assignee": null,
   "creator": null,
@@ -13,9 +13,17 @@
     "auth"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6d78995c-d980-48cc-bd88-3084be512d29",
+      "author": "home",
+      "text": "In progress 2026-12-07: fix on branch fix/PPY-3dec39-mcp-refresh-resource. Refresh no longer requires the RFC 8707 resource (defaults to the grant's resource; a different one is still refused). Public clients may send client_secret=\"\" or HTTP Basic with an empty secret (golang.org/x/oauth2's first try). 400s now carry error_description. Tests and 2 Gherkin scenarios added; mcpOAuth profile 20/20 pass. Closes when Antigravity stays connected past the 15-minute token expiry on MoM.",
+      "created_at": "2026-12-07T22:58:36.132901Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T22:51:12.715552Z",
-  "updated_at": "2026-12-07T22:51:12.715655Z",
+  "updated_at": "2026-12-07T22:58:36.133267Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
