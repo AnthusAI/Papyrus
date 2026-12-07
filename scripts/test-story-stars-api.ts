@@ -105,7 +105,11 @@ async function main() {
     require: (name: string) => { assert.ok(Object.hasOwn(modules, name), `no unmocked cloud or network dependency: ${name}`); return modules[name]; },
   });
   const handler = fixtureModule.exports.handler!;
-  const editor = { sub: "fixture-editor", claims: { sub: "fixture-editor", email: "fixture@example.test", "cognito:groups": ["editor"] } };
+  environment.env.CURATION_WEB_CLIENT_ID = "web-fixture-client";
+  environment.env.CURATION_MCP_CLIENT_ID = "mcp-fixture-client";
+  // A Cognito token always names its app client; the newsroom's web client is the session these checks are about.
+  const sessionOf = (client: string) => ({ sub: "fixture-editor", claims: { sub: "fixture-editor", aud: client, token_use: "id", email: "fixture@example.test", "cognito:groups": ["editor"] } });
+  const editor = sessionOf("web-fixture-client");
   const stars = (itemId: string, count: number | null) => handler({ info: { fieldName: "setItemStars" }, identity: editor, arguments: { itemId, stars: count } });
 
   rows.set("story-v1", { id: "story-v1", lineageId: "story", versionNumber: 1, versionState: "superseded", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "copywriting", updatedAt: "2026-11-01T09:00:00Z" });
@@ -116,6 +120,12 @@ async function main() {
     arguments: { itemId: "story-v2", lineageId: "story", stars: count, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision } });
   await assert.rejects(handler({ info: { fieldName: "agentSetItemStars" }, identity: {},
     arguments: { itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z" } }), /cannot rate Stories|neither a user pool identity nor an IAM identity/);
+  const asClient = (client: string, fieldName: string) => handler({ info: { fieldName }, identity: sessionOf(client), arguments: { itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z" } });
+  await assert.rejects(asClient("unconfigured-client", "agentSetItemStars"), /cannot rate Stories/, "a token from a client the site does not know cannot rate");
+  environment.env.CURATION_CLI_CLIENT_ID = "cli-fixture-client";
+  await assert.rejects(asClient("cli-fixture-client", "agentSetItemStars"), /cannot rate Stories/, "the CLI keeps its existing rule for the agent route");
+  delete environment.env.CURATION_CLI_CLIENT_ID;
+  await assert.rejects(asClient("unconfigured-client", "setItemStars"), /not recognized/);
   await agent(null);
   assert.equal(rows.get("story-v2")!.starRatedBy, "agent:fixture-editor");
   assert.ok(rows.get("story-v2")!.starRevision);
@@ -170,7 +180,11 @@ async function main() {
   const base = { lineageId: "s", versionNumber: 1, stage: "copywriting", type: "article", status: "draft", slug: "s" };
   const board = projectContentItemBoard({ contentItemVersions: [{ ...base, id: "rated-v1", lineageId: "rated", starRating: 4 }, { ...base, id: "unrated-v1", lineageId: "unrated", starRating: null }, { ...base, id: "unknown-v1", lineageId: "unknown" }] });
   assert.deepEqual(board.map((issue) => [issue.nativeId, issue.starRating]), [["rated", 4], ["unrated", null], ["unknown", undefined]]);
-  console.log("story stars API: auth, privacy of the schema, rating rules, working-record choice and plain-update behaviour pass");
+    environment.env.CURATION_CLI_CLIENT_ID = "cli-fixture-client";
+  rows.set("cli-v1", { id: "cli-v1", lineageId: "cli-lineage", versionNumber: 1, versionState: "current", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "copywriting", updatedAt: "2026-11-01T09:00:00Z" });
+  const cliRated = await handler({ info: { fieldName: "setItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { itemId: "cli-v1", stars: 4 } });
+  assert.equal(cliRated.ok, true, "the CLI federation client rates as the person");
+console.log("story stars API: auth, privacy of the schema, rating rules, working-record choice and plain-update behaviour pass");
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });
