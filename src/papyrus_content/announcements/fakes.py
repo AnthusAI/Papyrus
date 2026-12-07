@@ -166,14 +166,14 @@ class FakeFunctions:
     def checked(self, proposed: dict, connection_status: str) -> dict:
         return self.settings.checked(proposed, connection_status)
 
-    def manual_pause(self, paused: bool, by: str) -> dict:
-        return self.settings.manual_pause(paused, by)
+    def manual_pause(self, paused: bool, by: str, reason: str | None = None) -> dict:
+        return self.settings.manual_pause(paused, by, reason)
 
     def pause(self, reason: str, detail: str, by: str, at: str) -> None:
         self.settings.pause(reason, detail, by, at)
 
-    def resume(self) -> None:
-        self.settings.resume()
+    def resume(self, by: str = "system", at: str | None = None, detail: str | None = None) -> None:
+        self.settings.resume(by, at, detail)
 
     def resume_if(self, reason: str) -> None:
         self.settings.resume_if(reason)

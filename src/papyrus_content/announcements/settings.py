@@ -24,6 +24,8 @@ from .x_account import CONNECTED, AnnouncementError, utc_iso
 MODES = ("off", "dry_run", "on")
 STORY_TYPES = ("article", "post")
 PAUSE_REASONS = ("budget", "disconnected", "manual")
+#: What a pause keeps after it is lifted: the pause that was lifted and who lifted it, so the record can say who paused and who resumed last.
+HISTORY_KEYS = ("lastPause", "lastResume")
 # The site's quality floor: nothing below three stars is public or announced (the 3-star decision, PPY-0e8d66).
 QUALITY_FLOOR_STARS = 3
 MAX_STARS = 5
@@ -253,21 +255,35 @@ class AnnouncementSettings:
         return updated
 
     def pause(self, reason: str, detail: str, by: str, at: str) -> None:
+        """Pause for ``reason`` (budget, disconnected or manual). The pause keeps the last resume (``lastResume``) so the record still says who resumed and when; the pause itself
+        is also kept as ``lastPause`` after a resume wipes ``paused``, ``by`` and ``at``."""
         if reason not in PAUSE_REASONS:
             raise _fail("pause_reason_invalid", "A pause has a reason: budget, disconnected or manual.")
         current = self.read()
-        self.store.put({**current, "pause": {"paused": True, "reason": reason, "detail": detail, "by": by, "at": at}})
+        kept = {key: current["pause"][key] for key in HISTORY_KEYS if current["pause"].get(key)}
+        self.store.put({**current, "pause": {"paused": True, "reason": reason, "detail": detail, "by": by, "at": at, **kept}})
 
-    def resume(self) -> None:
-        self.store.put({**self.read(), "pause": copy.deepcopy(DEFAULT_SETTINGS["pause"])})
+    def resume(self, by: str = "system", at: str | None = None, detail: str | None = None) -> None:
+        """Lift the pause. The pause's own fields go back to their defaults, but the record keeps the pause that was lifted (``lastPause``) and who resumed it, when and why
+        (``lastResume``), so the settings can always answer who paused and who resumed last. Resuming what is not paused changes nothing."""
+        current = self.read()
+        was = current["pause"]
+        if not was.get("paused"):
+            return
+        kept = {key: was[key] for key in HISTORY_KEYS if was.get(key)}
+        kept["lastPause"] = {key: was.get(key) for key in ("reason", "detail", "by", "at")}
+        kept["lastResume"] = {"by": by, "at": at or utc_iso(self.clock()), "detail": detail}
+        self.store.put({**current, "pause": {**copy.deepcopy(DEFAULT_SETTINGS["pause"]), **kept}})
 
     def resume_if(self, reason: str) -> None:
         if self.read()["pause"].get("reason") == reason:
             self.resume()
 
-    def manual_pause(self, paused: bool, by: str) -> dict[str, Any]:
+    def manual_pause(self, paused: bool, by: str, reason: str | None = None) -> dict[str, Any]:
+        """A person pauses or resumes announcements. ``reason`` is what they say it is for; it is kept as the pause's detail and shown beside it."""
+        said = (reason or "").strip()
         if paused:
-            self.pause("manual", "Paused by hand.", by, utc_iso(self.clock()))
+            self.pause("manual", said or "Paused by hand.", by, utc_iso(self.clock()))
         else:
-            self.resume()
+            self.resume(by, utc_iso(self.clock()), said or None)
         return self.read()

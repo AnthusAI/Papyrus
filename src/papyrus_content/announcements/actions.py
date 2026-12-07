@@ -173,7 +173,7 @@ def _run(operation: str, payload: dict[str, Any], actor: str, accounts: XAccount
         "announcementsXUsage": lambda: {"usage": accounts.usage()},
         "announcementsXSpend": lambda: {"spent": _spent(ledger, payload["accountId"], payload["cycleStart"])},
         "announcementsSaveSettings": lambda: {"settings": settings.save(payload["settings"], status()["connection"])},
-        "announcementsPause": lambda: {"settings": settings.manual_pause(bool(payload["paused"]), actor)},
+        "announcementsPause": lambda: {"settings": settings.manual_pause(bool(payload["paused"]), actor, payload.get("reason"))},
         "announcementsXSaveApp": lambda: {"status": accounts.save_app(payload["clientId"], payload["clientSecret"], actor)},
         "announcementsXBegin": lambda: accounts.begin(payload["redirectUri"], reference_reads=True) if payload.get("referenceReads") is True
         else accounts.begin(payload["redirectUri"]),

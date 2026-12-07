@@ -31,6 +31,7 @@ class SiteIndexes:
 
     def __init__(self):
         self.runs, self.reviews, self.deliveries, self.scheduled, self.automations, self.reads, self.updates = [], [], [], [], [], [], []
+        self.links, self.items = [], {}
 
     def list_by_index(self, index, key, *, sort_condition=None, **_):
         self.reads.append(("index", index, key, sort_condition))
@@ -45,7 +46,11 @@ class SiteIndexes:
             rows = [row for row in self.deliveries if row.get("dueKey") == key]
             if "le" in sort_condition:
                 return [dict(row) for row in rows if row["dueAt"] <= sort_condition["le"]]
+            if "ge" in sort_condition:
+                return [dict(row) for row in rows if row["dueAt"] >= sort_condition["ge"]]
             return [dict(row) for row in rows if row["dueAt"] < sort_condition["lt"]]
+        if index == "semanticRelationsBySubjectState":   # an Announcement's Stories
+            return [dict(row) for row in self.links if f"announcement#{row['subjectId']}#current" == key]
         return []   # the day's email sends read the Announcement records: none are made here
 
     def list_schedule(self, state, start=None, end=None):
@@ -57,6 +62,8 @@ class SiteIndexes:
         return [dict(row) for row in self.automations]
 
     def get_record(self, model, record_id):
+        if model == "Item":
+            return dict(self.items[record_id]) if record_id in self.items else None
         assert model == "ProcedureRun", model
         return next((dict(row) for row in self.runs if row["id"] == record_id), None)
 
@@ -425,3 +432,78 @@ def read_schedule(context):
 @then("Today listed no whole table")
 def no_table(context):
     assert not [read for read in context.client.reads if read[0] == "list"], context.client.reads
+
+
+# --- going out unless you stop it ----------------------------------------------------------------------------------
+
+
+def soft_delivery(context, title, *, release_at, approval="soft", approved=False, announcement=None):
+    """An X Delivery under ``approval`` for a Story called ``title``, linked to its Announcement and with the Story's own record."""
+    context.soft_count = getattr(context, "soft_count", 0) + 1
+    announcement = announcement or f"announcement-soft-{context.soft_count}"
+    row = {"id": f"{announcement}#x#machines#g1", "announcementId": announcement, "channel": "x", "accountId": "machines", "state": "ready", "releaseAt": release_at,
+           "lockAt": release_at, "approval": approval, "approvalPolicy": "the publication's policy", "version": 1, "approvedVersion": 1 if approved else None,
+           "approvedBy": "ryan@example.test" if approved else None, "history": "[]", "attempts": None}
+    context.client.deliveries.append(records.with_due(row))
+    lineage = f"story-{context.soft_count}"
+    context.client.links.append({"predicate": records.ANNOUNCES, "subjectId": announcement, "objectId": f"item-{context.soft_count}", "objectLineageId": lineage, "objectVersionNumber": 1})
+    context.client.items[f"item-{context.soft_count}"] = {"id": f"item-{context.soft_count}", "title": title}
+    context.soft_id = row["id"]
+    return row
+
+
+@given('a soft-approval X Delivery for the story "{title}" that goes out at {clock} New York time')
+def soft_going_out(context, title, clock):
+    soft_delivery(context, title, release_at=new_york(clock))
+
+
+@given('a soft-approval X Delivery for the story "{title}" that goes out tomorrow at {clock} New York time')
+def soft_tomorrow(context, title, clock):
+    soft_delivery(context, title, release_at=new_york(clock, day=17))
+
+
+@given('a soft-approval X Delivery for the story "{title}" that a person released')
+def soft_released(context, title):
+    soft_delivery(context, title, release_at=new_york("13:00"), approved=True)
+
+
+@given('a hard-approval X Delivery for the story "{title}" that goes out at {clock} New York time')
+def hard_going_out(context, title, clock):
+    soft_delivery(context, title, release_at=new_york(clock), approval="hard")
+
+
+@given('a soft-approval X Delivery for the story "{title}" that was due to go out at {clock} New York time')
+def soft_past(context, title, clock):
+    soft_delivery(context, title, release_at=new_york(clock))
+
+
+@then('Going out unless you stop it lists "{words}" with the action "{action}"')
+def going_out_listed(context, words, action):
+    found = [entry for entry in context.today["goingOut"] if entry["words"] == words]
+    assert found, [entry["words"] for entry in context.today["goingOut"]]
+    assert found[0]["action"]["words"] == action and found[0]["action"]["deliveryId"] == context.soft_id, found[0]
+
+
+@then('the Stop action withdraws the Delivery with "{command}"')
+def stop_command(context, command):
+    action = context.today["goingOut"][0]["action"]
+    assert action["command"] == f"{command} {context.soft_id}", action
+
+
+@then("Going out unless you stop it lists nothing")
+def going_out_none(context):
+    assert context.today["goingOut"] == [], context.today["goingOut"]
+
+
+@then("the soft-approval Deliveries were read from the due index from now on, in one query")
+def read_going_out(context):
+    reads = [read for read in context.client.reads if read[1] == "deliveriesByDue" and read[3] and "ge" in read[3]]
+    assert reads == [("index", "deliveriesByDue", records.due_key(), {"ge": "2026-11-16T17:00:00Z"})], reads
+
+
+@then('the printed Today lists going out unless you stop it after Waiting for you, with the line "{words}" and "{action}"')
+def printed_going_out(context, words, action):
+    lines = context.output
+    heading = next(index for index, line in enumerate(lines) if line.startswith("GOING OUT UNLESS YOU STOP IT"))
+    assert heading > next(index for index, line in enumerate(lines) if line.startswith("WAITING FOR YOU")), lines
+    assert any(words in line and action in line for line in lines[heading:]), lines

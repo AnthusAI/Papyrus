@@ -50,3 +50,13 @@ Feature: The newsroom's draft editor reads a Delivery's versions and its channel
     Given the person "sierra" saves version 1 of the Delivery "x" "handle-1" with the words "Sierra's words."
     When an editor asks the announcements write door to save the words "Ellie's words." over version 1 of the Delivery "x" "handle-1"
     Then the editor's write door refused with "stale_version" naming version 2
+
+  Scenario: An editor stops a Delivery that has not gone through the write door, from Today
+    When an editor asks the announcements write door to stop the Delivery "x" "handle-1"
+    Then the editor's write door answered ok with the Delivery withdrawn by "ellie"
+    And the Delivery "x" "handle-1" is withdrawn
+
+  Scenario: Someone who is not an editor or an admin cannot stop a Delivery
+    When a signed-in reader asks the announcements write door to stop the Delivery "x" "handle-1"
+    Then the read door refused with "not_authorized"
+    And the Delivery "x" "handle-1" is not withdrawn

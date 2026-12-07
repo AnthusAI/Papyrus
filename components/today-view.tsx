@@ -2,8 +2,9 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   AlarmClockCheckIcon, AlarmClockIcon, CalendarClockIcon, CheckIcon, ChevronDownIcon, CircleHelpIcon, ClockIcon, FlagIcon, HourglassIcon, LockIcon, MinusIcon, RotateCwIcon, SendIcon,
-  TriangleAlertIcon, XIcon, type LucideIcon,
+  OctagonXIcon, TriangleAlertIcon, XIcon, type LucideIcon,
 } from "lucide-react";
+import { getNewsroomNavHref } from "../lib/newsroom-nav";
 import { OUTCOME_MARKS, RunOutcome } from "./run-outcome";
 import {
   OTHER_ORDER,
@@ -21,11 +22,13 @@ import {
   sendCostText,
   sendItemsText,
   type OverdueWakeOutcome,
+  type StopDeliveryOutcome,
   type TodayCountKey,
   type TodayAttentionEntry,
   type TodayAttentionOverdue,
   type TodayDidNotRun,
   type TodayDue,
+  type TodayGoingOut,
   type TodayOverview,
   type TodayResult,
   type TodayRow,
@@ -275,6 +278,51 @@ function AttentionItem({ entry, demo, onAcknowledge, onWakeOverdue }: { entry: T
   );
 }
 
+/** Stop on a Delivery that goes out unless a person stops it: it is taken back before it goes. Says what happened in words beside a mark. */
+type StopGoingOut = (deliveryId: string) => Promise<StopDeliveryOutcome>;
+
+export function StopAction({ entry, onStop, initialOutcome = null }: { entry: TodayGoingOut; onStop?: StopGoingOut; initialOutcome?: StopDeliveryOutcome | null }) {
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<StopDeliveryOutcome | null>(initialOutcome);
+  const act = async () => {
+    if (!onStop) return;
+    setBusy(true);
+    setOutcome(await onStop(entry.id));
+    setBusy(false);
+  };
+  const OutcomeIcon = outcome?.state === "stopped" ? CheckIcon : TriangleAlertIcon;
+  return (
+    <span className="flex flex-col items-start gap-1.5 sm:max-w-[16rem]">
+      <button className={ACTION} data-today-action="stop" data-today-action-delivery={entry.id} disabled={busy || !onStop || outcome?.state === "stopped"} onClick={act} type="button">
+        <OctagonXIcon aria-hidden="true" className="size-4 shrink-0" />
+        {busy ? "Stopping…" : entry.action.words}
+      </button>
+      {outcome ? (
+        <span className="inline-flex items-start gap-1.5 text-xs" data-today-stop-outcome={outcome.state} role={outcome.state === "stopped" ? "status" : "alert"}>
+          <OutcomeIcon aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+          {outcome.words}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function GoingOutItem({ entry, demo, onStop }: { entry: TodayGoingOut; demo: boolean; onStop?: StopGoingOut }) {
+  return (
+    <ItemCard attributes={{ "data-today-going-out": entry.id, "data-today-going-out-channel": entry.channel }}>
+      <div className="min-w-0 space-y-1">
+        <Status icon={HourglassIcon} words="Goes on its own" />
+        <p className="break-words font-semibold" data-today-going-out-words>{entry.words}</p>
+        <p className="break-words text-xs text-muted-foreground">
+          {entry.lockLocal && entry.lockLocal !== entry.goesLocal ? `Its words lock at ${entry.lockLocal} · ` : ""}
+          <Link className="underline underline-offset-2" data-today-going-out-open href={getNewsroomNavHref(`/newsroom/announcements/${encodeURIComponent(entry.id)}`, demo)}>Open the draft</Link>
+        </p>
+      </div>
+      <StopAction entry={entry} onStop={onStop} />
+    </ItemCard>
+  );
+}
+
 /** Each kind of due time has its own mark beside its words. */
 const DUE_MARKS: Record<TodayDue["what"], LucideIcon> = {
   lockAt: LockIcon, releaseAt: SendIcon, nextAttemptAt: RotateCwIcon, scheduledPublishAt: CalendarClockIcon, schedule: ClockIcon, deadline: HourglassIcon,
@@ -317,7 +365,8 @@ function DidNotRunLine({ entry, demo }: { entry: TodayDidNotRun; demo: boolean }
   );
 }
 
-function Ready({ overview, demo, onAcknowledge, onWakeOverdue }: { overview: TodayOverview; demo: boolean; onAcknowledge?: Acknowledge; onWakeOverdue?: WakeOverdue }) {
+function Ready({ overview, demo, onAcknowledge, onWakeOverdue, onStop }: { overview: TodayOverview; demo: boolean; onAcknowledge?: Acknowledge; onWakeOverdue?: WakeOverdue; onStop?: StopGoingOut }) {
+  const goingOut = overview.goingOut ?? [];
   return (
     <>
       {overview.timeZoneNote ? <p className="text-sm" data-today-zone-note>{overview.timeZoneNote}</p> : null}
@@ -327,6 +376,12 @@ function Ready({ overview, demo, onAcknowledge, onWakeOverdue }: { overview: Tod
           {overview.waiting.map((entry) => <ReviewItem demo={demo} entry={entry} key={entry.id} />)}
         </ul>
       ) : <p className="text-sm text-muted-foreground" data-today-nothing-waiting>Nothing is waiting for you.</p>}
+      <Heading count={goingOut.length}>Going out unless you stop it</Heading>
+      {goingOut.length ? (
+        <ul className="space-y-2" data-today-going-out-list>
+          {goingOut.map((entry) => <GoingOutItem demo={demo} entry={entry} key={entry.id} onStop={onStop} />)}
+        </ul>
+      ) : <p className="text-sm text-muted-foreground" data-today-nothing-going-out>Nothing is going out on its own.</p>}
       <Heading count={overview.attention.length}>Needs attention</Heading>
       {overview.attention.length ? (
         <ul className="space-y-2" data-today-attention>
@@ -370,7 +425,7 @@ function Ready({ overview, demo, onAcknowledge, onWakeOverdue }: { overview: Tod
 
 /** The Today section of the newsroom home: what only a person can move first, then what is due, then what ran. The panel around it refreshes it,
  *  acknowledges runs and wakes Overdue records now. */
-export function TodayView({ result, demo = false, onAcknowledge, onWakeOverdue }: { result: TodayResult | null; demo?: boolean; onAcknowledge?: Acknowledge; onWakeOverdue?: WakeOverdue }) {
+export function TodayView({ result, demo = false, onAcknowledge, onWakeOverdue, onStop }: { result: TodayResult | null; demo?: boolean; onAcknowledge?: Acknowledge; onWakeOverdue?: WakeOverdue; onStop?: StopGoingOut }) {
   return (
     <section aria-label="Today" className="space-y-3" data-today>
       <h2 className="text-lg font-semibold">
@@ -384,7 +439,7 @@ export function TodayView({ result, demo = false, onAcknowledge, onWakeOverdue }
             : <Message kind="bad_request" title="Today could not be read">{result.message ?? "The request was not understood."}</Message>
         )
         : result.state === "unavailable" ? <Message kind="unavailable" title="Today could not be read right now">Nothing is wrong with what you see elsewhere on this page. It tries again by itself.</Message>
-        : <Ready demo={demo} onAcknowledge={onAcknowledge} onWakeOverdue={onWakeOverdue} overview={result} />}
+        : <Ready demo={demo} onAcknowledge={onAcknowledge} onStop={onStop} onWakeOverdue={onWakeOverdue} overview={result} />}
     </section>
   );
 }

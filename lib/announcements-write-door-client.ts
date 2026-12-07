@@ -14,7 +14,11 @@ const GRAPHQL_WRITE = `mutation AnnouncementsWrite($op: String!, $input: AWSJSON
 /** What the draft editor asks of the write door: one operation. The demo answers it from memory. */
 export type AnnouncementsWriteDoor = (op: "announcements_draft", input: ImageOperations["announcements_draft"]["input"]) => Promise<ImageEnvelope<ImageOperations["announcements_draft"]["result"]>>;
 
-export const announcementsWriteDoor: AnnouncementsWriteDoor = (op, input) => callImageOperation(op, input, async ({ op: name, input: body }) => {
+/** Everything the write door takes from the newsroom: the draft editor's save, and Today's Stop (`announcements_withdraw`, which only stops what has not gone). */
+type WriteOperation = "announcements_draft" | "announcements_withdraw";
+type AnyWriteDoor = <Name extends WriteOperation>(op: Name, input: ImageOperations[Name]["input"]) => Promise<ImageEnvelope<ImageOperations[Name]["result"]>>;
+
+const writeDoor: AnyWriteDoor = (op, input) => callImageOperation(op, input, async ({ op: name, input: body }) => {
   configureAmplifyClient();
   const client = generateClient({ authMode: "userPool" });
   const response = (await client.graphql({ query: GRAPHQL_WRITE, variables: { op: name, input: JSON.stringify(body ?? {}), requestId: crypto.randomUUID() } })) as { data?: Record<string, unknown>; errors?: { message?: string }[] };
@@ -22,3 +26,8 @@ export const announcementsWriteDoor: AnnouncementsWriteDoor = (op, input) => cal
   const raw = response.data?.announcementsWrite;
   return typeof raw === "string" ? JSON.parse(raw) : raw;
 });
+
+export const announcementsWriteDoor: AnnouncementsWriteDoor = (op, input) => writeDoor(op, input);
+
+/** Stops a Delivery that has not gone, as the signed-in person. Refused in words (never half done) when it already went. */
+export const stopDelivery = (delivery: string) => writeDoor("announcements_withdraw", { delivery });

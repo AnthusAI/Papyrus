@@ -61,8 +61,8 @@ class Functions:
 
         return AnnouncementSettings(Snapshot(self.read()), time.time).checked(proposed, connection_status)
 
-    def manual_pause(self, paused: bool, by: str) -> dict:
-        return self._call("announcementsPause", {"paused": paused}, mutation=True)["settings"]
+    def manual_pause(self, paused: bool, by: str, reason: str | None = None) -> dict:
+        return self._call("announcementsPause", {"paused": paused, **({"reason": reason} if reason else {})}, mutation=True)["settings"]
 
     def status(self) -> dict:
         return self._call("announcementsXStatus", {})["status"]
@@ -192,14 +192,14 @@ def dry_run(client, arguments: dict, caller: Caller, services: Services) -> Outc
 
 
 def pause(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
-    settings = _refusal(lambda: operations.pause_announcements(services, by=_caller_name(caller)))
+    settings = _refusal(lambda: operations.pause_announcements(services, by=_caller_name(caller), reason=arguments.get("reason")))
     return Outcome({"paused": settings["pause"]["paused"], "pausedBy": settings["pause"]["by"], "pausedAt": settings["pause"]["at"], "pauseReason": settings["pause"]["detail"]},
                    _publication(client))
 
 
 def resume(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
-    done = _refusal(lambda: operations.resume_announcements(services, by=_caller_name(caller)))
-    return Outcome({"released": done["released"], "paused": done["settings"]["pause"]["paused"]}, _publication(client))
+    done = _refusal(lambda: operations.resume_announcements(services, by=_caller_name(caller), reason=arguments.get("reason")))
+    return Outcome({"released": done["released"], "paused": done["settings"]["pause"]["paused"], "lastResume": done["settings"]["pause"].get("lastResume")}, _publication(client))
 
 
 def settings_show(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
