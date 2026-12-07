@@ -44,6 +44,9 @@ ACTIONS = {
 SETTLE_NOTE = "Look at what it wrote, then settle it: the run leaves this list and stays in the history as Outcome unknown."
 WAKE_NOW_NOTE = "Wake now sends this record's own timer wake again, with the same key, so it runs once."
 
+STOP = {"kind": "stop", "words": "Stop"}
+CHANNEL_WORDS = {"x": "X post", "email": "Email"}
+
 DUE_WORDS = {
     "lockAt": "Locks", "releaseAt": "Goes out", "nextAttemptAt": "Next attempt", "scheduledPublishAt": "Publishes",
     "schedule": "Scheduled wake", "deadline": "Review deadline: goes on without review",
@@ -241,3 +244,53 @@ def due_today(client: Any, bounds: Mapping[str, str], time_zone: str, automation
     found = [*due_deliveries(client, bounds, time_zone, overdue_before), *due_story_publishes(client, bounds, time_zone),
              *due_agent_wakes(automation_rows, bounds, time_zone), *due_review_deadlines(open_requests, bounds, time_zone, overdue_before)]
     return sorted(found, key=lambda entry: (entry["at"], entry["kind"], entry["id"]))
+
+
+# --- going out unless you stop it -----------------------------------------------------------------------------------
+
+
+def going_out(client: Any, now: datetime, time_zone: str, day: str) -> list[dict[str, Any]]:
+    """The Deliveries that go on their own unless a person stops them: a draft or ready Delivery under soft approval (``Goes at its lock time unless a person stops it``)
+    that no person has released and that has not gone, with the time it goes in the site's zone and its one action, Stop (the operation ``announcements_withdraw``, which only
+    stops what has not gone). Soonest first.
+
+    One key-condition query on the sparse Delivery due index, from now on (a Delivery whose earliest pending time is ahead of now): the index holds only Deliveries that still
+    wait for a time, so it is the live ones and no table is listed. A Delivery whose time already passed is not here: it is going, or it is Overdue under Needs attention.
+    Each Delivery's Story is read through its Announcement's relation (an index query and a get), only for the few that go out unless stopped."""
+    from .announcements import link_reads
+    from .announcements.approval_words import goes_unless_stopped
+    from .announcements.deliveries import INDEX_BY_DUE
+    from .announcements.records import BEFORE_SEND_STATES, attempt_log, due_key
+
+    after = _iso(now)
+    rows = rows_for_tenant("Delivery", getattr(client, "tenant_id", None), client.list_by_index(INDEX_BY_DUE, due_key(), sort_condition={"ge": after}))
+    found = []
+    for row in rows:
+        if row.get("state") not in BEFORE_SEND_STATES or attempt_log(row) or not goes_unless_stopped(row):
+            continue
+        goes_at = row.get("releaseAt") or row.get("lockAt")
+        if not goes_at or _iso(_moment(goes_at)) <= after:
+            continue
+        found.append(_going_out_line(client, row, goes_at, time_zone, day, link_reads))
+    return sorted(found, key=lambda entry: (entry["goesAt"], entry["id"]))
+
+
+def _story_of(client: Any, announcement_id: str, link_reads: Any) -> tuple[str | None, str | None]:
+    for link in link_reads.stories_of_announcement(client, announcement_id):
+        item = client.get_record("Item", link["objectId"]) if link.get("objectId") else None
+        return link.get("objectLineageId"), str((item or {}).get("title") or link.get("objectLineageId") or "") or None
+    return None, None
+
+
+def _going_out_line(client: Any, row: Mapping[str, Any], goes_at: Any, time_zone: str, day: str, link_reads: Any) -> dict[str, Any]:
+    lineage, title = _story_of(client, str(row["announcementId"]), link_reads)
+    channel = CHANNEL_WORDS.get(str(row["channel"]), str(row["channel"]).capitalize())
+    local = local_time(goes_at, time_zone, day)
+    about = f" for {title}" if title else ""
+    return {
+        "kind": "going_out", "id": row["id"], "announcementId": row["announcementId"], "channel": row["channel"], "accountId": row["accountId"],
+        "story": {"lineageId": lineage, "title": title}, "goesAt": _iso(_moment(goes_at)), "goesLocal": local,
+        "lockAt": row.get("lockAt"), "lockLocal": local_time(row.get("lockAt"), time_zone, day),
+        "mark": "hourglass", "words": f"{channel}{about} goes at {local} unless you stop it",
+        "action": {**STOP, "deliveryId": row["id"], "command": f"papyrus announcements withdraw {row['id']}"},
+    }

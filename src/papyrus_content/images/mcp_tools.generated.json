@@ -3594,7 +3594,13 @@
       "effect": "write",
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why it is paused, in a few words. It is kept beside who paused and when."
+          }
+        },
         "required": [],
         "additionalProperties": false
       },
@@ -3632,7 +3638,13 @@
       "effect": "write",
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why it is resumed, in a few words. It is kept with who resumed and when (`settings show` lists it as the pause's lastResume)."
+          }
+        },
         "required": [],
         "additionalProperties": false
       },
@@ -3647,6 +3659,13 @@
           },
           "paused": {
             "type": "boolean"
+          },
+          "lastResume": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Who resumed, when and why: by, at and detail."
           }
         },
         "required": [
@@ -3755,7 +3774,7 @@
               },
               "pause": {
                 "type": "object",
-                "description": "paused, reason (budget, disconnected or manual), detail, by and at."
+                "description": "paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why)."
               },
               "editWindows": {
                 "type": "array",
@@ -4106,7 +4125,7 @@
               },
               "pause": {
                 "type": "object",
-                "description": "paused, reason (budget, disconnected or manual), detail, by and at."
+                "description": "paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why)."
               },
               "editWindows": {
                 "type": "array",
@@ -4459,7 +4478,7 @@
               },
               "pause": {
                 "type": "object",
-                "description": "paused, reason (budget, disconnected or manual), detail, by and at."
+                "description": "paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why)."
               },
               "editWindows": {
                 "type": "array",

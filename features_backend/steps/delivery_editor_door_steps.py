@@ -114,3 +114,23 @@ def write_door_refused(context, code, number):
     error = context.envelope["error"]
     assert context.envelope["ok"] is False and error["code"] == code, context.envelope
     assert error["details"]["replacedBy"]["number"] == number, error
+
+
+@when('an editor asks the announcements write door to stop the Delivery "{channel:Q}" "{account:Q}"')
+def write_door_stop(context, channel, account):
+    _through(context, "announcementsWrite", EDITOR_DOOR_IDENTITY, "announcements_withdraw", {"delivery": row_of(context, channel, account)["id"]})
+
+
+@when('a signed-in reader asks the announcements write door to stop the Delivery "{channel:Q}" "{account:Q}"')
+def reader_door_stop(context, channel, account):
+    _through(context, "announcementsWrite", READER_IDENTITY, "announcements_withdraw", {"delivery": row_of(context, channel, account)["id"]})
+
+
+@then('the editor\'s write door answered ok with the Delivery withdrawn by "{who:Q}"')
+def write_door_withdrawn(context, who):
+    assert context.envelope["ok"] and context.result["state"] == "withdrawn" and context.result["withdrawnBy"] == who, context.envelope
+
+
+@then('the Delivery "{channel:Q}" "{account:Q}" is not withdrawn')
+def delivery_not_withdrawn(context, channel, account):
+    assert row_of(context, channel, account)["state"] != "withdrawn"

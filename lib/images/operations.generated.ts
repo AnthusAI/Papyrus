@@ -1038,7 +1038,10 @@ export type AnnouncementsDryRunResult = {
 };
 
 /** Pause announcements: nothing is posted, and an X Delivery that comes due waits as Blocked: paused. */
-export type AnnouncementsPauseInput = Record<string, unknown>;
+export type AnnouncementsPauseInput = {
+  /** Why it is paused, in a few words. It is kept beside who paused and when. */
+  reason?: string;
+};
 
 export type AnnouncementsPauseResult = {
   paused: boolean;
@@ -1048,11 +1051,16 @@ export type AnnouncementsPauseResult = {
 };
 
 /** Resume announcements and put back the X Deliveries that waited. */
-export type AnnouncementsResumeInput = Record<string, unknown>;
+export type AnnouncementsResumeInput = {
+  /** Why it is resumed, in a few words. It is kept with who resumed and when (`settings show` lists it as the pause's lastResume). */
+  reason?: string;
+};
 
 export type AnnouncementsResumeResult = {
   released: Record<string, unknown>[];
   paused: boolean;
+  /** Who resumed, when and why: by, at and detail. */
+  lastResume?: Record<string, unknown> | null;
 };
 
 /** Show the site's announcement settings: mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause. */
@@ -1082,7 +1090,7 @@ export type AnnouncementsSettingsShowResult = {
     labelConfirmed?: boolean;
     /** Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing. */
     spacing?: Record<string, unknown>;
-    /** paused, reason (budget, disconnected or manual), detail, by and at. */
+    /** paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why). */
     pause?: Record<string, unknown>;
     editWindows?: {
       /** The kind of Announcement, such as story_published or roundup. Absent: every kind. */
@@ -1187,7 +1195,7 @@ export type AnnouncementsSettingsSetResult = {
     labelConfirmed?: boolean;
     /** Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing. */
     spacing?: Record<string, unknown>;
-    /** paused, reason (budget, disconnected or manual), detail, by and at. */
+    /** paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why). */
     pause?: Record<string, unknown>;
     editWindows?: {
       /** The kind of Announcement, such as story_published or roundup. Absent: every kind. */
@@ -1291,7 +1299,7 @@ export type AnnouncementsSettingsCheckResult = {
     labelConfirmed?: boolean;
     /** Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing. */
     spacing?: Record<string, unknown>;
-    /** paused, reason (budget, disconnected or manual), detail, by and at. */
+    /** paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why). */
     pause?: Record<string, unknown>;
     editWindows?: {
       /** The kind of Announcement, such as story_published or roundup. Absent: every kind. */

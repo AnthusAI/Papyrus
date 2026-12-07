@@ -21,9 +21,16 @@ export type AnnouncementRule = {
   effectiveFrom?: string | null;
 };
 
+/** The pause. After it is lifted the record keeps the pause that was lifted and who resumed it, when and why, so the page (and `papyrus announcements settings show`) can still say. */
+export type PauseState = {
+  paused: boolean; reason: PauseReason | null; detail: string | null; by: string | null; at: string | null;
+  lastPause?: { reason: PauseReason | null; detail: string | null; by: string | null; at: string | null } | null;
+  lastResume?: { by: string; at: string; detail?: string | null } | null;
+};
+
 export type AnnouncementSettings = {
   mode: AnnouncementMode;
-  pause: { paused: boolean; reason: PauseReason | null; detail: string | null; by: string | null; at: string | null };
+  pause: PauseState;
   /** Ordered; may be empty (nothing is announced while it is). Rules are numbered from 1 in this order. */
   rules: AnnouncementRule[];
   /** Site-wide; the page does not edit it and sends it back unchanged. */
@@ -159,6 +166,21 @@ export function pauseText(pause: AnnouncementSettings["pause"]): string {
   const who = pause.by && pause.by !== "system" ? ` by ${pause.by}` : "";
   const when = pause.at ? `, ${formatWhen(pause.at)}` : "";
   return `Paused${who}${when}: ${why}.${pause.detail && pause.reason !== "manual" ? ` ${pause.detail}` : ""}`;
+}
+
+/** The last pause and the last resume, who and when and why, in words. Empty when announcements were never paused. Kept after a resume so it can be checked. */
+export function pauseHistoryWords(pause: PauseState): { kind: "pause" | "resume"; text: string }[] {
+  const lines: { kind: "pause" | "resume"; text: string }[] = [];
+  const last = pause.paused ? { reason: pause.reason, detail: pause.detail, by: pause.by, at: pause.at } : pause.lastPause;
+  if (last && !pause.paused) {
+    const who = last.by && last.by !== "system" ? ` by ${last.by}` : last.by === "system" ? " by the system" : "";
+    lines.push({ kind: "pause", text: `Last paused${who}, ${formatWhen(last.at)}${last.detail ? `: ${last.detail}` : ""}` });
+  }
+  if (pause.lastResume) {
+    const { by, at, detail } = pause.lastResume;
+    lines.push({ kind: "resume", text: `Last resumed${by === "system" ? " by the system" : ` by ${by}`}, ${formatWhen(at)}${detail ? `: ${detail}` : ""}` });
+  }
+  return lines;
 }
 
 export function connectionWords(status: XStatus): string {

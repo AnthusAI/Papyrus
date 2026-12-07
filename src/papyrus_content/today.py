@@ -16,7 +16,7 @@ A responsibility's row is keyed by the run's `responsibility` (slice A1); a run 
 with neither by its procedure. Outcomes are the five words of `run_outcomes`, each shown with its mark; a run that has no outcome is
 counted in words too (`Not finished yet`, `Recorded before outcomes`), so every run is in exactly one count.
 
-Above what ran come Waiting for you, Needs attention and Due today (`today_attention`): the things only a person can move, each with its one
+Above what ran come Waiting for you, Going out unless you stop it, Needs attention and Due today (`today_attention`): the things only a person can move, each with its one
 action, then what will happen in the day unless someone acts. The day and every time on it are in the site's time zone (its publication.timeZone)
 unless the caller names another; a site that names none is shown in UTC, and Today says so.
 """
@@ -201,6 +201,7 @@ def today_overview(client, *, day: str | None = None, time_zone: str | None = No
     return {
         "state": "ready", "asOf": _instant(moment), **bounds, "timeZoneSource": source, "timeZoneNote": NO_SITE_ZONE if source == "none" else None,
         "waiting": today_attention.waiting_for_you(open_requests, zone, bounds["day"]),
+        "goingOut": today_attention.going_out(client, moment, zone, bounds["day"]),
         "attention": today_attention.needs_attention(run_attention.list_attention(client), overdue_entries, open_requests, zone, bounds["day"]),
         "due": today_attention.due_today(client, bounds, zone, automation_rows, open_requests, moment),
         "overdue": overdue_entries, "rows": rows, "didNotRun": did_not_run(records, runs), "sends": sends_of_day(client, bounds),
@@ -272,6 +273,11 @@ def waiting_text(entry: dict[str, Any]) -> str:
     return f"{body}  [{action['words']}{command}]"
 
 
+def going_out_text(entry: dict[str, Any]) -> str:
+    """One line of Going out unless you stop it: the mark, the words, and its one action with the command that does it."""
+    return f"⏳ {entry['words']}  [{entry['action']['words']}: {entry['action']['command']}]"
+
+
 def due_text(entry: dict[str, Any]) -> str:
     detail = f" ({entry['detail']})" if entry.get("detail") else ""
     return f"{entry['local']}  {entry['words']}: {entry['title']}{detail}"
@@ -286,6 +292,7 @@ def render(overview: dict[str, Any]) -> list[str]:
     totals = overview["totals"]
     for heading, entries, empty, shown in (
             ("WAITING FOR YOU", overview["waiting"], "Nothing is waiting for you.", waiting_text),
+            ("GOING OUT UNLESS YOU STOP IT", overview.get("goingOut") or [], "Nothing is going out on its own.", going_out_text),
             ("NEEDS ATTENTION", overview["attention"], "Nothing needs attention.", waiting_text),
             ("DUE TODAY", overview["due"], "Nothing is due in this day.", due_text)):
         lines.append(f"{heading} ({len(entries)})")

@@ -3,7 +3,7 @@ import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FIXTURE_TODAY } from "../lib/today-fixture";
-import { OTHER_WORDS, OUTCOME_WORDS, automationsHref, overdueWakeRefusedText, overdueWakeSentText, costText, countWords, dayTitle, dollars, reasonsText, reviewRequestHref, withoutAttentionRun, type TodayResult } from "../lib/today-overview";
+import { OTHER_WORDS, OUTCOME_WORDS, automationsHref, overdueWakeRefusedText, stopRefusedText, withoutGoingOut, overdueWakeSentText, costText, countWords, dayTitle, dollars, reasonsText, reviewRequestHref, withoutAttentionRun, type TodayResult } from "../lib/today-overview";
 
 function text(html: string): string {
   return html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
@@ -56,6 +56,32 @@ async function main() {
   }
   assert.equal(reviewRequestHref("rr-ratings-2026-11-16"), "/newsroom/needs-me/rr-ratings-2026-11-16");
   assert.ok(page.includes("Hard gate: nothing proceeds without an answer") && page.includes("goes on without review at 3:30 PM"), "a review says what kind it is and when it goes on");
+
+  // A Delivery that goes on its own unless a person stops it is listed under Going out unless you stop it, between Waiting for you and Needs attention, with its one action.
+  const sections = ["data-today-waiting", "data-today-going-out-list", "data-today-attention"].map((marker) => html.indexOf(marker));
+  assert.ok(sections.every((position) => position >= 0) && sections[0] < sections[1] && sections[1] < sections[2], "Going out unless you stop it sits between Waiting for you and Needs attention");
+  assert.ok(page.includes("Going out unless you stop it (1)"), "its heading counts it");
+  const goingCard = /<li[^>]*data-today-going-out="announcement-soft-1#x#machines#g1"[^>]*>([\s\S]*?)<\/li>/.exec(html)?.[1] ?? "";
+  assert.ok(text(goingCard).includes("X post for Explainable Journalism goes at 12:01 PM unless you stop it"), "the line says what goes, when, and that a person can stop it");
+  assert.match(goingCard, /<svg[^>]*aria-hidden="true"/, "it has a mark");
+  assert.match(goingCard, /data-today-action="stop"[^>]*data-today-action-delivery="announcement-soft-1#x#machines#g1"/, "it has the one action, Stop, naming the Delivery");
+  assert.match(goingCard, /href="\/newsroom\/announcements\/announcement-soft-1%23x%23machines%23g1"/, "it opens the Delivery's own page");
+  const stopButton = (markup: string) => /<button[^>]*data-today-action="stop"[^>]*>/.exec(markup)?.[0] ?? "";
+  assert.ok(/disabled=""/.test(stopButton(html)), "with no way to stop it the button is disabled");
+  const stoppable = renderToStaticMarkup(createElement(TodayView, { result: FIXTURE_TODAY, onStop: async () => ({ state: "stopped" as const, words: "Stopped." }) }));
+  assert.ok(stopButton(stoppable) && !/disabled=""/.test(stopButton(stoppable)), "Stop is enabled on Today");
+  const { StopAction } = await import("../components/today-view");
+  const goingEntry = FIXTURE_TODAY.goingOut![0];
+  for (const outcome of [{ state: "stopped" as const, words: "Stopped. It will not go out." }, { state: "refused" as const, words: stopRefusedText("not_authorized") }]) {
+    const shown = renderToStaticMarkup(createElement(StopAction, { entry: goingEntry, onStop: async () => outcome, initialOutcome: outcome }));
+    const line = new RegExp(`<span[^>]*data-today-stop-outcome="${outcome.state}"[^>]*>([\\s\\S]*?)</span>`).exec(shown)?.[1] ?? "";
+    assert.match(line, /^<svg[^>]*aria-hidden="true"/, `${outcome.state} has a Lucide mark`);
+    assert.ok(text(line).includes(outcome.words), `${outcome.state} says what happened in words`);
+  }
+  assert.equal(stopRefusedText("not_authorized"), "Only editors and admins stop an announcement. Nothing was stopped.");
+  assert.ok(!render(withoutGoingOut(FIXTURE_TODAY, goingEntry.id)).includes("data-today-going-out-list"), "a stopped Delivery leaves the list");
+  assert.ok(text(render({ ...FIXTURE_TODAY, goingOut: [] })).includes("Nothing is going out on its own."), "a day with none says so");
+  assert.ok(text(render({ ...FIXTURE_TODAY, goingOut: undefined })).includes("Nothing is going out on its own."), "an answer from a site that does not send the list says so");
 
   // An unknown run shows with Settle, a failure with Acknowledge, an overdue Delivery as Overdue with its local due time and Wake now.
   assert.match(html, /data-today-attention-run="run-t3"[^>]*data-today-attention-outcome="unknown"[\s\S]*?data-today-action="settle"[^>]*data-today-action-run="run-t3"/);

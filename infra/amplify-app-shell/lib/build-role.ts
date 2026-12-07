@@ -107,6 +107,16 @@ export function scopedBuildRoleStatements(stack: Stack, config: AmplifyAppShellS
       actions: ["cognito-idp:DescribeUserPoolClient"],
       resources: [arn("cognito-idp", "userpool", "*", ArnFormat.SLASH_RESOURCE_NAME)],
     }),
+    // Amplify Hosting writes the site's server-side (SSR) logs to /aws/amplify/<app id> with the app's service role, which is this role.
+    // Without it every server log line is dropped (first seen on Machines on Machines, the day it moved to the scoped role).
+    new iam.PolicyStatement({
+      sid: "WriteThisSitesServerLogs",
+      actions: ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogGroups"],
+      resources: [
+        `arn:${partition}:logs:${region}:${account}:log-group:/aws/amplify/${cmsAppId}`,
+        `arn:${partition}:logs:${region}:${account}:log-group:/aws/amplify/${cmsAppId}:log-stream:*`,
+      ],
+    }),
     new iam.PolicyStatement({
       sid: "WakeQueueAddress",
       actions: ["sqs:GetQueueUrl"],

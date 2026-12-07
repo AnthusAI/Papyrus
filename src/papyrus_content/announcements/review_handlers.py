@@ -202,7 +202,7 @@ def _retired(client: Any, announcement: str, environ: Mapping[str, str] | None) 
 
 
 def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, removers: Callable[[Mapping[str, Any]], Any] | None = None,
-             environ: Mapping[str, str] | None = None) -> Outcome:
+             environ: Mapping[str, str] | None = None, timers: Any = None) -> Outcome:
     """Withdraw a Delivery and record who. A person always may. An agent may only when every Story the Announcement is about was retired; otherwise it is told ``human_required`` and
     nothing is changed. What has not gone is stopped; a post on X is deleted through the site's own X channel (``removers``), which this lane may not hold."""
     from .decisions import Announcements
@@ -210,7 +210,7 @@ def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     from .records import RecordError
     from .withdrawals import ChannelUnavailable, Withdrawals
 
-    deliveries = Deliveries(client, files)
+    deliveries = Deliveries(client, files, timers)
     announcements = Announcements(client, deliveries)
     row = deliveries.get(arguments["delivery"])
     if row is None:
@@ -284,7 +284,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 
 #: What the announcements write door (``announcementsWrite``) serves: a person's decision about one Delivery, and the edits of its words (PPY-e7a232). The person's own credential may not write Delivery records,
 #: so the door checks who is asking and the image service function writes with its own role.
-DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock")
+DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_withdraw")
 WRITE_DOOR = "announcementsWrite"
 WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!, $actorKind: String) "
                        "{ announcementsWrite(op: $op, input: $input, requestId: $requestId, actorKind: $actorKind) }")
@@ -298,6 +298,8 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None) -> d
 
     handlers: dict[str, Handler] = {name: (lambda function: lambda arguments, caller: function(client, arguments, caller, None, timers=timers))(REVIEW_HANDLERS[name])
                                     for name in ("announcements_delivery_review_set", "announcements_release")}
+    # A person stops a Delivery that has not gone (Today's "going out unless you stop it"). The door holds no X channel, so a post that went is refused in words, never half done.
+    handlers["announcements_withdraw"] = lambda arguments, caller: withdraw(client, arguments, caller, None, files, timers=timers)
     for name in DOOR_EDIT_OPERATIONS:
         handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers=timers))(EDIT_HANDLERS[name])
     return handlers

@@ -83,6 +83,35 @@ Feature: Today puts first what only a person can move, then what is due today in
     Then the day is in "UTC" and Today says the site names no time zone
     And Due today lists "7:00 PM Publishes: Eternal October"
 
+  Scenario: A Delivery that goes on its own unless a person stops it is listed with Stop, in local time
+    Given a soft-approval X Delivery for the story "Explainable Journalism" that goes out at 12:01 New York time
+    When Today is read
+    Then Going out unless you stop it lists "X post for Explainable Journalism goes at 12:01 PM unless you stop it" with the action "Stop"
+    And the Stop action withdraws the Delivery with "papyrus announcements withdraw"
+
+  Scenario: A Delivery a person released, one already going out and one that waits for a person are not listed as going out on their own
+    Given a soft-approval X Delivery for the story "Released Story" that a person released
+    And a hard-approval X Delivery for the story "Hard Story" that goes out at 14:00 New York time
+    And a soft-approval X Delivery for the story "Past Story" that was due to go out at 11:00 New York time
+    When Today is read
+    Then Going out unless you stop it lists nothing
+
+  Scenario: A Delivery that goes out tomorrow is listed with its day
+    Given a soft-approval X Delivery for the story "Tomorrow Story" that goes out tomorrow at 09:00 New York time
+    When Today is read
+    Then Going out unless you stop it lists "X post for Tomorrow Story goes at Tuesday 17 November, 9:00 AM unless you stop it" with the action "Stop"
+
+  Scenario: Going out unless you stop it is read from the due index and lists no table
+    Given a soft-approval X Delivery for the story "Explainable Journalism" that goes out at 12:01 New York time
+    When Today is read
+    Then the soft-approval Deliveries were read from the due index from now on, in one query
+    And Today listed no whole table
+
+  Scenario: The command line prints what is going out unless a person stops it
+    Given a soft-approval X Delivery for the story "Explainable Journalism" that goes out at 12:01 New York time
+    When an editor runs "papyrus today"
+    Then the printed Today lists going out unless you stop it after Waiting for you, with the line "X post for Explainable Journalism goes at 12:01 PM unless you stop it" and "[Stop: papyrus announcements withdraw"
+
   Scenario: The command line prints what only a person can move first
     Given an open hard gate "Publish 'Agents that lie'?" about the story "agents-that-lie"
     And a "translate" run that was interrupted and recorded the outcome unknown
