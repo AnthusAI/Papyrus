@@ -74,16 +74,22 @@ def handler(event: dict, context: Any) -> dict:
             principal = Principal("staff", raw["subject"], is_agent=True)
             endpoint = os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT", "")
             tenant = os.environ.get("PAPYRUS_TENANT_ID", "").strip() or None
-            staff = StaffReads(UserPoolClient(endpoint, raw["idToken"], tenant))
+            single_publication = os.environ.get("PAPYRUS_SINGLE_PUBLICATION_BACKEND") == "true"
+            staff = StaffReads(UserPoolClient(endpoint, raw["idToken"], tenant), single_publication=single_publication)
             available = set(staff.available_tools)
             if tenant or os.environ.get("PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED") != "true":
                 available.discard("stories_request-publish")
             if os.environ.get("PAPYRUS_MCP_STORY_DRAFT_ENABLED") != "true":
                 available.discard("stories_save-draft")
+            reference_decisions = os.environ.get("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT") == "true"
             if tenant:
-                available -= {"references_show", "references_search", "references_decide", "references_concept-get", "references_concept-search", "stories_evidence", "assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer"}
-            elif os.environ.get("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT") != "true":
-                available.discard("references_decide")
+                # A tenant-scoped backend offers only the Reference decision, and only when it declares one publication (PPY-427b05).
+                reference_decisions = reference_decisions and single_publication
+                available -= {"references_show", "references_search", "references_decide", "references_set-stars", "references_concept-get", "references_concept-search", "stories_evidence", "assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer"}
+            if not reference_decisions:
+                available -= {"references_decide", "references_set-stars"}
+            elif tenant:
+                available |= {"references_decide", "references_set-stars"}
             staff.available_tools = frozenset(available)
         elif kind == "reader" and isinstance(raw.get("siteSubject"), str) and re.fullmatch(r"ss1_[A-Za-z0-9_-]{43}", raw["siteSubject"]):
             if set(raw) - {"kind", "siteSubject", "expiresAt"}:

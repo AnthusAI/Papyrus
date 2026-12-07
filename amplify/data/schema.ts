@@ -591,6 +591,15 @@ const definitions = {
     ])
     .handler(functionHandler("categoryAction", categoryAction)),
 
+  agentSetReferenceStars: a
+    .mutation()
+    .arguments({
+      referenceId: a.id().required(), lineageId: a.id().required(), stars: a.integer().required(), expectedRevision: a.string().required(),
+    })
+    .returns(a.ref("ReferenceStarsActionResult"))
+    .authorization((allow) => [allow.groups(categoryWriteGroups)])
+    .handler(functionHandler("categoryAction", categoryAction)),
+
   agentSetItemStars: a
     .mutation()
     .arguments({

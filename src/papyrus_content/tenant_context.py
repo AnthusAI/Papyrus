@@ -15,7 +15,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Iterator, Mapping
 
-from .tenancy import TenantError, is_shared_stack, tenant_id_from_environment, validate_tenant_id
+from .tenancy import TenantError, is_shared_stack, single_publication_from_environment, tenant_id_from_environment, validate_tenant_id
 
 #: Claim name per role, in the order roles are reported.
 ROLE_CLAIMS = (
@@ -50,6 +50,7 @@ class TenantContext:
     roles: tuple[str, ...]
     mode: str
     operator: bool
+    single_publication: bool = False
 
 
 def _checked(tenant_id: Any) -> str:
@@ -95,7 +96,7 @@ def _context(identity: Mapping[str, Any] | None, explicit_tenant: str | None, *,
     fixed = tenant_id_from_environment()
     if requested is not None and requested != fixed:
         raise TenantContextRefusal("foreign_tenant", "The call names a tenant other than this stack's fixed tenant.")
-    return TenantContext(fixed, roles, mode, iam)
+    return TenantContext(fixed, roles, mode, iam, single_publication_from_environment())
 
 
 def build_tenant_context(identity: Mapping[str, Any] | None, explicit_tenant: str | None = None) -> TenantContext:
