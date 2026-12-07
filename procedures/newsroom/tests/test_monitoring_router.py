@@ -1160,6 +1160,13 @@ def _template():
     return yaml.load(TEMPLATE.read_text(), Loader=Loader)
 
 
+def test_router_role_may_batch_write_its_own_table_only():
+    statements = _template()["Resources"]["RouterRole"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"]
+    batch = [s for s in statements if "dynamodb:BatchWriteItem" in (s["Action"] if isinstance(s["Action"], list) else [s["Action"]])]
+    assert [s["Sid"] for s in batch] == ["MonitoringTable"]   # the plan's step rows (story_plan.ROW_BATCH) go in batches; nowhere else
+    assert batch[0]["Resource"][0] == ("GetAtt", "MonitoringTable.Arn")
+
+
 def test_router_role_is_least_privilege():
     template = _template()
     statements = template["Resources"]["RouterRole"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"]
