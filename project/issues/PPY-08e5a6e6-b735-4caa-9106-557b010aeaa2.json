@@ -1,0 +1,22 @@
+{
+  "id": "PPY-08e5a6e6-b735-4caa-9106-557b010aeaa2",
+  "title": "MCP stories_show omits key editorial metadata (slug, subtitle, blurb, frontMatter, publishedAt, authors, linked references/concepts)",
+  "description": "## User impact\nDuring live acceptance testing of `stories_show` on `item-gaming-roblox-build-tests-playability`, the returned payload included `title`, `headline`, `type`, `section`, `stage`, `status`, `starRating`, and `bodyMarkus`, but omitted key editorial fields that editors and agents routinely inspect and edit:\n- `slug` / public URL path\n- `subtitle` and `blurb` / summary / deck\n- `frontMatter` (or structured provenance/authors/editorsPick)\n- `publishedAt`\n- linked References and linked Concepts\n\n## Expected behavior (Product / User acceptance)\n`stories_show` returns the complete editorial metadata a person or agent needs to discuss, review, and edit a story without guessing or needing separate opaque lookups.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:51:13.863666Z",
+  "updated_at": "2026-12-07T22:51:13.863753Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

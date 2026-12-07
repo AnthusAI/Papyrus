@@ -1,0 +1,22 @@
+{
+  "id": "PPY-7653f5fc-e3bf-4d12-bea2-9735f5ef6e6a",
+  "title": "MCP stories_search returns empty or near-empty unsorted pages (DynamoDB Scan + Limit bug)",
+  "description": "## User impact\nAn agent connected to `papyrus-mom` cannot find relevant stories. During live acceptance testing:\n- `stories_search(query=\"agent\", limit=5)` returned `{\"stories\": [], \"nextToken\": \"<2KB token>\"}`\n- `stories_search(query=\"agent\", limit=100)` STILL returned `{\"stories\": [], \"nextToken\": \"<2KB token>\"}` on an AI/ML publication\n- `stories_search(query=\"the\", limit=100)` returned only 3 stories (`spiked`, `retired`, and `published`) in unsorted hash order, plus a ~2KB `nextToken`\n\n## Expected behavior (Product / User acceptance)\n1. Searching for a common term like `\"agent\"` or `\"the\"` returns matching current stories up to `limit` (looping internally over underlying pages rather than returning empty pages when DynamoDB's pre-filter `Limit` doesn't hit matches).\n2. Exclude `spiked` and `retired` stories by default (allow opting in with a filter).\n3. Sort results meaningfully (by relevance/recency/quality rather than DynamoDB partition hash order).\n4. Case-insensitive matching across title, headline, subtitle/blurb, and body.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:51:12.932993Z",
+  "updated_at": "2026-12-07T22:51:12.933033Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

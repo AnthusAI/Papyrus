@@ -3,17 +3,25 @@
   "title": "Monitor explicitly connected X bookmarks and likes",
   "description": "Add separately configurable X Bookmarks and X Likes monitor sources for Opportunities. Use existing generic monitor configuration and storage; no schema changes. Bookmark and likes memberships are private: no arbitrary private-account read or workaround, no auto-publication, no raw payloads in logs. No paid schedule until explicitly enabled and budgeted. Preserve existing announcement authorization and do not rotate credentials.",
   "type": "epic",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c018a4a3-18e0-4fdf-aa3e-2ca5c1c23b03",
+      "author": "home",
+      "text": "Implemented on fix/PPY-d5cab0-x-corpus-binding (https://github.com/AnthusAI/Papyrus/pull/2164), released via #2166; shared-stack deployment verified (https://github.com/AnthusAI/Papyrus/actions/runs/47931277925). Before release the patched local worker read both real X feeds in one capped pilot. Production replay used the captured public destinations only: 12 new accepted References from likes, zero duplicates from overlapping bookmarks, all 12 read back from the configured corpus. No additional X reads in production replay. Existing curation is preserved. Automatic scans remain off. Both sources use the existing Monitors scheduler and shared collector, no separate app or schema changes.",
+      "created_at": "2026-12-07T22:24:24.663410Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-06T23:36:22.096542Z",
-  "updated_at": "2026-12-06T23:37:05.453711Z",
-  "closed_at": null,
+  "updated_at": "2026-12-07T22:24:24.767549Z",
+  "closed_at": "2026-12-07T22:24:24.767519Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

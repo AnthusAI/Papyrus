@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_TRANSPILE_PACKAGES } from "./papyrus/src/with-papyrus.mjs";
+import { renderCodeHash } from "../amplify/functions/shared/render-code-hash.mjs";
 import { packageShipsTypeScriptSourceEntries } from "./typescript-source-entries.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -66,6 +67,13 @@ for (const required of [
   if (!listing.includes(required)) fail(`tarball does not contain ${required}`);
 }
 pass("tarball ships compiled backend entry files");
+
+const renderHashFile = "package/amplify/functions/content-actions/render-code-hash.json";
+if (!listing.includes(renderHashFile)) fail(`tarball does not contain ${renderHashFile}`);
+const shippedRenderHash = JSON.parse(run("tar", ["-xzOf", tarball, renderHashFile])).hash;
+const checkoutRenderHash = renderCodeHash(repo);
+if (shippedRenderHash !== checkoutRenderHash) fail(`the render-code hash in the tarball (${shippedRenderHash}) is not the checkout's (${checkoutRenderHash})`);
+pass("tarball ships the render-code hash and it matches the checkout");
 
 const packageJson = JSON.parse(run("tar", ["-xzOf", tarball, "package/package.json"]));
 if (packageJson.version !== semver) fail(`tarball version ${packageJson.version} != ${semver}`);

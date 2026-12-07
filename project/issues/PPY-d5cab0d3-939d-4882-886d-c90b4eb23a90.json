@@ -3,7 +3,7 @@
   "title": "Build read-only X Bookmarks monitor",
   "description": "One monitor per opted-in X account or bookmark folder. Accounts must grant bookmark.read. Validate and test account binding and bounded GET-only collection locally before wiring a private candidate queue.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -31,11 +31,18 @@
       "text": "Live pilot verified both read scopes and both X reads. The existing Reference intake rejects the configured canonical corpus because its key differs from the publication slug. Fix scoped to the shared monitor with no new schema, permission, API spend or site deployment.",
       "created_at": "2026-12-07T21:38:28.864407Z",
       "comment_type": "default"
+    },
+    {
+      "id": "ee4c5468-3af6-4eae-ad63-0f5c77d0941a",
+      "author": "home",
+      "text": "Implemented on fix/PPY-d5cab0-x-corpus-binding (https://github.com/AnthusAI/Papyrus/pull/2164), released via #2166; shared-stack deployment verified (https://github.com/AnthusAI/Papyrus/actions/runs/47931277925). Before release the patched local worker read both real X feeds in one capped pilot. Production replay used the captured public destinations only: 12 new accepted References from likes, zero duplicates from overlapping bookmarks, all 12 read back from the configured corpus. No additional X reads in production replay. Existing curation is preserved. Automatic scans remain off. Supersedes earlier preview-only wording: distinct public destinations from bookmarks and likes are both eligible for approval through shared intake.",
+      "created_at": "2026-12-07T22:24:23.943892Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-06T23:36:29.197517Z",
-  "updated_at": "2026-12-07T21:38:28.864698Z",
-  "closed_at": null,
+  "updated_at": "2026-12-07T22:24:24.309627Z",
+  "closed_at": "2026-12-07T22:24:24.309318Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
