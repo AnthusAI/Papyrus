@@ -73,8 +73,8 @@ async function main() {
   const resource = await import("../app/api/mcp/oauth/resource/route");
   const root = await import("../app/.well-known/oauth-protected-resource/route");
   const inserted = await import("../app/.well-known/oauth-protected-resource/api/mcp/route");
-  for (const module of [root, inserted]) assert.equal(module.dynamic, "force-dynamic");
-  const get = async (module: { GET: (request: Request) => Promise<Response> }, path: string) => { const r = await module.GET(new Request(`https://example.test${path}`)); return { status: r.status, cache: r.headers.get("cache-control"), body: await r.text() }; };
+  for (const route of [root, inserted]) assert.equal(route.dynamic, "force-dynamic");
+  const get = async (route: { GET: (request: Request) => Promise<Response> }, path: string) => { const r = await route.GET(new Request(`https://example.test${path}`)); return { status: r.status, cache: r.headers.get("cache-control"), body: await r.text() }; };
   const expected = await get(resource, "/api/mcp/oauth/resource");
   assert.ok(expected.status === 200 || expected.status === 404 || expected.status === 503, "resource route returns a defined status");
   assert.equal(expected.cache, "no-store");
