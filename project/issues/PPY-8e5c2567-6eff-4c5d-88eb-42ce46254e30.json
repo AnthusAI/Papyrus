@@ -1,0 +1,20 @@
+{
+  "id": "PPY-8e5c2567-6eff-4c5d-88eb-42ce46254e30",
+  "title": "Monitor explicitly connected X bookmarks and likes",
+  "description": "Add separately configurable X Bookmarks and X Likes monitor sources for Opportunities. Use existing generic monitor configuration and storage; no schema changes. Bookmark and likes memberships are private: no arbitrary private-account read or workaround, no auto-publication, no raw payloads in logs. No paid schedule until explicitly enabled and budgeted. Preserve existing announcement authorization and do not rotate credentials.",
+  "type": "epic",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-06T23:36:22.096542Z",
+  "updated_at": "2026-12-06T23:37:05.453711Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

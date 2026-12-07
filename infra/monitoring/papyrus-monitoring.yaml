@@ -20,6 +20,25 @@ Parameters:
       Reserved concurrency for the collector (1 keeps runs serial). 0 or less leaves it
       unreserved, for accounts whose Lambda concurrency quota is too low to reserve any.
       The table lease lock serializes runs either way.
+  BookmarkMonitorConfig:
+    Type: String
+    Default: '{}'
+    NoEcho: true
+    Description: Trusted bookmark monitor binding JSON. No tokens or OAuth secrets.
+  BookmarkConnectionFunctionArns:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Exact existing site announcements Lambda ARNs for the configured X monitors.
+  BookmarkMonitorConfigSsm:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^/papyrus/monitoring/[a-z0-9/-]+:[1-9][0-9]*$'
+    Description: Optional versioned AWS Parameter Store path for the destination binding.
+  BookmarkConnectionArnSsm:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^/papyrus/monitoring/[a-z0-9/-]+:[1-9][0-9]*$'
+    Description: Optional versioned AWS Parameter Store path for one existing connection ARN.
   RouterCodeKey:
     Type: String
     Description: S3 key of the router zip (content-hash named by build.py --router), in CodeBucket.
@@ -289,6 +308,11 @@ Parameters:
     Description: Optional GROBID service URL. Empty leaves research papers with the typed skip grobid_not_configured.
 
 Conditions:
+  HasBookmarkBindingInSsm: !Not [!Equals [!Ref BookmarkMonitorConfigSsm, '']]
+  HasBookmarkConnectionInSsm: !Not [!Equals [!Ref BookmarkConnectionArnSsm, '']]
+  HasBookmarkMonitors: !Or
+    - !Condition HasBookmarkBindingInSsm
+    - !Not [!Equals [!Ref BookmarkMonitorConfig, '{}']]
   HasEmailReferenceMonitor: !Not [!Equals [!Ref EmailReferenceMonitorId, ""]]
   HasReferencePredictionMonitor: !And
     - !Not [!Equals [!Ref ReferencePredictionMonitorId, ""]]
@@ -411,6 +435,26 @@ Resources:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
                 Resource: !Sub "${CollectorLogGroup.Arn}:*"
+  CollectorBookmarkAccess:
+    Type: AWS::IAM::ManagedPolicy
+    Condition: HasBookmarkMonitors
+    Properties:
+      ManagedPolicyName: !Sub "${AWS::StackName}-bookmark-source-access"
+      Roles: [!Ref CollectorRole]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: BookmarkConnection
+            Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !If
+              - HasBookmarkConnectionInSsm
+              - !Sub '{{resolve:ssm:${BookmarkConnectionArnSsm}}}'
+              - !Ref BookmarkConnectionFunctionArns
+          - Sid: BookmarkIntake
+            Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt RouterFunction.Arn
 
   CollectorFunction:
     Type: AWS::Lambda::Function
@@ -434,6 +478,11 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref MonitoringTable
+          PAPYRUS_BOOKMARK_MONITORS: !If
+            - HasBookmarkBindingInSsm
+            - !Sub '{{resolve:ssm:${BookmarkMonitorConfigSsm}}}'
+            - !Ref BookmarkMonitorConfig
+          PAPYRUS_BOOKMARK_INTAKE_FUNCTION: !Ref RouterFunction
           PAPYRUS_TAVILY_KEY_PARAMETER: !If [HasTavilyKey, !Ref TavilyKeyParameter, !Ref AWS::NoValue]
           WEB_SEARCH_PROVIDERS: !If [HasWebSearchChain, !Ref WebSearchProviders, !Ref AWS::NoValue]
           PAPYRUS_OPENAI_KEY_PARAMETER: !If [HasOpenAiSearchKey, !Ref OpenAiSearchKeyParameter, !Ref AWS::NoValue]
@@ -610,7 +659,7 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-collect
       Description: >-
-        Run every web-search monitor (web-<publication>) whose stored next-due time has passed, the longest-overdue first, sharing
+        Run due web-search and configured private bookmark monitors, the longest-overdue first, sharing
         one pass's read time. A monitor that is disabled, not yet seeded or not due is skipped.
       ScheduleExpression: rate(5 minutes)
       FlexibleTimeWindow: { Mode: "OFF" }
@@ -1228,6 +1277,10 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref MonitoringTable
+          PAPYRUS_BOOKMARK_MONITORS: !If
+            - HasBookmarkBindingInSsm
+            - !Sub '{{resolve:ssm:${BookmarkMonitorConfigSsm}}}'
+            - !Ref BookmarkMonitorConfig
           PAPYRUS_ROOT: /var/task
           PAPYRUS_RUNS_DIR: /tmp/.papyrus-runs
           PAPYRUS_GRAPHQL_AUTH: iam

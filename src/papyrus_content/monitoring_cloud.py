@@ -217,6 +217,13 @@ def _validate_config(raw: dict) -> dict:
     host = SOURCE_TYPES[source_type]["host"]
     if source_type == WEB_SEARCH:
         raw = {"sourceUrl": TAVILY_SOURCE_URL, "intervalSeconds": WEB_INTERVAL_SECONDS, **raw}
+    if source_type in {"x-bookmarks", "x-likes"}:
+        account, site = raw.get("accountId"), raw.get("siteId")
+        import re
+        if (not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,19}", account)
+                or not isinstance(site, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", site)):
+            raise ValueError("X Bookmarks needs a configured accountId and siteId.")
+        raw = {**raw, "sourceUrl": "https://api.x.com"}
     source = urlsplit(str(raw.get("sourceUrl") or ""))
     feed_part = {}
     if source_type == "feed":
@@ -233,6 +240,8 @@ def _validate_config(raw: dict) -> dict:
         print(json.dumps({"monitor": "ignored_retired_config", "fields": retired}))
     config = {"sourceType": source_type, "sourceUrl": raw["sourceUrl"], "intervalSeconds": interval,
               "enabled": raw.get("enabled", True) is not False, **({"runAt": run_at} if run_at else {}), **feed_part}
+    if source_type in {"x-bookmarks", "x-likes"}:
+        config.update(accountId=account, siteId=site)
     if source_type == "ttab-decisions":
         lookback = int(raw.get("lookbackDays", 30))
         if not 1 <= lookback <= 180:
@@ -261,6 +270,8 @@ def source_feeds(config: dict, now: float, fetch: Callable[..., bytes] | None, r
     (true when the feed is newest first, so a page of collected items is its high-water mark).
     `fetch` replaces the network call in tests. A feed may also carry `known(item)`: an item it returns True for
     was collected before (by this monitor or, for web search, another) and is skipped."""
+    if config["sourceType"] in {"x-bookmarks", "x-likes"}:
+        raise ValueError("Private bookmark sources cannot enter the shared discovery router.")
     if config["sourceType"] == WEB_SEARCH:
         return [web_feed(config, queries or [], now, fetch, known or (lambda item: False), stats if stats is not None else {})]
     if config["sourceType"] == "huggingface-models":
@@ -456,7 +467,8 @@ def record_query_runs(store, monitor_id: str, config: dict, queries: list[dict],
 def run_collection(store, monitor_id: str = "hn", *, fetch: Callable[..., bytes] | None = None,
                    now: float | None = None, force: bool = False, owner: str | None = None,
                    run_id: str | None = None, budget_seconds: float | None = READ_BUDGET_SECONDS,
-                   clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> dict:
+                   clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
+                   bookmark_source: Callable | None = None) -> dict:
     """Run one collection when due. Mirrors `monitoring.collect` without an intake step.
 
     The source is paged until the pass reaches items it already collected or the source has no more. It is bound
@@ -485,11 +497,22 @@ def run_collection(store, monitor_id: str = "hn", *, fetch: Callable[..., bytes]
         resume = (state or {}).get("resume") or {}
         carry = resume
         try:
-            carry = collect_source(store, monitor_id, config, fetch=fetch, now=now, run_id=run_id, result=result,
-                                   reading=reading, resume=resume)
+            if config["sourceType"] in {"x-bookmarks", "x-likes"}:
+                if bookmark_source is None:
+                    raise ValueError("No private bookmark runtime is configured for this monitor.")
+                started = clock()
+                counts, carry = bookmark_source(monitor_id, config, resume, _iso(now),
+                                                lambda: budget_seconds is None or clock() - started < budget_seconds)
+                result.update(counts)
+            else:
+                carry = collect_source(store, monitor_id, config, fetch=fetch, now=now, run_id=run_id, result=result,
+                                       reading=reading, resume=resume)
         except Exception as error:
             result["status"] = "failed"
-            result["errors"].append({"stage": "fetch", "message": str(error)[:300]})
+            result["errors"].append({"stage": "fetch", "message": (
+                "Private bookmark collection could not finish."
+                if config["sourceType"] in {"x-bookmarks", "x-likes"} and not hasattr(error, "code")
+                else str(error)[:300])})
         for error in reading.errors:   # a feed that failed while others succeeded
             if error["message"] not in {e["message"] for e in result["errors"]}:
                 result["errors"].append(error)
@@ -504,7 +527,7 @@ def run_collection(store, monitor_id: str = "hn", *, fetch: Callable[..., bytes]
         if result["errors"] and result["status"] != "failed":
             result["status"] = "partial"
         finished = now if injected_clock else time.time()
-        if carry and result["status"] != "failed":
+        if carry and result["status"] != "failed" and config["sourceType"] not in {"x-bookmarks", "x-likes"}:
             next_due = now      # stopped early: the next scheduled wake resumes reading (a stored search answer is never asked twice)
         elif config.get("runAt"):   # the next occurrence of the wall-clock time; DUE_SLACK keeps an early wake from running twice
             next_due = next_run_at(config["runAt"], now + DUE_SLACK_SECONDS)
@@ -534,7 +557,8 @@ def run_collection(store, monitor_id: str = "hn", *, fetch: Callable[..., bytes]
 
 def run_web_collections(store, monitor_ids, *, now: float | None = None, force: bool = False,
                         budget_seconds: float = READ_BUDGET_SECONDS, clock: Callable[[], float] = time.monotonic,
-                        sleep: Callable[[float], None] = time.sleep, fetch=None) -> list[dict]:
+                        sleep: Callable[[float], None] = time.sleep, fetch=None,
+                        bookmark_ids=(), bookmark_source=None) -> list[dict]:
     """Collect every web-search monitor in `monitor_ids` whose next-due time has passed, the longest-overdue first.
 
     One scheduled invocation serves all of them, so the pass's read time is shared: each monitor gets an equal share of
@@ -542,9 +566,11 @@ def run_web_collections(store, monitor_ids, *, now: float | None = None, force: 
     are not configured, disabled, of another source type or not yet due are left alone."""
     now = time.time() if now is None else now
     due = []
-    for monitor_id in monitor_ids:
+    expected_sources = {key: WEB_SEARCH for key in monitor_ids}
+    expected_sources.update({key: {"x-bookmarks", "x-likes"} for key in bookmark_ids})
+    for monitor_id, expected in expected_sources.items():
         raw = store.get_config(monitor_id)
-        if raw is None or raw.get("sourceType") != WEB_SEARCH or raw.get("enabled") is False:
+        if raw is None or raw.get("sourceType") not in (expected if isinstance(expected, set) else {expected}) or raw.get("enabled") is False:
             continue
         state = store.get_state(monitor_id)
         next_due = (state or {}).get("nextDueAt", 0)
@@ -557,7 +583,7 @@ def run_web_collections(store, monitor_ids, *, now: float | None = None, force: 
             break
         try:
             results.append(run_collection(store, monitor_id, now=now, force=force, budget_seconds=left / (len(due) - index),
-                                          clock=clock, sleep=sleep, fetch=fetch))
+                                          clock=clock, sleep=sleep, fetch=fetch, bookmark_source=bookmark_source))
         except Exception as error:   # one monitor's bad config must not stop the others
             results.append({"monitorId": monitor_id, "status": "failed", "errors": [{"stage": "config", "message": str(error)[:300]}]})
     return results
@@ -569,13 +595,27 @@ def handler(event, context):
 
     event = event if isinstance(event, dict) else {}
     store = DynamoStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
+    def bookmarks(monitor_id, *args):
+        from .announcements.bookmark_monitor_runtime import source_from_environment
+
+        source = source_from_environment(os.environ, store.table, monitor_id)
+        if source is None:
+            from .announcements.x_account import AnnouncementError
+
+            raise AnnouncementError("bookmark_monitor_not_configured", "No private bookmark runtime is configured.")
+        return source(*args)
+
     if event.get("sourceType") == WEB_SEARCH:   # {"sourceType": "web-search", "monitorIds": [...]}: every due web monitor
-        results = run_web_collections(store, [str(m) for m in event.get("monitorIds") or []], force=event.get("force") is True)
+        private_ids = tuple(json.loads(os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}")))
+        web_ids = event.get("monitorIds") or []
+        results = run_web_collections(store, [str(m) for m in web_ids], force=event.get("force") is True,
+                                      bookmark_ids=private_ids, bookmark_source=bookmarks)
         print(json.dumps([{k: v for k, v in r.items() if k != "errors"} | {"errors": r.get("errors", [])[:3]} for r in results]))
         if any(r["status"] == "failed" for r in results):
             raise RuntimeError("Web monitor collection failed; see the run receipts")
         return [{k: r.get(k) for k in ("monitorId", "runId", "status", "new", "unchanged", "errorCount", "nextDueAt")} for r in results]
-    result = run_collection(store, str(event.get("monitorId") or "hn"), force=event.get("force") is True)
+    result = run_collection(store, str(event.get("monitorId") or "hn"), force=event.get("force") is True,
+                            bookmark_source=bookmarks)
     print(json.dumps({k: v for k, v in result.items() if k != "errors"} | {"errors": result.get("errors", [])[:3]}))
     if result["status"] == "failed":
         raise RuntimeError("Monitor collection failed; see the run receipt")

@@ -40,8 +40,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--table", required=True)
     parser.add_argument("--monitor-id", default="hn")
-    parser.add_argument("--source-type", default="hn-rss", choices=("hn-rss", "ttab-decisions", "huggingface-models", "huggingface-papers", "feed"))
+    parser.add_argument("--source-type", default="hn-rss", choices=("hn-rss", "ttab-decisions", "huggingface-models", "huggingface-papers", "feed", "x-bookmarks", "x-likes"))
     parser.add_argument("--source-url", default=None)
+    parser.add_argument("--x-account-id", help="x-bookmarks only: the owner's numeric X account ID")
+    parser.add_argument("--site-id", help="x-bookmarks only: the approved destination site ID")
     parser.add_argument("--lookback-days", type=int, default=30, help="ttab-decisions only")
     parser.add_argument("--precedential-lookback-days", type=int, default=0,
                         help="ttab-decisions only: also re-check precedential decisions over this many days (0 = off)")
@@ -63,6 +65,12 @@ def main() -> int:
         item = {"intervalSeconds": args.interval_seconds, **(json.loads(Path(args.file).read_text()) if args.file else {}),
                 "pk": f"MONITOR#{args.monitor_id}", "sk": "CONFIG", "sourceType": args.source_type, "enabled": True}
         item["sourceUrl"] = args.source_url or item.get("sourceUrl") or "https://huggingface.co/api/daily_papers"
+    if args.source_type in ("x-bookmarks", "x-likes"):
+        if not args.x_account_id or not args.site_id:
+            parser.error("--source-type x-bookmarks needs --x-account-id and --site-id")
+        item = {"pk": f"MONITOR#{args.monitor_id}", "sk": "CONFIG", "sourceType": args.source_type,
+                "siteId": args.site_id, "accountId": args.x_account_id,
+                "intervalSeconds": args.interval_seconds, "enabled": True}
     if boto3.client("sts").get_caller_identity()["Account"] != ACCOUNT:
         print(f"Refusing to write: caller account is not {ACCOUNT}", file=sys.stderr)
         return 2
