@@ -10,9 +10,17 @@
   "parent": "PPY-9bf332ad-6651-4358-883c-dcd601e22d9b",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ceb27f13-a025-4fb7-bc9b-e327759d1eaf",
+      "author": "home",
+      "text": "Implemented in PR https://github.com/AnthusAI/Papyrus/pull/2147 (not merged). Exact client gates for web/CLI/MCP/direct clients, MCP agent can never approve a delegation, opt-in distinct Google-only Cognito client (default off, never on the identity pool), grant-function provider config and token verifier, Gherkin and synth tests. Open: live proof that Cognito managed login returns a fresh auth_time after the previous deadline and that OAuth refresh works with no explicit auth flows (pilot PPY-17c201); site stays off until proven.",
+      "created_at": "2026-12-07T13:02:27.799818Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-06T11:33:11.649074Z",
-  "updated_at": "2026-11-06T11:35:21.723269Z",
+  "updated_at": "2026-12-07T13:02:27.800166Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
