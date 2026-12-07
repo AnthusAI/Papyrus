@@ -39,6 +39,31 @@ Feature: Site tools act with the authority of the person behind them
     When the agent accepts the Reference shown on the card
     Then the site receives the current version and revision for an agent decision
 
+  Scenario: An agent decides a Reference on a backend that serves one publication under a tenant
+    Given an editor connected to a tenant-scoped site that declares one publication with a current Reference
+    When the agent accepts the Reference shown on the card
+    Then the site receives the current version and revision for an agent decision
+
+  Scenario: A tenant-scoped backend that does not declare one publication refuses a Reference decision
+    Given an editor connected to a shared site with a current Reference
+    When the agent accepts the Reference shown on the card
+    Then the Reference decision is refused
+
+  Scenario: A Reference stamped for another publication is never decided
+    Given an editor connected to a tenant-scoped site that declares one publication with a Reference stamped for another tenant
+    When the agent accepts the Reference shown on the card
+    Then the Reference decision is refused
+
+  Scenario: A tenant-scoped backend offers only the Reference decision among the Reference tools
+    Given a staff identity connected to the private site-tools service of a tenant-scoped site that declares one publication
+    When the editor lists the site's tools
+    Then the Reference decision is offered and no other Reference tool is
+
+  Scenario: A tenant-scoped backend without the declaration offers no Reference tool
+    Given a staff identity connected to the private site-tools service of a tenant-scoped site without the declaration
+    When the editor lists the site's tools
+    Then no Reference tool is offered
+
   Scenario: An outdated Reference card cannot be accepted
     Given an editor connected to a site with a current Reference
     When the agent accepts an outdated Reference card

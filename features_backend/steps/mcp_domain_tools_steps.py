@@ -108,6 +108,73 @@ def shared_reference_site(context):
     context.staff.client.tenant_id = "account"
 
 
+def declared_reference_site(context, stamped=None):
+    reference_site(context)
+    original = context.staff.client.graphql
+    def graphql(query, variables):
+        result = original(query, variables)
+        for row in (result.get("listReferencesByLineageAndVersion") or {}).get("items", []):
+            row["tenantId"] = stamped
+        return result
+    context.staff.client.graphql = graphql
+    context.staff.client.tenant_id = "account"
+    context.staff.single_publication = True
+
+
+@given('an editor connected to a tenant-scoped site that declares one publication with a current Reference')
+def declared_site(context):
+    declared_reference_site(context)
+
+
+@given('an editor connected to a tenant-scoped site that declares one publication with a Reference stamped for another tenant')
+def declared_other_tenant_site(context):
+    declared_reference_site(context, stamped="another-account")
+
+
+def tenant_handler(context, declared):
+    import os
+    context.handler = private_handler()
+    context.saved_environment = {key: os.environ.get(key) for key in ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")}
+    os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_TENANT_ID": "account", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT": "true"})
+    if declared:
+        os.environ["PAPYRUS_SINGLE_PUBLICATION_BACKEND"] = "true"
+    else:
+        os.environ.pop("PAPYRUS_SINGLE_PUBLICATION_BACKEND", None)
+
+
+@given('a staff identity connected to the private site-tools service of a tenant-scoped site that declares one publication')
+def tenant_declared_handler(context):
+    tenant_handler(context, True)
+
+
+@given('a staff identity connected to the private site-tools service of a tenant-scoped site without the declaration')
+def tenant_undeclared_handler(context):
+    tenant_handler(context, False)
+
+
+@when("the editor lists the site's tools")
+def list_staff_tools(context):
+    import os
+    context.result = context.handler.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
+    for key, value in context.saved_environment.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+
+
+@then('the Reference decision is offered and no other Reference tool is')
+def only_decision(context):
+    names = {tool["name"] for tool in context.result["tools"]}
+    assert "references_decide" in names
+    assert not {name for name in names if name.startswith("references_")} - {"references_decide"}
+
+
+@then('no Reference tool is offered')
+def no_reference_tool(context):
+    assert not {tool["name"] for tool in context.result["tools"] if tool["name"].startswith("references_")}
+
+
 @when('the editor opens the Reference by its lineage')
 def open_reference(context):
     try:
@@ -129,7 +196,10 @@ def reference_refused(context):
 
 @when('the agent accepts the Reference shown on the card')
 def accept_reference(context):
-    context.result = call_tool(context.principal, "references_decide", {"lineageId": "ref", "expectedCurrentVersionId": "ref-v2", "expectedRevision": "revision", "decision": "accept"}, staff=context.staff)
+    try:
+        context.result = call_tool(context.principal, "references_decide", {"lineageId": "ref", "expectedCurrentVersionId": "ref-v2", "expectedRevision": "revision", "decision": "accept"}, staff=context.staff)
+    except PermissionError as error:
+        context.error = error
 
 
 @then('the site receives the current version and revision for an agent decision')

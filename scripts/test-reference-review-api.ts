@@ -39,6 +39,7 @@ async function main() {
   const writes: Array<{ model: string; operation: string; input: RecordValue }> = [];
   let failReferenceUpdate = false;
   let raceConditionalUpdate = false;
+  let creatorAfterWrite: (() => void) | null = null;
   const table = (name: string) => {
     if (!rows.has(name)) rows.set(name, new Map());
     return rows.get(name)!;
@@ -71,6 +72,28 @@ async function main() {
       return { data: { updateReference: { id: row.id } } };
     },
   };
+  // The agent decision commits as a DynamoDB transaction (reference-lineage-guard.ts): this stands in for the table, evaluating the
+  // conditions the guard states and applying the SET and REMOVE it sends.
+  const transactions: Array<{ TransactItems: Array<Record<string, any>> }> = [];
+  const unmarshal = (value: any): unknown => value.S ?? (value.N !== undefined ? Number(value.N) : value.BOOL ?? (value.NULL ? null : value.L ? value.L.map(unmarshal) : Object.fromEntries(Object.entries(value.M ?? {}).map(([k, v]) => [k, unmarshal(v)]))));
+  class FixtureDynamoClient {
+    async send(command: { input: { TransactItems: Array<Record<string, any>> } }) {
+      const [update, check] = command.input.TransactItems;
+      transactions.push(clone(command.input));
+      if (raceConditionalUpdate) table("Reference").get(update.Update.Key.id.S)!.updatedAt = "concurrent";
+      const row = table("Reference").get(update.Update.Key.id.S);
+      const names = update.Update.ExpressionAttributeNames as Record<string, string>;
+      const values = Object.fromEntries(Object.entries(update.Update.ExpressionAttributeValues as Record<string, unknown>).map(([k, v]) => [k, unmarshal(v)]));
+      const tenantOk = !names["#tenant"] || row?.tenantId === undefined || row.tenantId === values[":tenant"];
+      const decided = row && row.versionState === values[":current"] && row.lineageId === values[":lineage"] && row.updatedAt === values[":revision"] && tenantOk;
+      const nextExists = table("Reference").has(check.ConditionCheck.Key.id.S);
+      if (!decided || nextExists) throw Object.assign(new Error("Transaction cancelled"), { name: "TransactionCanceledException" });
+      const [setPart, removePart] = String(update.Update.UpdateExpression).slice(4).split(" REMOVE ");
+      for (const assignment of setPart.split(", ")) { const [name, value] = assignment.split(" = "); row![names[name]] = values[value]; }
+      for (const name of removePart ? removePart.split(", ") : []) delete row![names[name]];
+      creatorAfterWrite?.();
+    }
+  }
   const payloadKey = (kind: string, id: string, role: string, payloadKind: string) => JSON.stringify([kind, id, role, payloadKind]);
   const writePayload = async (_client: unknown, owner: { ownerKind: string; ownerId: string }, role: string, payloadKind: string, value: unknown) => {
     payloads.set(payloadKey(owner.ownerKind, owner.ownerId, role, payloadKind), clone(value));
@@ -78,6 +101,7 @@ async function main() {
   const modules: Record<string, unknown> = {
     // setItemStars asks content-actions to refresh listings; this test never rates a Story, so the client is never constructed or used.
     "@aws-sdk/client-lambda": { LambdaClient: class { async send() { throw new Error("no network in this test"); } }, InvokeCommand: class {} },
+    "@aws-sdk/client-dynamodb": { DynamoDBClient: FixtureDynamoClient, TransactWriteItemsCommand: class { constructor(public input: unknown) {} } },
     "node:async_hooks": asyncHooks,
     "node:crypto": crypto,
     "@aws-amplify/backend/function/runtime": { getAmplifyDataClientConfig: async () => ({ resourceConfig: {}, libraryOptions: {} }) },
@@ -92,7 +116,7 @@ async function main() {
   const bundle = await build({
     absWorkingDir: root, entryPoints: ["amplify/functions/category-action/handler.ts"],
     bundle: true, write: false, platform: "node", format: "cjs", logLevel: "silent",
-    external: ["@aws-amplify/backend/function/runtime", "aws-amplify", "aws-amplify/data", "@aws-sdk/client-lambda"],
+    external: ["@aws-amplify/backend/function/runtime", "aws-amplify", "aws-amplify/data", "@aws-sdk/client-lambda", "@aws-sdk/client-dynamodb"],
     plugins: [{ name: "offline-payload-storage", setup(builder) {
       builder.onResolve({ filter: /\/shared\/model-payloads$/ }, () => ({ path: "fixture:model-payloads", external: true }));
     } }],
@@ -127,13 +151,57 @@ async function main() {
     arguments: { referenceId, lineageId: "reference-fixture", expectedRevision: "revision-one", action: "accept" } };
   await assert.rejects(handler(agentEvent), /not enabled/);
   environment.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT = "true";
+  await assert.rejects(handler(agentEvent), /not enabled/, "no Reference table means no guarded write, and no unguarded fallback");
+  environment.PAPYRUS_REFERENCE_TABLE = "reference-table";
   await handler(agentEvent);
   assert.equal(current().curationActorKind, "agent");
+  assert.equal(transactions.length, 1, "the decision is one transaction");
+  assert.equal(transactions[0].TransactItems[1].ConditionCheck.Key.id.S, "reference-fixture-v2", "guarded by the lineage's next version row");
+  assert.equal(transactions[0].TransactItems[0].Update.ExpressionAttributeNames["#tenant"], undefined, "a backend with no tenant adds no tenant condition");
   const latestRevision = String(current().updatedAt);
   raceConditionalUpdate = true;
   await assert.rejects(handler({ ...agentEvent, arguments: { ...agentEvent.arguments, expectedRevision: latestRevision, action: "reject", note: "Outside scope" } }), /stale_revision/);
   assert.equal(current().curationStatus, "accepted", "a concurrent update prevents the decision");
   raceConditionalUpdate = false;
+
+  // A version creator that wrote the next version first leaves the old row reading "current": the decision is refused, not written to it.
+  table("Reference").set("reference-fixture-v2", { id: "reference-fixture-v2", lineageId: "reference-fixture", versionNumber: 2, versionState: "current", corpusId: "corpus-fixture" });
+  const beforeCreator = current().curationStatus;
+  await assert.rejects(handler({ ...agentEvent, arguments: { ...agentEvent.arguments, expectedRevision: String(current().updatedAt), action: "reject", note: "Outside scope" } }), /stale_revision/);
+  assert.equal(current().curationStatus, beforeCreator, "a decision on a replaced version is not written");
+  table("Reference").delete("reference-fixture-v2");
+  console.log("agent-guard: a version written before the decision refuses it and leaves the row unchanged");
+
+  // A creator that writes the next version after the decision leaves two current rows: the read-back reports the card as stale.
+  const racing = table("Reference").get(referenceId)!;
+  creatorAfterWrite = () => table("Reference").set("reference-fixture-v2", { id: "reference-fixture-v2", lineageId: "reference-fixture", versionNumber: 2, versionState: "current", corpusId: "corpus-fixture" });
+  await assert.rejects(handler({ ...agentEvent, arguments: { ...agentEvent.arguments, expectedRevision: String(racing.updatedAt), action: "accept" } }), /stale_revision: The Reference moved while/);
+  creatorAfterWrite = null;
+  console.log("agent-guard: a version written after the decision is reported as stale");
+  table("Reference").delete("reference-fixture-v2");
+  table("Reference").get(referenceId)!.updatedAt = "revision-two";
+
+  // A backend that carries a tenant decides only when it declares one publication, and never a Reference stamped for another tenant.
+  environment.PAPYRUS_TENANT_ID = "tenant-a";
+  const tenantEvent = (revision: string) => ({ ...agentEvent, arguments: { ...agentEvent.arguments, expectedRevision: revision, action: "accept" } });
+  await assert.rejects(handler(tenantEvent("revision-two")), /not enabled/, "a tenant-scoped backend without the declaration refuses");
+  console.log("agent-guard: a tenant-scoped backend without the declaration refuses");
+  environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND = "true";
+  current().tenantId = "tenant-b";
+  await assert.rejects(handler(tenantEvent("revision-two")), /outside this site's scope/, "a Reference stamped for another tenant is refused");
+  console.log("agent-guard: a Reference stamped for another tenant is refused");
+  current().tenantId = "tenant-a";
+  await handler(tenantEvent("revision-two"));
+  assert.equal(current().curationActorKind, "agent");
+  assert.equal(transactions.at(-1)!.TransactItems[0].Update.ExpressionAttributeValues[":tenant"].S, "tenant-a", "the write is conditioned on the backend's tenant");
+  delete current().tenantId;
+  current().updatedAt = "revision-three";
+  await handler(tenantEvent("revision-three"));
+  assert.equal(current().curationActorKind, "agent", "a row written before stamping belongs to the one publication the backend declares");
+  console.log("agent-guard: a declared tenant-scoped backend decides its own Reference under its tenant");
+  delete environment.PAPYRUS_TENANT_ID;
+  delete environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND;
+  delete environment.PAPYRUS_REFERENCE_TABLE;
 
   const accepted = await invoke({ action: "accept", note: "   " });
   assert.equal(accepted.ok, true);
