@@ -508,6 +508,13 @@ def test_every_managed_policy_of_the_router_fits_the_6144_character_limit():
     """IAM counts the characters of a managed policy without whitespace. Each AppSync ARN is measured with a real-length account and API id."""
     def measured(value):
         if isinstance(value, tuple):
+            kind, argument = value
+            if kind == "If":
+                _, yes, no = argument
+                return max((measured(yes), measured(no)), key=lambda item: len(json.dumps(item, separators=(",", ":"))))
+            if kind == "Sub" and argument.startswith("{{resolve:ssm:"):
+                # A resolved Lambda ARN, not the much shorter Parameter Store path.
+                return "x" * 256
             text = re.sub(r"\$\{(?:AWS::Partition)\}", "aws", value[1])
             text = re.sub(r"\$\{AWS::Region\}", "us-east-1", text)
             text = re.sub(r"\$\{AWS::AccountId\}", "712236451410", text)
