@@ -89,3 +89,10 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     When the cfn-exec role creates the function under the narrowed execution policy
     Then the policy allows s3:GetObject on the objects of cdk-*-assets-<account>-* only
     And no other S3 action is allowed on the bootstrap buckets
+
+  Scenario: CloudFormation can pass its own execution role to the nested stacks it creates
+    Given a CDK app whose root stack creates nested stacks, such as the Amplify backend's auth, data and storage stacks
+    When the cfn-exec role creates an AWS::CloudFormation::Stack under the narrowed execution policy
+    Then the policy allows iam:PassRole on the CDK CloudFormation execution role of this account and region, and only for cloudformation.amazonaws.com
+    And no other bootstrap role, and no execution role of another account or region, can be passed
+
