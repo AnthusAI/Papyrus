@@ -30,7 +30,8 @@ def test_public_arguments_cannot_choose_identity_or_tenant(monkeypatch):
     event = {"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
              "name": "stories_show", "arguments": {"lineageId": "story", "tenant": "other", "role": "admin"}}
     result = module.handler(event, None)
-    assert result["isError"] and result["structuredContent"]["code"] == "invalid_request"
+    assert result["isError"] and result["structuredContent"]["code"] == "invalid_argument"
+    assert "Unknown argument" in result["structuredContent"]["message"]
 
 
 def test_missing_id_token_never_uses_access_or_iam():
@@ -139,3 +140,31 @@ def test_declaration_must_be_exactly_true(monkeypatch):
     monkeypatch.setenv("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true")
     names = {tool["name"] for tool in module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)["tools"]}
     assert "references_decide" not in names
+
+
+def _failure_of(monkeypatch, error):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    def raises(*args, **kwargs):
+        raise error
+    monkeypatch.setattr(module, "call_tool", raises)
+    result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}, "name": "stories_show", "arguments": {"lineageId": "x"}}, None)
+    assert result["isError"]
+    return result["structuredContent"]
+
+
+def test_errors_carry_distinct_safe_codes_and_messages(monkeypatch):
+    from papyrus_content.mcp_tools import InvalidArgument, NotFound, StaleRevision, ToolForbidden
+
+    assert _failure_of(monkeypatch, NotFound("Story 'x' was not found.")) == {"code": "not_found", "message": "Story 'x' was not found."}
+    assert _failure_of(monkeypatch, InvalidArgument("Invalid argument: limit (a whole number from 1 to 100).", field="limit"))["code"] == "invalid_argument"
+    stale = _failure_of(monkeypatch, StaleRevision("The Story changed."))
+    assert stale["code"] == "stale_revision" and stale["message"] == "The Story changed."
+    assert _failure_of(monkeypatch, ToolForbidden("Reviews lack a tenant ownership key."))["code"] == "forbidden"
+    assert _failure_of(monkeypatch, PermissionError("internal path detail"))["message"] == "This identity cannot use that tool."
+
+
+def test_an_unvetted_error_text_is_never_echoed(monkeypatch):
+    leaked = _failure_of(monkeypatch, ValueError("arn:aws:iam::123456789012:role/secret failed\nTraceback (most recent call last)"))
+    assert leaked["code"] == "invalid_request"
+    assert "arn:" not in leaked["message"] and "Traceback" not in leaked["message"]
+    assert _failure_of(monkeypatch, RuntimeError("token=abc"))["message"] == "The site could not complete the request."
