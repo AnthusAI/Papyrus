@@ -86,6 +86,7 @@ async function main() {
     }
   }
   const modules: Record<string, unknown> = {
+    "@aws-sdk/client-dynamodb": { DynamoDBClient: class { async send() { throw new Error("no network in this test"); } }, TransactWriteItemsCommand: class {} },
     "@aws-sdk/client-lambda": { LambdaClient: FakeLambdaClient, InvokeCommand: FakeInvokeCommand },
     "node:async_hooks": asyncHooks,
     "node:crypto": crypto,
@@ -96,7 +97,7 @@ async function main() {
   };
   const bundle = await build({
     absWorkingDir: root, entryPoints: ["amplify/functions/category-action/handler.ts"], bundle: true, write: false, platform: "node", format: "cjs", logLevel: "silent",
-    external: ["@aws-amplify/backend/function/runtime", "aws-amplify", "aws-amplify/data", "@aws-sdk/client-lambda"],
+    external: ["@aws-amplify/backend/function/runtime", "aws-amplify", "aws-amplify/data", "@aws-sdk/client-lambda", "@aws-sdk/client-dynamodb"],
     plugins: [{ name: "offline-payload-storage", setup(builder) { builder.onResolve({ filter: /\/shared\/model-payloads$/ }, () => ({ path: "fixture:model-payloads", external: true })); } }],
   });
   const fixtureModule = { exports: {} as { handler?: (event: Event) => Promise<Record<string, unknown>> } };

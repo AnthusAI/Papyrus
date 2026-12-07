@@ -228,6 +228,19 @@ async function main() {
   current().tenantId = "tenant-a";
   assert.equal(((await handler(starEvent(String(current().updatedAt), 5))) as unknown as { stars: number }).stars, 5);
   console.log("agent-guard: a star rating is scoped to the backend's tenant");
+  // As for Story agent stars, the CLI's own session and an unreadable client cannot use the agent routes.
+  environment.CURATION_CLI_CLIENT_ID = "cli-fixture-client";
+  environment.CURATION_MCP_CLIENT_ID = "mcp-fixture-client";
+  environment.PAPYRUS_REFERENCE_TABLE = "reference-table";
+  const asClient = (client: string, event: ReturnType<typeof starEvent>) => handler({ ...event, identity: { sub: "fixture-editor", claims: { sub: "fixture-editor", aud: client, token_use: "id", "cognito:groups": ["editor"] } } });
+  for (const client of ["cli-fixture-client", "unconfigured-client"]) {
+    await assert.rejects(asClient(client, starEvent(String(current().updatedAt))), /cannot decide or rate/, `${client} cannot rate on the agent route`);
+    await assert.rejects(asClient(client, { ...agentEvent, arguments: { ...agentEvent.arguments, expectedRevision: String(current().updatedAt) } } as never), /cannot decide or rate/, `${client} cannot decide on the agent route`);
+  }
+  assert.equal(((await asClient("mcp-fixture-client", starEvent(String(current().updatedAt), 3))) as unknown as { stars: number }).stars, 3, "the MCP agent client can");
+  console.log("agent-guard: the CLI session cannot use the agent Reference routes");
+  delete environment.CURATION_CLI_CLIENT_ID;
+  delete environment.CURATION_MCP_CLIENT_ID;
   delete current().tenantId;
   delete environment.PAPYRUS_TENANT_ID;
   delete environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND;

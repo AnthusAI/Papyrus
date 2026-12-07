@@ -23,6 +23,10 @@ Feature: A Reference decision is scoped to the backend and to the version the ca
     Given the Reference decision handler is run against fixture backends
     Then a star rating was scoped to the backend's tenant
 
+  Scenario: The command line's own session cannot use the agent Reference routes
+    Given the Reference decision handler is run against fixture backends
+    Then the command line session was refused on the agent Reference decision and rating routes and the hosted agent client was not
+
   Scenario: A version written before the decision refuses it
     Given the Reference decision handler is run against fixture backends
     Then a version written before the decision refused it and left the row unchanged

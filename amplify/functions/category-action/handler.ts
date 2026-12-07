@@ -185,7 +185,7 @@ async function handleField(event: CategoryActionEvent) {
   if (fieldName === "reviewSteeringProposal") return reviewSteeringProposal(event as Parameters<ReviewHandler>[0]);
   if (fieldName === "reviewReferenceCuration") return reviewReferenceCuration(event as Parameters<ReferenceCurationHandler>[0]);
   if (fieldName === "agentReviewReferenceCuration") {
-    requireAgentReferenceDecisions();
+    requireAgentReferenceDecisions(event);
     const agentEvent = event as Parameters<AgentReferenceCurationHandler>[0];
     const { lineageId, expectedRevision } = agentEvent.arguments;
     return reviewReferenceCuration(agentEvent as unknown as Parameters<ReferenceCurationHandler>[0], null, { lineageId, expectedRevision });
@@ -410,7 +410,10 @@ async function requireDecisionOnCurrentVersion(client: DataClient, lineageId: st
 }
 
 /** The deployment's own switch for hosted-MCP Reference decisions (never a request argument), and the scope it was given. */
-function requireAgentReferenceDecisions() {
+function requireAgentReferenceDecisions(event: { identity?: unknown }) {
+  // The agent route is for the hosted MCP agent's client, as for Story agent stars: never the CLI's own session, an IAM caller or an unreadable client.
+  const lane = curationCaller(event).lane;
+  if (lane === "cli-session" || lane === "iam" || lane === "unreadable-client-session") throw new Error("This session cannot decide or rate References through this action.");
   if (process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT !== "true") throw new Error("Reference agent decisions are not enabled for this backend.");
   const context = currentTenantContext();
   if (context.mode === "shared") throw new Error("Reference agent decisions are not available on a shared stack.");
@@ -818,7 +821,7 @@ function starsAcceptNote(stars: number): string {
  * as in the newsroom, through the same guarded decision.
  */
 async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandler>[0]) {
-  requireAgentReferenceDecisions();
+  requireAgentReferenceDecisions(event);
   if (getIdentitySub(event)) requireEditorGroups(event, "rate");
   const sub = normalizeRequiredString(getIdentitySub(event), "identity.sub");
   const client = await getDataClient();
