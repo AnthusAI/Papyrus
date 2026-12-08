@@ -629,46 +629,6 @@ def stories_lens_check(flags: list[str]) -> None:
     print(f"notrun\t{len(skipped)} checks were not run (they need a model, the rest of the site or a person): " + ", ".join(row["check"] for row in skipped))
 
 
-def _withdrawal_options(flags: list[str], label: str) -> tuple[dict, bool]:
-    from .page_refresh.cli import _explicit
-
-    options = parse_options(_explicit(flags))
-    return options, resolve_mutation_apply(options, label)
-
-
-def _run_withdrawal(flags: list[str], label: str, function) -> None:
-    from .story_withdrawal import render_lines
-
-    options, apply = _withdrawal_options(flags, label)
-    lineage_id = _required_option(options, "story")
-    allowed = normalize_string(options.get("force-paths"))
-    if allowed and (not allowed.isdigit() or int(allowed) < 1):
-        raise ValueError("--force-paths needs a whole number of paths you accept for this one call, for example --force-paths 40.")
-    client, claims = create_authoring_client()
-    actor = normalize_string(options.get("author-label")) or normalize_string((claims or {}).get("sub")) or "papyrus-cli"
-    extra = {"reason": normalize_string(options.get("reason"))} if label == "stories withdraw" else {}
-    result = function(
-        client, lineage_id, actor=actor, dry_run=not apply, run=parse_boolean_option(options.get("run"), default=False, label="--run"),
-        force_paths=int(allowed) if allowed else None, **extra,
-    )
-    for line in render_lines(result):
-        print(line)
-    if result["status"] == "refused":
-        raise SystemExit(2)
-    if result.get("ok") is False:
-        raise SystemExit(1)
-
-
-def stories_restore(flags: list[str]) -> None:
-    """papyrus stories restore --story <lineage> [--author-label <name>] [--run] [--force-paths N] [--dry-run]
-
-    Republishes the version `stories unpublish` took down, puts the stage back to published, clears the withdrawal record, projects the
-    pages again and purges the same kind of exact plan. Refuses when nothing was withdrawn."""
-    from .story_withdrawal import restore_story
-
-    _run_withdrawal(flags, "stories restore", restore_story)
-
-
 def _moved_forward(result: dict) -> bool:
     from .content_item_lifecycle import CONTENT_ITEM_STAGES
 

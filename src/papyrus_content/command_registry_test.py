@@ -312,7 +312,6 @@ def test_the_commands_that_do_not_run_through_the_shared_handler_are_the_named_e
 
 UNWIRED_TOOL_TABLES_THAT_ONLY_TESTS_AND_DOCS_USE = {
     "story_signals_mcp.py": "stars and signals tools; not served by the hosted MCP",
-    "story_withdrawal_mcp.py": "withdrawal tools; not served by the hosted MCP",
     "page_refresh/mcp.py": "page refresh tools; not served by the hosted MCP",
     "images/mcp.py": "image tools; not served by the hosted MCP",
     "images/generate.py": "writes the image tool schema file that images/mcp.py reads",
@@ -548,7 +547,6 @@ REMOVED_ROUTE_EXCLUDED = {
     "docs/releasing.md",                                  # the release-note table says what each removed command became
     "docs/distinctive-bump-plan.md", "docs/release-5-130-plan.md",   # dated release plans, written for the CLI of that release
     "src/papyrus/pod/context.py",                         # the generated context a pod carries says "by papyrus pod init"; a pod's copy must match it byte for byte
-    "src/papyrus_content/story_commands.py", "src/papyrus_content/story_withdrawal.py",   # the withdraw/restore pair awaits a decision to delete it
     "procedures/newsroom/tests/test_proposals_cli.py",    # a test that maps each removed proposals command to its readers verb
 }
 REMOVED_ROUTE_EXCLUDED_FOLDERS = ("docs/plans/", "features_backend/cli/", "features_backend/fixtures/", "project/")   # plans, the scenarios that type a removed command to see the hint, stored fixtures

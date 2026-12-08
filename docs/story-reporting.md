@@ -149,43 +149,27 @@ warning on stderr saying so (in a `--dry-run` too; stdout keeps its tab-separate
 
 **`--stage spiked` does not take a page down either.** It is board-only, as `--stage published` is: a published Story that is spiked stays live. To take a published Story's page down use `stories unpublish`.
 
-### Withdrawing and restoring a published Story
+### Taking a published Story down and putting it back
 
 ```bash
-papyrus stories unpublish <lineage --version-id <published-version-id> --reason <why>> [--reason "why"] [--author-label NAME] [--run] [--force-paths N] [--dry-run]
-papyrus stories publish <lineage> --version-id <version-id of the draft stories unpublish left>
+papyrus stories unpublish <lineage> --version-id <published-version-id> --reason "why"
+papyrus stories publish <lineage> --version-id <version-id>
 ```
 
-`stories move-stage --stage spiked` leaves the page live, and taking only the data down leaves the Story in copywriting with no plan and
-no record. `stories unpublish` does the whole job. Like every mutation it writes unless `--dry-run`, but **it prints the exact plan first**: the Story page
-and its Markdown twin, every index page that lists it (home, lists, sections, archives, tags), the invalidation paths with their count and the cost note
-(the first 1000 paths a month are free, then 0.005 USD each). The plan is the dry run of `stories refresh-page --story`, so it is the same list. Above the
-per-call cap of 25 paths the command refuses (exit 2) and writes nothing, unless you pass `--force-paths N`. With more than 5 paths it is a dry run until
-you repeat it with `--run`, as `system pages update-live` is. A typical withdrawal purges about 9 paths on a small site (the Story's three forms, the home
-page's three, the section list's three) and more with archive, section and tag pages; the plan says exactly.
+`stories move-stage --stage spiked` leaves the page live. `stories unpublish` takes the page down: it needs the published version's id (from
+`stories show`) and a reason, has the site unpublish that version (`unpublish_item`, which deletes the lineage's `PublishedItem` and its media and has
+the projection remove the page, its Markdown twin and its listing entries), puts the version back to a draft and records the reason with who did it in
+the site's log. It refuses a Story that is not published, or a version id that is not the published one. A withdrawn Story is not in the published
+data, so `project --all` and `project --reconcile` treat it as removed and never bring its page back.
 
-Then it unpublishes the Story (`unpublish_item`), has the site's function project the page, twin and listing entries away, moves the board stage to
-`spiked` (not copywriting), records on the withdrawn version `metadata.withdrawal` = `{withdrawnVersion, withdrawnBy, withdrawnAt, reason, previousStage}`
-(plus the item id and the planned paths) and purges the planned paths. The projection function purges what it wrote under its own capped invalidation; this
-command purges only the planned paths it did not, through the guarded `site_refresh_pages` operation, so no path is paid for twice. The sitemap and feed files
-are rewritten by the projection and purged by that same function; they are not in the plan's count. A withdrawn Story is not in the published data, so
-`project --all` and `project --reconcile` treat it as removed and never bring its page back. Other Stories and the private star ratings are not touched.
+To put it back, publish it again with `stories publish` and the draft's version id: the checklist and the site's publish approval apply as for any
+publish. The republished page's source-version marker restarts at 1, because unpublishing deleted the published row that held the count.
 
-It refuses a Story that is not published. Withdrawing a withdrawn Story prints `already-withdrawn` with who, when and why, and changes nothing. A failed projection
-exits 1: the data is withdrawn and the output gives the retry (`papyrus stories unpublish --id <item-id>`, which repeats the projection and changes nothing
-already done).
-
-`stories publish` (there is no `stories restore`) republishes the version `stories unpublish` put back to draft, through `publish_item` (so the checklist and the site's publish approval apply), puts the stage back to `published`,
-clears the withdrawal record, projects the page again and purges the planned paths the record kept. It refuses when nothing was withdrawn. The republished page's
-source-version marker restarts at 1, because unpublishing deletes the published row that held the count.
-
-**The old address shows the site's 404 page.** Static hosting cannot answer 410 Gone, and withdrawal does not write a redirect: the existing redirect mechanism
-(the projection's `redirects`, item aliases, `redirects.exact` in `projection.json`, the CloudFront KeyValueStore) is rebuilt from the site's configuration and from
-the published Stories' aliases, so nothing can write an exact redirect to a section page at withdrawal time. A site that wants a withdrawn address to land on a section
-page adds `"redirects": {"exact": {"/articles/old-slug/": "/articles/"}}` to its `projection.json`, which needs a site deploy (remove it again if the Story is restored).
-
-The MCP tools `stories_withdraw` and `stories_restore` (`story_withdrawal_mcp.py`) take the same flags in camelCase (`storyLineageId`, `reason`, `authorLabel`, `dryRun`, `run`, `forcePaths`).
-The MCP server is not in this repository and has no registry here, so they follow the standalone pattern of `page_refresh/mcp.py` and `story_signals_mcp.py`.
+**The old address shows the site's 404 page.** Static hosting cannot answer 410 Gone, and unpublishing does not write a redirect: the existing redirect
+mechanism (the projection's `redirects`, item aliases, `redirects.exact` in `projection.json`, the CloudFront KeyValueStore) is rebuilt from the site's
+configuration and from the published Stories' aliases. A site that wants the address to land on a section page adds
+`"redirects": {"exact": {"/articles/old-slug/": "/articles/"}}` to its `projection.json`, which needs a site deploy. To move a Story's address to another
+Story for good, use `stories retire` (below).
 
 The `write` line prints only after the move was saved (a failed move prints no `write` line); `--dry-run` prints its `dry run` line. `stories create`, `stories save-revision`, `stories link-reference` and `stories update` follow the same rule.
 
