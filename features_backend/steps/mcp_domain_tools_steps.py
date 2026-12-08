@@ -138,6 +138,8 @@ def tenant_handler(context, declared):
     import os
     context.handler = private_handler()
     context.saved_environment = {key: os.environ.get(key) for key in ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")}
+    saved = dict(context.saved_environment)
+    context.add_cleanup(lambda: [os.environ.pop(key, None) if value is None else os.environ.__setitem__(key, value) for key, value in saved.items()])
     os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_TENANT_ID": "account", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT": "true"})
     if declared:
         os.environ["PAPYRUS_SINGLE_PUBLICATION_BACKEND"] = "true"
@@ -715,6 +717,8 @@ def service_missing_story(context):
     spec.loader.exec_module(handler)
     handler.StaffReads = lambda *args, **kwargs: context.staff
     handler.UserPoolClient = lambda *args, **kwargs: object()
+    previous = os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT")
+    context.add_cleanup(lambda: os.environ.pop("PAPYRUS_GRAPHQL_ENDPOINT", None) if previous is None else os.environ.__setitem__("PAPYRUS_GRAPHQL_ENDPOINT", previous))
     os.environ["PAPYRUS_GRAPHQL_ENDPOINT"] = "https://example.org/graphql"
     context.answer = handler.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
                                       "name": "stories_show", "arguments": {"lineageId": "does-not-exist-123"}}, None)
