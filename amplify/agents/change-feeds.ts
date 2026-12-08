@@ -52,7 +52,7 @@ export const STORY_SOURCE_TABLES = ["ModelAttachment", "ItemTag", "MediaAsset"] 
 export const STORY_MESSAGE_KINDS = ["comment", "note", "research_packet", "reporting_context_packet", "draft_note", "editor_note"];
 export const CHANGE_FEED_FILTERS: Record<FeedTable, Record<string, unknown>> = {
   Reference: { eventName: ["INSERT", "MODIFY"] },
-  ReviewRequest: { eventName: ["MODIFY"], dynamodb: { NewImage: { state: { S: ["answered"] } } } },
+  ReviewRequest: { eventName: ["INSERT", "MODIFY"], dynamodb: { NewImage: { state: { S: ["open", "answered"] } } } },
   Message: { eventName: ["INSERT"], dynamodb: { NewImage: { messageKind: { S: STORY_MESSAGE_KINDS } } } },
   LocalizationRequest: { eventName: ["INSERT", "MODIFY"], dynamodb: { NewImage: { state: { S: ["wanted"] } } } },
   Delivery: { eventName: ["INSERT", "MODIFY"] },

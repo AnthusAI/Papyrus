@@ -32,6 +32,8 @@ def _changes(table, old, new, thread_of, item_of, tenant_id):
             yield row["ownerLineageId"], "agent_note", {"version_id": row["ownerId"], "attachmentSha256": row.get("sha256")}
     elif table == "ReviewRequest":
         subject = _object(row.get("subject"))
+        if not old and new and subject.get("type") == "story" and row.get("state") == "open":
+            yield subject["id"], "review_requested", {"mode": row.get("mode")}
         if not new or subject.get("type") != "story" or new.get("state") != "answered" or old.get("state") == "answered":
             return
         answer = _object(row.get("answer"))

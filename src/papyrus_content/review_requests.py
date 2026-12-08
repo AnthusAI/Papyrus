@@ -240,6 +240,9 @@ def raise_review(client, *, subject: dict[str, Any], mode: str, reason: str, rai
         "history": _history(None, "raised", by=by, at=raised_at, note=mode), "appliedIn": None, "updatedAt": raised_at,
     }
     stored = _stored(request)
+    if request["subject"]["type"] == "story":
+        from .story_provenance import version_authorship
+        stored.update(version_authorship())
     client.create_record("ReviewRequest", stored)
     if stored.get("dueAt"):
         deadline_timers.sync(stored)   # after the row exists, so the wake always finds what it was set for

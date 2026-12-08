@@ -725,9 +725,23 @@ def set_story_step_action(arguments: dict, event: dict) -> dict:
         return {"ok": False, "errors": [{"code": "not-signed-in", "message": "Sign in as an editor to change a checklist step.", "line": None}]}
     agent = (arguments.get("agent") or "").strip()
     client = authoring_client()
+    from papyrus_content.spime_settings import spime_rollout_at
+    from papyrus_content.story_provenance import verified_declaration
+
+    identity = event["identity"]
+    who = story_command_caller(identity, client)
+    provenance = None
+    if arguments.get("provenance") is not None or who.lane == "mcp-session" or spime_rollout_at(client):
+        try:
+            provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=person, client=client)
+            if agent and provenance["actorKind"] != "agent":
+                raise ValueError("Declare the agent acting on this checklist change.")
+        except ValueError as error:
+            return {"ok": False, "errors": [{"code": "invalid-provenance", "message": str(error), "line": None}]}
+        agent = provenance.get("agentProduct") or ""
     # A person's name comes from their own profile, read here from the token's subject; a name in the request is never used (signed_in_person.py).
     label = agent or profile_display_name(client, person) or (event.get("identity") or {}).get("username") or "editor"
-    actor = {"kind": ACTOR_AGENT if agent else ACTOR_PERSON, "label": label, "sub": person}
+    actor = {"kind": ACTOR_AGENT if agent else ACTOR_PERSON, "label": label, "sub": person, "provenance": provenance}
     try:
         if not arguments.get("state"):   # no state: a note on the step, whatever its state, changing nothing else
             row = add_note(client, arguments["lineageId"], arguments["stepKey"], arguments.get("note") or "", actor=actor)
@@ -1173,7 +1187,13 @@ def agent_request_story_publish_action(arguments: dict, identity: dict, *, clien
     if dynamodb is None:
         import boto3
         dynamodb = boto3.client("dynamodb")
-    return request_publish(client, dynamodb, os.environ.get("PAPYRUS_ITEM_TABLE", ""), os.environ.get("PAPYRUS_REVIEW_REQUEST_TABLE", ""), lineage=lineage, expected=expected, actor="agent:" + identity["sub"])
+    from papyrus_content.story_provenance import editing_as, verified_declaration
+
+    who = story_command_caller(identity, client)
+    actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
+    with editing_as(actor):
+        return request_publish(client, dynamodb, os.environ.get("PAPYRUS_ITEM_TABLE", ""), os.environ.get("PAPYRUS_REVIEW_REQUEST_TABLE", ""),
+                               lineage=lineage, expected=expected, actor=who.actor)
 
 
 def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=None, dynamodb=None) -> dict:

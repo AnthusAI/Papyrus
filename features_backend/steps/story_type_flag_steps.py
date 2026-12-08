@@ -25,7 +25,7 @@ def _current(context):
 @given('a site that offers the types "{first}" and "{second}"')
 def step_site(context, first, second):
     context.client = Site()
-    context.services = Services(clock=lambda: NOW, dynamodb=FakeDynamo(context.client), item_table="Item", rerender=lambda *_: None)
+    context.services = Services(clock=lambda: NOW, dynamodb=FakeDynamo(context.client), item_table="Item", activity_table="StoryActivity", rerender=lambda *_: None)
     context.folder = Path(tempfile.mkdtemp())
     (context.folder / "projection.json").write_text(json.dumps({"storyTypes": {"default": first, "types": [first, second]}}))
     context.lineage = None

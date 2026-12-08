@@ -9,6 +9,10 @@ from .spime_events import event_put, make_event
 
 
 def capture_item_activity(record, old, new, *, tenant_id, table, db):
+    if new and new.get("type") == "sub-task" and new.get("tenantId") == tenant_id:
+        if record["eventName"] == "INSERT":
+            capture_checklist_activity(new, tenant_id, table, db)
+        return
     if not new or not is_story_item_type(new.get("type")) or new.get("tenantId") != tenant_id:
         return
     identifier = new["id"]
@@ -46,8 +50,29 @@ def capture_item_activity(record, old, new, *, tenant_id, table, db):
         event = make_event(tenant_id=tenant_id, lineage_id=lineage, kind=kind, at=at, version_id=identifier,
                            operation_id=operation or f"{record['eventID']}:{kind}", source_kind="Item", source_id=identifier,
                            provenance=actor, **details)
-        try:
-            db.put_item(**event_put(table, event)["Put"])
-        except ClientError as error:
-            if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
-                raise
+        put_once(db, table, event)
+
+
+def put_once(db, table, event):
+    try:
+        db.put_item(**event_put(table, event)["Put"])
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+
+
+def capture_checklist_activity(row, tenant, table, db):
+    from .story_checklist import SUMMARY_KEY, _metadata_of
+
+    checklist = _metadata_of(row).get(SUMMARY_KEY) or {}
+    entry = checklist.get("entry") or {}
+    notes = checklist.get("notes") or []
+    is_note = checklist.get("change") == "note" and bool(notes)
+    change = notes[-1] if is_note else entry
+    if not row.get("parentLineageId") or not checklist.get("stepKey") or change.get("actorKind") not in ("person", "agent"):
+        return
+    event = make_event(tenant_id=tenant, lineage_id=row["parentLineageId"], at=row["versionCreatedAt"],
+                       operation_id=row.get("operationId") or f"checklist:{row['id']}", source_kind="Item", source_id=row["id"],
+                       kind="checklist_note" if is_note else "checklist_changed", provenance=row.get("provenance"),
+                       after={"step": checklist["stepKey"], **change})
+    put_once(db, table, event)

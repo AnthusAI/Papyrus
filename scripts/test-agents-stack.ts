@@ -323,7 +323,7 @@ assert.ok(feedsPython.includes(`STREAMS_ENVIRONMENT = "${CHANGE_FEED_STREAMS_ENV
 const relayPython = readFileSync(path.join(root, "src/papyrus_content/change_feed_relay.py"), "utf8");
 assert.ok(relayPython.includes(`FUNCTION_ENVIRONMENT = "${CHANGE_FEED_FUNCTION_ENV}"`) && relayPython.includes(`STREAMS_ENVIRONMENT = "${CHANGE_FEED_RELAY_STREAMS_ENV}"`), "the relay reads the settings the stack sets");
 // The filters never hide a change the Python feed acts on: a table's filter names fields and values the normalizer's own changes carry.
-assert.deepEqual(CHANGE_FEED_FILTERS.ReviewRequest, { eventName: ["MODIFY"], dynamodb: { NewImage: { state: { S: ["answered"] } } } }, "only an answered request starts the feed");
+assert.deepEqual(CHANGE_FEED_FILTERS.ReviewRequest, { eventName: ["INSERT", "MODIFY"], dynamodb: { NewImage: { state: { S: ["open", "answered"] } } } }, "open and answered requests reach story history");
 assert.deepEqual(CHANGE_FEED_FILTERS.Message, { eventName: ["INSERT"], dynamodb: { NewImage: { messageKind: { S: ["comment", "note", "research_packet", "reporting_context_packet", "draft_note", "editor_note"] } } } }, "posted comments and private story notes start the feed");
 
 // A reader that carries a feed: it may invoke the one function and nothing more, and gains settings and no resource.

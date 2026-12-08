@@ -307,7 +307,7 @@ def _apply(row: dict[str, Any], state: str, actor: dict[str, Any], now: str, *, 
     }
 
 
-def _write(client, row: dict[str, Any], *, supersede: bool = True) -> None:
+def _write(client, row: dict[str, Any], *, supersede: bool = True, provenance: dict | None = None, note_added: bool = False) -> None:
     """Writes the step's newest change as the next version of its sub-task Item (versions are the history). The version before it is marked
     superseded unless ``supersede`` is False (a role that may create Items but not update them); the newest version is the step either way.
     A version carries the state entry of the last change and the step's whole log of notes, so a note adds a version and changes no state."""
@@ -322,9 +322,12 @@ def _write(client, row: dict[str, Any], *, supersede: bool = True) -> None:
         "sortTitle": f"{int(row['stepOrder']):03d}", "parentLineageId": row["storyLineageId"], "updatedAt": written["at"],
         "metadata": to_aws_json({SUMMARY_KEY: {
             "stepKey": row["stepKey"], "stepOrder": row["stepOrder"], "templateVersion": row["templateVersion"], "command": row.get("command"), "entry": entry,
-            "notes": row.get("notes") or [],
+            "notes": row.get("notes") or [], "change": "note" if note_added else "state",
         }}),
     }
+    if provenance:
+        from uuid import uuid4
+        payload.update(provenance=provenance, operationId=str(uuid4()))
     if number > 1:
         payload["previousVersionId"] = f"{row['id']}-v{number - 1}"
     client.create_record("Item", {key: value for key, value in payload.items() if value is not None})
@@ -660,7 +663,7 @@ def set_step(client, lineage: str, key: str, state: str, *, actor: dict[str, Any
         story_version, change_kind = _current_version_number(client, lineage), None
     row = _apply(existing or _new_row(lineage, key, procedure), state, actor, now, reason=reason, note=note, evidence=evidence, story_version=story_version,
                  instruction=instruction, change_kind=change_kind)
-    _write(client, row)
+    _write(client, row, provenance=actor.get("provenance"))
     rows[key] = row
     if not translation:   # a translation has no board card to show progress on
         refresh_summary(client, lineage, sorted(rows.values(), key=lambda item: (int(item.get("stepOrder") or 0), item["stepKey"])), now=now)
@@ -690,7 +693,7 @@ def add_note(client, lineage: str, key: str, text: str, *, actor: dict[str, Any]
     note = {k: v for k, v in {"at": now, "actorKind": actor["kind"], "actorLabel": actor.get("label"), "actorSub": actor.get("sub"), "text": text}.items() if v}
     row = {**existing, "notes": [*existing.get("notes", []), note], "versionNumber": int(existing.get("versionNumber") or 0) + 1,
            "written": {"by": actor.get("label") or actor.get("sub"), "at": now, "reason": f"note: {text[:80]}"}}
-    _write(client, row, supersede=supersede)
+    _write(client, row, supersede=supersede, provenance=actor.get("provenance"), note_added=True)
     return row
 
 

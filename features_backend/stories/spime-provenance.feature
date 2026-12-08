@@ -14,3 +14,13 @@ Feature: A story revision identifies the editor that made it
     Given an authenticated story editing agent with a current draft
     When the agent supplies a human identity in its revision declaration
     Then the editor refuses the declaration before saving the draft
+
+  Scenario: An agent records a private checklist finding
+    Given an authenticated story editing agent with a current draft
+    When the agent tries to sign the checklist as a person and then posts its declared finding
+    Then only the declared agent finding is recorded in the story's private history
+
+  Scenario: An agent requests a publishing decision
+    Given an authenticated story editing agent with a current draft
+    When the agent requests a gated publication with its declared tool identity
+    Then the private request keeps the tool identity and the version stays unpublished

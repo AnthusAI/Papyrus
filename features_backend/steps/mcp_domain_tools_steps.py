@@ -1,6 +1,8 @@
+from features_backend.fixtures.tool_session import connection_arguments
 from behave import given, when, then
 from papyrus_content.command_registry import BY_PATH
-from papyrus_content.mcp_tools import Principal, StaffReads, call_tool
+from features_backend.fixtures.tool_session import call_tool
+from papyrus_content.mcp_tools import Principal, StaffReads
 
 
 def envelope(context, *argv, body=None):
@@ -179,7 +181,7 @@ def list_staff_tools(context):
     context.available = set(seen[0].available_commands)
     context.help = {}
     for group in ("references", "assignments", "reviews"):   # the help the agent reads lists only the commands the site runs
-        answer = context.handler.handler({"operation": "call", "principal": principal, "name": "papyrus", "arguments": {"command": f"{group} --help"}}, None)
+        answer = context.handler.handler({"operation": "call", "principal": principal, "name": "papyrus", "arguments": connection_arguments({"command": f"{group} --help"})}, None)
         context.help[group] = answer["structuredContent"]
     for key, value in context.saved_environment.items():
         if value is None:
@@ -307,7 +309,7 @@ def private_reader_no_plugin(context):
 @when('the reader includes an administrative role in a tool request')
 def forge_role(context):
     context.result = context.handler.handler({"operation": "call", "principal": {"kind": "reader", "siteSubject": "ss1_" + "a" * 43},
-        "name": "reader_submit", "arguments": {"url": "https://example.org", "title": "Example", "role": "admin"}}, None)
+        "name": "reader_submit", "arguments": connection_arguments({"url": "https://example.org", "title": "Example", "role": "admin"})}, None)
 
 
 @then('the service refuses the forged role')
@@ -582,7 +584,8 @@ def publish_request_site(context):
     class PublishSite(Site):
         def graphql(self, query, variables):
             import json
-            assert json.loads(variables["input"]) == {"lineageId": "story", "expectedCurrentVersionId": "story-v1"}
+            from features_backend.fixtures.tool_session import AGENT
+            assert json.loads(variables["input"]) == {"lineageId": "story", "expectedCurrentVersionId": "story-v1", "provenance": AGENT}
             return {"agentRequestStoryPublish": {"status": "pending", "requestId": "review", "versionId": "story-v1"}}
     context.principal = Principal("staff", "editor", is_agent=True)
     context.staff = StaffReads(PublishSite())
@@ -760,7 +763,7 @@ def service_missing_story(context):
     context.add_cleanup(lambda: os.environ.pop("PAPYRUS_GRAPHQL_ENDPOINT", None) if previous is None else os.environ.__setitem__("PAPYRUS_GRAPHQL_ENDPOINT", previous))
     os.environ["PAPYRUS_GRAPHQL_ENDPOINT"] = "https://example.org/graphql"
     context.answer = handler.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
-                                      "name": "papyrus", "arguments": {"argv": ["stories", "show", "does-not-exist-123"]}}, None)
+                                      "name": "papyrus", "arguments": connection_arguments({"argv": ["stories", "show", "does-not-exist-123"]})}, None)
 
 
 @then('the service answers not_found without any internal detail')
