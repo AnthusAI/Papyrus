@@ -499,7 +499,10 @@ class StaffReads(
         return {"assignment": self._assignment(row)}
 
     def assignments_list(self, principal: Principal, *, storyLineageId: str | None = None, limit: int = 20, nextToken: str | None = None,
-                         queue: str | None = None, status: str | None = None, type: str | None = None, section: str | None = None) -> dict:
+                         queue: str | None = None, status: str | None = None, type: str | None = None, section: str | None = None,
+                         backend: str | None = None) -> dict:
+        if backend is not None:
+            raise InvalidArgument("Invalid argument: backend. It is only available on the command line.", field="backend")
         if principal.is_operator and storyLineageId is None:
             from .assignments_commands import operator_assignments_list
 

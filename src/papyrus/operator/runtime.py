@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from .commands.references import (
-  run_assignments_list,
   run_references_register,
 )
 from .config import load_operator_config
@@ -11,7 +10,6 @@ from .help_text import TOP_LEVEL_HELP, print_group_help
 
 OPERATOR_COMMANDS = {
   ("references", "register"),
-  ("assignments", "list"),
 }
 
 
@@ -32,8 +30,6 @@ def dispatch_operator_command(group: str, command: str | None, flags: list[str])
   )
   if group == "references" and command == "register":
     return run_references_register(config, flags)
-  if group == "assignments" and command == "list":
-    return run_assignments_list(config, flags)
   raise OperatorError(f"Unsupported operator command: papyrus {group} {command}")
 
 

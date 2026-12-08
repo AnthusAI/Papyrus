@@ -214,6 +214,20 @@ def _call_function(verb: Verb, argv: list[str]) -> int:
     return 0 if result is None else int(result)
 
 
+def _list_from_operator_backend(arguments: dict[str, Any]) -> bool:
+    """``--backend`` is a command-line choice of where one run reads from, never a tool argument: it is taken out of the arguments here. The local backend (and the
+    operator fixture root) lists through the operator backend, which needs no site, sign-in or AWS credentials; the cloud backend returns False and the verb runs as it does."""
+    from papyrus.operator.commands.references import list_assignments_from_backend
+    from papyrus.operator.config import load_operator_config
+
+    config = load_operator_config(backend_override=arguments.pop("backend", None))
+    if config.backend != "local" and not config.fixture_root:
+        return False
+    list_assignments_from_backend(config, limit=int(arguments.get("limit") or 25), status=str(arguments.get("status") or ""),
+                                  assignment_type=str(arguments.get("type") or ""))
+    return True
+
+
 def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_guard, client, as_json: bool, out: TextIO) -> int:
     from . import graphql_authoring, request_meter
     from .mcp_tools import ToolError, ToolForbidden, call_tool
@@ -229,6 +243,8 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     # --- end PPY-50ce3b ---
     if enforce_root_guard is not None:
         enforce_root_guard(args)
+    if "backend" in verb.cli_flags and client is None and _list_from_operator_backend(parsed.arguments):
+        return 0
     choice = None if client is not None else _site_for(verb, parsed.site)
     principal = _principal(verb, choice, parsed.arguments)
     if verb.cli_function:

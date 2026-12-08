@@ -15,9 +15,10 @@ STORY = Positional("story", "story")
 VERBS: tuple[Verb, ...] = (
     Verb("assignments:list", "assignments", "list", "Discover", "List the Assignments for one Story.",
          f"List the Assignments for the Story named by --story. --status, --type, --queue and --section narrow the list. On the command line with no --story, "
-         f"--queue, --status, --type or --section list across the site's queue. {PAGE_HELP}",
+         f"--queue, --status, --type or --section list across the site's queue. On the command line --backend local|cloud picks where to list from for this run (the operator config chooses otherwise); "
+         f"the local backend lists the local pod and needs no site, sign-in or AWS credentials. {PAGE_HELP}",
          ("papyrus assignments list --story story-1", "papyrus assignments list --story story-1 --status open --type research.multi"), flags={"storyLineageId": "story"},
-         cli_flags={"queue": "queue", "status": "status", "type": "type", "section": "section"}),
+         cli_flags={"queue": "queue", "status": "status", "type": "type", "section": "section", "backend": "backend"}),
     Verb("assignments:show", "assignments", "show", "Discover", "Read one Assignment.",
          "Read an Assignment by its id.", ("papyrus assignments show assignment-7",), positionals=(RID,)),
     Verb("assignments:create", "assignments", "create", "Create & Run", "Create research, reporting or handoff work on a Story.",

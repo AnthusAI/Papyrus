@@ -390,3 +390,49 @@ def test_a_site_error_is_reported_with_exit_1(monkeypatch):
     assert status == 1 and err.startswith("The site API request failed.\nUsage: papyrus today")
     status, out, _ = run("today", "--json", client=Broken())
     assert json.loads(out)["error"]["code"] == "site_error"
+
+
+def _local_listing(monkeypatch, tmp_path):
+    from papyrus.operator.commands import references
+
+    monkeypatch.delenv("PAPYRUS_OPERATOR_FIXTURE_ROOT", raising=False)
+    monkeypatch.delenv("PAPYRUS_BACKEND", raising=False)
+    monkeypatch.setenv("PAPYRUS_OPERATOR_CONFIG", str(tmp_path / "missing.yaml"))
+    listed = []
+    monkeypatch.setattr(references, "list_assignments_from_backend", lambda config, **options: listed.append((config.backend, options)))
+    return listed
+
+
+def test_assignments_list_backend_local_lists_the_pod_without_a_site(monkeypatch, tmp_path):
+    listed = _local_listing(monkeypatch, tmp_path)
+    monkeypatch.setattr(grammar_cli, "_site_for", lambda *a, **k: pytest.fail("the local backend needs no site"))
+    assert run("assignments", "list", "--backend", "local", "--limit", "3", "--status", "open")[0] == 0
+    assert listed == [("local", {"limit": 3, "status": "open", "assignment_type": ""})]
+
+
+def test_assignments_list_backend_cloud_runs_the_grammar_verb(monkeypatch, tmp_path):
+    listed = _local_listing(monkeypatch, tmp_path)
+
+    class Chosen(Exception):
+        pass
+
+    def choose(*args, **kwargs):
+        raise Chosen
+
+    monkeypatch.setattr(grammar_cli, "_site_for", choose)
+    with pytest.raises(Chosen):
+        run("assignments", "list", "--backend", "cloud")
+    assert listed == []
+
+
+def test_assignments_list_an_unknown_backend_is_an_operator_error(monkeypatch, tmp_path):
+    _local_listing(monkeypatch, tmp_path)
+    with pytest.raises(ValueError, match="unknown backend"):
+        run("assignments", "list", "--backend", "nowhere")
+
+
+def test_backend_is_never_a_tool_argument(monkeypatch):
+    with pytest.raises(mcp_tools.InvalidArgument, match="only available on the command line"):
+        mcp_tools.StaffReads(None).assignments_list(mcp_tools.Principal("staff", "someone", is_operator=True), backend="local")
+    with pytest.raises(CommandLineError):
+        parse_command(["assignments", "list", "--backend", "local"], runnable=lambda verb: True)
