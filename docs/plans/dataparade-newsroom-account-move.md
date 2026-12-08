@@ -356,6 +356,8 @@ The steps below were written for 5.162.1 and policy version 4. Running them foun
 
 **Policy 9 (2026-12-07).** With policy 8 applied, the first build's pass 1 got to the auth stack and failed creating the admin, editor and curator groups and the identity pool role attachment: the cfn-exec role could not pass the newsroom's roles to `cognito-idp` and `cognito-identity`. Policy 9 adds those two services to `IamPassNewsroomRolesToServices`; a test now requires every role-taking resource type of the synthesized newsroom to have its service in that condition.
 
+**Policy 10 (2026-12-08).** With policy 9, the identity pool role attachment was created, but the three user pool groups still failed: Cognito user pools check `iam:PassRole` for a group's `RoleArn` without the `iam:PassedToService` key. Policy 10 adds `IamPassGroupRolesToCognito`, which allows passing only `amplify-<app>-*Group*` roles when the key is absent or names a Cognito service.
+
 **Applied so far.** Step 6: `dataparade-news-execution-policy` at `PolicyVersion` 7 (Modify of managed policies only, each time). Step 8: `dataparade-news-app-shell` `CREATE_COMPLETE` on 2026-12-04, with the domain association for `newsroom.dataparade.io` in `PENDING_DEPLOYMENT` (it waits for the first build) and the `main` branch carrying its variables, `PAPYRUS_ROUTE53_HOSTED_ZONE_ID` among them. Each failed try left an empty stack in `ROLLBACK_COMPLETE`, deleted before the retry, as "Stop points and rollback" says.
 
 **Left, in order:** step 5 (Google console), step 9 (connect the repository in the Amplify console), steps 10 and 11 (status token and secrets, typed silently), then the first-build check and step 12, then 13 and 14. Steps 5, 9, 10 and 11 are Ryan's.

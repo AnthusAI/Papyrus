@@ -792,3 +792,16 @@ def test_the_newsrooms_roles_can_be_passed_to_every_service_a_newsroom_resource_
     # still a closed list: no wildcard service and nothing a newsroom does not create
     assert all("*" not in service for service in services)
     assert services <= set(ROLE_TAKING_TYPES.values()), sorted(services - set(ROLE_TAKING_TYPES.values()))
+
+
+def test_the_cognito_group_roles_can_be_passed_without_a_service_key_and_no_other_role_can():
+    # Cognito user pools do not send iam:PassedToService for a group's RoleArn (the first dedicated build, 2026-12-08, failed at the three groups
+    # with cognito-idp already in IamPassNewsroomRolesToServices).
+    (group,) = [st for st in statements("AllowEdgeIdentityAndIam") if st.get("Sid") == "IamPassGroupRolesToCognito"]
+    resolved = cov.resolve(group, TEMPLATE, PARAMS)
+    app = PARAMS["AmplifyAppId"]
+    for name in ("adminGroupRole-AbC123", "editorGroupRol-AbC123", "curatorGroupRo-AbC123"):
+        assert glob(resolved["Resource"], f"arn:aws:iam::{ACCOUNT}:role/amplify-{app}-ma-amplifyAuth{name}"), name
+    for other in (f"amplify-{app}-ma-amplifyAuthauthenticatedU-AbC123", f"amplify-{app}-ma-papyrusAgentLambdaRole-AbC123", "amplify-otherapp-ma-amplifyAuthadminGroupRole-AbC123"):
+        assert not glob(resolved["Resource"], f"arn:aws:iam::{ACCOUNT}:role/{other}"), other
+    assert resolved["Condition"] == {"StringEqualsIfExists": {"iam:PassedToService": ["cognito-idp.amazonaws.com", "cognito-identity.amazonaws.com"]}}

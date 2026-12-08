@@ -102,3 +102,9 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     Then the policy allows iam:PassRole on the newsroom's roles to cognito-idp.amazonaws.com and cognito-identity.amazonaws.com
     And every resource type of the synthesized newsroom that takes a role has its service in the condition, so a pass to a service not listed is refused
 
+  Scenario: CloudFormation can give the newsroom's Cognito group roles to the user pool, which names no service when it checks the pass
+    Given the auth stack's admin, editor and curator groups, whose roles are named amplify-<app>-...GroupRole-...
+    When the cfn-exec role creates the groups and Cognito checks iam:PassRole without iam:PassedToService
+    Then the policy allows the pass of those group roles, and of no other newsroom role, when the key is absent or is a Cognito service
+    And a pass of a group role to any other service is still refused
+
