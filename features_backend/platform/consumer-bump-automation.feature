@@ -4,7 +4,9 @@ Feature: A Papyrus site gets a pull request when a new Papyrus release is out
   infra/pipeline/bump_consumer.py. The script finds the newest version published on both PyPI and npm, rewrites every line that
   pins the current version, refreshes the lockfiles and opens "chore: bump Papyrus to X" with the release notes. A deploy can add only
   one DynamoDB index to a table, so when the jump changes more than one index on any existing table the pull request is a draft that
-  says which tables need the bump staged. The script never merges anything.
+  says which tables need the bump staged. Every other bump pull request gets auto-merge (squash) switched on as it is opened, so it
+  merges itself when the checks the integration branch requires pass, and a release reaches the site with no one waiting on each step.
+  The script never merges directly: a pull request with nothing required of it would merge before CI ran, so it is left for a person.
 
   Scenario: A site that is already current gets no pull request
     Given a site repository pinned to Papyrus 1.2.0
@@ -54,3 +56,48 @@ Feature: A Papyrus site gets a pull request when a new Papyrus release is out
     When the bump is dry-run
     Then no branch is pushed and no pull request is opened
     And infra/site.json still pins 1.0.0
+
+  Scenario: A bump merges itself once the required checks pass
+    Given a site repository pinned to Papyrus 1.0.0
+    And PyPI and npm both publish 1.1.0 as their newest release
+    And develop requires a status check
+    When the bump runs
+    Then auto-merge is enabled with a squash on the bump branch
+
+  Scenario: Classic branch protection with a required check counts the same
+    Given a site repository pinned to Papyrus 1.0.0
+    And PyPI and npm both publish 1.1.0 as their newest release
+    And develop is protected with a required status check
+    When the bump runs
+    Then auto-merge is enabled with a squash on the bump branch
+
+  Scenario: A draft bump is never set to merge
+    Given a site repository pinned to Papyrus 1.0.0
+    And PyPI and npm both publish 1.2.0 as their newest release
+    And develop requires a status check
+    When the bump runs
+    Then the pull request is a draft
+    And auto-merge is not asked for
+
+  Scenario: A branch with no required checks is left for a person, because auto-merge would not wait for CI
+    Given a site repository pinned to Papyrus 1.0.0
+    And PyPI and npm both publish 1.1.0 as their newest release
+    When the bump runs
+    Then auto-merge is not asked for
+    And the bump says "has no required status checks"
+
+  Scenario: A repository that does not allow auto-merge still gets its pull request
+    Given a site repository pinned to Papyrus 1.0.0
+    And PyPI and npm both publish 1.1.0 as their newest release
+    And develop requires a status check
+    And the repository does not allow auto-merge
+    When the bump runs
+    Then a pull request titled "chore: bump Papyrus to 1.1.0" is opened against the integration branch
+    And the bump says "Allow auto-merge"
+
+  Scenario: A dry run does not touch auto-merge
+    Given a site repository pinned to Papyrus 1.0.0
+    And PyPI and npm both publish 1.1.0 as their newest release
+    And develop requires a status check
+    When the bump is dry-run
+    Then auto-merge is not asked for
