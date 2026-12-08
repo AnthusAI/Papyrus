@@ -17,16 +17,32 @@ export function mcpReaderSignInRequest(origin: string, request: Request): NextRe
   return new NextRequest(url, { headers: request.headers });
 }
 
+let warnedStaffMismatch = false;
 /**
- * Renewable staff sign-in is a site opt-in and is off by default. It needs the reviewed MCP app client in the same user pool;
- * when it is not fully configured the site keeps the ordinary newsroom browser sign-in.
+ * Renewable staff sign-in is a site opt-in made at deploy time: the backend creates the reviewed `papyrus-mcp-staff` app client and records it as
+ * `custom.mcpOAuth.staff` in the site's Amplify outputs. The provider is on exactly when that record is complete, and its redirect URI is the
+ * one this site's callback answers (`${origin}/mcp/callback`); otherwise the site keeps the ordinary newsroom browser sign-in. There is no
+ * environment switch: the outputs the grant function was deployed with are the single source of truth.
  */
-export function renewableStaffProvider(origin: string, env: Record<string, string | undefined> = process.env): StaffProvider | undefined {
-  if (env.PAPYRUS_MCP_RENEWABLE_STAFF !== "true") return undefined;
-  const auth = readAmplifyOutputsFile()?.auth as { user_pool_id?: string; oauth?: { domain?: string } } | undefined;
-  const clientId = (env.PAPYRUS_MCP_COGNITO_CLIENT_ID ?? "").trim();
-  if (!auth?.user_pool_id || !auth.oauth?.domain || !clientId) return undefined;
-  return cognitoStaffProvider({ domain: auth.oauth.domain, clientId, redirectUri: `${origin}/mcp/callback` });
+export function renewableStaffProvider(origin: string, outputs: Record<string, unknown> | null = readAmplifyOutputsFile()): StaffProvider | undefined {
+  const staff = (outputs?.custom as { mcpOAuth?: { staff?: Record<string, unknown> } } | undefined)?.mcpOAuth?.staff;
+  if (!staff) return undefined;
+  const { clientId, redirectUri, authorizeEndpoint } = staff;
+  if (typeof clientId !== "string" || !clientId || typeof redirectUri !== "string" || typeof authorizeEndpoint !== "string") return undefined;
+  let domain: string;
+  try {
+    const endpoint = new URL(authorizeEndpoint);
+    if (endpoint.protocol !== "https:" || endpoint.pathname !== "/oauth2/authorize") return undefined;
+    domain = endpoint.host;
+  } catch { return undefined; }
+  if (redirectUri !== `${origin}/mcp/callback`) {
+    if (!warnedStaffMismatch) {
+      warnedStaffMismatch = true;
+      logOAuthUnavailable("staff_provider_config", new Error("The staff client redirect URI in the site outputs is not this site's /mcp/callback"), "staff");
+    }
+    return undefined;
+  }
+  return cognitoStaffProvider({ domain, clientId, redirectUri });
 }
 
 /**
