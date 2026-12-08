@@ -69,6 +69,21 @@ def complete_step(context, step):
         context.answer = {"ok": False, "error": {"code": error.code, "message": error.message}}
 
 
+LONG_REFUSAL = "This step needs a person's own words, quoted from them. " * 30
+
+
+@given("an editor reads a Story on a site whose checklist refuses the review step with a long explanation")
+def long_refusal_site(context):
+    context.site = Site(setStoryStep=lambda variables: json.dumps({"ok": False, "errors": [{"code": "delegation-required", "message": LONG_REFUSAL}]}))
+    context.staff = Staff(context.site)
+    context.staff.story_next = lambda principal, lineageId: {"procedure": {"steps": [{"key": "review_people"}]}}   # the Story's procedure names the step
+
+
+@then("the refusal is shown whole, not cut short")
+def refusal_whole(context):
+    assert context.answer["ok"] is False and context.answer["error"]["message"] == LONG_REFUSAL and len(LONG_REFUSAL) > 500, context.answer
+
+
 @then("it is refused and lists the Story's steps")
 def lists_steps(context):
     assert context.answer["ok"] is False and "This Story's steps:" in context.answer["error"]["message"], context.answer

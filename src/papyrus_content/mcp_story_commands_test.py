@@ -109,6 +109,20 @@ def test_complete_step_sends_the_step_to_the_site_and_marks_an_agent():
         staff(refused).story_complete_step(EDITOR, lineageId="story-1", step="review_people", note="x")
 
 
+def test_a_long_complete_step_refusal_is_shown_whole_and_only_text_past_the_safety_bound_is_cut():
+    from .mcp_story_commands import REMOTE_MESSAGE_LIMIT
+
+    long_text = "This step needs a person's own words, quoted from them. " * 30   # about 1,700 characters, past the old 500
+    refused = Site(setStoryStep=lambda variables: json.dumps({"ok": False, "errors": [{"code": "delegation-required", "message": long_text}]}))
+    with pytest.raises(InvalidArgument) as shown:
+        staff(refused).story_complete_step(EDITOR, lineageId="story-1", step="review_people", note="x")
+    assert shown.value.message == long_text and len(long_text) > 500
+    enormous = Site(setStoryStep=lambda variables: json.dumps({"ok": False, "errors": [{"code": "x", "message": "y" * (REMOTE_MESSAGE_LIMIT + 50)}]}))
+    with pytest.raises(InvalidArgument) as cut:
+        staff(enormous).story_complete_step(EDITOR, lineageId="story-1", step="review_people", note="x")
+    assert len(cut.value.message) == REMOTE_MESSAGE_LIMIT and cut.value.message.endswith("…")
+
+
 def test_schedule_publish_pins_the_quoted_version():
     site = Site(scheduleItem=json.dumps({"ok": True, "scheduledPublishAt": "2026-12-09T14:00:00Z"}))
     staff(site).story_schedule_publish(EDITOR, lineageId="story-1", expectedCurrentVersionId="story-1-v1", at="2026-12-09 09:00")

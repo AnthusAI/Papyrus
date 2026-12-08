@@ -29,6 +29,11 @@ Feature: The stories group on the unified grammar
     When the editor completes a step called "nonsense"
     Then it is refused and lists the Story's steps
 
+  Scenario: A long refusal of complete-step is shown whole
+    Given an editor reads a Story on a site whose checklist refuses the review step with a long explanation
+    When the editor completes a step called "review_people"
+    Then the refusal is shown whole, not cut short
+
   Scenario: Localize requests a translation of the published version
     Given a published Story on a site that translates into Spanish
     When the editor asks for a translation into "es-419"
