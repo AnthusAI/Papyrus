@@ -274,7 +274,12 @@ def retire_refused(context):
 # --- delete -----------------------------------------------------------------------------------------------------------------------------------------
 @when("the editor deletes it with a reason")
 def delete(context):
-    context.answer = context.world.run("delete", **context.world.quote(), reason="Duplicate")
+    from unittest.mock import patch
+
+    context.removed_from_search = []
+    # The site's search document is a separate module with its own specs: here the hook is a recording stand-in.
+    with patch("papyrus_content.search_document_hooks.story_removed", lambda client, lineage: context.removed_from_search.append(lineage) or {"state": "removed"}):
+        context.answer = context.world.run("delete", **context.world.quote(), reason="Duplicate")
 
 
 @then("the delete is refused and says to unpublish first")
@@ -336,7 +341,7 @@ def gone(context):
 
 @then("the search entry is removed")
 def search_removed(context):
-    assert context.answer["searchDocument"] == {"state": "no-search-document"}
+    assert context.answer["searchDocument"] == {"state": "removed"} and context.removed_from_search == [LINEAGE], context.answer
 
 
 @when("the Story changes after the editor read it and the editor deletes it")

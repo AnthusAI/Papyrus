@@ -261,6 +261,7 @@ def _run_command(world, command):
     with contextlib.ExitStack() as stack, contextlib.redirect_stdout(out):
         for patch in patches:
             stack.enter_context(patch)
+        ran = None
         try:
             if command == "stories create":
                 stack.enter_context(mock.patch("papyrus_content.story_reporting.create_story", return_value={"id": "item-created-v1", "lineageId": "item-created", "type": "article"}))
