@@ -8,8 +8,10 @@ VERBS: tuple[Verb, ...] = (
          "Show Today: first what only a person can move (Waiting for you and Needs attention, each with its one action) and what is due in the site's time zone, "
          "then what the agents did on one day: runs per responsibility by outcome, the reasons for doing nothing, the agents that did not run, and cost. "
          "--day is YYYY-MM-DD (default: today) and --time-zone a zone name such as America/New_York (default: the site's own). --runs also lists each run. "
+         "Needs attention shows its first 10 items and attentionCount says how many there are; --attention-limit N (1 to 200) sets the page and --attention-next-token, from the previous answer's "
+         "attentionNextToken, continues. "
          "Editors and admins only.",
-         ("papyrus today", "papyrus today --day 2026-12-07 --time-zone America/New_York --runs")),
+         ("papyrus today", "papyrus today --day 2026-12-07 --time-zone America/New_York --runs", "papyrus today --attention-limit 50 --attention-next-token 10")),
 )
 
 

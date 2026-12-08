@@ -20,6 +20,14 @@ Feature: Agents ask which site they are on and what needs a person today
     Then the answer is Today for the day "2026-12-07" with its runs listed
     And the same command without --runs leaves the runs out
 
+  Scenario: Today shows the first page of what needs attention and says how to read the rest
+    Given an editor connected to a site with MCP
+    And the site's Today has 25 items that need attention
+    When the editor runs "today" on papyrus
+    Then Today lists 10 items that need attention and says there are 25
+    And Today gives the token for the next page
+    And the next page, read with that token and a limit of 20, lists the last 15 and gives no token
+
   Scenario: The only tools are papyrus and papyrus_write
     Given an editor connected to a site with MCP
     When the editor lists the tools the site offers
