@@ -1,0 +1,25 @@
+{
+  "id": "PPY-a0b30249-831c-4b37-b7e6-1d9585b6198c",
+  "title": "Configure independent announcement pacing groups",
+  "description": "MoM owns classification and its 60-minute account and 720-minute Article cooldown. Papyrus accepts generic pacing groups without Post or Article semantics. Retain numeric settings compatibility, use existing atomic account reservation and editorial hold, test local mixed and competing sends, and document rollout without production writes during testing.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T04:00:43.403090Z",
+  "updated_at": "2026-12-08T04:00:48.550746Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "codex",
+    "model": "GPT",
+    "name": "Dot"
+  }
+}

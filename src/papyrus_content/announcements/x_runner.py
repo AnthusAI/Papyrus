@@ -23,7 +23,7 @@ from .attempts import AccountWorker, NotReleasable
 from .deliveries import Deliveries
 from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
 from .rules import OFF, ON, PAUSE_BUDGET, SYSTEM, post_price, view
-from .settings import spacing_minutes
+from .pacing import for_delivery
 from .spend import SpendLedger
 from .withdrawals import Withdrawals
 from .x_channel import CHANNEL, XChannel
@@ -113,7 +113,9 @@ class XRunner:
             old = self.deliveries.get(row["supersedes"])
             if old is not None:
                 self.withdrawals.delete_superseded(old, by=self.by, now=now)
-        worker = AccountWorker(self.deliveries, self.channel, CHANNEL, row["accountId"], spacing_minutes=spacing_minutes(self.control.settings.read(), CHANNEL, row["accountId"]), posts=self.control.ledger)
+        pacing = for_delivery(self.control.settings.read(), CHANNEL, row["accountId"], row, self.deliveries.client)
+        worker = AccountWorker(self.deliveries, self.channel, CHANNEL, row["accountId"],
+                               spacing_minutes=pacing.minutes, posts=self.control.ledger, pacing_groups=pacing.groups)
         return self._after(worker.send(delivery, by=self.by, now=now))
 
     def settle(self, delivery: str, *, now: str | None = None) -> dict[str, Any]:
@@ -122,7 +124,7 @@ class XRunner:
         row = self.deliveries.get(delivery)
         if row is None or row["channel"] != CHANNEL:
             raise RecordError(f"There is no X Delivery {delivery}.")
-        worker = AccountWorker(self.deliveries, self.channel, CHANNEL, row["accountId"], spacing_minutes=spacing_minutes(self.control.settings.read(), CHANNEL, row["accountId"]), posts=self.control.ledger)
+        worker = AccountWorker(self.deliveries, self.channel, CHANNEL, row["accountId"], posts=self.control.ledger)
         return self._after(worker.settle(delivery, by=self.by, now=now or now_iso()))
 
     def _after(self, written: dict[str, Any]) -> dict[str, Any]:
