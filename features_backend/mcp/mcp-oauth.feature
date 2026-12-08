@@ -83,6 +83,12 @@ Feature: A person grants an MCP client access to one publication
     When it exchanges, refreshes and replays a spent token
     Then the audit events record only stage, outcome and an opaque grant identifier
 
+  Scenario: Grant decisions are logged without secrets
+    Given the grant function receives a pending authorization and an approval
+    When each decision is logged
+    Then every line is JSON with only the stage, outcome, opaque grant identifier, grant kind and expiry
+    And no code, token or upstream credential appears in it
+
   Scenario: A started authorization waits ten minutes while the person signs in
     Given a host has started an authorization request in one browser
     When the person signs in as a reader and approves it from that browser

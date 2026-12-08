@@ -1,4 +1,5 @@
 import importlib.util
+import time
 import sys
 from pathlib import Path
 from unittest.mock import Mock
@@ -108,3 +109,30 @@ def test_pending_round_trip_through_the_handler(monkeypatch):
     assert handler.handler({'operation': 'pending_read', 'handle': 'a' * 43 + '.' + 'b' * 43}, None) == {'error': 'invalid_grant'}
     assert handler.handler({'operation': 'pending_deny', 'handle': created['handle']}, None) == {}
     assert handler.handler({'operation': 'pending_read', 'handle': created['handle']}, None) == {'error': 'invalid_grant'}
+
+
+def test_grant_decisions_are_logged_as_json_lines_without_secrets(monkeypatch, capsys):
+    import json
+    for key, value in {'MCP_ORIGIN': 'https://cms.example', 'MCP_GRANT_TABLE': 'table', 'MCP_KMS_KEY': 'key'}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(handler.boto3, 'client', lambda service: Mock())
+    rows = {}
+    store = Mock()
+    store.create.side_effect = lambda key, value: rows.setdefault(key, value) is value
+    store.get.side_effect = lambda key: rows.get(key)
+    store.replace.side_effect = lambda key, version, value: rows.__setitem__(key, value) or True
+    monkeypatch.setattr(handler, 'DynamoGrantStore', lambda *args: store)
+    created = handler.handler({'operation': 'pending_create', 'client': 'c', 'redirect': 'https://c.example/cb', 'resource': 'https://cms.example/api/mcp',
+                               'challenge': 'A' * 43, 'host_state': 'abc'}, None)
+    principal = {'kind': 'staff', 'subject': 'staff-subject', 'accessToken': 'secret-access-fixture', 'idToken': 'secret-id-fixture'}
+    expiry = int(time.time()) + 3000
+    issued = handler.handler({'operation': 'pending_approve', 'handle': created['handle'], 'kind': 'staff', 'principal': principal, 'upstream_expiry': expiry}, None)
+    assert 'code' in issued
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [(line['stage'], line['outcome']) for line in lines] == [('pending_create', 'ok'), ('issue', 'ok'), ('pending_approve', 'ok')]
+    assert all(line['event'] == 'papyrus_mcp_grant' and set(line) <= {'event', 'stage', 'outcome', 'grant', 'kind', 'expires'} for line in lines)
+    issue = lines[1]
+    assert issue['kind'] == 'short' and issue['expires'] == expiry
+    text = json.dumps(lines)
+    for secret in (issued['code'], issued['code'].split('.')[0], created['handle'], 'secret-access-fixture', 'secret-id-fixture', 'A' * 43):
+        assert secret not in text
