@@ -219,7 +219,8 @@ def test_no_product_text_names_a_route_this_slice_removed():
              "execute-assignment|entity-graph-preflight|graph-artifacts|publish-graph-snapshot|import-graph-artifact|doctor-entity-graph|test)")
     pattern = re.compile(r"papyrus(?: --(?:auth|site|backend)(?:=\S+| \S+))* (" + "|".join(words) + r")(?![\w-])")
     allowed = {"src/papyrus/pod/context.py",   # the generated context a pod carries says "by papyrus pod init"; a pod's copy must match it byte for byte, so the sentence cannot change
-               "docs/plans/dataparade-newsroom-account-move.md"}
+               "docs/plans/dataparade-newsroom-account-move.md",   # a dated runbook against a pinned older release
+               "docs/releasing.md"}   # its release note for this slice names the removed words on purpose
     folders = ("src", "lib", "components", "amplify", "docs", "skills", ".agents/skills", "scripts", "infra")
     found = []
     for folder in folders:
