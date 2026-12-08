@@ -3,7 +3,7 @@
   "title": "02 · Release and verify the schema on Machines on Machines",
   "description": "After schema review, identify exact engine release contents, site pins and target backend. Obtain release approval, run normal engine/site promotion, verify deployed fields, permissions and pre-feature client behavior with a controlled story. Record release SHA, site deployment and checks. This is production cycle one.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -27,11 +27,18 @@
         "model": "gpt-6",
         "name": "spimes"
       }
+    },
+    {
+      "id": "7cc4cb56-6150-4a84-91c3-66be78cfde20",
+      "author": "ryan",
+      "text": "Papyrus 5.176.0 is deployed on Machines on Machines. Schema PR https://github.com/AnthusAI/Papyrus/pull/2233 and engine release https://github.com/AnthusAI/Papyrus/pull/2236. Site pin https://github.com/AnthusAI/Machines-on-Machines/pull/444 and release https://github.com/AnthusAI/Machines-on-Machines/pull/446. Site main 2f41abfa2a902ad29ddb44e5517a5b1385174656, Amplify job 205 succeeded. https://github.com/AnthusAI/Machines-on-Machines/actions/runs/48138320379. Live private table ACTIVE with storyKey HASH and eventKey RANGE, zero secondary indexes. The old signed-in client read and wrote the previous shape. Staff read two same-time synthetic events in two ordered pages. Guest published-story read succeeded and private history was denied. Verified cleanup of all three private controls. All eight optional model fields were verified, the rollout setting is unset, and the original article still matches its pre-release digest. Reader and writer changes are local for review.",
+      "created_at": "2026-12-08T19:39:14.586251Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T17:22:38.688159Z",
-  "updated_at": "2026-12-08T17:58:16.143481Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T19:39:15.029721Z",
+  "closed_at": "2026-12-08T19:39:15.029645Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6",
