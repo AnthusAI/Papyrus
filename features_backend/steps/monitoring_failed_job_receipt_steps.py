@@ -28,20 +28,20 @@ def step_failed_receipt(context, code):
 
 @given("the collector has run")
 def step_collector_ran(context):
-    context.result = tr.run_with(context.table_, context.store, context.cyclotron, now=2100, task="collect")
+    context.result = tr.run_with(context.table_, context.store, context.cyclotron, now=tr.LATE, task="collect")
     context.cyclotron.combined_calls.clear()
 
 
 @when("the collector runs again")
 def step_collector_again(context):
     context.cyclotron.combined_calls.clear()
-    context.result = tr.run_with(context.table_, context.store, context.cyclotron, now=2200, task="collect")
+    context.result = tr.run_with(context.table_, context.store, context.cyclotron, now=tr.LATE + 100, task="collect")
 
 
 @when("the lab recovers and the router sweeps")
 def step_lab_recovers(context):
     context.cyclotron.combined_poll_override = None
-    context.result = tr.go(context.table_, context.store, context.cyclotron, now=2300, deliver=context.delivery)
+    context.result = tr.go(context.table_, context.store, context.cyclotron, now=tr.LATE + 200, deliver=context.delivery)
 
 
 @then("the story no longer holds the job and its attempt is counted")
