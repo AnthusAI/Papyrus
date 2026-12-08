@@ -50,7 +50,9 @@ KNOWLEDGE_QUERY_EXCLUDED = frozenset({"cli.py", "lambda_handler.py"})
 # records; the router never makes those calls, so they and what they import stay out of the zip (agent_definitions/cli would bring the automations CLI). The same holds for the Announcements list,
 # a Story's lines and `explain` (PPY-e4ae3a: list_handlers, lines, explain, blocked_drafts). The editing window (PPY-e8ec54: edit_handlers, delivery_versions, delivery_lock,
 # delivery_timers, delivery_text) is the same: it writes Delivery rows, which the router never does.
-ROUTER_EXCLUDED = frozenset({"biblicus_runner", "agent_definitions/cli", "agent_policy/__init__", "announcements/review_handlers", "announcements/review_policy", "announcements/deliveries", "announcements/records",
+# The monitoring workers neither publish reader-facing stories nor render their history. These
+# lazy imports are needed only by the publishing and projection Lambdas, where S3 retains snapshots.
+ROUTER_EXCLUDED = frozenset({"projection/spime_source", "spime_media", "biblicus_runner", "agent_definitions/cli", "agent_policy/__init__", "announcements/review_handlers", "announcements/review_policy", "announcements/deliveries", "announcements/records",
                          "announcements/list_handlers", "announcements/lines", "announcements/explain", "announcements/blocked_drafts",
                          "announcements/edit_handlers", "announcements/delivery_versions", "announcements/delivery_lock", "announcements/delivery_timers", "announcements/delivery_text"})
 # Pure-Python packages copied into the worker zips (the Lambda runtime has boto3/botocore only): PyYAML and idna. (youtube-transcript-api and the
