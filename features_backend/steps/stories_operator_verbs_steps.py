@@ -41,7 +41,6 @@ def notes_site(context):
 
 def _staff(context):
     staff = mcp_tools.StaffReads(context.client)
-    staff.unified_tools = True
     staff.site_names = frozenset({"x"})
     return staff
 
@@ -108,7 +107,6 @@ def both_doors(context, words):
         grammar_cli.run([*words.split(), "--json"], client=Site(), out=out, err=io.StringIO())
     context.cli_answer = json.loads(out.getvalue())["result"]
     staff = Staff(Site())
-    staff.unified_tools = True
     staff.site_names = frozenset({"x"})
     answer = call_unified_tool(AGENT, "papyrus", {"command": f"papyrus {words}"}, staff=staff)
     context.tool_answer = answer.get("result", answer)
