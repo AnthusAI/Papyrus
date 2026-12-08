@@ -28,8 +28,11 @@ ADMIN = "For the site's admin group over the hosted tools; on the command line i
 OPERATOR = "Operator command: runs on the command line only, with AWS credentials (papyrus --auth iam). Add --help for its flags."
 
 
-def _operator(sub: str, verb: str, function: str, summary: str, stage: str = "Operate", *, writes: bool) -> Verb:
-    return wrapped("system", verb, f"system_cli:{function}", stage, summary, f"{summary} {OPERATOR}", "--help", sub_noun=sub, lane=OPERATOR_WRITE, writes=writes, note="")
+def _operator(sub: str, verb: str, function: str, summary: str, stage: str = "Operate", *, writes: bool, local: str = "", local_with: str = "",
+              cloud_with: tuple[str, ...] = ()) -> Verb:
+    """``local`` is a sentence for the help text saying when the command runs on this machine alone (``local_with``, without any of ``cloud_with``)."""
+    return wrapped("system", verb, f"system_cli:{function}", stage, summary, f"{summary} {OPERATOR}{(' ' + local) if local else ''}", "--help", sub_noun=sub,
+                   lane=OPERATOR_WRITE, writes=writes, note="", local_with=local_with, cloud_with=cloud_with)
 
 
 AUTH_IAM = "Writes to the site, so it runs on the command line only, with AWS credentials (papyrus --auth iam)."
@@ -83,7 +86,9 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
          f"Show what the site was deployed with (publication, tenant, versions, which MCP features are on), its editorial settings (checks on or off, languages) and its publish approval setting. {ADMIN}",
          ("papyrus system config show",), sub_noun="config", lane=SYSTEM_READ),
     _operator("pages", "rerender", "pages_rerender", "Rebuild pages from the deployed hooks, then purge what was written.", "Operate", writes=True),
-    _operator("pages", "project", "pages_project", "Project the site's pages from the content store.", writes=True),
+    _operator("pages", "project", "pages_project", "Project the site's pages from the content store.", writes=True,
+              local="With --from-dir DIR (and no --bucket) it projects a folder of content into --out DIR on this machine and needs no AWS credentials.",
+              local_with="--from-dir", cloud_with=("--bucket",)),
     _operator("pages", "inspect", "pages_inspect", "Compare a page's record, its stored page and what the edge serves.", writes=False),
     _operator("pages", "update-live", "pages_update_live", "Re-project one Story, purge its pages and check the live page.", writes=True),
     _operator("pages", "create-renditions", "pages_create_renditions", "Create image renditions (sizes) for stored pictures.", writes=True),

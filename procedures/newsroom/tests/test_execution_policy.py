@@ -299,7 +299,8 @@ def test_roles_are_created_and_given_policy_only_with_the_permissions_boundary()
         assert statement["Condition"] == {"StringEquals": {"iam:PermissionsBoundary": boundary}}, statement.get("Sid")
         assert not {"iam:DeleteRole", "iam:PassRole"} & set(as_list(statement["Action"]))  # the actions with no boundary key are in their own statement
         for resource in as_list(statement["Resource"]):
-            assert re.search(r":role/(acme-news-|papyrus-acme-|amplify-exampleapp1-)\*$", resource), resource
+            # the three stems, and Amplify Data's per-model roles (<Model>IAMRole<hash>-<apiId>-NONE), still created only with the boundary
+            assert re.search(r":role/((acme-news-|papyrus-acme-|amplify-exampleapp1-)\*|\*-NONE)$", resource), resource
     deny = [s for s in statements(*DENY_POLICIES, effect="Deny") if s.get("Action") == "iam:CreateRole"]
     assert deny and deny[0]["Condition"] == {"StringNotEquals": {"iam:PermissionsBoundary": boundary}}
     # a role cannot lose its boundary, and the boundary and the execution policies cannot be edited by the deploy
@@ -805,3 +806,29 @@ def test_the_cognito_group_roles_can_be_passed_without_a_service_key_and_no_othe
     for other in (f"amplify-{app}-ma-amplifyAuthauthenticatedU-AbC123", f"amplify-{app}-ma-papyrusAgentLambdaRole-AbC123", "amplify-otherapp-ma-amplifyAuthadminGroupRole-AbC123"):
         assert not glob(resolved["Resource"], f"arn:aws:iam::{ACCOUNT}:role/{other}"), other
     assert resolved["Condition"] == {"StringEqualsIfExists": {"iam:PassedToService": ["cognito-idp.amazonaws.com", "cognito-identity.amazonaws.com"]}}
+
+
+def test_names_cdk_and_amplify_generate_without_a_newsroom_stem_are_allowed():
+    # The first dedicated build (2026-12-08), under policy 10, failed creating BucketDeployment's AwsCliLayer layers and Amplify's table waiter state
+    # machine; a check of every resource of its real templates then found Amplify Data's per-model roles and two unnamed log groups.
+    app = PARAMS["AmplifyAppId"]
+    resolved = [cov.resolve(st, TEMPLATE, PARAMS) for name in ALLOW_POLICIES for st in statements(name) if st["Effect"] == "Allow"]
+
+    def allowed(action: str, arn: str) -> bool:
+        return any(any(glob(a, action) for a in as_list(st["Action"])) and any(glob(r, arn) for r in as_list(st["Resource"])) for st in resolved)
+
+    cases = [
+        ("lambda:PublishLayerVersion", f"arn:aws:lambda:us-east-1:{ACCOUNT}:layer:modelIntrospectionSchemaBucketDeploymentAwsCliLayer13C432F7"),
+        ("states:CreateStateMachine", f"arn:aws:states:us-east-1:{ACCOUNT}:stateMachine:AmplifyTableWaiterStateMachine060600BC-AbCdEf123456"),
+        ("iam:CreateRole", f"arn:aws:iam::{ACCOUNT}:role/MessageThreadIAMRolee92005-abcdefghijklmnopqrstuvwxyz-NONE"),
+        ("iam:DeleteRole", f"arn:aws:iam::{ACCOUNT}:role/CurationDelegationRe624aea-abcdefghijklmnopqrstuvwxyz-NONE"),
+        ("iam:PassRole", f"arn:aws:iam::{ACCOUNT}:role/TagIAMRoleeb3ad5-abcdefghijklmnopqrstuvwxyz-NONE"),
+        ("logs:CreateLogGroup", f"arn:aws:logs:us-east-1:{ACCOUNT}:log-group:amplify-{app}-main-branch-235e9-BrokerLogs003CD6FC-AbCdEf"),
+    ]
+    for action, arn in cases:
+        assert allowed(action, arn), (action, arn)
+    # the per-model roles are still created only with the boundary, and passed only to a listed service
+    (create,) = [st for st in resolved if st.get("Sid") == "IamRolesWithTheBoundaryOnly"]
+    assert any(r.endswith(":role/*-NONE") for r in as_list(create["Resource"])) and "iam:PermissionsBoundary" in json.dumps(create["Condition"])
+    (passes,) = [st for st in resolved if st.get("Sid") == "IamPassNewsroomRolesToServices"]
+    assert any(r.endswith(":role/*-NONE") for r in as_list(passes["Resource"])) and "iam:PassedToService" in json.dumps(passes["Condition"])

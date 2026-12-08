@@ -9,14 +9,23 @@ from papyrus_content import cli as content_cli
 from papyrus_content import user_auth_mode
 
 
-@given("the operator uses AWS credentials")
-def operator(context):
+def _record(context, iam: bool):
     context.ran = []
-    for target, name, value in ((user_auth_mode, "iam_requested", lambda: True), (content_cli, "load_dotenv", lambda: None),
+    for target, name, value in ((user_auth_mode, "iam_requested", lambda: iam), (content_cli, "load_dotenv", lambda: None),
                                 (content_cli, "dispatch", lambda group, command, flags: context.ran.append((group, command, list(flags))))):
         started = patch.object(target, name, value)
         started.start()
         context.add_cleanup(started.stop)
+
+
+@given("the operator uses AWS credentials")
+def operator(context):
+    _record(context, iam=True)
+
+
+@given("the person has no AWS credentials")
+def no_credentials(context):
+    _record(context, iam=False)
 
 
 @then('the CLI error shows the usage line "{text}"')

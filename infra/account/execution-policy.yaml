@@ -201,6 +201,10 @@ Resources:
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
+          # Names CDK and Amplify generate, which carry no newsroom stem (the first dedicated build, 2026-12-08): BucketDeployment's AwsCliLayer is named
+          # from its logical id, Amplify's AmplifyTableWaiterStateMachine is <logical id>-<random>, and Amplify Data's per-model roles are
+          # <Model>IAMRole<hash>-<apiId>-NONE, the shape its tables already have (table/*-NONE). An unnamed log group is <stack>-<logical id>-<random>, with no
+          # leading slash, so the Logs statement also has log-group:amplify-<app>-*.
           - Sid: Lambda
             Effect: Allow
             Action: "lambda:*"
@@ -211,6 +215,7 @@ Resources:
               - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:${Prefix}-*"
               - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:papyrus-${BrandId}-*"
               - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:*AwsCliLayer*"
           - Sid: LambdaEventSourceMappingsOfNewsroomFunctions
             Effect: Allow
             Action:
@@ -260,6 +265,7 @@ Resources:
               - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:*/${Prefix}-*"
               - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:*/papyrus-${BrandId}-*"
               - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:*/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:amplify-${AmplifyAppId}-*"
               - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/appsync/apis/*"
           - Sid: SqsAndSns
             Effect: Allow
@@ -294,6 +300,7 @@ Resources:
               - !Sub "arn:${AWS::Partition}:states:*:${AWS::AccountId}:stateMachine:${Prefix}-*"
               - !Sub "arn:${AWS::Partition}:states:*:${AWS::AccountId}:stateMachine:papyrus-${BrandId}-*"
               - !Sub "arn:${AWS::Partition}:states:*:${AWS::AccountId}:stateMachine:amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:states:*:${AWS::AccountId}:stateMachine:AmplifyTableWaiterStateMachine*"
           - Sid: SsmParameters
             Effect: Allow
             Action: "ssm:*"
@@ -425,6 +432,7 @@ Resources:
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-*"
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/papyrus-${BrandId}-*"
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/*-NONE"
             Condition:
               StringEquals:
                 "iam:PermissionsBoundary": !Ref Boundary
@@ -448,6 +456,7 @@ Resources:
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-*"
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/papyrus-${BrandId}-*"
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/*-NONE"
           - Sid: IamPassNewsroomRolesToServices
             Effect: Allow
             Action: "iam:PassRole"
@@ -455,6 +464,7 @@ Resources:
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-*"
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/papyrus-${BrandId}-*"
               - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/*-NONE"
             Condition:
               StringEquals:
                 "iam:PassedToService":
@@ -732,7 +742,7 @@ Resources:
 Outputs:
   PolicyVersion:
     Description: Bumped in the same change as any statement. A site build refuses to run when the deployed value is older than this checkout's.
-    Value: "10"
+    Value: "11"
   ExecutionPolicyArns:
     Description: The value for `cdk bootstrap --cloudformation-execution-policies` (comma-separated).
     Value: !Join [",", [!Ref AllowDataAndCompute, !Ref AllowEdgeIdentityAndIam, !Ref DenyProductNamesCompute, !Ref DenyProductNamesControl, !Ref DenyNotTheNewsroom]]

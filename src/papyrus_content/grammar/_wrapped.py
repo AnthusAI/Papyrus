@@ -17,8 +17,10 @@ PASSED_THROUGH = " The words after the command are passed through unchanged."
 
 
 def wrapped(noun: str, verb: str, function: str, stage: str, summary: str, help_text: str, example: str = "", *, sub_noun: str = "", lane: str, writes: bool,
-            examples: tuple[str, ...] = (), note: str = PASSED_THROUGH, before_site_checks: bool = False) -> Verb:
+            examples: tuple[str, ...] = (), note: str = PASSED_THROUGH, before_site_checks: bool = False, local_with: str = "",
+            cloud_with: tuple[str, ...] = ()) -> Verb:
     """A verb whose words after it go to ``function`` unchanged. ``examples`` replaces the one example built from ``example``; ``note`` ends the help text (pass "" to leave it out)."""
     words = " ".join(word for word in (noun, sub_noun, verb) if word)
     return Verb("", noun, verb, stage, summary, f"{help_text}{note}", examples or (f"papyrus {words} {example}".strip(),),
-                sub_noun=sub_noun, lane=lane, cli_function=function, writes=writes, before_site_checks=before_site_checks)
+                sub_noun=sub_noun, lane=lane, cli_function=function, writes=writes, before_site_checks=before_site_checks,
+                local_with=local_with, cloud_with=cloud_with)
