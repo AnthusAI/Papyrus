@@ -1,0 +1,35 @@
+{
+  "id": "PPY-d5fb1614-cf93-4c38-a4e8-f7862bf1f51c",
+  "title": "Final cleanup before the unified CLI/MCP release",
+  "description": "Operation table words, read/write tags on wrapped verbs, old command words in live files, one wrapper helper, site-free verbs before the site checks, request-publish of a never-saved Story, untruncated complete-step refusal, order-dependent tests.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "ae8e5656-2707-4cd7-9989-5120fa4218f7",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2217 opened: items 1-8, 10-12, 14-15 done. Not done: item 9 (MoM repo, lead) and item 13 (withdraw/restore deletion: the delete was blocked by the permission system and needs Ryan's direct approval).",
+      "created_at": "2026-12-08T11:50:49.084835Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "99a6f4b4-9e4e-4258-9b92-a6d4b611916c",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2217 opened: items 1-8, 10-12, 14-15 done. Not done: item 9 (MoM repo, lead) and item 13 (withdraw/restore deletion blocked by the permission system; needs direct approval).",
+      "created_at": "2026-12-08T11:50:57.132904Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-08T11:05:37.669307Z",
+  "updated_at": "2026-12-08T11:50:57.133189Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

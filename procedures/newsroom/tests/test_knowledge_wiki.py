@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 import pytest
 import yaml
@@ -203,10 +205,11 @@ def test_the_wiki_commands_take_the_operator_lane_and_say_which_backend(client, 
     outputs.write_text('{"data": {"url": "https://example123.appsync-api.us-east-1.amazonaws.com/graphql"}}', encoding="utf-8")
     monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH", raising=False)
     monkeypatch.delenv("PAPYRUS_GRAPHQL_ENDPOINT", raising=False)
-    run(wiki_commands.knowledge_wiki_sync, "--auth", "iam", "--amplify-outputs", str(outputs))
+    # The command names its lane and endpoint in the process environment, as every command does. Restore the whole environment afterwards: monkeypatch.delenv would restore the values
+    # the command set (it records what it finds), and the next test file in the process (test_newsroom_tools) would then see an endpoint and a lane it never asked for.
+    with mock.patch.dict(os.environ):
+        run(wiki_commands.knowledge_wiki_sync, "--auth", "iam", "--amplify-outputs", str(outputs))
     assert "knowledge\tauth\tiam\texample123.appsync-api.us-east-1.amazonaws.com" in capsys.readouterr().err
-    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH")
-    monkeypatch.delenv("PAPYRUS_GRAPHQL_ENDPOINT")
 
 
 def test_a_generated_or_rejected_entity_gets_no_page_and_a_removed_one_is_reported(client, capsys):

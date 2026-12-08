@@ -955,7 +955,7 @@ variable): `consoleResponder` (`PAPYRUS_ENABLE_CONSOLE_RESPONDER`), `inboundEmai
 `storageBackups` (`PAPYRUS_ENABLE_STORAGE_BACKUPS`). **All four are off unless a site
 turns them on**, for every site (the original p.apyr.us pipeline included); a flag that
 is off creates none of that feature's resources. Set all four explicitly in `site.json`
-anyway (`papyrus site init` writes them), so a site's choice is readable (see
+anyway, so a site's choice is readable (see
 `examples/p-apyr-us.site.json`).
 
 A feature that is on must carry what it needs, and the build and `papyrus-infra synth`

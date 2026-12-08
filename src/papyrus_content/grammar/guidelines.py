@@ -78,15 +78,15 @@ VERBS: tuple[Verb, ...] = (
 # --- guidelines operator commands (legacy-routes slice): the old editorial commands, now words of guidelines --------------------------------------------
 _EDITORIAL = "editorial_commands:"
 VERBS += (
-    wrapped("guidelines", "show-policy-pack", _EDITORIAL + "editorial_pack", "Policies", "Print the site's effective policy pack for a desk.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
-    wrapped("guidelines", "import-style-profile", _EDITORIAL + "editorial_import", "Policies", "Add a style profile's controls as editorial policies.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
-    wrapped("guidelines", "list-policies", _EDITORIAL + "editorial_policies_list", "Policies", "List the site's editorial policies.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
-    wrapped("guidelines", "import-starter-policies", _EDITORIAL + "editorial_policies_import_starter", "Policies", "Add a starter pack's policies the site does not have.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
-    wrapped("guidelines", "ensure-default-policies", _EDITORIAL + "editorial_policies_ensure_defaults", "Policies", "Import the starter packs of every enabled language once.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
-    wrapped("guidelines", "add-policies", _EDITORIAL + "editorial_policies_add", "Policies", "Create or version policies from a policy pack file.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
-    wrapped("guidelines", "export-policies", _EDITORIAL + "editorial_policies_export", "Policies", "Write the site's policies as a policy pack file.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
-    wrapped("guidelines", "apply-copy-edits", "copy_edit:run_command", "Policies", "Apply a policy's mechanical fixes to a Story version.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
-    wrapped("guidelines", "check-unchecked-drafts", _EDITORIAL + "editorial_check_drafts", "Policies", "Check every unpublished draft that has no stored check.", TAKES_ITS_FLAGS, "--help", lane=OPERATOR_WRITE),
+    wrapped("guidelines", "show-policy-pack", _EDITORIAL + "editorial_pack", "Policies", "Print the site's effective policy pack for a desk.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=False),
+    wrapped("guidelines", "import-style-profile", _EDITORIAL + "editorial_import", "Policies", "Add a style profile's controls as editorial policies.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
+    wrapped("guidelines", "list-policies", _EDITORIAL + "editorial_policies_list", "Policies", "List the site's editorial policies.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=False),
+    wrapped("guidelines", "import-starter-policies", _EDITORIAL + "editorial_policies_import_starter", "Policies", "Add a starter pack's policies the site does not have.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
+    wrapped("guidelines", "ensure-default-policies", _EDITORIAL + "editorial_policies_ensure_defaults", "Policies", "Import the starter packs of every enabled language once.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
+    wrapped("guidelines", "add-policies", _EDITORIAL + "editorial_policies_add", "Policies", "Create or version policies from a policy pack file.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
+    wrapped("guidelines", "export-policies", _EDITORIAL + "editorial_policies_export", "Policies", "Write the site's policies as a policy pack file.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=False),
+    wrapped("guidelines", "apply-copy-edits", "copy_edit:run_command", "Policies", "Apply a policy's mechanical fixes to a Story version.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
+    wrapped("guidelines", "check-unchecked-drafts", _EDITORIAL + "editorial_check_drafts", "Policies", "Check every unpublished draft that has no stored check.", TAKES_ITS_FLAGS, "--help", lane=OPERATOR_WRITE, writes=True),
 )
 # --- end guidelines operator commands ---
 

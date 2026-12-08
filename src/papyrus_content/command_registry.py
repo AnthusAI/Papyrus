@@ -322,6 +322,9 @@ class Verb:
     # An operator CLI-only verb that wraps an existing CLI function, "package.module:function" (relative to papyrus_content, or absolute). It has route="" (no
     # registered command) and lane OPERATOR_WRITE. The CLI passes the words after the verb, unparsed, to the function as a list; it returns an int or None.
     cli_function: str = ""
+    # A wrapped (cli_function) verb states whether it can change the site: the Writes line of its entry in papyrus.operator.command_usage (grammar/_wrapped.py requires it).
+    # None, only for a verb built by hand in a test, is treated as a write.
+    writes: bool | None = None
     # --- PPY-9ee137 (added to the CLI front end; named in the PR) ---
     # True: the verb runs on this machine and needs no site and no sign-in (figures render, guidelines check-files). The CLI runs it with no client; a handler that reads the
     # site makes its own client when it needs one, so the old offline commands keep working with no site selected.
@@ -347,7 +350,7 @@ class Verb:
     @property
     def access(self) -> str:
         if self.cli_function:
-            return "write"
+            return "read" if self.writes is False else "write"
         return "read" if self.command.writes == "reads" else "write"
 
     def flag_name(self, argument: str) -> str:

@@ -885,7 +885,7 @@ def draft_record(draft: dict[str, Any], *, run: dict[str, Any], signals: dict[st
         "body": draft_body(draft, signals, figure),
         "targets": [{"type": signal["targetType"], "id": signal["targetId"]} for signal in cited],
         "evidence": {
-            "signals": len(cited), "source": f"knowledge snapshot {snapshot['asOf']} ({run['publication']}), papyrus ideas trends"[:200], "figure": figure,
+            "signals": len(cited), "source": f"knowledge snapshot {snapshot['asOf']} ({run['publication']}), papyrus ideas generate-from-trends"[:200], "figure": figure,
             "windows": [{"signal": signal["id"], **signal["window"]} for signal in cited if signal["kind"] == "entity"],
         },
         "citedSignalIds": draft["citedSignalIds"], "citedItemIds": draft.get("citedItemIds", []),

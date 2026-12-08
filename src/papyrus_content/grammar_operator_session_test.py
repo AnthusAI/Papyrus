@@ -85,7 +85,7 @@ def test_a_session_verb_runs_before_the_root_guard_and_the_site_check(monkeypatc
     assert seen == [(name, ["shipped.anth.us"])]
     # a verb that is not a session verb still meets the guard
     with pytest.raises(AssertionError, match="root guard"):
-        run("pods", "check", "folder", enforce_root_guard=guard)
+        run("pods", "load", "folder", enforce_root_guard=guard)
 
 
 def test_whoami_with_no_renew_never_renews_the_session(monkeypatch, capsys):

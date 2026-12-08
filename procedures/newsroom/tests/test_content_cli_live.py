@@ -27,18 +27,18 @@ LOCAL_PYTHON_COMMANDS: list[tuple[list[str], str]] = [
 ]
 
 GRAPHQL_PYTHON_COMMANDS: list[tuple[list[str], str]] = [
-    (["content", "inspect"], "GraphQL auth and reachability"),
-    (["content", "schema-check", "--type", "Assignment"], "Assignment schema introspection"),
-    (["content", "list", "articles"], "Published article listing"),
+    (["system", "config", "check-access"], "GraphQL auth and reachability"),
+    (["system", "config", "check-schema", "--type", "Assignment"], "Assignment schema introspection"),
+    (["system", "content", "list-published", "articles"], "Published article listing"),
     (
-        ["corpora", "status", "--config", str(STEERING_CONFIG), "--corpus-key", "AI-ML-research", "--json"],
+        ["system", "corpora", "check-local", "--config", str(STEERING_CONFIG), "--corpus-key", "AI-ML-research", "--json"],
         "Corpus worker readiness",
     ),
     (["assignments", "list", "--status", "open"], "Open assignment queue listing"),
     (
         [
             "references",
-            "process-status",
+            "show-process-status",
             "--config",
             str(STEERING_CONFIG),
             "--corpus-key",
@@ -74,7 +74,7 @@ def _run_papyrus_content(argv: list[str]) -> subprocess.CompletedProcess[str]:
 def graphql_live_available() -> bool:
     if not os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT", "").strip():
         return False
-    result = _run_papyrus_content(["content", "inspect"])
+    result = _run_papyrus_content(["system", "config", "check-access"])
     return result.returncode == 0
 
 

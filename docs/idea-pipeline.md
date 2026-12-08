@@ -197,7 +197,7 @@ the automated trend-story path of PPY-8ffc18 (story PPY-fb4dfa). The flow:
    | summary | the dek (300 characters) |
    | body | the dek and paragraphs with `[n]` markers after each sentence (signals are numbered first, then the cited items), a `## Figure` section (title, caption, the series values), `## Signals cited` (number, readable fact, link, signal id), `## Sources` (number, item title, date and URL; only when an item is cited) and the section |
    | `generated.targets` | one per cited signal (never an item): `{type: "cluster", id: <uid>}` or `{type: "entity", id: <entity key>}` (at most 10) |
-   | `generated.evidence` | `{signals: <n cited>, source: "knowledge snapshot <asOf> (<site>), papyrus ideas trends", figure: {...}, windows: [...]}`; `windows` is the window each cited entity reported |
+   | `generated.evidence` | `{signals: <n cited>, source: "knowledge snapshot <asOf> (<site>), papyrus ideas generate-from-trends", figure: {...}, windows: [...]}`; `windows` is the window each cited entity reported |
 
    The figure spec is drawn by code from the cited signals' weekly counts, never from model output:
 

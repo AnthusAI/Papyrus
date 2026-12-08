@@ -2,7 +2,7 @@
 Feature: The newsroom has an Announcements page that lists every announcement and pauses them
   An editor who rates a Story five stars and sees Announce draft an X post must be able to find that announcement in the newsroom. The Announcements page is in the navigation
   beside Schedule. It lists every announcement newest first, one row for each Delivery: its channel, the Story it is about, where it stands as a mark and words, when it goes or
-  went, and how it is reviewed. What is overdue comes first. Each row opens the Delivery's own page. The list is the read behind "papyrus announcements recent": indexed and a
+  went, and how it is reviewed. What is overdue comes first. Each row opens the Delivery's own page. The list is the read behind "papyrus announcements history": indexed and a
   page at a time, with no subscription. Above the list, an admin pauses and resumes announcements and may say why; after a resume the page still says who paused and who resumed,
   when and why. These scenarios run on the local preview's seeded announcements: no real account, and nothing sends.
 

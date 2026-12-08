@@ -28,47 +28,44 @@ ADMIN = "For the site's admin group over the hosted tools; on the command line i
 OPERATOR = "Operator command: runs on the command line only, with AWS credentials (papyrus --auth iam). Add --help for its flags."
 
 
-def _operator(sub: str, verb: str, function: str, summary: str, stage: str = "Operate") -> Verb:
-    words = f"system {sub} {verb}"
-    return Verb("", "system", verb, stage, summary, f"{summary} {OPERATOR}", (f"papyrus {words} --help",), sub_noun=sub, lane=OPERATOR_WRITE,
-                cli_function=f"system_cli:{function}")
+def _operator(sub: str, verb: str, function: str, summary: str, stage: str = "Operate", *, writes: bool) -> Verb:
+    return wrapped("system", verb, f"system_cli:{function}", stage, summary, f"{summary} {OPERATOR}", "--help", sub_noun=sub, lane=OPERATOR_WRITE, writes=writes, note="")
 
 
 AUTH_IAM = "Writes to the site, so it runs on the command line only, with AWS credentials (papyrus --auth iam)."
 SIGNED_IN = "Runs on the command line only, signed in with papyrus login or with AWS credentials (papyrus --auth iam). Add --help for its flags."
 
 
-def _wrapped(sub: str, verb: str, function: str, summary: str, writes_site: bool, stage: str, example: str = "") -> Verb:
+def _wrapped(sub: str, verb: str, function: str, summary: str, lane: str, stage: str, example: str = "", *, writes: bool, before_site_checks: bool = False) -> Verb:
     """A command-line verb of ``system <sub> <verb>`` that passes the words after it, unparsed, to the function it always ran (``--help`` prints its usage table entry)."""
-    words = f"system {sub} {verb}"
-    note = AUTH_IAM if writes_site else SIGNED_IN
-    return Verb("", "system", verb, stage, summary, f"{summary} {note}", (example or f"papyrus {'--auth iam ' if writes_site else ''}{words} --help",), sub_noun=sub,
-                lane=OPERATOR_WRITE if writes_site else CLI_ANY, cli_function=function)
+    iam = lane == OPERATOR_WRITE
+    return wrapped("system", verb, function, stage, summary, f"{summary} {AUTH_IAM if iam else SIGNED_IN}", examples=(example or f"papyrus {'--auth iam ' if iam else ''}system {sub} {verb} --help",),
+                   sub_noun=sub, lane=lane, writes=writes, note="", before_site_checks=before_site_checks)
 
 
 # --- operator and session groups (PPY-6326a5): analysis, cyclotron, account and the Google secrets of a site repository ---
 OPERATOR_AND_SESSION_VERBS: tuple[Verb, ...] = (
-    _wrapped("analysis", "list-profiles", "analysis_profiles:analysis_profiles", "List the corpus analysis profiles.", False, "Inspect", example="papyrus system analysis list-profiles --json"),
-    _wrapped("analysis", "validate-profiles", "analysis_profiles:validate_analysis_profiles", "Check that the analysis profiles file is valid.", False, "Inspect"),
-    _wrapped("analysis", "preview-reindex", "analysis_commands:analysis_reindex_plan", "Show what a reindex of a corpus would run, and write nothing.", False, "Inspect",
-             example="papyrus system analysis preview-reindex --profile reference-entity-graph --corpus-key news"),
-    _wrapped("analysis", "check-entity-graph-run", "analysis_commands:analysis_entity_graph_preflight", "Check that an entity graph run has everything it needs.", False, "Inspect"),
-    _wrapped("analysis", "list-graph-artifacts", "analysis_commands:analysis_graph_artifacts", "List the imported graph artifacts, newest first.", False, "Inspect"),
-    _wrapped("analysis", "check-entity-graph", "analysis_commands:analysis_doctor_entity_graph", "Check the entity graph against the accepted References.", False, "Inspect"),
-    _wrapped("analysis", "create-reindex-assignment", "analysis_commands:analysis_create_reindex_assignment", "Create the Assignment that runs a reindex.", True, "Operate"),
-    _wrapped("analysis", "run-profile", "analysis_commands:analysis_run_now", "Run one analysis profile now.", True, "Operate",
-             example="papyrus --auth iam system analysis run-profile --profile reference-entity-graph"),
-    _wrapped("analysis", "run-assignment", "analysis_commands:analysis_execute_assignment", "Run an analysis Assignment.", True, "Operate"),
-    _wrapped("analysis", "publish-graph-snapshot", "analysis_commands:analysis_publish_graph_snapshot", "Publish an extraction snapshot as a graph artifact.", True, "Operate"),
-    _wrapped("analysis", "import-graph-artifact", "analysis_commands:analysis_import_graph_artifact", "Import a graph artifact into the site's Concepts and relations.", True, "Operate"),
-    _wrapped("cyclotron", "export-priming", "priming_export:cyclotron_export_priming", "Export a publication's editor labels as priming JSON Lines.", False, "Operate"),
-    _wrapped("cyclotron", "export-examples", "learning_classifiers_commands:cyclotron_export_examples", "Export the decisions people made as labeled examples for a classifier.", False, "Operate"),
-    _wrapped("cyclotron", "evaluate-promotion", "learning_classifiers_commands:cyclotron_evaluate_promotion", "Check whether a trained classifier version may be promoted.", False, "Operate"),
-    _wrapped("account", "plan", "papyrus.account.cli:plan_command", "Read the live AWS account against its definition; report drift.", False, "Inspect"),
-    _wrapped("account", "apply", "papyrus.account.cli:apply_command", "Plan the account; this version reports changes and applies none.", False, "Operate"),
-    _wrapped("account", "write-stacks-file", "papyrus.account.cli:write_stacks_file_command", "Write infra/stacks.json, the deployer's config, from the definition.", False, "Operate"),
-    _wrapped("site", "set-google-secrets", "papyrus.operator.site_google_secrets:set_google_secrets_command", "Store a site's Google sign-in client id and secret.", False, "Operate"),
-    _wrapped("site", "check-google-secrets", "papyrus.operator.site_google_secrets:check_google_secrets_command", "Check a site's Google sign-in client id and secret.", False, "Inspect"),
+    _wrapped("analysis", "list-profiles", "analysis_profiles:analysis_profiles", "List the corpus analysis profiles.", CLI_ANY, "Inspect", example="papyrus system analysis list-profiles --json", writes=False, before_site_checks=True),
+    _wrapped("analysis", "validate-profiles", "analysis_profiles:validate_analysis_profiles", "Check that the analysis profiles file is valid.", CLI_ANY, "Inspect", writes=False, before_site_checks=True),
+    _wrapped("analysis", "preview-reindex", "analysis_commands:analysis_reindex_plan", "Show what a reindex of a corpus would run, and write nothing.", CLI_ANY, "Inspect",
+             example="papyrus system analysis preview-reindex --profile reference-entity-graph --corpus-key news", writes=False),
+    _wrapped("analysis", "check-entity-graph-run", "analysis_commands:analysis_entity_graph_preflight", "Check that an entity graph run has everything it needs.", CLI_ANY, "Inspect", writes=False),
+    _wrapped("analysis", "list-graph-artifacts", "analysis_commands:analysis_graph_artifacts", "List the imported graph artifacts, newest first.", CLI_ANY, "Inspect", writes=False),
+    _wrapped("analysis", "check-entity-graph", "analysis_commands:analysis_doctor_entity_graph", "Check the entity graph against the accepted References.", CLI_ANY, "Inspect", writes=False),
+    _wrapped("analysis", "create-reindex-assignment", "analysis_commands:analysis_create_reindex_assignment", "Create the Assignment that runs a reindex.", OPERATOR_WRITE, "Operate", writes=True),
+    _wrapped("analysis", "run-profile", "analysis_commands:analysis_run_now", "Run one analysis profile now.", OPERATOR_WRITE, "Operate",
+             example="papyrus --auth iam system analysis run-profile --profile reference-entity-graph", writes=True),
+    _wrapped("analysis", "run-assignment", "analysis_commands:analysis_execute_assignment", "Run an analysis Assignment.", OPERATOR_WRITE, "Operate", writes=True),
+    _wrapped("analysis", "publish-graph-snapshot", "analysis_commands:analysis_publish_graph_snapshot", "Publish an extraction snapshot as a graph artifact.", OPERATOR_WRITE, "Operate", writes=True),
+    _wrapped("analysis", "import-graph-artifact", "analysis_commands:analysis_import_graph_artifact", "Import a graph artifact into the site's Concepts and relations.", OPERATOR_WRITE, "Operate", writes=True),
+    _wrapped("cyclotron", "export-priming", "priming_export:cyclotron_export_priming", "Export a publication's editor labels as priming JSON Lines.", CLI_ANY, "Operate", writes=False),
+    _wrapped("cyclotron", "export-examples", "learning_classifiers_commands:cyclotron_export_examples", "Export the decisions people made as labeled examples for a classifier.", CLI_ANY, "Operate", writes=False),
+    _wrapped("cyclotron", "evaluate-promotion", "learning_classifiers_commands:cyclotron_evaluate_promotion", "Check whether a trained classifier version may be promoted.", CLI_ANY, "Operate", writes=False),
+    _wrapped("account", "plan", "papyrus.account.cli:plan_command", "Read the live AWS account against its definition; report drift.", CLI_ANY, "Inspect", writes=False, before_site_checks=True),
+    _wrapped("account", "apply", "papyrus.account.cli:apply_command", "Plan the account; this version reports changes and applies none.", CLI_ANY, "Operate", writes=False, before_site_checks=True),
+    _wrapped("account", "write-stacks-file", "papyrus.account.cli:write_stacks_file_command", "Write infra/stacks.json, the deployer's config, from the definition.", CLI_ANY, "Operate", writes=False, before_site_checks=True),
+    _wrapped("site", "set-google-secrets", "papyrus.operator.site_google_secrets:set_google_secrets_command", "Store a site's Google sign-in client id and secret.", CLI_ANY, "Operate", writes=True, before_site_checks=True),
+    _wrapped("site", "check-google-secrets", "papyrus.operator.site_google_secrets:check_google_secrets_command", "Check a site's Google sign-in client id and secret.", CLI_ANY, "Inspect", writes=False, before_site_checks=True),
 )
 # --- end operator and session groups ---
 
@@ -85,46 +82,46 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
     Verb("system:config-show", "system", "show", "Inspect", "Show the site's deployed configuration and settings.",
          f"Show what the site was deployed with (publication, tenant, versions, which MCP features are on), its editorial settings (checks on or off, languages) and its publish approval setting. {ADMIN}",
          ("papyrus system config show",), sub_noun="config", lane=SYSTEM_READ),
-    _operator("pages", "rerender", "pages_rerender", "Rebuild pages from the deployed hooks, then purge what was written.", "Operate"),
-    _operator("pages", "project", "pages_project", "Project the site's pages from the content store."),
-    _operator("pages", "inspect", "pages_inspect", "Compare a page's record, its stored page and what the edge serves."),
-    _operator("pages", "update-live", "pages_update_live", "Re-project one Story, purge its pages and check the live page."),
-    _operator("pages", "create-renditions", "pages_create_renditions", "Create image renditions (sizes) for stored pictures."),
-    _operator("deployments", "start-rebuild", "deployments_start_rebuild", "Start an Amplify rebuild of the reader or staging site."),
-    _operator("deployments", "upload-preview", "deployments_upload_preview", "Upload a built preview folder to the preview bucket."),
-    _operator("config", "set-publish-approval", "config_set_publish_approval", "Set whether publishing needs a person's approval."),
-    _operator("config", "check-access", "config_check_access", "Check that the site's GraphQL API and the AWS identity can be reached."),
-    _operator("config", "check-schema", "config_check_schema", "Check that a GraphQL type has the named fields."),
-    _operator("content", "list-published", "content_list_published", "List the published articles."),
-    _operator("content", "seed-edition", "content_seed_edition", "Seed an edition's content."),
-    _operator("content", "backfill-body-attachments", "content_backfill_body_attachments", "Backfill the body attachments of item versions."),
-    _operator("content", "scrub-inline-bodies", "content_scrub_inline_bodies", "Remove inline bodies that are stored as attachments."),
-    _operator("content", "derive-markus", "content_derive_markus", "Derive the Markus intermediate form of a Markdown file."),
-    _operator("content", "import-markus", "content_import_markus", "Import Markus files as items."),
-    _operator("content", "export-published", "content_export_published", "Export the published items as Markus files."),
-    _operator("content", "copy-backend", "content_copy_backend", "Copy one backend's content to another."),
-    _operator("content", "convert-bodies", "content_convert_bodies", "Convert stored bodies to the current format."),
-    _operator("content", "adopt-tenant-data", "content_adopt_tenant_data", "Adopt rows written before tenants into a tenant."),
-    _operator("content", "backfill-tenant-id", "content_backfill_tenant_id", "Stamp the tenant id on rows written without one."),
-    _operator("content", "convert-guideline-files", "content_convert_guideline_files", "Convert the writing guidelines to guideline files, once."),
-    _operator("corpora", "check-local", "corpora_check_local", "Check a corpus's local folder and storage against the steering config."),
-    _operator("corpora", "bootstrap-worker", "corpora_bootstrap_worker", "Print what a worker needs to start on a corpus."),
-    _operator("corpora", "sync-from-cloud", "corpora_sync_from_cloud", "Copy a corpus from storage to this machine."),
-    _operator("corpora", "sync-to-cloud", "corpora_sync_to_cloud", "Copy a corpus from this machine to storage."),
-    _operator("site", "copy", "site_copy", "Copy a whole site."),
-    Verb("", "system", "rebuild", "Operate", "Build the search document from the Stories and References that exist.",
+    _operator("pages", "rerender", "pages_rerender", "Rebuild pages from the deployed hooks, then purge what was written.", "Operate", writes=True),
+    _operator("pages", "project", "pages_project", "Project the site's pages from the content store.", writes=True),
+    _operator("pages", "inspect", "pages_inspect", "Compare a page's record, its stored page and what the edge serves.", writes=False),
+    _operator("pages", "update-live", "pages_update_live", "Re-project one Story, purge its pages and check the live page.", writes=True),
+    _operator("pages", "create-renditions", "pages_create_renditions", "Create image renditions (sizes) for stored pictures.", writes=True),
+    _operator("deployments", "start-rebuild", "deployments_start_rebuild", "Start an Amplify rebuild of the reader or staging site.", writes=True),
+    _operator("deployments", "upload-preview", "deployments_upload_preview", "Upload a built preview folder to the preview bucket.", writes=True),
+    _operator("config", "set-publish-approval", "config_set_publish_approval", "Set whether publishing needs a person's approval.", writes=True),
+    _operator("config", "check-access", "config_check_access", "Check that the site's GraphQL API and the AWS identity can be reached.", writes=False),
+    _operator("config", "check-schema", "config_check_schema", "Check that a GraphQL type has the named fields.", writes=False),
+    _operator("content", "list-published", "content_list_published", "List the published articles.", writes=False),
+    _operator("content", "seed-edition", "content_seed_edition", "Seed an edition's content.", writes=True),
+    _operator("content", "backfill-body-attachments", "content_backfill_body_attachments", "Backfill the body attachments of item versions.", writes=True),
+    _operator("content", "scrub-inline-bodies", "content_scrub_inline_bodies", "Remove inline bodies that are stored as attachments.", writes=True),
+    _operator("content", "derive-markus", "content_derive_markus", "Derive the Markus intermediate form of a Markdown file.", writes=False),
+    _operator("content", "import-markus", "content_import_markus", "Import Markus files as items.", writes=True),
+    _operator("content", "export-published", "content_export_published", "Export the published items as Markus files.", writes=False),
+    _operator("content", "copy-backend", "content_copy_backend", "Copy one backend's content to another.", writes=True),
+    _operator("content", "convert-bodies", "content_convert_bodies", "Convert stored bodies to the current format.", writes=True),
+    _operator("content", "adopt-tenant-data", "content_adopt_tenant_data", "Adopt rows written before tenants into a tenant.", writes=True),
+    _operator("content", "backfill-tenant-id", "content_backfill_tenant_id", "Stamp the tenant id on rows written without one.", writes=True),
+    _operator("content", "convert-guideline-files", "content_convert_guideline_files", "Convert the writing guidelines to guideline files, once.", writes=True),
+    _operator("corpora", "check-local", "corpora_check_local", "Check a corpus's local folder and storage against the steering config.", writes=False),
+    _operator("corpora", "bootstrap-worker", "corpora_bootstrap_worker", "Print what a worker needs to start on a corpus.", writes=False),
+    _operator("corpora", "sync-from-cloud", "corpora_sync_from_cloud", "Copy a corpus from storage to this machine.", writes=True),
+    _operator("corpora", "sync-to-cloud", "corpora_sync_to_cloud", "Copy a corpus from this machine to storage.", writes=True),
+    _operator("site", "copy", "site_copy", "Copy a whole site.", writes=True),
+    wrapped("system", "rebuild", "search_document.cli:command", "Operate", "Build the search document from the Stories and References that exist.",
          "Build the search document that stories list, stories search, references list and references search read. Run it once on a site after the deploy "
          "that adds the document, and again to repair it; the document is derived data, so a rebuild never loses anything. It previews by default and "
          "writes only with --write. --kind stories, references or all (the default) limits what is built; --corpus-key KEY[,KEY] limits the References to "
          "those corpora (the default is every corpus of the site); --no-text leaves out the captured text of References. Needs AWS credentials.",
-         ("papyrus system search-document rebuild", "papyrus system search-document rebuild --kind stories --write"),
-         sub_noun="search-document", lane=OPERATOR_WRITE, cli_function="search_document.cli:command"),
+         examples=("papyrus system search-document rebuild", "papyrus system search-document rebuild --kind stories --write"),
+            sub_noun="search-document", lane=OPERATOR_WRITE, writes=True, note=""),
 )
 
 # --- remaining editorial groups (PPY-e509d3): maintenance that ran as the old sections, messages, home-page, batch and publication groups. Each passes the words after it,
 # unparsed, to the function it always ran, on either lane (signed in with papyrus login, or AWS credentials); backfill-feed-fields and backfill-operational-indexes need AWS credentials to write. ---
-def _maintenance(sub: str, verb: str, function: str, summary: str, help_text: str, example: str = "") -> Verb:
-    return wrapped("system", verb, function, "Operate", summary, help_text, example, sub_noun=sub, lane=CLI_ANY)
+def _maintenance(sub: str, verb: str, function: str, summary: str, help_text: str, example: str = "", *, writes: bool) -> Verb:
+    return wrapped("system", verb, function, "Operate", summary, help_text, example, sub_noun=sub, lane=CLI_ANY, writes=writes)
 
 
 _NEWSROOM = "newsroom_commands:"
@@ -132,37 +129,37 @@ _MESSAGES = "messages_commands:"
 _DRY_RUN = "It writes unless --dry-run is given."
 VERBS += (
     _maintenance("content", "recount-newsroom-summary", f"{_NEWSROOM}newsroom_recount_summary", "Recount the newsroom summary from the records.",
-                 f"Usage: [--dry-run] [--json]. Recounts the newsroom summary record from the Corpora, Categories, Concepts, References and Messages the site holds. {_DRY_RUN}", "--dry-run"),
+                 f"Usage: [--dry-run] [--json]. Recounts the newsroom summary record from the Corpora, Categories, Concepts, References and Messages the site holds. {_DRY_RUN}", "--dry-run", writes=True),
     _maintenance("content", "backfill-feed-fields", f"{_NEWSROOM}newsroom_backfill_feed_fields", "Write the feed keys on records that predate them.",
-                 f"Usage: [--dry-run] [--json]. Run once after the deploy that adds the feeds. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run"),
+                 f"Usage: [--dry-run] [--json]. Run once after the deploy that adds the feeds. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run", writes=True),
     _maintenance("content", "backfill-operational-indexes", f"{_NEWSROOM}newsroom_backfill_operational_indexes", "Write the operational index keys on Assignments and import runs.",
-                 f"Usage: [--dry-run] [--json]. Run once after the deploy that adds the indexes. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run"),
+                 f"Usage: [--dry-run] [--json]. Run once after the deploy that adds the indexes. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run", writes=True),
     _maintenance("content", "prune-attachments", f"{_NEWSROOM}newsroom_prune_attachments", "Remove stored payloads whose owner record is gone.",
-                 f"Usage: [--bucket B] [--prefix newsroom/payloads/] [--dry-run] [--json]. {_DRY_RUN}", "--dry-run"),
+                 f"Usage: [--bucket B] [--prefix newsroom/payloads/] [--dry-run] [--json]. {_DRY_RUN}", "--dry-run", writes=True),
     _maintenance("messages", "repair-status", f"{_NEWSROOM}newsroom_repair_message_status", "Give Messages that have no status the active status.",
-                 f"Usage: [--status active] [--max-scan N] [--dry-run] [--json]. {_DRY_RUN}", "--dry-run"),
+                 f"Usage: [--status active] [--max-scan N] [--dry-run] [--json]. {_DRY_RUN}", "--dry-run", writes=True),
     _maintenance("messages", "export-legacy-comments", f"{_MESSAGES}messages_export_legacy_comments", "Export the legacy knowledge comments to a file.",
-                 "Usage: --output FILE. It reads only.", "--output legacy-comments.json"),
+                 "Usage: --output FILE. It reads only.", "--output legacy-comments.json", writes=False),
     _maintenance("messages", "import-legacy-comments", f"{_MESSAGES}messages_import_legacy_comments", "Import legacy knowledge comments as Messages.",
-                 f"Usage: --input FILE [--dry-run]. {_DRY_RUN}", "--input legacy-comments.json --dry-run"),
+                 f"Usage: --input FILE [--dry-run]. {_DRY_RUN}", "--input legacy-comments.json --dry-run", writes=True),
     _maintenance("messages", "scrub-inline-content", f"{_MESSAGES}messages_scrub_inline_content", "Remove inline content from Messages whose body is stored.",
-                 f"Usage: [--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]. {_DRY_RUN}", "--dry-run"),
+                 f"Usage: [--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]. {_DRY_RUN}", "--dry-run", writes=True),
     _maintenance("messages", "backfill-bodies", f"{_MESSAGES}messages_backfill_message_body", "Store the body of Messages that keep it inline.",
-                 f"Usage: [--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]. {_DRY_RUN}", "--dry-run"),
+                 f"Usage: [--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]. {_DRY_RUN}", "--dry-run", writes=True),
     _maintenance("messages", "backfill-note-bodies", f"{_MESSAGES}messages_backfill_note_message_body", "Store the body of note Messages that keep it inline.",
-                 f"Usage: [--message-id ID] [--assignment-id ID] [--tavily-only true|false] [--dry-run]. {_DRY_RUN}", "--dry-run"),
+                 f"Usage: [--message-id ID] [--assignment-id ID] [--tavily-only true|false] [--dry-run]. {_DRY_RUN}", "--dry-run", writes=True),
     _maintenance("messages", "convert-insights-to-notes", f"{_MESSAGES}messages_migrate_insights_to_notes", "Convert legacy insight Messages and relations to notes.",
-                 f"Usage: [--dry-run]. {_DRY_RUN}", "--dry-run"),
+                 f"Usage: [--dry-run]. {_DRY_RUN}", "--dry-run", writes=True),
     _maintenance("pages", "write-home-page-snapshot", "home_page.commands:home_page_snapshot", "Write the home page's data file of accepted and recommended References.",
                  "Usage: [--site KEY] [--site-bucket B | --out DIR] [--static-dir DIR] [--auth user|iam] [--amplify-outputs FILE] [--dry-run] [--json]. Writes the file only when it changed and "
                  "then re-renders the pages that read it; --dry-run prints the counts, the size and the exact keys it would write. A write needs --static-dir with the site's projection.json.",
-                 "--static-dir web/static --dry-run"),
+                 "--static-dir web/static --dry-run", writes=True),
     _maintenance("corpora", "register-catalog-in-batches", "batch_commands:register_catalog_batches", "Register a catalog's References in batches.",
-                 f"Usage: --corpus-key KEY [--config FILE] [--dry-run] and the other flags it always took. {_DRY_RUN}", "--corpus-key mom --dry-run"),
+                 f"Usage: --corpus-key KEY [--config FILE] [--dry-run] and the other flags it always took. {_DRY_RUN}", "--corpus-key mom --dry-run", writes=True),
     _maintenance("corpora", "enrich-references-in-batches", "batch_commands:run_post_ingestion_enrichment_batches", "Run the post-ingestion enrichment over a corpus in batches.",
-                 f"Usage: --corpus-key KEY [--dry-run] and the other flags it always took. {_DRY_RUN}", "--corpus-key mom --dry-run"),
+                 f"Usage: --corpus-key KEY [--dry-run] and the other flags it always took. {_DRY_RUN}", "--corpus-key mom --dry-run", writes=True),
     _maintenance("site", "create-publication", "publication:publication_init_command", "Create a publication's corpus if the site has none.",
-                 "Usage: --key KEY --name NAME. Creates the publication's canonical corpus, or says it exists.", "--key my-publication --name \"My Publication\""),
+                 "Usage: --key KEY --name NAME. Creates the publication's canonical corpus, or says it exists.", "--key my-publication --name \"My Publication\"", writes=True),
 )
 # --- end remaining editorial groups ---
 

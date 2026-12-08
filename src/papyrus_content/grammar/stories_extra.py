@@ -4,6 +4,7 @@ This module has VERBS only (no GROUP): the verbs belong to the stories group, wh
 operation table (``ratings_suggest``, ``ratings_confirm``) on the hosted tools and on the command line. An agent suggests stars and a person confirms them: an agent's
 ``confirm-rating`` is refused.
 """
+from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Positional, Verb
 
 S = Positional("story", "id")
@@ -17,14 +18,14 @@ VERBS: tuple[Verb, ...] = (
          "Make the stars an agent suggested for a Story your rating, or give other stars with --stars instead. Only a person may confirm a rating: an agent is refused, "
          "so it should ask a person.",
          ("papyrus stories confirm-rating story-1", "papyrus stories confirm-rating story-1 --stars 3"), positionals=(S,)),
-    Verb("", "stories", "raise-rating-review", "Write & Edit", "Raise the day's one review of suggested ratings.",
+    wrapped("stories", "raise-rating-review", "rating_cli:raise_review_command", "Write & Edit", "Raise the day's one review of suggested ratings.",
          "Usage: --day YYYY-MM-DD --suggestions JSON [--input-file PATH] [--dry-run]. Raises the day's one grouped review of the suggested ratings, or adds Stories to it while it is open. "
-         "The words after the command are passed through unchanged.", ("papyrus stories raise-rating-review --day 2026-12-08 --suggestions suggestions.json --dry-run",),
-         lane=CLI_ANY, cli_function="rating_cli:raise_review_command"),
-    Verb("", "stories", "backfill-reference-links", "Checklist & Links", "Link each Story to the References it used (operator backfill).",
+         "The words after the command are passed through unchanged.", examples=("papyrus stories raise-rating-review --day 2026-12-08 --suggestions suggestions.json --dry-run",),
+         lane=CLI_ANY, writes=True, note=""),
+    wrapped("stories", "backfill-reference-links", "items_commands:items_link_references", "Checklist & Links", "Link each Story to the References it used (operator backfill).",
          "Usage: --site KEY [--role ROLE] [--json] [--dry-run]; --help lists the roles. Needs AWS credentials, so run it as papyrus --auth iam stories backfill-reference-links. "
-         "The words after the command are passed through unchanged.", ("papyrus stories backfill-reference-links --site shipped --dry-run",),
-         lane=OPERATOR_WRITE, cli_function="items_commands:items_link_references"),
+         "The words after the command are passed through unchanged.", examples=("papyrus stories backfill-reference-links --site shipped --dry-run",),
+         lane=OPERATOR_WRITE, writes=True, note=""),
 )
 
 FORMER = (
