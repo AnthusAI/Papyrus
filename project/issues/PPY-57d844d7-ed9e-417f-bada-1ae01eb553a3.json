@@ -12,9 +12,17 @@
     "mcp"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e4c82f08-03fa-49ec-8522-0e8a58ca8cfa",
+      "author": "home",
+      "text": "Fix: https://github.com/AnthusAI/Papyrus/pull/2254",
+      "created_at": "2026-12-08T21:12:58.902361Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-08T20:44:39.328483Z",
-  "updated_at": "2026-12-08T20:44:39.328576Z",
+  "updated_at": "2026-12-08T21:12:58.903001Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
