@@ -3,7 +3,7 @@
   "title": "Social preview review passes WebP without checking share-image compatibility",
   "description": "Machines on Machines groovebox article reported missing share previews. Live og:image and twitter:image both pointed to a publicly reachable 912x572 WebP. LinkedIn documents JPEG/PNG for share image uploads; this is a compatibility concern, not proof of the cause on any particular platform. The social lens C1 passed solely because it could construct addresses, C4 did not run because it needed the picture file, and no finding warned about WebP. Reproduce: PAPYRUS_SITE=newsroom.machines-on-machines.anth.us papyrus stories lens-check --story content-item-musicians-are-rewriting-the-instruments-they-play-2bef74cda95fb3c7 --lens social --static web --json. Expected: check actual public image response, supported type and dimensions when available, flag unverified or potentially incompatible formats and do not imply successful crawler retrieval merely because a URL can be constructed. Consider separate JPEG/PNG social rendition while keeping modern article images, and test behavior with absent/unreachable images. Article changed from WebP to same image in JPEG; independently verify each platform before claiming the root cause.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,25 @@
         "model": "gpt-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "d91e3fb1-49b5-4fe5-87fc-141ff07036b0",
+      "author": "home",
+      "text": "Done on develop: PR #1369 (b4c79894e) social review fetches the share picture and flags WebP, small and unverified images.",
+      "created_at": "2026-12-08T21:20:28.753286Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "290f2ad9-2ae3-4c19-bd3f-b49f2d4d6208",
+      "author": "home",
+      "text": "Done on develop: PR #1369 (b4c79894e) social review fetches the share picture and flags WebP, small and unverified images.",
+      "created_at": "2026-12-08T21:20:47.106588Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-10T12:12:27.758390Z",
-  "updated_at": "2026-11-10T12:13:59.431759Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:47.106814Z",
+  "closed_at": "2026-12-08T21:20:28.871452Z",
   "agent": {
     "platform": "codex",
     "model": "gpt-6"
