@@ -376,6 +376,7 @@ NEW_NAMES = {
     "stories:list-localizations": ["stories list-localizations"], "stories:link-reference": ["stories link-reference"],
     "stories:unlink-reference": ["stories unlink-reference"], "stories:link-concept": ["stories link-concept"], "stories:unlink-concept": ["stories unlink-concept"],
     "stories:link-story": ["stories link-story"], "stories:unlink-story": ["stories unlink-story"], "stories:schedule-publish": ["stories schedule-publish"],
+    "stories:suppress-history": ["stories suppress-history"],
     "stories:cancel-schedule": ["stories cancel-schedule"], "stories:publish": ["stories publish"], "stories:unpublish": ["stories unpublish"],
     "stories:refresh-page": ["stories refresh-page"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
     "stories:clear-rating": ["stories clear-rating"],
@@ -651,7 +652,7 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     assert all(verb.access == "read" and verb.command.writes == "reads" for verb in reads)
     operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
     assert len(operators) == 27 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
-    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", *ANALYSIS_WRITES}
+    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", "system config start-spime-history", *ANALYSIS_WRITES}
 
 
 

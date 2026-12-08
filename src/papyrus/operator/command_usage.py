@@ -194,6 +194,7 @@ _ENTRIES = dict([
      "(--path PATH | --story LINEAGE) [--fix] [--run] [--force-paths N] [--json]", "operator", "reads", "publish"),
   _e("system config check-access", "Check GraphQL reachability and the AWS identity (operator lane).", "", "operator", "reads", ""),
   _e("system content list-published", "List published articles.", "articles", "operator", "reads", ""),
+  _e("system config start-spime-history", "Record when this site starts showing detailed story history. Repeating the command returns the original instant.", "", "operator", "writes", ""),
   _e("system config set-publish-approval", "Show or set the site's publish approval setting.", "show | set --approval required|not_required [--dry-run] [--json]", "operator", _DRY, ""),
   _e("system deployments start-rebuild", "Trigger an Amplify rebuild of the reader or staging site.", "(--reader | --staging) [--app-id ID] [--branch B]", "operator", "writes", ""),
   # ---- concepts / corpora -----------------------------------------------------------------------------------

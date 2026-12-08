@@ -158,7 +158,7 @@ DELIVERY_FIELDS = (
     "resultUrl providerId cost counts attempts supersedes supersededBy history revision createdAt updatedAt"
 )
 REVIEW_RECIPIENT_RULE_FIELDS = "id scope key roles emails updatedBy updatedAt"
-EDITORIAL_CHECK_SETTINGS_FIELDS = "id settings spimesRolloutAt"
+EDITORIAL_CHECK_SETTINGS_FIELDS = "id tenantId settings spimesRolloutAt"
 USER_ROLE_ASSIGNMENT_FIELDS = (
     "id userProfileId userSub email role status grantedBy grantedAt revokedAt notes"
 )
@@ -193,7 +193,7 @@ ITEM_FIELDS = (
     "language languageGroupId sourceLineageId sourceVersionNumber sourceContentHash syncState"
 )
 PUBLISHED_ITEM_FIELDS = (
-    "id createdAt tenantId tenantSlug sourceItemId itemLineageId versionNumber type status typeStatus slug shortSlug section sectionStatus "
+    "id createdAt updatedAt tenantId tenantSlug sourceItemId itemLineageId versionNumber type status typeStatus slug shortSlug section sectionStatus "
     "title headline deck body byline dateline publishedAt versionPublishedAt versionPublishedBy editionDate sortTitle pullQuotes layout editorial bodyMarkus bodyIr aliases metadata language languageGroupId"
 )
 SUMMARY_PAGE_SIZE = 1000
