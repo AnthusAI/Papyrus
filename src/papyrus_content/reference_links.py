@@ -22,7 +22,7 @@ from .story_reporting import current_reference, latest_story_version
 
 RELATED_TO = "related_to"
 # Concept tagging (a story or a Reference "tagged with" a concept) is `tagged_with`. `related_to` was the name before 2026-11-09; rows under it still exist
-# (written before the rename), so every reader accepts both until `papyrus relations migrate-concept-tags` has run: CONCEPT_TAG_PREDICATES. Every writer now writes
+# (written before the rename), so every reader accepts both until `papyrus knowledge concepts migrate-tags` has run: CONCEPT_TAG_PREDICATES. Every writer now writes
 # CONCEPT_TAG_PREDICATE; the legacy name is only read, and migrated.
 TAGGED_WITH = "tagged_with"
 CONCEPT_TAG_PREDICATE = TAGGED_WITH
@@ -71,6 +71,24 @@ def _stored_metadata(row: dict[str, Any] | None) -> dict[str, Any]:
     if isinstance(metadata, str):
         return json.loads(metadata or "{}")
     return dict(metadata or {})
+
+
+SUPERSEDED = "superseded"
+
+
+def retract_relation(client, relation: dict[str, Any] | None, *, actor: str, now: str | None = None) -> dict[str, Any]:
+    """Takes a current edge back: it becomes ``superseded`` (its state keys move with it, so every reader of ``...#current`` stops seeing it) and records who and when.
+    The row is kept, so a later link of the same pair writes it again. An edge that is absent or not current is ``{"outcome": "absent"}`` and nothing is written."""
+    if not relation or relation.get("relationState") != "current":
+        return {"outcome": "absent"}
+    now = now or utc_now_iso()
+    metadata = {**_stored_metadata(relation), "retractedBy": actor, "retractedAt": now}
+    client.update_record("SemanticRelation", {
+        "id": relation["id"], "relationState": SUPERSEDED,
+        **_state_keys(relation["subjectKind"], relation["subjectLineageId"], relation["objectKind"], relation["objectLineageId"], relation["predicate"], SUPERSEDED),
+        "reviewRecommended": False, "updatedAt": now, "metadata": json.dumps(metadata, sort_keys=True),
+    })
+    return {"outcome": "retracted", "relationId": relation["id"]}
 
 
 def _require_provenance(provenance: str) -> None:

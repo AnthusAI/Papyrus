@@ -9,7 +9,7 @@ This skill is for any agent that adds a picture to a Story or Reference, through
 the same operations, with the same input and the same JSON result.
 
 Read the resolved guidelines first. The agent context pack's `visual_style` layer (`papyrus assignments context-pack --story LINEAGE --profile illustrator`) carries the publication's image
-style with the section's own image guidelines laid over it, and the version and hash of each; `papyrus images profile resolve` says the same for a use from the command line. The
+style with the section's own image guidelines laid over it, and the version and hash of each; `papyrus images resolve-style` says the same for a use from the command line. The
 wording of the style is the site's data: do not add style wording of your own.
 
 Start from the publication's style. `image_profile_resolve` says which image types the publication has for a use (`availableTypes`, each with a plain description and its
@@ -30,22 +30,22 @@ Each operation is a command and a tool with the same input and the same JSON res
 
 | Operation (MCP tool) | Command | What it does | Agent may call | Errors it can return |
 | --- | --- | --- | --- | --- |
-| `image_profile_get` | `papyrus images profile get` | Read the publication's visual style profile, the current version or an older one. | from `observe` | `not_found` |
-| `image_profile_resolve` | `papyrus images profile resolve` | Show the style that would apply to a Story, section and use, with the layer every field came from. | from `observe` | `constraint_conflict`, `image_type_required`, `image_type_unknown`, `not_found` |
-| `image_profile_diff` | `papyrus images profile diff` | Show what saving a style document would change, without saving it. | from `observe` | `constraint_conflict` |
-| `image_profile_save` | `papyrus images profile save` | Save a style document as a new profile version. | from `prepare` | `human_required`, `stale_version`, `constraint_conflict` |
-| `image_profile_history` | `papyrus images profile history` | List the profile's versions, newest first, with who changed it and why. | from `observe` | only the common ones |
-| `image_profile_init` | `papyrus images profile init` | Draft a starting style document from the site's brand, for an editor to correct and save. Saves nothing. | from `observe` | only the common ones |
-| `image_profile_example_add` | `papyrus images profile example add` | Add an example or an avoid-this picture to the profile, as a new version. | from `prepare` | `human_required`, `image_type_unknown`, `not_found`, `stale_version` |
-| `image_profile_example_remove` | `papyrus images profile example remove` | Remove an example picture from the profile, as a new version. | from `prepare` | `not_found`, `stale_version` |
-| `image_capabilities` | `papyrus images capabilities` | Say which image models this site can use and whether spending is approved. | from `observe` | only the common ones |
+| `image_profile_get` | `papyrus guidelines show --kind image` | Read the publication's visual style profile, the current version or an older one. | from `observe` | `not_found` |
+| `image_profile_resolve` | `papyrus images resolve-style` | Show the style that would apply to a Story, section and use, with the layer every field came from. | from `observe` | `constraint_conflict`, `image_type_required`, `image_type_unknown`, `not_found` |
+| `image_profile_diff` | `papyrus guidelines diff --kind image` | Show what saving a style document would change, without saving it. | from `observe` | `constraint_conflict` |
+| `image_profile_save` | `papyrus guidelines save-version --kind image` | Save a style document as a new profile version. | from `prepare` | `human_required`, `stale_version`, `constraint_conflict` |
+| `image_profile_history` | `papyrus guidelines list-versions --kind image` | List the profile's versions, newest first, with who changed it and why. | from `observe` | only the common ones |
+| `image_profile_init` | `papyrus images draft-style` | Draft a starting style document from the site's brand, for an editor to correct and save. Saves nothing. | from `observe` | only the common ones |
+| `image_profile_example_add` | `papyrus images add-style-example` | Add an example or an avoid-this picture to the profile, as a new version. | from `prepare` | `human_required`, `image_type_unknown`, `not_found`, `stale_version` |
+| `image_profile_example_remove` | `papyrus images remove-style-example` | Remove an example picture from the profile, as a new version. | from `prepare` | `not_found`, `stale_version` |
+| `image_capabilities` | `papyrus images show-capabilities` | Say which image models this site can use and whether spending is approved. | from `observe` | only the common ones |
 | `image_brief_draft` | `papyrus images brief` | Work out a starting brief and stock search from a Story's title and deck. | from `observe` | `image_type_required`, `not_found` |
-| `image_prompt_preview` | `papyrus images prompt` | Show exactly what would be asked of the image model, and what it would cost, without making anything. | from `observe` | `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `image_type_required`, `image_type_unknown`, `not_found`, `set_needs_person`, `source_not_allowed` |
+| `image_prompt_preview` | `papyrus images preview-prompt` | Show exactly what would be asked of the image model, and what it would cost, without making anything. | from `observe` | `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `image_type_required`, `image_type_unknown`, `not_found`, `set_needs_person`, `source_not_allowed` |
 | `image_search` | `papyrus images search` | Find stock pictures for a Story, four at a time. | from `observe` | `image_type_required`, `image_type_unknown`, `not_found`, `source_not_allowed` |
 | `image_generate` | `papyrus images generate` | Make pictures from a brief in the publication's style. The pictures arrive later. | from `draft` | `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `image_type_required`, `image_type_unknown`, `not_found`, `provider_busy`, `set_needs_person`, `source_not_allowed`, `spend_ceiling_exceeded` |
 | `image_figure_add` | `papyrus images figure add` | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. | from `draft` | `checks_failed`, `image_type_unknown`, `not_found`, `source_not_allowed` |
-| `image_round_get` | `papyrus images round` | Read a round of pictures and say whether they are all done. | from `observe` | `not_found` |
-| `image_candidate_get` | `papyrus images show` | Read one picture's full record, with a short-lived preview address. | from `observe` | `not_found` |
+| `image_round_get` | `papyrus images list-candidates` | Read a round of pictures and say whether they are all done. | from `observe` | `not_found` |
+| `image_candidate_get` | `papyrus images show-candidate` | Read one picture's full record, with a short-lived preview address. | from `observe` | `not_found` |
 | `image_list` | `papyrus images list` | List the rounds and pictures made for a Story or Reference, newest first. | from `observe` | `not_found` |
 | `image_retry` | `papyrus images retry` | Make a new picture to replace one that failed. The ones that worked stay. | from `draft` | `candidate_closed`, `candidate_not_ready`, `capability_unsupported`, `generation_not_configured`, `not_found`, `provider_busy` |
 | `image_iterate` | `papyrus images iterate` | Make new pictures from one you have, with an instruction such as 'less busy'. | from `draft` | `candidate_closed`, `candidate_not_ready`, `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `not_found`, `provider_busy`, `set_needs_person` |

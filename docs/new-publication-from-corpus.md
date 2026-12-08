@@ -136,7 +136,7 @@ duplicate extracted text into a second canonical location.
    generated `analysis/` output unless the test is specifically import-only.
 
    ```bash
-   poetry run papyrus ops corpora sync-to-cloud \
+   poetry run papyrus system corpora sync-to-cloud \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --dryrun
@@ -145,13 +145,13 @@ duplicate extracted text into a second canonical location.
 4. Materialize configured corpora and semantic relation types in Papyrus.
 
    ```bash
-   poetry run papyrus ops categories sandbox-steering-config \
+   poetry run papyrus knowledge topics write-sandbox-steering-config \
      --config corpora/papyrus-steering.yml \
      --output .papyrus-runs/<run-id>/sandbox-steering.yml
 
-   poetry run papyrus ops categories import-config --config <steering.yml>
-   poetry run papyrus sections import --config corpora/example-newsroom-sections.yml
-   poetry run papyrus knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml
+   poetry run papyrus knowledge topics import-config --config <steering.yml>
+   poetry run papyrus knowledge sections import-from-file --config corpora/example-newsroom-sections.yml
+   poetry run papyrus knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml
    ```
 
 5. Register source materials into the GraphQL workflow. This creates a
@@ -190,27 +190,27 @@ duplicate extracted text into a second canonical location.
    means a snapshot-backed attachment exists.
 
    ```bash
-   poetry run papyrus references process-status \
+   poetry run papyrus references show-process-status \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --status all
 
-   poetry run papyrus references process-create-accession-assignments \
+   poetry run papyrus references create-accession-assignments \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --status pending \
 
 
-   poetry run papyrus references process-accession-now \
+   poetry run papyrus references run-accession-now \
      --reference <reference-id> \
      --assignee-key <worker-run-id>
 
-   poetry run papyrus references process-extract-text-now \
+   poetry run papyrus references extract-text-now \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --assignee-key <worker-run-id>
 
-   poetry run papyrus references process-attach-extracted-text \
+   poetry run papyrus references attach-extracted-text \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --max-count 10 \
@@ -247,7 +247,7 @@ Use a global topic granularity sweep before treating a discovered topic list as
 the publication section map:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
@@ -275,7 +275,7 @@ merge/exclusion controls are a separate management layer.
 Create a live assignment when the plan is ready:
 
 ```bash
-poetry run papyrus analysis create-reindex-assignment \
+poetry run papyrus --auth iam system analysis create-reindex-assignment \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
@@ -291,7 +291,7 @@ poetry run papyrus assignments claim \
   --assignee-key "procedure-run:<run-id>" \
   --claim-ttl-seconds 21600
 
-poetry run papyrus analysis execute-assignment \
+poetry run papyrus --auth iam system analysis run-assignment \
   --assignment <analysis-assignment-id>
 ```
 
@@ -313,12 +313,12 @@ Use a draft category set when the generated topic set is close but not useful
 enough. Draft edits do not mutate the current accepted set until promotion:
 
 ```bash
-poetry run papyrus knowledge topics draft-create \
+poetry run papyrus knowledge topics create-draft \
   --from-category-set <current-category-set-id> \
   --title "Initial topic sculpting pass" \
 
 
-poetry run papyrus knowledge topics draft-add-topic \
+poetry run papyrus knowledge topics add-draft-topic \
   --category-set <draft-category-set-id> \
   --display-name "<expected topic>" \
   --short-title "<one-or-two-word label>" \
@@ -330,7 +330,7 @@ Manually label accepted references as authoritative examples for draft or
 current topics:
 
 ```bash
-poetry run papyrus references label \
+poetry run papyrus references add-label \
   --reference <accepted-reference-id-or-external-item-id> \
   --category <category-key-or-lineage-id> \
   --category-set <draft-or-current-category-set-id> \
@@ -352,7 +352,7 @@ poetry run papyrus knowledge topics export-classifier-seed-manifest \
 Then preview classifier retraining:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile canonical-topic-classifier \
   --corpus-key <corpus-key> \
@@ -391,7 +391,7 @@ profile:
 Preview before creating work:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile reference-entity-graph \
   --corpus-key <corpus-key> \
@@ -437,15 +437,15 @@ Use a smart purge when intentionally resetting a sandbox so attachment objects
 are deleted with their index rows:
 
 ```bash
-poetry run papyrus ops content delete all --yes --delete-attachments
+poetry run papyrus system content delete all --yes --delete-attachments
 ```
 
 Use attachment pruning after hard resets, failed clone experiments, or manual
 repair work. Dry-run is default:
 
 ```bash
-poetry run papyrus sections prune-attachments
-poetry run papyrus sections prune-attachments
+poetry run papyrus system content prune-attachments
+poetry run papyrus system content prune-attachments
 ```
 
 `prune-attachments` removes two classes of maintenance garbage: attachment

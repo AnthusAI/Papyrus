@@ -10,7 +10,7 @@
 -- suggestion beside the Story's rating and adds it to the day's one soft review. It never writes a rating and never publishes. The run ends `acted` (with the
 -- counts) or `nothing` (reason nothing_unrated).
 --
--- It runs only on an agent's wake adopted as the responsibility "rate": `papyrus automations adopt --id rate --responsibility rate`. The model work is in the
+-- It runs only on an agent's wake adopted as the responsibility "rate": `papyrus procedures adopt --id rate --responsibility rate`. The model work is in the
 -- tool (papyrus_content/rating_agent.py), which reports each call's usage to the run, so the run's cost counts it.
 -- Specs: features_backend/agents/rating-agent.feature, features_backend/agents/rating-suggestion-triggers.feature
 

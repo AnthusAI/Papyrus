@@ -278,13 +278,14 @@ def test_the_command_is_signed_in_only_and_imports_no_aws_library(monkeypatch):
     assert "boto3" not in source and "create_authoring_client" not in source
 
 
-def test_the_wrapped_cli_routes_to_the_worker_with_help_that_does_not_run_it(capsys):
-    from papyrus.cli import _map_references
+def test_the_wrapped_cli_routes_to_the_worker_with_help_that_does_not_run_it(capsys, monkeypatch):
+    from papyrus import cli
 
-    with pytest.raises(SystemExit) as stop:
-        _map_references("capture-transcripts", ["--help"])
-    assert stop.value.code == 0
+    assert cli.main(["references", "capture-transcripts", "--help"]) == 0   # the grammar prints the command's usage and never runs the worker
     assert "non-cloud connection" in capsys.readouterr().out
+    called = []
+    monkeypatch.setattr(worker, "command", lambda argv: called.append(argv) or 0)
+    assert cli.main(["references", "capture-transcripts", "--dry-run"]) == 0 and called == [["--dry-run"]]
 
 
 # --- the transcript itself ---------------------------------------------------------------------------------------------------------------

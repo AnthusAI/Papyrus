@@ -1,4 +1,4 @@
-"""``papyrus messages list`` and ``papyrus messages handle``: triage public form submissions from the CLI.
+"""``papyrus reviews list-submissions`` and ``papyrus reviews mark-submission-handled``: triage public form submissions from the CLI.
 
 Public forms land as ``Message`` rows of kind ``form_submission`` (see docs/public-forms.md). A submission is a
 message from a person, and "handled" is recorded on that same Message: its ``status`` becomes ``handled`` and its
@@ -61,10 +61,10 @@ def messages_list(flags: list[str]) -> None:
     options = parse_options(flags)
     kind = normalize_string(options.get("kind"))
     if not kind:
-        raise ValueError("messages list requires --kind (for example --kind form_submission).")
+        raise ValueError("reviews list-submissions requires --kind (for example --kind form_submission).")
     status = normalize_string(options.get("status")) or "open"
     if status not in {"open", "handled", "all"}:
-        raise ValueError("messages list --status must be open, handled or all.")
+        raise ValueError("reviews list-submissions --status must be open, handled or all.")
     form = normalize_string(options.get("form"))
     limit = normalize_non_negative_integer(options.get("limit"), "--limit")
     client, _ = create_authoring_client()
@@ -90,10 +90,10 @@ def handled_update(message: dict[str, Any], *, note: str | None, author: str, no
 
 def messages_handle(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "messages handle")
+    apply = resolve_mutation_apply(options, "reviews mark-submission-handled")
     message_id = normalize_string(options.get("message-id"))
     if not message_id:
-        raise ValueError("messages handle requires --message-id.")
+        raise ValueError("reviews mark-submission-handled requires --message-id.")
     note = normalize_string(options.get("note"))
     author = normalize_string(options.get("author-label")) or "papyrus-cli"
     client, _ = create_authoring_client()

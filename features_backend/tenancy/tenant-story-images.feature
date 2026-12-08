@@ -2,13 +2,13 @@ Feature: Pictures saved on a tenant site can be published
   A site that serves one publication from a tenant of its backend saves its story pictures exactly where every other site
   saves them. A picture's address in the text, "assets/<slug>/<file>", is also the name its renditions are made and looked up
   under, and its stored file is always "media/assets/<slug>/<file>": the tenant is told apart by the rows it owns and by its
-  own backend and site bucket, never by a folder in the file's key. So the picture a signed-in editor or agent saves with
-  "papyrus stories save-version --images" is the picture the site's image function finds when the bucket announces it, and
+  own backend and site bucket, never by a folder in the file's key. So the picture an operator saves with
+  "papyrus stories save-revision-from-files --images" is the picture the site's image function finds when the bucket announces it, and
   the picture the publish check finds when the story is published.
   A story saved before this rule, whose pictures sit under "media/<tenant>/assets/...", is repaired without uploading anything
   again: "papyrus stories repair-image-paths" copies each stored file to the one key inside the bucket and points the story's
   media rows at it. It only plans unless given --write, and it leaves the old files in place. A signed-in editor can ask for a
-  picture's renditions again with "papyrus ops content renditions --source <address>" without any AWS login: the command uses
+  picture's renditions again with "papyrus system pages create-renditions --source <address>" without any AWS login: the command uses
   the editor's own access to the bucket, which announces the file again to the site's image function.
 
   Background:
@@ -17,7 +17,7 @@ Feature: Pictures saved on a tenant site can be published
     And a folder of pictures
     And the folder holds "chart.png" at 800 by 400 pixels
     And the new text is an image line for "chart.png"
-    And the CLI uses the signed-in user lane
+    And the CLI uses the IAM lane
     And an identity pool is configured
 
   Scenario: A tenant story's picture is stored at the same key as on any other site
@@ -46,7 +46,7 @@ Feature: Pictures saved on a tenant site can be published
   Scenario: Publishing before the renditions exist is refused with a command that works
     When the story is saved with the folder of pictures
     Then the publish check of the new version is refused before anything is written
-    And the refusal names "assets/hello/chart.png", "media/assets/hello/chart.png" and "papyrus ops content renditions --source assets/hello/chart.png"
+    And the refusal names "assets/hello/chart.png", "media/assets/hello/chart.png" and "papyrus system pages create-renditions --source assets/hello/chart.png"
     And nothing is published
 
   Scenario: A story saved with the old tenant key is repaired without uploading again

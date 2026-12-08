@@ -15,12 +15,12 @@ Status words used here: Live, Beta, Not built yet.
 From the command line:
 
 ```bash
-papyrus sections doctrine set --kind mission --file mission.md --dry-run
-papyrus sections doctrine set --kind policy --file policy.md
-papyrus sections update --id <section id> --editorial-policy-file policy.md
+papyrus knowledge doctrine update --kind mission --file mission.md --dry-run
+papyrus knowledge doctrine update --kind policy --file policy.md
+papyrus knowledge sections update --id <section id> --editorial-policy-file policy.md
 ```
 
-`papyrus sections doctrine set` takes `--kind mission|policy` and `--file`. `papyrus sections update` takes `--id` and any of `--editorial-mission-file`, `--editorial-policy-file`, `--assignment-guidance-file`, `--kill-criteria-file` and `--enabled true|false`. Both accept `--dry-run`.
+`papyrus knowledge doctrine update` takes `--kind mission|policy` and `--file`. `papyrus knowledge sections update` takes `--id` and any of `--editorial-mission-file`, `--editorial-policy-file`, `--assignment-guidance-file`, `--kill-criteria-file` and `--enabled true|false`. Both accept `--dry-run`.
 
 ## Include and exclude decisions on references (Live, with a Beta classifier)
 
@@ -58,11 +58,11 @@ Its results are suggestions only; it never changes a Reference's curation status
 
 ### Audit the relevance model against editors' decisions
 
-`papyrus references audit` compares what the relevance model predicted with what editors actually did. It only reads a site's References and changes nothing, so it is safe to run at any time. It needs access to the site's backend, the same as the other `papyrus references` commands.
+`papyrus references audit-relevance` compares what the relevance model predicted with what editors actually did. It only reads a site's References and changes nothing, so it is safe to run at any time. It needs access to the site's backend, the same as the other `papyrus references` commands.
 
 ```bash
-papyrus references audit           # a plain-text report
-papyrus references audit --json    # the same numbers for a script
+papyrus references audit-relevance           # a plain-text report
+papyrus references audit-relevance --json    # the same numbers for a script
 ```
 
 It considers the current version of each Reference. A Reference counts as scored when the model stored a predicted probability that an editor would accept it (`predictedAcceptProbability`). Each scored Reference is then one of:

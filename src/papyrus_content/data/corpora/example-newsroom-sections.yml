@@ -1,6 +1,6 @@
 # Neutral example sections. They belong to no publication. A new site is seeded with them so that the
 # newsroom has somewhere to put the first stories; rename, replace or disable them in the newsroom
-# (Administration) or with `papyrus sections import --config <your file>`.
+# (Administration) or with `papyrus knowledge sections import-from-file --config <your file>`.
 schemaVersion: 1
 sections:
   - id: news

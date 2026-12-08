@@ -251,10 +251,10 @@ class RefreshService:
         record["publishedVersion"] = published_version
         base = {"operation": "site_inspect", "target": {"storyLineageId": lineage, "itemId": summary.item_id}, "record": record, "projected": projected, "edge": edge}
         if main is None or rendered_from != published_version:
-            return {**base, "ok": False, "verdictCode": "never-reprojected", "verdict": f"PUBLISHED BUT NEVER RE-PROJECTED: the record's published version is {published_version}, the stored page was rendered from {rendered_from}. Run: papyrus ops content update-live --story {lineage} (or inspect --fix)."}
+            return {**base, "ok": False, "verdictCode": "never-reprojected", "verdict": f"PUBLISHED BUT NEVER RE-PROJECTED: the record's published version is {published_version}, the stored page was rendered from {rendered_from}. Run: papyrus system pages update-live --story {lineage} (or inspect --fix)."}
         stale = self._edge_is_stale(edge, main, published_version, now)
         if stale:
-            return {**base, "ok": False, "verdictCode": "edge-stale", "verdict": f"PROJECTED BUT THE EDGE IS STALE: the site store holds version {published_version}; {stale}. Run: papyrus ops content refresh --path {projected['urlPaths'][0]} (or inspect --fix)."}
+            return {**base, "ok": False, "verdictCode": "edge-stale", "verdict": f"PROJECTED BUT THE EDGE IS STALE: the site store holds version {published_version}; {stale}. Run: papyrus stories refresh-page --path {projected['urlPaths'][0]} (or inspect --fix)."}
         return {**base, "ok": True, "verdictCode": "current", "verdict": f"EVERYTHING CURRENT: version {published_version} is stored and the edge serves it."}
 
     def _edge_evidence(self, html_key: str | None, keys: list[str], url_style: str, source_version_of: Callable) -> dict[str, Any]:

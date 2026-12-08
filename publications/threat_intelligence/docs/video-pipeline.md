@@ -56,13 +56,13 @@ Papyrus can generate narrated summary videos for Threat Intelligence seed articl
 Probe the OpenAI key (no render):
 
 ```bash
-poetry run papyrus videos seed --probe-only
+poetry run papyrus videos render-lead-stories --probe-only
 ```
 
 Render all six lead-pictogram articles plus the edition overview teaser:
 
 ```bash
-poetry run papyrus videos seed
+poetry run papyrus videos render-lead-stories
 ```
 
 Render only the edition overview (~1 minute teaser):
@@ -153,14 +153,14 @@ Threat Intelligence videos support both dark and light reader themes via dual-re
 
 ```bash
 # Render all 14 MP4s (7 dark + 7 light) — default, 3 parallel jobs
-poetry run papyrus videos seed
+poetry run papyrus videos render-lead-stories
 
 # Render with more parallelism (each job spawns a headless Chromium)
-poetry run papyrus videos seed --jobs 4
+poetry run papyrus videos render-lead-stories --jobs 4
 
 # Render only dark or light
-poetry run papyrus videos seed --theme dark
-poetry run papyrus videos seed --theme light
+poetry run papyrus videos render-lead-stories --theme dark
+poetry run papyrus videos render-lead-stories --theme light
 
 # Render one article in both themes
 poetry run papyrus videos render --article <slug> --theme both

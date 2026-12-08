@@ -9,7 +9,7 @@ One line per page. Read [../README.md](../README.md) for what the repository is 
 - **Operate without an AWS login**: [operating-without-aws.md](operating-without-aws.md), where each operation belongs: signed-in CLI, pipeline or break-glass.
 - **Ship a change**: [releasing.md](releasing.md), [site-hosting.md](site-hosting.md#deploy-on-merge-to-main), [verification.md](verification.md).
 - **Start a new site**: [../README.md#start-a-new-papyrus-site](../README.md#start-a-new-papyrus-site), [building-a-papyrus-static-site.md](building-a-papyrus-static-site.md), [../infra/amplify-app-shell/README.md](../infra/amplify-app-shell/README.md), [google-oauth-setup.md](google-oauth-setup.md).
-- **Copy a site's data into a new site**: [site-copy.md](site-copy.md), `papyrus ops site copy` (dry run by default; rewrite rules, owners, media, verify).
+- **Copy a site's data into a new site**: [site-copy.md](site-copy.md), `papyrus system site copy` (dry run by default; rewrite rules, owners, media, verify).
 - **Re-project or repair a site**: [site-hosting.md](site-hosting.md#operations-runbook), [site-hosting.md](site-hosting.md#projection-lease-one-projection-at-a-time).
 - **Add a site to Hacker News routing**: [monitoring-cloud.md](monitoring-cloud.md), [../AGENTS.md](../AGENTS.md#add-a-site-to-the-hacker-news-routing).
 - **Count, budget and batch AppSync requests**: [request-meter.md](request-meter.md), the per-caller request summary, the budget warning, `--budget`, the whole-table-read ratchet and the 25-to-a-request batched reads.
@@ -30,17 +30,17 @@ One line per page. Read [../README.md](../README.md) for what the repository is 
 - [knowledge-base.md](knowledge-base.md): concepts wiki, taxonomy, graph, context packs, the trending report (Beta), Biblicus.
 - [public-wiki.md](public-wiki.md): the public wiki: draft pages from accepted entities and beats, review stamps, suggest an edit.
 - [knowledge-components.md](knowledge-components.md): the components that render knowledge data on static pages.
-- [knowledge-snapshot.md](knowledge-snapshot.md): the public knowledge JSON of a site (`papyrus knowledge snapshot`, `publish-run`, entity review).
+- [knowledge-snapshot.md](knowledge-snapshot.md): the public knowledge JSON of a site (`papyrus knowledge snapshot write`, `publish-run`, entity review).
 - [knowledge-workstation-run.md](knowledge-workstation-run.md): the weekly workstation run, end to end: corpus export, Biblicus topics, trends, identity, typed entities, import, review, snapshot, wiki.
 - [knowledge-cloud-run.md](knowledge-cloud-run.md): the same run as an unattended weekly job in AWS (EventBridge, Step Functions, Fargate), its AI review, state, alarms and cost.
 - [newsletter.md](newsletter.md): signup capture, the double opt-in `newsletter` plugin with clean `/newsletter/*` pages, branded email theme, roundups, alerts and SES sending (Live on Shipped).
 - [reader-steering.md](reader-steering.md): the `reader-steering` plugin: votes on any subject, ratings, flags, comments, submissions, moderation, snapshots and Proposals (built; reader writes closed in production until Prospectus returns a site subject).
-- [story-procedure.md](story-procedure.md): the one ordered list of steps a Story moves through, who does each, `papyrus stories next`, the reminders printed after writes, and the per-Story checklist that records what was done, who did it and why a step was skipped (publishing waits for it).
-- [figures.md](figures.md): figures (diagrams, charts, illustrations): the general rules, the design-system seam and the site's design system stored as backend data (`papyrus design-system show|pull|push`), `papyrus figures render`, light and dark, and the dark-picture warning or refusal on `stories save-version`.
+- [story-procedure.md](story-procedure.md): the one ordered list of steps a Story moves through, who does each, `papyrus stories next-steps`, the reminders printed after writes, and the per-Story checklist that records what was done, who did it and why a step was skipped (publishing waits for it).
+- [figures.md](figures.md): figures (diagrams, charts, illustrations): the general rules, the design-system seam and the site's design system stored as backend data (`papyrus figures show-design-system|download-design-system|publish-design-system`), `papyrus figures render`, light and dark, and the dark-picture warning or refusal on `stories save-revision`.
 - [story-illustration-typesetting.md](story-illustration-typesetting.md): the illustration and typesetting stages: what each should produce, who does it, what the CLI does today, and what is not built.
 - [automations.md](automations.md): automation records binding a monitor to a procedure, with `enabled`, limits, cost, history and Run now (PPY-9ff95b slices 1 and 2).
 - [feature-names.md](feature-names.md): the recommended names for the showcase features, what each is and is not, where it lives, and the alternatives considered.
-- [idea-pipeline.md](idea-pipeline.md): `papyrus ideas digest` and `synthesize`, v0 (PPY-8ffc18; scheduling in progress).
+- [idea-pipeline.md](idea-pipeline.md): `papyrus ideas write-digest` and `generate-from-digest`, v0 (PPY-8ffc18; scheduling in progress).
 
 ## Start here
 
@@ -142,7 +142,7 @@ One line per page. Read [../README.md](../README.md) for what the repository is 
 - [operator-cli.md](operator-cli.md): one `papyrus` command over local pod and cloud backends.
 - [console-links.md](console-links.md): console addresses of a Story, Reference, Concept, Assignment and review item, and `papyrus links`.
 - [cli-login.md](cli-login.md): native Google CLI session, secure storage, renewal and required provider configuration.
-- [idea-pipeline.md](idea-pipeline.md): `papyrus ideas digest|synthesize`, private story ideas from a site's recent references (v0).
+- [idea-pipeline.md](idea-pipeline.md): `papyrus ideas write-digest|generate-from-digest`, private story ideas from a site's recent references (v0).
 - [python-cli-and-testing.md](python-cli-and-testing.md): Poetry setup, CLI recipes, sandbox seeding and BDD suites.
 - [schema-and-api-alignment.md](schema-and-api-alignment.md): fix schema drift by deploying, never by shims.
 - [reference-feed-indexes.md](reference-feed-indexes.md): the two indexes the newsroom References page pages through, the keys every writer keeps, and the backfill.

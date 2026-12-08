@@ -107,6 +107,12 @@ Feature: Authorize an MCP client
     Then the callback does not exist and the ordinary newsroom sign-in is used
     And an opted-in site completes the provider sign-in once through a fixed return
 
+  Scenario: A site with renewable staff sessions signs staff in through the agent sign-in client
+    Given a site whose outputs record a complete renewable staff client
+    When a signed-in newsroom staff member reaches consent
+    Then they are sent to the agent sign-in client rather than given a short browser-session grant
+    And a site whose outputs lack that record or name a different callback keeps the ordinary newsroom sign-in
+
   Scenario: Callback destinations are labelled but never trusted
     Given hosts with known and unknown callbacks
     When the consent page describes each destination

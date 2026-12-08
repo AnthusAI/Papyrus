@@ -1,4 +1,4 @@
-"""`papyrus relations migrate-concept-tags`: legacy ``related_to`` concept tags become ``tagged_with`` and the old rows are retired, never deleted."""
+"""`papyrus knowledge concepts migrate-tags`: legacy ``related_to`` concept tags become ``tagged_with`` and the old rows are retired, never deleted."""
 
 from __future__ import annotations
 

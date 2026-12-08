@@ -139,7 +139,7 @@ export type PapyrusPublicationConfig = {
   retainBucketOnDelete?: boolean;
   /**
    * Re-project every published page after each backend deploy, so a theme or code change reaches the
-   * site without a manual `papyrus ops content project --all`. Default: true for the publication a
+   * site without a manual `papyrus system pages project --all`. Default: true for the publication a
    * Markus site gets when it sets none, false when `publication` is written out in the site config.
    */
   reprojectOnDeploy?: boolean;

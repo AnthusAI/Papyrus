@@ -18,7 +18,7 @@ import json
 import re
 from typing import Any
 
-from . import edit_windows
+from . import edit_windows, pacing
 from .x_account import CONNECTED, AnnouncementError, utc_iso
 
 MODES = ("off", "dry_run", "on")
@@ -87,7 +87,7 @@ RULE_KEYS = ("storyTypes", "sections", "minStars", "effectiveFrom")
 
 def validate_rules(value: Any) -> list[dict[str, Any]]:
     """The rule list checked, each rule in its stored shape but without ``effectiveFrom`` (the server stamps that: ``AnnouncementSettings.save``). Rules are numbered from 1 in every message,
-    the way ``papyrus announcements settings show`` and the console number them. An empty list is allowed (nothing is announced); ``validate`` asks for a rule before Dry run or On."""
+    the way ``papyrus announcements show-settings`` and the console number them. An empty list is allowed (nothing is announced); ``validate`` asks for a rule before Dry run or On."""
     if value is None:
         return []
     if not isinstance(value, list):
@@ -206,7 +206,7 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     }
 
 
-def _spacing(value: Any) -> dict[str, int]:
+def _spacing(value: Any) -> dict[str, int | dict]:
     """Post spacing by channel account: the minutes between one post and the next on that account. An account with no entry has none; an empty setting means no
     account has any."""
     if value in (None, {}):
@@ -216,6 +216,12 @@ def _spacing(value: Any) -> dict[str, int]:
     for account, minutes in value.items():
         if not isinstance(account, str) or account.count("#") != 1 or not all(account.split("#")):
             raise _fail("spacing_invalid", f"Name the account as <channel>#<account>, such as x#handle; not {account!r}.")
+        if isinstance(minutes, dict):
+            try:
+                pacing.validate(minutes)
+            except ValueError as error:
+                raise _fail("spacing_invalid", f"Pacing for {account}: {error}") from error
+            continue
         if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 1:
             raise _fail("spacing_invalid", f"Post spacing for {account} is a whole number of minutes, 1 or more; leave the account out for no spacing.")
     return dict(value)
@@ -223,7 +229,8 @@ def _spacing(value: Any) -> dict[str, int]:
 
 def spacing_minutes(document: dict[str, Any], channel: str, account_id: str) -> int | None:
     """The minutes of spacing the owner set for one channel account, or None when there is none."""
-    return (document.get("spacing") or {}).get(f"{channel}#{account_id}")
+    setting = (document.get("spacing") or {}).get(f"{channel}#{account_id}")
+    return setting["minMinutes"] if isinstance(setting, dict) else setting
 
 
 class Snapshot:

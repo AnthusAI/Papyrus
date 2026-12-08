@@ -1,4 +1,4 @@
-"""The schedule trigger: an agent runs on a clock that comes from its definition (``papyrus agents schedules``; slice C1, PPY-2a53cd).
+"""The schedule trigger: an agent runs on a clock that comes from its definition (``papyrus procedures sync-schedules``; slice C1, PPY-2a53cd).
 
 A definition may name a schedule, a cron expression of five fields and a time zone (``wakes.schedule``). The registered copy on the agent's
 ``Automation`` record carries it (``registered_schedules``). This module makes the site's EventBridge Scheduler group agree with those records:
@@ -17,7 +17,7 @@ A definition may name a schedule, a cron expression of five fields and a time zo
   that runs the list. The entry is ``agent-list-<list id>``; its wake runs that agent with the input ``listId`` and a key that names the list, so two lists of one
   agent that tick together are two wakes. A list whose agent is not an agent of the site, or is switched off, is refused by name.
 
-The reconciler runs in the deploy step beside ``papyrus agents apply`` and is safe to run again: a second run with nothing changed writes nothing.
+The reconciler runs in the deploy step beside ``papyrus procedures apply-definitions`` and is safe to run again: a second run with nothing changed writes nothing.
 It checks everything before it writes anything and stops with one message that names every problem. It creates nothing by hand: the group and the
 role the scheduler assumes are in the site's ``agents`` stack (amplify/agents/schedule-group.ts), and this module only writes entries into that group.
 """
@@ -157,7 +157,7 @@ def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication
     for agent, record, schedule, list_id in wakes:
         config = record["trigger"]["config"]
         if not (config.get("monitorId") and config.get("publicationId")):
-            problems.append(f"{agent} is switched on with a schedule but names no router publication: give it one with papyrus automations update {record['id']} --monitor <monitor> --publication <publication>, "
+            problems.append(f"{agent} is switched on with a schedule but names no router publication: give it one with papyrus procedures update-automation {record['id']} --monitor <monitor> --publication <publication>, "
                             "so the tick carries the site's endpoint, model key and policy location.")
             continue
         if agent_wakes.site_id(config["publicationId"]) != names.site:

@@ -26,20 +26,25 @@ Feature: An agent can use the Papyrus CLI without guessing
     And the printed text contains "Writes: yes, by default"
 
   Scenario: A command that cannot preview says so
-    When an agent runs "papyrus ops relations import-types --help"
+    When an agent runs "papyrus knowledge concepts import-relation-types --help"
     Then the printed text contains "NO --dry-run"
 
   Scenario: A group lists its commands with a description each
+    When an agent runs "papyrus procedures --help"
+    Then the command succeeded
+    And the printed text has a line for "acknowledge-run" followed by its description
+
+  Scenario: A moved group's help lists its operator commands under their stage
     When an agent runs "papyrus references --help"
     Then the command succeeded
-    And the printed text has a line for "make-catalog" followed by its description
-    And the printed text says "register" is for the local pod only
+    And the printed text contains "make-catalog"
+    And the printed text does not contain "Not yet in the new grammar"
 
   Scenario: A command run with no arguments prints its usage with the error
     When an agent runs "papyrus stories create" with no site and no arguments
     Then the command failed
     And the printed error has the usage of "papyrus stories create" before the error
-    And the printed error contains "--title is required"
+    And the printed error contains "Missing --title"
 
   Scenario: Every command in the guide exists and every flag it uses is in its usage
     When the guide's fenced commands are checked against the CLI
@@ -66,7 +71,7 @@ Feature: An agent can use the Papyrus CLI without guessing
     And the printed text contains "--type"
     When an agent runs "papyrus guide write-story"
     Then the printed text contains "stories create --type TYPE"
-    And the printed text contains "stories set-type --story LINEAGE --type article"
+    And the printed text contains "stories update LINEAGE --version-id <version-id> --revision <revision> --type article"
 
   Scenario: The help and the guide name the citation key of a Reference link
     A link from a Story to a Reference it cites carries the key the body cites it by only when the agent gives one.

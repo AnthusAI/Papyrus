@@ -26,6 +26,6 @@ def test_the_refusal_names_the_real_cause_and_the_command_that_repairs_the_row()
     with pytest.raises(ItemLanguageMissing) as raised:
         item_language({"id": "story-v4"})
     message = str(raised.value)
-    assert "story-v4" in message and "older than 5.110.0" in message and "papyrus stories languages" in message
+    assert "story-v4" in message and "older than 5.110.0" in message and "papyrus stories backfill-languages" in message
     with pytest.raises(ItemLanguageMissing, match="older than 5.110.0"):
         item_language_group({"id": "story-v4", "language": "en"})

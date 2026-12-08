@@ -190,7 +190,7 @@ def schedule_projection_task(task: dict, error: str) -> bool:
     """Run a projection task later, in this same function, as an asynchronous invocation.
 
     The function has an on-failure destination (the dead letter queue), so a task
-    that keeps failing ends up there for ``papyrus ops content project --reconcile``.
+    that keeps failing ends up there for ``papyrus system pages project --reconcile``.
     """
     task = stamped_with_tenant(task)
     function_name = (os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or "").strip()
@@ -1170,7 +1170,7 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
         dynamodb = boto3.client("dynamodb")
     def persist(lineage_id, current_id, record):
         persist_agent_story_version(client, os.environ.get("PAPYRUS_ITEM_TABLE", ""), dynamodb, lineage_id, current_id, current["updatedAt"], record)
-    record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor="AI", change_reason=reason,
+    record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor=story_command_caller(identity, client).draft_actor, change_reason=reason,
                                 expected_current_id=expected, atomic_persist=persist, skip_media=True)
     # A successful transaction must always be reported as saved even if the subsequent check fails.
     try:
@@ -1179,6 +1179,62 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
     except Exception:
         check = {"itemId": record["id"], "notChecked": "Editorial check unavailable; run a check on this saved version."}
     return {"ok": True, "item": {"id": record["id"], "lineageId": lineage, "versionNumber": record["versionNumber"]}, "editorialCheck": check}
+
+
+# --- stories group (PPY-617c64, PPY-802c06) ------------------------------------------------------------------------------------------------------
+class StoryCommandCaller:
+    """Who is behind a ``storyCommand`` or ``agentSaveStoryDraft`` call, decided from the token's sign-in client (``curation_caller``), never from the request."""
+
+    def __init__(self, lane: str, actor: str, person: str | None, draft_actor: str):
+        self.lane, self.actor, self.person, self.draft_actor = lane, actor, person, draft_actor
+
+
+def story_command_caller(identity: dict, client=None) -> StoryCommandCaller:
+    """The lane, the name versions and ratings record, the signed-in person, and the label of a saved draft: ``agent:<sub>`` and ``AI`` for an MCP session,
+    ``<profile name> via cli`` for a CLI session, the person otherwise. Only a Newsroom session carries a person who may approve a publish."""
+    from papyrus_content.curation_caller import classify_caller
+    from papyrus_content.signed_in_person import profile_display_name
+
+    caller = classify_caller(identity, os.environ)
+    sub = str(identity.get("sub") or caller.sub or "")
+    named = actor_from_event({"identity": identity})
+    if caller.lane == "mcp-session":
+        return StoryCommandCaller(caller.lane, f"agent:{sub}", None, "AI")
+    if caller.lane == "cli-session":
+        label = ((profile_display_name(client, sub) if client is not None else None) or named) + " via cli"
+        return StoryCommandCaller(caller.lane, label, None, label)
+    return StoryCommandCaller(caller.lane, named, sub or None if caller.lane == "newsroom-session" else None, "AI")
+
+
+def story_command_services(client) -> "Services":
+    import boto3
+    from papyrus_content.projection.runtime import load_projector
+    from papyrus_content.story_operations import Services
+
+    def rerender(authoring, lineages: list[str]) -> None:
+        for lineage in lineages:
+            refresh_site_pages_action({"operation": "site_rerender_pages", "scope": "story", "storyLineageId": lineage, "invalidate": False, "async": True}, "story-command")
+
+    return Services(
+        publish=publish_item_action, unpublish=unpublish_item_action, project=lambda c, item_id: project_item_action(c, item_id, unpublished=True),
+        schedule=schedule_service, projector=lambda c: load_projector(os.environ), dynamodb=boto3.client("dynamodb"), item_table=os.environ.get("PAPYRUS_ITEM_TABLE", ""),
+        media_bucket=(os.environ.get("PAPYRUS_MEDIA_BUCKET_NAME") or "").strip() or None, s3=boto3.client("s3"), rerender=rerender,
+        tenant_id=current_tenant_context().tenant_id,
+    )
+
+
+def story_command_action(arguments: dict, event: dict, *, client=None, services=None) -> dict:
+    """``storyCommand`` ``{"operation": name, "arguments": {...}}``: one operation of the Stories table (``story_operations.OPERATIONS``) as the signed-in editor.
+    The editor's token cannot reach S3, the Scheduler or the append-only relation updates, so the work runs here with this function's own rights."""
+    from papyrus_content.story_operations import Caller, run_story_operation
+
+    identity = event.get("identity") or {}
+    _require_agent_staff(identity)
+    client = client or authoring_client()
+    who = story_command_caller(identity, client)
+    return run_story_operation(str(arguments.get("operation") or ""), arguments.get("arguments") or {}, client, Caller(who.actor, who.person, who.lane),
+                               services or story_command_services(client))
+# --- end stories group ----------------------------------------------------------------------------------------------------------------------
 
 
 SWEEP_TASKS = frozenset({"all", "deploy-render", PAGE_REFRESH_RERENDER_TASK})   # whole-site renders: their reads are a named sweep, never over budget
@@ -1248,6 +1304,8 @@ def _handle_field(event):
                 return {"ok": False, "errors": [{"code": "correction-rejected", "message": str(error)}]}
         if field == "deriveMarkus":
             return derive_markus_action(arguments)
+        if field == "storyCommand":
+            return story_command_action(arguments, event)
         if field == "agentRequestStoryPublish":
             return agent_request_story_publish_action(arguments, event.get("identity") or {})
         if field == "agentSaveStoryDraft":

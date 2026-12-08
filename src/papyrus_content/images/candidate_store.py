@@ -161,6 +161,11 @@ class ItemCandidateStore:
         attachments = self.client.list_by_index("modelAttachmentsByOwnerRoleAndSortKey", self._picture_owner(path), limit=100)
         return [a for a in attachments if a.get("role") == PICTURE_ROLE and str(a.get("status") or "active").lower() not in INACTIVE]
 
+    def picture_attachment(self, path: str) -> dict | None:
+        """The attachment holding a picture's file, for a short-lived preview address; None when the file is gone."""
+        found = self._picture_attachments(path)
+        return found[0] if found else None
+
     def read_file(self, path: str) -> bytes | None:
         found = self._picture_attachments(path)
         return self.files.get(found[0]) if found else None

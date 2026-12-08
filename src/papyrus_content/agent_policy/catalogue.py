@@ -1,7 +1,7 @@
 """The site store's catalogue over a site's GraphQL API, for writing (PPY-e6f31e).
 
 ``SiteStore`` takes a ``table`` with ``get``, ``create``, ``update_if`` and ``latest_version``. ``SiteCatalogue`` (``run_gate.py``) is the read
-side the runner uses; this adds the writes a person's signed-in session makes, so ``papyrus agents set-rung`` saves through the same ``SiteStore``
+side the runner uses; this adds the writes a person's signed-in session makes, so ``papyrus procedures set-rung`` saves through the same ``SiteStore``
 the runner reads. Each write is one conditional mutation, so two admins saving at once cannot both succeed:
 
 * ``create`` fails when the id exists (``KeyError``), so a version number is never reused. The model's create mutation itself refuses an existing

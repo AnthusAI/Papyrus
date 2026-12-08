@@ -16,6 +16,8 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures/newsroom/tes
         sys.path.insert(0, str(entry))
 
 from papyrus_content import story_commands, story_withdrawal  # noqa: E402
+from papyrus_content.story_withdrawal import restore_story, withdraw_story  # noqa: E402
+from stories_bridge import SiteOverFake, quote, run_stories  # noqa: E402
 from papyrus_content.page_refresh.budget import Budget  # noqa: E402
 from papyrus_content.page_refresh.operations import run_operation  # noqa: E402
 from papyrus_content.page_refresh.service import RefreshService  # noqa: E402
@@ -29,6 +31,15 @@ from procedures.newsroom.tests.fake_client import FakeAuthoringClient  # noqa: E
 from procedures.newsroom.tests.standard_frontend_content_support import DirectorySite  # noqa: E402
 
 NOW = "2026-11-09T10:00:00Z"
+
+
+def stories_withdraw(flags):
+    """The whole-withdrawal library (plan, cap, spike, record, purge), which `stories restore` undoes."""
+    story_commands._run_withdrawal(flags, "stories withdraw", withdraw_story)
+
+
+def stories_restore(flags):
+    story_commands._run_withdrawal(flags, "stories restore", restore_story)
 
 
 class World:
@@ -101,7 +112,7 @@ def never_published(context) -> None:
 @given("the Story was withdrawn")
 def was_withdrawn(context) -> None:
     built = world(context)
-    built.run(story_commands.stories_withdraw, ["--story", built.lineage, "--run", "--author-label", "Ryan", "--reason", "mistake"])
+    built.run(stories_withdraw, ["--story", built.lineage, "--run", "--author-label", "Ryan", "--reason", "mistake"])
     assert built.item["stage"] == "spiked", built.out
     built.edge.requests.clear()
     built.tasks.clear()
@@ -109,7 +120,7 @@ def was_withdrawn(context) -> None:
 
 def withdraw(context, *flags: str) -> None:
     built = world(context)
-    built.run(story_commands.stories_withdraw, ["--story", built.lineage, *flags])
+    built.run(stories_withdraw, ["--story", built.lineage, *flags])
 
 
 @when("an editor withdraws the Story as a dry run")
@@ -145,7 +156,7 @@ def withdraw_again(context) -> None:
 @when("an editor restores the Story")
 def restore(context) -> None:
     built = world(context)
-    built.run(story_commands.stories_restore, ["--story", built.lineage, "--run"])
+    built.run(stories_restore, ["--story", built.lineage, "--run"])
 
 
 @when("an editor tries to restore the Story")
@@ -153,11 +164,45 @@ def restore_try(context) -> None:
     restore(context)
 
 
-@when('an editor reads the help of "stories move"')
-def read_help(context) -> None:
-    from papyrus.operator.group_commands import COMMAND_USAGE
+@when('an editor reads the help of "{words}"')
+def read_help(context, words: str) -> None:
+    context.help_text = run_stories(SiteOverFake(FakeAuthoringClient()), f"{words} --help").out
 
-    context.help_text = story_commands.stories_move.__doc__ + "\n" + COMMAND_USAGE[("stories", "move")]
+
+@when("an editor unpublishes the published version of the Story")
+def unpublish(context) -> None:
+    built = world(context)
+    asked = built.unpublished = []
+
+    def unpublish_item(arguments, actor):
+        asked.append((arguments["id"], actor))
+        return {"ok": True, "status": "unpublished"}
+
+    from papyrus_content.story_operations import Services
+
+    built.site = SiteOverFake(built.client, services=Services(unpublish=unpublish_item, clock=lambda: NOW))
+    live = built.client.tables["PublishedItem"]["published-" + built.lineage]["sourceItemId"]
+    built.ran = run_stories(built.site, f"stories unpublish {built.lineage} --version-id {live} --reason 'Correction pending'")
+
+
+@when("an editor unpublishes the Story quoting an old version")
+def unpublish_stale(context) -> None:
+    built = world(context)
+    built.site = SiteOverFake(built.client)
+    built.ran = run_stories(built.site, f"stories unpublish {built.lineage} --version-id {built.lineage}-v0 --reason 'Correction pending'")
+
+
+@then("the site was asked to unpublish that version as the signed-in editor")
+def asked_unpublish(context) -> None:
+    built = world(context)
+    assert built.ran.status == 0, built.ran.text
+    assert built.unpublished == [(built.client.tables["PublishedItem"]["published-" + built.lineage]["sourceItemId"], "Editor")], built.unpublished
+
+
+@then("the unpublish is refused as a stale version")
+def unpublish_refused(context) -> None:
+    built = world(context)
+    assert built.ran.status == 1 and "version" in built.ran.text, built.ran.text
 
 
 def listed(text: str) -> list[str]:
@@ -283,9 +328,9 @@ def restore_refused(context) -> None:
     assert world(context).failure is not None and "nothing to restore" in str(world(context).failure), world(context).out
 
 
-@then("the help says the move is board-only")
+@then("the help says a published Story is refused")
 def help_board_only(context) -> None:
-    assert "board-only" in context.help_text or "board stage only" in context.help_text
+    assert "published Story is refused" in context.help_text, context.help_text
 
 
 @then('the help points to "{command}" to take a page down')

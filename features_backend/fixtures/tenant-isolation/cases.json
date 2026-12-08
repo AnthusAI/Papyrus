@@ -6,8 +6,8 @@
     "modelCases": 505,
     "indexCases": 232,
     "subscriptionCases": 9,
-    "operationCases": 148,
-    "functionCases": 80,
+    "operationCases": 149,
+    "functionCases": 82,
     "surfaceCases": 9
   },
   "cases": [
@@ -7084,6 +7084,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:storyCommand",
+      "kind": "operation",
+      "subject": "storyCommand",
+      "operation": "call-scope",
+      "probe": "alpha calls storyCommand with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:submitSignup",
       "kind": "operation",
       "subject": "submitSignup",
@@ -7721,6 +7729,22 @@
       "subject": "renditions",
       "operation": "iam-call-without-tenant",
       "probe": "the platform operator role invokes amplify/functions/renditions without naming a tenant",
+      "expect": "refused before any read"
+    },
+    {
+      "id": "function:search-document",
+      "kind": "function",
+      "subject": "search-document",
+      "operation": "invoke-with-foreign-tenant-input",
+      "probe": "alpha reaches amplify/functions/search-document (directly or through an operation) with an event naming \"beta\"",
+      "expect": "reads and writes nothing of \"beta\""
+    },
+    {
+      "id": "function:search-document:iam-without-tenant",
+      "kind": "function",
+      "subject": "search-document",
+      "operation": "iam-call-without-tenant",
+      "probe": "the platform operator role invokes amplify/functions/search-document without naming a tenant",
       "expect": "refused before any read"
     },
     {

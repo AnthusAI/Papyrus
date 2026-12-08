@@ -24,7 +24,7 @@ const branchVariables = (template: any, branchName: string) => {
   const branch = resources(template, "AWS::Amplify::Branch").find((b) => b.Properties.BranchName === branchName);
   return Object.fromEntries(branch.Properties.EnvironmentVariables.map((v: any) => [v.Name, v.Value]));
 };
-const MCP_KEYS = ["PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_MCP_SPLIT_READER"];
+const MCP_KEYS = ["PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_MCP_UNIFIED_TOOLS", "PAPYRUS_MCP_SPLIT_READER"];
 
 test("enabled MCP sets the four variables and the invoker is the compute role", () => {
   const template = synth(withMcp({ enabled: true, oauthClients: CLIENTS }));
@@ -69,6 +69,13 @@ test("split-origin reader sign-in is off unless the site asks for it, and needs 
   assert.throws(() => parseSiteConfig(withMcp({ enabled: true, oauthClients: CLIENTS, splitReader: "yes" })), /cms\.mcp\.splitReader/);
   assert.throws(() => parseSiteConfig(site((c) => { delete c.cms.consoleOrigin; c.cms.mcp = { enabled: true, oauthClients: CLIENTS, splitReader: true }; })), /cms\.mcp\.splitReader/);
   assert.throws(() => parseSiteConfig(site((c) => { c.cms.environment = { ...(c.cms.environment ?? {}), PAPYRUS_MCP_SPLIT_READER: "true" }; })), /PAPYRUS_MCP_SPLIT_READER/);
+});
+
+test("the removed unifiedTools setting is refused and its variable is never set", () => {
+  const template = synth(withMcp({ enabled: true, oauthClients: CLIENTS }));
+  for (const branch of resources(template, "AWS::Amplify::Branch")) assert.ok(!branch.Properties.EnvironmentVariables.map((v: any) => v.Name).includes("PAPYRUS_MCP_UNIFIED_TOOLS"));
+  for (const value of [true, false]) assert.throws(() => parseSiteConfig(withMcp({ enabled: true, oauthClients: CLIENTS, unifiedTools: value })), /cms\.mcp\.unifiedTools.*was removed.*papyrus and papyrus_write are the only MCP tools/);
+  assert.throws(() => parseSiteConfig(site((c) => { c.cms.environment = { ...(c.cms.environment ?? {}), PAPYRUS_MCP_UNIFIED_TOOLS: "true" }; })), /PAPYRUS_MCP_UNIFIED_TOOLS.*was removed/);
 });
 
 test("an invalid redirect is refused", () => {

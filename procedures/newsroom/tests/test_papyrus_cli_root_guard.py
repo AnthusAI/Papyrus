@@ -22,12 +22,12 @@ class PapyrusCliRootGuardTests(unittest.TestCase):
             mock.patch.object(papyrus_cli, "_find_operator_repo_root", return_value=operator_root),
         ):
             with self.assertRaises(ValueError) as raised:
-                papyrus_cli._enforce_root_guard(["knowledge", "ontology", "status"], cwd=operator_root)
+                papyrus_cli._enforce_root_guard(["knowledge", "ontology", "show-status"], cwd=operator_root)
         message = str(raised.exception)
         self.assertIn("papyrus-root-guard\tblocked", message)
         self.assertIn(f"papyrus-root-guard\tmodule-root\t{module_root}", message)
         self.assertIn(f"papyrus-root-guard\toperator-root\t{operator_root}", message)
-        self.assertIn("poetry run papyrus knowledge ontology status", message)
+        self.assertIn("poetry run papyrus knowledge ontology show-status", message)
 
     def test_enforce_root_guard_allows_matching_root(self) -> None:
         module_root = pathlib.Path("/tmp/module-root").resolve()

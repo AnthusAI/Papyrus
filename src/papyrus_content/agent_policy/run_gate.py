@@ -3,7 +3,7 @@
 ``PolicyGate.decide`` answers one wake: may a run start, and under which policy version and rung. Four things hold:
 
 * **An automation is adopted before it is enforced.** Its ``Automation`` record names a ``responsibility``, set by a person with
-  ``papyrus automations adopt``; nothing here infers one. An automation with none is ``not_adopted``: nothing starts.
+  ``papyrus procedures adopt``; nothing here infers one. An automation with none is ``not_adopted``: nothing starts.
 * **A disabled automation starts nothing**, whatever woke it: the router, a change feed, Wake now, a resume or a budget release. Every
   agent wake arrives here, so this is the one place its ``enabled`` is honored. It is ``disabled``, recorded like a pause.
 * **A responsibility the site's policy does not name is ``off``** (E1), and an ``off`` or paused one starts nothing. There is no
@@ -126,10 +126,10 @@ class PolicyGate:
         responsibility = (row or {}).get("responsibility")
         if row is not None and row.get("enabled") is False:
             return RunDecision(False, responsibility, reason_code=DISABLED,
-                               reason=f"Automation {automation_id} is disabled. Enable it with: papyrus automations update --id {automation_id} --enabled true.")
+                               reason=f"Automation {automation_id} is disabled. Enable it with: papyrus procedures update-automation --id {automation_id} --enabled true.")
         if not responsibility:
             what = "does not exist" if row is None else "has not been adopted onto a responsibility"
-            return RunDecision(False, reason_code=NOT_ADOPTED, reason=f"Automation {automation_id} {what}. Adopt it with: papyrus automations adopt.")
+            return RunDecision(False, reason_code=NOT_ADOPTED, reason=f"Automation {automation_id} {what}. Adopt it with: papyrus procedures adopt.")
         try:
             state = self._policy.read(self._tenant_id)
         except Exception as error:

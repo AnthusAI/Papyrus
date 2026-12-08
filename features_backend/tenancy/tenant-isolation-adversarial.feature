@@ -979,6 +979,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | setStoryReferenceRole                | denied, or returns nothing of "beta" |
       | setStoryStep                         | denied, or returns nothing of "beta" |
       | startNewsroomProcedureRun            | denied, or returns nothing of "beta" |
+      | storyCommand                         | denied, or returns nothing of "beta" |
       | submitSignup                         | denied, or returns nothing of "beta" |
       | suggestEditorialRewrite              | denied, or returns nothing of "beta" |
       | suggestReferenceLinks                | denied, or returns nothing of "beta" |
@@ -1068,6 +1069,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | reference-word-index        | iam-call-without-tenant          | refused before any read            |
       | renditions                  | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | renditions                  | iam-call-without-tenant          | refused before any read            |
+      | search-document             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | search-document             | iam-call-without-tenant          | refused before any read            |
       | ses-inbound-receive         | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | ses-inbound-receive         | iam-call-without-tenant          | refused before any read            |
       | signup/function             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |

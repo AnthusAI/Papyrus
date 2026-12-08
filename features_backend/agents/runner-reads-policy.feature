@@ -4,7 +4,7 @@ Feature: The runner reads the site's agent policy before it starts a run
   code (not_adopted, disabled, rung_off or paused) and the words, and it names the policy version and the rung it was decided under.
 
   An automation that was running before the policy existed is not enforced until a person adopts it onto a responsibility with
-  "papyrus automations adopt". The runner never guesses a responsibility, and a responsibility the policy has not named is "off"
+  "papyrus procedures adopt". The runner never guesses a responsibility, and a responsibility the policy has not named is "off"
   (the architecture, section 5). Nothing starts for lack of a policy; the runner has no fallback that starts a run anyway.
 
   Background:
@@ -30,7 +30,7 @@ Feature: The runner reads the site's agent policy before it starts a run
     When a wake arrives for the automation
     Then no procedure ran
     And the run record says nothing to do with the reason "disabled"
-    And the run record says "Automation distinctive.ttab is disabled. Enable it with: papyrus automations update --id distinctive.ttab --enabled true."
+    And the run record says "Automation distinctive.ttab is disabled. Enable it with: papyrus procedures update-automation --id distinctive.ttab --enabled true."
 
   Scenario: A run records the policy version and the rung it ran at
     Given the automation is adopted as "accept"

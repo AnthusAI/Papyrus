@@ -6,7 +6,7 @@ This is the thumbnail half of the transcript worker's job and uses the same lane
 1. fetches the thumbnail (``reference_thumbnails.py``: YouTube's ``img.youtube.com`` address built from the video id, an oEmbed answer for the other
    platforms), and checks it is a real picture, not YouTube's grey stand-in;
 2. puts the original in the site's media bucket at ``media/assets/reference-thumbnails/<hash>.<ext>`` with the signed-in editor's identity-pool
-   credentials, the way ``papyrus stories save-version --images`` puts story pictures there;
+   credentials, the way ``papyrus stories save-revision --images`` puts story pictures there;
 3. records the path on the Reference with the ``correctReferenceCapture`` action (as the signed-in editor), which is what the next home-page snapshot
    publishes as the card's image. A video the platform has no thumbnail for is recorded as ``none``.
 

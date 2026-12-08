@@ -7,7 +7,7 @@ The draft is then checked automatically, and a draft that fails any check is not
 * ``markup``: no mention, hashtag or cashtag the Story does not already contain (X would make them live), and no link of its own (the link is added);
 * ``hashtags``: the draft proposes hashtags and X's recent counts choose among them (``hashtags.py``): at most ``MAX_HASHTAGS``, each with real activity, and none when none has any. This check never fails;
   it records the candidates, their counts and the choice;
-* ``rules``: the editorial rule lane (``papyrus editorial check``), when the site has it wired;
+* ``rules``: the editorial rule lane (``papyrus guidelines run-editorial-checks``), when the site has it wired;
 * ``facts``: the layered fact check (``fact_check.check_claims``) with the Story's own text as the only source. Every sentence of the draft must be verified.
 
 Nothing here trims or rewrites a draft. One thing is retried: a draft whose only failed check is ``length`` is drafted once more, with the model told its own text and by how
@@ -176,7 +176,7 @@ def draft_announcement(story: StoryFacts, link: str, *, guidelines: str, llm: Ll
     (``hashtags.story_hashtags``), context for the hashtags the draft proposes. ``activity`` counts a hashtag's posts on X over the last seven days (it raises when it cannot); without it
     no hashtag is asked for or posted. ``previous`` is the account's previous sent Delivery about the same subject (``previous_said``): the draft is told it and checked against it."""
     if not guidelines.strip():
-        raise DraftRefused("This publication has no writing guidelines, so there is no voice to draft in. Save them with papyrus guidelines save --kind writing.")
+        raise DraftRefused("This publication has no writing guidelines, so there is no voice to draft in. Save them with papyrus guidelines save-version --kind writing.")
     system, user = prompt(story, guidelines, learned, hashtags, propose=activity is not None, previous=previous.text if previous else "")
     counter = Activity(activity) if activity is not None else None   # one per draft: the retry never counts a hashtag again
     draft = _draft_once(story, link, system, user, llm=llm, judge=judge, rule_lane=rule_lane, model=model, activity=counter, previous=previous)

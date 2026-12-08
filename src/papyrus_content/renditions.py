@@ -369,7 +369,7 @@ def make_directory_renditions(settings: RenditionSettings, store: RenditionStore
     """Renditions (and, with ``media.originals``, the originals) of every image under a content directory, for a local projection.
 
     The cloud makes these when an image is uploaded to ``media/<srcPath>``; a content directory holds the same files at
-    ``<srcPath>`` (``papyrus ops content export-published`` puts them there), so the source of each is its path relative to
+    ``<srcPath>`` (``papyrus system content export-published`` puts them there), so the source of each is its path relative to
     the directory. A set whose description already matches the file is left as it is. Returns the sources made.
     """
     made: list[str] = []
@@ -467,7 +467,7 @@ class RenditionCatalog:
                 f"Renditions for image {source!r} are missing: "
                 f"{getattr(self._store, 'prefix', '')}{meta_key(self._pipeline, source)} is not in the site store. "
                 f"They are made when the image is uploaded to {media_key_for_source(source)}, so that object has to exist. "
-                f"Request them with: papyrus ops content renditions --source {source} "
+                f"Request them with: papyrus system pages create-renditions --source {source} "
                 "(signed in, no AWS login is needed; if there is no object at that key it says so, and where the object is and which command moves it)"
             )
         return record
@@ -504,7 +504,7 @@ class StoredRenditionImageBuilder(ImageBuilder):
         if record["kind"] != kind:
             raise MissingRenditionsError(
                 f"Renditions for image {src!r} were made as {record['kind']!r} but this site renders {kind!r}; "
-                f"re-make them with: papyrus ops content renditions --source {src}"
+                f"re-make them with: papyrus system pages create-renditions --source {src}"
             )
         return record
 

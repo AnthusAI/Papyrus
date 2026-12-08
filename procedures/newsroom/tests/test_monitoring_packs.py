@@ -382,7 +382,7 @@ def test_the_example_router_config_validates():
     assert [p["monitorStories"]["contextPacks"]["signals"] for p in publications] == [None, ["conversation", "acceptance"], None]
 
 
-# --- the command: papyrus ideas monitor-stories ------------------------------------------------------------------------------------------
+# --- the command: papyrus ideas generate-from-monitors ------------------------------------------------------------------------------------------
 
 
 def run_command(argv, client, model, monkeypatch, directory):
@@ -406,10 +406,10 @@ def run_command(argv, client, model, monkeypatch, directory):
          mock.patch.object(commands.monitor_stories, "fetch_source", side_effect=lambda url: PAGE), \
          mock.patch.object(commands.monitor_stories, "explore_item", side_effect=lambda item: Exploration(
              True, item.url, stories.read_source_text(item.url, lambda url: PAGE), "direct", readable=True)), \
-         mock.patch("papyrus_content.cli.load_dotenv"), mock.patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), \
+         mock.patch("papyrus_content.env.load_dotenv"), mock.patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), \
          mock.patch.object(commands, "datetime", FixedClock), mock.patch.object(commands.monitor_stories, "datetime", FixedClock), \
          redirect_stdout(out), redirect_stderr(err):
-        code = papyrus_cli.main(["--allow-cross-root", "ideas", "monitor-stories", "--site", PUBLICATION, "--store", "items", "--out", str(directory), *argv])
+        code = papyrus_cli.main(["--allow-cross-root", "ideas", "generate-from-monitors", "--site", PUBLICATION, "--store", "items", "--out", str(directory), *argv])
     return code, out.getvalue() + err.getvalue()
 
 

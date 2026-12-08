@@ -524,9 +524,10 @@ def test_max_concurrent_can_be_set_and_cleared_from_the_command_line(cli):
 
 
 def test_the_command_is_registered_under_the_papyrus_cli():
-    from papyrus_content import cli as content_cli
-    for command in ("list", "show", "runs", "run", "create", "update"):
-        assert content_cli.is_ported_command("automations", command)
+    from papyrus_content.command_registry import BY_PATH
+    for words in (("procedures", "list"), ("procedures", "show"), ("procedures", "list-runs"), ("procedures", "run"),
+                  ("procedures", "create-automation"), ("procedures", "update-automation")):
+        assert words in BY_PATH, words
 
 
 # --- stage-entry runs, tools used, deleted stories ---------------------------------------------------------

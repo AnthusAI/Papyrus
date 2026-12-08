@@ -14,10 +14,12 @@ Feature: An agent saves Story drafts without overwriting anyone's work
     When another write claims the planned new version ID
     Then the draft is refused without changing the Story
 
-  Scenario: Publishing stays unavailable without an atomic gate-aware operation
-    Given the site has no safe agent publishing operation
-    When an agent discovers the site's Story tools
-    Then the agent cannot call the Story publish tool
+  Scenario: Publishing runs only through the site's gate-aware publish operation
+    Given the site has a gate-aware publish operation
+    When an agent discovers the site's tools
+    Then the only tools are papyrus and papyrus_write
+    And publishing on papyrus is refused as a write
+    And publishing on papyrus_write reaches the site's publish operation and the site's refusal is passed on
 
   Scenario: A signed-in editor's agent saves a draft without overwriting a competing version
     Given a Story has a single current version

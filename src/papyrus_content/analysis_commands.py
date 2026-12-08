@@ -54,7 +54,7 @@ def analysis_entity_graph_preflight(flags: list[str]) -> None:
     plan = _build_analysis_reindex_plan_from_options(plan_options, flags)
     if not _is_entity_graph_profile(plan):
         raise ValueError(
-            f"analysis entity-graph-preflight requires an entity-graph profile; {profile_key} resolved to {plan['profile']['scope']}."
+            f"system analysis check-entity-graph-run requires an entity-graph profile; {profile_key} resolved to {plan['profile']['scope']}."
         )
     started_at = datetime.now(timezone.utc)
     checks: list[dict[str, Any]] = []
@@ -145,7 +145,7 @@ def analysis_entity_graph_preflight(flags: list[str]) -> None:
     elapsed_ms = int((datetime.now(timezone.utc) - started_at).total_seconds() * 1000)
     result = {
         "ok": len(blockers) == 0,
-        "command": "analysis entity-graph-preflight",
+        "command": "system analysis check-entity-graph-run",
         "profile": profile_key,
         "corpusId": plan["corpus"]["id"],
         "snapshot": snapshot_ref,
@@ -159,9 +159,9 @@ def analysis_entity_graph_preflight(flags: list[str]) -> None:
             None
             if len(blockers) == 0
             else (
-                f"poetry run papyrus analysis run-now --profile {profile_key} --override extractionSnapshot=<extractor:snapshot_id>"
+                f"poetry run papyrus --auth iam system analysis run-profile --profile {profile_key} --override extractionSnapshot=<extractor:snapshot_id>"
                 if "unresolved_extraction_snapshot" in blockers
-                else "poetry run papyrus analysis graph-artifacts --json"
+                else "poetry run papyrus system analysis list-graph-artifacts --json"
             )
         ),
     }
@@ -201,10 +201,10 @@ def analysis_publish_graph_snapshot(flags: list[str]) -> None:
         except ValueError as error:
             raise ValueError("--max-items must be an integer.") from error
     if not corpus_key:
-        raise ValueError("analysis publish-graph-snapshot requires --corpus-key <key>.")
+        raise ValueError("system analysis publish-graph-snapshot requires --corpus-key <key>.")
     if not snapshot_ref:
-        raise ValueError("analysis publish-graph-snapshot requires --snapshot <extractor_id:snapshot_id>.")
-    apply = resolve_mutation_apply(options, "analysis publish-graph-snapshot")
+        raise ValueError("system analysis publish-graph-snapshot requires --snapshot <extractor_id:snapshot_id>.")
+    apply = resolve_mutation_apply(options, "system analysis publish-graph-snapshot")
     result = _analysis_publish_graph_snapshot_internal(
         corpus_key=corpus_key,
         snapshot_ref=snapshot_ref,
@@ -257,7 +257,7 @@ def analysis_create_reindex_assignment(flags: list[str]) -> None:
     )
     for change in assignment_changes:
         print(f"{change['action']}\t{change['modelName']}\t{change['expected']['id']}")
-    apply = resolve_mutation_apply(options, "analysis create-reindex-assignment")
+    apply = resolve_mutation_apply(options, "system analysis create-reindex-assignment")
     if not apply:
         print("analysis\tcreate-reindex-assignment\tapply\tskipped\tuse --dry-run to preview without writes")
         return
@@ -266,14 +266,14 @@ def analysis_create_reindex_assignment(flags: list[str]) -> None:
         client,
         assignment_changes,
         actor_label=normalize_string(options.get("actor")) or "papyrus-cli",
-        reason=f"analysis create-reindex-assignment {assignment_plan['assignment']['id']}",
+        reason=f"system analysis create-reindex-assignment {assignment_plan['assignment']['id']}",
     )
 
 
 def analysis_run_now(flags: list[str]) -> None:
     options = parse_options(flags)
     if not options.get("profile"):
-        raise ValueError("analysis run-now requires --profile <key>.")
+        raise ValueError("system analysis run-profile requires --profile <key>.")
     plan = _build_analysis_reindex_plan_from_options(options, flags)
     if _is_entity_graph_profile(plan):
         _assert_entity_graph_run_ready(plan)
@@ -307,7 +307,7 @@ def analysis_run_now(flags: list[str]) -> None:
         client,
         assignment_changes,
         actor_label=normalize_string(options.get("actor")) or "papyrus-cli",
-        reason=f"analysis run-now create {assignment_plan['assignment']['id']}",
+        reason=f"system analysis run-profile create {assignment_plan['assignment']['id']}",
     )
     apply_assignment_action(
         client,
@@ -381,7 +381,7 @@ def analysis_run_now(flags: list[str]) -> None:
         )
         print(
             "analysis-run-now\tnext\t"
-            f"poetry run papyrus analysis execute-assignment --assignment {assignment_plan['assignment']['id']}"
+            f"poetry run papyrus --auth iam system analysis run-assignment --assignment {assignment_plan['assignment']['id']}"
             f" --run-id {execution_options.get('run-id') or plan.get('runId') or '-'}",
             flush=True,
         )
@@ -401,7 +401,7 @@ def analysis_execute_assignment(flags: list[str]) -> None:
     options = parse_options(flags)
     assignment_id = normalize_string(options.get("assignment"))
     if not assignment_id:
-        raise ValueError("analysis execute-assignment requires --assignment <id>.")
+        raise ValueError("system analysis run-assignment requires --assignment <id>.")
     client, _ = create_authoring_client()
     from .assignment_executors import execute_assignment_by_type
 
@@ -428,7 +428,7 @@ def analysis_graph_artifacts(flags: list[str]) -> None:
             json.dumps(
                 {
                     "ok": True,
-                    "command": "analysis graph-artifacts",
+                    "command": "system analysis list-graph-artifacts",
                     "corpusId": corpus_id,
                     "query": diagnostics,
                     "count": len(rows),
@@ -460,8 +460,8 @@ def analysis_import_graph_artifact(flags: list[str]) -> None:
     options = parse_options(flags)
     import_run_id = normalize_string(options.get("import-run"))
     if not import_run_id:
-        raise ValueError("analysis import-graph-artifact requires --import-run <id>.")
-    apply = resolve_mutation_apply(options, "analysis import-graph-artifact")
+        raise ValueError("system analysis import-graph-artifact requires --import-run <id>.")
+    apply = resolve_mutation_apply(options, "system analysis import-graph-artifact")
     result_payload = _analysis_import_graph_artifact_internal(import_run_id, options=options, apply=apply)
     if options.get("json"):
         include_changes = parse_boolean_option(options.get("include-changes"), False, "--include-changes")
@@ -522,12 +522,12 @@ def _analysis_import_graph_artifact_internal(
         if "was not found" in message and "KnowledgeImportRun" in message:
             raise ValueError(
                 f"Graph import failed: missing import run {import_run_id}. "
-                "Run analysis publish-graph-snapshot first."
+                "Run system analysis publish-graph-snapshot first."
             ) from error
         if "Graph export attachment was not found" in message:
             raise ValueError(
                 f"Graph import failed: missing graph-export attachment for {import_run_id}. "
-                "Re-run analysis publish-graph-snapshot for the same snapshot."
+                "Re-run system analysis publish-graph-snapshot for the same snapshot."
             ) from error
         raise
     changed_records = sum(1 for change in result["changes"] if change.get("action") != "noop")
@@ -560,7 +560,7 @@ def _analysis_import_graph_artifact_internal(
         )
     payload = {
         "ok": True,
-        "command": "analysis import-graph-artifact",
+        "command": "system analysis import-graph-artifact",
         "mode": "apply" if apply else "dry-run",
         "importRunId": import_run_id,
         "snapshot": result["plan"]["snapshotRef"],
@@ -579,7 +579,7 @@ def _analysis_import_graph_artifact_internal(
         "fastApply": fast_apply,
         "checkpointPath": str(checkpoint_path),
         "resumedFrom": start_index if start_index > 0 else None,
-        "next": f"poetry run papyrus analysis import-graph-artifact --import-run {import_run_id}",
+        "next": f"poetry run papyrus --auth iam system analysis import-graph-artifact --import-run {import_run_id}",
     }
     action_counts, model_counts = _summarize_change_counts(result["changes"])
     payload["actionCounts"] = action_counts
@@ -756,7 +756,7 @@ def analysis_doctor_entity_graph(flags: list[str]) -> None:
     diagnostics["elapsedMs"] = elapsed_ms
     result = {
         "ok": len(blockers) == 0,
-        "command": "analysis doctor-entity-graph",
+        "command": "system analysis check-entity-graph",
         "corpusId": corpus_id,
         "counts": {
             "acceptedReferences": len(references),
@@ -782,10 +782,10 @@ def analysis_doctor_entity_graph(flags: list[str]) -> None:
         "unresolvedReferenceItemIds": unresolved_reference_item_ids[:100],
         "query": diagnostics,
         "next": (
-            "poetry run papyrus analysis run-now --profile reference-entity-graph "
+            "poetry run papyrus --auth iam system analysis run-profile --profile reference-entity-graph "
             if not rows
             else (
-                "poetry run papyrus analysis import-graph-artifact --import-run <id>"
+                "poetry run papyrus --auth iam system analysis import-graph-artifact --import-run <id>"
                 if rows and not graph_semantic_relations
                 else None
             )
@@ -898,7 +898,7 @@ def _analysis_publish_graph_snapshot_internal(
         print("analysis-publish\tphase\trecords-apply\tcomplete", flush=True)
     return {
         "ok": True,
-        "command": "analysis publish-graph-snapshot",
+        "command": "system analysis publish-graph-snapshot",
         "mode": "apply" if apply else "dry-run",
         "corpusKey": corpus_key,
         "corpusId": corpus_id,
@@ -917,7 +917,7 @@ def _analysis_publish_graph_snapshot_internal(
         "next": (
             None
             if apply
-            else f"poetry run papyrus analysis publish-graph-snapshot --corpus-key {corpus_key} --snapshot {snapshot_ref}"
+            else f"poetry run papyrus --auth iam system analysis publish-graph-snapshot --corpus-key {corpus_key} --snapshot {snapshot_ref}"
         ),
     }
 
@@ -1046,7 +1046,7 @@ def _assert_entity_graph_run_ready(plan: dict[str, Any]) -> None:
     snapshot = normalize_string(effective.get("extractionSnapshot"))
     if not snapshot or "<" in snapshot or ":" not in snapshot:
         raise ValueError(
-            "analysis run-now requires a resolved extraction snapshot for entity-graph runs. "
+            "system analysis run-profile requires a resolved extraction snapshot for entity-graph runs. "
             "Provide --override extractionSnapshot=<extractor_id:snapshot_id>."
         )
 
@@ -1055,14 +1055,14 @@ def _entity_graph_snapshot_ref_from_execution(execution_result: dict[str, Any], 
     command_results = execution_result.get("commandResults") if isinstance(execution_result.get("commandResults"), list) else []
     graph_extract = next((entry for entry in command_results if entry.get("label") == "graph-extract"), None)
     if not graph_extract:
-        raise ValueError("analysis run-now did not produce graph-extract command output.")
+        raise ValueError("system analysis run-profile did not produce graph-extract command output.")
     stdout_log_path = normalize_string(graph_extract.get("stdoutLogPath"))
     if not stdout_log_path:
-        raise ValueError("analysis run-now graph-extract output did not include stdoutLogPath.")
+        raise ValueError("system analysis run-profile graph-extract output did not include stdoutLogPath.")
     parsed = _extract_last_json_from_file(Path(stdout_log_path))
     snapshot_id = normalize_string(parsed.get("snapshot_id"))
     if not snapshot_id:
-        raise ValueError("analysis run-now graph-extract output did not include snapshot_id.")
+        raise ValueError("system analysis run-profile graph-extract output did not include snapshot_id.")
     extractor = _extractor_from_graph_extract_command(graph_extract, plan)
     return f"{extractor}:{snapshot_id}"
 
@@ -1201,7 +1201,7 @@ def _validate_graph_export_payload(payload: dict[str, Any], snapshot_ref: str) -
 
 def _build_analysis_reindex_plan_from_options(options: dict[str, Any], flags: list[str]) -> dict[str, Any]:
     if not options.get("profile"):
-        raise ValueError("analysis reindex-plan requires --profile <key>.")
+        raise ValueError("system analysis preview-reindex requires --profile <key>.")
     steering_config = require_steering_config(options.get("config"))
     profiles_config = load_analysis_profiles(options.get("profiles") or str(DEFAULT_ANALYSIS_PROFILES_PATH))
     profile = analysis_profile_by_key(profiles_config, options["profile"])

@@ -17,6 +17,9 @@ from typing import Any, Callable, Mapping
 
 FUNCTION_ENVIRONMENT = "PAPYRUS_CHANGE_FEED_FUNCTION"
 STREAMS_ENVIRONMENT = "PAPYRUS_CHANGE_FEED_RELAY_STREAMS"   # a JSON list of the stream ARNs this reader hands over (one function may read several streams)
+# The search document's function (PPY-388a28) sits behind the word index the same way: it reads the Reference stream through this reader.
+SEARCH_FUNCTION_ENVIRONMENT = "PAPYRUS_SEARCH_DOCUMENT_FUNCTION"
+SEARCH_STREAMS_ENVIRONMENT = "PAPYRUS_SEARCH_DOCUMENT_RELAY_STREAMS"
 
 
 def _invoke(function_name: str, payload: bytes) -> dict[str, Any]:
@@ -35,14 +38,21 @@ def _invoke(function_name: str, payload: bytes) -> dict[str, Any]:
     return body
 
 
-def relay(event: Mapping[str, Any], *, environment: Mapping[str, str] | None = None, invoke: Callable[[str, bytes], dict[str, Any]] | None = None) -> list[dict[str, str]]:
-    """Gives the feed this batch and returns the records it reports as failed (``batchItemFailures``), to be merged into the reader's own.
-    A feed that fails whole raises, so the reader's batch is retried; the feed's wake keys are the same on the retry, so nothing starts twice."""
+def relay_to(event: Mapping[str, Any], *, function_variable: str, streams_variable: str, environment: Mapping[str, str] | None = None,
+             invoke: Callable[[str, bytes], dict[str, Any]] | None = None) -> list[dict[str, str]]:
+    """Gives another function this batch (the records of the streams ``streams_variable`` lists) and returns the records it reports as failed
+    (``batchItemFailures``), to be merged into the reader's own. A function that fails whole raises, so the reader's batch is retried."""
     environment = environment if environment is not None else os.environ
-    name = (environment.get(FUNCTION_ENVIRONMENT) or "").strip()
-    streams = set(json.loads(environment.get(STREAMS_ENVIRONMENT) or "[]"))
+    name = (environment.get(function_variable) or "").strip()
+    streams = set(json.loads(environment.get(streams_variable) or "[]"))
     records = [record for record in event.get("Records") or [] if record.get("eventSourceARN") in streams]
     if not name or not records:
         return []
     answer = (invoke or _invoke)(name, json.dumps({"Records": records}, default=str).encode("utf-8"))
     return list(answer.get("batchItemFailures") or [])
+
+
+def relay(event: Mapping[str, Any], *, environment: Mapping[str, str] | None = None, invoke: Callable[[str, bytes], dict[str, Any]] | None = None) -> list[dict[str, str]]:
+    """Gives the feed this batch and returns the records it reports as failed (``batchItemFailures``), to be merged into the reader's own.
+    A feed that fails whole raises, so the reader's batch is retried; the feed's wake keys are the same on the retry, so nothing starts twice."""
+    return relay_to(event, function_variable=FUNCTION_ENVIRONMENT, streams_variable=STREAMS_ENVIRONMENT, environment=environment, invoke=invoke)

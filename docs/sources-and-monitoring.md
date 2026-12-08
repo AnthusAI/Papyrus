@@ -23,7 +23,7 @@ A monitor that watches the USPTO TTAB Reading Room for new Board decisions and d
 - **Direct routing.** The router config has `decisions: direct`: no relevance call, every collected item goes to every configured publication as a `pending` Reference, and the provenance Message says it came from the monitor's own rule. A rulings tracker wants every decision, so there is nothing to decide; notability comes later, from the publication's own review or Cyclotron. Direct monitors have no feedback.
 - **Schedules.** It collects once a day (its `intervalSeconds`; the schedule wakes it every 6 hours) and routes hourly.
 
-Details: [monitoring-cloud.md](monitoring-cloud.md) (stack, table layout, router, operating notes), [monitoring-hn-pilot.md](monitoring-hn-pilot.md) (the earlier local worker, `papyrus monitors run` and `papyrus monitors status`), and the router config example in [monitoring-router-config.example.json](monitoring-router-config.example.json).
+Details: [monitoring-cloud.md](monitoring-cloud.md) (stack, table layout, router, operating notes), [monitoring-hn-pilot.md](monitoring-hn-pilot.md) (the earlier local worker, `papyrus monitors run-worker` and `papyrus monitors show-checkpoint`), and the router config example in [monitoring-router-config.example.json](monitoring-router-config.example.json).
 
 ## Adding a reference by hand (Live)
 

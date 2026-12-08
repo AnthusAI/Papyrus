@@ -1,0 +1,89 @@
+"""Which grammar commands the hosted tools function offers on one site: the words of every staff verb, minus what this site cannot serve.
+
+The hosted function (``amplify/functions/mcp-tools/handler.py``) calls ``hosted_commands`` once per request and sets the result as
+``StaffReads.available_commands``. Every set below is built with ``verb_words``, which refuses a phrase that is not a grammar verb, so a typo or a renamed
+command fails when this module is imported. A new grammar command is offered by default; it is removed only by being named in a set here.
+"""
+from __future__ import annotations
+
+from typing import Mapping
+
+from .command_registry import STAFF_COMMAND_WORDS, verb_words
+from .staff_system import SYSTEM_READ_COMMANDS, configured_system_commands
+from .staff_visuals import HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS
+
+#: The Reference reads a one-publication tenant backend still offers.
+REFERENCE_READS = verb_words("references show", "references search", "references list")
+#: Accepting, rejecting and rating a Reference, offered only where the decision switch is on.
+REFERENCE_DECISIONS = verb_words("references approve", "references reject", "references set-rating")
+#: Rows with no tenant key: a tenant-scoped backend offers none of these unless it declares one publication (the Reference reads) and turns the decision switch on.
+TENANT_UNKEYED = (REFERENCE_READS | REFERENCE_DECISIONS
+                  | verb_words("knowledge concepts show", "knowledge concepts search", "stories list-evidence", "assignments list", "assignments show",
+                               "reviews list", "reviews show", "reviews answer"))
+#: Knowledge rows carry no tenant authorization.
+KNOWLEDGE_COMMANDS = verb_words("knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject",
+                                "knowledge concepts related", "knowledge concepts adopt", "knowledge sections list", "knowledge sections show",
+                                "knowledge sections create", "knowledge relations list")
+#: The Reference writes follow the decision switch.
+REFERENCE_WRITES = verb_words("references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept",
+                              "references link-reference")
+#: Merging Concepts moves rows the editor's session cannot: it is a command-line operator action.
+COMMAND_LINE_ONLY = verb_words("knowledge concepts merge")
+#: Served from the site's search document; offered only where the site has the document's bucket.
+DISCOVERY_COMMANDS = verb_words("stories list", "stories search", "references list", "references search")
+#: The pauses are read from S3 through the signed-in identity pool, and a Story's draft post needs the site's origin and a model key; neither is in the function.
+NOT_IN_THIS_FUNCTION = verb_words("procedures list-pauses", "announcements preview")
+#: References and Concepts carry no tenant key, so a tenant-scoped backend does not link or unlink them.
+STORY_LINKS = verb_words("stories link-reference", "stories unlink-reference", "stories link-concept", "stories unlink-concept")
+#: A tenant backend never offers these (an Assignment has no tenant ownership key).
+TENANT_NEVER = verb_words("assignments create")
+#: Written by an editor's session only where the site turns the switch on.
+STORY_DRAFTS = verb_words("stories save-revision")
+STORY_PUBLISH_REQUESTS = verb_words("stories request-publish")
+READ_TEXT = verb_words("references read-text")
+
+#: Every set this module names, for the test that each word is a grammar verb.
+ALL_SETS = (REFERENCE_READS, REFERENCE_DECISIONS, TENANT_UNKEYED, KNOWLEDGE_COMMANDS, REFERENCE_WRITES, COMMAND_LINE_ONLY, DISCOVERY_COMMANDS,
+            NOT_IN_THIS_FUNCTION, STORY_LINKS, TENANT_NEVER, STORY_DRAFTS, STORY_PUBLISH_REQUESTS, READ_TEXT, HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS,
+            SYSTEM_READ_COMMANDS)
+
+
+def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_publication: bool) -> frozenset[str]:
+    """The words of the verbs this site's tools function runs. ``tenant`` is the backend's tenant key (None when it has none); ``single_publication`` is its
+    own declaration that it serves one publication (docs/multi-tenancy.md)."""
+    available = set(STAFF_COMMAND_WORDS)
+    if tenant or environ.get("PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED") != "true":
+        available -= STORY_PUBLISH_REQUESTS
+    if environ.get("PAPYRUS_MCP_STORY_DRAFT_ENABLED") != "true":
+        available -= STORY_DRAFTS
+    reference_decisions = environ.get("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT") == "true"
+    if tenant:
+        # A tenant-scoped backend offers the Reference commands (read, decide, rate) only when it declares one publication, and decisions also need the switch
+        # (PPY-427b05, PPY-f02343). Nothing else that has no tenant key is offered.
+        reference_decisions = reference_decisions and single_publication
+        available -= TENANT_UNKEYED
+        if single_publication:
+            available |= REFERENCE_READS
+    if not reference_decisions:
+        available -= REFERENCE_DECISIONS
+    elif tenant:
+        available |= REFERENCE_DECISIONS
+    available -= COMMAND_LINE_ONLY
+    if tenant:
+        available -= KNOWLEDGE_COMMANDS | READ_TEXT | REFERENCE_WRITES
+        if single_publication:
+            available |= READ_TEXT
+    if not reference_decisions:
+        available -= REFERENCE_WRITES
+    elif tenant:
+        available |= REFERENCE_WRITES
+    if not str(environ.get("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "")).strip():
+        available -= DISCOVERY_COMMANDS
+    available -= NOT_IN_THIS_FUNCTION
+    if tenant:
+        available -= TENANT_NEVER | STORY_LINKS
+    available -= HOSTED_UNAVAILABLE_COMMANDS
+    if tenant and not single_publication:
+        available -= VISUAL_COMMANDS   # guideline and candidate rows need a one-publication backend
+    available -= SYSTEM_READ_COMMANDS - configured_system_commands(environ)
+    return frozenset(available)

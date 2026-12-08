@@ -270,7 +270,7 @@ def deliver_after_run(client, trigger: dict[str, Any] | None, result: dict[str, 
 def deliver_from_environment(client, story: str) -> list[dict[str, Any]]:
     """What the CLI calls after a person changes a story's stage: deliver, print one line per automation, never fail the change.
 
-    The monitoring table and the runner come from the operator's AWS credentials, as for `papyrus automations run`."""
+    The monitoring table and the runner come from the operator's AWS credentials, as for `papyrus procedures run`."""
     from . import agent_wakes
     from .automations import MonitoringReader, MonitoringWriter, monitoring_table_from_environment
     from .story_reporting import latest_story_version

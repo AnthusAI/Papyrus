@@ -1,6 +1,6 @@
 """What a Story loaded from a pod says about itself, kept apart from what the newsroom knows (PPY-50a7f5).
 
-``papyrus pod load`` records a note's lifecycle keys on the Item's ``metadata.pod`` under the names the note uses (``rating``, ``reviewedBy``,
+``papyrus pods load`` records a note's lifecycle keys on the Item's ``metadata.pod`` under the names the note uses (``rating``, ``reviewedBy``,
 ``reviewedOn``, ``reviewedHash``, ``spikedReason``, ``heldReason``, ``format``), beside the note's id and the commit it was loaded at. They are claims:
 anyone can type them into a file. Nothing here is read by the publish gate, the checklist, ``publishRequiresRating`` or the announcement rule, which read
 the newsroom's own records (a signed-in person's star rating, a review request a person answered). A person confirms once in the newsroom, and that

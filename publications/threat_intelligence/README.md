@@ -35,7 +35,7 @@ export PAPYRUS_SEED_PROFILE=threat-intelligence
 
 ```bash
 # Render all 14 MP4s (7 dark + 7 light), 3 parallel jobs
-poetry run papyrus videos seed
+poetry run papyrus videos render-lead-stories
 
 # Seed sandbox GraphQL from TI fixture edition
 PAPYRUS_SEED_PROFILE=threat-intelligence npm run seed:amplify

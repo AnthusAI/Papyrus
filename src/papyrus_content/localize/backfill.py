@@ -291,7 +291,7 @@ def publish_clean(client, job: Job, settings: dict[str, Any], *, actor: str, pro
         return
     shown = project(client, decision.version["id"], result.published_item_id)
     job.status = PUBLISHED
-    job.detail = "published" if shown.get("ok") else f"published; the page is not built yet: {shown.get('error')} (retry: papyrus ops content publish --id {decision.version['id']})"[:300]
+    job.detail = "published" if shown.get("ok") else f"published; the page is not built yet: {shown.get('error')} (retry: papyrus stories publish --id {decision.version['id']})"[:300]
     desired_state.record_outcome(client, record, state="published", run_key=record.get("runKey"))
 
 

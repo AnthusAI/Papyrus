@@ -48,7 +48,7 @@ poetry run papyrus references create-from-catalog --config corpora/papyrus-steer
   --ingestion-rationale "<rationale>"
 
 # Tavily deep research
-poetry run papyrus assignments create-research --type research.tavily-deep \
+poetry run papyrus assignments create <story> --kind research --type research.tavily-deep \
   --title "Open-source multi-model code review tools (Chorus landscape)" \
   --section technology --corpus-key AI-ML-research --instructions "<query>" --apply
 poetry run papyrus assignments run-tavily-deep-research --assignment <id> --wait

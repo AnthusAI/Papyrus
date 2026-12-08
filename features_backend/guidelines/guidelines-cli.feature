@@ -1,14 +1,14 @@
 Feature: papyrus guidelines reads and saves any kind of guidelines from the command line
-  papyrus guidelines show, resolve, diff, save and history work for every registered kind of guidelines (writing, image, video and any added later), for the
-  site or one section. They are generated from the same operation table as the door and the MCP tools, so a flag, a tool and a TypeScript type cannot
-  disagree. A signed-in person uses their own session and the backend applies their rights. save writes unless --dry-run; a dry run prints what would change
-  and stores nothing. diff and a dry run never save. --help is answered from the table and sends nothing. The tests use an in-memory backend.
+  papyrus guidelines show, resolve, diff, save-version and list-versions work for every registered kind of guidelines (writing, image, video and any added later),
+  for the site or one section. They run the same operations as the door and the MCP tools, so a flag, a tool and a TypeScript type cannot disagree. A signed-in
+  person uses their own session and the backend applies their rights. save-version writes; diff shows what it would change and stores nothing. --help is
+  answered from the grammar and sends nothing. The tests use an in-memory backend.
 
-  Scenario: papyrus guidelines save writes unless --dry-run
+  Scenario: papyrus guidelines diff previews a change and save-version writes it
     Given a command line onto a publication with saved writing guidelines
-    When an admin runs save with a changed audience and --dry-run
-    Then the answer is a dry run that previews the audience change and nothing new is stored
-    When the admin runs the same save without --dry-run
+    When an admin runs diff with a changed audience
+    Then the answer previews the audience change and nothing new is stored
+    When the admin runs save-version with the same document
     Then the saved writing guidelines are at version 2 with the audience "Engineers"
 
   Scenario: papyrus guidelines diff shows the change and saves nothing
@@ -33,9 +33,9 @@ Feature: papyrus guidelines reads and saves any kind of guidelines from the comm
 
   Scenario: An editor cannot save and an agent cannot change a binding constraint
     Given a command line onto a publication with saved writing guidelines
-    When an editor runs save
+    When an editor runs save-version
     Then the command fails because the caller is not authorised
-    When an agent in an admin's session runs save dropping the binding constraint
+    When an agent in an admin's session runs save-version dropping the binding constraint
     Then the command fails because a person is required and nothing new is stored
 
   Scenario: The commands are generated from the one operation table
@@ -44,6 +44,6 @@ Feature: papyrus guidelines reads and saves any kind of guidelines from the comm
     And the CLI and the MCP tool print identical JSON for each guideline operation
 
   Scenario: papyrus guidelines --help sends nothing
-    When an agent runs "papyrus guidelines save --help" with no site and no sign-in
-    Then the printed usage shows "--dry-run" and says the command writes by default
+    When an agent runs "papyrus guidelines save-version --help" with no site and no sign-in
+    Then the printed usage shows "--version-id" and says the command changes the site
     And no connection to a site was opened

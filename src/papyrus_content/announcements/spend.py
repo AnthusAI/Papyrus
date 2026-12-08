@@ -48,9 +48,12 @@ class SpendLedger:
         """When the account last posted, or may have (``spend_ledger.last_post``): None when nothing is recorded yet, an empty string when the record says there is no post."""
         return spend_ledger.last_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id))
 
-    def claim_post(self, account_id: str, *, seen: str | None, previous: str, at: str, event_id: str) -> bool:
+    def last_post_slot(self, account_id: str) -> dict | None:
+        return spend_ledger.last_post_slot(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id))
+
+    def claim_post(self, account_id: str, *, seen: str | None, previous: str, at: str, event_id: str, pacing: dict | None = None) -> bool:
         """Record the account's post time as ``at``, only if the record still says ``seen``. False: another writer got there first."""
-        return spend_ledger.claim_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id), seen=seen, previous=previous, at=at, event_id=event_id, moment=self.clock())
+        return spend_ledger.claim_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id), seen=seen, previous=previous, at=at, event_id=event_id, moment=self.clock(), pacing=pacing)
 
     def release_post(self, account_id: str, event_id: str) -> bool:
         """The attempt ``event_id`` was refused, so it made no post: give its slot back."""

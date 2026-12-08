@@ -190,7 +190,7 @@ def _auto_translation(raw: Any, others: list[str]) -> AutoTranslation | None:
     if not enabled:
         return None
     if not isinstance(automation, str) or not automation.strip():
-        raise ValueError("languages.auto.automation names the Automation that runs the translation procedure (papyrus automations list), for example SITE.story-localize.")
+        raise ValueError("languages.auto.automation names the Automation that runs the translation procedure (papyrus procedures list), for example SITE.story-localize.")
     if not others:
         raise ValueError("languages.auto translates into the enabled languages other than the primary, and the site has none.")
     return AutoTranslation(automation=automation.strip(), publish=publish)

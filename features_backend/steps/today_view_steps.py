@@ -9,7 +9,7 @@ import sys
 from behave import given, then, when
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"))
-from papyrus_content import automation_view, tenancy, today  # noqa: E402
+from papyrus_content import automation_view, grammar_cli, tenancy, today  # noqa: E402
 
 ZONE = "America/New_York"
 DAY = "2026-11-16"
@@ -163,7 +163,7 @@ def reader_asks(context):
 @when('an editor runs the command "papyrus today"')
 def editor_runs(context):
     out = io.StringIO()
-    context.exit = today.command({}, as_json=False, client=ServerClient(context), out=out, now=NOW)
+    context.exit = grammar_cli.run(["today"], client=ServerClient(context), out=out)
     context.output = out.getvalue().splitlines()
 
 

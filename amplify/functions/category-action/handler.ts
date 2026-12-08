@@ -733,6 +733,10 @@ async function setReferenceSection(event: Parameters<ReferenceSectionHandler>[0]
   const requestedSectionId = normalizeOptionalString(event.arguments.sectionId);
   const decisionRelationId = normalizeOptionalString((event.arguments as { decisionRelationId?: string | null }).decisionRelationId);
   const reference = await getRequiredRecord(client.models.Reference, referenceId, "Reference");
+  const expectedRevision = normalizeOptionalString((event.arguments as { expectedRevision?: string | null }).expectedRevision);
+  if (expectedRevision && (reference.updatedAt !== expectedRevision || reference.versionState !== "current")) {
+    throw new Error("stale_revision: The Reference changed. Read it again and retry with the new revision.");
+  }
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
   const previousSectionId = normalizeOptionalString(reference.curationSectionId);
   const previousKind = normalizeOptionalString((reference as { curationSectionActorKind?: string | null }).curationSectionActorKind);
@@ -828,8 +832,10 @@ async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandl
   const referenceId = normalizeRequiredString(event.arguments.referenceId, "referenceId");
   const lineageId = normalizeRequiredString(event.arguments.lineageId, "lineageId");
   const expectedRevision = normalizeRequiredString(event.arguments.expectedRevision, "expectedRevision");
+  const clear = (event.arguments as { clear?: boolean | null }).clear === true;
   const stars = normalizeReferenceStars(event.arguments.stars);
-  if (stars === null) throw new Error("stars must be an integer from 1 to 5");
+  if (clear && stars !== null) throw new Error("Give stars or clear, not both.");
+  if (!clear && stars === null) throw new Error("stars must be an integer from 1 to 5");
   const reference = await getRequiredRecord(client.models.Reference, referenceId, "Reference");
   if (reference.lineageId !== lineageId || reference.versionState !== "current" || reference.updatedAt !== expectedRevision) {
     throw new Error("stale_revision: The Reference changed. Refresh the card and try again.");
@@ -851,7 +857,7 @@ async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandl
   );
   await requireDecisionOnCurrentVersion(client, lineageId, referenceId);
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
-  if (status === "pending") {
+  if (stars !== null && status === "pending") {
     const accepted = await reviewReferenceCuration(
       { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars) } } as unknown as Parameters<ReferenceCurationHandler>[0],
       null, { lineageId, expectedRevision: now },
@@ -937,14 +943,17 @@ async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
 /** Agent rating with an atomic condition on the exact Story card, never an assertion of a person's judgement. */
 async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   const caller = curationCaller(event);
-  if (caller.lane === "cli-session" || caller.lane === "iam" || caller.lane === "unreadable-client-session")
+  if (caller.lane === "iam" || caller.lane === "unreadable-client-session")
     throw new Error("This session cannot rate Stories through this action.");
   const sub = normalizeRequiredString(getIdentitySub(event), "identity.sub");
+  const agentLabel = normalizeOptionalString((event.arguments as { agentLabel?: string | null }).agentLabel);
+  const clear = (event.arguments as { clear?: boolean | null }).clear === true;
   const itemId = normalizeRequiredString(event.arguments.itemId, "itemId");
   const lineageId = normalizeRequiredString(event.arguments.lineageId, "lineageId");
   const updatedAt = normalizeRequiredString(event.arguments.expectedUpdatedAt, "expectedUpdatedAt");
   const starRevision = normalizeOptionalString(event.arguments.expectedStarRevision);
-  const stars = normalizeReferenceStars(event.arguments.stars);
+  // clear removes the rating through the same conditional write; stars is then ignored.
+  const stars = clear ? null : normalizeReferenceStars(event.arguments.stars);
   const client = await getDataClient();
   const item = await getRequiredRecord(client.models.Item, itemId, "Item");
   const tenant = currentTenantContext().tenantId ?? null;
@@ -958,7 +967,9 @@ async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   if (page.nextToken || current.length !== 1 || current[0].id !== itemId)
     throw new Error("stale_revision: The Story has moved or has ambiguous current versions.");
   const now = new Date().toISOString();
-  const input = { id: itemId, ...referenceStarFields(stars, `agent:${sub}`, now), starRevision: randomUUID() };
+  // An agent's own client rates as that agent; a person's session (the Newsroom, or the CLI an editor is signed in to) rates as the person, with a note on how.
+  const ratedBy = caller.lane === "mcp-session" ? `agent:${sub}` : withViaNote(getIdentityLabel(event) ?? sub, event, agentLabel);
+  const input = { id: itemId, ...referenceStarFields(stars, ratedBy, now), starRevision: randomUUID() };
   const condition = { lineageId: { eq: lineageId }, versionState: { eq: "current" }, updatedAt: { eq: updatedAt },
     starRevision: starRevision === null ? { attributeExists: false } : { eq: starRevision },
     tenantId: tenant === null ? { attributeExists: false } : { eq: tenant } };
@@ -1337,6 +1348,14 @@ async function applyKnowledgeReviewAction(event: Parameters<ApplyKnowledgeReview
     },
     updateRelation: async (patch) => {
       await requireDataResult(client.models.SemanticRelation.update(patch as any), "update SemanticRelation");
+    },
+    getProposal: async (id) => {
+      const response = await client.models.SteeringProposal.get({ id });
+      assertNoDataErrors(response.errors, "get SteeringProposal");
+      return (response.data as any) ?? null;
+    },
+    updateProposal: async (patch) => {
+      await requireDataResult(client.models.SteeringProposal.update(patch as any), "update SteeringProposal");
     },
   };
   return applyKnowledgeReview(store, { patches: event.arguments.patches, origin: editOriginOfIdentity(event.identity) });

@@ -135,7 +135,7 @@ The pool is new and Cognito cannot move passwords; sign-in is Google only, so no
 
 - **Counts:** copy-backend manifests: per-model counts and per-row hashes equal on both sides; `s3/keys.json` equal for `media/` and `newsroom/`.
 - **Versions:** for every lineage, version numbers, `versionCreatedAt` and which version is published are equal; the history view of an article on the new console matches the old.
-- **Doctrine and policy:** `papyrus editorial policies export` diff is empty; `papyrus sections doctrine` mission and policy text equal; `papyrus editorial check-version --item <id>` gives the same lane statuses on a sample.
+- **Doctrine and policy:** `papyrus editorial policies export` diff is empty; `papyrus knowledge doctrine update` mission and policy text equal; `papyrus editorial check-version --item <id>` gives the same lane statuses on a sample.
 - **Pages:** a crawl-compare script (read-only; lives in the site repo `tests/`) over the old sitemap and `/articles/_data/latest.json`, comparing the old origin and the new origin: status, body hash modulo host, `canonical`, `hreflang`, Markdown twins (`.md` and `Accept: text/markdown`), RSS and Atom feeds, sitemap, `robots.txt`, `/posts` redirects, the styled 404 (status 404, not 502), page-action icons, GA4 and CookieYes order. Then the same through `dataparade.io` after the change set.
 - **Console:** sign-in with Google, the newsroom page, a save-version dry run on a throwaway, the Notification Center, a review request email from the new SES identity, `papyrus` CLI remote login on the new host.
 - **Cutover:** `curl -I https://dataparade.io/articles/` before and after (status, `x-cache`, `cache-control`), the landing home page's latest posts.

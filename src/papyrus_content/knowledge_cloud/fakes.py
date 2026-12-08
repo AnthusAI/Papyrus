@@ -172,13 +172,13 @@ class FakeShell:
             out = json.dumps({"snapshot_id": self.trends})
         elif args[:3] == ["biblicus", "analyze", "topic-identity"]:
             out = "{}"
-        elif args[:3] == ["papyrus", "knowledge", "extract-entities"]:
+        elif args[:4] == ["papyrus", "knowledge", "runs", "extract-concepts"]:
             typed = Path(args[args.index("--out") + 1])
             typed.mkdir(parents=True, exist_ok=True)
             (typed / "output.json").write_text("{}")
             usage = Path(args[args.index("--usage-out") + 1])
             usage.write_text(json.dumps(self.entity_usage))
-        elif args[:4] == ["papyrus", "ops", "content", "project"]:
+        elif args[:4] == ["papyrus", "system", "pages", "project"]:
             out = json.dumps({"written": 3, "deleted": 0})
         if stdout is not None:
             stdout.parent.mkdir(parents=True, exist_ok=True)

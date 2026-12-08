@@ -1,4 +1,4 @@
-"""Change the kind of an entity: ``papyrus knowledge entities retype --key K --kind KIND --actor ai|human``.
+"""Change the kind of an entity: ``papyrus knowledge concepts change-kind --key K --kind KIND --actor ai|human``.
 
 The kind is part of the key (``platform--card`` is ``kind--name``), so a node cannot be retyped in place: the key, the
 lineage id and the node id all derive from it. A retype therefore migrates the entity:

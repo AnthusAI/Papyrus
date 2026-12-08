@@ -21,7 +21,7 @@ def _guard_args(args: dict) -> dict:
 @dataclass(frozen=True)
 class Operation:
     name: str                 # the MCP tool name
-    cli: str                  # the form of the command after `papyrus ops content`
+    cli: str                  # the form of the command after `papyrus system content`
     summary: str              # one plain sentence: MCP description, CLI help, docs, skill
     input: dict               # JSON Schema (closed object)
     run: Callable[[RefreshService, dict], dict]
@@ -63,7 +63,7 @@ OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "site_inspect",
-        "site inspect --path PATH | --story LINEAGE [--fix] [--run] [--json]   (papyrus ops site inspect)",
+        "site inspect --path PATH | --story LINEAGE [--fix] [--run] [--json]   (papyrus system site inspect)",
         "Find out exactly what is wrong with a page: the record's versions and published pointer, the stored page's time and rendered version, and what the public edge serves, with one verdict. Read only unless fix is set.",
         _closed(
             {

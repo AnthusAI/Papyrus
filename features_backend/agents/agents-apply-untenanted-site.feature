@@ -1,6 +1,6 @@
 Feature: An untenanted site's deploy applies its agent definitions as a tenanted site's does
   A site whose Amplify branch sets no PAPYRUS_TENANT_ID (Shipped, Pilobol.us) has no tenant, and its rows carry no `tenantId`. The Automation
-  `tenantId` index is sparse, so it can never hold them. `papyrus agents apply` (and `agents schedules` and the Today page) read the site's
+  `tenantId` index is sparse, so it can never hold them. `papyrus procedures apply-definitions` (and `agents schedules` and the Today page) read the site's
   automations through `list_tenant_rows`; for an untenanted client that is a bounded, named sweep of the small Automation table that keeps only
   the rows without a `tenantId`, so a site's build no longer stops with "needs a tenant". A tenanted site still reads through its index, and an
   untenanted read never sees another tenant's row. The next two build steps follow: list settings and the listener index are stored per tenant

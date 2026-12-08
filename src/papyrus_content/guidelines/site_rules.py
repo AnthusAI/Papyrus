@@ -1,6 +1,6 @@
 """Site rules: small publication-only documents that a site owns and Papyrus code merely reads (PPY-804b7b and the other Anthus-defaults stories).
 
-A *site rule* is a guideline kind with no section layer. It is saved, versioned and read exactly like the other guideline documents (``papyrus guidelines save
+A *site rule* is a guideline kind with no section layer. It is saved, versioned and read exactly like the other guideline documents (``papyrus guidelines save-version
 --kind NAME``), and its defaults live here as one neutral, honest value that applies until the site saves its own. ``read_rule`` answers the document in force
 and where it came from, so every reader can say whether it used the default or the site's own.
 """

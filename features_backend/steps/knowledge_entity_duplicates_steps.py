@@ -18,6 +18,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.knowledge_cloud import ai_review as review  # noqa: E402
 from papyrus_content.knowledge_snapshot import commands  # noqa: E402
+from papyrus_content.knowledge_snapshot import review_drivers_test as drivers  # noqa: E402
 from papyrus_content.knowledge_snapshot.actors import decode_review, make_actor  # noqa: E402
 from papyrus_content.knowledge_snapshot.entity_add import DISAMBIGUATION_LINEAGE  # noqa: E402
 from papyrus_content.knowledge_snapshot.entity_dedupe_commands_test import (  # noqa: E402
@@ -240,7 +241,7 @@ def step_review_accepted(context, name):
 def step_merge_proposal(context, name, existing):
     [proposal] = context.proposals
     assert proposal["proposalKind"] == "merge-graph-entity" and proposal["graphEntityId"] == one(context, existing)["nodeKey"]
-    assert f"--from {one(context, name)['nodeKey']} --into {one(context, existing)['nodeKey']}" in proposal["description"]
+    assert f"knowledge concepts merge {one(context, name)['nodeKey']} --into {one(context, existing)['nodeKey']}" in proposal["description"]
 
 
 # ---------------------------------------------------------------------------------------------------------- add
@@ -325,23 +326,23 @@ def step_not_tagged(context):
 @when('a person merges "{duplicate:Text}" into "{survivor:Text}"')
 def step_merge(context, duplicate, survivor):
     context.merged = one(context, duplicate)
-    call(context, commands.knowledge_entities_merge, "--from", context.merged["nodeKey"], "--into", one(context, survivor)["nodeKey"], "--actor", "human", "--actor-name", "Ryan")
+    call(context, drivers.knowledge_entities_merge, "--from", context.merged["nodeKey"], "--into", one(context, survivor)["nodeKey"], "--actor", "human", "--actor-name", "Ryan")
     assert context.error is None, context.error
 
 
 @when('a person previews merging "{duplicate:Text}" into "{survivor:Text}"')
 def step_merge_preview(context, duplicate, survivor):
-    call(context, commands.knowledge_entities_merge, "--from", one(context, duplicate)["nodeKey"], "--into", one(context, survivor)["nodeKey"], "--actor", "human", "--dry-run")
+    call(context, drivers.knowledge_entities_merge, "--from", one(context, duplicate)["nodeKey"], "--into", one(context, survivor)["nodeKey"], "--actor", "human", "--dry-run")
 
 
 @when('a person merges the {kind:Kind} "{duplicate:Text}" into "{survivor:Text}"')
 def step_merge_kind(context, kind, duplicate, survivor):
-    call(context, commands.knowledge_entities_merge, "--from", one(context, duplicate, kind)["nodeKey"], "--into", one(context, survivor)["nodeKey"], "--actor", "human")
+    call(context, drivers.knowledge_entities_merge, "--from", one(context, duplicate, kind)["nodeKey"], "--into", one(context, survivor)["nodeKey"], "--actor", "human")
 
 
 @when('a person merges "{duplicate:Text}" into the generated "{survivor:Text}"')
 def step_merge_generated(context, duplicate, survivor):
-    call(context, commands.knowledge_entities_merge, "--from", one(context, duplicate)["nodeKey"], "--into", one(context, survivor)["nodeKey"], "--actor", "human")
+    call(context, drivers.knowledge_entities_merge, "--from", one(context, duplicate)["nodeKey"], "--into", one(context, survivor)["nodeKey"], "--actor", "human")
 
 
 @then('"{name:Text}" is no longer a current entity')

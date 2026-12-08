@@ -3,7 +3,7 @@
 Needs the TI deploy to include Papyrus 1.12.1 or later, and a sign-in as Ryan (only a signed-in person can approve a delegation; no agent can do that step, and no secret is ever pasted anywhere). Run on the Mac, where the AWS credentials and the TI steering config are.
 
 1. Confirm the deploy: the TI newsroom (https://threat-intelligence.anth.us/newsroom) shows the delegations screen with pending requests and an Approve button (Papyrus 1.12.1 or later plus the device-authorization release).
-2. On the Mac run: papyrus references request-delegation --agent e2e-check --hours 1 --wait
+2. On the Mac (the `references request-delegation` command is retired with the delegated curation relay, so this check cannot be run until its replacement exists): references request-delegation --agent e2e-check --hours 1 --wait
    It prints a code like XXXX-XXXX and keeps the secret in a 0600 token file (its path is printed). It waits for approval. Ryan opens the Delegations screen, sees e2e-check with that code, and presses Approve. Nothing is pasted. The command ends when the request is approved, denied or expired.
 3. Pick a pending test Reference id (a Reference you do not mind marking). Run, using the token file path from step 2:
 

@@ -11,7 +11,7 @@ Feature: An agent runs on a clock that comes from its definition
   site's `agents` stack, and the entries are made by the deploy step. The role the scheduler assumes may send to the site's wake queue and
   nothing else.
 
-  Nothing polls. The reconciler runs when the site deploys, and again whenever a person runs `papyrus agents schedules`; running it again with
+  Nothing polls. The reconciler runs when the site deploys, and again whenever a person runs `papyrus procedures sync-schedules`; running it again with
   nothing changed writes nothing.
 
   Background:

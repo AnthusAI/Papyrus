@@ -75,6 +75,10 @@ class WrongConsumer(RecordError):
     """The Delivery belongs to another channel account. All attempts for one account pass through that account's worker."""
 
 
+class HandoffBlocked(RecordError):
+    """The transport preflight rejected the exact outgoing payload before making any provider write."""
+
+
 class RateLimited(Exception):
     """The provider asked to wait. ``until`` is when it may be tried again (UTC)."""
 
@@ -152,7 +156,9 @@ class LastPosts(Protocol):
 
     def last_post(self, account_id: str) -> str | None: ...
 
-    def claim_post(self, account_id: str, *, seen: str | None, previous: str, at: str, event_id: str) -> bool: ...
+    def last_post_slot(self, account_id: str) -> dict | None: ...
+
+    def claim_post(self, account_id: str, *, seen: str | None, previous: str, at: str, event_id: str, pacing: dict | None = None) -> bool: ...
 
     def release_post(self, account_id: str, event_id: str) -> bool: ...
 
@@ -203,7 +209,7 @@ class Attempts:
 
     # --- open -------------------------------------------------------------------------------------------------------------------------------------
 
-    def open(self, delivery: str, *, by: str, now: str | None = None, spacing_minutes: int | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    def open(self, delivery: str, *, by: str, now: str | None = None, spacing_minutes: int | None = None, pacing_groups: Mapping[str, int] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
         """Open the next attempt, or say why not. Returns the Delivery as written and the new entry.
 
         The entry is written, and the Delivery moves to ``sending``, in one conditional write on the row's revision: if the row changed since it was read (a correction
@@ -239,7 +245,7 @@ class Attempts:
         number = len(log) + 1
         event_id = attempt_event_id(delivery, number)
         if self.posts is not None:
-            self._take_post_slot(row, event_id, now, spacing_minutes, by)
+            self._take_post_slot(row, event_id, now, spacing_minutes, by, pacing_groups)
         entry = {"number": number, "at": now, "eventId": event_id, "outcome": STARTED, "by": by, "version": sendable_number(seen)}
         try:
             written = self.deliveries._change(
@@ -251,7 +257,7 @@ class Attempts:
             raise
         return written, entry
 
-    def _take_post_slot(self, row: Mapping[str, Any], event_id: str, now: str, spacing_minutes: int | None, by: str) -> None:
+    def _take_post_slot(self, row: Mapping[str, Any], event_id: str, now: str, spacing_minutes: int | None, by: str, pacing_groups: Mapping[str, int] | None = None) -> None:
         """Take the account's next post slot, or hold the Delivery until spacing ends.
 
         The account's last post time is its own record (``LastPosts``), written here when the attempt opens, the moment a post may go out: nothing is inferred from the Deliveries,
@@ -260,22 +266,38 @@ class Attempts:
         An account with no record yet gets its last post from its Deliveries once (``Deliveries.latest_post_at``), and the record is written with this slot."""
         account = row["accountId"]
         while True:
-            seen = self.posts.last_post(account)
+            slot = None
+            if pacing_groups is None:
+                seen = self.posts.last_post(account)
+            else:
+                slot = self.posts.last_post_slot(account)
+                seen = None if slot is None else str(slot.get("lastPostAt") or "")
             last = seen if seen is not None else (self.deliveries.latest_post_at(row["channel"], account, besides=row["id"]) or "")
-            if spacing_minutes and last:
-                until = utc(datetime.fromisoformat(str(utc(last))[:-1] + "+00:00") + timedelta(minutes=int(spacing_minutes)))
-                if utc(now) < until:
-                    if row.get("nextAttemptAt") != until or row.get("waitingFor") != POST_SPACING:
-                        self.deliveries._change(row, {"waitingFor": POST_SPACING, "nextAttemptAt": until}, by=by, note=f"held by post spacing until {until}", now=now)
-                    raise NotReleasable(row["id"], f"waiting for {POST_SPACING} until {until}")
-            at = max(str(utc(now)), str(utc(last))) if last else str(utc(now))   # the record never goes back in time
-            if self.posts.claim_post(account, seen=seen, previous=last, at=at, event_id=event_id):
+            held = [(last, spacing_minutes)]
+            claim: dict[str, Any] = {}
+            at = max(str(utc(now)), str(utc(last))) if last else str(utc(now))
+            if pacing_groups is not None:
+                existing = (slot or {}).get("pacing")
+                previous = dict((existing or {}).get("groups") or {})
+                # Old attempts had no classification. Start from the last known
+                # account send rather than silently dropping a possible cooldown.
+                unclassified = last if existing is None else existing.get("unclassifiedAt") or ""
+                held.extend((max(previous.get(group, ""), unclassified), minutes) for group, minutes in pacing_groups.items())
+                claim["pacing"] = {"groups": {**previous, **dict.fromkeys(pacing_groups, at)},
+                                   "previousGroups": previous, "unclassifiedAt": unclassified}
+            until = max((utc(datetime.fromisoformat(str(utc(stamp))[:-1] + "+00:00") + timedelta(minutes=minutes))
+                         for stamp, minutes in held if stamp and minutes), default="")
+            if until and utc(now) < until:
+                if row.get("nextAttemptAt") != until or row.get("waitingFor") != POST_SPACING:
+                    self.deliveries._change(row, {"waitingFor": POST_SPACING, "nextAttemptAt": until}, by=by, note=f"held by post spacing until {until}", now=now)
+                raise NotReleasable(row["id"], f"waiting for {POST_SPACING} until {until}")
+            if self.posts.claim_post(account, seen=seen, previous=last, at=at, event_id=event_id, **claim):
                 return
 
     # --- close ------------------------------------------------------------------------------------------------------------------------------------
 
     def close(self, delivery: str, number: int, outcome: str, *, by: str, now: str | None = None, code: str | None = None, provider_id: str | None = None,
-              cost: str | None = None, wait: Wait | None = None) -> dict[str, Any]:
+              cost: str | None = None, wait: Wait | None = None, block: bool = False) -> dict[str, Any]:
         """Close attempt ``number`` as ``sent``, ``refused`` or ``unknown``.
 
         ``started`` closes to any of the three; ``unknown`` closes to ``sent`` or ``refused`` once the provider's record says which; a ``sent`` or ``refused`` entry
@@ -309,7 +331,7 @@ class Attempts:
                 entry["closedAt"] = now
             entry["by"] = by
             closed = [*log[:index], entry, *log[index + 1:]]
-            changes = {"attempts": closed, **self._after(row, outcome, code, provider_id, cost, wait)}
+            changes = {"attempts": closed, **self._after(row, outcome, code, provider_id, cost, wait, block=block)}
             try:
                 written = self.deliveries._change(row, changes, by=by, note=f"attempt {number} {outcome}" + (f" ({code})" if code else ""), now=now)
             except Conflict:
@@ -318,7 +340,7 @@ class Attempts:
                 self.posts.release_post(row["accountId"], entry["eventId"])   # a refused attempt made no post, so it does not hold the account's next one
             return written
 
-    def _after(self, row: Mapping[str, Any], outcome: str, code: str | None, provider_id: str | None, cost: str | None, wait: Wait | None) -> dict[str, Any]:
+    def _after(self, row: Mapping[str, Any], outcome: str, code: str | None, provider_id: str | None, cost: str | None, wait: Wait | None, *, block: bool = False) -> dict[str, Any]:
         """What the Delivery itself becomes when an attempt closes. A superseded Delivery keeps its state: only the facts the provider recorded are written."""
         facts: dict[str, Any] = {}
         if provider_id:
@@ -329,6 +351,8 @@ class Attempts:
             return facts   # superseded, withdrawn or already moved on: the log is the record. An unknown outcome leaves the Delivery sending.
         if outcome == ATTEMPT_SENT:
             return {**facts, "state": SENT, "blockedReason": None, "nextAttemptAt": None, "waitingFor": None}
+        if block:
+            return {**facts, "state": BLOCKED, "blockedReason": code, "nextAttemptAt": None, "waitingFor": None}
         if code == PAUSED_CODE:
             return {**facts, "state": BLOCKED, "blockedReason": PAUSED_CODE, "nextAttemptAt": None, "waitingFor": None}
         if code == BUDGET_REACHED_CODE:
@@ -418,6 +442,10 @@ class Attempts:
         text = self.deliveries.sent_text(row)
         try:
             transport.submit(row, text or "", entry["eventId"])
+        except HandoffBlocked as rejected:
+            reason = str(rejected)
+            self.close(row["id"], entry["number"], ATTEMPT_REFUSED, by=by, now=now, code=reason, block=True)
+            self._flag(row, reason, now)
         except RateLimited as limited:
             self.close(row["id"], entry["number"], ATTEMPT_REFUSED, by=by, now=now, code=RATE_LIMIT_CODE, wait=Wait(RATE_LIMIT, limited.until))
         except Exception:
@@ -429,8 +457,9 @@ class AccountWorker:
     """The one consumer for one channel account. Every attempt for the account passes through it, one at a time, so two attempts for one account never race. A
     Delivery of another account is refused. (The queue that gives the worker its single consumer belongs to the channel's infrastructure; this is the rule it keeps.)"""
 
-    def __init__(self, deliveries: Deliveries, transport: Transport, channel: str, account_id: str, *, spacing_minutes: int | None = None, posts: "LastPosts | None" = None):
+    def __init__(self, deliveries: Deliveries, transport: Transport, channel: str, account_id: str, *, spacing_minutes: int | None = None, posts: "LastPosts | None" = None, pacing_groups: Mapping[str, int] | None = None):
         self.spacing_minutes = spacing_minutes   # the owner's post spacing for this account (``settings.spacing_minutes``); None means none
+        self.pacing_groups = pacing_groups
         self.attempts = Attempts(deliveries, posts)
         self.deliveries = deliveries
         self.transport = transport
@@ -451,7 +480,7 @@ class AccountWorker:
         now = now or now_iso()
         self._mine(delivery)
         self.handled.append(delivery)
-        row, entry = self.attempts.open(delivery, by=by, now=now, spacing_minutes=self.spacing_minutes)
+        row, entry = self.attempts.open(delivery, by=by, now=now, spacing_minutes=self.spacing_minutes, pacing_groups=self.pacing_groups)
         self.attempts.hand_over(row, entry, self.transport, by=by, now=now)
         return self._counted(self.attempts.read(delivery, entry, self.transport, by=by, now=now), by=by, now=now)
 

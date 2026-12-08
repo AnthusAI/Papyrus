@@ -137,3 +137,23 @@ def delivery_posted_at(context, key, channel, account, when):
     row = row_for(context, key, channel, account)
     entry = {"number": 1, "at": when, "eventId": f"delivery:{row['id']}:a1", "outcome": "sent", "closedAt": when, "by": "worker", "version": 1}
     context.deliveries._change(row, {"attempts": [entry], "state": "sent"}, by="history", note="posted before spacing was recorded", now=when)
+
+
+@step('the Story "{lineage:Q}" has distribution tier "{tier:Q}"')
+def story_distribution(context, lineage, tier):
+    context.backend.upsert("Item", {"id": context.stories[lineage].item_id, "distributionTier": tier})
+
+
+@step('one X runner serves the account "{account:Q}" with a 60-minute gap and a 720-minute featured group')
+def runner_with_group(context, account):
+    from papyrus_content.announcements.x_runner import XRunner
+
+    settings = {f"x#{account}": {"minMinutes": 60, "groups": {
+        "feature-slot": {"sourceField": "distributionTier", "sourceValue": "featured", "minutes": 720},
+    }}}
+    context.x_runner = XRunner(context.deliveries, None, channel_of(context), SendingControl(settings, posts_of(context)), by="worker")
+
+
+@step('the X runner sends the Delivery of "{key:Q}" for "{channel:Q}" "{account:Q}"')
+def send_with_x_runner(context, key, channel, account):
+    attempt(context, lambda: context.x_runner.send(row_for(context, key, channel, account)["id"], now=context.now))

@@ -70,18 +70,18 @@ const attention: TodayAttentionEntry[] = [
   {
     kind: "run", id: "run-t3", outcome: "unknown", mark: "!", words: "Outcome unknown", reason: "interrupted", title: "Translate", automationId: null, procedureKey: "translate_story",
     subject: { type: "story", id: "eternal-october" }, subjectWords: "story eternal-october", neededAt: "2026-11-16T14:30:00Z", neededLocal: "9:30 AM", error: null,
-    action: { kind: "settle", words: "Settle", runId: "run-t3", command: "papyrus automations acknowledge --run run-t3",
+    action: { kind: "settle", words: "Settle", runId: "run-t3", command: "papyrus procedures acknowledge-run --run run-t3",
               note: "Look at what it wrote, then settle it: the run leaves this list and stays in the history as Outcome unknown." },
   },
   {
     kind: "run", id: "run-t2", outcome: "failed", mark: "✗", words: "Failed", reason: "timed_out", title: "Translate", automationId: null, procedureKey: "translate_story",
     subject: null, subjectWords: null, neededAt: "2026-11-16T13:44:00Z", neededLocal: "8:44 AM", error: "timed out after 840 s",
-    action: { kind: "acknowledge", words: "Acknowledge", runId: "run-t2", command: "papyrus automations acknowledge --run run-t2", note: null },
+    action: { kind: "acknowledge", words: "Acknowledge", runId: "run-t2", command: "papyrus procedures acknowledge-run --run run-t2", note: null },
   },
   {
     ...overdueDelivery, kind: "overdue", record: "Delivery", dueLocal: "6:00 AM",
     action: { kind: "wake_now", words: "Wake now", available: true, note: "Wake now sends this record's own timer wake again, with the same key, so it runs once.",
-              command: "papyrus agents wake-overdue --record Delivery --id announcement-daily#email#site#g1 --reason TEXT" },
+              command: "papyrus procedures wake-overdue --record Delivery --id announcement-daily#email#site#g1 --reason TEXT" },
   },
 ];
 

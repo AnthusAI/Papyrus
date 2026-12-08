@@ -166,9 +166,50 @@ async function main() {
     assert.equal(sent.kind, "reader"); assert.equal((sent.principal as { kind: string }).kind, "reader"); assert.ok(!JSON.stringify(sent).includes("server-token"));
   }
 
-  // The renewable staff provider is off unless the site opts in, and then it round-trips through the pending request.
+  // The renewable staff provider follows the site's own outputs: on with a complete, matching staff client; off without it or when its redirect is not this site's callback.
+  const staffOutputs = (staff: Record<string, unknown>) => ({ custom: { mcpOAuth: { staff } } });
+  const cognito = { clientId: "mcp-client", redirectUri: `${origin}/mcp/callback`, authorizeEndpoint: "https://pool.auth.us-east-1.amazoncognito.com/oauth2/authorize" };
+  assert.equal(renewableStaffProvider(origin, null), undefined);
   assert.equal(renewableStaffProvider(origin, {}), undefined);
-  assert.equal(renewableStaffProvider(origin, { PAPYRUS_MCP_RENEWABLE_STAFF: "false", PAPYRUS_MCP_COGNITO_CLIENT_ID: "client" }), undefined);
+  assert.equal(renewableStaffProvider(origin, { custom: { mcpOAuth: { lambda: "x" } } }), undefined);
+  assert.equal(renewableStaffProvider(origin, staffOutputs({ ...cognito, clientId: "" })), undefined);
+  assert.equal(renewableStaffProvider(origin, staffOutputs({ ...cognito, authorizeEndpoint: undefined })), undefined);
+  assert.equal(renewableStaffProvider(origin, staffOutputs({ ...cognito, redirectUri: "https://other.test/mcp/callback" })), undefined);
+  {
+    const configured = renewableStaffProvider(origin, staffOutputs(cognito))!;
+    const url = new URL(configured.start({ state: "st", nonce: "n1", challenge: "ch" }));
+    assert.equal(url.origin + url.pathname, cognito.authorizeEndpoint);
+    assert.deepEqual([url.searchParams.get("client_id"), url.searchParams.get("redirect_uri")], ["mcp-client", cognito.redirectUri]);
+    // The old environment switch no longer does anything.
+    process.env.PAPYRUS_MCP_RENEWABLE_STAFF = "true"; process.env.PAPYRUS_MCP_COGNITO_CLIENT_ID = "env-client";
+    assert.equal(renewableStaffProvider(origin, {}), undefined);
+    delete process.env.PAPYRUS_MCP_RENEWABLE_STAFF; delete process.env.PAPYRUS_MCP_COGNITO_CLIENT_ID;
+  }
+  // With the provider configured, a signed-in newsroom staff member goes to the provider, never to a short browser-session grant.
+  {
+    const provider = renewableStaffProvider(origin, staffOutputs(cognito))!;
+    const alone = site({ provider, staff: () => staffIdentity() });
+    const handle = await alone.start();
+    const redirect = await alone.app.consent(get(handle));
+    assert.equal(redirect.status, 303);
+    const idp = location(redirect);
+    assert.equal(idp.origin + idp.pathname, cognito.authorizeEndpoint); assert.equal(idp.searchParams.get("client_id"), "mcp-client");
+    assert.equal(alone.service.operations("pending_provider_start").length, 1); assert.equal(alone.service.operations("pending_approve").length, 0);
+    // With a reader session as well the choice is explicit, and choosing staff still starts the provider rather than approving.
+    const both = site({ provider, staff: () => staffIdentity(), reader: () => readerIdentity });
+    const bothHandle = await both.start();
+    const page = await both.app.consent(get(bothHandle)); assert.equal(page.status, 200);
+    const csrf = await csrfOf(page);
+    const chosen = await both.app.consent(post(bothHandle, { csrf, decision: "allow", identity: "staff" }));
+    assert.equal(chosen.status, 303); assert.equal(location(chosen).origin + location(chosen).pathname, cognito.authorizeEndpoint);
+    assert.equal(both.service.operations("pending_approve").length, 0);
+    // Reader behaviour is unchanged.
+    const reader = site({ provider, reader: () => readerIdentity });
+    const readerHandle = await reader.start();
+    const readerCsrf = await csrfOf(await reader.app.consent(get(readerHandle)));
+    const readerDone = await reader.app.consent(post(readerHandle, { csrf: readerCsrf, decision: "allow", identity: "reader" }));
+    assert.match(location(readerDone).searchParams.get("code")!, /^code-1-reader/);
+  }
   {
     const off = site({ staff: () => null });
     const cookie = await off.start();

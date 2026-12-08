@@ -299,7 +299,7 @@ def step(context):
 @then('the audit events record only stage, outcome and an opaque grant identifier')
 def step(context):
     assert [(e['stage'], e['outcome']) for e in context.events] == [('refresh', 'ok'), ('refresh', 'replay_revoked')]
-    assert all(set(e) == {'stage', 'outcome', 'grant'} for e in context.events)
+    assert all({'stage', 'outcome', 'grant'} <= set(e) <= {'stage', 'outcome', 'grant', 'kind', 'expires'} for e in context.events)
     for secret in (*context.tokens.values(), context.person['accessToken'], context.person['idToken']):
         assert str(secret) not in context.audit_text
 
@@ -416,3 +416,34 @@ def step(context): run_pending_staff(context, "escrowed_and_exchanged_only_when"
 
 @then('the pending record no longer holds the code')
 def step(context): run_pending_staff(context, "escrowed_and_exchanged_only_when")
+
+
+# --- Grant decision logging through the function handler ---------------------------------------------------------
+
+def run_handler_logging_test(context):
+    if not hasattr(context, 'handler_logging_run'):
+        import subprocess
+        folder = Path(__file__).resolve().parents[2] / 'amplify/functions/mcp-oauth'
+        done = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-k', 'grant_decisions_are_logged', 'test_handler.py'], cwd=folder, capture_output=True, text=True, timeout=300)
+        assert done.returncode == 0 and 'passed' in done.stdout, done.stdout + done.stderr
+        context.handler_logging_run = done
+
+
+@given('the grant function receives a pending authorization and an approval')
+def step(context):
+    pass
+
+
+@when('each decision is logged')
+def step(context):
+    run_handler_logging_test(context)
+
+
+@then('every line is JSON with only the stage, outcome, opaque grant identifier, grant kind and expiry')
+def step(context):
+    run_handler_logging_test(context)
+
+
+@then('no code, token or upstream credential appears in it')
+def step(context):
+    run_handler_logging_test(context)

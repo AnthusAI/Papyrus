@@ -112,9 +112,13 @@ def test_the_command_needs_a_reference_a_section_and_a_hub_model(monkeypatch):
 
 
 def test_the_papyrus_command_routes_references_promote(monkeypatch):
+    from papyrus import cli as papyrus_cli
+    from papyrus_content import references_commands
+
     seen = []
-    monkeypatch.setattr(cli_module, "references_promote", lambda flags: seen.append(flags))
-    cli_module.dispatch("references", "promote", ["reference-1", "--section", "models"])
+    monkeypatch.setattr(references_commands, "references_promote", lambda flags: seen.append(flags))
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")   # an operator command: the run names its lane
+    assert papyrus_cli.main(["references", "promote-to-article", "reference-1", "--section", "models"]) == 0
     assert seen == [["reference-1", "--section", "models"]]
 
 

@@ -82,7 +82,7 @@ Inside a tier, Reciprocal Rank Fusion, `1 / (60 + rank)` summed over the lanes a
 
 ## From the command line
 
-`papyrus references search "agent memory" [--site HOST] [--show unrated|rated|all] [--limit N] [--cursor C] [--json]` asks the same query with the `papyrus login` session. It is read-only: one query, no mutation, no AWS credentials. Without `--json` it lists each Reference with how it matched and the next cursor.
+`papyrus references search <words>` no longer asks this query: it reads the site's [search document](search-document.md) (words only, best first). The by-meaning search stays here, on the References page, and its command-line client (`references_search_cli.operator_reference_search`) is kept as library code for a follow-up, `papyrus references search --by-meaning`.
 
 ## Deploying
 

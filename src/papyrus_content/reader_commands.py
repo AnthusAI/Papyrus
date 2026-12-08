@@ -1,4 +1,4 @@
-"""``papyrus reader feedback export``: reader comments as steering feedback for the Cyclotron loop (docs/reader-steering.md)."""
+"""``papyrus readers export-feedback``: reader comments as steering feedback for the Cyclotron loop (docs/reader-steering.md)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def valid_since(value: str) -> str:
 
 def reader_feedback(flags: list[str]) -> None:
     if not flags or flags[0] != "export":
-        raise ValueError("Usage: papyrus reader feedback export [--since ISO_TIME] [--out FILE]")
+        raise ValueError("Usage: papyrus readers export-feedback [--since ISO_TIME] [--out FILE]")
     options = parse_options(flags[1:])
     since_text = normalize_string(options.get("since"))
     since = valid_since(since_text) if since_text else None
@@ -33,3 +33,8 @@ def reader_feedback(flags: list[str]) -> None:
         print(f"reader\tfeedback\texport\t{len(text.splitlines())}\t{out}", file=sys.stderr)
     else:
         sys.stdout.write(text)
+
+
+def reader_feedback_export(argv: list[str]) -> None:
+    """``papyrus readers export-feedback [--since ISO_TIME] [--out FILE]``: the words after the command, with the sub-command ``reader_feedback`` always read."""
+    reader_feedback(["export", *argv])

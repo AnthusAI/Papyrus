@@ -829,7 +829,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def home_page_reader_keys(self) -> frozenset[str]:
         """The keys of the listing pages whose authored source places a home-page include (``kind="references"`` or ``kind="threads"``).
 
-        Only these pages read the home-page snapshot, so only these are rewritten when it changes (``papyrus home-page snapshot``)."""
+        Only these pages read the home-page snapshot, so only these are rewritten when it changes (``papyrus system pages write-home-page-snapshot``)."""
         keys: set[str] = set()
         for custom in self.standard.pages:
             if custom.source and self._reads_home_page(custom.source, f"pages.{custom.id}"):
@@ -1986,7 +1986,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if forum is not None and key.startswith(f"{forum.thread_base}/") and key.endswith((".html", ".md")):
             return True    # a thread page, and its twin, goes when the thread stops being public
         if key.startswith(DATA_PREFIX):
-            return False   # the knowledge snapshot belongs to `papyrus knowledge snapshot`; reconcile leaves it alone
+            return False   # the knowledge snapshot belongs to `papyrus knowledge snapshot write`; reconcile leaves it alone
         if owns_public_data_key(key):
             return True
         if key.startswith(f"{home_page_lists.LIST_DIRECTORY}/") and key.endswith(".json"):

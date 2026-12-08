@@ -1,5 +1,20 @@
 from behave import given, when, then
+from papyrus_content.command_registry import BY_PATH
 from papyrus_content.mcp_tools import Principal, StaffReads, call_tool
+
+
+def envelope(context, *argv, body=None):
+    """Run one papyrus command line as the staff identity: the right tool for the command, and the whole answer. A failure from the site is raised as it is."""
+    verb = next(BY_PATH[tuple(argv[:size])] for size in (3, 2) if tuple(argv[:size]) in BY_PATH)
+    tool = "papyrus_write" if verb.access == "write" else "papyrus"
+    return call_tool(context.principal, tool, {"argv": list(argv), **({"body": body} if body else {})}, staff=context.staff)
+
+
+def papyrus(context, *argv, body=None):
+    """The ``result`` of a command that ran; an answer that is a refusal in the envelope fails the step."""
+    answer = envelope(context, *argv, body=body)
+    assert answer["ok"] is True, answer
+    return answer["result"]
 
 
 class Site:
@@ -35,8 +50,8 @@ def reader(context):
 
 @when('the editor asks for the Story and its evidence')
 def read_story(context):
-    context.story = call_tool(context.principal, "stories_show", {"lineageId": "story"}, staff=context.staff)
-    context.evidence = call_tool(context.principal, "stories_evidence", {"lineageId": "story"}, staff=context.staff)
+    context.story = papyrus(context, 'stories', 'show', 'story')
+    context.evidence = papyrus(context, 'stories', 'list-evidence', 'story')
 
 
 @then('the tools return the current Story version and the evidence lineage')
@@ -47,22 +62,19 @@ def story_result(context):
 
 @when('the editor decides a Reference without a conditional-write adapter')
 def stale(context):
-    context.staff.available_tools = frozenset()
-    try:
-        call_tool(context.principal, "references_decide", {"lineageId": "ref", "expectedCurrentVersionId": "ref-v1", "expectedRevision": "old", "decision": "accept"}, staff=context.staff)
-    except RuntimeError as error:
-        context.error = error
+    context.staff.available_commands = frozenset()
+    context.answer = envelope(context, 'references', 'approve', 'ref', '--version-id', 'ref-v1', '--revision', 'old')
 
 
 @then('the decision is refused without changing the Reference')
 def refused(context):
-    assert context.error
+    assert context.answer["ok"] is False and context.answer["error"]["code"] == "unavailable", context.answer
 
 
 @when('the reader asks for the Story')
 def forbidden(context):
     try:
-        call_tool(context.principal, "stories_show", {"lineageId": "story"}, staff=context.staff)
+        call_tool(context.principal, "papyrus", {"argv": ["stories", "show", "story"]}, staff=context.staff)
     except PermissionError as error:
         context.error = error
 
@@ -137,8 +149,10 @@ def declared_other_tenant_site(context):
 def tenant_handler(context, declared):
     import os
     context.handler = private_handler()
-    context.saved_environment = {key: os.environ.get(key) for key in ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")}
-    os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_TENANT_ID": "account", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT": "true"})
+    context.saved_environment = {key: os.environ.get(key) for key in ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_SEARCH_DOCUMENT_BUCKET")}
+    saved = dict(context.saved_environment)
+    context.add_cleanup(lambda: [os.environ.pop(key, None) if value is None else os.environ.__setitem__(key, value) for key, value in saved.items()])
+    os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_TENANT_ID": "account", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT": "true", "PAPYRUS_SEARCH_DOCUMENT_BUCKET": "search-bucket"})
     if declared:
         os.environ["PAPYRUS_SINGLE_PUBLICATION_BACKEND"] = "true"
     else:
@@ -158,7 +172,15 @@ def tenant_undeclared_handler(context):
 @when("the editor lists the site's tools")
 def list_staff_tools(context):
     import os
-    context.result = context.handler.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
+    principal = {"kind": "staff", "subject": "editor", "idToken": "token"}
+    seen, original = [], context.handler.list_tools
+    context.handler.list_tools = lambda who, staff=None, reader=None: seen.append(staff) or original(who, staff=staff, reader=reader)
+    context.result = context.handler.handler({"operation": "list", "principal": principal}, None)
+    context.available = set(seen[0].available_commands)
+    context.help = {}
+    for group in ("references", "assignments", "reviews"):   # the help the agent reads lists only the commands the site runs
+        answer = context.handler.handler({"operation": "call", "principal": principal, "name": "papyrus", "arguments": {"command": f"{group} --help"}}, None)
+        context.help[group] = answer["structuredContent"]
     for key, value in context.saved_environment.items():
         if value is None:
             os.environ.pop(key, None)
@@ -166,24 +188,27 @@ def list_staff_tools(context):
             os.environ[key] = value
 
 
-@then('the Reference read, decision and rating tools are offered and no assignment, review, evidence or Concept tool is')
+@then('the Reference read, decision and rating commands are offered and no assignment, review, evidence or Concept command is')
 def reference_tools_offered(context):
-    names = {tool["name"] for tool in context.result["tools"]}
-    offered = {"references_show", "references_search", "references_decide", "references_set-stars"}
-    assert offered <= names
-    assert not {name for name in names if name.startswith(("references_", "assignments_", "reviews_"))} - offered
-    assert not names & {"stories_evidence", "references_concept-get", "references_concept-search"}
+    assert {tool["name"] for tool in context.result["tools"]} == {"papyrus", "papyrus_write"}
+    offered = {"references show", "references search", "references approve", "references reject", "references set-rating"}
+    assert offered <= context.available
+    assert not {words for words in context.available if words.startswith(("assignments ", "reviews "))}
+    assert not context.available & {"stories list-evidence", "knowledge concepts show", "knowledge concepts search"}
+    assert context.help["references"]["ok"] is True and "approve" in context.help["references"]["result"]["text"]
+    assert context.help["assignments"]["ok"] is False and context.help["reviews"]["ok"] is False
 
 
-@then('no Reference tool is offered')
+@then('no Reference command is offered')
 def no_reference_tool(context):
-    assert not {tool["name"] for tool in context.result["tools"] if tool["name"].startswith("references_")}
+    assert not {words for words in context.available if words.startswith("references ")}
+    assert context.help["references"]["ok"] is False
 
 
 @when('the editor opens the Reference by its lineage')
 def open_reference(context):
     try:
-        context.result = call_tool(context.principal, "references_show", {"lineageId": "ref"}, staff=context.staff)
+        context.result = papyrus(context, 'references', 'show', 'ref')
     except PermissionError as error:
         context.error = error
 
@@ -202,7 +227,7 @@ def reference_refused(context):
 @when('the agent accepts the Reference shown on the card')
 def accept_reference(context):
     try:
-        context.result = call_tool(context.principal, "references_decide", {"lineageId": "ref", "expectedCurrentVersionId": "ref-v2", "expectedRevision": "revision", "decision": "accept"}, staff=context.staff)
+        context.result = papyrus(context, 'references', 'approve', 'ref', '--version-id', 'ref-v2', '--revision', 'revision')
     except PermissionError as error:
         context.error = error
 
@@ -217,7 +242,7 @@ def decision_result(context):
 @when('the agent rates the Reference shown on the card with four stars')
 def rate_reference(context):
     try:
-        context.result = call_tool(context.principal, "references_set-stars", {"lineageId": "ref", "expectedCurrentVersionId": "ref-v2", "expectedRevision": "revision", "stars": 4}, staff=context.staff)
+        context.result = papyrus(context, 'references', 'set-rating', 'ref', '--version-id', 'ref-v2', '--revision', 'revision', '--stars', '4')
     except PermissionError as error:
         context.error = error
 
@@ -232,7 +257,7 @@ def rating_result(context):
 @when('the agent rates an outdated Reference card')
 def stale_rating(context):
     try:
-        call_tool(context.principal, "references_set-stars", {"lineageId": "ref", "expectedCurrentVersionId": "ref-v1", "expectedRevision": "old", "stars": 4}, staff=context.staff)
+        papyrus(context, 'references', 'set-rating', 'ref', '--version-id', 'ref-v1', '--revision', 'old', '--stars', '4')
     except ValueError as error:
         context.error = error
 
@@ -246,7 +271,7 @@ def rating_refused(context):
 @when('the agent accepts an outdated Reference card')
 def stale_reference(context):
     try:
-        call_tool(context.principal, "references_decide", {"lineageId": "ref", "expectedCurrentVersionId": "ref-v1", "expectedRevision": "old", "decision": "accept"}, staff=context.staff)
+        papyrus(context, 'references', 'approve', 'ref', '--version-id', 'ref-v1', '--revision', 'old')
     except ValueError as error:
         context.error = error
 
@@ -318,7 +343,7 @@ def foreign_assignment(context):
 @when('the editor opens that Assignment')
 def open_foreign_assignment(context):
     try:
-        call_tool(context.principal, "assignments_show", {"id": "assignment"}, staff=context.staff)
+        papyrus(context, 'assignments', 'show', 'assignment')
     except (ValueError, PermissionError) as error:
         context.error = error
 
@@ -361,14 +386,32 @@ def connect(context, site):
     context.staff = StaffReads(site)
 
 
+def connect_document(context, rows=(), references=(), tenant=""):
+    """The search document those rows would produce, read through the real reader; the Stories and References are written by the stream consumer."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from ranked_discovery_support import SearchSite
+
+    site = SearchSite(tenant=tenant)
+    for row in rows:
+        site.stream("Item", None, {**row, "headStageKey": row["stage"]})
+    for row in references:
+        site.stream("Reference", None, {**row, "feedStateKey": "feed#pending"})
+    site.built()
+    context.search_site = site
+    context.principal = Principal("staff", "editor")
+    context.staff = site.staff()
+
+
 @given('an editor connected to a site with a searchable Story')
 def searchable_story(context):
-    connect(context, StoryTable([story_row(1, title="Example"), story_row(2, title="Example two"), story_row(3, title="Example three")]))
+    connect_document(context, [story_row(1, title="Example"), story_row(2, title="Example two"), story_row(3, title="Example three")])
 
 
 @when('the editor searches for the Story with a page size of two')
 def search_story(context):
-    context.result = call_tool(context.principal, "stories_search", {"query": "Example", "limit": 2}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'search', 'Example', '--limit', '2')
 
 
 @then('the result contains the Story and a continuation token')
@@ -396,7 +439,7 @@ def open_review(context):
 @when('the agent answers the current review with feedback')
 def answer_current_review(context):
     try:
-        context.result = call_tool(context.principal, "reviews_answer", {"id": "review", "expectedRevision": "revision", "decision": "feedback", "feedback": "Revise the lead."}, staff=context.staff)
+        context.result = papyrus(context, 'reviews', 'answer', 'review', '--revision', 'revision', '--decision', 'feedback', '--feedback', 'Revise the lead.')
     except ValueError as error:
         context.error = error
 
@@ -410,7 +453,7 @@ def review_answer_result(context):
 @when('the agent answers an outdated review')
 def answer_old_review(context):
     try:
-        call_tool(context.principal, "reviews_answer", {"id": "review", "expectedRevision": "old", "decision": "approve"}, staff=context.staff)
+        papyrus(context, 'reviews', 'answer', 'review', '--revision', 'old', '--decision', 'approve')
     except ValueError as error:
         context.error = error
 
@@ -430,7 +473,7 @@ def publish_review(context):
 @when('the agent tries to approve the publish request')
 def approve_publish_review(context):
     try:
-        call_tool(context.principal, "reviews_answer", {"id": "review", "expectedRevision": "revision", "decision": "approve"}, staff=context.staff)
+        papyrus(context, 'reviews', 'answer', 'review', '--revision', 'revision', '--decision', 'approve')
     except PermissionError as error:
         context.error = error
 
@@ -467,7 +510,7 @@ def rateable_story(context):
 @when('the agent gives that Story four stars')
 def rate_story(context):
     card = context.staff.story_get(context.principal, lineageId="story")["story"]
-    context.result = call_tool(context.principal, "stories_set-stars", {"lineageId": "story", "expectedCurrentVersionId": card["id"], "expectedRevision": card["revision"], "stars": 4}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'set-rating', 'story', '--version-id', card['id'], '--revision', card['revision'], '--stars', '4')
     context.previous_revision = card["revision"]
 
 
@@ -480,7 +523,7 @@ def rated_story(context):
 @when('the agent rates the Story from an outdated card')
 def rate_old_story(context):
     try:
-        call_tool(context.principal, "stories_set-stars", {"lineageId": "story", "expectedCurrentVersionId": "story-v1", "expectedRevision": '["2026-11-01T10:00:00Z",null]', "stars": 4}, staff=context.staff)
+        papyrus(context, 'stories', 'set-rating', 'story', '--version-id', 'story-v1', '--revision', '["2026-11-01T10:00:00Z",null]', '--stars', '4')
     except ValueError as error:
         context.error = error
 
@@ -494,7 +537,7 @@ def stale_story_rating(context):
 @when('the reader tries to rate a Story')
 def reader_rates_story(context):
     try:
-        call_tool(context.principal, "stories_set-stars", {"lineageId": "story", "expectedCurrentVersionId": "story-v1", "expectedRevision": '["2026-11-01T10:00:00Z",null]', "stars": 4}, staff=context.staff)
+        papyrus(context, 'stories', 'set-rating', 'story', '--version-id', 'story-v1', '--revision', '["2026-11-01T10:00:00Z",null]', '--stars', '4')
     except PermissionError as error:
         context.error = error
 
@@ -512,7 +555,7 @@ def draft_site(context):
 
 @when('the agent saves a new draft and its check is unavailable')
 def save_draft_unchecked(context):
-    context.result = call_tool(context.principal, "stories_save-draft", {"lineageId": "story", "expectedCurrentVersionId": "story-v1", "body": "New draft.", "reason": "Revision"}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'save-revision', 'story', '--version-id', 'story-v1', '--reason', 'Revision', body='New draft.')
 
 
 @then('the tool reports both the saved draft and the check status')
@@ -524,7 +567,7 @@ def saved_draft_and_check(context):
 
 @when('the editor asks for the next Story procedure steps')
 def next_story_steps(context):
-    context.result = call_tool(context.principal, "stories_next", {"lineageId": "story"}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'next-steps', 'story')
 
 
 @then('the direction and research steps are reported as unknown')
@@ -547,7 +590,7 @@ def publish_request_site(context):
 
 @when('the agent requests publication for the current Story')
 def request_story_publish(context):
-    context.result = call_tool(context.principal, "stories_request-publish", {"lineageId": "story", "expectedCurrentVersionId": "story-v1"}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'request-publish', 'story', '--version-id', 'story-v1')
 
 
 @then('the tool reports a pending human approval request')
@@ -559,12 +602,12 @@ def pending_publish_request(context):
 def oldest_match(context):
     rows = [story_row(n) for n in range(1, 121)]
     rows[-1]["title"] = "An AGENT story"
-    connect(context, StoryTable(rows))
+    connect_document(context, rows)
 
 
 @when('the editor searches for a word in any letter case')
 def search_any_case(context):
-    context.result = call_tool(context.principal, "stories_search", {"query": "agent", "limit": 5}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'search', 'agent', '--limit', '5')
 
 
 @then('the result holds the match and no continuation token')
@@ -575,12 +618,12 @@ def match_without_token(context):
 
 @given('an editor connected to a site with a published, a spiked and a retired Story that match')
 def inactive_stories(context):
-    connect(context, StoryTable([story_row(1), story_row(2, stage="spiked"), story_row(3, stage="retired")]))
+    connect_document(context, [story_row(1), story_row(2, stage="spiked"), story_row(3, stage="retired")])
 
 
 @when('the editor searches for the Stories')
 def search_stories(context):
-    context.result = call_tool(context.principal, "stories_search", {"query": "story"}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'search', 'story')
 
 
 @then('only the published Story is listed')
@@ -588,9 +631,9 @@ def only_published(context):
     assert [row["lineageId"] for row in context.result["stories"]] == ["s1"]
 
 
-@when('the editor searches for the Stories including inactive ones')
+@when('the editor searches for the Stories including archived ones')
 def search_inactive(context):
-    context.result = call_tool(context.principal, "stories_search", {"query": "story", "includeInactive": True}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'search', 'story', '--include-archived')
 
 
 @then('all three Stories are listed')
@@ -613,7 +656,7 @@ def story_with_links(context):
 
 @when('the editor opens the Story')
 def open_story(context):
-    context.result = call_tool(context.principal, "stories_show", {"lineageId": "x"}, staff=context.staff)["story"]
+    context.result = papyrus(context, 'stories', 'show', 'x')["story"]
 
 
 @then('the card shows the slug, address, subtitle, blurb, authors, publication time, front matter, Reference and Concept')
@@ -637,7 +680,7 @@ def two_version_story(context):
 
 @when("the editor lists the Story's versions")
 def list_versions(context):
-    context.result = call_tool(context.principal, "stories_versions", {"lineageId": "x"}, staff=context.staff)["versions"]
+    context.result = papyrus(context, 'stories', 'list-versions', 'x')["versions"]
 
 
 @then('no version carries its text')
@@ -649,7 +692,7 @@ def versions_without_text(context):
 
 @when('the editor reads the first version')
 def read_first_version(context):
-    context.result = call_tool(context.principal, "stories_show", {"lineageId": "x", "version": 1}, staff=context.staff)["story"]
+    context.result = papyrus(context, 'stories', 'show', 'x', '--version', '1')["story"]
 
 
 @then("that version's text is returned")
@@ -663,18 +706,19 @@ def rated_published_story(context):
     connect(context, StoryTable(versions=[row]))
 
 
-@then('the answer names no command line or local file')
+@then('the answer names no command line or local file outside its suggestions')
 def no_commands(context):
     import json
-    text = json.dumps(context.result)
+    text = json.dumps({key: value for key, value in context.result.items() if key != "suggest"})   # the suggestions are grammar lines the tools themselves accept
     for unrunnable in ("papyrus ", ".agents/", "docs/", "SKILL.md"):
         assert unrunnable not in text
+    assert all(entry["command"].startswith("papyrus stories ") for entry in context.result.get("suggest", []))
 
 
 @then('the answer is short and shows the Story as rated')
 def short_and_rated(context):
     import json
-    assert len(json.dumps(context.result)) < 4000
+    assert len(json.dumps({key: value for key, value in context.result.items() if key != "suggest"})) < 4000   # the procedure itself stays brief; each suggestion is one command line
     assert {row["key"]: row["state"] for row in context.result["procedure"]["steps"]}["rated"] == "done"
 
 
@@ -682,7 +726,7 @@ def short_and_rated(context):
 def ask_missing_story(context):
     from papyrus_content.mcp_tools import ToolError
     try:
-        call_tool(context.principal, "stories_show", {"lineageId": "does-not-exist-123"}, staff=context.staff)
+        papyrus(context, 'stories', 'show', 'does-not-exist-123')
     except ToolError as error:
         context.refusal = error
 
@@ -694,16 +738,13 @@ def refusal_not_found(context):
 
 @when('the editor searches with a page size of five hundred')
 def search_too_many(context):
-    from papyrus_content.mcp_tools import ToolError
-    try:
-        call_tool(context.principal, "stories_search", {"query": "x", "limit": 500}, staff=context.staff)
-    except ToolError as error:
-        context.refusal = error
+    context.answer = envelope(context, 'stories', 'search', 'x', '--limit', '500')
 
 
 @then('the refusal is invalid_argument and names the limit field')
 def refusal_invalid(context):
-    assert context.refusal.code == "invalid_argument" and context.refusal.field == "limit" and "limit" in context.refusal.message
+    error = context.answer["error"]
+    assert context.answer["ok"] is False and error["code"] == "invalid_argument" and "limit" in error["message"], context.answer
 
 
 @when('the site-tools service is asked for a Story that does not exist')
@@ -715,71 +756,50 @@ def service_missing_story(context):
     spec.loader.exec_module(handler)
     handler.StaffReads = lambda *args, **kwargs: context.staff
     handler.UserPoolClient = lambda *args, **kwargs: object()
+    previous = os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT")
+    context.add_cleanup(lambda: os.environ.pop("PAPYRUS_GRAPHQL_ENDPOINT", None) if previous is None else os.environ.__setitem__("PAPYRUS_GRAPHQL_ENDPOINT", previous))
     os.environ["PAPYRUS_GRAPHQL_ENDPOINT"] = "https://example.org/graphql"
     context.answer = handler.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
-                                      "name": "stories_show", "arguments": {"lineageId": "does-not-exist-123"}}, None)
+                                      "name": "papyrus", "arguments": {"argv": ["stories", "show", "does-not-exist-123"]}}, None)
 
 
 @then('the service answers not_found without any internal detail')
 def service_not_found(context):
-    assert context.answer["isError"] and context.answer["structuredContent"]["code"] == "not_found"
-    assert "arn:" not in context.answer["structuredContent"]["message"] and "Traceback" not in context.answer["structuredContent"]["message"]
+    error = context.answer["structuredContent"]["error"]
+    assert context.answer["isError"] and error["code"] == "not_found" and error["usage"].startswith("papyrus stories show")
+    assert "arn:" not in error["message"] and "Traceback" not in error["message"]
 
 
 # PPY-cda09c, PPY-54a87e, PPY-f02343
 
 @when('the editor searches for a phrase no Story contains')
 def search_nothing(context):
-    context.result = call_tool(context.principal, "stories_search", {"query": "zzz-no-such-phrase"}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'search', 'zzz-no-such-phrase')
 
 
 @then('the result holds no Stories and no continuation token')
 def nothing_found(context):
-    assert context.result == {"stories": [], "nextToken": None}
+    assert context.result["stories"] == [] and context.result["nextToken"] is None and context.result["total"] == 0
 
 
-class Ticks:
-    """A clock that moves one second each time it is read."""
-
-    def __init__(self):
-        self.now = 0.0
-
-    def __call__(self):
-        self.now += 1.0
-        return self.now
-
-
-@given('an editor connected to a site of many Stories whose search budget is spent after one page')
-def budget_site(context):
+@given('an editor connected to a site of many Stories whose oldest two match')
+def many_stories(context):
     rows = [story_row(n) for n in range(1, 61)]
     rows[-1]["title"] = "An AGENT story"
     rows[-2]["title"] = "Another AGENT story"
-    connect(context, StoryTable(rows))
-    context.staff.clock = Ticks()
-    context.staff.scan_budget = 20.0
+    connect_document(context, rows)
 
 
-@when('the editor searches for a phrase that only the oldest Stories contain')
+@when('the editor searches for a phrase that only the oldest Stories contain with a page size of one until it is done')
 def search_oldest(context):
-    context.result = call_tool(context.principal, "stories_search", {"query": "agent"}, staff=context.staff)
-
-
-@then('the result is partial with a continuation token and a note')
-def partial_result(context):
-    assert context.result["partial"] is True and context.result["nextToken"] and context.result["note"]
-    assert context.result["stories"] == []
-
-
-@when('the editor searches again with that continuation token until it is done')
-def search_until_done(context):
-    context.found = []
-    result = context.result
-    for _ in range(20):
+    context.found, token = [], None
+    while True:
+        result = papyrus(context, 'stories', 'search', 'agent', '--limit', '1', *(['--next-token', token] if token else []))
+        assert result["stories"], "a page was empty while a token was offered"
         context.found += [row["lineageId"] for row in result["stories"]]
-        if not result["nextToken"]:
+        token = result["nextToken"]
+        if not token:
             break
-        context.staff.clock = Ticks()
-        result = call_tool(context.principal, "stories_search", {"query": "agent", "nextToken": result["nextToken"]}, staff=context.staff)
 
 
 @then('the oldest Stories are found')
@@ -789,9 +809,9 @@ def oldest_found(context):
 
 @given('an editor connected to a site with an original Story and a Spanish and a Chinese translation of it')
 def translated_site(context):
-    connect(context, StoryTable([story_row(1, title="Translated story", language="en"),
-                                 story_row(2, title="Historia traducida story", language="es-419", sourceLineageId="s1"),
-                                 story_row(3, title="Translated story zh", language="zh-Hans", sourceLineageId="s1")]))
+    connect_document(context, [story_row(1, title="Translated story", language="en"),
+                                story_row(2, title="Historia traducida story", language="es-419", sourceLineageId="s1"),
+                                story_row(3, title="Translated story zh", language="zh-Hans", sourceLineageId="s1")])
 
 
 @then('only the original is listed')
@@ -801,7 +821,7 @@ def only_original(context):
 
 @when('the editor searches for the Story in the language "{language}"')
 def search_in_language(context, language):
-    context.result = call_tool(context.principal, "stories_search", {"query": "story", "language": language}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'search', 'story', '--language', language)
 
 
 @then('only the Spanish translation is listed and its summary names the language')
@@ -811,7 +831,7 @@ def only_spanish(context):
 
 @when('the editor searches for the Story')
 def search_the_story(context):
-    context.result = call_tool(context.principal, "stories_search", {"query": "story"}, staff=context.staff)
+    context.result = papyrus(context, 'stories', 'search', 'story')
 
 
 def reference_row(n, **fields):
@@ -820,28 +840,19 @@ def reference_row(n, **fields):
             "predictionDecidedAt": "2026-12-01T00:00:00.000Z", "tenantId": "account", **fields}
 
 
-class ReferenceList:
-    tenant_id = "account"
-
-    def __init__(self, rows):
-        self.rows = rows
-
-    def graphql(self, query, variables):
-        assert "SearchReferences" in query
-        return {"listReferences": {"items": self.rows, "nextToken": None}}
-
-
 @when('the editor searches References for the title in another letter case')
 def search_references(context):
-    context.staff = StaffReads(ReferenceList([reference_row(7, title="Zebra Migration"), reference_row(8, title="Zebra elsewhere", tenantId="another-account")]), single_publication=True)
-    context.result = call_tool(context.principal, "references_search", {"query": "ZEBRA"}, staff=context.staff)
+    connect_document(context, references=[reference_row(7, title="Zebra Migration"), reference_row(8, title="Zebra elsewhere", tenantId="another-account")], tenant="account")
+    context.staff.single_publication = True
+    context.staff.client.tenant_id = "account"
+    context.result = papyrus(context, 'references', 'search', 'ZEBRA')
 
 
 @then('the Reference hit carries its version, revision, rating, curation status, source address and prediction')
 def reference_hit(context):
     hit = context.result["references"][0]
-    assert (hit["lineageId"], hit["id"], hit["updatedAt"], hit["revision"]) == ("r7", "r7-v1", "2026-12-01T00:07:00.000Z", "2026-12-01T00:07:00.000Z")
-    assert (hit["starRating"], hit["curationStatus"], hit["sourceUri"], hit["predictedAcceptProbability"]) == (2, "pending", "https://example.org/7", 0.8)
+    assert (hit["lineageId"], hit["id"], hit["updatedAt"]) == ("r7", "r7-v1", "2026-12-01T00:07:00.000Z")
+    assert (hit["starRating"], hit["status"], hit["sourceUri"], hit["prediction"]) == (2, "pending", "https://example.org/7", 0.8)
 
 
 @then('a Reference stamped for another publication is not in the results')
@@ -849,27 +860,18 @@ def other_tenant_reference_absent(context):
     assert [hit["lineageId"] for hit in context.result["references"]] == ["r7"]
 
 
-class PagedReferences:
-    tenant_id = "account"
-
-    def graphql(self, query, variables):
-        number = int(variables["nextToken"] or 0)
-        return {"listReferences": {"items": [reference_row(number % 50 + 1, title="Unrelated")], "nextToken": str(number + 1)}}
-
-
-@given('an editor connected to a tenant-scoped site that declares one publication with many References and no time left')
-def many_references(context):
-    context.principal = Principal("staff", "editor")
-    context.staff = StaffReads(PagedReferences(), single_publication=True)
-    context.staff.clock = Ticks()
-    context.staff.scan_budget = 0.5
+@given('an editor connected to a tenant-scoped site that declares one publication with three matching References')
+def three_references(context):
+    connect_document(context, references=[reference_row(n, title=f"Match {n}") for n in (1, 2, 3)], tenant="account")
+    context.staff.single_publication = True
+    context.staff.client.tenant_id = "account"
 
 
-@when('the editor searches References for a phrase none contains')
-def search_references_none(context):
-    context.result = call_tool(context.principal, "references_search", {"query": "no such phrase"}, staff=context.staff)
+@when('the editor searches References with a page size of two')
+def search_references_paged(context):
+    context.result = papyrus(context, 'references', 'search', 'match', '--limit', '2')
 
 
-@then('the search is partial with a continuation token')
-def reference_partial(context):
-    assert context.result["partial"] is True and context.result["nextToken"] and context.result["references"] == []
+@then('the result holds two References and a continuation token')
+def reference_page(context):
+    assert len(context.result["references"]) == 2 and context.result["nextToken"] and context.result["total"] == 3

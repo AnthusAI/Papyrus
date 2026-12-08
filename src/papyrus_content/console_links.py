@@ -1,6 +1,6 @@
 """Console links: the address of one Story, Reference, Concept, Assignment or review item in the newsroom console.
 
-One place builds every console address, so the CLI (`papyrus links`, and the `console` rows of `stories create`, `stories save-version`,
+One place builds every console address, so the CLI (`papyrus links`, and the `console` rows of `stories create`, `stories save-revision`,
 `stories show` and `references show`) and anything that wraps it print the same thing. Building an address needs no network: it is
 `console base + path`. The base is the console's own address, `https://<console host><newsroom path>`, which only the site knows
 (a console on its own host, a console at `/newsroom` of the public host, a console mounted at the root). The CLI never guesses it:

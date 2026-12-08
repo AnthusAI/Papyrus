@@ -220,6 +220,16 @@ async function main() {
   assert.equal(current().starRating, ratedBefore, "a rating on a replaced version is not written");
   table("Reference").delete("reference-fixture-v2");
   console.log("agent-guard: a star rating from an agent is guarded like a decision and accepts a pending Reference");
+  // Clearing the rating (papyrus references clear-rating): the same revision and lineage guard, no accept, and the rating and its feed key go.
+  const clearEvent = (revision: string, extra: Record<string, unknown> = {}) => ({ info: { fieldName: "agentSetReferenceStars" }, identity: editor,
+    arguments: { referenceId, lineageId: "reference-fixture", expectedRevision: revision, clear: true, ...extra } });
+  await assert.rejects(handler(clearEvent("not-the-revision")), /stale_revision/, "a card older than the row cannot clear its rating");
+  await assert.rejects(handler(clearEvent(String(current().updatedAt), { stars: 3 })), /Give stars or clear, not both/);
+  assert.equal(current().starRating, 4, "a refused clear leaves the rating");
+  const cleared = await handler(clearEvent(String(current().updatedAt))) as unknown as { ok: boolean; stars: number | null; status: string };
+  assert.deepEqual([cleared.ok, cleared.stars, cleared.status, current().starRating ?? null], [true, null, "accepted", null]);
+  assert.equal(current().curationStatus, "accepted", "clearing a rating never changes the Reference's status");
+  console.log("agent-guard: a star rating can be cleared under the same guard");
   environment.PAPYRUS_TENANT_ID = "tenant-a";
   await assert.rejects(handler(starEvent(String(current().updatedAt))), /not enabled/, "a tenant-scoped backend without the declaration refuses the rating");
   environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND = "true";

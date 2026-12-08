@@ -17,7 +17,7 @@ see [`docs/agent-loop-patterns.md`](../../docs/agent-loop-patterns.md).
 The same Python engine powers both entrypoints:
 
 - AppSync custom query: `knowledgeQuery(input: AWSJSON!): AWSJSON`
-- CLI: `poetry run papyrus knowledge query`
+- CLI: `poetry run papyrus knowledge corpus query`
 
 Keep behavior changes in `src/papyrus_knowledge_query/` so Lambda and CLI stay
 identical.
@@ -348,14 +348,14 @@ Remote execution (the default) needs no AWS credentials. Sign in once with
 `--site <host>` (or set `PAPYRUS_GRAPHQL_ENDPOINT`). The site allows the query for editors and admins;
 anyone else gets a one-line refusal. Without a session the command refuses and names `papyrus login <site>`
 and `papyrus --auth iam`: the signed-in lane is the default, and AWS credentials (`AWS_PROFILE`; SigV4, with
-`PAPYRUS_GRAPHQL_ENDPOINT`) are used only when the operator lane is named (`papyrus --auth iam knowledge query ...`
+`PAPYRUS_GRAPHQL_ENDPOINT`) are used only when the operator lane is named (`papyrus --auth iam knowledge corpus query ...`
 or `PAPYRUS_GRAPHQL_AUTH=iam`). `--execution auto` never turns a missing session into the local engine. Use `--execution local` when changing engine code under
 `src/papyrus_knowledge_query/`; the local engine reads S3 and S3 Vectors directly, so it needs AWS credentials.
 
 Semantic-only smoke:
 
 ```bash
-poetry run papyrus knowledge query \
+poetry run papyrus knowledge corpus query \
   --query "agent memory systems" \
   --format both \
   --max-tokens 600
@@ -374,7 +374,7 @@ PYTHONPATH=src python -m papyrus_newsroom knowledge-query \
 Input-file smoke:
 
 ```bash
-poetry run papyrus knowledge query \
+poetry run papyrus knowledge corpus query \
   --input .papyrus-runs/knowledge-query/input.json |
   jq
 ```
@@ -382,7 +382,7 @@ poetry run papyrus knowledge query \
 Write markdown for review:
 
 ```bash
-poetry run papyrus knowledge query \
+poetry run papyrus knowledge corpus query \
   --input .papyrus-runs/knowledge-query/input.json \
   > .papyrus-runs/knowledge-query/result.json
 
@@ -394,7 +394,7 @@ jq -r '.context.text // ""' \
 Desk-anchored smoke (operational section / news desk):
 
 ```bash
-poetry run papyrus knowledge query \
+poetry run papyrus knowledge corpus query \
   --query "AI in games" \
   --anchor newsroomSection:technology \
   --max-tokens 600 \
@@ -404,7 +404,7 @@ poetry run papyrus knowledge query \
 When debugging local code changes before Lambda deploy, force local engine execution:
 
 ```bash
-poetry run papyrus knowledge query \
+poetry run papyrus knowledge corpus query \
   --query "AI in games" \
   --anchor newsroomSection:technology \
   --execution local \
@@ -452,14 +452,14 @@ Audit coverage before writing vectors:
 
 ```bash
 AWS_PROFILE=<profile> AWS_REGION=<region> PYTHONPATH=src \
-  poetry run papyrus knowledge vector-index --action audit
+  poetry run papyrus knowledge corpus update-vector-index --action audit
 ```
 
 Sync missing vectors with a dry run first:
 
 ```bash
 AWS_PROFILE=<profile> AWS_REGION=<region> PYTHONPATH=src \
-  poetry run papyrus knowledge vector-index --action sync \
+  poetry run papyrus knowledge corpus update-vector-index --action sync \
   --corpus-id <corpus-id> \
   --max-references 25 \
   --dry-run

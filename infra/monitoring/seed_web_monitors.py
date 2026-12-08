@@ -3,7 +3,7 @@
 
   AWS_PROFILE=papyrus-production python3 infra/monitoring/seed_web_monitors.py --table TABLE            # plan only; reads, writes nothing
   AWS_PROFILE=papyrus-production python3 infra/monitoring/seed_web_monitors.py --table TABLE --apply    # writes the 14 items
-  ... --queries-file web-queries.json --approved-by "NAME"   # the reviewed proposal from `papyrus monitors web-queries --all --out`
+  ... --queries-file web-queries.json --approved-by "NAME"   # the reviewed proposal from `papyrus monitors draft-web-queries --all --out`
   ... --enable                          # with --queries-file: enable the monitors that have queries
 
 Each monitor's `CONFIG` is a web-search monitor (hourly, topic news; disabled unless --enable). Its queries are `QUERY#` records
@@ -34,7 +34,7 @@ ACCOUNT = "712236451410"
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--table", required=True)
-    parser.add_argument("--queries-file", help="JSON from `papyrus monitors web-queries --out`: {publicationId: {queries: [...]}}")
+    parser.add_argument("--queries-file", help="JSON from `papyrus monitors draft-web-queries --out`: {publicationId: {queries: [...]}}")
     parser.add_argument("--approved-by", help="who approved the queries in --queries-file (unapproved queries are stored but not searched)")
     parser.add_argument("--enable", action="store_true", help="enable monitors that have queries (needs --queries-file)")
     parser.add_argument("--apply", action="store_true", help="write the items; without it nothing is written")

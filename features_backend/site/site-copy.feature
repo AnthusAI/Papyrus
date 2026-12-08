@@ -1,6 +1,6 @@
 Feature: Copying one Papyrus site's backend data into another site's backend
   Ryan is moving the read.p.apyr.us publication (site id p-apyr-us) to a new site, Machines on Machines,
-  which has its own new backend. `papyrus ops site copy` reads every model's DynamoDB table in the source
+  which has its own new backend. `papyrus system site copy` reads every model's DynamoDB table in the source
   backend and writes the records to the same model's table in the target backend, with the media objects.
   Records keep their fields, timestamps and __typename. Only ids and fields that embed the old corpus key
   (which is also the site id) change, and Reference ids never change because the shared Cyclotron trains on

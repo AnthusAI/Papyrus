@@ -788,7 +788,7 @@ function runIngestionReferenceRegisterViaCli(input: {
         "content",
         "--",
         "references",
-        "register-catalog",
+        "create-from-catalog",
         "--catalog",
         catalogPath,
         "--corpus-key",
@@ -806,7 +806,7 @@ function runIngestionReferenceRegisterViaCli(input: {
       { encoding: "utf8" },
     );
     if (register.status !== 0) {
-      throw new Error((register.stderr || register.stdout || "register-catalog failed").trim());
+      throw new Error((register.stderr || register.stdout || "create-from-catalog failed").trim());
     }
     const fetch = spawnSync(
       "npm",
@@ -815,7 +815,7 @@ function runIngestionReferenceRegisterViaCli(input: {
         "content",
         "--",
         "references",
-        "fetch-url-text",
+        "extract-text",
         "--corpus-key",
         corpusKey,
         "--external-item-id",
@@ -829,7 +829,7 @@ function runIngestionReferenceRegisterViaCli(input: {
       { encoding: "utf8" },
     );
     if (fetch.status !== 0) {
-      throw new Error((fetch.stderr || fetch.stdout || "fetch-url-text failed").trim());
+      throw new Error((fetch.stderr || fetch.stdout || "extract-text failed").trim());
     }
     const generate = spawnSync(
       "npm",
@@ -863,12 +863,12 @@ function runIngestionReferenceRegisterViaCli(input: {
       registerExitCode: register.status ?? 0,
       fetchExitCode: fetch.status ?? 0,
       generateExitCode: generate.status ?? 0,
-      fetchedTextChanges: parseTsvMetric(fetch.stdout, "references", "fetch-url-text", "changes"),
-      fetchedTextFailures: parseTsvMetric(fetch.stdout, "references", "fetch-url-text", "failures"),
-      metadataAttempted: parseTsvMetric(generate.stdout, "references", "generate-metadata-from-text", "attempted"),
-      metadataGenerated: parseTsvMetric(generate.stdout, "references", "generate-metadata-from-text", "generated"),
-      metadataSkippedMissingText: parseTsvMetric(generate.stdout, "references", "generate-metadata-from-text", "skipped-missing-text"),
-      metadataGenerationFailures: parseTsvMetric(generate.stdout, "references", "generate-metadata-from-text", "generation-failures"),
+      fetchedTextChanges: parseTsvMetric(fetch.stdout, "references", "process-fetch-url-text", "changes"),
+      fetchedTextFailures: parseTsvMetric(fetch.stdout, "references", "process-fetch-url-text", "failures"),
+      metadataAttempted: parseTsvMetric(generate.stdout, "references", "process-generate-metadata", "attempted"),
+      metadataGenerated: parseTsvMetric(generate.stdout, "references", "process-generate-metadata", "generated"),
+      metadataSkippedMissingText: parseTsvMetric(generate.stdout, "references", "process-generate-metadata", "skipped-missing-text"),
+      metadataGenerationFailures: parseTsvMetric(generate.stdout, "references", "process-generate-metadata", "generation-failures"),
     };
   } finally {
     rmSync(tempDir, { recursive: true, force: true });

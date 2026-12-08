@@ -432,6 +432,7 @@ const definitions = {
       expectedRevision: a.string().required(),
       action: a.string().required(),
       note: a.string(),
+      reasonCode: a.string(),
     })
     .returns(a.ref("ReferenceCurationActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -569,6 +570,8 @@ const definitions = {
       // calibration evidence. Recorded as actor kind `cyclotron`; refused quietly (changed false) when a person set or cleared the section.
       decisionRelationId: a.id(),
       machineReason: a.string(),
+      // The Reference's `updatedAt` as the caller read it: the change is refused as stale_revision when the Reference has moved since (papyrus references set-section).
+      expectedRevision: a.string(),
     })
     .returns(a.ref("ReferenceSectionActionResult"))
     .authorization((allow) => [
@@ -594,7 +597,9 @@ const definitions = {
   agentSetReferenceStars: a
     .mutation()
     .arguments({
-      referenceId: a.id().required(), lineageId: a.id().required(), stars: a.integer().required(), expectedRevision: a.string().required(),
+      referenceId: a.id().required(), lineageId: a.id().required(), expectedRevision: a.string().required(),
+      // 1 to 5 sets the rating; `clear: true` (with no stars) removes it (papyrus references clear-rating).
+      stars: a.integer(), clear: a.boolean(),
     })
     .returns(a.ref("ReferenceStarsActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -604,7 +609,7 @@ const definitions = {
     .mutation()
     .arguments({
       itemId: a.id().required(), lineageId: a.id().required(), stars: a.integer().required(),
-      expectedUpdatedAt: a.string().required(), expectedStarRevision: a.string(),
+      expectedUpdatedAt: a.string().required(), expectedStarRevision: a.string(), agentLabel: a.string(), clear: a.boolean(),
     })
     .returns(a.ref("ItemStarsActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -970,6 +975,13 @@ const definitions = {
     .handler(functionHandler("contentActions", contentActions)),
 
   scheduleItem: a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .handler(functionHandler("contentActions", contentActions)),
+
+  storyCommand: a
     .mutation()
     .arguments({ input: a.json().required() })
     .returns(a.json())
@@ -1611,7 +1623,7 @@ const definitions = {
       enabled: a.boolean().required(),
       trigger: a.json().required(),
       procedureKey: a.string().required(),
-      /** The standing responsibility this automation fills (a key of the agent catalog). Set by `papyrus automations adopt`, never inferred. An automation with none starts no run (PPY-c8175e). */
+      /** The standing responsibility this automation fills (a key of the agent catalog). Set by `papyrus procedures adopt`, never inferred. An automation with none starts no run (PPY-c8175e). */
       responsibility: a.string(),
       /** The registered copy of the agent definition this automation runs (PPY-fba046): its id, the registered version (1, then one higher for each changed digest), the digest of the effective definition and the definition as registered. The runner and Today read this, not Git. Set only by registering a definition. */
       definitionId: a.string(),

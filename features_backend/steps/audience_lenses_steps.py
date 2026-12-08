@@ -167,7 +167,7 @@ def no_layer(context):
 
 @given('the checklist records the step "{step}" as done')
 def checklist_done(context, step):
-    """A real checklist item, recorded against the Story's current version (`stories next` reads the checklist, not a seam)."""
+    """A real checklist item, recorded against the Story's current version (`stories next-steps` reads the checklist, not a seam)."""
     from papyrus_content import story_checklist
 
     client = context.world.client or context.world.build()
@@ -206,7 +206,7 @@ def json_lenses(context):
     assert all(row["audience"] for row in payload["lenses"])
 
 
-@then("the lens text tells the agent to run papyrus stories lens-check for the Story and fix what it can")
+@then("the lens text tells the agent to run papyrus stories check-lenses for the Story and fix what it can")
 def run_lens_check(context):
     text = single_lens_text(context)
-    assert "papyrus stories lens-check --story LINEAGE" in text and "fix what you can" in text
+    assert "papyrus stories check-lenses --story LINEAGE" in text and "fix what you can" in text

@@ -38,7 +38,7 @@ from .relations_commands import print_category_import_summary
 
 def newsroom_recount_summary(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "sections recount-summary")
+    apply = resolve_mutation_apply(options, "system content recount-newsroom-summary")
     client, _ = create_authoring_client()
     now = _utc_now()
     corpora = client.list_records("KnowledgeCorpus")
@@ -55,9 +55,9 @@ def newsroom_recount_summary(flags: list[str]) -> None:
     except RuntimeError as error:
         if _is_message_status_null_error(error):
             raise ValueError(
-                "newsroom recount-summary failed because at least one Message has null status. "
-                "Run `poetry run papyrus sections repair-message-status` (dry-run) and then "
-                "`poetry run papyrus sections repair-message-status`."
+                "system content recount-newsroom-summary failed because at least one Message has null status. "
+                "Run `poetry run papyrus system messages repair-status` (dry-run) and then "
+                "`poetry run papyrus system messages repair-status`."
             ) from error
         raise
     model_attachments = client.safe_list_records("ModelAttachment")
@@ -184,7 +184,7 @@ def newsroom_recount_summary(flags: list[str]) -> None:
 
 def newsroom_repair_message_status(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "sections repair-message-status")
+    apply = resolve_mutation_apply(options, "system messages repair-status")
     status_value = normalize_string(options.get("status")) or "active"
     max_scan_option = normalize_non_negative_integer(options.get("max-scan"), "--max-scan")
     max_scan = max_scan_option if max_scan_option is not None else (None if apply else 2000)
@@ -307,7 +307,7 @@ def newsroom_repair_message_status(flags: list[str]) -> None:
                     "truncated": truncated,
                     "maxScan": max_scan,
                     "sample": candidates[:20],
-                    "next": None if apply else f"poetry run papyrus sections repair-message-status --status {status_value}",
+                    "next": None if apply else f"poetry run papyrus system messages repair-status --status {status_value}",
                 },
                 indent=2,
             )
@@ -330,15 +330,15 @@ def newsroom_repair_message_status(flags: list[str]) -> None:
     if not apply:
         print(
             "newsroom\trepair-message-status\tnext\t"
-            f"poetry run papyrus sections repair-message-status --status {status_value}"
+            f"poetry run papyrus system messages repair-status --status {status_value}"
         )
 
 
 def newsroom_backfill_feed_fields(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "sections backfill-feed-fields")
+    apply = resolve_mutation_apply(options, "system content backfill-feed-fields")
     from .operator_errors import require_operator_lane
-    require_operator_lane("sections backfill-feed-fields", "Reference, Message, Assignment and semantic graph records", writing=apply)
+    require_operator_lane("system content backfill-feed-fields", "Reference, Message, Assignment and semantic graph records", writing=apply)
     client, _ = create_authoring_client()
     models = ["Message", "Assignment", "Reference", "SemanticNode", "SemanticRelation"]
     changes: list[dict[str, Any]] = []
@@ -368,9 +368,9 @@ def newsroom_backfill_feed_fields(flags: list[str]) -> None:
 def newsroom_backfill_operational_indexes(flags: list[str]) -> None:
     options = parse_options(flags)
     started_at = datetime.now(timezone.utc)
-    apply = resolve_mutation_apply(options, "sections backfill-operational-indexes")
+    apply = resolve_mutation_apply(options, "system content backfill-operational-indexes")
     from .operator_errors import require_operator_lane
-    require_operator_lane("sections backfill-operational-indexes", "Assignment and KnowledgeImportRun records", writing=apply)
+    require_operator_lane("system content backfill-operational-indexes", "Assignment and KnowledgeImportRun records", writing=apply)
     client, _ = create_authoring_client()
     _assert_operational_index_schema_ready(client)
     assignments = client.list_records("Assignment")
@@ -412,9 +412,9 @@ def newsroom_backfill_operational_indexes(flags: list[str]) -> None:
         "changedRecords": len(changes),
         "elapsedMs": elapsed_ms,
         "next": (
-            "poetry run papyrus sections recount-summary"
+            "poetry run papyrus system content recount-newsroom-summary"
             if apply
-            else "poetry run papyrus sections backfill-operational-indexes"
+            else "poetry run papyrus system content backfill-operational-indexes"
         ),
     }
     if options.get("json"):
@@ -476,7 +476,7 @@ def newsroom_import_sections(flags: list[str]) -> None:
 
 def newsroom_import_doctrine(flags: list[str]) -> None:
     options = parse_options(flags)
-    require_explicit_doctrine(options, "sections import-doctrine", flag="config")
+    require_explicit_doctrine(options, "knowledge doctrine import-from-file", flag="config")
     config_path = options["config"]
     seed = load_publication_doctrine_seed(config_path)
     records = build_publication_doctrine_records(seed["doctrine"])
@@ -523,7 +523,7 @@ def newsroom_seed_required_procedures(flags: list[str]) -> None:
 
 def newsroom_prune_attachments(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "sections prune-attachments")
+    apply = resolve_mutation_apply(options, "system content prune-attachments")
     bucket = normalize_string(options.get("bucket"))
     prefix = normalize_string(options.get("prefix")) or "newsroom/payloads/"
     client, _ = create_authoring_client()
@@ -605,13 +605,13 @@ def newsroom_prune_attachments(flags: list[str]) -> None:
                         for attachment in attachments_of_an_unknown_owner_kind
                     ],
                     "deleted": deleted,
-                    "next": None if apply else "poetry run papyrus sections prune-attachments",
+                    "next": None if apply else "poetry run papyrus system content prune-attachments",
                 },
                 indent=2,
             )
         )
     elif not apply:
-        print("attachment-prune\tnext\tpoetry run papyrus sections prune-attachments")
+        print("attachment-prune\tnext\tpoetry run papyrus system content prune-attachments")
 
 
 def _reference_feed_patch(record: dict[str, Any], created_at: str) -> dict[str, Any]:

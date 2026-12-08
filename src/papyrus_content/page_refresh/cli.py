@@ -1,4 +1,4 @@
-"""``papyrus ops content refresh`` and ``papyrus ops content rerender``: flags in, one operation (``operations.py``), the same JSON out.
+"""``papyrus stories refresh-page`` and ``papyrus system pages rerender``: flags in, one operation (``operations.py``), the same JSON out.
 
 Two lanes, one result, and neither needs ``cloudfront:CreateInvalidation``: the content-actions function does the purging, and enforces the path
 cap and dry-run-first (``budget.py``). The signed-in lane asks the newsroom's ``refreshSitePages`` mutation; the operator lane invokes the
@@ -19,7 +19,7 @@ from .service import RefreshError, RefreshService
 REFRESH_MUTATION = "refreshSitePages"
 EXIT_FAILED = 1
 EXIT_REFUSED = 2
-EXIT_RUNNING = 5   # the same code ``papyrus ops content publish`` uses for a page that is still being built
+EXIT_RUNNING = 5   # the same code ``papyrus stories publish`` uses for a page that is still being built
 BOOLEAN_FLAGS = ("fix", "indexes", "all", "dry-run", "json", "no-invalidate", "run", "status")
 
 
@@ -272,7 +272,7 @@ def rerender_with_job(lane, name: str, arguments: dict[str, Any], *, check: str,
     """Run a re-render through ``lane(name, arguments)`` the way the server runs it: scheduled, with a job the answer names, which is asked about until it ends.
 
     Each question is one short request, so nothing here waits inside a single call longer than AppSync allows. The wait ends when the job has ended or
-    ``PAPYRUS_PROJECTION_TIMEOUT_SECONDS`` have passed (the same budget ``papyrus ops content publish`` uses). A job that has not ended then is reported as still
+    ``PAPYRUS_PROJECTION_TIMEOUT_SECONDS`` have passed (the same budget ``papyrus stories publish`` uses). A job that has not ended then is reported as still
     running; a request that got no answer as unknown. Neither is a failure."""
     from ..operator_errors import GraphQLTimeoutError
     from ..projection_trigger import SERVER_TIMEOUT, poll_job, projection_timeout_seconds
@@ -313,7 +313,7 @@ def _run(flags: list[str], *, rerender: bool, update_live: bool = False, inspect
 
     client, _claims = create_authoring_client()
     lane = (lambda lane_name, lane_arguments: run_signed_in(client, lane_name, lane_arguments)) if user_auth_requested() else (lambda lane_name, lane_arguments: run_operator(lane_name, lane_arguments))
-    check = "papyrus ops content rerender " + " ".join(token for token in flags if token != "--status") + " --status"
+    check = "papyrus system pages rerender " + " ".join(token for token in flags if token != "--status") + " --status"
     try:
         if rerender and status_only:
             result = rerender_status(lane, name, arguments, check=check)

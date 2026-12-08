@@ -21,6 +21,7 @@ ACTOR_HUMAN = "human"
 ACTORS = (ACTOR_AI, ACTOR_HUMAN)
 REVIEW_MARKER = "papyrus-knowledge-review@1:"
 MAXIMUM_NAME_LENGTH = 80
+MAXIMUM_REASON_LENGTH = 500
 
 
 class ActorError(ValueError):
@@ -35,9 +36,11 @@ class Actor:
     #: Where the decision was made, stamped by the site and never by the person: ``cli``, ``newsroom`` or ``signed-in`` (see
     #: ``amplify/functions/shared/edit-origin.ts``). Absent on a decision from before it was recorded, or one written with AWS credentials.
     via: str | None = None
+    #: Why the decision was made, when the person or agent said (a rejection's reason). Absent otherwise.
+    reason: str | None = None
 
     def to_dict(self) -> dict:
-        return {"actor": self.actor, "name": self.name, "on": self.on, **({"via": self.via} if self.via else {})}
+        return {"actor": self.actor, "name": self.name, "on": self.on, **({"via": self.via} if self.via else {}), **({"reason": self.reason} if self.reason else {})}
 
     @property
     def is_human(self) -> bool:
@@ -57,6 +60,20 @@ def clean_name(value: Any) -> str | None:
     return name
 
 
+def clean_reason(value: Any) -> str | None:
+    """A decision's reason: words, at most ``MAXIMUM_REASON_LENGTH`` characters, no email address; empty is none."""
+    if value is None:
+        return None
+    reason = " ".join(str(value).split())
+    if not reason:
+        return None
+    if contains_email(reason):
+        raise ActorError("A reason must not hold an email address.")
+    if len(reason) > MAXIMUM_REASON_LENGTH:
+        raise ActorError(f"A reason is at most {MAXIMUM_REASON_LENGTH} characters.")
+    return reason
+
+
 def make_actor(actor: Any, name: Any, today: str) -> Actor:
     kind = str(actor or "").strip().lower()
     if kind not in ACTORS:
@@ -70,7 +87,9 @@ def actor_from_dict(value: Any) -> Actor | None:
         return None
     name = value.get("name")
     via = value.get("via")
-    return Actor(actor=value["actor"], name=name if isinstance(name, str) and name.strip() else None, on=value["on"], via=via if isinstance(via, str) and via.strip() else None)
+    reason = value.get("reason")
+    return Actor(actor=value["actor"], name=name if isinstance(name, str) and name.strip() else None, on=value["on"], via=via if isinstance(via, str) and via.strip() else None,
+                 reason=reason if isinstance(reason, str) and reason.strip() else None)
 
 
 @dataclass(frozen=True)
@@ -80,7 +99,7 @@ class ReviewMarks:
     description_edited_by: Actor | None = None
     retyped_by: Actor | None = None
     aliased_by: Actor | None = None
-    #: Who merged another entity into this one (``entities merge``), or who merged this one away (the superseded duplicate keeps the mark too).
+    #: Who merged another entity into this one (``knowledge concepts merge``), or who merged this one away (the superseded duplicate keeps the mark too).
     merged_by: Actor | None = None
     #: An editor's own decision whether the concept has a public page, against the extractor's answer (``page_answer.py``). At most one is set.
     page_given_by: Actor | None = None

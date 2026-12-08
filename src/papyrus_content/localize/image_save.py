@@ -1,6 +1,6 @@
-"""Save a language variant of a picture into a translation (``papyrus figures localize --save``, ``papyrus figures variant``). Optional, never required.
+"""Save a language variant of a picture into a translation (``papyrus figures localize --save``, ``papyrus figures save-variant``). Optional, never required.
 
-The variant is stored like any picture the translation owns (``stories save-version --images``: the same plan, the same ``MediaAsset`` rows and S3 objects, the
+The variant is stored like any picture the translation owns (``stories save-revision --images``: the same plan, the same ``MediaAsset`` rows and S3 objects, the
 same renditions, a light and a dark file), the translation's figure and cover are pointed at it, and the front matter records which original it stands in
 for (``image_variants``). The result is a new, unpublished-state-preserving version of the translation lineage (``<story>--<language>``), written the way a
 person's save is (``save_story_version``), carrying the translation's provenance so the next translation run still finds its alignment. The original Story is
@@ -68,7 +68,7 @@ def save_variant(client, *, story: str, language: str, original: str, light: Pat
         front_matter, body, places = apply_variant(current_front_matter, current_body, draft, texts)   # to learn the stored paths
         if not places:
             raise ValueError(f"the {language} translation shows no picture stored as {original}, so there is nothing to localize. "
-                             "Its figures and cover are named in its body and front matter (`papyrus stories pull`).")
+                             "Its figures and cover are named in its body and front matter (`papyrus stories export-files`).")
         stored = [row for version in story_versions(client, lineage) for row in client.list_by_index("mediaAssetsByItemAndSortKey", version["id"])]
         plan = plan_story_images(body, folder, slug=latest["slug"], existing=existing_assets(stored), front_matter=front_matter)
         paths = {image.ref: image.src_path for image in plan.images}

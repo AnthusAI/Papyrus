@@ -5,7 +5,7 @@ Feature: The board reads one row per story
   for every story it showed, and the cost grew with every save. On the head stage index each story has one row, in the stage it is in, so a
   column reads exactly the stories it shows, 25 at a time, and the next 25 only when the editor scrolls to the end of the column.
 
-  A site switches when its backend has the index and `papyrus stories head-index` has filled it (the site's brand sets
+  A site switches when its backend has the index and `papyrus stories backfill-head-index` has filled it (the site's brand sets
   storyHeadStageIndex). Until then, and on a backend that turns out not to have the index, the board reads the old stage index exactly as
   before. These scenarios use synthetic stories and a fake index that counts the rows it reads; they never touch production.
 

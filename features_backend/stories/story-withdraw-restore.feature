@@ -1,13 +1,13 @@
 Feature: Editors take a published Story down safely and bring it back
-  `papyrus stories move --stage spiked` changes only the board: the page stays live. `papyrus ops content unpublish` removes the data but leaves the
-  Story in copywriting with no plan and no record of what happened. `papyrus stories withdraw` is the safe whole. It prints the exact plan first: the
-  Story page and its Markdown twin, every index page that lists it, and the invalidation paths with their count and what they cost at most (the first
-  1000 paths a month are free, then 0.005 USD each). It refuses a plan above the per-call cap of 25 paths unless the editor forces that one call, and
-  with more than 5 paths it is a dry run until the editor repeats it with --run. Then it unpublishes the Story, has the site take the pages away, moves
-  the board stage to spiked, records who withdrew which version when, why, and from which stage, and purges exactly the planned paths. `stories restore`
-  republishes the withdrawn version, puts the stage back to published, clears the record and purges the same pages. Withdrawing a withdrawn Story says
-  so and changes nothing. The old address shows the site's 404 page, because static hosting cannot answer 410. Every client here is an in-memory
-  stand-in; nothing reaches a real site or AWS.
+  `papyrus stories spike` changes only the board and refuses a Story that is published. `papyrus stories unpublish` takes the published version down and has
+  the site project its pages away; every version stays and the Story can be published again. The whole withdrawal, the library behind `stories restore`,
+  prints the exact plan first: the Story page and its Markdown twin, every index page that lists it, and the invalidation paths with their count and what
+  they cost at most (the first 1000 paths a month are free, then 0.005 USD each). It refuses a plan above the per-call cap of 25 paths unless the editor
+  forces that one call, and with more than 5 paths it is a dry run until the editor repeats it with --run. Then it unpublishes the Story, has the site take
+  the pages away, moves the board stage to spiked, records who withdrew which version when, why, and from which stage, and purges exactly the planned
+  paths. `stories restore` republishes the withdrawn version, puts the stage back to published, clears the record and purges the same pages. Withdrawing a
+  withdrawn Story says so and changes nothing. The old address shows the site's 404 page, because static hosting cannot answer 410. Every client here is
+  an in-memory stand-in; nothing reaches a real site or AWS.
 
   Background:
     Given a published Story "file:articles/a1.md" on a site with four articles in two pages of the articles section
@@ -71,7 +71,15 @@ Feature: Editors take a published Story down safely and bring it back
     When an editor tries to restore the Story
     Then the restore is refused because nothing was withdrawn
 
-  Scenario: Moving a Story to spiked is board-only and the help points to withdraw
-    When an editor reads the help of "stories move"
-    Then the help says the move is board-only
-    And the help points to "stories withdraw" to take a page down
+  Scenario: Unpublishing takes the published version down as the signed-in editor
+    When an editor unpublishes the published version of the Story
+    Then the site was asked to unpublish that version as the signed-in editor
+
+  Scenario: Unpublishing quoting an old version is refused
+    When an editor unpublishes the Story quoting an old version
+    Then the unpublish is refused as a stale version
+
+  Scenario: Spiking refuses a published Story and the help points to unpublish
+    When an editor reads the help of "stories spike"
+    Then the help says a published Story is refused
+    And the help points to "unpublish" to take a page down

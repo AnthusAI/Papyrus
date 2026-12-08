@@ -8,13 +8,13 @@ A site's data API (the image-service function, the announcements function) and t
 
 ## Per-site steps
 
-1. **Before.** `papyrus guidelines history --kind writing` (and for each section) so the current versions are on record. Tell the people who edit guidelines not to save from now until step 5.
-2. **Dry run with the new command line.** `papyrus guidelines convert` (new CLI, site still on the old engine: it only reads) lists every lineage with `state: ready` and `resolvedUnchanged: true`. A lineage that is `refused` names the field that does not read back the same (for example a body with Windows line endings): correct it by saving a corrected JSON version while the old engine is still deployed, and dry run again.
+1. **Before.** `papyrus guidelines list-versions --kind writing` (and for each section) so the current versions are on record. Tell the people who edit guidelines not to save from now until step 5.
+2. **Dry run with the new command line.** `papyrus system content convert-guideline-files` (new CLI, site still on the old engine: it only reads) lists every lineage with `state: ready` and `resolvedUnchanged: true`. A lineage that is `refused` names the field that does not read back the same (for example a body with Windows line endings): correct it by saving a corrected JSON version while the old engine is still deployed, and dry run again.
 3. **Deploy.** Bump the site to the release that carries this change and let its data API deploy finish (the bump carries the new upload role and the file-reading functions together). From here until step 4 the writing guidelines answer `legacy_version`.
-4. **Apply.** `papyrus guidelines convert --apply`, signed in as an admin who is a person. Each lineage is saved as its next version naming the version it replaces.
-5. **Verify.** `papyrus guidelines resolve --kind writing [--section KEY] [--language TAG]` for the publication, one section and one language: the document is the one before. `papyrus guidelines export --kind writing --dir /tmp/check` shows the files. Run `papyrus guidelines convert` once more: every lineage is `already_files`. The editorial checks drawn from the guidelines are unchanged (the conversion does not touch them).
+4. **Apply.** `papyrus system content convert-guideline-files --apply`, signed in as an admin who is a person. Each lineage is saved as its next version naming the version it replaces.
+5. **Verify.** `papyrus guidelines resolve --kind writing [--section KEY] [--language TAG]` for the publication, one section and one language: the document is the one before. `papyrus guidelines export-files --kind writing --dir /tmp/check` shows the files. Run `papyrus system content convert-guideline-files` once more: every lineage is `already_files`. The editorial checks drawn from the guidelines are unchanged (the conversion does not touch them).
 6. **After the last site.** Remove `convert_v1.py`, the `convert` command and `legacy_version` handling in one change.
 
 ## Sites
 
-Which sites hold writing guidelines is read with `papyrus guidelines history --kind writing` on each. A site that never saved any needs nothing: `convert` finds no lineage and its first save is a set of files. Convert one site per release window, each only on the product owner's go, and start with the site that has the fewest lineages.
+Which sites hold writing guidelines is read with `papyrus guidelines list-versions --kind writing` on each. A site that never saved any needs nothing: `convert` finds no lineage and its first save is a set of files. Convert one site per release window, each only on the product owner's go, and start with the site that has the fewest lineages.

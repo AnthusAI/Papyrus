@@ -80,16 +80,16 @@ in the report if you think one should change.
 ### 1. Read before you touch anything
 
 - **The live page.** Fetch it, and look at it the way its reader will.
-- **The current stored version.** Run `stories show --story LINEAGE` for its
+- **The current stored version.** Run `stories show LINEAGE` for its
   state, then pull the current version's stored body and front matter with
-  `stories pull --story LINEAGE --body-file body.md --front-matter-file front.yaml`
+  `stories export-files --story LINEAGE --body-file body.md --front-matter-file front.yaml`
   (read only; `--version N` pulls an older one). Edit from that stored text. Never
   rebuild it from the live page or its Markdown twin: those have rewritten
   picture paths and no citation data. If the CLI version the site needs is
-  older than `stories pull`, stop and ask whoever assigned the work how to
+  older than `stories export-files`, stop and ask whoever assigned the work how to
   read the stored version; the brief should say.
 - **The site's mission, policies and audience.** Run
-  `editorial pack --section SECTION --output pack.json`. The audience in the
+  `papyrus guidelines show-policy-pack --section SECTION --output pack.json`. The audience in the
   pack is who you write for. Many sites' readers are not technical: if a
   reader in their eighties could not follow a paragraph, rewrite it.
 - **The site repository's AGENTS.md, from `origin/develop`.** It says which
@@ -218,11 +218,11 @@ blockquote means; on some sites it draws the large pull-quote panel.
 1. Run `editorial check --draft BODY.md` on the draft. Fix real violations.
    Reword false positives when the rewording is no worse, and note them when
    it would be.
-2. Save the version with `stories save-version --story L --body-file B
+2. Save the version with `stories save-revision L --version-id <version-id> --body-file B
    --front-matter-file F --images DIR --reason R`. Pass `--images` with
    every picture the body names, day and Night versions, whenever the body
    names pictures by local file name.
-3. Run the lens checks on the saved version (`stories lens-check`; pass
+3. Run the lens checks on the saved version (`stories check-lenses`; pass
    `--static <site repo>/web` so the site-level checks can run). If they
    find something to fix, fix it and save again. Expect check, save,
    lens-check, and perhaps one more save.

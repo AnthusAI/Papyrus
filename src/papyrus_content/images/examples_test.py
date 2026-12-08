@@ -68,7 +68,7 @@ def test_the_three_upload_steps_run_in_order_and_return_the_attachment_id(tmp_pa
     assert [call[0] for call in client.calls] == ["create", "complete"]
 
 
-EXAMPLE_ARGS = ["profile", "example", "add", "--image-type", "cover-illustration", "--kind", "exemplar", "--note", "Calm.", "--reason", "Added."]
+EXAMPLE_ARGS = ["add-style-example", "--image-type", "cover-illustration", "--kind", "exemplar", "--note", "Calm.", "--reason", "Added."]
 
 
 def run(argv, tmp_path, **options):
@@ -106,7 +106,7 @@ def test_a_wrong_file_is_refused_before_the_uploader_runs_and_dry_run_uploads_no
 
 
 def test_the_usage_line_shows_the_picture_flag():
-    assert "[--file PICTURE]" in images_cli.usage_for(["profile", "example", "add"])
+    assert "[--file PICTURE]" in images_cli.usage_for(["add-style-example"])
 
 
 def test_the_draft_is_valid_without_a_brand_and_holds_no_style_wording():

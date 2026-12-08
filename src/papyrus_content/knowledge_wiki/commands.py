@@ -141,7 +141,7 @@ def knowledge_wiki_sync(flags: list[str]) -> None:
     client, claims = create_authoring_client(tenant_id_from_options(options))
     announce_backend()
     if apply:
-        print(f"knowledge\twiki-sync\trun\t{run_id}\tundo with `papyrus knowledge run undo --run-id {run_id}`", file=sys.stderr)
+        print(f"knowledge\twiki-sync\trun\t{run_id}\tundo with `papyrus knowledge runs undo --run-id {run_id}`", file=sys.stderr)
     data = load_knowledge_data(client, _NoPages(), options)
     rows = client.list_records("Item")
     require_tenant_for_tenanted_rows(client.tenant_id, rows)

@@ -22,8 +22,8 @@ STEERING_CONFIG = REPO_ROOT / "corpora" / "papyrus-steering.yml"
 ANALYSIS_PROFILES = REPO_ROOT / "corpora" / "papyrus-analysis-profiles.yml"
 
 LOCAL_PYTHON_COMMANDS: list[tuple[list[str], str]] = [
-    (["analysis", "profiles", "--profiles", str(ANALYSIS_PROFILES)], "Analysis profile summary"),
-    (["analysis", "validate-profiles", "--profiles", str(ANALYSIS_PROFILES)], "Analysis profile validation"),
+    (["system", "analysis", "list-profiles", "--profiles", str(ANALYSIS_PROFILES)], "Analysis profile summary"),
+    (["system", "analysis", "validate-profiles", "--profiles", str(ANALYSIS_PROFILES)], "Analysis profile validation"),
 ]
 
 GRAPHQL_PYTHON_COMMANDS: list[tuple[list[str], str]] = [
@@ -51,7 +51,7 @@ GRAPHQL_PYTHON_COMMANDS: list[tuple[list[str], str]] = [
     ),
     (["assignments", "orphan-research-packets", "--json"], "Orphan research packet scan"),
     (
-        ["analysis", "reindex-plan", "--profile", "canonical-topic-classifier", "--corpus-key", "AI-ML-research"],
+        ["--auth", "iam", "system", "analysis", "preview-reindex", "--profile", "canonical-topic-classifier", "--corpus-key", "AI-ML-research"],
         "Analysis reindex dry plan",
     ),
 ]

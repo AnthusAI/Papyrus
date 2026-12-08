@@ -2219,7 +2219,7 @@ def papyrus_reference_fetch_url_text(
     """
     Process URL/PDF extraction for references and attach extracted text artifacts.
     """
-    _require_reference_process_worker_runtime("references process-fetch-url-text")
+    _require_reference_process_worker_runtime("references extract-text")
     command = [
         "npm",
         "run",
@@ -2294,7 +2294,7 @@ def papyrus_reference_filter_extracted_text(
     """
     Re-filter existing extracted text attachments and refresh canonical extracted_text.
     """
-    _require_reference_process_worker_runtime("references process-filter-text")
+    _require_reference_process_worker_runtime("references filter-extracted-text")
     command = [
         "npm",
         "run",
@@ -2375,7 +2375,7 @@ def papyrus_reference_generate_metadata_from_text(
     """
     Generate title/subtitle/summary from extracted reference text only.
     """
-    _require_reference_process_worker_runtime("references process-generate-metadata")
+    _require_reference_process_worker_runtime("references generate-metadata-from-text")
     command = [
         "npm",
         "run",

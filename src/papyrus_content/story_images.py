@@ -1,4 +1,4 @@
-"""`papyrus stories save-version --images <dir>`: upload the local pictures a story body uses.
+"""`papyrus stories save-revision --images <dir>`: upload the local pictures a story body uses.
 
 Plans exactly what the newsroom editor's "Insert image" stores (``lib/newsroom-media.ts``: ``srcPathFor``,
 ``mediaIdFor``, the ``MediaAsset`` fields and the ``media/<srcPath>`` S3 key) and what the Markus import stores,

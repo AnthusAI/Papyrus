@@ -132,6 +132,15 @@ export function createOAuthHttp(options: Options) {
     if (options.readerHandoff) headers.append("Set-Cookie", options.readerHandoff.clearCookie);
     return new Response(null, { status: 303, headers });
   };
+  /** Starts the renewable staff sign-in for this pending connection: independent state, nonce and PKCE values stay in the grant service. */
+  const startStaffProvider = async (handle: string, provider: StaffProvider): Promise<Response> => {
+    try {
+      const started = await invoke({ operation: "pending_provider_start", handle }) as { provider_state?: string; nonce?: string; code_challenge?: string };
+      if (!started.provider_state || !started.nonce || !started.code_challenge) return unavailablePage();
+      const target = provider.start({ state: started.provider_state, nonce: started.nonce, challenge: started.code_challenge });
+      return new Response(null, { status: 303, headers: { ...noStore, Location: target, "Referrer-Policy": "no-referrer" } });
+    } catch (error) { logOAuthUnavailable("pending_provider_start", error, "staff"); return unavailablePage(); }
+  };
   const signInPage = () => {
     const links = [`<p><a href="/mcp/authorize?sign_in=staff">Sign in to the newsroom</a></p>`,
       options.readerSignInAvailable === false || (!options.readerSignIn && !options.readerHandoff) ? "<p>Reader authorization is unavailable on this console.</p>" : '<p><a href="/mcp/authorize?sign_in=reader">Sign in as a reader</a></p>'].join("");
@@ -180,15 +189,13 @@ export function createOAuthHttp(options: Options) {
         }
         if (signIn === "staff") {
           if (!options.staffProvider) return new Response(null, { status: 303, headers: { ...noStore, Location: options.staffSignInPath ?? "/mcp/sign-in" } });
-          try {
-            const started = await invoke({ operation: "pending_provider_start", handle }) as { provider_state?: string; nonce?: string; code_challenge?: string };
-            if (!started.provider_state || !started.nonce || !started.code_challenge) return unavailablePage();
-            const target = options.staffProvider.start({ state: started.provider_state, nonce: started.nonce, challenge: started.code_challenge });
-            return new Response(null, { status: 303, headers: { ...noStore, Location: target, "Referrer-Policy": "no-referrer" } });
-          } catch (error) { logOAuthUnavailable("pending_provider_start", error, "staff"); return unavailablePage(); }
+          return startStaffProvider(handle, options.staffProvider);
         }
         const staff = pending.identity?.kind === "staff" ? { display: pending.identity.subject } : await safely("staff", request);
         const reader = await safely("reader", request);
+        // On a site with renewable staff sessions a staff identity comes only from the provider. A newsroom browser session is a hint that this
+        // person is staff, never a grant: with no other choice to make, go straight to the provider rather than show a consent for a short grant.
+        if (options.staffProvider && staff && pending.identity?.kind !== "staff" && !reader) return startStaffProvider(handle, options.staffProvider);
         const available = [staff && { kind: "staff", label: `Staff: ${staff.display ?? "verified newsroom identity"}` }, reader && { kind: "reader", label: `Reader: ${reader.display ?? "verified site reader"}` }].filter(Boolean) as { kind: string; label: string }[];
         if (!available.length) return signInPage();
         const destination = describeDestination(pending.redirect);
@@ -211,6 +218,8 @@ export function createOAuthHttp(options: Options) {
       }
       const kind = params?.get("identity");
       if (kind !== "staff" && kind !== "reader") return failure(400, "invalid_request");
+      // Choosing staff before the provider has signed the person in starts the provider; the browser session never mints a staff grant here.
+      if (kind === "staff" && options.staffProvider && pending.identity?.kind !== "staff") return startStaffProvider(handle, options.staffProvider);
       const chosen = kind === "staff" && pending.identity?.kind === "staff" ? null : await safely(kind, request);
       if (!chosen && !(kind === "staff" && pending.identity?.kind === "staff")) return signInPage();
       try {

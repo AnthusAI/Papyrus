@@ -160,7 +160,8 @@ def test_cli_login_and_status_are_real_dispatch_paths(fixture,capsys,monkeypatch
     monkeypatch.setattr('papyrus_content.cli_user_auth.session_for',lambda config:s)
     assert cli.main(['login','--publication',c.publication])==0
     assert cli.main(['whoami'])==0
-    assert cli.main(['auth','status'])==0
+    assert cli.main(['whoami','--no-renew'])==0
+    assert cli.main(['auth','status'])==2   # retired: papyrus whoami --no-renew
     assert 'person-1' in capsys.readouterr().out
 
 
@@ -238,7 +239,7 @@ def test_server_denial_is_not_replayed_or_reauthenticated(fixture,monkeypatch,st
     with patch.object(client,'_open_connection',return_value=connection):
         with pytest.raises(GraphQLRequestError) as error:client.graphql('query Private { getAssignment(id:"fixture") { id } }')
     assert connection.request.call_count==1
-    assert 'aws sso' not in str(error.value) and 'papyrus auth status' in str(error.value)
+    assert 'aws sso' not in str(error.value) and 'papyrus whoami --no-renew' in str(error.value)
     assert len(p.calls)==1
 
 

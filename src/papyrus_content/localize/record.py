@@ -312,7 +312,7 @@ def _front_matter(primary: dict[str, Any], title: str, deck: str, fields: dict[s
 
 def _first_slug(client, request: LocalizeRequest, primary: dict[str, Any], title: str) -> str:
     """The localization's own address, drafted once at its first version by the language's slug policy, unique among the Stories of its language in the
-    section. Every later version keeps it (the slug lock); ``papyrus stories set-slug`` changes it before the first publish."""
+    section. Every later version keeps it (the slug lock); ``papyrus stories update`` changes it before the first publish."""
     from ..language_serving import localized_slug, unique_slug
 
     def taken(slug: str) -> bool:

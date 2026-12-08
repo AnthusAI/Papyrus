@@ -7,7 +7,7 @@ Feature: An agent is one definition file that fills the 11-point template
   one an agent may call; the rung it names for an operation may never be lower than the lowest rung the operation table allows an agent to call it at. A definition never sets a
   rung for the agent itself: how far the agent may go is the site's policy, and a deploy never changes it. Core definitions ship in the engine. A site
   may add its own complete definitions, and may extend a core definition with instructions and further must-never rules, but it can never remove a
-  must-never rule or change another field of a core definition. papyrus agents validate checks a folder of definitions with no network and no model.
+  must-never rule or change another field of a core definition. papyrus procedures validate-definitions checks a folder of definitions with no network and no model.
 
   Scenario: A complete definition validates
     Given a definitions folder with the complete definition "illustrate-stories" for the responsibility "illustrate"
@@ -161,16 +161,16 @@ Feature: An agent is one definition file that fills the 11-point template
     Then the refusal names the definition "illustrate-stories", the line "id" and the code "duplicate_id"
     And the definition "site-newsletter" is not among the refusals
 
-  Scenario: papyrus agents validate checks a folder offline
+  Scenario: papyrus procedures validate-definitions checks a folder offline
     Given a definitions folder with the complete definition "illustrate-stories" for the responsibility "illustrate"
-    When papyrus agents validate is run on the folder with the network closed
+    When papyrus procedures validate-definitions is run on the folder with the network closed
     Then the command exits with status 0
     And the answer lists the definition "illustrate-stories"
 
-  Scenario: papyrus agents validate exits with 2 and names every problem when the folder is refused
+  Scenario: papyrus procedures validate-definitions exits with 2 and names every problem when the folder is refused
     Given a definitions folder with the complete definition "illustrate-stories" for the responsibility "illustrate"
     And the definition "illustrate-stories" has no template line "mustNever"
-    When papyrus agents validate is run on the folder with the network closed
+    When papyrus procedures validate-definitions is run on the folder with the network closed
     Then the command exits with status 2
     And the answer names the definition "illustrate-stories", the line "template.mustNever" and the code "missing_line"
 

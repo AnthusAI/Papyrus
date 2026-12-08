@@ -1,6 +1,6 @@
 """The publication a backend serves is data: its one canonical KnowledgeCorpus.
 
-    papyrus publication init --key <key> --name <name>
+    papyrus system site create-publication --key <key> --name <name>
 
 creates that corpus on a fresh backend (idempotent), so the editorial and catalog commands
 need no repo steering file. A deploy can create it too (``ensure_publication_from_environment``).
@@ -18,7 +18,7 @@ from .ids import knowledge_corpus_id
 CANONICAL_CORPUS_KIND = "canonical"
 PUBLICATION_KEY_ENVIRONMENT = "PAPYRUS_PUBLICATION_CORPUS_KEY"
 PUBLICATION_NAME_ENVIRONMENT = "PAPYRUS_PUBLICATION_NAME"
-INIT_HINT = "papyrus publication init --key <key> --name <name>"
+INIT_HINT = "papyrus system site create-publication --key <key> --name <name>"
 
 
 def _canonical_corpora(client) -> list[dict[str, Any]]:
@@ -65,7 +65,7 @@ def ensure_publication_from_environment(client, environment: dict[str, str] | No
 
 
 def publication_init_command(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="papyrus publication init")
+    parser = argparse.ArgumentParser(prog="papyrus system site create-publication")
     parser.add_argument("--key", required=True, help="Publication (corpus) key, e.g. my-publication.")
     parser.add_argument("--name", required=True, help="Publication display name.")
     args = parser.parse_args(flags)

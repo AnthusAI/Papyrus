@@ -3,7 +3,7 @@
 The sign-in file (`papyrus-cli.json`, read by `cli_user_auth.discover`) is strict: an unknown field makes every installed CLI
 refuse the site. This second public file carries the rest, so it can grow without breaking anyone: the site's tenant id (only
 when the site has one), the Papyrus version it runs, the media bucket and identity pool a signed-in editor uploads
-pictures with (`stories save-version --images`), and the console's own address (`console_url`, for `papyrus links`). A site that has not been upgraded serves no such file, and nothing
+pictures with (`stories save-revision --images`), and the console's own address (`console_url`, for `papyrus links`). A site that has not been upgraded serves no such file, and nothing
 fails because of that. Everything here is public and is never a credential; the tenant scopes requests and authorizes nothing.
 """
 from __future__ import annotations

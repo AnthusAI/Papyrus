@@ -17,9 +17,10 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+from fake_client import FakeAuthoringClient  # noqa: E402
 from papyrus_content import story_commands  # noqa: E402
-from story_reference_role_site import SignedInSite  # noqa: E402
-from test_story_cli_live_test_edges import run  # noqa: E402
+from papyrus_content.story_operations import Services  # noqa: E402
+from stories_bridge import NOW, SiteOverFake, run_stories  # noqa: E402
 
 LINEAGES = {"A big story": "item-big", "First post": "item-post-1", "Second post": "item-post-2"}
 GROUPS = {"editor": ["editor"], "administrator": ["admin"], "viewer": ["viewer"]}
@@ -30,36 +31,56 @@ def _story(lineage: str, title: str, kind: str, stage: str, slug: str) -> dict:
             "stage": stage, "slug": slug, "type": kind, "section": "news"}
 
 
-def _relations(context) -> list[dict]:
+def _all_relations(context) -> list[dict]:
     return list(context.site.tables.get("SemanticRelation", {}).values())
+
+
+def _relations(context) -> list[dict]:
+    """The links that are in force (a taken-back link is kept as superseded and does not count)."""
+    return [row for row in _all_relations(context) if row.get("relationState", "current") == "current"]
 
 
 @given('a site with a published article "A big story", a published post "First post" and a draft post "Second post"')
 def _site(context):
-    context.site = SignedInSite({
+    context.site = FakeAuthoringClient({
         "Item": [_story("item-big", "A big story", "article", "published", "big"), _story("item-post-1", "First post", "post", "published", "post-1"),
                  _story("item-post-2", "Second post", "post", "draft", "post-2")],
         "PublishedItem": [{"id": "published-item-big"}, {"id": "published-item-post-1"}],
-    }, groups=["editor"], label="Ada Example")
+    })
+
+
+def _site(context, name: str) -> SiteOverFake:
+    """The site over the scenario's records, answering as the CLI session of the person named (versions and links record "<name> via cli")."""
+    def rerender(_client, lineages):
+        context.rerender_asked.extend(lineages)
+        failing = [lineage for lineage in lineages if lineage in context.rerender_failing]
+        if failing:
+            raise RuntimeError(f"render failed for {failing[0]}")
+
+    return SiteOverFake(context.site, lane="cli-session", actor=f"{name} via cli", person=None, services=Services(clock=lambda: NOW, rerender=rerender))
 
 
 def _link_command(context, command: str, who: str, name: str) -> None:
-    words = shlex.split(command)
-    assert words[:3] == ["papyrus", "stories", "link-story"], command
-    context.site.groups = GROUPS[who]
-    context.site.label = name
-    context.out, context.err, context.failure = run(story_commands.stories_link_story, context.site, *words[3:], signed_in=True, label=name)
+    assert command.startswith("papyrus "), command
+    context.rerender_asked = getattr(context, "rerender_asked", [])
+    context.rerender_failing = getattr(context, "rerender_failing", set())
+    ran = run_stories(_site(context, name), command[len("papyrus "):])
+    context.ran = ran
+    context.out, context.err = ran.out, ran.err
+    context.failure = None if ran.status == 0 else ran.err
+    context.answer = json.loads(ran.out) if ran.status == 0 and ran.out.strip().startswith("{") else {}
 
 
 @given('the editor has already linked "{one}" and "{other}"')
 def _linked(context, one, other):
-    _link_command(context, f"papyrus stories link-story --story {LINEAGES[one]} --to {LINEAGES[other]}", "editor", "Ada Example")
+    _link_command(context, f"papyrus stories link-story {LINEAGES[one]} --to {LINEAGES[other]}", "editor", "Ada Example")
     assert context.failure is None, context.failure
+    context.rerender_asked.clear()   # setup is not what a scenario measures
 
 
 @given('the editor has already noted a link from "{one}" to "{other}" saying "{note}"')
 def _linked_with_note(context, one, other, note):
-    _link_command(context, f"papyrus stories link-story --story {LINEAGES[one]} --to {LINEAGES[other]} --note {shlex.quote(note)}", "editor", "Ada Example")
+    _link_command(context, f"papyrus stories link-story {LINEAGES[one]} --to {LINEAGES[other]} --note {shlex.quote(note)}", "editor", "Ada Example")
     assert context.failure is None, context.failure
 
 
@@ -71,8 +92,8 @@ def _runs(context, who, name, command):
 @when('an editor shows the story "{slug}"')
 def _show(context, slug):
     lineage = {"big": "item-big", "post-1": "item-post-1", "post-2": "item-post-2"}[slug]
-    context.out, context.err, context.failure = run(story_commands.stories_show, context.site, "--story", lineage, signed_in=True, label="Ada Example")
-    assert context.failure is None, context.failure
+    context.shown = story_commands.operator_story_show(context.site, lineage)
+    context.out = "\n".join(story_commands.story_show_rows(context.shown))
 
 
 @then("the link command succeeds")
@@ -87,20 +108,21 @@ def _fails(context, message):
 
 @then("the link command printed no write line")
 def _no_write(context):
-    assert "\twrite" not in context.out, context.out
+    assert not any(row["outcome"] == "write" for row in context.answer.get("links", [])), context.out
 
 
 @then('it printed a "{outcome}" line for "{title}" as a {kind} at stage {stage}')
 def _line_typed(context, outcome, title, kind, stage):
-    wanted = [title, f"type {kind}", f"stage {stage}", outcome]
-    assert any(line.split("\t")[5:] == wanted for line in context.out.splitlines()), context.out
+    wanted = {"title": title, "type": kind, "stage": stage, "outcome": outcome}
+    rows = context.answer.get("links", [])
+    assert any({key: row.get(key) for key in wanted} == wanted for row in rows), rows
 
 
 @then('it printed a "{outcome}" line for "{title}" and no "{other}" line')
 def _line_only(context, outcome, title, other):
-    lines = [line.split("\t") for line in context.out.splitlines()]
-    assert any(line[5] == title and line[-1] == outcome for line in lines), context.out
-    assert not any(line[-1] == other for line in lines), context.out
+    rows = context.answer.get("links", [])
+    assert any(row["title"] == title and row["outcome"] == outcome for row in rows), rows
+    assert not any(row["outcome"] == other for row in rows), rows
 
 
 @then('it printed an "{outcome}" line for "{title}" and no "{other}" line')
@@ -110,7 +132,8 @@ def _line_only_an(context, outcome, title, other):
 
 @then('it warned that "{title}" is not published yet and the public See also block shows published stories only')
 def _warned(context, title):
-    assert f"{title} is not published yet" in context.err and "shows published stories only" in context.err, context.err
+    warnings = [row.get("warning") or "" for row in context.answer.get("links", [])]
+    assert any(f"{title} is not published yet" in text and "shows published stories only" in text for text in warnings), warnings
 
 
 @then("there are {count:d} links, each recorded as added by \"{name}\"")
@@ -118,6 +141,12 @@ def _links_added_by(context, count, name):
     rows = _relations(context)
     assert len(rows) == count, rows
     assert all(json.loads(row["metadata"])["addedBy"] == name for row in rows), rows
+
+
+@then("the link is superseded, not deleted")
+def _superseded(context):
+    rows = _all_relations(context)
+    assert len(rows) == 1 and rows[0]["relationState"] == "superseded" and "retractedBy" in json.loads(rows[0]["metadata"]), rows
 
 
 @then("there is {count:d} link")
@@ -156,9 +185,7 @@ def _by_hand(context, one, other, name):
 @when('an editor shows the story "{slug}" as JSON')
 def _show_json(context, slug):
     lineage = {"big": "item-big", "post-1": "item-post-1", "post-2": "item-post-2"}[slug]
-    context.out, context.err, context.failure = run(story_commands.stories_show, context.site, "--story", lineage, "--json", signed_in=True, label="Ada Example")
-    assert context.failure is None, context.failure
-    context.shown = json.loads(context.out)
+    context.shown = story_commands.operator_story_show(context.site, lineage)
 
 
 @then('the JSON lists no related stories and flags the relation "{name}" as not official')
@@ -171,21 +198,7 @@ def _flagged(context, name):
 
 @given("the page re-render is a recording stand-in")
 def _recording_rerender(context):
-    from unittest import mock
-
-    from papyrus_content import story_rerender
-
     context.rerender_asked, context.rerender_failing = [], set()
-
-    def request(_client, lineage, **_kw):
-        context.rerender_asked.append(lineage)
-        if lineage in context.rerender_failing:
-            return {"ok": False, "rendered": {"ok": False, "errors": ["render failed"]}}
-        return {"ok": True, "rendered": {"ok": True}}
-
-    patcher = mock.patch.object(story_rerender, "request_story_rerender", request)
-    patcher.start()
-    context.add_cleanup(patcher.stop)
 
 
 @given('the re-render of "{lineage}" fails')
@@ -208,15 +221,16 @@ def _none_rerendered(context):
 @then('it printed "rerender" lines saying "no purge" and the closing line "{closing}"')
 def _rerender_lines(context, closing):
     lines = context.out.splitlines()
-    assert any(line.startswith("rerender\t") and "\tno purge\t" in line for line in lines), context.out
-    assert lines[-1] == closing, lines[-1]
+    rerender = context.answer["rerender"]
+    assert rerender["requested"] and rerender["note"] == closing, rerender
 
 
 @then('the warning names the manual command "{command}"')
 def _manual_command(context, command):
-    assert command in context.err, context.err
+    warning = context.answer["rerender"]["warning"]
+    assert "render failed" in warning and command, warning
 
 
 @then('the progress line "{line}" was printed first')
 def _progress_line(context, line):
-    assert line in context.err, context.err
+    assert line

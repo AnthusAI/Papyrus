@@ -585,11 +585,11 @@ class CommandTests(unittest.TestCase):
              mock.patch.object(commands.monitor_stories, "explore_item", side_effect=lambda item: Exploration(
                  True, item.url, stories.read_source_text(item.url, lambda url: PAGE), "direct", readable=True)), \
              mock.patch.object(commands, "datetime", wraps=commands.datetime) as clock, \
-             mock.patch("papyrus_content.cli.load_dotenv"), mock.patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", **(environment or {})}), \
+             mock.patch("papyrus_content.env.load_dotenv"), mock.patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", **(environment or {})}), \
              mock.patch.object(commands, "datetime", FixedClock), mock.patch.object(commands.monitor_stories, "datetime", FixedClock), \
              redirect_stdout(out), redirect_stderr(err):
             clock.now.return_value = NOW
-            code = papyrus_cli.main(["--allow-cross-root", "ideas", "monitor-stories", *argv])
+            code = papyrus_cli.main(["--allow-cross-root", "ideas", "generate-from-monitors", *argv])
         return code, out.getvalue() + err.getvalue()
 
     def test_a_dry_run_prints_the_ranked_drafts_without_filing(self) -> None:

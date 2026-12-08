@@ -5,8 +5,8 @@ alias, ``#hashtag`` or node key means, and makes the concept an editor invents b
 ``ensureEditorConcept`` writes in ``amplify/functions/category-action/reference-links.ts``; ``scripts/fixtures/editor-concept-vectors.json`` is read by
 both, so the two cannot drift.
 
-``papyrus sections concepts --section S`` lists; ``... add --section S --concept NAME [--note TEXT] [--create [--display-name TEXT]]`` and
-``... remove --section S --concept NAME`` write unless ``--dry-run``. A concept made by ``--create`` is made by the site's ``createEditorConcept`` mutation
+``papyrus knowledge sections list-concepts --section S`` lists; ``papyrus knowledge sections link-concept --section S --concept NAME [--note TEXT] [--create [--display-name TEXT]]`` and
+``papyrus knowledge sections unlink-concept --section S --concept NAME`` write unless ``--dry-run``. A concept made by ``--create`` is made by the site's ``createEditorConcept`` mutation
 (``signed_in_concepts.py``), so it works on a signed-in session with no AWS login, and it keeps the capitals the person typed.
 """
 
@@ -211,7 +211,7 @@ def _remove(client: Any, section: dict[str, Any], options: dict[str, Any], apply
 
 
 def sections_concepts(flags: list[str]) -> None:
-    """papyrus sections concepts --section S | add --section S --concept NAME [--note TEXT] [--create] [--display-name TEXT] [--dry-run] | remove --section S --concept NAME [--dry-run]
+    """papyrus knowledge sections list-concepts --section S | link-concept --section S --concept NAME [--note TEXT] [--create] [--display-name TEXT] [--dry-run] | unlink-concept --section S --concept NAME [--dry-run]
 
     ``NAME`` is a name, an alias, a ``#hashtag`` or a node key. An unknown name fails unless ``--create``, which makes an ``editor_concept``
     concept as typing its hashtag in the console does, except that the name keeps the capitals typed (``--display-name`` gives other words with the same
@@ -222,7 +222,7 @@ def sections_concepts(flags: list[str]) -> None:
     verb = flags[0] if flags and not flags[0].startswith("--") else "list"
     options = parse_options(flags[1:] if verb != "list" or (flags and not flags[0].startswith("--")) else flags)
     if verb not in ("list", "add", "remove"):
-        raise ValueError("Usage: papyrus sections concepts [add|remove] --section S [--concept NAME] [--note TEXT] [--create] [--display-name TEXT] [--dry-run]")
+        raise ValueError("Usage: papyrus knowledge sections list-concepts | link-concept | unlink-concept --section S [--concept NAME] [--note TEXT] [--create] [--display-name TEXT] [--dry-run]")
     apply = resolve_mutation_apply(options, f"sections concepts {verb}") if verb != "list" else False
     value = normalize_string(options.get("section"))
     if not value or value is True:
@@ -230,3 +230,17 @@ def sections_concepts(flags: list[str]) -> None:
     client, _ = create_authoring_client(tenant_id_from_options(options))
     section = _section_for(client, value)
     {"list": lambda: _list(client, section), "add": lambda: _add(client, section, options, apply), "remove": lambda: _remove(client, section, options, apply)}[verb]()
+
+
+# --- the papyrus knowledge sections commands (PPY-e509d3): one function for each of the three words ---
+def sections_list_concepts(argv: list[str]) -> None:
+    sections_concepts(["list", *argv])
+
+
+def sections_link_concept(argv: list[str]) -> None:
+    sections_concepts(["add", *argv])
+
+
+def sections_unlink_concept(argv: list[str]) -> None:
+    sections_concepts(["remove", *argv])
+# --- end the papyrus knowledge sections commands ---

@@ -1,6 +1,6 @@
 """Optional last step of the scheduled knowledge run: draft trend stories from the fresh snapshot (docs/knowledge-cloud-run.md).
 
-Runs `papyrus ideas trends --site <publication> --snapshot <published index.json> --store items --max 2` once, after the
+Runs `papyrus ideas generate-from-trends --site <publication> --snapshot <published index.json> --store items --max 2` once, after the
 run's projection has published the snapshot. It files private ideas (Items at the `idea` stage) and raises one soft review request;
 nothing is published.
 
@@ -108,7 +108,7 @@ def exclude_flags(environment: Mapping[str, str]) -> list[str]:
 
 
 def trends_command(publication: str, snapshot_url: str, maximum: int, excluded_hosts: list[str] | None = None) -> list[str]:
-    return ["papyrus", "ideas", "trends", "--site", publication, "--snapshot", snapshot_url, "--store", "items", "--max", str(maximum), *(excluded_hosts or [])]
+    return ["papyrus", "ideas", "generate-from-trends", "--site", publication, "--snapshot", snapshot_url, "--store", "items", "--max", str(maximum), *(excluded_hosts or [])]
 
 
 def run(environment: Mapping[str, str], *, fetch: Callable[[str], str | None] = fetch_as_of, sleep: Callable[[float], None] = time.sleep,
@@ -138,7 +138,7 @@ def run(environment: Mapping[str, str], *, fetch: Callable[[str], str | None] = 
     print("+ " + " ".join(command), flush=True)
     status = (execute or (lambda args, env: subprocess.run(args, env=env, check=False).returncode))(command, child_environment)
     if status != 0:
-        raise RuntimeError(f"`papyrus ideas trends` exited with {status}")
+        raise RuntimeError(f"`papyrus ideas generate-from-trends` exited with {status}")
     return f"drafted from the snapshot of {as_of}"
 
 

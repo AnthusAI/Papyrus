@@ -1,7 +1,7 @@
 """The two context files of a pod.
 
 ``papyrus.context.jsonld`` is generated here from the relation-types file (the types marked ``pod: true``) and the profile's plain keys, never
-edited by hand, and carries the profile version. A pod's copy must be byte-identical to what this module generates, and ``pod check`` compares
+edited by hand, and carries the profile version. A pod's copy must be byte-identical to what this module generates, and ``pods check`` compares
 them. ``context.jsonld`` is the root context: it marks the folder as level 1, names the id base and declares the site's own keys.
 """
 from __future__ import annotations

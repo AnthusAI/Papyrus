@@ -397,8 +397,8 @@ def suggest_links(client: Any, story_ref: str, *, kinds: tuple[str, ...] = ("art
         kind = "articles" if summary.get("type") == "article" else "posts"
         if kind in kinds:
             built = finish(kind, owner, entry, summary.get("title") or owner, summary.get("type"), summary.get("publishedAt"), {})
-            built["command"] = (f"papyrus stories link-story --story {lineage} --to {built['id']}" if owner_kind == "item"
-                                else f"papyrus stories link-story --story {built['id']} --reference {lineage}")
+            built["command"] = (f"papyrus stories link-story {lineage} --to {built['id']}" if owner_kind == "item"
+                                else f"papyrus stories link-reference {built['id']} --reference {lineage} --role consulted")
             result["candidates"][kind].append(built)
     if "references" in kinds:
         ranked = sorted(((owner, entry) for owner, entry in scores.items() if owner.startswith("reference:")), key=lambda pair: -pair[1]["score"])
@@ -410,7 +410,7 @@ def suggest_links(client: Any, story_ref: str, *, kinds: tuple[str, ...] = ("art
                 continue
             host = _host(row.get("sourceUri"))
             built = finish("references", owner, entry, row.get("title") or owner, host or "reference", row.get("sourcePublishedAt") or row.get("createdAt"), {"host": host})
-            built["command"] = f"papyrus stories link-story --story {lineage} --reference {built['id']}" if owner_kind == "item" else ""
+            built["command"] = f"papyrus stories link-reference {lineage} --reference {built['id']} --role consulted" if owner_kind == "item" else ""
             result["candidates"]["references"].append(built)
     for kind in kinds:
         ordered = sorted(result["candidates"][kind], key=lambda item: -item["score"])

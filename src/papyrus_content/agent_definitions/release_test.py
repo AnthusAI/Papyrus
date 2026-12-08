@@ -1,4 +1,4 @@
-"""``papyrus agents apply`` as the deploy runs it: the command's flags, its output and its exit codes (the rules are in agent-definitions-on-release.feature)."""
+"""``papyrus procedures apply-definitions`` as the deploy runs it: the command's flags, its output and its exit codes (the rules are in agent-definitions-on-release.feature)."""
 import io
 import json
 import shutil

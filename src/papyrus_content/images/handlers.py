@@ -188,7 +188,7 @@ def _edit_handler(name: str) -> Handler:
 HANDLERS.update({name: _edit_handler(name) for name in EDIT_OPERATIONS})
 
 # The Announcements list, a Story's lines and "why was this not announced" (PPY-e4ae3a) read the same records and are imported by the call for the same reason.
-LIST_OPERATIONS = ("announcements_where", "announcements_recent", "announcements_explain")
+LIST_OPERATIONS = ("announcements_where", "announcements_recent", "announcements_scheduled", "announcements_explain")
 
 
 def _list_handler(name: str) -> Handler:

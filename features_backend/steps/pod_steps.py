@@ -1,8 +1,8 @@
-"""Steps for the pod features (PPY-4834f3): a pod is a folder of notes, and `papyrus pod init|id|check` work on it through the real CLI.
+"""Steps for the pod features (PPY-4834f3): a pod is a folder of notes, and `papyrus pods create|generate-ids|check` work on it through the real CLI.
 
 Every run goes through ``papyrus.cli.main`` with the backend client, the network and urlopen made to fail, because a pod command never signs in or
 reads a site. The fixture pod is ``features_backend/fixtures/pod``: a valid level 1 pod with a note of every class. When the profile changes its
-generated context, refresh the fixture's ``papyrus.context.jsonld`` with ``papyrus pod init`` into an empty folder and copy that file over.
+generated context, refresh the fixture's ``papyrus.context.jsonld`` with ``papyrus pods create`` into an empty folder and copy that file over.
 """
 from __future__ import annotations
 
@@ -113,7 +113,7 @@ def no_folder(context):
 @given("a started pod")
 def started_pod(context):
     _new_pod_dir(context)
-    _run(context, f"papyrus pod init POD --id-base {EXAMPLE_BASE}")
+    _run(context, f"papyrus pods create POD --id-base {EXAMPLE_BASE}")
     assert context.status == 0, context.error
 
 

@@ -109,10 +109,10 @@ class CommandTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_command(flags, Pages([]))
 
-    def test_the_command_is_ported(self) -> None:
-        from papyrus_content.cli import is_ported_command
+    def test_the_command_is_a_readers_verb(self) -> None:
+        from papyrus_content.command_registry import BY_PATH
 
-        self.assertTrue(is_ported_command("reader", "feedback"))
+        self.assertEqual(BY_PATH[("readers", "export-feedback")].cli_function, "reader_commands:reader_feedback_export")
 
 
 if __name__ == "__main__":

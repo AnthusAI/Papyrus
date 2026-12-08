@@ -3,7 +3,7 @@
   "title": "Assignments, reporting/research workflows, and agent operations via CLI & MCP",
   "description": "## User story\nAs a newsroom editor managing automated reporters and agents, I want to create and run reporting and research assignments, inspect what agents have done today, and handle review requests and handoffs through the same unified CLI/MCP interface.\n\n## Requirements & acceptance criteria\n1. **Assignments lifecycle**:\n   - `assignments list` (filterable by `--story`, `--status`, `--type`, `--queue`, `--section`)\n   - `assignments show <id>` (including direction/instructions and stored research packet)\n   - `assignments create` (e.g., research or reporting assignment on a story with direction via `body`/`stdin` or `--direction`)\n   - `assignments run` / trigger (kick off the responsible reporting/research agent workflow cleanly)\n2. **Agent visibility & daily triage**:\n   - `today` (what needs a person, what agents did, runs needing attention, cost summary)\n   - `agents list / status` and `handoffs` / `reviews list / show / answer`\n3. **Executable procedure guidance**: `stories next` returns compact, actionable next steps whose suggested commands are valid commands in the unified CLI/MCP grammar.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -20,10 +20,24 @@
       "text": "## Additional Product-Owner Requirements (2026-12-07)\n\n1. **Running Tactus procedures via CLI & MCP:** First-class `procedures` group so editors and agents can list available Tactus procedures (`procedures list`), trigger a run with inputs (`procedures run`), inspect run history and outputs (`procedures list-runs`, `procedures show-run`), and steer/recover runs (`procedures pause`, `procedures resume`, `procedures redirect`, `procedures undo-run`).\n2. **Monitors & Opportunity Inbox:** Expose `monitors` (`list`, `show`, status/configuration—including marking explicit human-curated monitors like X bookmarks/likes as auto-approve) and idea/opportunity triage alongside assignments.",
       "created_at": "2026-12-08T03:30:54.900318Z",
       "comment_type": "default"
+    },
+    {
+      "id": "b6cc471e-ef37-4cd9-b7a0-9e0ec3191f06",
+      "author": "home",
+      "text": "Today part: PR https://github.com/AnthusAI/Papyrus/pull/2205. papyrus today is now a grammar verb (--day, --time-zone, --runs), the same words run on the hosted papyrus tool through StaffNavigation.today. CLI --json is now {ok, result}; runs only with --runs.",
+      "created_at": "2026-12-08T04:32:13.222885Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "00afd38c-e554-4f91-8637-59c6b23c6ed4",
+      "author": "home",
+      "text": "2026-12-08: automation and distribution groups on the unified grammar in PR #2208 (assignments, procedures, monitors read-only, announcements incl. list-scheduled, reviews incl. handoffs and publish approvals). Not done here: today/sites (in #2205), images/figures/guidelines (visuals slice), stories publishing (stories slice). Not released.",
+      "created_at": "2026-12-08T05:32:50.731051Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:58.879932Z",
-  "updated_at": "2026-12-08T03:30:54.900683Z",
+  "updated_at": "2026-12-08T05:32:50.731340Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

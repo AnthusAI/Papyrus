@@ -6,9 +6,10 @@ with a read followed by an unconditional update.
 """
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
 from typing import Any, Callable
+
+from .reference_policy import REFERENCE_REJECTION_REASON_CODES
 
 
 @dataclass(frozen=True)
@@ -21,7 +22,9 @@ class Principal:
     is_operator: bool = False
 
 
-from .command_registry import BY_TOOL_NAME, REGISTRY, STAFF
+from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, tokenize, usage_line
+from .command_registry import BY_PATH, EDITORIAL, GRAMMAR, GROUPS, OPERATOR_WRITE, READER_TOOLS, STAFF, STAFF_COMMAND_WORDS, SYSTEM_READ, Verb
+from .grammar_help import guide_topic, guide_topics, render_help
 
 
 class ToolError(ValueError):
@@ -44,6 +47,14 @@ class NotFound(ToolError):
     code = "not_found"
 
 
+class Unavailable(ToolError):
+    code = "unavailable"
+
+
+class SearchNotBuilt(Unavailable):
+    """The site has no search document yet (``mcp_discovery``): an operator builds it once."""
+
+
 class StaleRevision(ToolError):
     code = "stale_revision"
 
@@ -61,11 +72,6 @@ def _shown(value: Any) -> str:
     text = " ".join(str(value).split())
     return repr(text if len(text) <= 80 else text[:77] + "...")
 
-
-#: How long one search may read before it stops and hands back a continuation token (seconds). The mcp-tools Lambda times out at 25 seconds
-#: (amplify/mcp-tools/resource.ts); a search that finds nothing would otherwise read every row the site holds (PPY-cda09c).
-SEARCH_SCAN_BUDGET_SECONDS = 10.0
-_PARTIAL_NOTE = "The search stopped before it had read every {what}; call again with this nextToken to keep searching older ones."
 
 #: What a Reference card carries so an agent can call the write tools: ``id`` is the expectedCurrentVersionId, ``updatedAt`` (also ``revision``) is the
 #: expectedRevision, and the Cyclotron's prediction says how likely the newsroom is to accept it (PPY-f02343).
@@ -120,22 +126,14 @@ def _story_fields(row: dict) -> dict:
     return {**result, **_editorial_fields(row)}
 
 
-def _story_summary(row: dict, matched: list[str]) -> dict:
-    """One search hit: enough to choose a Story, without its text."""
-    keys = ("id", "lineageId", "versionNumber", "type", "section", "slug", "stage", "status", "title", "headline", "publishedAt", "updatedAt", "starRating", "language")
-    result = {key: row[key] for key in keys if key in row}
-    result["blurb"] = _editorial_fields(row)["blurb"]
-    if _revision(row):
-        result["revision"] = _revision(row)
-    return {**result, "matchedIn": matched}
-
-
 def list_tools(principal: Principal, *, staff: Any = None, reader: Callable[[dict], dict] | None = None) -> list[dict[str, Any]]:
+    """A staff identity is offered ``papyrus`` and, where a write is runnable, ``papyrus_write``; a reader is offered the two reader tools."""
     _identity(principal)
-    return [{"name": command.tool_name, "description": command.description, "inputSchema": command.input_schema}
-            for command in REGISTRY if command.audience == principal.kind
-            and ((command.audience == "reader" and reader is not None)
-                 or (command.audience == STAFF and callable(getattr(staff, command.handler, None)) and command.tool_name in getattr(staff, "available_tools", ())))]
+    if principal.kind == "staff":
+        return _unified_definitions(staff)
+    if reader is None:
+        return []
+    return [{"name": name, "description": command.description, "inputSchema": command.input_schema} for name, command in READER_TOOLS.items()]
 
 
 def _identity(principal: Principal) -> None:
@@ -146,6 +144,8 @@ def _identity(principal: Principal) -> None:
 
 
 def _range_hint(rule: dict) -> str:
+    if rule.get("type") == "number" and "minimum" in rule and "maximum" in rule:
+        return f" (a number from {rule['minimum']} to {rule['maximum']})"
     if "minimum" in rule and "maximum" in rule:
         return f" (a whole number from {rule['minimum']} to {rule['maximum']})"
     return ""
@@ -165,51 +165,96 @@ def _validate(schema: dict, args: Any) -> None:
         kind = rule["type"]
         if ((kind == "string" and (not isinstance(value, str) or len(value) < rule.get("minLength", 0)))
             or (kind == "integer" and (type(value) is not int or value < rule.get("minimum", value) or value > rule.get("maximum", value)))
+            or (kind == "number" and (isinstance(value, bool) or not isinstance(value, (int, float)) or value < rule.get("minimum", value) or value > rule.get("maximum", value)))
             or (kind == "object" and not isinstance(value, dict))
             or (kind == "boolean" and type(value) is not bool)
             or ("enum" in rule and value not in rule["enum"])):
             raise InvalidArgument(f"Invalid argument: {key}{_range_hint(rule)}.", field=key)
 
 
-def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
-              reader: Callable[[dict], dict] | None = None) -> dict:
-    """Dispatch to authenticated site operations; writes must enforce their own conditions.
+def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any = None,
+              reader: Callable[[dict], dict] | None = None, meta: dict | None = None) -> dict:
+    """The hosted entry point. A staff identity calls ``papyrus`` or ``papyrus_write``; a reader calls a reader tool. ``meta``, when given, is filled with
+    what the card needs beside the result (``papyrus.availableCommands``).
 
-    ``staff`` implements named operations, including atomic conditional writes and the
-    existing publishing/review gates. It must preserve the supplied principal's authority.
     ``reader`` invokes the site's existing Reader Steering handler, including its policy.
     """
     _identity(principal)
-    command = BY_TOOL_NAME.get(name)
-    if command is None or command.audience != principal.kind:
+    if principal.kind == "staff":
+        if name not in UNIFIED_TOOLS:
+            raise ToolForbidden("Tool is unavailable to this identity. This server offers papyrus and papyrus_write.")
+        return call_unified_tool(principal, name, arguments, staff=staff, meta=meta)
+    command = READER_TOOLS.get(name)
+    if command is None:
         raise ToolForbidden("Tool is unavailable to this identity.")
     _validate(command.schema_for(principal.is_operator), arguments)
-    if principal.kind == "reader":
-        if reader is None:
-            raise RuntimeError("Reader Steering is unavailable.")
-        return reader({"siteSubject": principal.site_subject, "isStaff": False,
-                       "action": "comment" if name == "reader_comment" else "submit", "payload": arguments})
+    if reader is None:
+        raise RuntimeError("Reader Steering is unavailable.")
+    return reader({"siteSubject": principal.site_subject, "isStaff": False, "action": "comment" if name == "reader_comment" else "submit", "payload": arguments})
+
+
+def run_command(principal: Principal, verb: "Verb | str", arguments: dict, *, staff: Any) -> dict:
+    """The one internal dispatch: the papyrus tools, the CLI and tests run a grammar verb, given as a Verb or by its words, through the site's handler.
+    The verb's fixed arguments are added; the site must offer the verb's words in ``staff.available_commands``."""
+    found = verb if isinstance(verb, Verb) else BY_PATH.get(tuple(verb.split()))
+    if found is None or not found.route:
+        raise ToolForbidden("Command is unavailable.")
+    return _dispatch(principal, found.command, {**arguments, **found.fixed}, staff=staff, words=found.words)
+
+
+def _dispatch(principal: Principal, command: Any, arguments: dict, *, staff: Any, words: str) -> dict:
+    """Validate the arguments against the command's schema and run its handler, if the site offers ``words`` and has the handler."""
+    _identity(principal)
+    if command.audience != STAFF or principal.kind != "staff":
+        raise ToolForbidden("Command is unavailable to this identity.")
+    _validate(command.schema_for(principal.is_operator), arguments)
     operation = getattr(staff, command.handler, None)
-    if name not in getattr(staff, "available_tools", ()) or not callable(operation):
+    if words not in getattr(staff, "available_commands", ()) or not callable(operation):
         raise RuntimeError("Site operation is unavailable.")
-    return operation(principal, **arguments)
+    # a command that runs a row of the operation table is handed the row's name and the arguments
+    return operation(principal, command.operation, arguments) if command.operation else operation(principal, **arguments)
 
 
+from .story_reporting import working_rows
 from .mcp_story_writes import StaffStoryWrites
+from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
+from .mcp_reference_curation import StaffReferenceCuration   # references and knowledge (PPY-617c64, PPY-08bb30)
+from .mcp_knowledge import StaffKnowledge
+from .mcp_discovery import StaffDiscovery   # PPY-388a28: stories list/search, references list/search
+from .mcp_automation_commands import StaffAutomationCommands   # PPY-50ce3b: procedures, monitors, announcements, assignments create
+from .mcp_story_commands import StaffStoryCommands   # stories group (PPY-617c64, PPY-802c06): the commands that change a Story
 
 
-class StaffReads(StaffStoryWrites):
+from .staff_visuals import StaffFigureCommands, StaffImageCommands   # PPY-9ee137: images and figures
+from .staff_guidelines import StaffGuidelineCommands   # PPY-9ee137: guidelines
+from .staff_system import StaffSystemReads   # PPY-7f1d9e: system
+
+
+class StaffReads(
+    StaffStoryWrites,
+    StaffNavigation,
+    StaffReferenceCuration,
+    StaffKnowledge,
+    StaffDiscovery,   # ranked list and search from the search document (PPY-388a28)
+    StaffAutomationCommands,
+    StaffImageCommands,
+    StaffFigureCommands,
+    StaffGuidelineCommands,
+    StaffSystemReads,
+    StaffStoryCommands,
+):
     """Read through the same scoped GraphQL client used by the operator library."""
 
-    available_tools = frozenset(command.tool_name for command in REGISTRY if command.audience == STAFF)
+    #: The words of the verbs this server runs; the hosted function removes what its site cannot serve (``hosted_commands``). site_names are the names --site may use.
+    available_commands = STAFF_COMMAND_WORDS
+    site_names: frozenset[str] = frozenset()
+    # Whether the verified identity is in the site's admin group (the hosted handler sets it from the ID token; the CLI from the signed-in token). The system reads need it.
+    site_admin = False
 
     def __init__(self, client: Any, *, single_publication: bool = False):
         self.client = client
         # The backend's own declaration that it serves one publication (PAPYRUS_SINGLE_PUBLICATION_BACKEND=true, docs/multi-tenancy.md).
         self.single_publication = single_publication
-        # The wall-clock budget of one search and the clock it is read from (both replaceable for tests).
-        self.scan_budget = SEARCH_SCAN_BUDGET_SECONDS
-        self.clock = time.monotonic
 
     def _reference_scope(self) -> None:
         # Knowledge rows carry no tenant authorization. A tenant-scoped backend establishes ownership only by declaring that it
@@ -242,84 +287,23 @@ class StaffReads(StaffStoryWrites):
         self._reference_belongs(rows[0])
         return {"reference": _reference_card(rows[0])}
 
-    def reference_search(self, principal: Principal, *, query: str, limit: int | None = None, nextToken: str | None = None,
-                         show: str | None = None, cursor: str | None = None) -> dict:
-        if principal.is_operator:
-            from .references_search_cli import operator_reference_search
-
-            if nextToken is not None:
-                raise InvalidArgument("Invalid argument: nextToken. Use --cursor to continue a References search.", field="nextToken")
-            return operator_reference_search(self.client, query=query, show=show, limit=limit, cursor=cursor)
-        limit = limit or 20
-        self._reference_scope()
-        operation = """query SearchReferences($limit: Int!, $nextToken: String, $filter: ModelReferenceFilterInput) {
-          listReferences(limit: $limit, nextToken: $nextToken, filter: $filter) {
-            items { %s }
-            nextToken
-          }
-        }""" % REFERENCE_FIELDS
-        tenant = getattr(self.client, "tenant_id", None) or None
-        needle = query.casefold()
-        page_token, skip = self._reference_cursor(nextToken)
-        started = self.clock()
-        matches: list[dict] = []
-        while True:
-            # The filter keeps only current versions; the phrase is matched here, in any letter case, in the title and the address (a `contains`
-            # filter is case-sensitive and a filtered page can come back empty while more rows remain).
-            result = self.client.graphql(operation, {"limit": 100, "nextToken": page_token, "filter": {"versionState": {"eq": "current"}}})
-            page = result.get("listReferences") or {}
-            items = page.get("items") or []
-            for index in range(skip, len(items)):
-                row = items[index]
-                if not row or (tenant and row.get("tenantId") and row["tenantId"] != tenant):
-                    continue
-                if needle not in str(row.get("title") or "").casefold() and needle not in str(row.get("sourceUri") or "").casefold():
-                    continue
-                if len(matches) == limit:
-                    # One match beyond the page: resume at this row of this page.
-                    return {"references": matches, "nextToken": self._reference_token(page_token, index)}
-                matches.append(_reference_card(row))
-            skip = 0
-            page_token = page.get("nextToken")
-            if not page_token:
-                return {"references": matches, "nextToken": None}
-            if self.clock() - started >= self.scan_budget:
-                return {"references": matches, "nextToken": self._reference_token(page_token, 0), "partial": True,
-                        "note": _PARTIAL_NOTE.format(what="Reference")}
-
-    @staticmethod
-    def _reference_token(page_token: str | None, offset: int) -> str:
-        import json
-        return json.dumps([page_token, offset], separators=(",", ":"))
-
-    @staticmethod
-    def _reference_cursor(token: str | None) -> tuple[str | None, int]:
-        import json
-        if token is None:
-            return None, 0
-        try:
-            page_token, offset = json.loads(token)
-            if (page_token is None or isinstance(page_token, str)) and isinstance(offset, int) and offset >= 0:
-                return page_token, offset
-        except (TypeError, ValueError):
-            pass
-        raise InvalidArgument("Invalid argument: nextToken.", field="nextToken")
-
     def reference_decide(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
-                         expectedRevision: str, decision: str, note: str | None = None) -> dict:
+                         expectedRevision: str, decision: str, note: str | None = None, reasonCode: str | None = None) -> dict:
         self._reference_scope()
         if decision == "reject" and not (note or "").strip():
             raise InvalidArgument("Invalid argument: note. A rejection needs a reason.", field="note")
+        if reasonCode is not None and reasonCode not in REFERENCE_REJECTION_REASON_CODES:
+            raise InvalidArgument(f"Invalid argument: reasonCode. Use one of: {', '.join(sorted(REFERENCE_REJECTION_REASON_CODES))}.", field="reasonCode")
         current = self.reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
-        mutation = """mutation AgentReviewReference($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!, $action: String!, $note: String) {
-          agentReviewReferenceCuration(referenceId: $referenceId, lineageId: $lineageId, expectedRevision: $expectedRevision, action: $action, note: $note) {
+        mutation = """mutation AgentReviewReference($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!, $action: String!, $note: String, $reasonCode: String) {
+          agentReviewReferenceCuration(referenceId: $referenceId, lineageId: $lineageId, expectedRevision: $expectedRevision, action: $action, note: $note, reasonCode: $reasonCode) {
             ok action referenceId status reasonCode
           }
         }"""
         result = self.client.graphql(mutation, {"referenceId": expectedCurrentVersionId, "lineageId": lineageId,
-            "expectedRevision": expectedRevision, "action": decision, "note": note})
+            "expectedRevision": expectedRevision, "action": decision, "note": note, "reasonCode": reasonCode})
         answer = result.get("agentReviewReferenceCuration")
         if not isinstance(answer, dict) or not answer.get("ok"):
             raise RuntimeError("The site did not confirm the Reference decision.")
@@ -359,23 +343,44 @@ class StaffReads(StaffStoryWrites):
         return rows
 
     def story_get(self, principal: Principal, *, lineageId: str, bucket: str | None = None, version: int | None = None) -> dict:
-        if principal.is_operator:
-            from .story_commands import operator_story_show
-
-            if version is not None:
-                raise InvalidArgument("Invalid argument: version. On the command line, read a saved version with stories versions.", field="version")
-            return operator_story_show(self.client, lineageId, bucket)
-        if bucket is not None:
-            raise InvalidArgument("Invalid argument: bucket. It is only available on the command line.", field="bucket")
         if version is not None:
-            # A saved version's text, on demand: stories_versions lists them without it (PPY-d0e24e).
+            # A saved version's text, on demand: stories list-versions lists them without it (PPY-d0e24e).
             rows = [row for row in self._story_versions(lineageId) if int(row.get("versionNumber") or 0) == version]
             if not rows:
                 raise NotFound(f"Version {version} of Story {_shown(lineageId)} was not found.")
             return {"story": _story_fields(rows[0])}
-        story = self._story_current(principal, lineageId=lineageId)
-        links = self._story_links(lineageId)
-        return {"story": {**story["story"], **links}}
+        current = working_rows(self._story_versions(lineageId))
+        if not current:
+            raise NotFound(f"Story {_shown(lineageId)} was not found.")
+        if len(current) != 1:
+            raise ValueError("Story has no unambiguous current version.")
+        card = {**_story_fields(current[0]), **self._story_links(lineageId)}
+        result = {"story": card, "signals": self._story_signals(current[0], bucket), **self._story_schedule(lineageId)}
+        if principal.is_operator:   # the newsroom's own notes, messages and claims, which an editorial principal never carries
+            from .story_commands import operator_story_show
+
+            result["newsroom"] = operator_story_show(self.client, lineageId, bucket)
+        return result
+
+    @staticmethod
+    def _story_signals(row: dict, bucket: str | None) -> dict:
+        from .projection.standard.config import DEFAULT_STORY_BUCKET
+        from .quality_ranking import utc_today
+        from .story_signals import signals
+
+        return signals(row, bucket or DEFAULT_STORY_BUCKET, utc_today())
+
+    def _story_schedule(self, lineage_id: str) -> dict:
+        """The Story's schedule, from the site's own scheduling operation; a site that does not schedule says so and the card still reads."""
+        from .story_schedule import call_remote, refused_message
+
+        try:
+            answer = call_remote(self.client, "schedule_list", {"storyLineageId": lineage_id})
+        except Exception as error:   # noqa: BLE001 - a read of the card never fails because the schedule could not be read
+            return {"schedule": None, "scheduleNote": f"The schedule could not be read ({type(error).__name__})."}
+        if answer.get("ok") is False:
+            return {"schedule": None, "scheduleNote": refused_message(answer)[:300]}
+        return {"schedule": answer.get("schedules") or [], "timeZone": answer.get("timeZone")}
 
     def _story_links(self, lineage_id: str) -> dict:
         """The References and Concepts linked to a Story. Both models carry no tenant key, so they are read only where References are (``_reference_scope``)."""
@@ -417,52 +422,66 @@ class StaffReads(StaffStoryWrites):
         return {"links": {"references": references, "concepts": concepts}}
 
     def _story_current(self, principal: Principal, *, lineageId: str) -> dict:
-        rows = [row for row in self._story_versions(lineageId) if row.get("versionState") == "current"]
+        rows = working_rows(self._story_versions(lineageId))
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(rows) != 1:
             raise ValueError("Story has no unambiguous current version.")
         return {"story": _story_fields(rows[0])}
 
-    def story_star(self, principal: Principal, *, lineageId: str, stars: int, expectedCurrentVersionId: str | None = None,
-                   expectedRevision: str | None = None, dryRun: bool = False, agent: str | None = None) -> dict:
+    def _checked_story(self, principal: Principal, lineageId: str, expectedCurrentVersionId: str | None, expectedRevision: str | None) -> tuple[dict, list]:
+        """The Story's current card when it is the version and revision the caller read, and the revision as ``[updatedAt, starRevision]``; else StaleRevision."""
         import json
-        if principal.is_operator:
-            from .story_signals import set_story_stars
-
-            return set_story_stars(self.client, lineageId, stars, apply=not dryRun, agent=agent)
         for name, missing in (("expectedCurrentVersionId", expectedCurrentVersionId is None), ("expectedRevision", expectedRevision is None)):
             if missing:
                 raise InvalidArgument(f"Missing required argument: {name}.", field=name)
-        for name, given in (("dryRun", dryRun), ("agent", agent is not None)):
-            if given:
-                raise InvalidArgument(f"Invalid argument: {name}. It is only available on the command line.", field=name)
         try:
             revision = json.loads(expectedRevision)
             if not isinstance(revision, list) or len(revision) != 2 or not isinstance(revision[0], str) or (revision[1] is not None and not isinstance(revision[1], str)):
                 raise ValueError()
         except (ValueError, TypeError):
-            raise InvalidArgument("Invalid argument: expectedRevision. Pass the revision exactly as stories_show returned it.", field="expectedRevision") from None
+            raise InvalidArgument("Invalid argument: expectedRevision. Pass the revision exactly as stories show returned it.", field="expectedRevision") from None
         current = self._story_current(principal, lineageId=lineageId)["story"]
         if current["id"] != expectedCurrentVersionId or current.get("revision") != expectedRevision:
             raise StaleRevision("The Story changed. Read it again and retry with the new revision.")
-        query = """mutation AgentStoryStars($itemId: ID!, $lineageId: ID!, $stars: Int!, $expectedUpdatedAt: String!, $expectedStarRevision: String) {
-          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: $stars, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision) {
+        return current, revision
+
+    def story_star(self, principal: Principal, *, lineageId: str, stars: int, expectedCurrentVersionId: str | None = None,
+                   expectedRevision: str | None = None, dryRun: bool = False, agentLabel: str | None = None) -> dict:
+        current, revision = self._checked_story(principal, lineageId, expectedCurrentVersionId, expectedRevision)
+        result = {"lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": stars, "applied": False}
+        if dryRun:
+            return result
+        query = """mutation AgentStoryStars($itemId: ID!, $lineageId: ID!, $stars: Int!, $expectedUpdatedAt: String!, $expectedStarRevision: String, $agentLabel: String) {
+          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: $stars, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision, agentLabel: $agentLabel) {
             ok itemId lineageId stars
           }
         }"""
-        result = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "stars": stars,
-                                             "expectedUpdatedAt": revision[0], "expectedStarRevision": revision[1]})
-        if not (result.get("agentSetItemStars") or {}).get("ok"):
+        answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "stars": stars, "expectedUpdatedAt": revision[0],
+                                             "expectedStarRevision": revision[1], "agentLabel": agentLabel})
+        if not (answer.get("agentSetItemStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Story rating.")
-        return self._story_current(principal, lineageId=lineageId)
+        return {**self._story_current(principal, lineageId=lineageId), **result, "applied": True}
+
+    def story_clear_rating(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str) -> dict:
+        """Remove the Story's rating through the same atomic conditional write as ``story_star``."""
+        current, revision = self._checked_story(principal, lineageId, expectedCurrentVersionId, expectedRevision)
+        query = """mutation AgentStoryClearStars($itemId: ID!, $lineageId: ID!, $expectedUpdatedAt: String!, $expectedStarRevision: String) {
+          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: 0, clear: true, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision) {
+            ok itemId lineageId stars
+          }
+        }"""
+        answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "expectedUpdatedAt": revision[0], "expectedStarRevision": revision[1]})
+        if not (answer.get("agentSetItemStars") or {}).get("ok"):
+            raise RuntimeError("The site did not confirm clearing the Story rating.")
+        return {**self._story_current(principal, lineageId=lineageId), "lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": 0, "applied": True}
 
     def story_versions(self, principal: Principal, *, lineageId: str) -> dict:
         rows = self._story_versions(lineageId)
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         return {"versions": [_version_fields(row) for row in sorted(rows, key=lambda r: int(r.get("versionNumber") or 0), reverse=True)],
-                "note": "Metadata only. Read one version's text with stories_show and its version number."}
+                "note": "Metadata only. Read one version's text with stories show and its version number."}
 
     def story_evidence(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)
@@ -487,70 +506,15 @@ class StaffReads(StaffStoryWrites):
                              "role": metadata.get("role", "consulted"), "note": metadata.get("note"), "citationKey": metadata.get("citationKey")})
         return {"evidence": evidence, "nextToken": page.get("nextToken")}
 
-    def story_search(self, principal: Principal, *, query: str, limit: int = 20, nextToken: str | None = None, includeInactive: bool = False,
-                     language: str | None = None) -> dict:
-        """Current Stories whose title, headline, dek, subtitle, blurb or text contain the phrase (any case), newest change first (PPY-7653f5).
-
-        Reads the version-state index newest first and filters here, page after page, until ``limit`` matches are in hand or the Stories run out: a page is
-        never returned empty while a match remains. Spiked and retired Stories are left out unless ``includeInactive``. Translations (rows with a
-        ``sourceLineageId``) are left out unless ``language`` names their language, or is ``all`` (PPY-54a87e); a language code returns the Stories written
-        in it, the originals included when it is theirs. The continuation token is the change time of the last Story returned, so the next page starts
-        below it. A search that runs past its time budget stops with ``partial: true`` and a token at the last row read (PPY-cda09c)."""
-        from .content_item_lifecycle import RETIRED_STAGE, is_story_item_type
-        tenant = getattr(self.client, "tenant_id", None) or None
-        if nextToken is not None and not isinstance(nextToken, str):
-            raise InvalidArgument("Invalid argument: nextToken.", field="nextToken")
-        if language is not None and (not isinstance(language, str) or not language.strip()):
-            raise InvalidArgument("Invalid argument: language.", field="language")
-        wanted = language.strip().casefold() if language else None
-        needle = query.casefold()
-        found: list[tuple[dict, list[str]]] = []
-        more = False
-        scanned: str | None = nextToken or None   # change time of the last row fully read: the next search starts below it
-        started = self.clock()
-        for row in self.client.iterate_newest_first("itemSearchFieldsByVersionState", "current", page_size=50, sort_before=nextToken or None):
-            if scanned != (nextToken or None) and self.clock() - started >= self.scan_budget:
-                return {"stories": [_story_summary(r, m) for r, m in found], "nextToken": scanned, "partial": True,
-                        "note": _PARTIAL_NOTE.format(what="Story")}
-            updated = row.get("updatedAt")
-            if (row.get("tenantId") or None) != tenant or not is_story_item_type(row.get("type") or ""):
-                scanned = updated or scanned
-                continue
-            if not includeInactive and row.get("stage") in ("spiked", RETIRED_STAGE):
-                scanned = updated or scanned
-                continue
-            if wanted is None and row.get("sourceLineageId"):
-                scanned = updated or scanned
-                continue
-            if wanted not in (None, "all") and str(row.get("language") or "").casefold() != wanted:
-                scanned = updated or scanned
-                continue
-            editorial = _editorial_fields(row)
-            matched = [name for name, text in (("title", row.get("title")), ("headline", row.get("headline")), ("subtitle", editorial["subtitle"]),
-                                               ("blurb", editorial["blurb"]), ("dek", editorial["dek"]), ("body", row.get("bodyMarkus")))
-                       if isinstance(text, str) and needle in text.casefold()]
-            if not matched:
-                scanned = updated or scanned
-                continue
-            if len(found) == limit:
-                more = True   # one match beyond the page: there is a next page
-                break
-            found.append((row, matched))
-            scanned = updated or scanned
-        return {"stories": [_story_summary(row, matched) for row, matched in found],
-                "nextToken": found[-1][0]["updatedAt"] if more else None}
-
-    #: The MCP tool that does what a procedure step asks, where there is one. Any other step is done by a person or on the Papyrus command line.
-    _STEP_TOOLS = {"draft": "stories_save-draft", "rated": "stories_set-stars", "publish": "stories_request-publish"}
+    #: The papyrus command (grammar words) that does what a procedure step asks, where there is one; offered only where the site's available commands
+    #: include it. Any other step is done by a person or on the Papyrus command line.
+    _STEP_COMMANDS = {"draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories request-publish"}
 
     def story_next(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
-        if principal.is_operator:
-            from .story_commands import operator_story_next
-
-            return operator_story_next(self.client, lineageId)
         from .item_stars import item_stars
         from .newsroom_process import _metadata_of, assess
-        rows = [row for row in self._story_versions(lineageId) if row.get("versionState") == "current"]
+        versions = self._story_versions(lineageId)
+        rows = working_rows(versions)
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(rows) != 1:
@@ -562,20 +526,47 @@ class StaffReads(StaffStoryWrites):
                  "versionNumber": int(current.get("versionNumber") or 1), "body": current.get("bodyMarkus") or "",
                  "metadata": _metadata_of(current), "assignments": [], "assignmentsUnknown": True,
                  "checkRun": None, "checkRunError": True, "rating": rating}
+        from .newsroom_process import procedure_of
+
+        try:   # the site's own procedure decides which steps exist; a document that cannot be read is never guessed
+            facts["procedureSpec"] = procedure_of(self.client).spec()
+        except Exception as error:   # noqa: BLE001 - say why, rather than judge the Story against the default list
+            raise InvalidArgument(f"The site's Story procedure could not be read: {str(error)[:300]}") from error
         assessment = assess(facts)
-        offered = getattr(self, "available_tools", ())
+        stored = self._story_checklist(lineageId)
+        if stored:   # the Story's own checklist decides every step it has an item for (a step marked done by complete-step reads done here)
+            from .newsroom_process import resolve
+
+            facts["versionTimes"] = {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions}
+            assessment = resolve(assessment, stored, facts)
+        offered = getattr(self, "available_commands", ())
 
         def brief(row: dict) -> dict:
-            tool = self._STEP_TOOLS.get(row["key"])
+            words = self._STEP_COMMANDS.get(row["key"])
             result = {"key": row["key"], "title": row["title"], "stage": row["stage"], "state": row["state"], "optional": row["optional"],
-                      "tool": tool if tool in offered else None}
+                      "command": words if words in offered else None}
             if verbose:
                 result.update(role=row["role"], status=row["status"], manual=row["manual"], versioned=row["versioned"])
             return result
 
+        from .story_next_commands import next_stage_after, suggestion_words, suggestions
+
         return {"procedure": {"stage": assessment["stage"], "next": brief(assessment["next"]) if assessment["next"] else None,
                               "skipped": [brief(row) for row in assessment["skipped"]], "steps": [brief(row) for row in assessment["steps"]],
-                              "note": "A step with no tool is done by a person or on the Papyrus command line; this server cannot run it."}}
+                              "note": "A step with no command is done by a person or on the Papyrus command line; this server cannot run it."},
+                "suggest": [line for line in suggestions(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))
+                            if suggestion_words(line["command"]) in offered]}
+
+    def _story_checklist(self, lineage_id: str) -> list[dict]:
+        """The Story's stored checklist (one index read by parent), or nothing: a backend that holds more than one publication's rows has no tenant key on them."""
+        if getattr(self.client, "tenant_id", None):
+            return []
+        from .story_checklist import read_steps
+
+        try:
+            return read_steps(self.client, lineage_id)
+        except Exception:   # noqa: BLE001 - the evidence view still answers where the checklist cannot be read
+            return []
 
     def _assignment(self, row: dict) -> dict:
         return {key: row[key] for key in ("id", "itemLineageId", "title", "status", "assignmentTypeKey", "priority", "summary", "createdAt", "updatedAt") if key in row}
@@ -594,27 +585,33 @@ class StaffReads(StaffStoryWrites):
         return {"assignment": self._assignment(row)}
 
     def assignments_list(self, principal: Principal, *, storyLineageId: str | None = None, limit: int = 20, nextToken: str | None = None,
-                         queue: str | None = None, status: str | None = None, type: str | None = None, section: str | None = None) -> dict:
+                         queue: str | None = None, status: str | None = None, type: str | None = None, section: str | None = None,
+                         backend: str | None = None) -> dict:
+        if backend is not None:
+            raise InvalidArgument("Invalid argument: backend. It is only available on the command line.", field="backend")
         if principal.is_operator and storyLineageId is None:
             from .assignments_commands import operator_assignments_list
 
             return operator_assignments_list(self.client, queue=queue, status=status, assignment_type=type, section=section)
         if storyLineageId is None:
             raise InvalidArgument("Missing required argument: storyLineageId.", field="storyLineageId")
-        for name, value in (("queue", queue), ("status", status), ("type", type), ("section", section)):
-            if value is not None:
-                raise InvalidArgument(f"Invalid argument: {name}. It is only available on the command line.", field=name)
         self._story_current(principal, lineageId=storyLineageId)
         if getattr(self.client, "tenant_id", None):
             raise ToolForbidden("Assignment indexes lack a tenant ownership key.")
         operation = """query StoryAssignments($itemLineageId: ID!, $limit: Int!, $nextToken: String) {
           listAssignmentsByItemLineageAndCreatedAt(itemLineageId: $itemLineageId, limit: $limit, nextToken: $nextToken) {
-            items { id itemLineageId title status assignmentTypeKey priority summary createdAt updatedAt }
+            items { id itemLineageId title status assignmentTypeKey priority summary createdAt updatedAt queueKey sectionKey sectionId }
             nextToken
           }
         }"""
+        from .assignments_workflow import assignment_section_key
+
         page = (self.client.graphql(operation, {"itemLineageId": storyLineageId, "limit": limit, "nextToken": nextToken}).get("listAssignmentsByItemLineageAndCreatedAt") or {})
-        return {"assignments": [self._assignment(row) for row in page.get("items", []) if row and row.get("itemLineageId") == storyLineageId], "nextToken": page.get("nextToken")}
+        # status, type, queue and section narrow the Story's page in memory: a Story has few Assignments, and no index serves these.
+        rows = [row for row in page.get("items", []) if row and row.get("itemLineageId") == storyLineageId
+                and (status is None or row.get("status") == status) and (type is None or row.get("assignmentTypeKey") == type)
+                and (queue is None or row.get("queueKey") == queue) and (section is None or assignment_section_key(row) == section)]
+        return {"assignments": [self._assignment(row) for row in rows], "nextToken": page.get("nextToken")}
 
     def concept_get(self, principal: Principal, *, id: str) -> dict:
         self._reference_scope()  # SemanticNode, like Reference, has no tenant key.
@@ -632,10 +629,20 @@ class StaffReads(StaffStoryWrites):
         }"""
         return self.client.graphql(operation, {"limit": limit, "nextToken": token, "filter": filter_}).get("listSemanticNodes") or {}
 
-    def concept_search(self, principal: Principal, *, query: str, limit: int = 20, nextToken: str | None = None) -> dict:
+    def concept_search(self, principal: Principal, *, query: str | None = None, limit: int | None = None, nextToken: str | None = None, list: bool = False) -> dict:
+        """Accepted Concepts by name, and by meaning where the site has an embedding index; with ``list`` every accepted Concept, alphabetically."""
+        from .concept_search import default_provider, search_concepts
+
         self._reference_scope()
-        page = self._concept_page({"and": [{"displayName": {"contains": query}}, {"versionState": {"eq": "current"}}]}, limit, nextToken)
-        return {"concepts": [row for row in page.get("items", []) if row], "nextToken": page.get("nextToken")}
+        if not (query or "").strip() and not list:
+            raise InvalidArgument("Give the words to search for, or --list.", field="query")
+        if nextToken is not None:
+            raise InvalidArgument("Invalid argument: nextToken. A Concept search returns its best matches in one answer; narrow the words or raise --limit.", field="nextToken")
+        try:
+            provider = None if list else default_provider()
+        except Exception:   # noqa: BLE001 - no vector index here: the search falls back to names, and the answer says so
+            provider = None
+        return search_concepts(self.client, provider, query, limit=limit or 10, list_all=bool(list))
 
     def _scope_review(self, principal: Principal, row: dict) -> dict:
         from .review_requests import read_review
@@ -666,7 +673,7 @@ class StaffReads(StaffStoryWrites):
         if principal.is_operator:
             from .review_requests import operator_review_answer
 
-            return operator_review_answer(self.client, id, decision=decision, feedback=feedback, steer=steer)
+            return operator_review_answer(self.client, id, decision=decision, feedback=feedback, steer=steer, by=principal.subject if principal.subject not in ("operator", "cli") else None)
         if expectedRevision is None:
             raise InvalidArgument("Missing required argument: expectedRevision.", field="expectedRevision")
         if getattr(self.client, "tenant_id", None):
@@ -702,18 +709,30 @@ class StaffReads(StaffStoryWrites):
         from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
         if row.get("raisedBy") == PUBLISH_GATE_RAISER:
             raise ToolForbidden("Publish approval requires a person.")
-        result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}", feedback=feedback, steer=steer, roles=["editor"])
+        result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, feedback=feedback, steer=steer, roles=["editor"])
         return {"review": {key: result[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 
     def reviews_list(self, principal: Principal, *, subjectType: str | None = None, subjectId: str | None = None, state: str | None = None, mode: str | None = None,
-                     limit: int = 20, nextToken: str | None = None, raisedBy: str | None = None) -> dict:
+                     kind: str | None = None, limit: int = 20, nextToken: str | None = None, raisedBy: str | None = None) -> dict:
+        from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
+
+        if kind is not None and mode is not None:
+            raise InvalidArgument("Give kind or mode, not both: kind is flag, soft-review, hard-gate, publish-approval or handoff.", field="kind")
+        if kind == "handoff":
+            return self._handoffs_as_reviews(principal, subjectType=subjectType, subjectId=subjectId)
+        if kind in KIND_MODES:
+            mode = KIND_MODES[kind]
         if principal.is_operator:
             from .review_requests import operator_reviews_list
 
-            return operator_reviews_list(self.client, state=state, mode=mode, raised_by=raisedBy, subject_type=subjectType, subject_id=subjectId)
-        for name, missing in (("subjectType", subjectType is None), ("subjectId", subjectId is None)):
-            if missing:
-                raise InvalidArgument(f"Missing required argument: {name}.", field=name)
+            found = operator_reviews_list(self.client, state=state, mode=mode, raised_by=raisedBy, subject_type=subjectType, subject_id=subjectId)
+            if kind == "publish-approval":
+                found = {"reviews": [row for row in found["reviews"] if row.get("raisedBy") == PUBLISH_GATE_RAISER]}
+            return found
+        if kind != "publish-approval":
+            for name, missing in (("subjectType", subjectType is None), ("subjectId", subjectId is None)):
+                if missing:
+                    raise InvalidArgument(f"Missing required argument: {name}.", field=name)
         if raisedBy is not None:
             raise InvalidArgument("Invalid argument: raisedBy. It is only available on the command line.", field="raisedBy")
         if getattr(self.client, "tenant_id", None):
@@ -724,8 +743,13 @@ class StaffReads(StaffStoryWrites):
         # Read from the state index, each state's partition when none is named; nextToken is how many matching rows were already returned.
         offset = int(nextToken) if nextToken and nextToken.isdigit() else 0
         def about_the_subject(row: dict) -> bool:
+            if kind == "publish-approval":
+                return row.get("raisedBy") == PUBLISH_GATE_RAISER and (subjectType is None or about(row, subjectType, subjectId))
+            return about(row, subjectType, subjectId)
+
+        def about(row: dict, wanted_type: str | None, wanted_id: str | None) -> bool:
             subject = read_review(row).get("subject")
-            return isinstance(subject, dict) and subject.get("type") == subjectType and subject.get("id") == subjectId
+            return isinstance(subject, dict) and subject.get("type") == wanted_type and (wanted_id is None or subject.get("id") == wanted_id)
 
         matching = [row for named in ((state,) if state else STATES) for row in rows_in_state(self.client, named)
                     if (mode is None or row.get("mode") == mode) and about_the_subject(row)]
@@ -733,6 +757,24 @@ class StaffReads(StaffStoryWrites):
         page = matching[offset:offset + limit]
         following = str(offset + limit) if offset + limit < len(matching) else None
         return {"reviews": [self._scope_review(principal, row) for row in page], "nextToken": following}
+
+    def _handoffs_as_reviews(self, principal: Principal, *, subjectType: str | None, subjectId: str | None) -> dict:
+        """``reviews list --kind handoff``: the handoffs (Assignments asking an agent for work) in place of review requests, which a handoff is not."""
+        from .handoff_records import responsibility_of
+
+        if principal.is_operator:
+            from . import agent_assignments
+            from .assignments_commands import operator_assignments_list
+
+            return {"reviews": [], "handoffs": operator_assignments_list(self.client, queue=agent_assignments.QUEUE_KEY)["assignments"]}
+        if subjectType != "story" or not subjectId:
+            raise InvalidArgument("Give --subject-type story and --subject-id for the Story whose handoffs to list.", field="subjectType")
+        listed = self.assignments_list(principal, storyLineageId=subjectId)
+        return {"reviews": [], "handoffs": [{**row, "responsibility": responsibility_of(row)} for row in listed["assignments"] if responsibility_of(row)]}
+
+
+#: reviews list --kind: the three that are a review request's mode; publish-approval and handoff are read from who raised it and from the Assignments.
+KIND_MODES = {"flag": "flag", "soft-review": "soft_review", "hard-gate": "hard_gate"}
 
 
 class ReaderSteeringInvoke:
@@ -753,3 +795,123 @@ class ReaderSteeringInvoke:
         if not isinstance(result, dict) or not isinstance(result.get("statusCode"), int):
             raise RuntimeError("Reader Steering returned an invalid response.")
         return result
+
+
+# --- The papyrus and papyrus_write tools (PPY-b46a52) ------------------------------------------------------------------------------------------------
+
+UNIFIED_TOOLS = ("papyrus", "papyrus_write")
+
+UNIFIED_SCHEMA = {"type": "object",
+                  "properties": {"command": {"type": "string", "maxLength": 4000}, "argv": {"type": "array", "items": {"type": "string"}, "maxItems": 64},
+                                 "body": {"type": "string"}, "site": {"type": "string", "minLength": 1}},
+                  "additionalProperties": False}
+
+PAPYRUS_DESCRIPTION = (
+    "Papyrus newsroom, read side. Runs one Papyrus command per call, in the papyrus CLI grammar: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. "
+    "Pass `command` as one line (quoted like a shell line, never run by one) or `argv` as a list of words. Long Markdown goes in `body`. "
+    "This tool runs [read] commands; [write] commands use the same words on papyrus_write. Groups: {groups}. "
+    "Start with `help`, then `<group> --help`, then `<group> <verb> --help` for flags and examples; `guide --list` lists workflow recipes. "
+    "Writes quote the `--version-id` and `--revision` that `show` returns, so read before writing. This server serves one site; `--site` is optional. "
+    "Errors return `{{ok:false, error:{{code, message, usage}}}}`; `usage` is the exact line to fix the call.")
+
+PAPYRUS_WRITE_DESCRIPTION = (
+    "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (approve, reject, set-rating, save-revision, request-publish, answer). "
+    "Read first with papyrus: `show` returns the `--version-id` and `--revision` every write must quote, and a stale one is refused with `stale_revision`. "
+    "Pass `command` or `argv`; put Story Markdown in `body`, never in the command line. Run `<group> <verb> --help` on papyrus for flags. "
+    "Errors return `{{ok:false, error:{{code, message, usage}}}}`.")
+
+
+def _runnable(verb: Verb, staff: Any) -> bool:
+    """A verb runs, is listed and is shown in help only where the site's available commands include its words and the site has its handler. A system read
+    parses for anyone and is refused to a person outside the site's admin group."""
+    if verb.lane not in (EDITORIAL, SYSTEM_READ) or verb.cli_function:
+        return False
+    command = verb.command
+    return (command.audience == STAFF and verb.words in getattr(staff, "available_commands", ())
+            and callable(getattr(staff, command.handler, None)))
+
+
+def _listed(verb: Verb, staff: Any) -> bool:
+    """Shown in help and in the tool description: a system read only to the site's admin group."""
+    return _runnable(verb, staff) and (verb.lane == EDITORIAL or bool(getattr(staff, "site_admin", False)))
+
+
+def _unified_definitions(staff: Any) -> list[dict]:
+    runnable = [verb for verb in GRAMMAR if _listed(verb, staff)]
+    groups = ", ".join(f"{group.name} ({group.summary.rstrip('.')})" for group in GROUPS if any(verb.noun == group.name for verb in runnable))
+    tools = [{"name": "papyrus", "title": "Papyrus (read)", "description": PAPYRUS_DESCRIPTION.format(groups=groups or "none"), "inputSchema": UNIFIED_SCHEMA,
+              "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}}]
+    if any(verb.access == "write" for verb in runnable):
+        tools.append({"name": "papyrus_write", "title": "Papyrus (write)", "description": PAPYRUS_WRITE_DESCRIPTION.format(), "inputSchema": UNIFIED_SCHEMA,
+                      "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}})
+    return tools
+
+
+def _unified_input(arguments: Any) -> tuple[str | None, list[str] | None, str | None, str | None]:
+    usage = "papyrus help"
+    if not isinstance(arguments, dict):
+        raise CommandLineError("invalid_request", "Expected an object with command or argv.", usage)
+    unknown = sorted(set(arguments) - set(UNIFIED_SCHEMA["properties"]))
+    if unknown:
+        raise CommandLineError("invalid_request", f"Unknown input {_shown(unknown[0])}. This tool accepts command, argv, body and site.", usage)
+    command, argv, body, site = (arguments.get(key) for key in ("command", "argv", "body", "site"))
+    if ((command is not None and not isinstance(command, str)) or (body is not None and not isinstance(body, str))
+            or (site is not None and (not isinstance(site, str) or not site.strip()))
+            or (argv is not None and (not isinstance(argv, list) or len(argv) > 64 or not all(isinstance(word, str) for word in argv)))):
+        raise CommandLineError("invalid_request", "command, body and site are text, and argv is a list of at most 64 words.", usage)
+    if command is not None and argv is not None:
+        raise CommandLineError("invalid_request", "Give command or argv, not both.", usage)
+    return command, argv, body, site
+
+
+def _normal_site(name: str) -> str:
+    return name.strip().lower().rstrip(".")
+
+
+#: The verbs whose result the MCP Apps card renders, and the commands the card may offer (``lib/mcp/cards.ts`` ``cardCommands`` lists the same words).
+CARD_VERBS = {("stories", "show"), ("references", "show")}
+CARD_COMMANDS = ("stories show", "stories list-evidence", "stories next-steps", "stories set-rating",
+                 "references show", "references approve", "references reject", "references set-rating",
+                 "reviews list", "reviews show", "reviews answer")
+
+
+def card_commands(staff: Any) -> list[str]:
+    """The card commands this site runs, for the card to decide which buttons to draw."""
+    return [words for words in CARD_COMMANDS if _runnable(BY_PATH[tuple(words.split())], staff)]
+
+
+def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff: Any, meta: dict | None = None) -> dict:
+    """Run one papyrus command on the tool it belongs to (papyrus reads, papyrus_write writes). Every outcome the grammar can explain is an envelope; a failure from the site itself
+    is raised as it is, carrying the command's usage line for the service to return."""
+    try:
+        command, argv, body, site = _unified_input(arguments)
+        tokens = argv if argv is not None else tokenize(command or "")
+        parsed = parse_command(tokens, body=body, site=site, runnable=lambda verb: _runnable(verb, staff))
+        if parsed.site is not None and _normal_site(parsed.site) not in staff.site_names:
+            names = sorted(staff.site_names)
+            raise CommandLineError("unknown_site", f"This server serves {names[0]} only; omit --site." if names else "This server serves one site; omit --site.", "papyrus help")
+        if isinstance(parsed, Help):
+            return {"ok": True, "result": {"text": render_help(parsed.path, lambda verb: _listed(verb, staff))}}
+        if isinstance(parsed, Guide):
+            return {"ok": True, "result": {"topics": guide_topics()} if parsed.topic is None else guide_topic(parsed.topic)}
+        verb = parsed.verb
+        if verb.lane == OPERATOR_WRITE:
+            raise CommandLineError("forbidden", "CLI-only command.", usage_line(verb))
+        if verb.lane == SYSTEM_READ and not getattr(staff, "site_admin", False):
+            raise CommandLineError("forbidden", f"papyrus {verb.words} is for the site's admin group (admin). Ask an admin, or run it on the command line with operator credentials.", usage_line(verb))
+        if (name == "papyrus") != (verb.access == "read"):
+            other = "papyrus_write" if verb.access == "write" else "papyrus"
+            raise CommandLineError("wrong_tool", f"papyrus {verb.words} {'writes' if verb.access == 'write' else 'reads'}. Run it with {other}.", usage_line(verb))
+    except CommandLineError as error:
+        return error.envelope()
+    try:
+        result = run_command(principal, verb, parsed.arguments, staff=staff)
+    except Exception as error:
+        try:
+            error.papyrus_usage = usage_line(verb)
+        except AttributeError:
+            pass
+        raise
+    if meta is not None and verb.path in CARD_VERBS:
+        meta["papyrus"] = {"availableCommands": card_commands(staff)}
+    return {"ok": True, "result": result}

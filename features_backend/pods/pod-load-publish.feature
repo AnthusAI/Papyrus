@@ -26,7 +26,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       About this site.
       """
     And the pod is a git repository with everything committed
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the pod command exits with status 0
     And the story for the note "about.md" is published
     And the pod report says "about.md: published"
@@ -54,7 +54,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       No stage at all.
       """
     And the pod is a git repository with everything committed
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the pod command exits with status 0
     And no story is published
     And the site's page build was asked for 0 times
@@ -72,7 +72,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       Slow water keeps rain on the land a little longer.
       """
     And the pod is a git repository with everything committed
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the pod command exits with status 0
     And the pod report says "slow-water.md: refused [checklist-open]"
     And the pod report says "Reviewed for readers (review_people)"
@@ -110,7 +110,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       About this site.
       """
     And the pod is a git repository with everything committed
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the pod report says "about.md: refused [approval-required]"
     And the story for the note "about.md" is a draft that is not live
     And the site's page build was asked for 0 times
@@ -137,7 +137,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       About this site.
       """
     And the pod is a git repository with everything committed
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the pod report says "1 published, 1 refused"
     And the story for the note "about.md" is published
     And the story for the note "slow-water.md" is still a draft with no live page
@@ -155,7 +155,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       """
     And the pod is a git repository with everything committed
     And the pod is loaded
-    When I load the pod again with "papyrus pod load POD"
+    When I load the pod again with "papyrus pods load POD"
     Then the pod command exits with status 0
     And nothing was written to the newsroom
     And the site's page build was asked for 0 times
@@ -176,7 +176,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
     And the pod is loaded
     And the pod file "about.md" has "About this site." replaced by "About this site, a little more."
     And the pod's changes are committed
-    When I load the pod again with "papyrus pod load POD"
+    When I load the pod again with "papyrus pods load POD"
     Then the story for the note "about.md" has 2 versions
     And the story for the note "about.md" is published
     And the site's page build was asked for 1 time
@@ -193,7 +193,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       About this site.
       """
     And the pod is a git repository with everything committed
-    When I load the pod with "papyrus pod load POD --dry-run"
+    When I load the pod with "papyrus pods load POD --dry-run"
     Then the pod report says "about.md: would be published through the site's publish step"
     And nothing was written to the newsroom
     And the site's page build was asked for 0 times
@@ -211,7 +211,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       About this site.
       """
     And the pod is a git repository with everything committed
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the pod command exits with status 0
     And no story is published
     And the site's page build was asked for 0 times

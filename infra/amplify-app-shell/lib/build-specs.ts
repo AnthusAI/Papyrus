@@ -84,22 +84,22 @@ const PROCEDURE_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus p
 
 // Right after the procedures are registered (an agent definition names a procedure, and a definition naming one that is not registered stops the step):
 // apply the agent definitions, the core ones from the Papyrus wheel and the site's own from papyrus-site-agents at the checkout root (when it has one).
-// It checks every definition first (`papyrus agents validate`'s rules), makes each the registered copy on its automation, retires one gone from Git, and
+// It checks every definition first (`papyrus procedures validate-definitions`'s rules), makes each the registered copy on its automation, retires one gone from Git, and
 // never writes the agent policy document or adopts an automation, so a deploy cannot move a rung or a pause and a new agent arrives at `off`. Like the
 // procedure sync it is never allowed to fail quietly (features/agent-sync.feature).
-const AGENT_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus agents apply`;
+const AGENT_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures apply-definitions`;
 
 // Right after the definitions are applied: make the site's schedule group agree with them (slice C1, PPY-2a53cd). Each switched-on agent that names a
 // schedule gets one EventBridge Scheduler entry whose only target is the site's wake queue, and an entry no agent names is removed. It names the site by its
 // brand id, the name the wake queue and the group are built from. Never allowed to fail quietly either (features/agent-sync.feature).
 function scheduleSync(config: AmplifyAppShellSiteConfig): string {
-  return `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus agents schedules --site ${config.brand.toLowerCase()}`;
+  return `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures sync-schedules --brand ${config.brand.toLowerCase()}`;
 }
 
 // Right after the schedule group: write the site's listener index (slice B2, PPY-8a374e), the one small document the Item change feed reads to find the agents
 // that listen for a change, so a change never lists the Automation table. It is derived from the same definitions, writes nothing when they have not changed,
 // and holds no rung or pause. Never allowed to fail quietly either (features/agent-sync.feature).
-const LISTENER_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus agents listeners`;
+const LISTENER_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures write-listeners`;
 
 function procedureSyncCommands(config: AmplifyAppShellSiteConfig): string[] {
   return [...pythonProvisioningCommands(config), PROCEDURE_SYNC, AGENT_SYNC, scheduleSync(config), LISTENER_SYNC];
@@ -188,9 +188,9 @@ export function cmsStagingBuildSpec(config: AmplifyAppShellSiteConfig): string {
   if (preview !== undefined) {
     preBuild.push(
       ...pythonProvisioningCommands(config),
-      `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus ops content export-published --drafts --out content-export --clean`,
+      `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus system content export-published --drafts --out content-export --clean`,
       preview.buildCommand,
-      `${CHECKOUT_AS_PAPYRUS_ROOT} papyrus ops content upload-preview --dir ${preview.baseDirectory} --prefix ${resolveStoragePreviewPrefix(config)}`,
+      `${CHECKOUT_AS_PAPYRUS_ROOT} papyrus system deployments upload-preview --dir ${preview.baseDirectory} --prefix ${resolveStoragePreviewPrefix(config)}`,
     );
     cachePaths.push(".uv-cache/**/*");
   }
@@ -218,7 +218,7 @@ export function readerBuildSpec(config: AmplifyAppShellSiteConfig): string {
         ...ciReceiptGateCommands(config),
         ...pythonProvisioningCommands(config),
         ...(readerConfig.preBuildCommands ?? []),
-        ...(readerConfig.skipContentExport ? [] : ["papyrus ops content export-published --auth guest --out content-export --clean"]),
+        ...(readerConfig.skipContentExport ? [] : ["papyrus system content export-published --auth guest --out content-export --clean"]),
       ],
       [readerConfig.buildCommand],
       readerConfig.baseDirectory,

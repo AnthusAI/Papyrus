@@ -4,7 +4,7 @@ Feature: One definition of the four lenses a Story is reviewed through
   procedure is defined once. Each lens has a checklist step, an audience, a paragraph on what good looks like and a list of checks.
   Each check says how it is made (by code, by the decision model, by the writing model or by a person), how serious a failure is by
   default, what evidence it shows and which agent roles can satisfy it while they work. The documentation table, the section of every
-  agent's context pack and the lens lines of papyrus stories next are all generated from that one definition, so there is no second copy.
+  agent's context pack and the lens lines of papyrus stories next-steps are all generated from that one definition, so there is no second copy.
   The lens steps are mainly for agents to do before a person reviews the Story, so obvious problems are fixed before human time is spent.
   An agent may finish a lens step and is recorded by name; only a person gives the final approval. Three failures are errors, which means
   a step cannot be closed as done while they stand: an image with no alt text, a third-party image with no credit, and a Markdown copy
@@ -53,7 +53,7 @@ Feature: One definition of the four lenses a Story is reviewed through
   Scenario: Agents are told to run lens-check and fix what they can
     Given a newsroom with a publication policy, a section "law-policy" and a Story "story-1" in it
     When the copywriter's context pack is built for the Story
-    Then the lens text tells the agent to run papyrus stories lens-check for the Story and fix what it can
+    Then the lens text tells the agent to run papyrus stories check-lenses for the Story and fix what it can
 
   Scenario: The copywriter is told accuracy and natural writing beat any lens
     Given a newsroom with a publication policy, a section "law-policy" and a Story "story-1" in it
@@ -71,21 +71,21 @@ Feature: One definition of the four lenses a Story is reviewed through
     When the editor's context pack is built for the section alone
     Then the pack holds no audience lenses layer
 
-  Scenario: Stories next shows a lens line for each lens step that is not done
+  Scenario: The full procedure view shows a lens line for each lens step that is not done
     Given a Story at the "copywriting" stage
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a lens line for each of the four steps
     And each lens line says it is not checked yet
     And the procedure command wrote no records
 
-  Scenario: Stories next in JSON carries the lenses
+  Scenario: The full procedure view in JSON carries the lenses
     Given a Story at the "copywriting" stage
-    When I run "stories next" with "--story story-1 --json"
+    When the full procedure view of the Story is read as JSON
     Then the JSON result lists the four lenses with their audiences
 
   Scenario: A lens step the checklist records as done is not listed again
     Given a Story at the "copywriting" stage
     And the checklist records the step "review_people" as done
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has no lens line for "review_people"
     And the procedure output has a lens line for "review_search"

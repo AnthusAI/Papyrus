@@ -77,8 +77,8 @@ Feature: Only a person signed in to the console changes the agent policy
     And no rule of either model in either schema lets a group or an owner create, update or delete a row
 
   Scenario: A signed-in admin cannot write the listener index; the deploy's own role does
-    When ada, signed in to the site, runs "papyrus agents listeners" to write the listener index
+    When ada, signed in to the site, runs "papyrus procedures write-listeners" to write the listener index
     Then the listeners command was refused as "not_authorized", naming the deploy's own role
     And the command read no site document and wrote no object and no catalogue row
-    When the deploy runs "papyrus agents listeners" as its own role
+    When the deploy runs "papyrus procedures write-listeners" as its own role
     Then the listener index is at version 1, and every object and catalogue row of it was written by the deploy's role

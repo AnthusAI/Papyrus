@@ -1,10 +1,11 @@
 import { Duration, Stack } from 'aws-cdk-lib';
-import { ArnPrincipal } from 'aws-cdk-lib/aws-iam';
+import { ArnPrincipal, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Architecture, Code, Function as LambdaFunction, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { execFileSync } from 'node:child_process';
 import { packageRoot, pythonLambdaCode } from '../functions/shared/python-bundle';
 import type { McpOAuthPlan } from '../mcp-oauth/resource';
 import { siteApiEnvironment } from '../site-api-access';
+import { systemReadSettings, type SystemReadInput } from './system-read-access';
 
 /** Reader actions use the public site's host, not the CMS origin. */
 export function readerPublication(origin: string | undefined): string {
@@ -26,7 +27,7 @@ export function mcpBrowserOptions(env: Record<string, string | undefined>) {
 }
 
 /** Only the site's compute role can hand a verified principal to this function. */
-export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; storyPublishRequests?: boolean; storyDrafts?: boolean }, bundledCode?: Code) {
+export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; siteId?: string; publicationName?: string; storyPublishRequests?: boolean; storyDrafts?: boolean; systemReads?: SystemReadInput }, bundledCode?: Code) {
   const code = bundledCode ?? pythonLambdaCode({ functionDir: 'mcp-tools', modules: ['papyrus_content'], checkoutExtras: outputDir => {
     const extra = (process.env.PAPYRUS_PIP_EXTRA_ARGS ?? '').trim().split(/\s+/).filter(Boolean);
     // Install the local project's declared runtime dependencies, preserving checkout source.
@@ -36,7 +37,7 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
   ]);
   const fn = new LambdaFunction(stack, 'ToolsFunction', {
     runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, handler: 'handler.handler', code,
-    timeout: Duration.seconds(25), memorySize: 256,
+    timeout: Duration.seconds(25), memorySize: 1024,   // the search document's entries (about 30,000 References) are held in memory
     environment: {
       ...siteApiEnvironment(options.endpoint),
       // The same site backend provisions the conditional draft mutation and Item transaction grant.
@@ -45,12 +46,20 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
       ...(options.reader && options.publication ? { PAPYRUS_READER_STEERING_FUNCTION: options.reader.functionName, PAPYRUS_PUBLICATION_ID: options.publication } : {}),
       // A tenant-scoped backend decides References only when it also declares that it serves one publication (docs/multi-tenancy.md).
       ...(options.referenceSingleTenant && (!options.tenant || options.singlePublication) ? { PAPYRUS_MCP_REFERENCE_SINGLE_TENANT: 'true' } : {}),
+      // The names `--site` may use on the papyrus tools (docs/mcp.md): the site's host and its id, and its name.
+      ...(options.publication ? { PAPYRUS_SITE_HOST: options.publication } : {}), ...(options.siteId ? { PAPYRUS_SITE_ID: options.siteId } : {}), ...(options.publicationName ? { PAPYRUS_PUBLICATION_NAME: options.publicationName } : {}),
       ...(options.tenant && options.singlePublication ? { PAPYRUS_SINGLE_PUBLICATION_BACKEND: 'true' } : {}),
       ...(options.storyPublishRequests && !options.tenant ? { PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED: 'true' } : {}),
       ...(options.storyDrafts ? { PAPYRUS_MCP_STORY_DRAFT_ENABLED: 'true' } : {}),
     },
   });
+  // The papyrus system reads (PPY-7f1d9e): the narrow read grants and their environment, on every site with MCP.
+  if (options.systemReads) {
+    const reads = systemReadSettings({ ...options.systemReads, region: Stack.of(stack).region, account: Stack.of(stack).account });
+    for (const [name, value] of Object.entries(reads.environment)) fn.addEnvironment(name, value);
+    for (const statement of reads.statements) fn.addToRolePolicy(new PolicyStatement({ actions: statement.actions, resources: statement.resources, conditions: statement.conditions }));
+  }
   fn.addPermission('SiteComputeInvoke', { principal: new ArnPrincipal(plan.invokerRoleArn), action: 'lambda:InvokeFunction' });
   if (options.reader && options.publication) options.reader.grantInvoke(fn);
-  return { functionArn: fn.functionArn };
+  return { functionArn: fn.functionArn, fn };
 }

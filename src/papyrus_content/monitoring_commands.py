@@ -149,5 +149,30 @@ def command(argv: list[str]) -> int:
         return 130
 
 
+# --- PPY-50ce3b: the worker commands of ``papyrus monitors``, called by the grammar with the words after the command ---
+def run_worker_command(argv: list[str]) -> int:
+    return command(["run", *argv])
+
+
+def show_checkpoint_command(argv: list[str]) -> int:
+    return command(["status", *argv])
+
+
+def collect_local_command(argv: list[str]) -> int:
+    return command(["collect-local", *argv])
+
+
+def backfill_history_command(argv: list[str]) -> int:
+    return command(["backfill", *argv])
+
+
+def backfill_decision_relations_command(argv: list[str]) -> int:
+    return command(["backfill-decision-relations", *argv])
+
+
+def draft_web_queries_command(argv: list[str]) -> int:
+    return command(["web-queries", *argv])
+
+
 if __name__ == "__main__":
     raise SystemExit(command(__import__("sys").argv[1:]))

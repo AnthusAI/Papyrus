@@ -21,7 +21,7 @@ def load_newsroom_section_seeds(filepath: str | Path | None = None) -> list[dict
     parsed = yaml.safe_load(Path(resolved).read_text(encoding="utf-8"))
     if not isinstance(parsed, dict) or parsed.get("schemaVersion") != 1 or not isinstance(parsed.get("sections"), list):
         raise ValueError(f"Invalid newsroom section seed file: {resolved}")
-    sections = [_normalize_newsroom_section_seed(entry, index, resolved) for index, entry in enumerate(parsed["sections"])]
+    sections = [normalize_newsroom_section_seed(entry, index, resolved) for index, entry in enumerate(parsed["sections"])]
     _section_seed_cache[resolved] = sections
     return sections
 
@@ -54,7 +54,7 @@ def build_newsroom_section_records(sections: list[dict[str, Any]], *, now: str |
     ]
 
 
-def _normalize_newsroom_section_seed(entry: Any, index: int, filepath: str) -> dict[str, Any]:
+def normalize_newsroom_section_seed(entry: Any, index: int, filepath: str) -> dict[str, Any]:
     if not isinstance(entry, dict):
         raise ValueError(f"Newsroom section at index {index} in {filepath} must be an object.")
     section_id = str(entry.get("id") or "").strip()

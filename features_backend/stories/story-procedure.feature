@@ -4,7 +4,7 @@ Feature: One definition of the Story procedure
   honest, and a step with no record to read is never reported as done. A skipped step needs a recorded reason and an open
   required step blocks publishing (features_backend/stories/story-checklist.feature); there are no new stages, and human review is
   never a stage. Between the copy edit and publishing sit the four review lenses, done by hand with a findings note. People
-  and agents read the same list: papyrus stories next shows where a Story stands and what comes next, and every write
+  and agents read the same list: papyrus stories next-steps shows where a Story stands and what comes next, and a research report
   reminds the writer.
 
   Scenario: Choosing is done once the Story is past the idea stage
@@ -160,16 +160,16 @@ Feature: One definition of the Story procedure
 
   Scenario: A Story created at copywriting shows the skipped steps
     Given a Story at the "copywriting" stage
-    When I run "stories next" with "--story story-1"
+    When the next lines are printed
     Then the procedure output has a line starting "skipped" for "direction"
     And the procedure output has a line starting "skipped" for "research"
     And the procedure output has a line starting "skipped" for "outline"
     And the procedure output has no line starting "skipped" for "fact_check"
     And the procedure output has no line starting "skipped" for "illustration"
 
-  Scenario: Stories next prints every step with its state and then what comes next
+  Scenario: Stories next-steps prints every step with its state and then what comes next
     Given a Story at the "idea" stage
-    When I run "stories next" with "--story story-1"
+    When I run "stories next-steps" with "story-1"
     Then the procedure output has a step line for each of the 18 steps
     And the procedure output has a "next" line for "choose"
 
@@ -179,66 +179,15 @@ Feature: One definition of the Story procedure
     When the next lines are written
     Then no next line offers a command for "typesetting"
 
-  Scenario: Stories next writes nothing
+  Scenario: Stories next-steps writes nothing
     Given a Story at the "reporting" stage
-    When I run "stories next" with "--story story-1"
+    When I run "stories next-steps" with "story-1"
     Then the procedure command wrote no records
-
-  Scenario: Saving a version reminds the writer what comes next
-    Given a Story at the "reporting" stage
-    When I run "stories save-version" with "--story story-1 --body Hello --reason test --author-label AI --no-check"
-    Then the procedure output has a "next" line
-    And the new version was saved
-
-  Scenario: A dry run prints no reminder and writes nothing
-    Given a Story at the "reporting" stage
-    When I run "stories save-version" with "--story story-1 --body Hello --reason test --author-label AI --no-check --dry-run"
-    Then the procedure output has no "next" line
-    And the procedure command wrote no records
-
-  Scenario: A failure computing the reminder never fails the write
-    Given a Story at the "reporting" stage
-    And computing the reminder fails
-    When I run "stories move" with "--story story-1 --stage copywriting"
-    Then the procedure command succeeded
-    And the Story is at the "copywriting" stage
-    And one line about the reminder is written to the error output
-
-  Scenario: Moving a Story to a later stage warns about skipped steps and still moves it
-    Given a Story at the "idea" stage
-    When I run "stories move" with "--story story-1 --stage copywriting"
-    Then the procedure command succeeded
-    And the Story is at the "copywriting" stage
-    And the warning names the skipped step "direction"
-    And the warning names the skipped step "research"
-    And the warning names the skipped step "outline"
-
-  Scenario: Moving a Story one stage along when nothing is skipped does not warn
-    Given a Story at the "idea" stage
-    When I run "stories move" with "--story story-1 --stage assignment"
-    Then the procedure command succeeded
-    And the procedure error output has no warning
-
-  Scenario: A move reminder also prints after a move
-    Given a Story at the "idea" stage
-    When I run "stories move" with "--story story-1 --stage assignment"
-    Then the procedure output has a "next" line for "direction"
-
-  Scenario: Linking a reference reminds the writer
-    Given a Story at the "reporting" stage
-    And a Reference "ref-1" exists
-    When I run "stories link-reference" with "--story story-1 --reference ref-1 --role consulted --author-label AI"
-    Then the procedure output has a "next" line
 
   Scenario: Assigning research reminds the writer
     Given a Story at the "idea" stage
     When I run "stories assign-research" with "--story story-1 --direction Look-into-the-board"
     Then the procedure output has a "next" line for "research"
-
-  Scenario: Creating a Story reminds the writer
-    Given an empty newsroom
-    When I run "stories create" with "--title Brand-new-Story"
-    Then the procedure output has a "next" line for "choose"
 
   Scenario: Research on an Assignment that works on a Story reminds the writer
     Given a Story at the "assignment" stage
@@ -263,18 +212,13 @@ Feature: One definition of the Story procedure
     When the failed research of that Assignment is reported
     Then the procedure output has no "next" line
 
-  Scenario: The outline flag records a marker and a later version counts as the draft
+  Scenario: The outline marker records and a later version counts as the draft
     Given a Story at the "reporting" stage
-    When I run "stories save-version" with "--story story-1 --body Outline --reason outline --author-label AI --no-check --outline"
+    When the text "Outline" is saved as the outline with save-revision-from-files
     Then the Story's current version carries the outline marker for version 2
     And the procedure step "draft" reads "not_done" for the Story
-    When I run "stories save-version" with "--story story-1 --body Draft --reason draft --author-label AI --no-check"
+    When the text "Draft" is saved as a new version with save-revision-from-files
     Then the procedure step "draft" reads "done" for the Story
-
-  Scenario: A dry run of the outline flag writes no marker
-    Given a Story at the "reporting" stage
-    When I run "stories save-version" with "--story story-1 --body Outline --reason outline --author-label AI --no-check --outline --dry-run"
-    Then the procedure command wrote no records
 
   Scenario: The documentation table lists every step
     Then every step key appears in the table of docs/story-procedure.md

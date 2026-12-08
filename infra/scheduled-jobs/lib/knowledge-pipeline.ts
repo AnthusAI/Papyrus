@@ -28,7 +28,7 @@ export function knowledgeRunStackName(publication: string): string {
 
 /**
  * The knowledge pipeline as a configuration of the generic construct: the ten stages in order, each running
- * `papyrus knowledge cloud-run --stage <name>`, with the execution input read as
+ * `papyrus knowledge runs run-cloud-stage --stage <name>`, with the execution input read as
  * `{"publication": "<id>", "failStage": "<stage>"}` (both optional).
  */
 export function knowledgePipeline(config: KnowledgeRunConfig, trendDrafts?: TrendDraftsOptions, monitorStories?: MonitorStoriesOptions): PipelineDefinition {
@@ -37,7 +37,7 @@ export function knowledgePipeline(config: KnowledgeRunConfig, trendDrafts?: Tren
     stages: [
       ...KNOWLEDGE_STAGE_NAMES.map((name) => ({
         name,
-        command: ["papyrus", "knowledge", "cloud-run", "--stage", name],
+        command: ["papyrus", "knowledge", "runs", "run-cloud-stage", "--stage", name],
         timeoutSeconds: config.stageTimeouts[name] ?? DEFAULT_STAGE_TIMEOUT_SECONDS,
       })),
       // Optional and last: after projection has published the snapshot. A failure here never fails the run.
@@ -87,7 +87,7 @@ export function knowledgeEnvironment(config: KnowledgeRunConfig, settingsArchive
     KNOWLEDGE_SITE_BRANCH: config.siteBranch,
     KNOWLEDGE_STATIC_SUBDIR: config.staticSubdir,
     KNOWLEDGE_OPENAI_KEY_PARAMETER: config.openAiKeyParameter,
-    // Read by the typed-extraction stage, which hands the key to `papyrus knowledge extract-entities` as TYPESAFE_API_KEY.
+    // Read by the typed-extraction stage, which hands the key to `papyrus knowledge runs extract-concepts` as TYPESAFE_API_KEY.
     KNOWLEDGE_DECISION_KEY_PARAMETER: config.decisionKeyParameter,
     // Read by the optional trend-drafts step only (infra/knowledge-run/trend_drafts.py).
     TREND_DRAFTS_MAX_AGE_DAYS: String(config.trendSnapshotMaxAgeDays),

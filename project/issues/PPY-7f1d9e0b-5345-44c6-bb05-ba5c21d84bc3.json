@@ -3,7 +3,7 @@
   "title": "Read-only system visibility over MCP (system group replacing ops)",
   "description": "## User story\nAs an admin/editor using an AI agent to monitor my publication, I want read-only access to operational/system visibility (deployments, cost ledger, corpus sync health, site configuration) via the read-only `papyrus` MCP tool—using clear `system <sub-noun> <verb>` names instead of `ops`—while keeping mutating operator/infrastructure commands CLI-only.\n\n## Requirements & acceptance criteria\n1. **Rename `ops` → `system`** with clear 3-word sub-resources:\n   - `system deployments status`\n   - `system costs summary`\n   - `system corpora status`\n   - `system config show`\n2. **Strict read-only MCP boundary (per Q6)**: Read-only `system` inspection commands are reachable via the read-only `papyrus` MCP tool for authorized admin/staff principals; mutating infrastructure/backfill/migration commands remain CLI-only and are refused over MCP.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -13,9 +13,17 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e94e1087-e222-4663-b1d6-7982b60d4bbf",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2210 (base develop): system group on the grammar. Done: four admin-group reads (deployments status, costs summary, corpora status, config show) with narrow read grants applied only when unifiedTools is on (system-read-access.ts), 27 CLI-only operator verbs wrapping the old ops commands via Verb.cli_function, staff_groups.id_token_claims and is_site_admin, ops removed with hints (ops content publish|unpublish|refresh point to the stories slice words). Not done: system pages publish|unpublish|refresh (the stories slice owns them); system deployments status on the CLI reads the Amplify app from environment variables; Lambda reads under a user-pool token are untested until staging.",
+      "created_at": "2026-12-08T06:16:47.611023Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-08T03:30:55.689260Z",
-  "updated_at": "2026-12-08T03:30:55.689292Z",
+  "updated_at": "2026-12-08T06:16:47.611308Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

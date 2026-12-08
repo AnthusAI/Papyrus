@@ -1,7 +1,7 @@
 """The announcement review operations on the signed-in lane (PPY-97c0f2): show and set the ``announce`` rung and its overrides, and change one Delivery's review.
 
 Setting the policy goes through ``AgentPolicyStore`` (admins who are people; an agent is blocked), so the document, its versions and its refusals are the ones
-``papyrus agents set-rung`` uses. These handlers need no X settings and no site origin, so they do not build the announcement ``Services``.
+``papyrus procedures set-rung`` uses. These handlers need no X settings and no site origin, so they do not build the announcement ``Services``.
 """
 from __future__ import annotations
 

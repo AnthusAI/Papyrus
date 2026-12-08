@@ -105,7 +105,7 @@ def picture_line_added(context):
 def ask_for_worklist(context):
     state = fact_check_state(context)
     target = state["directory"] / "worklist.yaml"
-    run_command(context, "stories fact-check", f"--story {LINEAGE} --worklist-file {shlex.quote(str(target))}")
+    run_command(context, "stories check-facts", f"--story {LINEAGE} --worklist-file {shlex.quote(str(target))}")
     assert context.succeeded, context.error
     state["answers"] = yaml.safe_load(target.read_text(encoding="utf-8"))
 
@@ -187,7 +187,7 @@ def records_answers(context):
     path = state["directory"] / "answers.yaml"
     path.write_text(yaml.safe_dump(answers(context), sort_keys=False, allow_unicode=True), encoding="utf-8")
     with patch("papyrus_content.story_citation_check.fetch_source_reading", fake_source_reader(context)):
-        run_command(context, "stories fact-check", f"--story {LINEAGE} --record {shlex.quote(str(path))} --agent 'Fact-check agent'")
+        run_command(context, "stories check-facts", f"--story {LINEAGE} --record {shlex.quote(str(path))} --agent 'Fact-check agent'")
 
 
 @then('the citation check found "{text}" for "{scope}"')
