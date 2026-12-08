@@ -26,6 +26,7 @@ import {
   revalidateInvalidationStatement,
   validateRevalidateDistributionIds,
 } from "./revalidate-invalidation-settings";
+import { allowStoryActivityAppend, createStoryActivityTable } from "./data/story-activity";
 import { enablePointInTimeRecoveryOnDataTables } from "./data-table-recovery";
 import { applySiteBackendCostTags, sharedStackCostAttribution, siteCostAttribution, wireSiteUsageSender } from "./cost-attribution";
 import { addSharedStackAlarms } from "./shared-stack/alarms";
@@ -640,6 +641,10 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   contentActionsLambda.addToRolePolicy(new PolicyStatement({
     actions: ["s3:ListBucket"], resources: [storageBucket.bucketArn], conditions: { StringLike: { "s3:prefix": ["newsroom/payloads/item/*"] } },
   }));
+  const storyActivityTable = createStoryActivityTable(backend.createStack("story-activity"));
+  allowStoryActivityAppend(contentActionsLambda, storyActivityTable);
+  storyActivityTable.grant(contentActionsLambda, "dynamodb:GetItem", "dynamodb:Query");
+  allowStoryActivityAppend(backend.categoryAction.resources.lambda as LambdaFunction, storyActivityTable);
   const storyItemTable = backend.data.resources.tables.Item;
   if (storyItemTable) {
     const ratingLambda = backend.categoryAction.resources.lambda as LambdaFunction;
@@ -1105,6 +1110,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
           ? undefined
           : {
               streamArn: itemStreamArn,
+              storyActivityTable,
               graphqlUrl: backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string,
               apiId: backend.data.resources.graphqlApi.apiId as string,
               tenantId: backendTenantId,
