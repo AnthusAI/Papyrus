@@ -1,0 +1,188 @@
+"""Render an already disclosed history in a story template or a standard-site hook."""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+from functools import cached_property
+from urllib.parse import quote
+
+from lxml import etree, html
+
+from ...markus_renderer.build import render_fragment_text
+from ...markus_renderer.citations import CitationRendering
+from ...markus_renderer.images import ImagePipeline, ImageRequest
+from ...markus_renderer.video import REGISTRY, VideoRendering
+from ..spimes import PublicEvent, PublicStorySpime, SpimeVersion, safe_link
+from . import blocks
+from .components import esc, shown_date
+
+STYLESHEET = "css/papyrus-spime.css"
+DEFAULTS = {
+    "heading": "Story history", "first_publication": "First published", "revision_published": "Revision published",
+    "correction": "Correction", "public_metadata_changed": "Story details updated", "withdrawal": "Withdrawal",
+    "before": "Before", "after": "After", "version": "Version {number}", "updated": "Updated {date}",
+    "coverage": "Detailed comparisons begin {date}.", "withheld": "Historical material withheld.",
+    "unavailable": "Historical picture unavailable.",
+    "person": "Human editor", "interactive": "Interactive AI", "autonomous": "Autonomous AI", "unrecorded": "Attribution unrecorded",
+    "modelUnavailable": "Model version unavailable", "evidence": "Public evidence", "approval": "Approved by {name}",
+    "permalink": "Link to this change", "versionAffected": "Affected: {versions}", "unavailableVersion": "Historical version unavailable.",
+}
+
+
+def has_story_include(text: str) -> bool:
+    return "::include" in text and any(attrs.get("kind") in {"spime", "story-updated"} for attrs in blocks.includes_in(text))
+
+
+def check_include(attributes: Mapping, source: str) -> bool:
+    name = attributes.get("kind")
+    if name not in ("spime", "story-updated"):
+        return False
+    allowed = {"kind", "mode"} if name == "spime" else {"kind"}
+    if set(attributes) - allowed or attributes.get("mode", "detailed") not in {"summary", "detailed"}:
+        raise ValueError(f"{source}: invalid attributes for {name!r}")
+    return True
+
+
+class HistoricalImages:
+    """Resolve both Markus and ordinary Markdown pictures exclusively from retained public renditions."""
+    pipeline = ImagePipeline()
+
+    def __init__(self, version: SpimeVersion, unavailable: str):
+        self.version = version
+        self.unavailable = unavailable
+
+    def start_page(self):
+        pass
+
+    def render(self, request: ImageRequest, *, depth: int) -> str:
+        asset = self.version.media.get(request.src)
+        if not asset or not asset.renderable():
+            return f'<span class="spime-missing-image">{esc(self.unavailable)}</span>'
+        picture = f'<img src="{esc(asset.url)}" alt="{esc(request.alt)}" loading="lazy">'
+        dark = self.version.media.get(request.src_dark) if request.src_dark else None
+        if dark and dark.renderable():
+            picture = f'<picture><source media="(prefers-color-scheme: dark)" srcset="{esc(dark.url)}">{picture}</picture>'
+        if request.bare:
+            return picture
+        caption = " · ".join(esc(text) for text in (request.caption, request.credit) if text)
+        return f'<figure>{picture}' + (f'<figcaption>{caption}</figcaption>' if caption else "") + "</figure>"
+
+
+def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str) -> list[str]:
+    images = HistoricalImages(version, unavailable)
+    def render_part(source):
+        return render_fragment_text(source, convert=convert, images=images.pipeline, image_builder=images,
+                                    citations=CitationRendering(strict=False), videos=VideoRendering(tuple(REGISTRY)))
+    body = version.body_markus
+    if blocks.uses_blocks(body):
+        body = blocks.render(body, "historical story", render_part, lambda _attributes: "", implicit_band=True)
+    else:
+        body = render_part(body)
+    root = html.fragment_fromstring(body, create_parent="div")
+    # Keep historic text and formatting. Live widgets, external loads and document-wide ids do not belong inside a comparison.
+    for node in root.xpath(".//script|.//style|.//iframe|.//object|.//embed|.//form|.//video|.//audio|.//link|.//svg"):
+        node.drop_tree()
+    allowed_media = {asset.url for asset in version.media.values() if asset.renderable()}
+    for node in root.iterdescendants():
+        for name in list(node.attrib):
+            if name in {"id", "style", "name"} or name.startswith("on"):
+                del node.attrib[name]
+            elif name in {"src", "srcset"} and node.attrib[name] not in allowed_media:
+                del node.attrib[name]
+            elif name == "href" and not safe_link(node.attrib[name]):
+                del node.attrib[name]
+    for node in root.xpath(".//article"):
+        node.drop_tag()
+    result = [f"<h3>{esc(version.title)}</h3>"] if version.title else []
+    if version.deck:
+        result.append(f"<p>{esc(version.deck)}</p>")
+    if version.cover_src and version.cover_src not in version.body_markus:
+        result.append(images.render(ImageRequest(src=version.cover_src), depth=0))
+    result.extend(etree.tostring(node, encoding="unicode", method="html", with_tail=False) for node in root)
+    return result
+
+
+@dataclass
+class SpimePresentation:
+    load: Callable[[], PublicStorySpime | None]
+    convert: Callable[[str], str]
+    strings: Mapping[str, str]
+    language: str
+    date_format: str
+    date_locale: str
+
+    @cached_property
+    def history(self) -> PublicStorySpime | None:
+        return self.load()
+
+    def label(self, key: str) -> str:
+        value = self.strings.get(f"spime.{key}")
+        if value:
+            return value
+        if self.language and self.language.split("-")[0] != "en":
+            raise ValueError(f"Missing spime.{key} in the {self.language} site's interface strings")
+        return DEFAULTS[key]
+
+    def date(self, value: str, date_format: str = "") -> str:
+        return shown_date(value[:10], date_format or self.date_format, self.date_locale or self.language)
+
+    def updated(self, date_format: str = "") -> str:
+        if not self.history or not self.history.updated_at:
+            return ""
+        at = self.history.updated_at
+        time = f'<time class="spime-updated-date" datetime="{esc(at)}">{esc(self.date(at, date_format))}</time>'
+        return f'<span class="spime-updated">{esc(self.label("updated")).format(date=time)}</span>'
+
+    def comparison(self, event: PublicEvent) -> str:
+        if event.withheld:
+            return f'<p>{esc(self.label("withheld"))}</p>'
+        if not event.before or not event.after:
+            return f'<p>{esc(self.label("unavailableVersion"))}</p>' if event.kind in {"revision_published", "correction"} else ""
+        sides = [_snapshot_blocks(version, self.convert, self.label("unavailable")) for version in (event.before, event.after)]
+        groups = []
+        for tag, lo, hi, lo2, hi2 in SequenceMatcher(None, *sides, autojunk=False).get_opcodes():
+            if tag == "equal":
+                continue
+            columns = []
+            for label, version, parts in (("before", event.before, sides[0][lo:hi]), ("after", event.after, sides[1][lo2:hi2])):
+                heading = f'{self.label(label)} · {self.label("version").format(number=version.number)}'
+                columns.append(f'<section class="spime-{label}"><h4>{esc(heading)}</h4>{"".join(parts)}</section>')
+            groups.append(f'<div class="spime-comparison">{"".join(columns)}</div>')
+        return "".join(groups)
+
+    def entry(self, event: PublicEvent, *, detailed: bool) -> str:
+        anchor = "spime-" + quote(event.identifier, safe="")
+        action = esc(self.label(event.kind))
+        at = f'<time datetime="{esc(event.at)}">{esc(self.date(event.at))}</time>'
+        summary = f'{action} <span class="spime-when">{at}</span>'
+        link = f'<a href="#{esc(quote(anchor, safe=""))}">{esc(self.label("permalink"))}</a>'
+        actor = event.actor
+        attribution = " · ".join(esc(value) for value in (self.label(actor.category), actor.display_name, actor.vendor,
+                                    actor.product, actor.model, actor.version, self.label("modelUnavailable") if actor.version_unavailable else "") if value)
+        notes = [f'<p class="spime-attribution">{attribution}</p>']
+        if event.affected_versions:
+            versions = ", ".join(self.label("version").format(number=n) for n in event.affected_versions)
+            notes.append(f'<p>{esc(self.label("versionAffected").format(versions=versions))}</p>')
+        if event.reason:
+            notes.append(f'<p>{esc(event.reason)}</p>')
+        if event.approval:
+            notes.append(f'<p>{esc(self.label("approval").format(name=event.approval))}</p>')
+        if event.evidence:
+            links = "".join(f'<li><a href="{esc(url)}">{esc(label)}</a></li>' for label, url in event.evidence)
+            notes.append(f'<p>{esc(self.label("evidence"))}</p><ul>{links}</ul>')
+        if detailed:
+            notes.append(self.comparison(event))
+        return f'<li><details id="{esc(anchor)}"><summary>{summary}</summary>{"".join(notes)}{link}</details></li>'
+
+    def render(self, mode: str = "detailed") -> str:
+        if mode not in {"summary", "detailed"}:
+            raise ValueError("A spime mode must be summary or detailed.")
+        if not self.history:
+            return ""
+        coverage = ""
+        if self.history.coverage_from:
+            coverage = "<p>" + esc(self.label("coverage").format(date=self.date(self.history.coverage_from))) + "</p>"
+        rows = "".join(self.entry(event, detailed=mode == "detailed") for event in self.history.events)
+        opened = " open" if mode == "detailed" else ""
+        return f'<details class="spime"{opened}><summary>{esc(self.label("heading"))}</summary>{coverage}<ol>{rows}</ol></details>'

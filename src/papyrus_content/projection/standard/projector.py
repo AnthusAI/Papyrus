@@ -57,6 +57,7 @@ from ..public_data import clipped, entry_for, hidden_from_public_data, owns_publ
 from ..writers import request_paths_for_key
 import inspect
 
+from . import spimes
 from . import alexa_pages, blocks, card_images, components, forum_pages, home_page_blocks, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
 from .config import STANDARD_KEYS, CollectionConfig, CustomPage, SectionConfig, StandardSettings, standard_settings_from_mapping
 from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, newest_first, order_of, sorted_by
@@ -157,6 +158,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         self._view_cache = None
         if "css/markus-vendor.css" not in settings.chrome.stylesheets:
             files.pop("css/markus-vendor.css", None)  # a site that does not link Markus's stylesheet does not publish it
+        files[spimes.STYLESHEET] = (ASSET_DIRECTORY / "papyrus-spime.css").read_bytes()
         self._passthrough = frozenset(copy_directories(static_directory, standard.static_copy, files))
         if standard.components_css:
             files[COMPONENTS_CSS_PATH] = (ASSET_DIRECTORY / "markus-components.css").read_bytes()
@@ -1057,10 +1059,12 @@ class StandardMarkusProjector(MarkusSiteProjector):
         renders when projected also passes the check, and an include the site does not know is refused."""
         return self._fragment(
             text, depth, source, include=lambda attributes: self._preflight_include(attributes, source),
-            implicit_band=item_type in self.standard.wiki.types,
+            implicit_band=item_type in self.standard.wiki.types or spimes.has_story_include(text),
         )
 
     def _preflight_include(self, attributes: dict, source: str) -> str:
+        if spimes.check_include(attributes, source):
+            return ""
         if knowledge_blocks.is_knowledge_block(attributes):
             return knowledge_blocks.render_block(attributes, self._knowledge, source)
         if attributes.get("kind") != "listing":
@@ -1095,12 +1099,26 @@ class StandardMarkusProjector(MarkusSiteProjector):
         text = item.source_text if self.hooks.source is None else self.hooks.source(summary, item.source_text, self._hook_site(site))
         transform = self.hooks.item_transform(summary) if self.hooks.item_transform is not None else None
         is_wiki = wiki.is_wiki_entry(self._entry(summary), self.standard)
+        spime = None
+        if site.load_spime and not is_wiki and not self._is_home_source(summary):
+            language = self.standard.identity.language
+            spime = spimes.SpimePresentation(
+                lambda: site.load_spime(summary), self._convert_text, self._interface_strings.get(language, {}), language,
+                self.standard.identity.date_format, self.standard.identity.date_locale,
+            )
+        def story_include(attributes):
+            if spimes.check_include(attributes, summary.output_path):
+                if spime is None:
+                    return ""
+                return spime.updated() if attributes["kind"] == "story-updated" else spime.render(attributes.get("mode", "detailed"))
+            return self._item_include(attributes, summary.output_path, site, wiki_page=is_wiki)
+
         self._citation_page_for = self._citation_pages(site, summary)
         try:
             fragment = self._fragment(
                 text, key.count("/"), summary.output_path, transform=transform,
-                include=lambda attributes: self._item_include(attributes, summary.output_path, site, wiki_page=is_wiki),
-                implicit_band=is_wiki,
+                include=story_include,
+                implicit_band=is_wiki or spimes.has_story_include(text),
             )
         finally:
             self._citation_page_for = None
@@ -1128,7 +1146,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         head = item_share_preview(entry, self.standard, self.policy, opening=lede_of(fragment), body_image=first_image_of(fragment)).head
         crumbs = head.breadcrumbs
         concept_links = () if is_wiki else self._concept_links(site, summary)
-        page = self._page("item", head, site, entry=entry, entries=entries, fragment=fragment, crumbs=crumbs, concept_links=concept_links, related_stories=() if is_wiki else self._related_stories(site, summary), related_references=() if is_wiki else self._related_references(site, summary))
+        page = self._page("item", head, site, entry=entry, entries=entries, fragment=fragment, crumbs=crumbs, spime_presentation=spime, concept_links=concept_links, related_stories=() if is_wiki else self._related_stories(site, summary), related_references=() if is_wiki else self._related_references(site, summary))
         pages = {key: self._render(page)}
         if len(paths) > 1:
             canonical = entry.canonical or self.head.absolute(entry.url)
@@ -2264,6 +2282,9 @@ class StandardMarkusProjector(MarkusSiteProjector):
                 f'data-library="{components.esc(self.policy.asset_path(MERMAID_LIBRARY_PATH))}"></script>\n'
             )
             html_text = html_text.replace("</body>", loader + "</body>", 1)
+        if '<details class="spime"' in html_text or '<span class="spime-updated">' in html_text:
+            href = components.esc(self.policy.asset_path(spimes.STYLESHEET))
+            html_text = html_text.replace("</head>", f'<link rel="stylesheet" href="{href}?v={components.esc(self.version)}">\n</head>', 1)
         html_text = card_images.use_renditions(html_text, lambda: self._rendition_sources(page), self.policy.asset_root)
         if self.hooks.page_finish is not None:
             html_text = self.hooks.page_finish(html_text, page)

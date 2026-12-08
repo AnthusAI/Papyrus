@@ -1,0 +1,158 @@
+"""Project a published story through the standard site hooks and Markus includes."""
+import dataclasses
+import sys
+from pathlib import Path
+
+from behave import given, then, when
+from lxml import html
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from procedures.newsroom.tests.standard_frontend_content_support import DirectorySite, item, settings
+
+
+@given("an existing article whose project cost was corrected after history rollout")
+def given_story(context):
+    context.spime_rows = [
+        dict(kind="correction", occurredAt="2026-12-10T09:00:00.000Z", eventKey="2026-12-10T09:00:00.000Z#correct-1",
+             operationId="correct-1", visibility="public", previousPublishedVersionId="v1", publishedVersionId="v4",
+             affectedVersionIds=["v1"], publicReason="The approved expenditure was verified.", publicApprovalLabel=None,
+             publicEvidence=[{"label": "Town budget", "url": "https://town.example/budget"}],
+             provenance={"actorKind": "agent", "executionMode": "autonomous", "agentProduct": "Recorder", "agentVendor": "Studio",
+                         "modelName": "Editor", "modelVersionStatus": "unavailable", "actorSub": "private-principal"}),
+        dict(kind="correction", visibility="private", operationId="never-public", occurredAt="2026-12-11T09:00:00.000Z",
+             publicReason="private correction", previousPublishedVersionId="never-published", publishedVersionId="v4"),
+        dict(kind="rating", visibility="public", operationId="rate", occurredAt="2026-12-12T09:00:00.000Z", before=1, after=5),
+        dict(kind="note", visibility="private", operationId="note", occurredAt="2026-12-13T09:00:00.000Z", publicReason="private note"),
+    ]
+
+
+@given("the editor has suppressed the older version and its picture")
+def suppression(context):
+    context.spime_rows.append(dict(kind="suppression", visibility="private", suppressedVersionIds=["v1"], suppressedAssetIds=["photo1"],
+                                   occurredAt="2026-12-14T09:00:00.000Z", operationId="hold"))
+
+
+@given("the correction has never been published")
+def no_public_changes(context):
+    context.spime_rows[0]["visibility"] = "private"
+
+
+def project(context, *, include):
+    from papyrus_content.projection.directory_source import DirectoryContentSource
+    from papyrus_content.projection.standard.projector import StandardMarkusProjector
+    from papyrus_content.projection.spimes import build_public_spime, SpimeMedia, SpimeVersion
+    hook = {} if include else {"hooks.py": 'def page_body(page):\n    if page.kind == "item":\n        return page.fragment + page.story_updated_date() + page.story_spime(mode="detailed")\n'}
+    body = "Read the published story."
+    if include:
+        body += '\n\n::include{kind="spime" mode="summary"}\n\n::include{kind="story-updated"}\n'
+    site = DirectorySite(settings(**({"hooks": "hooks.py"} if hook else {})), [item("town", body=body)], hook)
+    context.add_cleanup(site.cleanup)
+    source = DirectoryContentSource(site.content)
+    index = source.site_index()
+    summary = dataclasses.replace(index.items[0], published_at="2026-11-19T10:00:00.000Z", lineage_id="town")
+    versions = {
+        "v1": SpimeVersion(1, "Town budget", '## The cost\n\nIt cost **$1.5 million**.\n\n::image{src="assets/before.jpg" alt="Old estimate"}',
+                           {"assets/before.jpg": SpimeMedia("photo1", "/history-media/old.webp")}),
+        "v4": SpimeVersion(4, "Town budget", '## The cost\n\nIt cost **$150,000**.\n\n::image{src="assets/after.jpg" alt="Correct estimate"}',
+                           {"assets/after.jpg": SpimeMedia("photo2", "/history-media/new.webp")}),
+    }
+    if getattr(context, "lost_picture", False):
+        versions["v1"] = dataclasses.replace(versions["v1"], body_markus="![Yesterday](https://media.example/changes.jpg)", media={})
+    if getattr(context, "reused_picture", False):
+        versions["v4"] = dataclasses.replace(versions["v4"],
+            media={"assets/after.jpg": SpimeMedia("photo1", "/another-copy/historical.webp")})
+    reads = []
+    def load_version(version_id):
+        reads.append(version_id)
+        return versions[version_id]
+    def load_spime(story):
+        return build_public_spime(story, context.spime_rows, rollout_at="2026-12-08T10:00:00.000Z", load_version=load_version)
+    index = dataclasses.replace(index, items=(summary,), load_spime=load_spime)
+    live = dataclasses.replace(source.load_item(summary.item_id), summary=summary)
+    result = StandardMarkusProjector.from_static_directory(site.static, environ=site.environ).item_pages(live, index)
+    context.public_html = next(v.decode() for k,v in result.items() if k.endswith(".html"))
+    context.spime_page = html.fromstring(context.public_html)
+    context.spime_reads = reads
+
+
+@when("its publisher projects the detailed history and updated date on the article")
+def detailed(context):
+    project(context, include=False)
+
+
+@when("its publisher projects the summary include in its Markus story layout")
+def compact(context):
+    project(context, include=True)
+
+
+@then("the dated correction identifies the affected version and its autonomous AI editor")
+def has_action(context):
+    p = context.spime_page
+    assert p.xpath('//details[@class="spime"][@open]//details[@id="spime-correct-1" and not(@open)]')
+    for required in ("Autonomous AI", "Version 1", "Recorder", "Editor", "Model version unavailable", "Town budget"):
+        assert required in p.text_content(), required
+    assert p.xpath('//a[@href="#spime-correct-1"]')
+    assert p.xpath('//a[@href="https://town.example/budget"]')
+    assert "private-principal" not in context.public_html
+
+
+@then("the reader can compare the typeset words and the two retained pictures")
+def has_comparison(context):
+    p = context.spime_page
+    assert p.xpath('//strong[text()="$1.5 million"]') and p.xpath('//strong[text()="$150,000"]')
+    assert p.xpath('//img[@src="/history-media/old.webp"]') and p.xpath('//img[@src="/history-media/new.webp"]')
+
+
+@then("the private rating, draft and note stay out of the public page and its update date")
+def no_private(context):
+    p = context.spime_page
+    assert p.xpath('//time[@class="spime-updated-date" and starts-with(@datetime,"2026-12-10")]')
+    for secret in ("private note", "private correction", "never-published", "2026-12-12", "2026-12-13"):
+        assert secret not in context.public_html, secret
+
+
+@then("the dated correction is still reachable and the old wording and image are absent")
+def redacted(context):
+    assert context.spime_page.xpath('//*[@id="spime-correct-1"]')
+    for secret in ("$1.5 million", "old.webp", "Old estimate"):
+        assert secret not in context.public_html
+    assert "v1" not in context.spime_reads
+
+
+@then("the compact history links to the correction and omits the expanded comparison")
+def no_body(context):
+    assert context.spime_page.xpath('//a[@href="#spime-correct-1"]')
+    assert "$1.5 million" not in context.public_html
+
+
+@then("only original publication is visible and there is no updated date")
+def baseline(context):
+    assert context.spime_page.xpath('//details[@class="spime"]//time[starts-with(@datetime,"2026-11-19")]')
+    assert not context.spime_page.xpath('//time[@class="spime-updated-date"]')
+
+
+@given("the editor has withdrawn only the old picture by its retained identity")
+def reused_picture(context):
+    context.reused_picture = True
+    context.spime_rows.append(dict(kind="suppression", visibility="private", suppressedAssetIds=["photo1"],
+                                   occurredAt="2026-12-14T09:00:00.000Z", operationId="withdraw-media"))
+
+
+@then("the dated correction is still reachable and all appearances of the withdrawn picture are withheld")
+def withdrawn_picture(context):
+    assert context.spime_page.xpath('//*[@id="spime-correct-1"]')
+    assert "Historical material withheld." in context.spime_page.text_content()
+    for old_text in ("old.webp", "historical.webp", "Old estimate", "Correct estimate"):
+        assert old_text not in context.public_html
+
+
+@given("the historical cover has no retained rendition")
+def missing_media(context):
+    context.lost_picture = True
+
+
+@then("the comparison identifies the unavailable image and does not request the live URL")
+def unavailable_image(context):
+    assert "Historical picture unavailable." in context.spime_page.text_content()
+    assert "https://media.example/changes.jpg" not in context.public_html

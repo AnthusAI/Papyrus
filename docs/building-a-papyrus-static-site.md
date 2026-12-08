@@ -802,3 +802,17 @@ Entries carry the item's raw front matter as `entry.data` and a `derived` map fr
 the dependency fingerprints, so a new per-item field (a content shape, a shelf life, a pin-until date) reaches
 hooks, cards and listings without a change to the model. Ordering is one function (`entries.newest_first`; hooks that draw their own listing call `page.ranked(entries, bucket=None)` for the Story ranking the home page uses: rolling recency bucket, then the editors' stars, unchanged when nothing is rated; a rating that moves the order re-renders those pages) and
 selection is the `listed` flag plus section options, so pin and shelf-life rules are additions at those two seams.
+
+### A published story's spime
+
+A story template can place its history and latest public editorial date with these Markus includes:
+
+```markdown
+::include{kind="story-updated"}
+
+::include{kind="spime" mode="detailed"}
+```
+
+A Python story hook can insert `page.story_updated_date()` beside the publication date and `page.story_spime(mode="detailed")` below the article. The compact `summary` mode opens on demand. The `detailed` mode opens the timeline with the newest public event first. Opening an entry shows the attributed edit and any available rendered comparison. A correction's link leads back to that dated entry, including when its old material has been withdrawn.
+
+The first publication date stays with the story. Detailed comparisons start at the publication's spime rollout. Updated appears after a later public editorial event. When a publication runs multilingual editions, translate the `spime.*` interface strings in each edition's `web/strings/<language>.json`. The English wording and placeholders are in `projection/standard/spimes.py`. Images in a comparison come from the historical versions' retained public renditions.
