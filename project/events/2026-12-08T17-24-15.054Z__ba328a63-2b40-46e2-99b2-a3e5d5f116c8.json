@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ba328a63-2b40-46e2-99b2-a3e5d5f116c8",
+  "issue_id": "PPY-2087e478-4251-415a-8059-060bf399328c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:24:15.054Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Designers can enable reader history and an editorial date in their story template",
+    "description": "Feature: A publication enables Spines\nScenario: A designer includes detailed history in the standard template\nGiven a story with an eligible editorial change after first publication\nWhen the designer enables the Spine and update date in the template\nThen the reader can open the history, inspect a rendered text or image change and see the derived update date beside the original date\nAnd the comparison reads side by side on a wide screen and vertically on a narrow screen",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

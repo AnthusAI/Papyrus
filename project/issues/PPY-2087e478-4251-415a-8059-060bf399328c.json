@@ -1,0 +1,25 @@
+{
+  "id": "PPY-2087e478-4251-415a-8059-060bf399328c",
+  "title": "Designers can enable reader history and an editorial date in their story template",
+  "description": "Feature: A publication enables Spimes\nScenario: A designer includes detailed history in the standard template\nGiven a story with an eligible editorial change after first publication\nWhen the designer enables the Spime and update date in the template\nThen the reader can open the history, inspect a rendered text or image change and see the derived update date beside the original date\nAnd the comparison reads side by side on a wide screen and vertically on a narrow screen\nScenario: Public date stays stable for private work\nGiven a story with private rating changes, private notes and a never-published draft after its publication\nWhen a reader opens its spime\nThen these events are absent and none advances Updated",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T17:24:15.054130Z",
+  "updated_at": "2026-12-08T17:25:11.324804Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

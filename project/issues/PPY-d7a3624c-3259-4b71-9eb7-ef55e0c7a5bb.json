@@ -1,0 +1,42 @@
+{
+  "id": "PPY-d7a3624c-3259-4b71-9eb7-ef55e0c7a5bb",
+  "title": "12 · Prove the feature locally against the deployed schema",
+  "description": "Run automated Gherkin and schema parity tests, exercise real CLI, MCP, console and autonomous paths on explicitly designated test lineages. Render locally with the production preview and Papyrus branch. Check allowed and suppressed material in the actual output and image URLs. Separate production-schema write tests from read-only visual preview. Record commands, results, clean-up and fixture identifiers.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-852c9efe-2244-4e82-ba9a-bea719a434cc",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-c4ac1afd-3b4f-4c93-9834-790af482b808",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-d28fdf04-bad3-4da4-830c-6f9ed1ecebf3",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-ed39d4ae-fb08-452e-a36f-ceacaa1fcbc4",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-08T17:22:41.934662Z",
+  "updated_at": "2026-12-08T17:22:42.534740Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -6,7 +6,7 @@
     "modelCases": 505,
     "indexCases": 232,
     "subscriptionCases": 9,
-    "operationCases": 149,
+    "operationCases": 150,
     "functionCases": 82,
     "surfaceCases": 9
   },
@@ -6040,7 +6040,7 @@
       "kind": "operation",
       "subject": "agentSetItemStars",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls agentSetItemStars with \"beta\"'s ids for itemId, lineageId",
+      "probe": "alpha calls agentSetItemStars with \"beta\"'s ids for operationId, itemId, lineageId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6232,7 +6232,7 @@
       "kind": "operation",
       "subject": "completeModelAttachmentUpload",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls completeModelAttachmentUpload with \"beta\"'s ids for uploadId, ownerId, ownerLineageId, ownerVersionKey, sortKey, importRunId",
+      "probe": "alpha calls completeModelAttachmentUpload with \"beta\"'s ids for operationId, uploadId, ownerId, ownerLineageId, ownerVersionKey, sortKey, importRunId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6256,7 +6256,7 @@
       "kind": "operation",
       "subject": "createConceptLink",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls createConceptLink with \"beta\"'s ids for subjectLineageId, objectLineageId",
+      "probe": "alpha calls createConceptLink with \"beta\"'s ids for operationId, subjectLineageId, objectLineageId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6304,7 +6304,7 @@
       "kind": "operation",
       "subject": "createReferenceLink",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls createReferenceLink with \"beta\"'s ids for subjectLineageId, objectLineageId",
+      "probe": "alpha calls createReferenceLink with \"beta\"'s ids for operationId, subjectLineageId, objectLineageId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6320,7 +6320,7 @@
       "kind": "operation",
       "subject": "decideReferenceLink",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls decideReferenceLink with \"beta\"'s ids for relationId",
+      "probe": "alpha calls decideReferenceLink with \"beta\"'s ids for operationId, relationId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -7024,7 +7024,7 @@
       "kind": "operation",
       "subject": "setItemStars",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls setItemStars with \"beta\"'s ids for itemId",
+      "probe": "alpha calls setItemStars with \"beta\"'s ids for operationId, itemId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -7064,7 +7064,7 @@
       "kind": "operation",
       "subject": "setStoryReferenceRole",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls setStoryReferenceRole with \"beta\"'s ids for relationId, citationKey",
+      "probe": "alpha calls setStoryReferenceRole with \"beta\"'s ids for operationId, relationId, citationKey",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -7081,6 +7081,14 @@
       "subject": "startNewsroomProcedureRun",
       "operation": "call-with-foreign-ids",
       "probe": "alpha calls startNewsroomProcedureRun with \"beta\"'s ids for procedureId, procedureKey, procedureVersionId, wakeKey",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:storyActivityPage",
+      "kind": "operation",
+      "subject": "storyActivityPage",
+      "operation": "call-with-foreign-ids",
+      "probe": "alpha calls storyActivityPage with \"beta\"'s ids for lineageId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {

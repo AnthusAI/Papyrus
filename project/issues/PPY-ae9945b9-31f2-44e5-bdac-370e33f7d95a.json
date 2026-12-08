@@ -1,0 +1,30 @@
+{
+  "id": "PPY-ae9945b9-31f2-44e5-bdac-370e33f7d95a",
+  "title": "15 · Finish operator and designer docs and close the epic",
+  "description": "Document template syntax with both modes, provenance setup, retention/disclosure, local preview, historical coverage limits and takedown operations. Link production verification and Ryan’s acceptance. Close tasks and epic only after their outcomes land.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-ad864168-c8e4-4cd9-a8fa-b4e6785b5e72",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-08T17:22:43.221967Z",
+  "updated_at": "2026-12-08T17:22:43.372368Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

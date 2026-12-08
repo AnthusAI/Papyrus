@@ -1,0 +1,86 @@
+{
+  "id": "PPY-bae61541-1c29-491f-9e00-f445a091659b",
+  "title": "01 · Add the complete additive schema",
+  "description": "First implementation. Specify old clients and legacy records in Gherkin first. Add optional provenance and only the event and disclosure storage required by the approved design. Match both schema definitions and input contracts, tenant authorization and backend grants. Prove previous clients can create/read during rollout, private data remains inaccessible to guests, history lookup is bounded, and no unneeded index ships.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-d7f34b13-5413-4446-b30d-0b0a22877733",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "fa60468d-a82e-487d-8aa8-51101e2ee86d",
+      "author": "ryan",
+      "text": "Include stable correction identity, affected and correcting published versions, event time, optional approved public reason, evidence and recorded approval, suppression targets and publication rollout boundary. Validate both schema definitions before release.",
+      "created_at": "2026-12-08T17:27:46.019797Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "9bec9a74-1978-44a6-ab97-602e2c1465a3",
+      "author": "ryan",
+      "text": "Proposed indexes: zero secondary indexes added or changed. The conditional StoryActivity table proposal uses a tenant-and-lineage partition and event-time plus stable event ID sort key. Prove retry stability, ordered pagination and suppression lookup before freezing the storage choice. Human approval is optional for authorized autonomous corrections.",
+      "created_at": "2026-12-08T17:32:01.259840Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "c187edab-40a8-464d-837c-fa3b289db173",
+      "author": "ryan",
+      "text": "Ryan requires efficient single-story event reads. Proposed schema now uses StoryActivity with a tenant-scoped lineage partition key and time plus stable event ID sort key. Every newly captured editorial operation gets a lightweight entry referencing existing details where possible. Existing Item and ModelAttachment indexes remain as defined. No new secondary indexes. Verify the exact DynamoDB Query access pattern before release.",
+      "created_at": "2026-12-08T17:33:01.844474Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "e1a08f14-34ba-41db-baf1-726afab98995",
+      "author": "ryan",
+      "text": "Ryan approved the schema-first release. Implementation branch feature/PPY-bae615-spime-schema.",
+      "created_at": "2026-12-08T17:36:53.835632Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "07ec96c5-4b42-4f4e-9e23-a8bfe33db458",
+      "author": "ryan",
+      "text": "Branch feature/PPY-bae615-spime-schema, PR https://github.com/AnthusAI/Papyrus/pull/2233. Both GraphQL definitions pass parity, the site synth preserves all 225 GSIs, and the authenticated history test records one DynamoDB Query per page. Checked scenario documentation and shared tenancy helpers against repository-wide tests.",
+      "created_at": "2026-12-08T17:56:04.779989Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "spimes"
+      }
+    }
+  ],
+  "created_at": "2026-12-08T17:22:38.420039Z",
+  "updated_at": "2026-12-08T17:56:04.780952Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

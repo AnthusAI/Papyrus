@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "6740bdec-560c-419d-bf3f-086f0b883cee",
+  "issue_id": "PPY-8e918c22-1937-497a-aae9-a0c05357d9e0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:41.226Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "10 · Derive the editorial update date",
+    "description": "Add a reusable template value or include for the latest eligible editorial event. Original publication stays stable. Test a later rating, link, tag or image change, private-only activity under approved policy, pre-publication-only activity, equal dates and publish/republish. Cache and render work must never advance the date.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

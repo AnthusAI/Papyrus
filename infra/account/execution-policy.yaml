@@ -223,8 +223,6 @@ Resources:
               - "lambda:UpdateEventSourceMapping"
               - "lambda:DeleteEventSourceMapping"
               - "lambda:GetEventSourceMapping"
-              - "lambda:TagResource"
-              - "lambda:UntagResource"
             Resource: !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:event-source-mapping:*"
             Condition:
               ArnLike:
@@ -528,6 +526,25 @@ Resources:
                   - "logger.cloudfront.amazonaws.com"
                   - "ses.amazonaws.com"
 
+          # Tagging a mapping carries no lambda:FunctionArn (only aws:RequestTag, aws:ResourceTag and aws:TagKeys), so LambdaEventSourceMappingsOfNewsroomFunctions never allowed it
+          # and the first dedicated build (2026-12-08) failed creating a tagged mapping. Every resource of the Amplify backend carries amplify:app-id. (Here, not beside it, for the 6144 characters.)
+          - Sid: LambdaEventSourceMappingTagsOnCreate
+            Effect: Allow
+            Action: "lambda:TagResource"
+            Resource: !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:event-source-mapping:*"
+            Condition:
+              StringLike:
+                "aws:RequestTag/amplify:app-id": !Ref AmplifyAppId
+          - Sid: LambdaEventSourceMappingTagUpkeep
+            Effect: Allow
+            Action:
+              - "lambda:TagResource"
+              - "lambda:UntagResource"
+              - "lambda:ListTags"
+            Resource: !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:event-source-mapping:*"
+            Condition:
+              StringLike:
+                "aws:ResourceTag/amplify:app-id": !Ref AmplifyAppId
   # ---- Deny: nothing below can be overridden by an allow. Shared services the allow-list opens, against what is not the newsroom's. ----
   DenyNotTheNewsroom:
     Type: AWS::IAM::ManagedPolicy
@@ -742,7 +759,7 @@ Resources:
 Outputs:
   PolicyVersion:
     Description: Bumped in the same change as any statement. A site build refuses to run when the deployed value is older than this checkout's.
-    Value: "11"
+    Value: "12"
   ExecutionPolicyArns:
     Description: The value for `cdk bootstrap --cloudformation-execution-policies` (comma-separated).
     Value: !Join [",", [!Ref AllowDataAndCompute, !Ref AllowEdgeIdentityAndIam, !Ref DenyProductNamesCompute, !Ref DenyProductNamesControl, !Ref DenyNotTheNewsroom]]
