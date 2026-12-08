@@ -299,7 +299,6 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     reader: readerResource?.resources.lambda,
     referenceSingleTenant: (process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT ?? "").trim() === "true",
     singlePublication: (process.env.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true",
-    unifiedTools: (process.env.PAPYRUS_MCP_UNIFIED_TOOLS ?? "").trim() === "true",
     siteId: siteBackendIdentity.brandId,
     publicationName: (activeBrand?.publicationName ?? "").trim() || undefined,
     storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),
@@ -320,7 +319,6 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
         branch: amplifyBranch,
         papyrusVersion: papyrusVersion(),
         mcp: {
-          unifiedTools: (process.env.PAPYRUS_MCP_UNIFIED_TOOLS ?? "").trim() === "true",
           referenceDecisions: (process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT ?? "").trim() === "true",
           storyDrafts: Boolean(backend.data.resources.tables.Item),
           storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),

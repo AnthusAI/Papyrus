@@ -211,7 +211,7 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
 
 
 def test_set_stars_always_needs_the_version_and_revision_and_a_rating_from_1_to_5():
-    from .mcp_tools import call_tool, run_command
+    from .mcp_tools import run_command
 
     staff = StaffReads(client=object())
     for principal in (STAFF_PRINCIPAL, Principal("staff", "cli", is_operator=True)):
@@ -222,7 +222,7 @@ def test_set_stars_always_needs_the_version_and_revision_and_a_rating_from_1_to_
 
 
 def test_a_rating_dry_run_checks_the_revision_and_sends_nothing():
-    from .mcp_tools import StaleRevision, call_tool, run_command
+    from .mcp_tools import StaleRevision, run_command
 
     class Site(StaffReads):
         def _story_current(self, principal, *, lineageId):
@@ -237,7 +237,7 @@ def test_a_rating_dry_run_checks_the_revision_and_sends_nothing():
 
 
 def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
-    from .mcp_tools import call_tool, run_command
+    from .mcp_tools import run_command
 
     with pytest.raises(ValueError, match="Missing required"):
         run_command(STAFF_PRINCIPAL, "assignments list", {}, staff=StaffReads(client=object()))
@@ -254,7 +254,7 @@ def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for
 
 
 def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
-    from .mcp_tools import call_tool, run_command
+    from .mcp_tools import run_command
 
     staff = StaffReads(client=object())
     with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
@@ -275,7 +275,7 @@ def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_o
 
 def test_story_show_gives_every_principal_the_card_with_signals_and_schedule_and_the_operator_the_newsroom_rows(monkeypatch):
     import papyrus_content.story_commands as story_commands
-    from .mcp_tools import call_tool, run_command
+    from .mcp_tools import run_command
 
     monkeypatch.setattr(story_commands, "operator_story_show", lambda client, lineage_id, bucket: {"lineageId": lineage_id, "bucket": bucket})
 
@@ -762,3 +762,49 @@ def test_the_operator_commands_of_references_knowledge_and_guidelines_keep_every
         assert entry is not None and "papyrus " + verb.words in entry.render(), verb.words
         assert (entry.lane in ("editor", "both")) == (verb.lane == CLI_ANY) or entry.lane == "unverified", (verb.words, entry.lane)
 # --- end references, knowledge and editorial operator commands ---
+
+
+# --- the named staff tools are gone (step d) ----------------------------------------------------------------------------------------------------------
+
+def test_card_commands_match_cards_ts():
+    from pathlib import Path
+
+    from .mcp_tools import CARD_COMMANDS
+
+    text = (Path(__file__).resolve().parents[2] / "lib" / "mcp" / "cards.ts").read_text(encoding="utf-8")
+    block = re.search(r"export const cardCommands = \[(.*?)\];", text, re.S).group(1)
+    assert tuple(re.findall(r'"([^"]+)"', block)) == CARD_COMMANDS
+
+
+def test_the_argv_the_card_sends_parse_in_the_grammar():
+    from .command_grammar import Run, parse_command
+
+    sent = [["stories", "show", "s1"], ["stories", "list-evidence", "s1"], ["stories", "next-steps", "s1"], ["references", "show", "r1"],
+            ["reviews", "list", "--subject-type=story", "--subject-id=s1", "--state=open"], ["reviews", "show", "r1"],
+            ["reviews", "answer", "r1", "--revision=2026-12-08T00:00:00Z", "--decision=approve", "--feedback=-starts with a dash"],
+            ["references", "approve", "r1", "--version-id=v1", "--revision=t", "--note=-starts with a dash"],
+            ["references", "reject", "r1", "--version-id=v1", "--revision=t", "--note=No"],
+            ["references", "set-rating", "r1", "--version-id=v1", "--revision=t", "--stars=4"],
+            ["stories", "set-rating", "s1", "--version-id=v1", "--revision=[\"t\",null]", "--stars=4"]]
+    for argv in sent:
+        parsed = parse_command(argv)
+        assert isinstance(parsed, Run), argv
+    words = {" ".join(argv[:2]) for argv in sent}
+    from .mcp_tools import CARD_COMMANDS
+
+    assert words == set(CARD_COMMANDS)
+
+
+def test_no_product_text_names_a_removed_tool():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    removed = re.compile(r"\b(?:references_(?:show|search|concept-search|concept-get|decide|set-stars)|stories_(?:search|show|versions|evidence|next|save-draft|set-stars|request-publish)"
+                         r"|assignments_(?:list|show)|reviews_(?:list|show|answer))\b|PAPYRUS_MCP_UNIFIED_TOOLS|unifiedTools")
+    found = []
+    paths = [root / "docs" / name for name in ("mcp.md", "mcp-host-trial.md", "mcp-publish-requests.md", "search-document.md")]
+    paths += [path for folder in ("lib/mcp", "src/papyrus_content/data/skills", "src/papyrus_content/data/guides") for path in (root / folder).rglob("*") if path.is_file()]
+    for path in paths:
+        text = re.sub(r"## Upgrading from named tools.*?(?=\n## |\Z)", "", path.read_text(encoding="utf-8"), flags=re.S)   # the one section that tells a host what changed
+        found += [f"{path.relative_to(root).as_posix()}: {match}" for match in removed.findall(text)]
+    assert not found, found

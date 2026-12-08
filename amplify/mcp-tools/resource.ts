@@ -27,7 +27,7 @@ export function mcpBrowserOptions(env: Record<string, string | undefined>) {
 }
 
 /** Only the site's compute role can hand a verified principal to this function. */
-export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; unifiedTools?: boolean; siteId?: string; publicationName?: string; storyPublishRequests?: boolean; storyDrafts?: boolean; systemReads?: SystemReadInput }, bundledCode?: Code) {
+export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; siteId?: string; publicationName?: string; storyPublishRequests?: boolean; storyDrafts?: boolean; systemReads?: SystemReadInput }, bundledCode?: Code) {
   const code = bundledCode ?? pythonLambdaCode({ functionDir: 'mcp-tools', modules: ['papyrus_content'], checkoutExtras: outputDir => {
     const extra = (process.env.PAPYRUS_PIP_EXTRA_ARGS ?? '').trim().split(/\s+/).filter(Boolean);
     // Install the local project's declared runtime dependencies, preserving checkout source.
@@ -46,15 +46,15 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
       ...(options.reader && options.publication ? { PAPYRUS_READER_STEERING_FUNCTION: options.reader.functionName, PAPYRUS_PUBLICATION_ID: options.publication } : {}),
       // A tenant-scoped backend decides References only when it also declares that it serves one publication (docs/multi-tenancy.md).
       ...(options.referenceSingleTenant && (!options.tenant || options.singlePublication) ? { PAPYRUS_MCP_REFERENCE_SINGLE_TENANT: 'true' } : {}),
-      // The unified papyrus tools (docs/mcp.md): the flag, and the names `--site` may use (the site's host and its id).
-      ...(options.unifiedTools ? { PAPYRUS_MCP_UNIFIED_TOOLS: 'true', ...(options.publication ? { PAPYRUS_SITE_HOST: options.publication } : {}), ...(options.siteId ? { PAPYRUS_SITE_ID: options.siteId } : {}), ...(options.publicationName ? { PAPYRUS_PUBLICATION_NAME: options.publicationName } : {}) } : {}),
+      // The names `--site` may use on the papyrus tools (docs/mcp.md): the site's host and its id, and its name.
+      ...(options.publication ? { PAPYRUS_SITE_HOST: options.publication } : {}), ...(options.siteId ? { PAPYRUS_SITE_ID: options.siteId } : {}), ...(options.publicationName ? { PAPYRUS_PUBLICATION_NAME: options.publicationName } : {}),
       ...(options.tenant && options.singlePublication ? { PAPYRUS_SINGLE_PUBLICATION_BACKEND: 'true' } : {}),
       ...(options.storyPublishRequests && !options.tenant ? { PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED: 'true' } : {}),
       ...(options.storyDrafts ? { PAPYRUS_MCP_STORY_DRAFT_ENABLED: 'true' } : {}),
     },
   });
-  // The papyrus system reads (PPY-7f1d9e): the narrow read grants and their environment, only on a site that turned the unified tools on.
-  if (options.unifiedTools && options.systemReads) {
+  // The papyrus system reads (PPY-7f1d9e): the narrow read grants and their environment, on every site with MCP.
+  if (options.systemReads) {
     const reads = systemReadSettings({ ...options.systemReads, region: Stack.of(stack).region, account: Stack.of(stack).account });
     for (const [name, value] of Object.entries(reads.environment)) fn.addEnvironment(name, value);
     for (const statement of reads.statements) fn.addToRolePolicy(new PolicyStatement({ actions: statement.actions, resources: statement.resources, conditions: statement.conditions }));

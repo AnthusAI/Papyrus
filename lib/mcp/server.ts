@@ -1,7 +1,7 @@
 import { mcpOAuthClients } from './oauth-clients';
 import { createMcpHandler, type McpTool, type McpToolResult } from './transport';
 import { invokeMcpOAuth, mcpOAuthConfig } from './oauth-runtime';
-import { listMcpAppResources, readMcpAppResource, withMcpAppMetadata, withMcpAppResult } from './cards';
+import { listMcpAppResources, readMcpAppResource, withMcpAppMetadata } from './cards';
 import { readAmplifyOutputsFile } from '../amplify-outputs-path';
 
 type Config = { functionArn: string; appsEnabled?: boolean; allowedOrigins?: string[] };
@@ -48,12 +48,17 @@ export function createSiteMcpHandler(options: Options = {}) {
     },
     allowedOrigins: domain?.allowedOrigins,
     listTools: list,
-    callTool: async (principal, name, args, available) => {
+    callTool: async (principal, name, args) => {
       if (!domain) throw new Error('MCP tools are not configured');
       const result = await invoke(domain.functionArn, { operation: 'call', principal, name, arguments: args });
       if (!isObject(result) || !Array.isArray(result.content)) throw new Error('Invalid MCP tool result');
-      return domain.appsEnabled && !result.isError && (name === 'references_show' || name === 'stories_show')
-        ? withMcpAppResult(result as McpToolResult, available) : result as McpToolResult;
+      // The card's commands travel in _meta.papyrus; a host without Apps gets the tool result unchanged.
+      if (!domain.appsEnabled && isObject(result._meta)) {
+        const { papyrus: _papyrus, ...rest } = result._meta;
+        const { _meta: _all, ...others } = result;
+        return (Object.keys(rest).length ? { ...others, _meta: rest } : others) as McpToolResult;
+      }
+      return result as McpToolResult;
     },
     ...(domain?.appsEnabled ? { listResources: async () => listMcpAppResources(), readResource: async (_principal: DomainPrincipal, uri: string) => readMcpAppResource(uri) } : {}),
   });

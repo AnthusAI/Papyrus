@@ -339,7 +339,6 @@ export class AmplifyAppShellStack extends Stack {
               ...(config.cms.mcp.apps ? { PAPYRUS_MCP_APPS: "true" } : {}),
               ...(config.cms.mcp.referenceSingleTenant ? { PAPYRUS_MCP_REFERENCE_SINGLE_TENANT: "true" } : {}),
               ...(config.cms.mcp.renewableStaff ? { PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF: "true" } : {}),
-              ...(config.cms.mcp.unifiedTools ? { PAPYRUS_MCP_UNIFIED_TOOLS: "true" } : {}),
               ...(config.cms.mcp.splitReader ? { PAPYRUS_MCP_SPLIT_READER: "true" } : {}),
             }
           : {}),

@@ -16,7 +16,7 @@ export type SiteConfigSnapshot = {
   cmsAppId: string;
   branch: string;
   papyrusVersion: string;
-  mcp: { unifiedTools: boolean; referenceDecisions: boolean; storyDrafts: boolean; storyPublishRequests: boolean };
+  mcp: { referenceDecisions: boolean; storyDrafts: boolean; storyPublishRequests: boolean };
 };
 
 export type SystemReadInput = {

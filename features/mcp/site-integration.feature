@@ -4,7 +4,7 @@ Feature: Site MCP integration
 
   Scenario: Staff use a story in chat and an MCP App
     Given a configured site with a seeded staff story
-    When a verified staff client lists and calls the story tool
+    When a verified staff client lists the tools and calls papyrus for a Story
     Then chat receives text and structured data and the App receives its resource
     And the private credentials are not returned to the client
 
