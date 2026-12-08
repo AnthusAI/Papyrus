@@ -1,5 +1,8 @@
 import { parseCloudEmail, type CloudEmailConfig } from "./cloud-email-config";
 
+
+export const BUILD_COMPUTE_TYPES = ["STANDARD", "STANDARD_8GB", "LARGE_16GB", "XLARGE_72GB"] as const;
+export type BuildComputeType = (typeof BUILD_COMPUTE_TYPES)[number];
 export type CmsRedirect = {
   source: string;
   status: 301 | 302;
@@ -87,7 +90,8 @@ export type CmsConfig = {
   stagingPreview?: StagingPreviewConfig;
   cognitoDomainPrefix: string;
   applyCognitoDomainPrefix?: boolean;
-  buildComputeType?: "STANDARD" | "STANDARD_8GB";
+  // Amplify's build instance: STANDARD_8GB (4 vCPU, 8 GiB), LARGE_16GB (8 vCPU, 16 GiB) or XLARGE_72GB (36 vCPU, 72 GiB). STANDARD is the older name of the first.
+  buildComputeType?: BuildComputeType;
   /**
    * How long Amplify lets one build job run, in whole minutes (Amplify's `_BUILD_TIMEOUT`, set on the app so every branch gets it).
    * Amplify allows 5 to 120 and stops a job at 30 without it. Defaults to the maximum, 120, because a large backend release
@@ -565,8 +569,8 @@ function parseCms(value: unknown, environment: Record<string, string | undefined
   const cmsRecord = requireObject(value, "cms");
   rejectUnknownKeys(cmsRecord, ["appName", "domainName", "staging", "cognitoDomainPrefix", "applyCognitoDomainPrefix", "buildComputeType", "buildTimeoutMinutes", "environment", "stagingDomainName", "domainPrefix", "siteOrigin", "consoleOrigin", "stagingDomainPrefix", "redirects", "wwwRedirect", "stagingPreview", "prospectusAccountsApiStageArn", "readerRetirementPoll", "cliRemoteLogin", "mcp", "deployStackInBuild", "cms", "alarmTopicArn", "cms", "cliOnFederationClient", "buildRole"], "cms");
   const buildComputeType = cmsRecord.buildComputeType;
-  if (buildComputeType !== undefined && buildComputeType !== "STANDARD" && buildComputeType !== "STANDARD_8GB") {
-    fail("cms.buildComputeType", `must be "STANDARD" or "STANDARD_8GB", got ${JSON.stringify(buildComputeType)}`);
+  if (buildComputeType !== undefined && !(BUILD_COMPUTE_TYPES as readonly unknown[]).includes(buildComputeType)) {
+    fail("cms.buildComputeType", `must be one of ${BUILD_COMPUTE_TYPES.map((type) => JSON.stringify(type)).join(", ")}, got ${JSON.stringify(buildComputeType)}`);
   }
   const buildTimeoutMinutes = cmsRecord.buildTimeoutMinutes;
   if (buildTimeoutMinutes !== undefined && (!Number.isInteger(buildTimeoutMinutes) || (buildTimeoutMinutes as number) < MIN_BUILD_TIMEOUT_MINUTES || (buildTimeoutMinutes as number) > MAX_BUILD_TIMEOUT_MINUTES)) {
@@ -619,7 +623,7 @@ function parseCms(value: unknown, environment: Record<string, string | undefined
       "lowercase letters, digits and hyphens; globally unique per region",
     ),
     applyCognitoDomainPrefix: cmsRecord.applyCognitoDomainPrefix as boolean | undefined,
-    buildComputeType: buildComputeType as "STANDARD" | "STANDARD_8GB" | undefined,
+    buildComputeType: buildComputeType as BuildComputeType | undefined,
     buildTimeoutMinutes: buildTimeoutMinutes as number | undefined,
     environment: requireStringRecord(cmsRecord.environment, "cms.environment"),
     stagingDomainName: optionalString(cmsRecord.stagingDomainName, "cms.stagingDomainName", HOST_NAME_PATTERN, "host name"),
