@@ -1117,6 +1117,13 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
           ? undefined
           : {
               streams: feedStreams,
+              storySources: {
+                table: storyActivityTable,
+                streams: Object.fromEntries(["ModelAttachment", "SemanticRelation", "ItemTag", "MediaAsset"].flatMap((table) => {
+                  const stream = tableStream(backend, table, FEED_STREAM_VIEW);
+                  return stream === undefined ? [] : [[table, stream]];
+                })),
+              },
               placements: feedPlacements,
               graphqlUrl: backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string,
               apiId: backend.data.resources.graphqlApi.apiId as string,
