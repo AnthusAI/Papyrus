@@ -43,6 +43,11 @@ def _get(s3, bucket, key):
     except ClientError as error:
         if error.response["Error"]["Code"] in ("NoSuchKey", "404"):
             return None
+        if error.response["Error"]["Code"] in ("AccessDenied", "403"):
+            # S3 can return 403 for a missing key when GetObject lacks unconditional ListBucket.
+            listing = s3.list_objects_v2(Bucket=bucket, Prefix=key, MaxKeys=1)
+            if not any(entry["Key"] == key for entry in listing.get("Contents", [])):
+                return None
         raise
 
 

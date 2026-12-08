@@ -592,6 +592,13 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   grantNewsroomReadWrite(backend.newsroomSummary.resources.lambda as LambdaFunction);
   const contentActionsLambda = backend.contentActions.resources.lambda as LambdaFunction;
   grantNewsroomReadWriteDelete(contentActionsLambda);
+  // Historical renditions are built from this site's stored originals. The projector can
+  // distinguish a missing rendition from an existing object it lacks permission to read.
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["s3:GetObject"], resources: [mediaObjectArn] }));
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({
+    actions: ["s3:ListBucket"], resources: [storageBucket.bucketArn],
+    conditions: { StringLike: { "s3:prefix": ["media/*", "newsroom/spimes/media/*"] } },
+  }));
   // Missing optional model groups leave no corresponding DynamoDB table.
   wireMcpStoryTables(contentActionsLambda, backend.data.resources.tables);
   // A backend whose editorial records (sections, doctrine, stories) carry a tenant (one copied with --stamp-tenant) is read and written as that tenant:
