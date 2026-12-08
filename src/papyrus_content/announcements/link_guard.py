@@ -135,24 +135,6 @@ def _story_for_delivery(client: Any, announcement_id: str, *, item_url_style: st
     return story_loader(client, lineages[0], item_url_style=item_url_style, site_origin=site_origin)
 
 
-def block_for_review(deliveries: Any, row: Mapping[str, Any], reason: str, *, by: str, now: str | None = None) -> dict[str, Any]:
-    """Block a ready Delivery and raise one review flag with the exact failed check."""
-    from ..review_requests import raise_review
-
-    blocked = deliveries.block(row, f"{LINK_BLOCKED_CODE}: {reason}", by=by, now=now)
-    request_id = "announcement-link-" + hashlib.sha256(f"{row['id']}\n{reason}".encode("utf-8")).hexdigest()[:24]
-    raise_review(
-        deliveries.client,
-        subject={"type": "delivery", "id": row["id"]},
-        mode="flag",
-        raised_by="announce",
-        request_id=request_id,
-        reason=f"Not sent: {reason}.",
-        ask=f"{row['channel']} {row['accountId']}: verify the Story's published URL and share image, then correct or resume this Delivery.",
-    )
-    return blocked
-
-
 def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_origin: str, item_url_style: str = "html",
                     fetch_page: Callable[[str, str, int], Resource] | None = None,
                     fetch_image: Callable[[str, str, int], Resource] | None = None,
@@ -177,12 +159,12 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
         raise LinkGuardRejected("the Story's canonical published URL could not be resolved uniquely from the site's sitemap")
     canonical_url = origin + canonical_path
     expected_post_url = tagged_link(canonical_url)
-    found = [match.group(0).rstrip(".,!?;:") for match in LINK.finditer(text or "")]
+    found = LINK.findall(text or "")
     site_links = [url for url in found if _same_origin(url, origin)]
     if len(site_links) != 1:
         raise LinkGuardRejected(f"the post contains {len(site_links)} links to this publication; exactly one canonical Story link is required")
     submitted_url = site_links[0]
-    if submitted_url != expected_post_url:
+    if submitted_url != expected_post_url or found[-1] != submitted_url:
         raise LinkGuardRejected(f"the post URL is not the Story's canonical published URL ({canonical_url})")
 
     page = fetch_page(submitted_url, origin, PAGE_LIMIT)

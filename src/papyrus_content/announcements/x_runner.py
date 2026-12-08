@@ -19,28 +19,42 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from . import budget as budget_module
-from .attempts import AccountWorker, NotReleasable
+from .attempts import AccountWorker, HandoffBlocked, NotReleasable
 from .deliveries import Deliveries
-from .records import BLOCKED, BUDGET_REACHED_CODE, MANUAL, PAUSED_CODE, READY, RELEASE, RecordError, now_iso
+from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
 from .rules import OFF, ON, PAUSE_BUDGET, SYSTEM, post_price, view
 from .settings import spacing_minutes
 from .spend import SpendLedger
 from .withdrawals import Withdrawals
 from .x_channel import CHANNEL, XChannel
-from .link_guard import LinkGuardRejected, block_for_review
+from .link_guard import LINK_BLOCKED_CODE, LinkGuardRejected, VerifiedShare
 
 
-class _ShareImageTransport:
-    """Attach verified image metadata and policy to the one transient provider handoff; never write it to Delivery or queue bytes."""
+class _GuardedTransport:
+    """Verify exactly what the locked attempt is handing over, on both send and re-submit."""
 
-    def __init__(self, transport: Any, image: Mapping[str, Any], *, required: bool):
-        self.transport, self.image, self.required = transport, dict(image), required
+    def __init__(self, transport: Any, *, guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None,
+                 require_image: Callable[[], bool], before_submit: Callable[[Mapping[str, Any]], None]):
+        self.transport, self.guard = transport, guard
+        self.require_image, self.before_submit = require_image, before_submit
 
     def submit(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
-        self.transport.submit({**row, "shareImage": self.image, "shareImageRequired": self.required}, text, event_id)
+        if self.guard is not None:
+            try:
+                verified = self.guard(row, text)
+            except Exception as error:
+                reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and share image could not be verified"
+                raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: {reason}") from error
+            # These fields are only attached to this handoff, never written to a Delivery.
+            row = {**row, "shareImage": dict(verified.image), "shareImageRequired": self.require_image()}
+        elif self.require_image():
+            raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: no share-image guard is configured")
+        self.before_submit(row)
+        self.transport.submit(row, text, event_id)
 
     def delivery(self, event_id: str) -> Any:
         return self.transport.delivery(event_id)
+
 
 BUDGET_PAUSE_REASON = "Budget reached for this cycle"
 #: The blocked Deliveries ``resume_blocked`` puts back: those a pause or the budget stopped.
@@ -113,7 +127,7 @@ class SpendControl:
 
 class XRunner:
     def __init__(self, deliveries: Deliveries, withdrawals: Withdrawals, channel: XChannel, control: SpendControl, *, by: str = "deliver",
-                 link_guard: Callable[[Mapping[str, Any], str], Mapping[str, Any]] | None = None):
+                 link_guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None = None):
         self.deliveries, self.withdrawals, self.channel, self.control, self.by = deliveries, withdrawals, channel, control, by
         self.link_guard = link_guard
 
@@ -125,21 +139,7 @@ class XRunner:
         row = self.deliveries.get(delivery)
         if row is None or row["channel"] != CHANNEL:
             raise RecordError(f"There is no X Delivery {delivery}.")
-        transient_channel = self.channel
-        if self.link_guard and row.get("state") == READY and row.get("mode") != MANUAL:
-            text = self.deliveries.sent_text(row) or ""
-            try:
-                verified = self.link_guard(row, text)
-            except Exception as error:
-                reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and share image could not be verified"
-                return block_for_review(self.deliveries, row, reason, by=self.by, now=now)
-            require_native_image = bool(self.control.settings.read().get("requireNativeImage", False))
-            transient_channel = _ShareImageTransport(self.channel, verified.image, required=require_native_image)
-        if row.get("supersedes"):
-            old = self.deliveries.get(row["supersedes"])
-            if old is not None:
-                self.withdrawals.delete_superseded(old, by=self.by, now=now)
-        worker = AccountWorker(self.deliveries, transient_channel, CHANNEL, row["accountId"], spacing_minutes=spacing_minutes(self.control.settings.read(), CHANNEL, row["accountId"]), posts=self.control.ledger)
+        worker = self._worker(row, now)
         return self._after(worker.send(delivery, by=self.by, now=now))
 
     def settle(self, delivery: str, *, now: str | None = None) -> dict[str, Any]:
@@ -148,8 +148,20 @@ class XRunner:
         row = self.deliveries.get(delivery)
         if row is None or row["channel"] != CHANNEL:
             raise RecordError(f"There is no X Delivery {delivery}.")
-        worker = AccountWorker(self.deliveries, self.channel, CHANNEL, row["accountId"], spacing_minutes=spacing_minutes(self.control.settings.read(), CHANNEL, row["accountId"]), posts=self.control.ledger)
-        return self._after(worker.settle(delivery, by=self.by, now=now or now_iso()))
+        now = now or now_iso()
+        return self._after(self._worker(row, now).settle(delivery, by=self.by, now=now))
+
+    def _worker(self, row: Mapping[str, Any], now: str) -> AccountWorker:
+        def before_submit(locked_row: Mapping[str, Any]) -> None:
+            if supersedes := locked_row.get("supersedes"):
+                old = self.deliveries.get(supersedes)
+                if old is not None:
+                    self.withdrawals.delete_superseded(old, by=self.by, now=now)
+
+        transport = _GuardedTransport(self.channel, guard=self.link_guard, before_submit=before_submit,
+                                      require_image=lambda: self.control.settings.read().get("requireNativeImage") is True)
+        return AccountWorker(self.deliveries, transport, CHANNEL, row["accountId"],
+                             spacing_minutes=spacing_minutes(self.control.settings.read(), CHANNEL, row["accountId"]), posts=self.control.ledger)
 
     def _after(self, written: dict[str, Any]) -> dict[str, Any]:
         """A refusal for the budget also pauses announcements, with the reason, and tells the editors."""

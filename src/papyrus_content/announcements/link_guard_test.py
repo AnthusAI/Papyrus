@@ -6,7 +6,7 @@ import pytest
 from papyrus_content.announcements import public_paths
 from papyrus_content.announcements.link_guard import LinkGuardRejected, Resource, verify_delivery
 from papyrus_content.announcements.post import tagged_link
-from papyrus_content.announcements.x_runner import _ShareImageTransport
+from papyrus_content.announcements.x_runner import _GuardedTransport
 
 ORIGIN = "https://news.example"
 SLUG = "who-benefits-from-an-ai-cryptography-scare"
@@ -107,7 +107,7 @@ def test_valid_page_and_jpeg_return_exact_metadata_for_the_native_image_transpor
             return None
 
     transport = Transport()
-    image_transport = _ShareImageTransport(transport, share.image, required=True)
+    image_transport = _GuardedTransport(transport, guard=lambda row, text: share, require_image=lambda: True, before_submit=lambda row: None)
     image_transport.submit(ROW, "The finding.\n\n" + tagged_link(CANONICAL), "event-1")
     assert transport.submitted[0]["shareImage"] == share.image
     assert transport.submitted[0]["shareImageRequired"] is True
@@ -120,3 +120,12 @@ def test_unverified_sitemap_fails_closed_without_fetching_an_external_target():
     with pytest.raises(LinkGuardRejected, match="could not be resolved uniquely"):
         verify(text, page_fetch=page, image_fetch=image, sitemap_fetch=lambda _: "unavailable")
     assert page_reads == [] and image_reads == []
+
+
+
+def test_the_verified_url_must_also_be_the_link_the_provider_extracts():
+    page, image, page_reads, image_reads = success_fetches()
+    text = tagged_link(CANONICAL) + "\nhttps://another-site.example/other"
+    with pytest.raises(LinkGuardRejected, match="not the Story's canonical published URL"):
+        verify(text, page_fetch=page, image_fetch=image)
+    assert page_reads == image_reads == []

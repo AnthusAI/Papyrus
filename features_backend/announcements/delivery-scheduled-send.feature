@@ -131,3 +131,41 @@ Feature: A Delivery under soft review posts by itself at its scheduled time
     When the time "2026-11-22T10:00:00Z" arrives and each wake reaches the runner
     Then the Delivery is sending
     And Caducus was handed the canonical Story URL
+
+  Scenario: Guard checks the locked text even when a person edits after the sender's initial read
+    Given the Delivery links to "https://machines.example/articles/who-benefits-from-an-ai-cryptography-scare/?utm_source=x&utm_medium=social&utm_campaign=announcement"
+    And the site's sitemap lists "/articles/who-benefits-from-an-ai-cryptography-scare/" for Story "who-benefits-from-an-ai-cryptography-scare" and its page answers HTTP 200
+    And an X Delivery drafted at "2026-11-22T09:00:00Z" under "soft" review, released and locked at "2026-11-22T10:00:00Z"
+    When a pre-lock edit switches to the stale security link between the run's first read and the attempt lock
+    Then the attempt is locked to the second version
+    And the Delivery is blocked because its post URL is not the canonical Story URL
+    And Caducus was handed nothing
+
+  Scenario: Recovering an attempt with no Caducus record checks the page before submitting
+    Given the Delivery links to "https://machines.example/articles/who-benefits-from-an-ai-cryptography-scare/?utm_source=x&utm_medium=social&utm_campaign=announcement"
+    And the site's sitemap lists "/articles/who-benefits-from-an-ai-cryptography-scare/" for Story "who-benefits-from-an-ai-cryptography-scare" and its page answers HTTP 404
+    And an X Delivery drafted at "2026-11-22T09:00:00Z" under "soft" review, released and locked at "2026-11-22T10:00:00Z"
+    When a sender opens a locked attempt but stops before handing it over
+    And the sender settles the attempt
+    Then the Delivery is blocked because its published page answered HTTP 404
+    And Caducus was handed nothing
+    And the published page was checked exactly once
+
+  Scenario: An attempt with a Caducus record is settled without fetching the page again
+    Given the Delivery links to "https://machines.example/articles/who-benefits-from-an-ai-cryptography-scare/?utm_source=x&utm_medium=social&utm_campaign=announcement"
+    And the site's sitemap lists "/articles/who-benefits-from-an-ai-cryptography-scare/" for Story "who-benefits-from-an-ai-cryptography-scare" and its page answers HTTP 200
+    And an X Delivery drafted at "2026-11-22T09:00:00Z" under "soft" review, released and locked at "2026-11-22T10:00:00Z"
+    When the time "2026-11-22T10:00:00Z" arrives and each wake reaches the runner
+    And Caducus runs its x queue and the deliver side reads what it recorded
+    Then Caducus was handed the canonical Story URL
+    And the published page was checked exactly once
+
+  Scenario: An elapsed budget wait cannot bypass the published page check
+    Given the Delivery links to "https://machines.example/articles/who-benefits-from-an-ai-cryptography-scare/?utm_source=x&utm_medium=social&utm_campaign=announcement"
+    And the site's sitemap lists "/articles/who-benefits-from-an-ai-cryptography-scare/" for Story "who-benefits-from-an-ai-cryptography-scare" and its page answers HTTP 404
+    And an X Delivery drafted at "2026-11-22T09:00:00Z" under "soft" review, released and locked at "2026-11-22T10:00:00Z"
+    And a previous attempt was refused by the budget with a new attempt due an hour later
+    When the time "2026-11-22T11:00:00Z" arrives and each wake reaches the runner
+    Then the Delivery is blocked because its published page answered HTTP 404
+    And Caducus was handed nothing
+    And the published page was checked exactly once

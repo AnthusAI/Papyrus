@@ -21,7 +21,10 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
 
 from papyrus_content import agent_wakes, follow_up_timers as fu, procedure_runner as pr  # noqa: E402
 from papyrus_content.agent_definitions import schedules  # noqa: E402
-from papyrus_content.announcements import budget, edit_handlers, review_handlers  # noqa: E402
+from papyrus_content.announcements import budget, edit_handlers, review_handlers, spend  # noqa: E402
+from papyrus_content.announcements.attempts import AccountWorker, Attempts, Wait  # noqa: E402
+from papyrus_content.list_cadence import story_wake  # noqa: E402
+from papyrus_content.announcements.records import ATTEMPT_REFUSED, BUDGET_CYCLE, BUDGET_REACHED_CODE  # noqa: E402
 from papyrus_content.announcements.deliver_due import DeliverServices, deliver_due_run  # noqa: E402
 from papyrus_content.announcements.deliveries import Deliveries, Plan  # noqa: E402
 from papyrus_content.announcements.delivery_timers import PROCEDURE_KEY, DeliveryTimers  # noqa: E402
@@ -179,7 +182,12 @@ def release_moves(context, release):
 def run_wake(context, body: str, moment: str) -> None:
     """Hand one wake to the runner as the queue does; the procedure the gate starts is the deliver_due step over this site."""
     request = agent_wakes.request_from_event({"Records": [{"eventSource": agent_wakes.SQS_SOURCE, "body": body}]})
-    services = DeliverServices(context.deliveries, send_x=x_runner(context).send_due)
+    send_x = x_runner(context).send_due
+    if hasattr(context, "guard_fetches"):
+        # The real scheduled runner's deliver steps, with only its connection/ledger and public HTTPS reads replaced.
+        send_x, _ = story_wake.deliver_steps(context.records, {"SITE_ORIGIN": "https://machines.example"}, context.deliveries, None,
+                                            lists=lambda: {}, functions=context.functions, **context.guard_fetches)
+    services = DeliverServices(context.deliveries, send_x=send_x)
 
     def run(workdir, source_path, inputs, **_):
         context.executed.append(request["wakeKey"])
@@ -215,13 +223,23 @@ def sitemap_and_page_status(context, path, slug, status):
     original_list_by_index = context.records.list_by_index
     context.records.list_by_index = lambda index, partition, **kwargs: ([{"predicate": "announces", "objectLineageId": "story-lineage"}]
         if index == relation_index and partition == relation_key else original_list_by_index(index, partition, **kwargs))
-    context.link_guard = lambda row, text: verify_delivery(
-        context.deliveries.client, row, text, site_origin=origin,
+    context.checks = []
+
+    def read_page(url, allowed, limit):
+        context.checks.append(url)
+        return Resource(status, url, "text/html", page_body if status == 200 else b"")
+
+    context.guard_fetches = dict(
         fetch_sitemap=lambda url: f"<urlset><url><loc>{canonical}</loc></url></urlset>",
-        fetch_page=lambda url, allowed, limit: Resource(status, url, "text/html", page_body if status == 200 else b""),
+        fetch_page=read_page,
         fetch_image=lambda url, allowed, limit: Resource(200, image_url, "image/jpeg", b"\xff\xd8\xfftest image"),
         story_loader=lambda *args, **kwargs: SimpleNamespace(slug=slug, path=f"/security/{slug}.html"),
     )
+    context.link_guard = lambda row, text: verify_delivery(context.records, row, text, site_origin=origin, **context.guard_fetches)
+    context.add_cleanup(setattr, spend, "ledger_from_environment", spend.ledger_from_environment)
+    context.add_cleanup(setattr, story_wake, "remote_broadcaster", story_wake.remote_broadcaster)
+    spend.ledger_from_environment = lambda environ: context.ledger
+    story_wake.remote_broadcaster = lambda environ: context.x
 
 
 @given('its timer fired at "{moment}" and the wake waits on the queue')
@@ -368,3 +386,44 @@ def handed_canonical_url(context):
     events = list(context.x.events.values())
     assert len(events) == 1, context.x.events
     assert events[0]["url"] == "https://machines.example/articles/who-benefits-from-an-ai-cryptography-scare/?utm_source=x&utm_medium=social&utm_campaign=announcement", events
+
+@when("a sender opens a locked attempt but stops before handing it over")
+def interrupted_before_handoff(context):
+    Attempts(context.deliveries, context.ledger).open(context.delivery_id, by="deliver", now="2026-11-22T10:00:00Z")
+
+
+@when("the sender settles the attempt")
+def settle_attempt(context):
+    x_runner(context).settle(context.delivery_id, now="2026-11-22T10:01:00Z")
+
+
+@when("a pre-lock edit switches to the stale security link between the run's first read and the attempt lock")
+def race_with_edit(context):
+    original = AccountWorker._mine
+
+    def edit_before_mine(worker, delivery_id):
+        person_edits(context, "ada", "Updated words.\n\n" + context.draft_words.split("\n\n", 1)[-1].replace("/articles/", "/security/").replace("/?", ".html?"),
+                     1, "2026-11-22T09:59:59Z")
+        return original(worker, delivery_id)
+
+    context.add_cleanup(setattr, AccountWorker, "_mine", original)
+    AccountWorker._mine = edit_before_mine
+    x_runner(context).send(context.delivery_id, now="2026-11-22T10:00:00Z")
+
+
+@then("the attempt is locked to the second version")
+def locked_to_v2(context):
+    assert delivery(context)["lockedVersion"] == 2, delivery(context)
+
+
+@then("the published page was checked exactly once")
+def checked_once(context):
+    assert len(context.checks) == 1, context.checks
+
+
+@given("a previous attempt was refused by the budget with a new attempt due an hour later")
+def budget_wait(context):
+    worker = Attempts(context.deliveries, context.ledger)
+    _, entry = worker.open(context.delivery_id, by="deliver", now="2026-11-22T10:00:00Z")
+    worker.close(context.delivery_id, entry["number"], ATTEMPT_REFUSED, by="deliver", now="2026-11-22T10:00:00Z",
+                 code=BUDGET_REACHED_CODE, wait=Wait(BUDGET_CYCLE, "2026-11-22T11:00:00Z"))
