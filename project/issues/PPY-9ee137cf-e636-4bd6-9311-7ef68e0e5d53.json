@@ -1,0 +1,23 @@
+{
+  "id": "PPY-9ee137cf-e636-4bd6-9311-7ef68e0e5d53",
+  "title": "Images, Figures, Editorial Guidelines, and Reader Reviews via CLI & MCP",
+  "description": "## User story\nAs an editor collaborating with coding agents on full publication production, I want clear, well-tested CLI and MCP commands for cover images/image generation, design-system figures, editorial guidelines/checks, and human/reader reviews.\n\n## Requirements & acceptance criteria\n1. **Images (`images` group)**: Harden and expose cover art / generated image workflows (generate candidate, preview/inspect candidates, attach/select cover image, check image metadata).\n2. **Figures (`figures` group)**: Render and check design-system charts/diagrams (including light and dark renditions) against the site's figure rules.\n3. **Guidelines & editorial checks (`guidelines` group)**: Read, diff, and check drafts against site/section writing, image, and video guidelines; run editorial checks and manage enabled site languages.\n4. **Reviews & reader steering (`reviews` group)**: List, show, and answer human review requests, publish-gate approvals, handoffs, and moderate reader submissions/comments/conversations.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T03:30:55.494198Z",
+  "updated_at": "2026-12-08T03:30:55.494235Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

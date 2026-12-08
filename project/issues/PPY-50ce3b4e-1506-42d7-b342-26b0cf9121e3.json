@@ -13,9 +13,17 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "86a65526-668a-4b68-a6ae-0652636f6715",
+      "author": "ryan",
+      "text": "## Additional Product-Owner Requirements (2026-12-07)\n\n1. **Running Tactus procedures via CLI & MCP:** First-class `procedures` group so editors and agents can list available Tactus procedures (`procedures list`), trigger a run with inputs (`procedures run`), inspect run history and outputs (`procedures list-runs`, `procedures show-run`), and steer/recover runs (`procedures pause`, `procedures resume`, `procedures redirect`, `procedures undo-run`).\n2. **Monitors & Opportunity Inbox:** Expose `monitors` (`list`, `show`, status/configuration—including marking explicit human-curated monitors like X bookmarks/likes as auto-approve) and idea/opportunity triage alongside assignments.",
+      "created_at": "2026-12-08T03:30:54.900318Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T22:51:58.879932Z",
-  "updated_at": "2026-12-07T22:51:58.880010Z",
+  "updated_at": "2026-12-08T03:30:54.900683Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
