@@ -176,3 +176,48 @@ With `PAPYRUS_MCP_APPS=true` there is one App resource, `ui://papyrus/card`, att
 ## Upgrading from named tools
 
 The per-command staff tools are gone and there are no aliases. Hosts cache the tool list: refresh or reconnect the server (Antigravity), refresh the custom connector (ChatGPT), or start a new session (Claude), and a stale call to a removed name fails. Prompts and skills that name an old tool must use the grammar words on `papyrus` or `papyrus_write` instead (`help` lists them). A site's `site.json` must drop `cms.mcp.unifiedTools` (and any hand-set `PAPYRUS_MCP_UNIFIED_TOOLS` in `cms.environment`): the app shell refuses a config that still has it, with the reason. Grants and consent are not per tool, so nobody re-consents. On a site that did not have the old flag, the tools function now carries the narrow system-read grants, which is a reviewed infrastructure change.
+
+## Developing the MCP server locally
+
+You do not need a deploy to change the MCP routes, the OAuth flow or the tools. `npm run mcp:dev` runs the site's own Next routes under `next dev` on `https://localhost:3001` and answers the three AWS calls they make from one local Python process:
+
+| What the routes call | Locally |
+| --- | --- |
+| the grant function (`amplify/functions/mcp-oauth/handler.py`) | the same handler and the same `Grants` code, with an in-memory store in place of DynamoDB and KMS |
+| the tools function (`amplify/functions/mcp-tools/handler.py`) | the same handler, so `papyrus` and `papyrus_write` run the CLI grammar from `src/papyrus_content` |
+| the consent-sealing secret in SSM | a fixed local secret |
+
+The AWS SDK sends those calls to the stand-ins through `AWS_ENDPOINT_URL_LAMBDA` and `AWS_ENDPOINT_URL_SSM`, and the dev server is given dummy AWS credentials, so nothing in AWS is read, created or changed and no route code is swapped out. The code is `scripts/mcp-dev.mjs` (the launcher) and `scripts/mcp_local_lambdas.py` (the stand-ins). The origin is HTTPS because the MCP origin must be and the consent cookie is `Secure`: the launcher makes a self-signed certificate for `localhost` in `.mcp-dev/` (git-ignored); accept it once in a browser.
+
+```bash
+# the shared Python environment that has the project's dependencies (any Python 3.12 with them installed will do)
+export PAPYRUS_PYTHON=$(poetry env info --executable)
+
+npm run mcp:dev:check   # starts everything, checks it, stops it: about 6 seconds once Next has compiled the routes
+npm run mcp:dev         # starts it and leaves it running; edit lib/mcp/*, app/api/mcp/*, src/papyrus_content/mcp_tools.py and call again
+npx tsx scripts/test-mcp-local.ts   # the same check against the running server
+```
+
+The check (`scripts/test-mcp-local.ts`) fetches both discovery documents, shows that a call with no token is sent to sign in, starts an authorization (the grant stand-in records it and the consent page asks to sign in), then mints an agent's access token without a browser (`POST http://127.0.0.1:4599/dev/token`, a real grant issued and exchanged through the deployed `Grants` code) and runs `initialize`, `tools/list` (exactly `papyrus` and `papyrus_write`) and `papyrus help` over the real `/api/mcp` route. Python edits are picked up when `mcp:dev` is restarted (Next reloads on its own); the stand-ins forget every connection when they stop.
+
+Ports are `PAPYRUS_MCP_DEV_PORT` (3001) and `PAPYRUS_MCP_DEV_STANDIN_PORT` (4599). `PAPYRUS_MCP_OAUTH_CLIENTS` defaults to a `mcp-dev` client with `http://127.0.0.1:8976/callback`.
+
+### Against a real site's data
+
+By default the tools function has no site API, so commands that read or write records fail with a site error and `help`, guides and the tool list work. To run them as you against a real site, sign in with the CLI and name the site:
+
+```bash
+papyrus login machinesonmachines.example        # your own site; the CLI keeps the session
+PAPYRUS_MCP_DEV_SITE=machinesonmachines.example npm run mcp:dev:check
+```
+
+The stand-ins then use that site's GraphQL endpoint and your current ID token from the CLI session (`PAPYRUS_MCP_DEV_ID_TOKEN` supplies a token directly). A tenant-scoped backend also needs `PAPYRUS_TENANT_ID`, and `PAPYRUS_SITE_HOST` / `PAPYRUS_SITE_ID` give `--site` its names, exactly as on the deployed function. Writes go to that real site as you.
+
+The launcher also reads your `amplify_outputs.json` (or `PAPYRUS_MCP_DEV_BASE_OUTPUTS`) and only overwrites `custom.mcpOAuth` and `custom.mcpTools`, in a copy under `.mcp-dev/`.
+
+### What does not run locally
+
+- **The renewable staff sign-in through the Cognito hosted UI.** The `papyrus-mcp-staff` app client has exactly one callback URL, the site's deployed `/mcp/callback` (`amplify/auth/mcp-staff-client.ts`), and `renewableStaffProvider` refuses any other redirect URI. A redirect to `https://localhost:3001/mcp/callback` is therefore rejected by Cognito, and the local outputs carry no `custom.mcpOAuth.staff`. Adding a localhost callback to that client is an infrastructure change to the deployed pool, so it is not done here. The grant side of renewal (`issue_staff`, `refresh`, rotation and revocation) is covered by the unit tests with a fake Cognito (`amplify/functions/mcp-oauth/test_staff_renewal.py`), not by this loop.
+- **The newsroom's ordinary browser sign-in at the consent step.** It needs your Amplify outputs' user pool and a session cookie for `https://localhost:3001`; the Newsroom web client registers `http://localhost:3001/`, so a Cognito round trip to the HTTPS local origin is not expected to match. The consent page's own behaviour (cookie, CSRF, Allow and Deny, the redirect back to the client) is checked by `scripts/test-mcp-oauth-http.ts` and `scripts/test-mcp-oauth-browser.ts` with an injected identity.
+- **DynamoDB and KMS behaviour** (conditional writes, envelope encryption, the owner index): covered by `test_store.py` and `test_store_transactions.py` with fakes. The in-memory store keeps the same compare-and-swap rules but is not those services.
+- **IAM**: that only the site's compute role may invoke the two functions is checked by `scripts/test-mcp-tools-infra.ts` against the synthesized template, not here.
