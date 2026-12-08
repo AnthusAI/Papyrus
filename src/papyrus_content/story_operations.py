@@ -263,11 +263,12 @@ def conditional_update_current(services: Services, row: dict, fields: dict) -> N
         tenant = "#tenant = :tenant"
     expression = " ".join(part for part in (f"SET {', '.join(sets)}" if sets else "", f"REMOVE {', '.join(removes)}" if removes else "") if part)
     from .spime_events import event_put, make_event
-    from .story_provenance import current_provenance
-    from uuid import uuid4
-
-    event = make_event(tenant_id=services.tenant_id, lineage_id=row["lineageId"], operation_id=str(uuid4()), at=fields["updatedAt"],
-                       kind="stage_changed", source_kind="Item", source_id=row["id"], version_id=row["id"], provenance=current_provenance(),
+    from .story_reporting import STAGE_MOVES_KEY
+    from .story_provenance import version_authorship
+    moves = json.loads(fields.get("metadata") or "{}").get(STAGE_MOVES_KEY) or []
+    move = moves[-1] if moves else {"at": fields["updatedAt"], **version_authorship()}
+    event = make_event(tenant_id=services.tenant_id, lineage_id=row["lineageId"], operation_id=move["operationId"], at=move["at"],
+                       kind="stage_changed", source_kind="Item", source_id=row["id"], version_id=row["id"], provenance=move.get("provenance"),
                        before={"stage": row.get("stage")}, after={"stage": fields["stage"]})
     try:
         services.dynamodb.transact_write_items(TransactItems=[{"Update": {

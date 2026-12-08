@@ -213,11 +213,11 @@ def save_story_version(
     record_id = next_version_record_id(lineage_id, next_number, {row["id"] for row in versions})
     fields = ItemFields(
         type=require_story_type(item_type, "The Story type") if item_type and item_type != latest["type"] else latest["type"],
-        slug=latest["slug"],
+        slug=(overrides or {}).get("slug", latest["slug"]),
         section=(overrides or {}).get("section", latest.get("section")),
         front_matter_yaml=front_matter_yaml,
         body_markus=body_markus,
-        aliases=list(latest.get("aliases") or []),
+        aliases=list((overrides or {}).get("aliases", latest.get("aliases")) or []),
     )
     envelope = _derive_or_raise(fields.front_matter_yaml, fields.body_markus)
     columns = columns_from_front_matter(_load_front_matter(fields.front_matter_yaml))
@@ -406,7 +406,8 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
     # The stage changes in place on the version, so the version itself keeps who moved it, when and why (`stories show` lists them).
     metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
     moves = [move for move in metadata.get(STAGE_MOVES_KEY) or [] if isinstance(move, dict)]
-    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason})
+    from .story_provenance import version_authorship
+    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason, **version_authorship()})
     metadata[STAGE_MOVES_KEY] = moves[-MAX_STAGE_MOVES:]
     update = {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)}
     if persist is not None:

@@ -27,7 +27,7 @@ class PublicationActivity:
         return cls(boto3.client("dynamodb"), os.environ["PAPYRUS_PUBLISHED_ITEM_TABLE"], os.environ["PAPYRUS_STORY_ACTIVITY_TABLE"])
 
     def commit(self, client, previous: dict | None, following: dict | None, *, at: str, correction: dict | None = None,
-               approved_label: str | None = None, version_author: dict | None = None) -> None:
+               approved_label: str | None = None) -> str:
         from .story_operations import _encode
 
         row = following or previous
@@ -39,6 +39,8 @@ class PublicationActivity:
         if correction and (not prior_id or not version_id or prior_id == version_id):
             raise ValueError("Publish a distinct revised version to correct an earlier publication.")
         details = {"previousPublishedVersionId": prior_id, "publishedVersionId": version_id}
+        from .spime_publication_feed import public_fields, publication_receipt, verified_version_actor
+        version_author = verified_version_actor(client, self.dynamo, self.activity_table, row["itemLineageId"], version_id) if version_id != prior_id else None
         if previous is None:
             from .spime_events import event_time
 
@@ -48,16 +50,22 @@ class PublicationActivity:
         elif correction:
             kind = "correction"
             details["affectedVersionIds"] = [prior_id]
+            prior = client.get_record("Item", prior_id)
+            if prior and prior.get("versionNumber") and prior.get("lineageId") == row["itemLineageId"] and prior.get("tenantId") == tenant:
+                details["affectedVersionNumbers"] = [int(prior["versionNumber"])]
             details.update(correction)
         elif prior_id == version_id:
             kind = "public_metadata_changed"
         else:
             kind = "revision_published"
+        visibility = "public"
+        if previous and following and not correction and public_fields(previous) == public_fields(following):
+            kind, visibility = "published_version_linked", "private"
         if approved_label:
             details["publicApprovalLabel"] = approved_label
         event = make_event(tenant_id=tenant, lineage_id=row["itemLineageId"], operation_id=str(uuid4()), at=at,
                            kind=kind, version_id=version_id or prior_id, source_kind="PublishedItem", source_id=row["id"],
-                           provenance=version_author or current_provenance(), visibility="public",
+                           provenance=version_author or current_provenance(), visibility=visibility,
                            publicationProvenance=current_provenance(), **details)
         command = {"TableName": self.published_table}
         if previous:
@@ -70,6 +78,10 @@ class PublicationActivity:
                 values[":at"] = previous_at
             else:
                 condition += " AND attribute_not_exists(#at)"
+            if previous.get("updatedAt"):
+                names["#updated"] = "updatedAt"
+                values[":updated"] = previous["updatedAt"]
+                condition += " AND #updated = :updated"
             if tenant:
                 condition += " AND #tenant = :tenant"
                 values[":tenant"] = tenant
@@ -78,13 +90,15 @@ class PublicationActivity:
             command.update(ConditionExpression=condition, ExpressionAttributeNames=names, ExpressionAttributeValues=_encode(values))
         else:
             command["ConditionExpression"] = "attribute_not_exists(id)"
+        prepared = None
         if following is None:
             command["Key"] = _encode({"id": row["id"]})
             change = {"Delete": command}
         else:
+            from datetime import datetime, timezone
             prepared = client._prepared_payload("PublishedItem", following)
             prepared.update({"__typename": "PublishedItem", "createdAt": (previous or {}).get("createdAt") or row.get("publishedAt") or at,
-                             "updatedAt": at})
+                             "updatedAt": datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")})
             # AppSync AWSJSON arguments are JSON strings on the wire and native values in the table.
             import json
             for key in ("bodyIr", "metadata", "layout", "editorial"):
@@ -92,7 +106,12 @@ class PublicationActivity:
                     prepared[key] = json.loads(prepared[key])
             command["Item"] = _encode(prepared)
             change = {"Put": command}
-        self.dynamo.transact_write_items(TransactItems=[change, event_put(self.activity_table, event)])
+        receipt = publication_receipt(previous, prepared)
+        self.dynamo.transact_write_items(TransactItems=[
+            change, event_put(self.activity_table, event),
+            {"Put": {"TableName": self.activity_table, "Item": {**receipt, "eventId": {"S": event["operationId"]}}}},
+        ])
+        return event["operationId"]
 
 def correction_details(reason, evidence_url, evidence_label) -> dict | None:
     if all(value is None for value in (reason, evidence_url, evidence_label)):

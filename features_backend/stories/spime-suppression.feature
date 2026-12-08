@@ -1,4 +1,6 @@
 Feature: An editor suppresses earlier comparisons after publishing a correction
+  The correction remains available while readers lose access to withheld versions. Editors can retry an interrupted purge.
+
   When an earlier version contains confidential reporting, editors can suppress it throughout
   the public comparisons and retain the dated correction. They can safely repeat a suppression
   request and see whether the public cache has finished updating.

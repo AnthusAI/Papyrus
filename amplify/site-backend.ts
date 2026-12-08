@@ -650,6 +650,16 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }));
   const storyActivityTable = createStoryActivityTable(backend.createStack("story-activity"));
   allowStoryActivityAppend(contentActionsLambda, storyActivityTable);
+  const publishedStreamArn = tableStream(backend, "PublishedItem", FEED_STREAM_VIEW);
+  if (publishedStreamArn) {
+    contentActionsLambda.addToRolePolicy(new PolicyStatement({
+      actions: ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"], resources: [publishedStreamArn],
+    }));
+    new CfnEventSourceMapping(backend.createStack("story-publications"), "PublishedChanges", {
+      eventSourceArn: publishedStreamArn, functionName: contentActionsLambda.functionArn, startingPosition: "LATEST",
+      batchSize: 10, bisectBatchOnFunctionError: true, functionResponseTypes: ["ReportBatchItemFailures"],
+    });
+  }
   storyActivityTable.grant(contentActionsLambda, "dynamodb:GetItem", "dynamodb:Query");
   allowStoryActivityAppend(backend.categoryAction.resources.lambda as LambdaFunction, storyActivityTable);
   const storyItemTable = backend.data.resources.tables.Item;

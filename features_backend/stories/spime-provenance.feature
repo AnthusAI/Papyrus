@@ -1,4 +1,6 @@
 Feature: A story revision identifies the editor that made it
+  Readers can identify the tool that made a change. The newsroom binds its declaration to the signed-in account.
+
   Editors need to know who changed a story even when a tool saves the revision. A saved draft
   keeps the agent's execution context and records which model details the provider disclosed.
 

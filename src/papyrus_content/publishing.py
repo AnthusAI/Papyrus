@@ -62,6 +62,7 @@ class PublishResult:
     published_item_id: str
     version_number: int | None
     deleted_media_ids: list[str] = field(default_factory=list)
+    public_event_id: str | None = None
 
 
 LOGGER = logging.getLogger(__name__)
@@ -262,6 +263,10 @@ def save_item(
         "metadata": to_aws_json(metadata),
         "contentHash": _source_content_hash(fields),
     }
+    if existing is None or existing.get("contentHash") != record["contentHash"]:
+        from .story_provenance import version_authorship
+        record.pop("provenance", None)
+        record.update(version_authorship())
     record.update(head_stage_fields(record))   # a save in place keeps the row in the head stage index while it is the head
     client.upsert("Item", compact_dict(record))
     return record
@@ -455,15 +460,15 @@ def publish_item(
     deleted = _delete_published_media(
         client, lineage_id, [row for row in client.list_by_index("publishedMediaAssetsByItemAndSortKey", published_id) if row["id"] not in keep_ids]
     )
+    public_event_id = None
     if unchanged_publication:
         # The public transaction succeeded but the Item status update may have failed on a previous attempt.
         now = existing.get("versionPublishedAt") or now
     elif publication_activity is None:
         client.upsert("PublishedItem", published)
     else:
-        publication_activity.commit(client, existing, published, at=now, correction=correction,
-                                    approved_label=(reviewed_by or {}).get("name"),
-                                    version_author=item.get("provenance") if not already_projected else None)
+        public_event_id = publication_activity.commit(client, existing, published, at=now, correction=correction,
+                                                     approved_label=(reviewed_by or {}).get("name"))
     client.update_record(
         "Item",
         {
@@ -491,7 +496,7 @@ def publish_item(
         from .story_checklist import mark_published
 
         mark_published(client, lineage_id, actor_label=actor)
-    return PublishResult(True, item_id, published_id, version_number, deleted)
+    return PublishResult(True, item_id, published_id, version_number, deleted, public_event_id)
 
 
 def unpublish_item(client, item_id: str, *, actor: str, now: str | None = None, publication_activity=None) -> PublishResult:

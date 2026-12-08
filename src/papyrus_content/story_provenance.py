@@ -72,3 +72,9 @@ def editing_as(provenance: dict | None):
 
 def current_provenance() -> dict | None:
     return _current.get()
+
+
+def version_authorship() -> dict:
+    from uuid import uuid4
+    actor = current_provenance()
+    return {"operationId": str(uuid4()), **({"provenance": actor} if actor is not None else {})}

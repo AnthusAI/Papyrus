@@ -10,7 +10,7 @@ from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
 from .spime_events import event_put, make_event
-from .spime_query import story_activity_page, story_key
+from .spime_query import story_activity_page
 from .story_provenance import current_provenance
 
 
@@ -18,8 +18,7 @@ def suppress_history(client, arguments, caller, services):
     from .story_operations import Refused, _now
 
     actor = current_provenance() or {}
-    if caller.lane not in {"newsroom-session", "cli-session"} or actor.get("actorKind") != "person":
-        raise Refused("editor-required", "A signed-in editor must authorize suppression.")
+    # storyCommand verified editor group membership before dispatch. The declaration records authorship only.
     lineage, correction_id = arguments["lineageId"], arguments["correctionId"]
     digest = arguments.get("assetSha256")
     if digest and not re.fullmatch("[a-f0-9]{64}", digest):

@@ -6,6 +6,12 @@ from papyrus_content.spime_publication import PublicationActivity
 
 class Client:
     tenant_id = "example"
+    def get_record(self, model, key):
+        return {"id": key, "tenantId": self.tenant_id, "lineageId": "story", "versionNumber": 2}
+
+    def get_record_with_fields(self, *args):
+        return {}
+
     def _prepared_payload(self, model, row):
         assert model == "PublishedItem"
         return {**row, "tenantId": self.tenant_id}
@@ -24,11 +30,13 @@ def test_publication_commits_dated_correction_with_the_matching_published_versio
     following = {**previous, "sourceItemId": "v4", "versionPublishedAt": "2026-12-08T18:00:00Z"}
     activity.commit(Client(), previous, following, at=following["versionPublishedAt"],
                     correction={"publicReason": "We misread the town budget."}, approved_label=None)
-    written, event = [request["Put"] for request in db.writes]
+    written, event, receipt = [request["Put"] for request in db.writes]
+    assert receipt["TableName"] == "Activity"
     assert written["TableName"] == "PublishedItem" and ":previous" in written["ConditionExpression"]
     decoded = {k: TypeDeserializer().deserialize(v) for k,v in event["Item"].items()}
     assert event["TableName"] == "Activity" and decoded["kind"] == "correction"
     assert decoded["affectedVersionIds"] == ["v2"] and decoded["publishedVersionId"] == "v4"
+    assert decoded["affectedVersionNumbers"] == [2]
     assert decoded["previousPublishedVersionId"] == "v2" and decoded["publicReason"] == "We misread the town budget."
     assert "publicApprovalLabel" not in decoded
 
@@ -38,6 +46,6 @@ def test_withdrawal_commits_public_removal_and_history_in_one_transaction():
     activity = PublicationActivity(db, "PublishedItem", "Activity")
     existing = {"id": "published-story", "itemLineageId": "story", "sourceItemId": "v2", "versionPublishedAt": "2026-11-29T10:00:00Z"}
     activity.commit(Client(), existing, None, at="2026-12-09T10:00:00Z")
-    remove,event = db.writes
+    remove, event, receipt = db.writes
     assert remove["Delete"]["Key"] == {"id": {"S":"published-story"}}
     assert event["Put"]["Item"]["kind"] == {"S":"withdrawal"}

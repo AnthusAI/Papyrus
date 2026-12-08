@@ -748,7 +748,9 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
         # A shared stack's editor names a story it can see: an id that is not the tenant's answers "not found" and writes nothing
         # (a missing row and another tenant's row are indistinguishable to a tenant client, and neither is created here).
         raise PublishError("not-found", "That story was not found.")
-    if arguments.get("newVersion") and arguments.get("id"):
+    from papyrus_content.spime_settings import spime_rollout_at
+    history_enabled = bool(spime_rollout_at(client))
+    if arguments.get("newVersion") and arguments.get("id") and not history_enabled:
         existing = client.get_record("Item", arguments["id"])
         if existing is None:
             raise PublishError("not-found", "That story was not found.")
@@ -775,17 +777,15 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
                 "versionNumber": record.get("versionNumber"),
             },
         }
-    if arguments.get("id"):
-        live = client.get_record("Item", arguments["id"])
-        if live is not None and live.get("status") == "published" and live.get("type") != arguments["type"]:
+    live = client.get_record("Item", arguments["id"]) if arguments.get("id") else None
+    if live is not None and not arguments.get("newVersion"):
+        if live.get("status") == "published" and live.get("type") != arguments["type"]:
             # Saving in place republishes the page at once, which would move its address under readers without anyone choosing it.
             raise PublishError(
                 "type-locked",
                 f"This story is live as the type {live.get('type')}. Save it as a new version to change its type: the live address moves only when that version is published.",
             )
-    if arguments.get("id"):
-        live = client.get_record("Item", arguments["id"])
-        if live is not None and live.get("status") == "published":
+        if live.get("status") == "published":
             # Saving a published item in place republishes it as it is saved, so its page is checked before anything is written.
             render_body_preflight(arguments.get("frontMatterYaml"), arguments.get("bodyMarkus") or "")
     fields = ItemFields(
@@ -797,7 +797,12 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
         aliases=list(arguments.get("aliases") or []),
         id=arguments.get("id"),
     )
-    record = save_item(client, fields, actor=actor, expected_content_hash=arguments.get("expectedContentHash"))
+    if live is not None and history_enabled:
+        from papyrus_content.spime_console import save_console_revision
+        record = save_console_revision(client, live, fields, actor=actor, reason=arguments.get("changeReason") or "edited in the newsroom",
+                                      expected_hash=arguments.get("expectedContentHash"), separate=bool(arguments.get("newVersion")))
+    else:
+        record = save_item(client, fields, actor=actor, expected_content_hash=arguments.get("expectedContentHash"))
     sync_story_checklist(client, record)   # a Story the editor creates here gets its checklist; one they change catches up with the template
     response = {
         "ok": True,
@@ -809,9 +814,11 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
             "versionNumber": record.get("versionNumber"),
         },
     }
-    if record["status"] == "published" and projection_configured():
+    republish = live and live.get("status") == "published" and not arguments.get("newVersion")
+    if republish and projection_configured():
         from papyrus_content.spime_publication import PublicationActivity
         published = publish_item(client, record["id"], actor=actor, approved_by=approved_by, publication_activity=PublicationActivity.for_site(client))
+        response["item"]["status"] = "published"
         response["item"]["versionNumber"] = published.version_number
         response.update(project_item_action(client, record["id"], unpublished=False))
     return response
@@ -928,6 +935,7 @@ def publish_item_action(arguments: dict, actor: str, approved_by: str | None = N
     response = {
         "ok": True,
         "changed": result.changed,
+        **({"publicEventId": result.public_event_id} if result.public_event_id else {}),
         "publishedId": result.published_item_id,
         "versionNumber": result.version_number,
         **remove_schedules(client, candidate, int(candidate["versionNumber"]) if candidate.get("versionNumber") else None),   # publishing now ends the schedule
@@ -1289,6 +1297,10 @@ def handler(event, context=None):
 
 
 def _handle(event, context=None):
+    if "Records" in event:
+        from papyrus_content.spime_publication_feed import process_publication_stream
+        return process_publication_stream(event["Records"], client_for=authoring_client,
+                                          schedule=schedule_projection_task, projects=projection_configured)
     if PROJECTION_TASK_KEY in event:   # a task the platform invoked: on a shared stack it names its tenant, like any IAM-signed call
         task = event[PROJECTION_TASK_KEY]
         with acting_for(build_invocation_tenant_context(task.get("tenantId"))):
@@ -1349,11 +1361,25 @@ def _handle_field(event):
             return agent_request_story_publish_action(arguments, event.get("identity") or {})
         if field == "agentSaveStoryDraft":
             return agent_save_story_draft_action(arguments, event.get("identity") or {})
-        if field == "saveItemDraft":
-            return save_item_draft_action(arguments, actor, person_from_event(event))
-        if field == "publishItem":
-            person = person_from_event(event)
-            return publish_item_action(arguments, actor, person)
+        if field in {"saveItemDraft", "publishItem", "unpublishItem"}:
+            if field == "publishItem" and (arguments.get("jobStatus") or arguments.get("drain")):
+                return publish_item_action(arguments, actor)
+            from papyrus_content.spime_settings import spime_rollout_at
+            from papyrus_content.story_provenance import editing_as, verified_declaration
+            client = authoring_client()
+            approver = person_from_event(event)
+            provenance = None
+            if spime_rollout_at(client):
+                identity = event.get("identity") or {}
+                who = story_command_caller(identity, client)
+                provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity.get("sub"), client=client)
+                approver = who.person if provenance["actorKind"] == "person" else None
+            with editing_as(provenance):
+                if field == "saveItemDraft":
+                    return save_item_draft_action(arguments, actor, approver)
+                if field == "publishItem":
+                    return publish_item_action(arguments, actor, approver)
+                return unpublish_item_action(arguments, actor)
         if field == "createStoryFromReference":
             return create_story_from_reference_action(arguments, actor)
         if field == "moveStoryStage":
@@ -1362,8 +1388,6 @@ def _handle_field(event):
             return set_story_step_action(arguments, event)
         if field == "addStoryAgentNote":
             return add_story_agent_note_action(arguments, person_from_event(event))
-        if field == "unpublishItem":
-            return unpublish_item_action(arguments, actor)
         if field == "scheduleItem":
             return schedule_item_action(arguments, event)
         if field == "suggestReferenceLinks":

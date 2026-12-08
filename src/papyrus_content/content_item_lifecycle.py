@@ -123,7 +123,9 @@ def build_new_content_item_version(
     from .story_types import type_for_new_story
 
     content_item_format = item_type or type_for_new_story()
+    from .story_provenance import version_authorship
     return {
+        **version_authorship(),
         "id": f"{lineage_id}-v1",
         "lineageId": lineage_id,
         "versionNumber": 1,

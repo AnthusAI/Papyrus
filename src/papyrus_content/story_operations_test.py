@@ -72,6 +72,10 @@ class FakeDynamo:
             if not ok:
                 raise ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "cancelled"}, "CancellationReasons": [{"Code": "ConditionalCheckFailed"}]}, "TransactWriteItems")
             if kind == "Put":
+                # GraphQL serializes native DynamoDB JSON values back to AWSJSON strings.
+                for key in ("bodyIr", "metadata", "layout", "editorial"):
+                    if isinstance(put.get(key), (dict, list)):
+                        put[key] = json.dumps(put[key], default=float)
                 staged[put["id"]] = put
             elif kind == "Delete":
                 del staged[key]
