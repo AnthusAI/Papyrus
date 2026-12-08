@@ -833,11 +833,11 @@ UNIFIED_SCHEMA = {"type": "object",
                   "additionalProperties": False}
 
 PAPYRUS_DESCRIPTION = (
-    "Papyrus newsroom, read side. Runs one Papyrus command per call, in the papyrus CLI grammar: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. "
-    "Pass `command` as one line (quoted like a shell line, never run by one) or `argv` as a list of words. Long Markdown goes in `body`. "
-    "This tool runs [read] commands; [write] commands use the same words on papyrus_write. Groups: {groups}. "
+    "Read the newsroom with one CLI command per call: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. "
+    "Pass shell-quoted `command` or an `argv` array. Put long Markdown in `body`. "
+    "Use papyrus_write for [write] commands. Groups: {groups}. "
     "Start with `help`, then `<group> --help`, then `<group> <verb> --help` for flags and examples; `guide --list` lists workflow recipes. "
-    "Writes quote the `--version-id` and `--revision` that `show` returns, so read before writing. This server serves one site; `--site` is optional. "
+    "For writes, quote the `--version-id` and `--revision` returned by `show`. This server serves one site; `--site` is optional. "
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`; `usage` is the exact line to fix the call.")
 
 PAPYRUS_WRITE_DESCRIPTION = (
