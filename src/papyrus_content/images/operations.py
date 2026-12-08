@@ -116,6 +116,10 @@ class Example:
     result: dict
 
 
+# What the table says is the command of an operation that no `papyrus` command runs yet: an agent calls it as a tool operation (and the commands it names would be removed words).
+NOT_ON_THE_COMMAND_LINE = "papyrus images (no command offers it yet)"
+
+
 @dataclass(frozen=True)
 class Operation:
     name: str                              # the MCP tool name, for example "image_generate"
@@ -345,7 +349,7 @@ OPERATIONS: tuple[Operation, ...] = (
         (Example({"target": _STORY, "use": "cover", "imageType": "cover-illustration"},
                  {"brief": "A locked filing cabinet with one drawer ajar", "searchTarget": "filing cabinet", "imageType": "cover-illustration",
                   "imageTypeChosenBy": "request", "typeChoices": [_TYPE_CHOICE], "derivedFrom": ["title", "deck"], "workedOut": True}),),
-    ),
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
         "image_prompt_preview", ("preview-prompt",), "Show exactly what would be asked of the image model, and what it would cost, without making anything.", "read",
         GENERATE_INPUT,
@@ -367,7 +371,7 @@ OPERATIONS: tuple[Operation, ...] = (
         (Example({"target": _STORY, "use": "cover", "imageType": "cover-illustration"},
                  {"imageType": "cover-illustration", "imageTypeChosenBy": "request", "candidates": [], "nextCursor": None, "searched": "filing cabinet", "searchedFromStory": True}),),
         notes="Nothing is stored until a picture is selected or applied.",
-    ),
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
         "image_generate", ("generate",), "Make pictures from a brief in the publication's style. The pictures arrive later.", "spend",
         GENERATE_INPUT, ROUND_RESULT,
@@ -401,7 +405,7 @@ OPERATIONS: tuple[Operation, ...] = (
         notes="Needs an image type whose sources include figure-system. The figure is drawn and rendered elsewhere; this only records it. "
               "The CLI reads the figure.json acceptance fields from --file and takes uploadIds through --input-file.",
         agent_rung="draft",
-    ),
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
         "image_round_get", ("list-candidates",), "Read a round of pictures and say whether they are all done.", "read",
         obj({"roundId": text()}, ("roundId",)),
@@ -428,7 +432,7 @@ OPERATIONS: tuple[Operation, ...] = (
         ("not_found",),
         (Example({"target": _STORY}, {"rounds": [{"roundId": "round-1", "use": "cover", "imageType": "cover-illustration", "brief": "A locked filing cabinet", "createdAt": "2026-11-07T18:00:00Z",
                                                   "candidates": [_CANDIDATE]}]}),),
-    ),
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
         "image_retry", ("retry",), "Make a new picture to replace one that failed. The ones that worked stay.", "spend",
         obj({"candidateId": text("A failed picture."), "speed": choice("auto", "standard", "batch", description="Lane for the new picture; a batch failure retries as batch by default.")},
@@ -440,7 +444,7 @@ OPERATIONS: tuple[Operation, ...] = (
         positional=("candidateId",),
         notes="The design lists only candidateId; speed is added because it says a retry can choose standard (section 7.4).",
         agent_rung="draft",
-    ),
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
         "image_iterate", ("iterate",), "Make new pictures from one you have, with an instruction such as 'less busy'.", "spend",
         obj({"candidateId": text(), "instruction": text("What to change, in plain words."),
@@ -454,7 +458,7 @@ OPERATIONS: tuple[Operation, ...] = (
         positional=("candidateId",),
         notes="The profile and its rules are resolved again and put back into the request; an instruction cannot remove them.",
         agent_rung="draft",
-    ),
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     # --- deciding
     Operation(
         "image_select", ("select",), "Record a picture as the pick. It changes no Story and is not approval.", "write",
@@ -479,7 +483,7 @@ OPERATIONS: tuple[Operation, ...] = (
         flags=(("mediaAssetId", "media-asset"),),
         notes="The media asset and its record stay. Any editor or agent may unapply.",
         agent_rung="draft",
-    ),
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
         "image_review", ("review",), "Keep or remove a picture that was added without a person looking at it. Only a person may.", "write",
         obj({"mediaAssetId": text(), "decision": choice("keep", "remove"), "note": text(),
@@ -491,7 +495,7 @@ OPERATIONS: tuple[Operation, ...] = (
         positional=("mediaAssetId",),
         notes="Keep marks the picture human-verified with who and when. Remove runs image_unapply. Either answers the linked review request.",
         agent_rung=PERSON_ONLY,
-    ),
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
         "image_review_queue", ("review-queue",), "List the pictures that were added without a person, oldest first.", "read",
         obj({"nextToken": PAGE["nextToken"]}),
@@ -499,7 +503,7 @@ OPERATIONS: tuple[Operation, ...] = (
                                       "reviewRequestId": text(), "previewUrl": text()}, ("mediaAssetId", "target"))), **PAGE}, ("items",)),
         (), (Example({}, {"items": [{"mediaAssetId": "media-asset-1", "target": _STORY, "candidateId": "candidate-1", "appliedAt": "2026-11-07T18:10:00Z",
                                      "appliedBy": "account-1", "reviewRequestId": "review-1"}]}),),
-    ),
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
         "image_apply", ("apply",), "Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes.", "write",
         obj({"candidateId": text(), "candidateRef": text("A stock picture's reference from image_search."), "target": TARGET, "use": USE,
@@ -679,7 +683,7 @@ _SETTINGS_CHANGES = {
 
 ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
     Operation(
-        "announcements_dry_run", ("dry-run",), "Build the exact post a Story would get (text, link with its UTM tags, length, every check) without sending or recording anything.", "read",
+        "announcements_dry_run", ("preview",), "Build the exact post a Story would get (text, link with its UTM tags, length, every check) without sending or recording anything.", "read",
         obj({"story": STORY_LINEAGE}, ("story",)),
         record({"lineageId": text(), "eligible": flag(), "reason": text(), "ruleWords": text("The rule that matched, or why none did, in words."), "text": text(), "post": text(), "link": text(), "weight": whole(minimum=0),
                 "checks": many({"type": "object"}), "passed": flag(), "failures": many(text()), "sent": flag()}, ("lineageId", "post", "weight", "passed", "sent")),
@@ -704,12 +708,12 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         agent_rung=PERSON_ONLY,
     ),
     Operation(
-        "announcements_settings_show", ("settings", "show"), "Show the site's announcement settings: mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause.", "read",
+        "announcements_settings_show", ("show-settings",), "Show the site's announcement settings: mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause.", "read",
         obj({}), record({"settings": SETTINGS, "connection": {"type": "object", "description": "The X connection's status: connection, handle, accountId and refresh health. Never a secret."}}, ("settings", "connection")), (),
         (Example({}, {"settings": _EX_SETTINGS, "connection": {"connection": "connected", "handle": "@mom_test", "accountId": "mom"}}),), group="announcements",
     ),
     Operation(
-        "announcements_settings_set", ("settings", "set"), "Change announcement settings. Every rule is checked and every problem listed; nothing is saved when any fails.", "write",
+        "announcements_settings_set", ("update-settings",), "Change announcement settings. Every rule is checked and every problem listed; nothing is saved when any fails.", "write",
         obj(_SETTINGS_CHANGES), record({"settings": SETTINGS, "released": many({"type": "object"})}, ("settings", "released")), ("settings_refused", "blocked"),
         (Example({"addRules": [{"storyTypes": ["post"], "minStars": 4}]}, {"settings": _EX_SETTINGS, "released": []}),), group="announcements",
         pairs=_RULE_PAIRS, document_flags=(("rules", "--rules-file"),), flags=(("removeRules", "remove-rule"),),
@@ -723,14 +727,14 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
     ),
     Operation(
-        "announcements_settings_check", ("settings", "check"), "Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings set`, the same refusals.", "read",
+        "announcements_settings_check", ("check-settings",), "Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings set`, the same refusals.", "read",
         obj(_SETTINGS_CHANGES), record({"settings": SETTINGS}, ("settings",)), ("settings_refused",),
         (Example({"addRules": [{"storyTypes": ["post"], "minStars": 4}]}, {"settings": _EX_SETTINGS}),), group="announcements",
         pairs=_RULE_PAIRS, document_flags=(("rules", "--rules-file"),), flags=(("removeRules", "remove-rule"),),
         notes="What `settings set --dry-run` runs. A new rule's `effectiveFrom` shows the time it would take effect if saved now.",
     ),
     Operation(
-        "announcements_account_status", ("account", "status"), "Show mode, pause, the cycle's spend against the budget, and the connected account.", "read",
+        "announcements_account_status", ("show-budget",), "Show mode, pause, the cycle's spend against the budget, and the connected account.", "read",
         obj({}), record({"mode": text(), "paused": flag(), "accountId": text(), "accountHandle": text(), "standing": text("For example $0.60 spent of $10.00 this cycle."),
                          "postCount": whole("Our count of the posts this account sent in the current billing cycle, a post later deleted included (X charged for it). X's own count is read beside it on the page.", minimum=0),
                          "suggestion": record({"eligibleCount": whole(minimum=0), "windowDays": whole(), "postsPerMonth": {"type": "number"}, "dollarsPerMonth": {"type": "number"}, "sentence": text()},
@@ -741,7 +745,7 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
               "`suggestion` is the site's own pace over the last 60 days at the link price, shown as a pace and never applied as a limit; it is left out until the prices are entered.",
     ),
     Operation(
-        "announcements_account_connect", ("account", "connect"), "Print the newsroom page where the X account is connected. Connecting is a browser step (OAuth): nothing is connected from here.", "read",
+        "announcements_account_connect", ("show-connect-link",), "Print the newsroom page where the X account is connected. Connecting is a browser step (OAuth): nothing is connected from here.", "read",
         obj({}), record({"url": text("The address of Administration > Announcements in the newsroom."), "words": text()}, ("url", "words")), ("service_unavailable",),
         (Example({}, {"url": "https://news.example.test/newsroom/administration/announcements", "words": "Open this page in the newsroom and choose Connect X account. Connecting needs the browser; no secret is ever typed here."}),),
         group="announcements",
@@ -749,25 +753,25 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
               "from the site and writes nothing.",
     ),
     Operation(
-        "announcements_account_set_app", ("account", "set-app"), "Save the X developer app's client ID and client secret: the secret into SSM SecureString and the ID into the connection record, together.", "write",
+        "announcements_account_set_app", ("save-x-app-keys",), "Save the X developer app's client ID and client secret: the secret into SSM SecureString and the ID into the connection record, together.", "write",
         obj({"clientId": text("The OAuth 2.0 client ID of the X app."), "clientSecret": text("The OAuth 2.0 client secret. On the command line it is read from PAPYRUS_X_CLIENT_SECRET or from standard input, never from a flag.")},
             ("clientId", "clientSecret")),
         record({"status": record({"connection": text()}, ("connection",)), "saved": flag("True when both the secret and the client ID were saved.")}, ("saved",)), (),
         (Example({"clientId": "client-id-1", "clientSecret": "client-secret-1"}, {"status": {"connection": "not_connected"}, "saved": True}),), group="announcements",
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
         notes="A person only, and an admin of the site. It saves the app keys the console's Save keys button saves, and the answer never carries the secret: a --dry-run shows it as (hidden). "
-              "At a terminal, run it with no flags: it asks for the client ID and the secret (hidden). The secret is never a flag: set PAPYRUS_X_CLIENT_SECRET, or pipe it in (`printf %s \"$SECRET\" | papyrus announcements account set-app --client-id ID`). "
-              "Connecting the account itself is still the browser step (`announcements account connect`).",
+              "At a terminal, run it with no flags: it asks for the client ID and the secret (hidden). The secret is never a flag: set PAPYRUS_X_CLIENT_SECRET, or pipe it in (`printf %s \"$SECRET\" | papyrus announcements save-x-app-keys --client-id ID`). "
+              "Connecting the account itself is still the browser step (`announcements show-connect-link`).",
     ),
     Operation(
-        "announcements_hashtags", ("hashtags",), "List a Story's accepted tagged concepts as hashtags, most-used first: the context the announcement draft proposes its own hashtags from.", "read",
+        "announcements_hashtags", ("list-hashtags",), "List a Story's accepted tagged concepts as hashtags, most-used first: the context the announcement draft proposes its own hashtags from.", "read",
         obj({"story": STORY_LINEAGE}, ("story",)),
         record({"lineageId": text(), "hashtags": many(text("A hashtag with its #, in CamelCase, for example #VoiceCloning."))}, ("lineageId", "hashtags")), (),
         (Example({"story": "story-1"}, {"lineageId": "story-1", "hashtags": ["#VoiceCloning", "#Newsrooms"]}),), positional=("story",), group="announcements",
         notes="Reads only. These are context for the announcement draft, not a menu: it proposes its own searchable hashtags and keeps at most two that X shows real activity for. A Story with no accepted concept has none. The order is how many Stories use the concept.",
     ),
     Operation(
-        "announcements_blocked", ("blocked",), "List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check).", "read",
+        "announcements_blocked", ("list-blocked",), "List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check).", "read",
         obj({}), record({"blocked": many(record({"delivery": text(), "announcementId": text(), "stories": many(record({"lineageId": text()}, ("lineageId",))), "reason": text(), "words": text(),
                                                   "since": text()}, ("delivery", "announcementId", "stories", "reason", "words")))}, ("blocked",)), (),
         (Example({}, {"blocked": [{"delivery": "announcement-1#x#handle-1#g1", "announcementId": "announcement-1", "stories": [{"lineageId": "slow-water"}], "reason": "paused",
@@ -811,7 +815,7 @@ _DRAFT_RESULT = record({"id": text(), "status": choice("saved", "preferred", "un
 
 REVIEW_OPERATIONS: tuple[Operation, ...] = (
     Operation(
-        "announcements_review_show", ("review", "show"), "Show the publication's announcement review and each override, and what a channel and kind would get.", "read",
+        "announcements_review_show", ("show-review",), "Show the publication's announcement review and each override, and what a channel and kind would get.", "read",
         obj({"channel": _REVIEW_SCOPE["channel"], "kind": _REVIEW_SCOPE["kind"], "list": _REVIEW_SCOPE["list"]}),
         record({"policyVersion": whole(minimum=0), "approval": {"type": ["string", "null"]}, "rung": text(), "overrides": many({"type": "object"}),
                 "chosen": {"type": ["object", "null"], "description": "With a channel and kind: the approval, the rung and where it came from."}}, ("policyVersion", "rung", "overrides")), (),
@@ -821,7 +825,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "Narrowest wins: the publication, then a channel, then an Announcement kind, then a list.",
     ),
     Operation(
-        "announcements_review_set", ("review", "set"), "Set the announcement review for the publication, or for one channel, kind or list. Applies to Announcements made afterwards.", "write",
+        "announcements_review_set", ("set-review",), "Set the announcement review for the publication, or for one channel, kind or list. Applies to Announcements made afterwards.", "write",
         obj({"approval": choice("none", "soft", "hard", "inherit", description=f"{_APPROVAL['description']} inherit takes an override away, so that scope follows the next wider one."), **_REVIEW_SCOPE,
              "reason": REASON,
              "onInstructionOf": text("For an agent only: the person whose signed-in admin session it runs in, on whose instruction it acts."),
@@ -834,7 +838,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "made under unless an editor changes that one (announcements_delivery_review_set). none is the rung publish_auto, which the ladder's hard floor refuses until the doubt gate exists (PPY-36e7c9).",
     ),
     Operation(
-        "announcements_delivery_review_set", ("delivery", "review"), "Change the review of one Delivery that has not gone. The publication's policy and the other Deliveries do not change.", "write",
+        "announcements_delivery_review_set", ("set-delivery-review",), "Change the review of one Delivery that has not gone. The publication's policy and the other Deliveries do not change.", "write",
         obj({"delivery": text("The Delivery's id."), "approval": _APPROVAL,
              "onInstructionOf": text("For an agent only: the person whose signed-in admin session it runs in, on whose instruction it acts."),
              "quote": text("For an agent only: that person's own words."), "agent": text("For an agent only: its name, recorded as the one who entered the change.")}, ("delivery", "approval")),
@@ -846,7 +850,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "An agent that names nobody gets human_required.",
     ),
     Operation(
-        "announcements_draft", ("draft",), "Save a Delivery's words as the next version, or keep a text or picture beside the draft as a candidate.", "write",
+        "announcements_draft", ("save-draft",), "Save a Delivery's words as the next version, or keep a text or picture beside the draft as a candidate.", "write",
         obj({"delivery": text("The Delivery's id."), "replaces": whole("The version of the Delivery you read. Refused as stale_version, naming the version that replaced it, when the Delivery has moved on."),
              "text": text("The words. A person's save marks the blocks it changed as theirs and pinned; an agent's redraft keeps every pinned block as it is."),
              "imageKey": text("The picture of the version, or of the candidate."),
@@ -860,7 +864,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "the person's version is newer. Sending it is not part of saving: it goes at its release time as its review says.",
     ),
     Operation(
-        "announcements_candidate_choose", ("candidate", "choose"), "Choose one candidate as the Delivery's words: a new version. The other candidates are kept.", "write",
+        "announcements_candidate_choose", ("choose-candidate",), "Choose one candidate as the Delivery's words: a new version. The other candidates are kept.", "write",
         obj({"delivery": text("The Delivery's id."), "candidate": text("The candidate's id, such as c1."), "replaces": whole("The version of the Delivery you read.")}, ("delivery", "candidate", "replaces")),
         _DRAFT_RESULT, ("not_found", "stale_version", "locked"),
         (Example({"delivery": "announcement-1#x#handle#g1", "candidate": "c1", "replaces": 2},
@@ -869,7 +873,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         notes="A save like any other: it names the version it replaces, is refused after the lock, and an agent's choice keeps every pinned block.",
     ),
     Operation(
-        "announcements_versions", ("versions",), "List a Delivery's versions and candidates: who saved each, when, what it replaced and which blocks are pinned. With a version or a candidate, its words.", "read",
+        "announcements_versions", ("list-versions",), "List a Delivery's versions and candidates: who saved each, when, what it replaced and which blocks are pinned. With a version or a candidate, its words.", "read",
         obj({"delivery": text("The Delivery's id."), "version": whole("Show the words of this version."), "candidate": text("Show the words of this candidate.")}, ("delivery",)),
         record({"id": text(), "version": whole(), "approvedVersion": {"type": ["integer", "null"]}, "lockedVersion": {"type": ["integer", "null"]}, "lockedAt": {"type": ["string", "null"]},
                 "preferredVersion": {"type": ["integer", "null"]}, "versions": many({"type": "object"}), "candidates": many({"type": "object"}), "text": text("The words asked for.")},
@@ -883,7 +887,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         notes="Read this to know the version to name when you save: a save names the version it replaces.",
     ),
     Operation(
-        "announcements_preview", ("preview",), "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.", "read",
+        "announcements_preview", ("preview-delivery",), "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.", "read",
         obj({"delivery": text("The Delivery's id."), "version": whole("Show this saved version; the newest when left out."),
              "text": text("Show these words instead, before they are saved. Nothing is saved."), "language": text("The language the words are written in, so rule files for that language are decided.")}, ("delivery",)),
         record({"id": text(), "channel": text(), "version": whole(), "saved": flag("False when the words shown are the ones given, not a saved version."),
@@ -902,7 +906,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "(a word to avoid, a pattern, a length) is decided here and the rest are listed as needing judgement. The newsroom's editor and this command show the same answer.",
     ),
     Operation(
-        "announcements_pinned_change", ("pinned",), "Change or unpin a block a person pinned, as the next version.", "write",
+        "announcements_pinned_change", ("change-pinned-block",), "Change or unpin a block a person pinned, as the next version.", "write",
         obj({"delivery": text("The Delivery's id."), "replaces": whole("The version of the Delivery you read."), "block": whole("The block, counting from 1."),
              "text": text("The block's new words, one paragraph. It stays pinned."), "unpin": flag("Unpin the block, so a later redraft may rewrite it.")}, ("delivery", "replaces", "block")),
         _DRAFT_RESULT, ("not_found", "stale_version", "locked", "constraint_conflict"),
@@ -930,7 +934,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "an edit makes a new, unapproved version. Refused while an attempt is open (an edit then is saved as a preferred version) and after the Delivery went.",
     ),
     Operation(
-        "announcements_example", ("example",), "Say how far what a person changed in an announcement should reach, so later drafts can follow it.", "write",
+        "announcements_example", ("record-example",), "Say how far what a person changed in an announcement should reach, so later drafts can follow it.", "write",
         obj({"delivery": text("The Delivery's id: one that went out, or one with a preferred version."),
              "scope": choice("this_one", "channel", "kind", "publication", description="How far the change reaches: just this one, this channel, this kind of announcement on this channel, or the whole publication. Leave it out to keep the edit as a candidate."),
              "reason": text("One line on why, kept with the words in S3 and never in the catalog. It goes with a scope.")}, ("delivery",)),
@@ -944,7 +948,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "Nothing is recorded for a Delivery whose final version has no words a person changed.",
     ),
     Operation(
-        "announcements_preferred", ("preferred",), "Save how a Delivery that went out should have read, as a preferred version that is never sent. It teaches; it changes no public text.", "write",
+        "announcements_preferred", ("save-preferred-version",), "Save how a Delivery that went out should have read, as a preferred version that is never sent. It teaches; it changes no public text.", "write",
         obj({"delivery": text("The Delivery's id: one that went out, or has an attempt open."), "replaces": whole("The version of the Delivery you read."), "text": text("How it should have read."),
              "scope": choice("this_one", "channel", "kind", "publication", description="Also record how far it reaches, in the same step. Leave it out to keep it as a candidate."),
              "reason": text("One line on why. It goes with a scope.")}, ("delivery", "replaces", "text")),
@@ -972,7 +976,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "written; a check that fails is checks_failed and nothing is written. The old post on X is deleted as part of the correction when the site's own X channel makes it, and otherwise when the corrected Delivery is sent; the deletion cost is written on the old Delivery.",
     ),
     Operation(
-        "announcements_record_manual", ("record-manual",), "Record the address of a post a person made by hand for a manual Delivery: the Delivery becomes sent and its attempt names that person.", "write",
+        "announcements_record_manual", ("record-manual-post",), "Record the address of a post a person made by hand for a manual Delivery: the Delivery becomes sent and its attempt names that person.", "write",
         obj({"delivery": text("The Delivery's id."), "url": text("The address of the post, an http or https URL.")}, ("delivery", "url")),
         record({"id": text(), "state": text(), "resultUrl": text(), "attempt": {"type": "object", "description": "The attempt that was written: number, at, outcome, by and url."}}, ("id", "state", "resultUrl", "attempt")),
         ("not_found", "constraint_conflict"),
@@ -1035,14 +1039,14 @@ _EX_ENTRY = {"id": "announcement-1", "kind": "story_published", "state": "planne
 
 LIST_OPERATIONS: tuple[Operation, ...] = (
     Operation(
-        "announcements_where", ("where",), "Where a Story was announced: each Announcement that announces it, with one line for each live Delivery.", "read",
+        "announcements_where", ("list-for-story",), "Where a Story was announced: each Announcement that announces it, with one line for each live Delivery.", "read",
         obj({"story": STORY_LINEAGE}, ("story",)), record({"story": text(), "announcements": many(ANNOUNCEMENT_ENTRY)}, ("story", "announcements")), (),
         (Example({"story": "slow-water"}, {"story": "slow-water", "announcements": [_EX_ENTRY]}),), positional=("story",), group="announcements",
         notes="Read through the announces relation from the Story's side, then each Announcement's Deliveries from its index; nothing lists a table. A Story that was never announced answers with no "
               "Announcements. Each line says its state, its review and what needs a person (Overdue, Outcome unknown) in words, with a mark. A blocked draft shows its one review flag once for each Announcement.",
     ),
     Operation(
-        "announcements_recent", ("recent",), "The Announcements list: Announcements newest first, one line for each live Delivery, and every Delivery that is overdue.", "read",
+        "announcements_recent", ("history",), "The Announcements list: Announcements newest first, one line for each live Delivery, and every Delivery that is overdue.", "read",
         obj({"limit": whole("The size of a page; 25 when left out. A page never splits Announcements released at the same moment."),
              "before": text("The next value of the last page: shows the Announcements released before that time.")}),
         record({"announcements": many(ANNOUNCEMENT_ENTRY), "overdue": many(DELIVERY_LINE, "Every Delivery that is due and has no attempt, read from the sparse due index."),
@@ -1088,7 +1092,7 @@ RATING_OPERATIONS: tuple[Operation, ...] = (
         notes="A person's rating is the editor's value and replaces any earlier one. A machine never writes a rating: an agent's call is refused with "
               "not_authorized at every rung (PPY-e61642).",
         agent_rung="person",
-    ),
+     command_line="papyrus stories set-rating",),
     Operation(
         "ratings_suggest", ("suggest",), "Suggest stars for a Story nobody has rated: three or four, or five for a five-star candidate. It sits beside the rating and is never the rating.", "write",
         obj({"story": STORY_LINEAGE, "stars": whole("3 or 4, or 5 for a five-star candidate a person decides.")}, ("story", "stars")),
@@ -1099,7 +1103,7 @@ RATING_OPERATIONS: tuple[Operation, ...] = (
         notes="A Story somebody rated is refused with constraint_conflict: a person's rating always wins. The suggestion records who made it and the run whose "
               "record holds the reason. A person confirms it with ratings_confirm, rates other stars, or leaves it.",
         agent_rung="propose",
-    ),
+     command_line="papyrus stories suggest-rating",),
     Operation(
         "ratings_confirm", ("confirm",), "Make a Story's suggested stars your rating, or give other stars instead.", "write",
         obj({"story": STORY_LINEAGE, "stars": whole("Other stars, 1 to 5, instead of the suggested ones. Leave out to confirm the suggestion.")}, ("story",)),
@@ -1108,7 +1112,7 @@ RATING_OPERATIONS: tuple[Operation, ...] = (
         (Example({"story": "story-1"}, {"lineageId": "story-1", "stars": 4, "suggested": 4, "changed": False, "ratedBy": "an editor"}),), positional=("story",), group="ratings",
         notes="Only a person decides a suggestion. A Story with no suggestion is not_found; one already rated is constraint_conflict (rate it with ratings_set).",
         agent_rung="person",
-    ),
+     command_line="papyrus stories confirm-rating",),
     Operation(
         "ratings_suggestions_review", ("suggestions-review",), "Raise the day's one review of suggested ratings, or add Stories to it while it is open.", "write",
         obj({"day": text("The day, YYYY-MM-DD, in the site's time zone."),
@@ -1123,7 +1127,7 @@ RATING_OPERATIONS: tuple[Operation, ...] = (
         notes="One soft review per day: a second call that day adds its Stories to the open request and recounts it; an answered request is left as it is. "
               "Each Story's link carries its title, suggested stars, five-star-candidate flag and reason, and later the person's answer to that row.",
         agent_rung="propose",
-    ),
+     command_line="papyrus stories raise-rating-review",),
 )
 
 OPERATIONS = OPERATIONS + RATING_OPERATIONS
@@ -1161,12 +1165,12 @@ HANDOFF_OPERATIONS: tuple[Operation, ...] = (
         notes="An Assignment is the request between responsibilities: never a Message, and never a chat. An agent asking again with the same words gets the Assignment it already made. The responsible agent's own rung "
               "decides what it may do about it. A person files the same request with the same command; their request is always new. The Assignment closes when the responsible agent's run ends: completed, or failed with one flag for a person.",
         agent_rung="propose",
-    ),
+     command_line="papyrus assignments create --kind handoff",),
 )
 
 OPERATIONS = OPERATIONS + HANDOFF_OPERATIONS
 
-# The poke-in operations (PPY-e6f31e, slice H3; agent_poke_in.py). The newsroom's Automation page and `papyrus agents pause|resume|pauses|wake` run the same code.
+# The poke-in operations (PPY-e6f31e, slice H3; agent_poke_in.py). The newsroom's Automation page and `papyrus procedures pause|resume|list-pauses|wake` run the same code.
 PAUSE_AGENT = text("The agent's name in the agent policy (its responsibility, such as announce). Leave it out for every agent on the site.")
 PAUSE_SHOWN = record({"paused": flag(), "reason": text(), "pausedAt": text(), "pausedBy": text()}, ("paused",))
 POLICY_VERSIONS = record({"before": whole(minimum=0), "after": whole(minimum=0)}, ("before", "after"), "The agent policy's version before and after; the same when nothing changed.")
@@ -1187,7 +1191,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
               "(the operator's AWS lane writes it directly). The runner reads the policy at the start of every run, so the pause stops the next run; a wake that arrives meanwhile "
               "has a run record that says nothing to do (paused) and keeps the wake, so resuming can send it again. Pausing what is already paused keeps when it began.",
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
-    ),
+     command_line="papyrus procedures pause",),
     Operation(
         "agents_resume", ("resume",), "Resume one agent, or the site, with a reason, and send once each change wake the pause stopped.", "write",
         obj({"agent": PAUSE_AGENT, "reason": REASON}, ("reason",)),
@@ -1204,7 +1208,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
               "the pause began are read through the run index by agent, and each subject whose latest wake was stopped gets that wake once more, under a key made from the "
               "stopped wake and this resume's policy version, so a repeat sends nothing new. An agent still paused itself, or under a paused site, is left for its own resume.",
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
-    ),
+     command_line="papyrus procedures resume",),
     Operation(
         "agents_pauses", ("pauses",), "Show what is paused on the site: the site and each agent the agent policy names, with who paused it, when and why.", "read",
         obj({}),
@@ -1215,7 +1219,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
                       "agents": {"announce": {"paused": True, "reason": "Checking the X drafts", "pausedAt": "2026-11-23T15:00:00Z", "pausedBy": "Ada Admin"}}}),),
         group="agents",
         notes="Read by an admin: the command line reads the policy document itself, the newsroom through the agent-policy function.",
-    ),
+     command_line="papyrus procedures list-pauses",),
     Operation(
         "agents_wake", ("wake",), "Wake one agent now for one subject: its latest wake for that subject goes on the site's wake queue again, and runs once.", "write",
         obj({"agent": text("The agent's id, such as announce."), "subject": text("What it is woken for: a Story's lineage id, or the record its wakes name, such as a Delivery's id."),
@@ -1230,7 +1234,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
         notes="An editor or admin who is a person. The run re-reads the subject as it is now and checks the policy as every run does, so a paused agent still starts nothing. "
               "An agent never woken for the subject has no wake to send again (not_found). The run record's summary names who woke it and why.",
         agent_rung=PERSON_ONLY,
-    ),
+     command_line="papyrus procedures wake",),
     Operation(
         "agents_redirect", ("redirect",),
         "Redirect one agent for one subject: its latest wake for that subject goes on the site's wake queue again with your instruction, and the run takes the instruction as steering.", "write",
@@ -1249,7 +1253,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
               "the wake without the words, so waking it again later does not repeat the instruction, and its summary names who redirected it. The policy and any pause are checked as for every run, so a paused agent "
               "starts nothing and an instruction asks for nothing above the agent's rung. An agent never woken for the subject has no wake to send again (not_found).",
         agent_rung=PERSON_ONLY,
-    ),
+     command_line="papyrus procedures redirect",),
     Operation(
         "agents_wake_overdue", ("wake-overdue",),
         "Wake now one Overdue record (a Delivery, or a soft review's deadline) that a follow-up timer wakes: its timer's wake goes on the site's wake queue again, "
@@ -1272,7 +1276,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
               "are used up after), else constraint_conflict and nothing is sent. The wake is the timer's own request with the same key, so a repeat inside the queue's "
               "window is dropped and one after it is answered duplicate by the runner: the work is done once. Its trigger says who sent it again and why, and so does the run record's summary.",
         agent_rung=PERSON_ONLY,
-    ),
+     command_line="papyrus procedures wake-overdue",),
     Operation(
         "agents_run_writes", ("writes",), "List what one run wrote, in the order it wrote it and in words: the records it changed, from the run's own record. Changes nothing.", "read",
         obj({"run": text("The run's id, as Today and the Automation page list it.")}, ("run",)),
@@ -1287,8 +1291,8 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
                   "undone": []}),),
         group="agents",
         notes="The list is the run record's own `writes`: names and ids, never text. A run that did not complete, or whose agent does not list its writes, has none to show (constraint_conflict). "
-              "`papyrus agents undo --run ID --dry-run` shows this list instead of changing anything.",
-    ),
+              "`papyrus procedures undo-run RUN --dry-run` shows this list instead of changing anything.",
+     command_line="papyrus procedures show-run",),
     Operation(
         "agents_undo", ("undo",), "Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back.", "write",
         obj({"run": text("The run's id, as Today and the Automation page list it."), "reason": REASON}, ("run", "reason")),
@@ -1313,7 +1317,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
               "still being as the run left it, so running undo again changes nothing more. Who undid the run and why are kept on the run record. A run that did not complete, or whose agent "
               "does not list its writes, is refused (constraint_conflict) and nothing is changed.",
         agent_rung=PERSON_ONLY,
-    ),
+     command_line="papyrus procedures undo-run",),
 )
 
 OPERATIONS = OPERATIONS + AGENT_OPERATIONS

@@ -568,9 +568,9 @@ def test_stories_backfill_reference_links_is_refused_without_aws_credentials(mon
 
 def test_a_wrapped_verb_of_the_remaining_groups_passes_json_dry_run_and_site_through_unchanged(monkeypatch):
     seen = []
-    from . import ideas
+    from .ideas import commands as ideas_commands   # the submodule is not imported by the package; run alone, `ideas.commands` was missing
 
-    monkeypatch.setattr(ideas.commands, "monitor_stories_command", lambda argv: seen.append(argv))
+    monkeypatch.setattr(ideas_commands, "monitor_stories_command", lambda argv: seen.append(argv))
     assert run("ideas", "generate-from-monitors", "--site", "shipped", "--dry-run", "--json", client=Client())[0] == 0
     assert seen == [["--site", "shipped", "--dry-run", "--json"]]   # --site names a publication here; it is not the CLI's site choice
 

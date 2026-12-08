@@ -7,7 +7,7 @@ description: Draw a diagram, chart or editorial illustration for a Papyrus Story
 
 > **CLI syntax:** the exact `papyrus` commands, with the flags each takes, are in [docs/agent-cli-guide.md](../../../docs/agent-cli-guide.md) (task `figures`; or run `papyrus guide figures`). `papyrus figures <command> --help` prints a command's real usage. Do not guess a flag.
 
-This skill is the same for every Papyrus site and names no brand. Everything that belongs to one site (its colors, fonts, canvas sizes, role mapping and worked examples) is that site's **design system**, which you read before you draw. The general rules are `papyrus figures rules`; the shape library is `papyrus figures primitives`. Read the rules first, every time: they are short, and they are the acceptance test.
+This skill is the same for every Papyrus site and names no brand. Everything that belongs to one site (its colors, fonts, canvas sizes, role mapping and worked examples) is that site's **design system**, which you read before you draw. The general rules are `papyrus figures show-rules`; the shape library is `papyrus figures show-primitives`. Read the rules first, every time: they are short, and they are the acceptance test.
 
 ## Two things that never bend
 
@@ -32,7 +32,7 @@ Choose the form for the relationship being explained, not the nearest template (
 
 ## 3b. Prefer a figure that needs no translation
 
-A Story can be translated, and a translation shows the original's picture unless someone makes a variant of it (its alt text and caption are translated). So draw, first, a figure that reads the same in every language: numbers, symbols and the shape library's universal glyphs; words moved into the caption or the body; a text-free composition. When words are unavoidable, keep each label to a word or two as its own `<text>` line, with spare room in its shape (another language often needs 30 to 40 percent more). `render` notes `embedded text` when a figure holds words: that is advice, not a problem. Localizing a figure for a language is optional, one command (`papyrus figures localize FOLDER --story STORY --language LANGUAGE --save --reason "..."`, or `papyrus figures variant` to attach any picture you made), and never blocks a translation or a publish; the original with a translated alt text and caption is complete.
+A Story can be translated, and a translation shows the original's picture unless someone makes a variant of it (its alt text and caption are translated). So draw, first, a figure that reads the same in every language: numbers, symbols and the shape library's universal glyphs; words moved into the caption or the body; a text-free composition. When words are unavoidable, keep each label to a word or two as its own `<text>` line, with spare room in its shape (another language often needs 30 to 40 percent more). `render` notes `embedded text` when a figure holds words: that is advice, not a problem. Localizing a figure for a language is optional, one command (`papyrus figures localize FOLDER --story STORY --language LANGUAGE --save --reason "..."`, or `papyrus figures save-variant` to attach any picture you made), and never blocks a translation or a publish; the original with a translated alt text and caption is complete.
 
 ## 4. Draw
 
@@ -64,7 +64,7 @@ Our own figures need no person's approval and carry no credit. Looking at both p
 ## 7. Save it into the Story
 
 ```sh
-papyrus figures directive ./figures/SLUG
+papyrus figures show-directive ./figures/SLUG
 ```
 
 Put the printed `::image{}` line where the figure belongs in the draft. Put `SLUG.png`, `SLUG.dark.png` and `SLUG.figure.json` in the pictures folder and save with `papyrus stories save-revision-from-files LINEAGE --version-id <version-id> --body-file draft.md --images ./pictures --reason "..."`. `save-version` pairs the dark file automatically, and prints a `figure-light-only` warning if you forgot it (a site can set `requireDarkFigures` so that the save is refused instead): fix that rather than ignoring it. Show the editor the console link of the saved version, as the other steps do. A figure used as the cover (front matter `image`) closes the checklist's `illustration` step once it is a stored asset (no approval needed by default; a site that opted in also needs `coverImage: {srcPath: assets/SLUG.png, approvedBy: NAME, approvedAt: DATE}` and an `Approved by NAME` image line, as in step 6) and, where the site requires dark figures, its dark picture is saved too; you cannot mark that step done by hand, and only a person can record an exception with a reason.

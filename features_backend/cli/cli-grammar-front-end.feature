@@ -10,6 +10,11 @@ Feature: The papyrus command line runs the papyrus grammar
     When the person types "papyrus sites --help"
     Then the CLI output lists "list" under the stage "Discover" tagged read
 
+  Scenario: A command that wraps an older command is tagged by whether it can change the site
+    When the person types "papyrus stories --help"
+    Then the CLI output lists "list-link-problems" under the stage "Checklist & Links" tagged read
+    And the CLI output lists "backfill-checklists" under the stage "Maintain" tagged write
+
   Scenario: A command's help shows its usage, flags and examples
     When the person types "papyrus today --help"
     Then the first line of the CLI output is "papyrus today [--day VALUE] [--time-zone VALUE] [--runs]"

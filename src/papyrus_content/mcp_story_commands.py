@@ -18,6 +18,15 @@ def _tools():
     return mcp_tools
 
 
+REMOTE_MESSAGE_LIMIT = 4000   # a bound on text that came back from the site; the messages this code writes itself are never cut
+
+
+def _remote(text: Any, fallback: str) -> str:
+    """The site's own message for a refusal, whole, up to the safety bound."""
+    shown = str(text or fallback)
+    return shown if len(shown) <= REMOTE_MESSAGE_LIMIT else shown[:REMOTE_MESSAGE_LIMIT - 1] + "…"
+
+
 _STORY_ERROR_CLASSES = {"stale_version": "StaleRevision", "stale_revision": "StaleRevision", "not-found": "NotFound"}   # every other code is an InvalidArgument
 
 
@@ -30,7 +39,7 @@ class StaffStoryCommands:
         result = call_story_operation(self.client, operation, {key: value for key, value in arguments.items() if value is not None})
         if result.get("ok") is False:
             error = (result.get("errors") or [{}])[0]
-            raise getattr(_tools(), _STORY_ERROR_CLASSES.get(error.get("code"), "InvalidArgument"))(str(error.get("message") or "The site refused the request.")[:500])
+            raise getattr(_tools(), _STORY_ERROR_CLASSES.get(error.get("code"), "InvalidArgument"))(_remote(error.get("message"), "The site refused the request."))
         return result
 
     # --- Write & Edit --------------------------------------------------------------------------------------------------------------------------
@@ -106,7 +115,7 @@ class StaffStoryCommands:
             raise ValueError("Invalid checklist response.")
         if answer.get("ok") is False:
             first = (answer.get("errors") or [{}])[0]
-            raise _tools().InvalidArgument(str(first.get("message") or "The step was not changed.")[:500])
+            raise _tools().InvalidArgument(_remote(first.get("message"), "The step was not changed."))
         return answer
 
     def story_link_reference(self, principal, *, lineageId, reference, role, note=None, citationKey=None) -> dict:
@@ -140,9 +149,9 @@ class StaffStoryCommands:
             return add_story_note(self.client, lineageId, body=body, summary=summary, kind=kind, reference=reference, version=version, agent=agent, author_label=authorLabel,
                                   operator=operator, dry_run=bool(dryRun))
         except OperatorError as error:
-            raise _tools().InvalidArgument(str(error)[:500]) from None
+            raise _tools().InvalidArgument(str(error)) from None
         except ValueError as error:
-            raise _tools().InvalidArgument(str(error)[:500]) from None
+            raise _tools().InvalidArgument(str(error)) from None
 
     def story_suggest_links(self, principal, *, lineageId, kinds=None, limit=5, minScore=0.0, includeLinked=False) -> dict:
         from .link_suggestions import KIND_LABELS, suggest_links
@@ -154,7 +163,7 @@ class StaffStoryCommands:
         try:
             return {"ok": True, **suggest_links(self.client, lineageId, kinds=names, limit=limit, min_score=float(minScore), include_linked=bool(includeLinked))}
         except ValueError as error:
-            raise _tools().NotFound(str(error)[:500]) from None
+            raise _tools().NotFound(str(error)) from None
 
     def story_list_scheduled(self, principal, *, storyLineageId=None, **window) -> dict:
         arguments: dict[str, Any] = {key: value for key, value in (("storyLineageId", storyLineageId), ("from", window.get("from")), ("to", window.get("to"))) if value}
@@ -172,7 +181,7 @@ class StaffStoryCommands:
 
         answer = call_remote(self.client, name, arguments)
         if answer.get("ok") is False:
-            raise _tools().InvalidArgument(refused_message(answer)[:500])
+            raise _tools().InvalidArgument(_remote(refused_message(answer), "The request was refused."))
         return answer
 
     def story_schedule_publish(self, principal, *, lineageId, expectedCurrentVersionId, at) -> dict:
@@ -198,7 +207,7 @@ class StaffStoryCommands:
                                    check=f"papyrus stories refresh-page {lineageId}")
         if result.get("ok") is False:
             error = result.get("error") or {}
-            raise _tools().InvalidArgument(str(error.get("message") or error.get("code") or "The page was not refreshed.")[:500])
+            raise _tools().InvalidArgument(_remote(error.get("message") or error.get("code"), "The page was not refreshed."))
         return result
 
     def story_move_stage(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, stage, reason=None) -> dict:

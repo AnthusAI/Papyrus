@@ -304,3 +304,16 @@ def test_papyrus_cli_routes_site_and_prints_help(capsys):
     assert "papyrus system site check-google-secrets" in capsys.readouterr().out
     assert cli.main(["site"]) == 2   # moved: papyrus system site
     assert "papyrus system site" in capsys.readouterr().err
+
+
+def test_the_infra_feature_names_the_commands_that_exist():
+    # infra/amplify-app-shell/features/*.feature are not run by cucumber or behave: this file and the scripts named in the feature header are what check its scenarios. So the
+    # words in a scenario are checked here, against the grammar.
+    import re
+    from pathlib import Path
+
+    from papyrus_content.command_registry import BY_PATH
+
+    feature = Path(__file__).resolve().parents[3] / "infra" / "amplify-app-shell" / "features" / "aws-ids-outside-git.feature"
+    named = {match for match in re.findall(r"papyrus ((?:system site) [a-z-]+)", feature.read_text(encoding="utf-8"))}
+    assert named and all(tuple(words.split()) in BY_PATH for words in named), named

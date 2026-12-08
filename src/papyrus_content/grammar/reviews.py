@@ -1,4 +1,5 @@
 """The ``papyrus reviews`` commands: requests for a person's judgment, and the answers (PPY-9ee137, PPY-50ce3b)."""
+from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Group, Verb, RID, PAGE_HELP
 
 GROUP = Group("reviews", "Daily & Discovery", "Requests for a person's judgment, and the answers.", ("Discover", "Decide", "Raise & Route"), cli_migrated=True)
@@ -27,27 +28,26 @@ _EXAMPLE_FLAGS = {
 }
 
 
-def _command(words: str, function: str, stage: str, summary: str, help_text: str, lane: str = OPERATOR_WRITE) -> Verb:
-    return Verb("", "reviews", words, stage, summary, f"{help_text} The words after the command are passed through unchanged.", (f"papyrus reviews {words} {_EXAMPLE_FLAGS[words]}".strip(),),
-                lane=lane, cli_function=function)
+def _command(words: str, function: str, stage: str, summary: str, help_text: str, *, lane: str, writes: bool) -> Verb:
+    return wrapped("reviews", words, function, stage, summary, help_text, _EXAMPLE_FLAGS[words], lane=lane, writes=writes)
 
 
 _REVIEW = "review_requests:"
 VERBS += (
     _command("raise", f"{_REVIEW}raise_command", "Raise & Route", "Raise a review request.",
              "Usage: --subject-type TYPE --subject-id ID --mode MODE (flag, soft followed by _review, or hard followed by _gate) --reason TEXT [--ask TEXT] [--raised-by NAME] [--deadline TIME | --deadline-days N] [--links JSON] [--id ID] "
-             "[--wait [--poll-seconds N] [--max-wait-seconds N]]."),
-    _command("withdraw", f"{_REVIEW}withdraw_command", "Raise & Route", "Withdraw an open review request.", "Usage: --id REVIEW_ID [--note TEXT]."),
-    _command("wait", f"{_REVIEW}wait_command", "Raise & Route", "Wait for a review request to be answered.", "Usage: --id REVIEW_ID [--poll-seconds N] [--max-wait-seconds N]."),
-    _command("list-steering", f"{_REVIEW}list_steering_command", "Raise & Route", "List the steering that answers gave and nothing has applied yet.", "Usage: [--raised-by NAME] [--all] [--json]."),
-    _command("mark-applied", f"{_REVIEW}mark_applied_command", "Raise & Route", "Record that a run applied an answer's steering.", "Usage: --id REVIEW_ID --run RUN_ID."),
-    _command("show-recipients", f"{_REVIEW}show_recipients_command", "Raise & Route", "Show who is told about a review.", "Usage: [--mode MODE] [--automation ID]. It reads only."),
-    _command("set-recipients", f"{_REVIEW}set_recipients_command", "Raise & Route", "Set who is told about reviews.", "Usage: --scope SCOPE [--key KEY] [--roles ROLE,ROLE] [--emails ADDRESS,ADDRESS]."),
+             "[--wait [--poll-seconds N] [--max-wait-seconds N]].", lane=OPERATOR_WRITE, writes=True),
+    _command("withdraw", f"{_REVIEW}withdraw_command", "Raise & Route", "Withdraw an open review request.", "Usage: --id REVIEW_ID [--note TEXT].", lane=OPERATOR_WRITE, writes=True),
+    _command("wait", f"{_REVIEW}wait_command", "Raise & Route", "Wait for a review request to be answered.", "Usage: --id REVIEW_ID [--poll-seconds N] [--max-wait-seconds N].", lane=OPERATOR_WRITE, writes=False),
+    _command("list-steering", f"{_REVIEW}list_steering_command", "Raise & Route", "List the steering that answers gave and nothing has applied yet.", "Usage: [--raised-by NAME] [--all] [--json].", lane=OPERATOR_WRITE, writes=False),
+    _command("mark-applied", f"{_REVIEW}mark_applied_command", "Raise & Route", "Record that a run applied an answer's steering.", "Usage: --id REVIEW_ID --run RUN_ID.", lane=OPERATOR_WRITE, writes=True),
+    _command("show-recipients", f"{_REVIEW}show_recipients_command", "Raise & Route", "Show who is told about a review.", "Usage: [--mode MODE] [--automation ID]. It reads only.", lane=OPERATOR_WRITE, writes=False),
+    _command("set-recipients", f"{_REVIEW}set_recipients_command", "Raise & Route", "Set who is told about reviews.", "Usage: --scope SCOPE [--key KEY] [--roles ROLE,ROLE] [--emails ADDRESS,ADDRESS].", lane=OPERATOR_WRITE, writes=True),
     _command("backfill-state-index", f"{_REVIEW}backfill_state_index_command", "Raise & Route", "Write the state key on review requests that predate the state index.",
-             "Usage: [--apply]. Run once, after the deploy that adds the index; a dry run unless --apply."),
-    _command("list-submissions", "form_submissions_commands:messages_list", "Raise & Route", "List the form submissions readers sent.", "Usage: --kind KIND [--status open|handled|all] [--form ID] [--limit N] [--json]."),
+             "Usage: [--apply]. Run once, after the deploy that adds the index; a dry run unless --apply.", lane=OPERATOR_WRITE, writes=True),
+    _command("list-submissions", "form_submissions_commands:messages_list", "Raise & Route", "List the form submissions readers sent.", "Usage: --kind KIND [--status open|handled|all] [--form ID] [--limit N] [--json].", lane=OPERATOR_WRITE, writes=False),
     _command("mark-submission-handled", "form_submissions_commands:messages_handle", "Raise & Route", "Mark a form submission handled.",
-             "Usage: --message-id ID [--note TEXT] [--author-label NAME] [--dry-run]. It needs operator credentials: the Message model is append-only for editors."),
+             "Usage: --message-id ID [--note TEXT] [--author-label NAME] [--dry-run]. It needs operator credentials: the Message model is append-only for editors.", lane=OPERATOR_WRITE, writes=True),
 )
 
 FORMER = (

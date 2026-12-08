@@ -1,7 +1,7 @@
 """The operator commands of ``papyrus system`` (PPY-7f1d9e): each is a CLI-only verb that hands the words after it, unparsed, to the command it replaced.
 
 ``Verb.cli_function`` names one function here (``system_cli:pages_rerender``). It takes the argument list and returns an exit code. ``--help`` is answered from
-the command's usage entry (``papyrus.operator.command_usage``) and runs nothing. The commands themselves are the ones the old ``papyrus ops content|corpora|site`` ran; only
+the command's usage entry (``papyrus.operator.command_usage``) and runs nothing. The commands themselves are the ones the removed ops group ran; only
 their words changed (docs/operator-cli.md lists each).
 """
 from __future__ import annotations

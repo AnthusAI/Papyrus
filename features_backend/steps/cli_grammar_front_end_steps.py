@@ -205,6 +205,12 @@ def lists_under_stage(context, word, stage):
     assert out.index(stage) < out.index(f"  {word}  [read]"), out
 
 
+@then('the CLI output lists "{word}" under the stage "{stage}" tagged write')
+def lists_under_stage_write(context, word, stage):
+    out = context.grammar_cli.out
+    assert out.index(stage) < out.index(f"  {word}  [write]"), out
+
+
 @then('the first line of the CLI output is "{line}"')
 def first_line(context, line):
     assert context.grammar_cli.out.splitlines()[0] == line, context.grammar_cli.out
