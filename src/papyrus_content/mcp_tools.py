@@ -6,6 +6,7 @@ with a read followed by an unconditional update.
 """
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -61,6 +62,21 @@ def _shown(value: Any) -> str:
     return repr(text if len(text) <= 80 else text[:77] + "...")
 
 
+#: How long one search may read before it stops and hands back a continuation token (seconds). The mcp-tools Lambda times out at 25 seconds
+#: (amplify/mcp-tools/resource.ts); a search that finds nothing would otherwise read every row the site holds (PPY-cda09c).
+SEARCH_SCAN_BUDGET_SECONDS = 10.0
+_PARTIAL_NOTE = "The search stopped before it had read every {what}; call again with this nextToken to keep searching older ones."
+
+#: What a Reference card carries so an agent can call the write tools: ``id`` is the expectedCurrentVersionId, ``updatedAt`` (also ``revision``) is the
+#: expectedRevision, and the Cyclotron's prediction says how likely the newsroom is to accept it (PPY-f02343).
+REFERENCE_FIELDS = ("id lineageId tenantId versionNumber versionState title sourceUri curationStatus starRating updatedAt "
+                    "predictedAcceptProbability predictionDecidedAt")
+
+
+def _reference_card(row: dict) -> dict:
+    return {**row, "revision": row["updatedAt"]} if row.get("updatedAt") else dict(row)
+
+
 _VERSION_KEYS = ("id", "lineageId", "versionNumber", "versionState", "versionCreatedAt", "versionCreatedBy", "changeReason", "updatedAt", "title", "headline",
                  "type", "section", "stage", "status", "starRating")
 
@@ -106,7 +122,7 @@ def _story_fields(row: dict) -> dict:
 
 def _story_summary(row: dict, matched: list[str]) -> dict:
     """One search hit: enough to choose a Story, without its text."""
-    keys = ("id", "lineageId", "versionNumber", "type", "section", "slug", "stage", "status", "title", "headline", "publishedAt", "updatedAt", "starRating")
+    keys = ("id", "lineageId", "versionNumber", "type", "section", "slug", "stage", "status", "title", "headline", "publishedAt", "updatedAt", "starRating", "language")
     result = {key: row[key] for key in keys if key in row}
     result["blurb"] = _editorial_fields(row)["blurb"]
     if _revision(row):
@@ -191,6 +207,9 @@ class StaffReads(StaffStoryWrites):
         self.client = client
         # The backend's own declaration that it serves one publication (PAPYRUS_SINGLE_PUBLICATION_BACKEND=true, docs/multi-tenancy.md).
         self.single_publication = single_publication
+        # The wall-clock budget of one search and the clock it is read from (both replaceable for tests).
+        self.scan_budget = SEARCH_SCAN_BUDGET_SECONDS
+        self.clock = time.monotonic
 
     def _reference_scope(self) -> None:
         # Knowledge rows carry no tenant authorization. A tenant-scoped backend establishes ownership only by declaring that it
@@ -209,10 +228,10 @@ class StaffReads(StaffStoryWrites):
         self._reference_scope()
         query = """query CurrentReference($lineageId: ID!, $limit: Int!) {
           listReferencesByLineageAndVersion(lineageId: $lineageId, limit: $limit) {
-            items { id lineageId tenantId versionNumber versionState title sourceUri curationStatus starRating updatedAt }
+            items { %s }
             nextToken
           }
-        }"""
+        }""" % REFERENCE_FIELDS
         result = self.client.graphql(query, {"lineageId": lineageId, "limit": 100})
         page = result.get("listReferencesByLineageAndVersion") or {}
         if page.get("nextToken"):
@@ -221,7 +240,7 @@ class StaffReads(StaffStoryWrites):
         if len(rows) != 1 or not rows[0].get("updatedAt"):
             raise NotFound(f"Reference {_shown(lineageId)} was not found, or has no single current version.")
         self._reference_belongs(rows[0])
-        return {"reference": rows[0]}
+        return {"reference": _reference_card(rows[0])}
 
     def reference_search(self, principal: Principal, *, query: str, limit: int | None = None, nextToken: str | None = None,
                          show: str | None = None, cursor: str | None = None) -> dict:
@@ -235,13 +254,56 @@ class StaffReads(StaffStoryWrites):
         self._reference_scope()
         operation = """query SearchReferences($limit: Int!, $nextToken: String, $filter: ModelReferenceFilterInput) {
           listReferences(limit: $limit, nextToken: $nextToken, filter: $filter) {
-            items { id lineageId versionNumber versionState title sourceUri curationStatus starRating updatedAt }
+            items { %s }
             nextToken
           }
-        }"""
-        result = self.client.graphql(operation, {"limit": limit, "nextToken": nextToken, "filter": {"and": [{"versionState": {"eq": "current"}}, {"title": {"contains": query}}]}})
-        page = result.get("listReferences") or {}
-        return {"references": [row for row in page.get("items", []) if row], "nextToken": page.get("nextToken")}
+        }""" % REFERENCE_FIELDS
+        tenant = getattr(self.client, "tenant_id", None) or None
+        needle = query.casefold()
+        page_token, skip = self._reference_cursor(nextToken)
+        started = self.clock()
+        matches: list[dict] = []
+        while True:
+            # The filter keeps only current versions; the phrase is matched here, in any letter case, in the title and the address (a `contains`
+            # filter is case-sensitive and a filtered page can come back empty while more rows remain).
+            result = self.client.graphql(operation, {"limit": 100, "nextToken": page_token, "filter": {"versionState": {"eq": "current"}}})
+            page = result.get("listReferences") or {}
+            items = page.get("items") or []
+            for index in range(skip, len(items)):
+                row = items[index]
+                if not row or (tenant and row.get("tenantId") and row["tenantId"] != tenant):
+                    continue
+                if needle not in str(row.get("title") or "").casefold() and needle not in str(row.get("sourceUri") or "").casefold():
+                    continue
+                if len(matches) == limit:
+                    # One match beyond the page: resume at this row of this page.
+                    return {"references": matches, "nextToken": self._reference_token(page_token, index)}
+                matches.append(_reference_card(row))
+            skip = 0
+            page_token = page.get("nextToken")
+            if not page_token:
+                return {"references": matches, "nextToken": None}
+            if self.clock() - started >= self.scan_budget:
+                return {"references": matches, "nextToken": self._reference_token(page_token, 0), "partial": True,
+                        "note": _PARTIAL_NOTE.format(what="Reference")}
+
+    @staticmethod
+    def _reference_token(page_token: str | None, offset: int) -> str:
+        import json
+        return json.dumps([page_token, offset], separators=(",", ":"))
+
+    @staticmethod
+    def _reference_cursor(token: str | None) -> tuple[str | None, int]:
+        import json
+        if token is None:
+            return None, 0
+        try:
+            page_token, offset = json.loads(token)
+            if (page_token is None or isinstance(page_token, str)) and isinstance(offset, int) and offset >= 0:
+                return page_token, offset
+        except (TypeError, ValueError):
+            pass
+        raise InvalidArgument("Invalid argument: nextToken.", field="nextToken")
 
     def reference_decide(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
                          expectedRevision: str, decision: str, note: str | None = None) -> dict:
@@ -425,34 +487,56 @@ class StaffReads(StaffStoryWrites):
                              "role": metadata.get("role", "consulted"), "note": metadata.get("note"), "citationKey": metadata.get("citationKey")})
         return {"evidence": evidence, "nextToken": page.get("nextToken")}
 
-    def story_search(self, principal: Principal, *, query: str, limit: int = 20, nextToken: str | None = None, includeInactive: bool = False) -> dict:
+    def story_search(self, principal: Principal, *, query: str, limit: int = 20, nextToken: str | None = None, includeInactive: bool = False,
+                     language: str | None = None) -> dict:
         """Current Stories whose title, headline, dek, subtitle, blurb or text contain the phrase (any case), newest change first (PPY-7653f5).
 
         Reads the version-state index newest first and filters here, page after page, until ``limit`` matches are in hand or the Stories run out: a page is
-        never returned empty while a match remains. Spiked and retired Stories are left out unless ``includeInactive``. The continuation token is the change time
-        of the last Story returned, so the next page starts below it."""
+        never returned empty while a match remains. Spiked and retired Stories are left out unless ``includeInactive``. Translations (rows with a
+        ``sourceLineageId``) are left out unless ``language`` names their language, or is ``all`` (PPY-54a87e); a language code returns the Stories written
+        in it, the originals included when it is theirs. The continuation token is the change time of the last Story returned, so the next page starts
+        below it. A search that runs past its time budget stops with ``partial: true`` and a token at the last row read (PPY-cda09c)."""
         from .content_item_lifecycle import RETIRED_STAGE, is_story_item_type
         tenant = getattr(self.client, "tenant_id", None) or None
         if nextToken is not None and not isinstance(nextToken, str):
             raise InvalidArgument("Invalid argument: nextToken.", field="nextToken")
+        if language is not None and (not isinstance(language, str) or not language.strip()):
+            raise InvalidArgument("Invalid argument: language.", field="language")
+        wanted = language.strip().casefold() if language else None
         needle = query.casefold()
         found: list[tuple[dict, list[str]]] = []
         more = False
+        scanned: str | None = nextToken or None   # change time of the last row fully read: the next search starts below it
+        started = self.clock()
         for row in self.client.iterate_newest_first("itemSearchFieldsByVersionState", "current", page_size=50, sort_before=nextToken or None):
+            if scanned != (nextToken or None) and self.clock() - started >= self.scan_budget:
+                return {"stories": [_story_summary(r, m) for r, m in found], "nextToken": scanned, "partial": True,
+                        "note": _PARTIAL_NOTE.format(what="Story")}
+            updated = row.get("updatedAt")
             if (row.get("tenantId") or None) != tenant or not is_story_item_type(row.get("type") or ""):
+                scanned = updated or scanned
                 continue
             if not includeInactive and row.get("stage") in ("spiked", RETIRED_STAGE):
+                scanned = updated or scanned
+                continue
+            if wanted is None and row.get("sourceLineageId"):
+                scanned = updated or scanned
+                continue
+            if wanted not in (None, "all") and str(row.get("language") or "").casefold() != wanted:
+                scanned = updated or scanned
                 continue
             editorial = _editorial_fields(row)
             matched = [name for name, text in (("title", row.get("title")), ("headline", row.get("headline")), ("subtitle", editorial["subtitle"]),
                                                ("blurb", editorial["blurb"]), ("dek", editorial["dek"]), ("body", row.get("bodyMarkus")))
                        if isinstance(text, str) and needle in text.casefold()]
             if not matched:
+                scanned = updated or scanned
                 continue
             if len(found) == limit:
                 more = True   # one match beyond the page: there is a next page
                 break
             found.append((row, matched))
+            scanned = updated or scanned
         return {"stories": [_story_summary(row, matched) for row, matched in found],
                 "nextToken": found[-1][0]["updatedAt"] if more else None}
 

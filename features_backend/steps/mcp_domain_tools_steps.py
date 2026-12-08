@@ -166,11 +166,13 @@ def list_staff_tools(context):
             os.environ[key] = value
 
 
-@then('the Reference decision and rating are offered and no other Reference tool is')
-def only_decision(context):
+@then('the Reference read, decision and rating tools are offered and no assignment, review, evidence or Concept tool is')
+def reference_tools_offered(context):
     names = {tool["name"] for tool in context.result["tools"]}
-    assert {"references_decide", "references_set-stars"} <= names
-    assert not {name for name in names if name.startswith("references_")} - {"references_decide", "references_set-stars"}
+    offered = {"references_show", "references_search", "references_decide", "references_set-stars"}
+    assert offered <= names
+    assert not {name for name in names if name.startswith(("references_", "assignments_", "reviews_"))} - offered
+    assert not names & {"stories_evidence", "references_concept-get", "references_concept-search"}
 
 
 @then('no Reference tool is offered')
@@ -722,3 +724,152 @@ def service_missing_story(context):
 def service_not_found(context):
     assert context.answer["isError"] and context.answer["structuredContent"]["code"] == "not_found"
     assert "arn:" not in context.answer["structuredContent"]["message"] and "Traceback" not in context.answer["structuredContent"]["message"]
+
+
+# PPY-cda09c, PPY-54a87e, PPY-f02343
+
+@when('the editor searches for a phrase no Story contains')
+def search_nothing(context):
+    context.result = call_tool(context.principal, "stories_search", {"query": "zzz-no-such-phrase"}, staff=context.staff)
+
+
+@then('the result holds no Stories and no continuation token')
+def nothing_found(context):
+    assert context.result == {"stories": [], "nextToken": None}
+
+
+class Ticks:
+    """A clock that moves one second each time it is read."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        self.now += 1.0
+        return self.now
+
+
+@given('an editor connected to a site of many Stories whose search budget is spent after one page')
+def budget_site(context):
+    rows = [story_row(n) for n in range(1, 61)]
+    rows[-1]["title"] = "An AGENT story"
+    rows[-2]["title"] = "Another AGENT story"
+    connect(context, StoryTable(rows))
+    context.staff.clock = Ticks()
+    context.staff.scan_budget = 20.0
+
+
+@when('the editor searches for a phrase that only the oldest Stories contain')
+def search_oldest(context):
+    context.result = call_tool(context.principal, "stories_search", {"query": "agent"}, staff=context.staff)
+
+
+@then('the result is partial with a continuation token and a note')
+def partial_result(context):
+    assert context.result["partial"] is True and context.result["nextToken"] and context.result["note"]
+    assert context.result["stories"] == []
+
+
+@when('the editor searches again with that continuation token until it is done')
+def search_until_done(context):
+    context.found = []
+    result = context.result
+    for _ in range(20):
+        context.found += [row["lineageId"] for row in result["stories"]]
+        if not result["nextToken"]:
+            break
+        context.staff.clock = Ticks()
+        result = call_tool(context.principal, "stories_search", {"query": "agent", "nextToken": result["nextToken"]}, staff=context.staff)
+
+
+@then('the oldest Stories are found')
+def oldest_found(context):
+    assert sorted(context.found) == ["s59", "s60"]
+
+
+@given('an editor connected to a site with an original Story and a Spanish and a Chinese translation of it')
+def translated_site(context):
+    connect(context, StoryTable([story_row(1, title="Translated story", language="en"),
+                                 story_row(2, title="Historia traducida story", language="es-419", sourceLineageId="s1"),
+                                 story_row(3, title="Translated story zh", language="zh-Hans", sourceLineageId="s1")]))
+
+
+@then('only the original is listed')
+def only_original(context):
+    assert [row["lineageId"] for row in context.result["stories"]] == ["s1"]
+
+
+@when('the editor searches for the Story in the language "{language}"')
+def search_in_language(context, language):
+    context.result = call_tool(context.principal, "stories_search", {"query": "story", "language": language}, staff=context.staff)
+
+
+@then('only the Spanish translation is listed and its summary names the language')
+def only_spanish(context):
+    assert [(row["lineageId"], row["language"]) for row in context.result["stories"]] == [("s2", "es-419")]
+
+
+@when('the editor searches for the Story')
+def search_the_story(context):
+    context.result = call_tool(context.principal, "stories_search", {"query": "story"}, staff=context.staff)
+
+
+def reference_row(n, **fields):
+    return {"id": f"r{n}-v1", "lineageId": f"r{n}", "versionNumber": 1, "versionState": "current", "title": f"Reference {n}", "sourceUri": f"https://example.org/{n}",
+            "curationStatus": "pending", "starRating": 2, "updatedAt": f"2026-12-01T00:{n:02d}:00.000Z", "predictedAcceptProbability": 0.8,
+            "predictionDecidedAt": "2026-12-01T00:00:00.000Z", "tenantId": "account", **fields}
+
+
+class ReferenceList:
+    tenant_id = "account"
+
+    def __init__(self, rows):
+        self.rows = rows
+
+    def graphql(self, query, variables):
+        assert "SearchReferences" in query
+        return {"listReferences": {"items": self.rows, "nextToken": None}}
+
+
+@when('the editor searches References for the title in another letter case')
+def search_references(context):
+    context.staff = StaffReads(ReferenceList([reference_row(7, title="Zebra Migration"), reference_row(8, title="Zebra elsewhere", tenantId="another-account")]), single_publication=True)
+    context.result = call_tool(context.principal, "references_search", {"query": "ZEBRA"}, staff=context.staff)
+
+
+@then('the Reference hit carries its version, revision, rating, curation status, source address and prediction')
+def reference_hit(context):
+    hit = context.result["references"][0]
+    assert (hit["lineageId"], hit["id"], hit["updatedAt"], hit["revision"]) == ("r7", "r7-v1", "2026-12-01T00:07:00.000Z", "2026-12-01T00:07:00.000Z")
+    assert (hit["starRating"], hit["curationStatus"], hit["sourceUri"], hit["predictedAcceptProbability"]) == (2, "pending", "https://example.org/7", 0.8)
+
+
+@then('a Reference stamped for another publication is not in the results')
+def other_tenant_reference_absent(context):
+    assert [hit["lineageId"] for hit in context.result["references"]] == ["r7"]
+
+
+class PagedReferences:
+    tenant_id = "account"
+
+    def graphql(self, query, variables):
+        number = int(variables["nextToken"] or 0)
+        return {"listReferences": {"items": [reference_row(number % 50 + 1, title="Unrelated")], "nextToken": str(number + 1)}}
+
+
+@given('an editor connected to a tenant-scoped site that declares one publication with many References and no time left')
+def many_references(context):
+    context.principal = Principal("staff", "editor")
+    context.staff = StaffReads(PagedReferences(), single_publication=True)
+    context.staff.clock = Ticks()
+    context.staff.scan_budget = 0.5
+
+
+@when('the editor searches References for a phrase none contains')
+def search_references_none(context):
+    context.result = call_tool(context.principal, "references_search", {"query": "no such phrase"}, staff=context.staff)
+
+
+@then('the search is partial with a continuation token')
+def reference_partial(context):
+    assert context.result["partial"] is True and context.result["nextToken"] and context.result["references"] == []

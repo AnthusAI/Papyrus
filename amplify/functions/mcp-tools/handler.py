@@ -83,9 +83,12 @@ def handler(event: dict, context: Any) -> dict:
                 available.discard("stories_save-draft")
             reference_decisions = os.environ.get("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT") == "true"
             if tenant:
-                # A tenant-scoped backend offers only the Reference decision, and only when it declares one publication (PPY-427b05).
+                # A tenant-scoped backend offers the Reference tools (read, decide, rate) only when it declares one publication, and decisions also
+                # need the switch (PPY-427b05, PPY-f02343). Nothing else that has no tenant key is offered.
                 reference_decisions = reference_decisions and single_publication
                 available -= {"references_show", "references_search", "references_decide", "references_set-stars", "references_concept-get", "references_concept-search", "stories_evidence", "assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer"}
+                if single_publication:
+                    available |= {"references_show", "references_search"}
             if not reference_decisions:
                 available -= {"references_decide", "references_set-stars"}
             elif tenant:
