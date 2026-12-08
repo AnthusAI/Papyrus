@@ -250,7 +250,7 @@ feedTemplate.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
   EventSourceArn: feedSource.streamArn,
   StartingPosition: "LATEST",
   FunctionResponseTypes: ["ReportBatchItemFailures"],
-  FilterCriteria: { Filters: [{ Pattern: JSON.stringify({ eventName: ["INSERT", "MODIFY"] }) }] },
+  FilterCriteria: { Filters: [{ Pattern: JSON.stringify({ eventName: ["INSERT", "MODIFY", "REMOVE"] }) }] },
 });
 feedTemplate.hasResourceProperties("AWS::Lambda::Function", {
   Environment: { Variables: { PAPYRUS_AGENT_PUBLICATION_ID: SAMPLE_BRAND, PAPYRUS_TENANT_ID: "sample-tenant", PAPYRUS_SITE_BUCKET: "sample-bucket", PAPYRUS_GRAPHQL_AUTH: "iam", PAPYRUS_GRAPHQL_ENDPOINT: feedSource.graphqlUrl } },
@@ -315,9 +315,10 @@ for (const table of STORY_SOURCE_TABLES) feedsTemplate.hasResourceProperties("AW
   EventSourceArn: changeFeedsSource.storySources!.streams[table], FunctionResponseTypes: ["ReportBatchItemFailures"],
 });
 for (const table of FEED_TABLES) assert.ok(feedsPolicy.includes(feedStreamArns[table]), `it reads the ${table} stream it owns`);
-for (const forbidden of ["dynamodb:Scan", "dynamodb:Query", "dynamodb:GetItem", "sqs:ReceiveMessage", "sqs:DeleteMessage", "lambda:Invoke", "Mutation/fields", "Query/fields/list", "Query/fields/*", "s3:PutObject", "s3:ListBucket"]) {
+for (const forbidden of ["dynamodb:Scan", "sqs:ReceiveMessage", "sqs:DeleteMessage", "lambda:Invoke", "Mutation/fields", 'Query/fields/listItems"', "Query/fields/listMessages", "Query/fields/listReviewRequests", "Query/fields/*", "s3:PutObject", "s3:ListBucket"]) {
   assert.ok(!feedsPolicy.includes(forbidden), `the change feed must not hold ${forbidden}`);
 }
+assert.ok(feedsPolicy.includes("dynamodb:LeadingKeys") && feedsPolicy.includes("version-owner#*"), "child reconciliation is confined to private version-owner receipts");
 const feedsPython = readFileSync(path.join(root, "src/papyrus_content/change_feeds.py"), "utf8");
 assert.ok(feedsPython.includes(`STREAMS_ENVIRONMENT = "${CHANGE_FEED_STREAMS_ENV}"`), "the Python feed reads the streams setting the piece sets");
 const relayPython = readFileSync(path.join(root, "src/papyrus_content/change_feed_relay.py"), "utf8");

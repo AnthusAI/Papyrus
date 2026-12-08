@@ -55,18 +55,19 @@ def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None
     history_failure = None
     if env.get("PAPYRUS_STORY_ACTIVITY_TABLE"):
         import boto3
-        from papyrus_content.spime_editorial_sources import capture
+        from papyrus_content.spime_editorial_sources import capture, owns_story_lineage
 
         extras = {pair["stream"]: pair["table"] for pair in json.loads(env["PAPYRUS_STORY_SOURCE_STREAMS"])}
         for record in records:
             arn = record["eventSourceARN"]
             table = extras.get(arn) or streams.table_of(record)
-            if table in {"Message", "ModelAttachment", "ReviewRequest", "SemanticRelation", "ItemTag", "MediaAsset"}:
+            if table in {"Message", "ModelAttachment", "ReviewRequest", "ItemTag", "MediaAsset"}:
                 try:
                     dynamo = dynamo or boto3.client("dynamodb")
                     capture(record, table, tenant_id=site.tenant_id, thread_of=threads, dynamo=dynamo,
                             item_of=item_of or (lambda key: _client(site).get_record("Item", key)),
-                            activity_table=env["PAPYRUS_STORY_ACTIVITY_TABLE"])
+                            activity_table=env["PAPYRUS_STORY_ACTIVITY_TABLE"],
+                            owns_lineage=lambda key: owns_story_lineage(_client(site), key))
                 except Exception as error:
                     print(json.dumps({"event": "papyrus_story_source_failed", "table": table, "errorType": type(error).__name__}))
                     history_failure = record["dynamodb"]["SequenceNumber"]

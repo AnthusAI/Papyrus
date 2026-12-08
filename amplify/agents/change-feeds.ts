@@ -1,4 +1,5 @@
 import { Duration, Stack } from "aws-cdk-lib";
+import { allowStoryOwnerResolution } from "../data/story-activity";
 import type { ITable } from "aws-cdk-lib/aws-dynamodb";
 import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { Architecture, CfnEventSourceMapping, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
@@ -153,10 +154,12 @@ export function changeFeedsPiece(brandId: string, source: ChangeFeedsSource): Ag
         const history = source.storySources;
         feed.addEnvironment("PAPYRUS_STORY_ACTIVITY_TABLE", history.table.tableName);
         history.table.grant(feed, "dynamodb:PutItem");
+        allowStoryOwnerResolution(feed, history.table);
         const streamNames = Object.entries(history.streams);
         feed.addEnvironment("PAPYRUS_STORY_SOURCE_STREAMS", stack.toJsonString(streamNames.map(([table, stream]) => ({ table, stream }))));
         feed.addToRolePolicy(new PolicyStatement({
-          actions: ["appsync:GraphQL"], resources: [`arn:${stack.partition}:appsync:${stack.region}:${stack.account}:apis/${source.apiId}/types/Query/fields/getItem`],
+          actions: ["appsync:GraphQL"], resources: ["getItem", "listItemsByLineageAndVersion"].map((field) =>
+            `arn:${stack.partition}:appsync:${stack.region}:${stack.account}:apis/${source.apiId}/types/Query/fields/${field}`),
         }));
         for (const [table, arn] of streamNames) {
           feed.addToRolePolicy(new PolicyStatement({ actions: STREAM_READ_ACTIONS, resources: [arn] }));

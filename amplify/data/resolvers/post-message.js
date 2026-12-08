@@ -23,10 +23,19 @@ export function request(ctx) {
   if (!args.id || !args.threadId) util.error("A message needs an id and a conversation.", "BadRequest");
   const now = util.time.nowISO8601();
   const claims = identity.claims || {};
+  let tenant;
+  for (const key of ["papyrus_tenant_editor", "papyrus_tenant_admin", "papyrus_tenant_curator", "papyrus_tenant_member"]) {
+    const claim = claims[key];
+    if (claim) {
+      if (tenant && tenant !== claim) util.error("This session has conflicting publication claims.", "Unauthorized");
+      tenant = claim;
+    }
+  }
   const email = typeof claims.email === "string" ? claims.email : "";
   const label = typeof args.authorLabel === "string" && args.authorLabel.trim() ? args.authorLabel.trim() : email ? email : "editor";
   const item = clean({
     __typename: "Message",
+    tenantId: tenant,
     id: args.id,
     messageKind: args.messageKind,
     messageDomain: args.messageDomain,

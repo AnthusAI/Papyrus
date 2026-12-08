@@ -26,7 +26,7 @@ import {
   revalidateInvalidationStatement,
   validateRevalidateDistributionIds,
 } from "./revalidate-invalidation-settings";
-import { allowStoryActivityAppend, createStoryActivityTable } from "./data/story-activity";
+import { allowStoryActivityAppend, allowStoryOwnerResolution, createStoryActivityTable } from "./data/story-activity";
 import { enablePointInTimeRecoveryOnDataTables } from "./data-table-recovery";
 import { applySiteBackendCostTags, sharedStackCostAttribution, siteCostAttribution, wireSiteUsageSender } from "./cost-attribution";
 import { addSharedStackAlarms } from "./shared-stack/alarms";
@@ -650,6 +650,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }));
   const storyActivityTable = createStoryActivityTable(backend.createStack("story-activity"));
   allowStoryActivityAppend(contentActionsLambda, storyActivityTable);
+  allowStoryOwnerResolution(contentActionsLambda, storyActivityTable);
   const streamMappings = backend.createStack("story-publications");
   for (const [model, mapping] of [["PublishedItem", "PublishedChanges"], ["SemanticRelation", "StoryRelationChanges"]]) {
     const arn = tableStream(backend, model, FEED_STREAM_VIEW);
@@ -1122,6 +1123,33 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   ];
   const feedStreams = feedsRun ? enableFeedStreams(backend) : undefined;
   const feedPlacements = planFeeds(streamReaders);
+  // A shared backend has no dedicated site's agent feeds. Each source record runs under its own verified tenant.
+  const sharedMessage = feedPlacements.Message;
+  if (!feedsRun && !bootstrapStage) {
+    const privateStreams = [];
+    for (const model of ["Item", "Message", "ReviewRequest", ...STORY_SOURCE_TABLES]) {
+      const arn = tableStream(backend, model, FEED_STREAM_VIEW);
+      const sourceTable = backend.data.resources.tables[model as keyof typeof backend.data.resources.tables];
+      if (!arn || !sourceTable) continue;
+      privateStreams.push({ model, name: sourceTable.tableName });
+      if (model === "Message" && sharedMessage.mode === "behind") {
+        const carrier = sharedMessage.reader === "slack-delivery"
+          ? backend.slackDelivery.resources.lambda : (backend as any).homePageTrigger.resources.lambda;
+        carrier.addEnvironment("PAPYRUS_CHANGE_FEED_FUNCTION", contentActionsLambda.functionName);
+        carrier.addEnvironment("PAPYRUS_CHANGE_FEED_RELAY_STREAMS", Stack.of(carrier).toJsonString([arn]));
+        contentActionsLambda.grantInvoke(carrier);
+        continue;
+      }
+      contentActionsLambda.addToRolePolicy(new PolicyStatement({
+        actions: ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"], resources: [arn],
+      }));
+      new CfnEventSourceMapping(streamMappings, `${model}StoryActivity`, {
+        eventSourceArn: arn, functionName: contentActionsLambda.functionArn, startingPosition: "LATEST",
+        batchSize: 25, bisectBatchOnFunctionError: true, functionResponseTypes: ["ReportBatchItemFailures"],
+      });
+    }
+    contentActionsLambda.addEnvironment("PAPYRUS_PRIVATE_SOURCE_TABLES", Stack.of(contentActionsLambda).toJsonString(privateStreams));
+  }
   addAgentsStack(
     (name) => backend.createStack(name),
     agentPieces(siteBackendIdentity.brandId, {

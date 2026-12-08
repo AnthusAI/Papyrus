@@ -109,6 +109,9 @@ def process_publication_stream(records, *, client_for, schedule, projects):
     from .spime_settings import spime_rollout_at
     from .tenant_context import acting_for, build_invocation_tenant_context
 
+    from .tenancy import is_shared_stack
+    import json
+    private_tables = {entry["name"]: entry["model"] for entry in json.loads(os.environ.get("PAPYRUS_PRIVATE_SOURCE_TABLES", "[]"))}
     db, table = boto3.client("dynamodb"), os.environ["PAPYRUS_STORY_ACTIVITY_TABLE"]
     for record in records:
         try:
@@ -120,12 +123,31 @@ def process_publication_stream(records, *, client_for, schedule, projects):
                 capture = capture_publication_record
             elif table_name == os.environ.get("PAPYRUS_STORY_RELATION_TABLE"):
                 capture = capture_relation
+            elif table_name in private_tables:
+                capture = None
             else:
                 raise ValueError("Unexpected publication stream.")
             source = record["dynamodb"].get("NewImage") or record["dynamodb"]["OldImage"]
             tenant = (source.get("tenantId") or {}).get("S")
+            if is_shared_stack():
+                images = [image for key in ("OldImage", "NewImage") if (image := record["dynamodb"].get(key))]
+                if not tenant or any((image.get("tenantId") or {}).get("S") != tenant for image in images):
+                    continue  # Unowned or re-assigned rows do not prove a change for either tenant.
             with acting_for(build_invocation_tenant_context(tenant)):
                 client = client_for()
+                if table_name in private_tables:
+                    from .spime_editorial_sources import capture as capture_source, owns_story_lineage
+                    from .spime_item_feed import capture_item_activity
+                    from .localize.dispatch import decode_image
+                    model = private_tables[table_name]
+                    if model == "Item":
+                        capture_item_activity(record, decode_image(record["dynamodb"].get("OldImage")),
+                                              decode_image(record["dynamodb"].get("NewImage")), tenant_id=client.tenant_id, table=table, db=db)
+                    else:
+                        capture_source(record, model, tenant_id=client.tenant_id, thread_of=lambda key: client.get_record("MessageThread", key),
+                                       item_of=lambda key: client.get_record("Item", key), dynamo=db, activity_table=table,
+                                       owns_lineage=lambda key: owns_story_lineage(client, key))
+                    continue
                 def refresh(item_id, unpublished):
                     if projects() and not schedule({"task": "item", "itemId": item_id, "unpublished": unpublished}, "published history changed"):
                         raise RuntimeError("The changed publication's page refresh was not queued.")

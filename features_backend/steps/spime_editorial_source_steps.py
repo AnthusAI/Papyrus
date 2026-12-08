@@ -24,7 +24,7 @@ def record(table, number, *, old=None, new=None):
 def notes(context):
     message = dict(id="m", threadId="thread", messageKind="editor_note", authorKind="staff", authorSub="123", content="private phrase")
     attachment = dict(id="att", ownerKind="item", ownerId="v1", ownerLineageId="a", status="active", role="agent_note", sha256="hash")
-    review = dict(id="rr", subject=json.dumps({"type": "story", "id": "a"}), state="open")
+    review = dict(id="rr", tenantId="tenant", subject=json.dumps({"type": "story", "id": "a"}), state="open")
     answer = dict(review, state="answered", answer=json.dumps({"decision": "approve", "feedback": "private phrase", "by": "editor", "at": AT}))
     context.source_records = [record("Message", 1, new=message), record("ModelAttachment", 2, new=attachment),
                               record("ReviewRequest", 3, old=review, new=answer),
@@ -34,15 +34,11 @@ def notes(context):
                               record("Message", 7, new=dict(message, id="operator", authorSub=None, authorKind="operator"))]
 
 
-@given("a related story link, its removal and reinstatement, and a tag and picture replacement")
+@given("a tag and picture replacement on the same story")
 def relations(context):
-    relation = dict(id="r", subjectKind="item", subjectLineageId="a", objectKind="item", objectLineageId="b",
-                    relationState="current", predicate="see_also")
-    stored = dict(relation, relationState="superseded")
     photo = dict(id="photo", itemId="v1", storagePath="media/old.webp")
     tag = dict(id="t", itemId="v1", tagId="tag", tagSlug="food")
-    context.source_records = [record("SemanticRelation", 1, new=relation), record("SemanticRelation", 2, old=relation, new=stored),
-                              record("SemanticRelation", 3, old=stored, new=relation), record("ItemTag", 4, new=tag),
+    context.source_records = [record("ItemTag", 4, new=tag),
                               record("MediaAsset", 5, old=photo, new=dict(photo, storagePath="media/new.webp")),
                               record("ItemTag", 6, old=tag, new=dict(tag, updatedAt=AT))]
 
@@ -63,11 +59,11 @@ def receive(context):
         stored[key] = row
     env = {"PAPYRUS_STORY_ACTIVITY_TABLE": "history", "PAPYRUS_TENANT_ID": "tenant",
            "PAPYRUS_CHANGE_FEED_STREAMS": json.dumps([{"table": t, "stream": t} for t in ("Message", "ReviewRequest")]),
-           "PAPYRUS_STORY_SOURCE_STREAMS": json.dumps([{"table": t, "stream": t} for t in ("ModelAttachment", "SemanticRelation", "ItemTag", "MediaAsset")])}
+           "PAPYRUS_STORY_SOURCE_STREAMS": json.dumps([{"table": t, "stream": t} for t in ("ModelAttachment", "ItemTag", "MediaAsset")])}
     for _ in range(2):
         result = module.handler({"Records": context.source_records}, index=SimpleNamespace(document=lambda: {}), send=lambda _: None,
-                             environment=env, dynamo=SimpleNamespace(put_item=put), item_of=lambda _: {"id": "v1", "lineageId": "a"},
-                             thread_of=lambda _: {"primaryAnchorKind": "item", "primaryAnchorLineageId": "a", "threadKind": "story_reporting"})
+                             environment=env, dynamo=SimpleNamespace(put_item=put), item_of=lambda _: {"id": "v1", "lineageId": "a", "tenantId": "tenant"},
+                             thread_of=lambda _: {"tenantId": "tenant", "primaryAnchorKind": "item", "primaryAnchorLineageId": "a", "threadKind": "story_reporting"})
         assert result == {"batchItemFailures": []}, result
     context.source_rows = list(stored.values())
 
@@ -83,13 +79,10 @@ def distinct(context):
     assert "private phrase" not in json.dumps(rows) and "publicApprovalLabel" not in json.dumps(rows)
 
 
-@then("both stories keep all link transitions and the tagged story keeps its changed metadata")
+@then("the tagged story keeps its changed metadata once")
 def changed(context):
     rows = context.source_rows
-    assert len(rows) == 8
-    for story in ("a", "b"):
-        entries = [row for row in rows if row["lineageId"] == story and row["kind"] == "relation_changed"]
-        assert [row["after"] for row in entries] == ["current", "superseded", "current"]
+    assert len(rows) == 2
     change = next(row for row in rows if row["kind"] == "image_changed")
     assert (change["before"]["storagePath"], change["after"]["storagePath"]) == ("media/old.webp", "media/new.webp")
     assert len([row for row in rows if row["kind"] == "tag_changed"]) == 1
@@ -136,10 +129,16 @@ def deliver_link(context):
         data["dynamodb"]["NewImage"].update(objectKind={"S": "reference"}, objectId={"S": "ref"})
     data.update(eventSource="aws:dynamodb", eventSourceARN="arn:aws:dynamodb:us-east-1:123456789012:table/Relations/stream/2026-01-01")
     data["dynamodb"]["ApproximateCreationDateTime"] = datetime.fromisoformat(AT).timestamp()
+    records = [data]
+    if getattr(context, "restore_link", False):
+        row = data["dynamodb"]["NewImage"]
+        retired = dict(row, relationState={"S":"superseded"})
+        for event_id, before, after in (("removed", row, retired), ("reinstated", retired, row)):
+            records.append({**data, "eventID": event_id, "eventName": "MODIFY", "dynamodb": {**data["dynamodb"], "OldImage": before, "NewImage": after}})
     with patch.object(s.handler, "authoring_client", return_value=s.client), patch.object(s.handler, "projection_configured", return_value=True), \
             patch.object(s.handler, "schedule_projection_task", side_effect=lambda task, why: not s.refreshes.append(task)):
         for _ in range(2):
-            assert s.handler.handler({"Records": [data]}, None) == {"batchItemFailures": []}
+            assert s.handler.handler({"Records": records}, None) == {"batchItemFailures": []}
 
 
 @then("both activity partitions keep one {visibility} link change with the original date")
@@ -169,3 +168,59 @@ def source_changed(context, visibility):
     assert row["visibility"] == visibility and row["sourceId"] == "link"
     assert "publicEvidence" not in row and "https://town.example/item" not in json.dumps(row)
     assert {task["itemId"] for task in s.refreshes} == ({"a-item"} if visibility == "public" else set())
+
+@given("the link was later removed and reinstated")
+def reinstate_link(context):
+    context.restore_link = True
+
+
+@then("both stories preserve all three public changes in their own partitions")
+def three_changes(context):
+    from papyrus_content.spime_query import story_activity_page
+    s = context.published_spime
+    for story in ("a", "b"):
+        rows = story_activity_page("town", story, dynamodb=s.db, table_name="Activity")["items"]
+        assert [(r["operationId"], r["after"]) for r in rows if r["visibility"] == "public"] == [
+            ("removed", "superseded"), ("reinstated", "current"), ("change-21", "current")]
+
+
+@when("its shared backend receives the parent deletion {order} the tag and image")
+def shared_source_order(context, order):
+    from unittest.mock import patch
+    from papyrus_content.tenant_context import current_tenant_context
+    s = context.published_spime
+    source_names = ["Item", "MediaAsset", "ItemTag", "Message"]
+    env = {"PAPYRUS_TENANCY_MODE": "shared", "PAPYRUS_PRIVATE_SOURCE_TABLES": json.dumps([{"name": name, "model": name} for name in source_names])}
+    tenant = "news-a"
+    old = {"tenantId": tenant, "id": "lost", "lineageId": "story", "type": "article"}
+    parent = record("Item", 1, old=old)
+    foreign = record("Item", 2, old={**old, "tenantId": "news-b"})
+    photo = record("MediaAsset", 3, old={"id":"photo", "tenantId": tenant, "itemId": "lost", "storagePath": "media/removed"})
+    tag = record("ItemTag", 4, old={"id":"tag", "tenantId": tenant, "itemId": "lost", "tagSlug": "economy"})
+    anonymous = record("ItemTag", 5, old={"id":"untagged", "itemId":"lost", "tagSlug": "secret"})
+    switched = record("MediaAsset", 6, old={"id": "photo", "itemId": "lost", "tenantId": "news-b"},
+                      new={"id": "photo", "itemId": "lost", "tenantId": tenant, "storagePath": "media/foreign"})
+    records = [foreign, anonymous, switched] + ([parent, photo, tag] if order == "before" else [photo, tag, parent])
+    for data in records:
+        data.update(eventSource="aws:dynamodb", eventSourceARN=f'arn:aws:dynamodb:us-east-1:123456789012:table/{data["eventSourceARN"]}/stream/2026-12-01')
+    with patch.dict("os.environ", env), patch.object(s.handler, "authoring_client", side_effect=lambda: SimpleNamespace(
+            tenant_id=current_tenant_context().tenant_id, get_record=lambda model, key: None)):
+        for _ in range(2):
+            assert s.handler.handler({"Records": records}, None) == {"batchItemFailures": []}
+
+
+@then("the original tenant keeps exactly one tag change and one picture change")
+def recovered_children(context):
+    from papyrus_content.spime_query import story_activity_page
+    db = context.published_spime.db
+    rows = story_activity_page("news-a", "story", dynamodb=db, table_name="Activity")["items"]
+    assert {(r["kind"], r["sourceId"]) for r in rows} == {("image_changed", "photo"), ("tag_changed", "tag")}
+    assert len(rows) == 2 and all(r["versionId"] == "lost" and r["visibility"] == "private" for r in rows)
+
+
+@then("a different tenant and a tenantless legacy row cannot claim those changes")
+def unrelated_owner(context):
+    from papyrus_content.spime_query import story_activity_page
+    db = context.published_spime.db
+    assert not story_activity_page("news-b", "story", dynamodb=db, table_name="Activity")["items"]
+    assert not story_activity_page(None, "story", dynamodb=db, table_name="Activity")["items"]

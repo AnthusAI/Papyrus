@@ -38,7 +38,7 @@ def _published_when(client, db, table, lineage, at):
 
 
 def capture_relation(record, *, db, table, client, rollout_at, refresh):
-    from .spime_editorial_sources import capture
+    from .spime_editorial_sources import capture, owns_story_lineage
 
     at = datetime.fromtimestamp(record["dynamodb"]["ApproximateCreationDateTime"], timezone.utc).isoformat()
     def public(before, after):
@@ -64,4 +64,5 @@ def capture_relation(record, *, db, table, client, rollout_at, refresh):
         if live and live.get("itemLineageId") == lineage and live.get("tenantId") == client.tenant_id:
             refresh(live["sourceItemId"], False)
     capture(record, "SemanticRelation", tenant_id=client.tenant_id, thread_of=None, item_of=None, dynamo=db, activity_table=table,
-            relation_is_public=public, refresh=rerender, trusted_at=at)
+            relation_is_public=public, refresh=rerender, trusted_at=at,
+            owns_lineage=lambda lineage: owns_story_lineage(client, lineage))

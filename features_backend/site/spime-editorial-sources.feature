@@ -7,10 +7,10 @@ Feature: A private story timeline follows its committed newsroom records
     When the site's change feed receives the same batch twice
     Then private history points to each note and decision once and omits their text
 
-  Scenario: Related stories and image and tag changes keep their source and both sides of changes
-    Given a related story link, its removal and reinstatement, and a tag and picture replacement
+  Scenario: The private record of tag and image changes keeps their previous and next values
+    Given a tag and picture replacement on the same story
     When the site's change feed receives the same batch twice
-    Then both stories keep all link transitions and the tagged story keeps its changed metadata
+    Then the tagged story keeps its changed metadata once
 
   Scenario Outline: A related story changes the public date only when both pages were public
     Given a publication ledger and a published town budget story
@@ -33,3 +33,20 @@ Feature: A private story timeline follows its committed newsroom records
       | status   | visibility |
       | accepted | public     |
       | pending  | private    |
+
+  Scenario: Two published stories keep real changes when an editor removes and reinstates their link
+    Given a publication ledger and a published town budget story
+    And its related story was published at the instant the two were linked
+    And the link was later removed and reinstated
+    When the trusted relation stream delivers the same symmetric link twice
+    Then both stories preserve all three public changes in their own partitions
+
+  Scenario Outline: Shared history keeps a removed tag and picture when the parent version disappears first
+    Given a publication ledger and a published town budget story
+    When its shared backend receives the parent deletion <order> the tag and image
+    Then the original tenant keeps exactly one tag change and one picture change
+    And a different tenant and a tenantless legacy row cannot claim those changes
+    Examples:
+      | order  |
+      | before |
+      | after  |

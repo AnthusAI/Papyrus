@@ -1,3 +1,5 @@
+import { isSharedStack } from "../../../lib/tenant-keys";
+import { buildTenantContext, isIamIdentity } from "../shared/tenant-context";
 import { createHash } from "node:crypto";
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -92,7 +94,8 @@ export const handler = async (event: UploadEvent) => {
 
 async function createModelAttachmentUpload(event: Parameters<CreateUploadHandler>[0]) {
   const input = normalizeAttachmentInput(event.arguments);
-  await assertOwnerExists(input.ownerKind, input.ownerId);
+  const ownerTenant = await assertOwnerExists(input.ownerKind, input.ownerId);
+  if (input.role === "agent_note") assertNoteTenant(event.identity, ownerTenant);
   const put = new PutObjectCommand({
     Bucket: payloadBucketName(),
     Key: input.storagePath,
@@ -123,7 +126,8 @@ async function createModelAttachmentUpload(event: Parameters<CreateUploadHandler
 async function completeModelAttachmentUpload(event: Parameters<CompleteUploadHandler>[0]) {
   const input = normalizeAttachmentInput(event.arguments);
   assertUploadId(event.arguments.uploadId, input);
-  await assertOwnerExists(input.ownerKind, input.ownerId);
+  const ownerTenant = await assertOwnerExists(input.ownerKind, input.ownerId);
+  if (input.role === "agent_note") assertNoteTenant(event.identity, ownerTenant);
   const head = await s3.send(new HeadObjectCommand({
     Bucket: payloadBucketName(),
     Key: input.storagePath,
@@ -148,6 +152,7 @@ async function completeModelAttachmentUpload(event: Parameters<CompleteUploadHan
   assertNoDataErrors(current.errors, "get ModelAttachment");
   const record = {
     id: input.id,
+    ...(input.role === "agent_note" && ownerTenant ? { tenantId: ownerTenant } : {}),
     ...(event.arguments.provenance && input.role === "agent_note" ? {
       provenance: {
         actorKind: "agent", executionMode: event.arguments.provenance.executionMode,
@@ -186,7 +191,8 @@ async function completeModelAttachmentUpload(event: Parameters<CompleteUploadHan
 async function abortModelAttachmentUpload(event: Parameters<AbortUploadHandler>[0]) {
   const input = normalizeAttachmentInput(event.arguments);
   assertUploadId(event.arguments.uploadId, input);
-  await assertOwnerExists(input.ownerKind, input.ownerId);
+  const ownerTenant = await assertOwnerExists(input.ownerKind, input.ownerId);
+  if (input.role === "agent_note") assertNoteTenant(event.identity, ownerTenant);
   await s3.send(new DeleteObjectCommand({
     Bucket: payloadBucketName(),
     Key: input.storagePath,
@@ -207,6 +213,7 @@ async function createModelAttachmentDownload(event: Parameters<CreateDownloadHan
   assertNoDataErrors(result.errors, "get ModelAttachment");
   const attachment = result.data;
   if (!attachment) throw new Error(`ModelAttachment ${attachmentId} was not found.`);
+  if (attachment.role === "agent_note") assertNoteTenant(event.identity, attachment.tenantId || undefined);
   const storagePath = normalizeRequiredString(attachment.storagePath, "storagePath");
   if (!storagePath.startsWith("newsroom/payloads/") && !storagePath.startsWith("media/payloads/")) {
     throw new Error(`ModelAttachment ${attachmentId} is not a supported payload attachment.`);
@@ -233,7 +240,15 @@ async function createModelAttachmentDownload(event: Parameters<CreateDownloadHan
   };
 }
 
-async function assertOwnerExists(ownerKind: string, ownerId: string): Promise<void> {
+function assertNoteTenant(identity: unknown, ownerTenant: string | undefined): void {
+  if (!isSharedStack()) return;
+  const caller = identity as Record<string, unknown> | null;
+  if (!ownerTenant || buildTenantContext(caller, { explicitTenant: isIamIdentity(caller) ? ownerTenant : undefined }).tenantId !== ownerTenant) {
+    throw new Error("An agent note must belong to the caller's publication.");
+  }
+}
+
+async function assertOwnerExists(ownerKind: string, ownerId: string): Promise<string | undefined> {
   const client = await getDataClient();
   if (ownerKind === "item" && ownerId === VISUAL_STYLE_OWNER_ID) {
     // The profile is a lineage of Items, so there is no row with this id: its owner exists when the profile has any version.
@@ -246,6 +261,7 @@ async function assertOwnerExists(ownerKind: string, ownerId: string): Promise<vo
   const result = await (client.models as any)[modelName].get({ id: ownerId });
   assertNoDataErrors(result.errors, `get ${modelName}`);
   if (!result.data) throw new Error(`Cannot attach payload to missing ${modelName} ${ownerId}.`);
+  return result.data.tenantId || undefined;
 }
 
 function normalizeAttachmentInput(input: Record<string, unknown>) {

@@ -9,6 +9,10 @@ from .spime_events import event_put, make_event
 
 
 def capture_item_activity(record, old, new, *, tenant_id, table, db):
+    if record["eventName"] == "REMOVE" and old and is_story_item_type(old.get("type")):
+        from .spime_ownership import remember_deleted_version
+        remember_deleted_version(db, table, tenant_id, old)
+        return
     if new and new.get("type") == "sub-task" and new.get("tenantId") == tenant_id:
         if record["eventName"] == "INSERT":
             capture_checklist_activity(new, tenant_id, table, db)

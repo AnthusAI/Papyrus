@@ -14,6 +14,12 @@ def _object(value):
     return json.loads(value) if isinstance(value, str) else value or {}
 
 
+def owns_story_lineage(client, lineage):
+    """A tenantless adjunct must point to an Item in this publication. This query is keyed by lineage."""
+    return any(row.get("tenantId") == client.tenant_id and row.get("lineageId") == lineage
+               for row in client.iterate_newest_first("itemsByLineageAndVersion", lineage, page_size=10))
+
+
 def _changes(table, old, new, thread_of, item_of, tenant_id):
     row = new or old
     if table == "Message":
@@ -21,15 +27,21 @@ def _changes(table, old, new, thread_of, item_of, tenant_id):
             return
         thread = thread_of(row["threadId"])
         if (not thread or thread.get("tenantId") not in (None, tenant_id) or thread.get("primaryAnchorKind") != "item"
-                or thread.get("threadKind") not in {"story_reporting", "story_conversation"}):
+                or thread.get("threadKind") not in {"story_reporting", "story_conversation"} or not thread.get("primaryAnchorLineageId")):
             return
+        if tenant_id and not thread.get("tenantId"):
+            anchor = item_of(thread["primaryAnchorId"]) if thread.get("primaryAnchorId") else None
+            if not anchor or anchor.get("tenantId") != tenant_id or anchor.get("lineageId") != thread["primaryAnchorLineageId"]:
+                return
         kind = "operator_note" if row.get("authorKind") == "operator" else "story_note"
         actor = {"actorKind": "person", "actorSub": row["authorSub"]} if row.get("authorKind") == "staff" and row.get("authorSub") else None
         yield thread["primaryAnchorLineageId"], kind, {"provenance": actor, "messageKind": row.get("messageKind")}
     elif table == "ModelAttachment":
         if (new and row.get("ownerKind") == "item" and row.get("role") == "agent_note"
                 and new.get("status") in {"active", "ready"} and old.get("status") not in {"active", "ready"}):
-            yield row["ownerLineageId"], "agent_note", {"version_id": row["ownerId"], "attachmentSha256": row.get("sha256")}
+            owner = item_of(row["ownerId"])
+            if owner and owner.get("tenantId") == tenant_id and owner.get("lineageId"):
+                yield owner["lineageId"], "agent_note", {"version_id": owner["id"], "attachmentSha256": row.get("sha256")}
     elif table == "ReviewRequest":
         subject = _object(row.get("subject"))
         if not old and new and subject.get("type") == "story" and row.get("state") == "open":
@@ -55,24 +67,28 @@ def _changes(table, old, new, thread_of, item_of, tenant_id):
         if before == after:
             return
         owner = item_of(row["itemId"])
-        if owner and owner.get("tenantId") in (None, tenant_id) and owner.get("lineageId"):
-            kind = "tag_changed" if table == "ItemTag" else "image_changed"
-            yield owner["lineageId"], kind, {"version_id": owner["id"], "before": before, "after": after}
+        if owner and owner.get("tenantId") != tenant_id:
+            return
+        kind = "tag_changed" if table == "ItemTag" else "image_changed"
+        yield (owner or {}).get("lineageId"), kind, {"version_id": row["itemId"], "before": before, "after": after}
 
 
 def capture(record, table, *, tenant_id, thread_of, item_of, dynamo, activity_table,
-            relation_is_public=None, refresh=None, trusted_at=None):
+            relation_is_public=None, refresh=None, trusted_at=None, owns_lineage=None):
     """A redelivery has exactly the same key. An interrupted symmetric link can finish its second story on retry."""
     image = record["dynamodb"]
     old, new = decode_image(image.get("OldImage")) or {}, decode_image(image.get("NewImage")) or {}
     row = new or old
-    if not row or row.get("tenantId") not in (None, tenant_id):
+    if not row or any(image.get("tenantId") not in (None, tenant_id) for image in (old, new)):
         return
     # The Message stream can carry NEW_IMAGE only. A MODIFY on it is never a second posting of a note.
     if table == "Message" and record["eventName"] != "INSERT":
         return
     public = None
     for lineage, kind, details in _changes(table, old, new, thread_of, item_of, tenant_id):
+        if table in {"ReviewRequest", "SemanticRelation"} and tenant_id and not row.get("tenantId"):
+            if owns_lineage is None or not owns_lineage(lineage):
+                continue
         at = _object(row.get("answer")).get("at") if table == "ReviewRequest" else None
         at = trusted_at or at or (new.get("updatedAt") if old else new.get("createdAt"))
         if not at:
@@ -83,9 +99,14 @@ def capture(record, table, *, tenant_id, thread_of, item_of, dynamo, activity_ta
             public = bool(relation_is_public and relation_is_public(old, new))
         if public and actor:
             details["declaredProvenance"], actor = actor, None
-        event = make_event(tenant_id=tenant_id, lineage_id=lineage, at=at, kind="public_metadata_changed" if public else kind,
+        event_fields = dict(tenant_id=tenant_id, at=at, kind="public_metadata_changed" if public else kind,
                            operation_id=record["eventID"] if public else fresh_operation or record["eventID"], source_kind=table, source_id=row["id"],
                            provenance=actor, visibility="public" if public else "private", **details)
+        if lineage is None:
+            from .spime_ownership import pending_owner
+            pending_owner(dynamo, activity_table, event_fields)
+            continue
+        event = make_event(lineage_id=lineage, **event_fields)
         try:
             dynamo.put_item(**event_put(activity_table, event)["Put"])
         except ClientError as error:
