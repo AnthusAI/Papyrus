@@ -36,17 +36,17 @@ AUTH_IAM = "Writes to the site, so it runs on the command line only, with AWS cr
 SIGNED_IN = "Runs on the command line only, signed in with papyrus login or with AWS credentials (papyrus --auth iam). Add --help for its flags."
 
 
-def _wrapped(sub: str, verb: str, function: str, summary: str, lane: str, stage: str, example: str = "", *, writes: bool) -> Verb:
+def _wrapped(sub: str, verb: str, function: str, summary: str, lane: str, stage: str, example: str = "", *, writes: bool, before_site_checks: bool = False) -> Verb:
     """A command-line verb of ``system <sub> <verb>`` that passes the words after it, unparsed, to the function it always ran (``--help`` prints its usage table entry)."""
     iam = lane == OPERATOR_WRITE
     return wrapped("system", verb, function, stage, summary, f"{summary} {AUTH_IAM if iam else SIGNED_IN}", examples=(example or f"papyrus {'--auth iam ' if iam else ''}system {sub} {verb} --help",),
-                   sub_noun=sub, lane=lane, writes=writes, note="")
+                   sub_noun=sub, lane=lane, writes=writes, note="", before_site_checks=before_site_checks)
 
 
 # --- operator and session groups (PPY-6326a5): analysis, cyclotron, account and the Google secrets of a site repository ---
 OPERATOR_AND_SESSION_VERBS: tuple[Verb, ...] = (
-    _wrapped("analysis", "list-profiles", "analysis_profiles:analysis_profiles", "List the corpus analysis profiles.", CLI_ANY, "Inspect", example="papyrus system analysis list-profiles --json", writes=False),
-    _wrapped("analysis", "validate-profiles", "analysis_profiles:validate_analysis_profiles", "Check that the analysis profiles file is valid.", CLI_ANY, "Inspect", writes=False),
+    _wrapped("analysis", "list-profiles", "analysis_profiles:analysis_profiles", "List the corpus analysis profiles.", CLI_ANY, "Inspect", example="papyrus system analysis list-profiles --json", writes=False, before_site_checks=True),
+    _wrapped("analysis", "validate-profiles", "analysis_profiles:validate_analysis_profiles", "Check that the analysis profiles file is valid.", CLI_ANY, "Inspect", writes=False, before_site_checks=True),
     _wrapped("analysis", "preview-reindex", "analysis_commands:analysis_reindex_plan", "Show what a reindex of a corpus would run, and write nothing.", CLI_ANY, "Inspect",
              example="papyrus system analysis preview-reindex --profile reference-entity-graph --corpus-key news", writes=False),
     _wrapped("analysis", "check-entity-graph-run", "analysis_commands:analysis_entity_graph_preflight", "Check that an entity graph run has everything it needs.", CLI_ANY, "Inspect", writes=False),
@@ -61,11 +61,11 @@ OPERATOR_AND_SESSION_VERBS: tuple[Verb, ...] = (
     _wrapped("cyclotron", "export-priming", "priming_export:cyclotron_export_priming", "Export a publication's editor labels as priming JSON Lines.", CLI_ANY, "Operate", writes=False),
     _wrapped("cyclotron", "export-examples", "learning_classifiers_commands:cyclotron_export_examples", "Export the decisions people made as labeled examples for a classifier.", CLI_ANY, "Operate", writes=False),
     _wrapped("cyclotron", "evaluate-promotion", "learning_classifiers_commands:cyclotron_evaluate_promotion", "Check whether a trained classifier version may be promoted.", CLI_ANY, "Operate", writes=False),
-    _wrapped("account", "plan", "papyrus.account.cli:plan_command", "Read the live AWS account against its definition; report drift.", CLI_ANY, "Inspect", writes=False),
-    _wrapped("account", "apply", "papyrus.account.cli:apply_command", "Plan the account; this version reports changes and applies none.", CLI_ANY, "Operate", writes=False),
-    _wrapped("account", "write-stacks-file", "papyrus.account.cli:write_stacks_file_command", "Write infra/stacks.json, the deployer's config, from the definition.", CLI_ANY, "Operate", writes=False),
-    _wrapped("site", "set-google-secrets", "papyrus.operator.site_google_secrets:set_google_secrets_command", "Store a site's Google sign-in client id and secret.", CLI_ANY, "Operate", writes=True),
-    _wrapped("site", "check-google-secrets", "papyrus.operator.site_google_secrets:check_google_secrets_command", "Check a site's Google sign-in client id and secret.", CLI_ANY, "Inspect", writes=False),
+    _wrapped("account", "plan", "papyrus.account.cli:plan_command", "Read the live AWS account against its definition; report drift.", CLI_ANY, "Inspect", writes=False, before_site_checks=True),
+    _wrapped("account", "apply", "papyrus.account.cli:apply_command", "Plan the account; this version reports changes and applies none.", CLI_ANY, "Operate", writes=False, before_site_checks=True),
+    _wrapped("account", "write-stacks-file", "papyrus.account.cli:write_stacks_file_command", "Write infra/stacks.json, the deployer's config, from the definition.", CLI_ANY, "Operate", writes=False, before_site_checks=True),
+    _wrapped("site", "set-google-secrets", "papyrus.operator.site_google_secrets:set_google_secrets_command", "Store a site's Google sign-in client id and secret.", CLI_ANY, "Operate", writes=True, before_site_checks=True),
+    _wrapped("site", "check-google-secrets", "papyrus.operator.site_google_secrets:check_google_secrets_command", "Check a site's Google sign-in client id and secret.", CLI_ANY, "Inspect", writes=False, before_site_checks=True),
 )
 # --- end operator and session groups ---
 

@@ -74,6 +74,13 @@ Feature: Sign-in, pods, system analysis, accounts and the design system run on t
     Then the CLI succeeds with exit code 0
     And the function of "system site check-google-secrets" received the words "--site infra/site.json"
 
+  Scenario: A command that uses no Papyrus site is not refused for a site the environment names
+    Given the environment names the site "ghost.example", which the person has not signed in to
+    And the CLI records the functions that commands wrap
+    When the person types "papyrus system site check-google-secrets --site infra/site.json"
+    Then the CLI succeeds with exit code 0
+    And the function of "system site check-google-secrets" received the words "--site infra/site.json"
+
   Scenario: An agent reads the design system through the papyrus tool
     Given a site that stores a design system at version 2
     When the agent runs "figures show-design-system" on the papyrus tool

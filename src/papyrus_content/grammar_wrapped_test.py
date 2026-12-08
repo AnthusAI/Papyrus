@@ -48,3 +48,42 @@ def test_only_the_shared_helper_builds_a_wrapped_verb():
     folder = Path(__file__).parent / "grammar"
     builders = sorted(path.name for path in folder.glob("*.py") if "cli_function=" in path.read_text(encoding="utf-8"))
     assert builders == ["_wrapped.py"]
+
+
+SITE_FREE = [verb for verb in WRAPPED if verb.before_site_checks and verb.noun not in ("login", "logout", "whoami", "doctor", "links")]
+
+
+def test_the_verbs_that_use_no_site_are_the_ones_that_run_before_the_site_checks():
+    assert {verb.words for verb in SITE_FREE} >= {"system site set-google-secrets", "system site check-google-secrets", "system account plan", "system account apply",
+                                                  "system account write-stacks-file", "system analysis list-profiles", "system analysis validate-profiles",
+                                                  "pods create", "pods generate-ids", "pods check", "pods build", "procedures validate-definitions"}
+
+
+@pytest.mark.parametrize("verb", SITE_FREE, ids=lambda verb: verb.words)
+def test_a_site_set_in_the_environment_that_is_not_signed_in_does_not_refuse_a_verb_that_uses_no_site(monkeypatch, verb):
+    import io
+
+    from . import grammar_cli, navigation_commands
+
+    ran = []
+    monkeypatch.setenv("PAPYRUS_SITE", "nowhere.example.com")
+    if verb.lane == OPERATOR_WRITE:
+        monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")   # papyrus --auth iam: an operator command needs AWS credentials
+    monkeypatch.setattr(navigation_commands, "cli_site_entries", lambda: [])
+    monkeypatch.setattr(grammar_cli, "_call_function", lambda target, argv: ran.append((target.words, argv)) or 0)
+    err = io.StringIO()
+    status = grammar_cli.run(list(verb.path), out=io.StringIO(), err=err)
+    assert status == 0 and ran == [(verb.words, [])], err.getvalue()
+
+
+def test_a_verb_that_does_use_a_site_is_still_refused_for_a_site_that_is_not_signed_in(monkeypatch):
+    import io
+
+    from . import grammar_cli, navigation_commands
+
+    monkeypatch.setenv("PAPYRUS_SITE", "nowhere.example.com")
+    monkeypatch.setattr(navigation_commands, "cli_site_entries", lambda: [])
+    monkeypatch.setattr(grammar_cli, "_call_function", lambda target, argv: 0)
+    err = io.StringIO()
+    assert grammar_cli.run(["system", "content", "recount-newsroom-summary", "--dry-run"], out=io.StringIO(), err=err) != 0
+    assert "not signed in to nowhere.example.com" in err.getvalue()

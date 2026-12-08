@@ -64,16 +64,16 @@ _EXAMPLE_FLAGS = {
 }
 
 
-def _wrapped(words: str, function: str, summary: str, help_text: str, *, lane: str, writes: bool) -> Verb:
+def _wrapped(words: str, function: str, summary: str, help_text: str, *, lane: str, writes: bool, before_site_checks: bool = False) -> Verb:
     """A Deploy command: the words after it go, unparsed, to the function it always ran."""
-    return wrapped("procedures", words, function, "Deploy", summary, help_text, _EXAMPLE_FLAGS.get(words, ""), lane=lane, writes=writes)
+    return wrapped("procedures", words, function, "Deploy", summary, help_text, _EXAMPLE_FLAGS.get(words, ""), lane=lane, writes=writes, before_site_checks=before_site_checks)
 
 
 _DEFINITIONS = "agent_definitions.cli:"
 VERBS += (
     _wrapped("validate-definitions", f"{_DEFINITIONS}validate_command", "Check a folder of agent definition files offline.",
              "Usage: --dir DIR [--core DIR]. Checks the definition files (one <id>.yaml each) with no network, sign-in or model: every line of the template filled, known operations and responsibilities, "
-             "and a site that only adds to a core definition. Exits 2 when any is refused, naming each by definition and line.", lane=CLI_ANY, writes=False),
+             "and a site that only adds to a core definition. Exits 2 when any is refused, naming each by definition and line.", lane=CLI_ANY, writes=False, before_site_checks=True),
     _wrapped("apply-definitions", f"{_DEFINITIONS}apply_command", "Apply the agent definitions to the site, as its deploy does.",
              "Usage: [--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]. Each definition becomes the registered copy on an automation named for it (created "
              "disabled when the site has none); one gone from Git is retired. It never writes the agent policy. --check exits 2 when anything differs from Git.", lane=OPERATOR_WRITE, writes=True),
@@ -93,11 +93,11 @@ VERBS += (
     _wrapped("seed-required", "newsroom_commands:newsroom_seed_required_procedures", "Register the procedures every site needs.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=True),
     _wrapped("register", "site_procedures:procedures_register", "Register a Tactus procedure file on the site.",
              "Usage: --file PATH.tac --key PROCEDURE_KEY [--root DIR] [--title TEXT] [--description TEXT] [--dry-run] [--json].", lane=OPERATOR_WRITE, writes=True),
-    _wrapped("check-wake-guard", "wake_guard_check:procedures_check_wake_guard", "Check that every procedure that wakes an agent has its wake guard.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=False),
+    _wrapped("check-wake-guard", "wake_guard_check:procedures_check_wake_guard", "Check that every procedure that wakes an agent has its wake guard.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=False, before_site_checks=True),
     _wrapped("convert-run-bodies", "run_body_conversion:procedures_convert_run_bodies", "Move old run bodies to the stored form.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=True),
     _wrapped("execute-tactus", "papyrus.operator.group_commands:procedures_execute_tactus", "Run a Tactus procedure here.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=True),
-    _wrapped("check-backend-node-scripts", "policy_checks:check_backend_node_scripts", "Check the backend's Node scripts against the policy.", "Takes the flags it always took; it reads only.", lane=OPERATOR_WRITE, writes=False),
-    _wrapped("check-reference-action-contract", "policy_checks:check_reference_action_contract", "Check the Reference action contract.", "Takes the flags it always took; it reads only.", lane=OPERATOR_WRITE, writes=False),
+    _wrapped("check-backend-node-scripts", "policy_checks:check_backend_node_scripts", "Check the backend's Node scripts against the policy.", "Takes the flags it always took; it reads only.", lane=OPERATOR_WRITE, writes=False, before_site_checks=True),
+    _wrapped("check-reference-action-contract", "policy_checks:check_reference_action_contract", "Check the Reference action contract.", "Takes the flags it always took; it reads only.", lane=OPERATOR_WRITE, writes=False, before_site_checks=True),
     _wrapped("create-automation", "automations:create_command", "Create an automation record.",
              "Takes the flags it always took (--title, --procedure, --trigger and the rest); it writes unless --dry-run is given.", lane=OPERATOR_WRITE, writes=True),
     _wrapped("update-automation", "automations:update_command", "Change an automation record.", "Usage: --id AUTOMATION_ID and the fields to change; it writes unless --dry-run.", lane=OPERATOR_WRITE, writes=True),
