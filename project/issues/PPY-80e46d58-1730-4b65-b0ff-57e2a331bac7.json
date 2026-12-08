@@ -3,7 +3,7 @@
   "title": "Translate the whole site, and translate on publish",
   "description": "",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,13 +15,20 @@
       "id": "27e73b46-ab86-46de-8acb-a8dd918689ae",
       "author": "claude",
       "text": "Moved back from in progress in the sweep: work not merged and not being worked on today (last activity 2026-11-15); back to the queue.",
-      "created_at": "2026-11-20T14:03:43.000000Z",
+      "created_at": "2026-11-20T14:03:43Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f612564c-ff91-433b-93cf-e56276cb0bf6",
+      "author": "home",
+      "text": "Done on develop: feat: translate a whole site, and translate on publish (d901b0720).",
+      "created_at": "2026-12-08T21:31:06.616438Z",
       "comment_type": "default"
     }
   ],
   "created_at": "2026-11-15T07:19:26.246471Z",
-  "updated_at": "2026-11-20T14:03:43.000000Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:06.740923Z",
+  "closed_at": "2026-12-08T21:31:06.740893Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

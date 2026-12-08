@@ -3,7 +3,7 @@
   "title": "P5-09b: copy-backend: Message rows with null composite-index sort-key fields fail on the new schema; exact-key S3 selection",
   "description": "",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -26,11 +26,18 @@
       "text": "Landed: PR #183 squash-merged to develop as 58834793e2a01256794f554afebfe1cdda01ca65. Release run succeeded: npm @anthusai/papyrus 1.0.0-next.38 (next), PyPI papyrus-newsroom 1.0.0.dev38. Tests: 27 copy-backend scenarios and the backend BDD suite pass; the new Message scenario failed before the fix (2 rows rejected: composite sort key requires responseStatus). Live read-only dry run predicts 2531 Message rows given key defaults, ok=true, 0 invalid.",
       "created_at": "2026-10-10T00:26:56.293337Z",
       "comment_type": "default"
+    },
+    {
+      "id": "079e3198-6538-462d-9f59-36634474cf2f",
+      "author": "home",
+      "text": "Done on develop: fix(content): copy-backend defaults null composite sort-key fields and adds --s3-keys (PPY-2b8771) (#183) (58834793e).",
+      "created_at": "2026-12-08T21:31:04.322910Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-10T00:06:19.506436Z",
-  "updated_at": "2026-10-10T00:26:56.293888Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:04.446268Z",
+  "closed_at": "2026-12-08T21:31:04.446224Z",
   "right_now_summary": "The fix now defaults missing Message index keys, supports exact S3 keys, and passes tests and dry-run checks.",
   "right_now_updated_at": "2026-10-10T00:26:58.741657Z",
   "custom": {}

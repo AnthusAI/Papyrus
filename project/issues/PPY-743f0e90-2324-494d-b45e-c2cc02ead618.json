@@ -3,7 +3,7 @@
   "title": "Build the site cyclotron definition from the Section list",
   "description": "Backend. One CyclotronDefinition for the whole site: one binary classifier per enabled NewsroomSection (question and rubric seeded from the Section's editorial mission, policy and kill criteria) and one multi-class 'section' classifier whose labels are the Section ids. Config: relevanceCyclotron stays for the relevance question; add siteCyclotron with the same enabled flag, daily cap and approvedProofPath. Replaces the single-classifier assumption (classifiers[0]) across relevance_sweep, relevance_decisions and relevance_shadow.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Applied 11-02: some sections are formats, not topics (Distinctive's Before You File, Pilobolus's Field Notes), so no Reference should be classified into them. NewsroomSection has no setting for this, and the sweep derives a classifier from every enabled section. Add a per-section switch when the site cyclotron definition is built.",
       "created_at": "2026-11-02T19:00:07.523700Z",
       "comment_type": "default"
+    },
+    {
+      "id": "392b3458-a42a-4d9e-9256-bf60f0fe1af5",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #315 from AnthusAI/feature/PPY-743f0e-site-cyclotron-definition (0d6933c24).",
+      "created_at": "2026-12-08T21:30:57.756487Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-18T20:12:56.148824Z",
-  "updated_at": "2026-11-02T19:00:07.525765Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:30:57.881997Z",
+  "closed_at": "2026-12-08T21:30:57.881961Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},
