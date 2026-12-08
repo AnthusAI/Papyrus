@@ -134,11 +134,14 @@ class StaffSystemReads:
     def system_corpora_status(self, principal, *, corpusKey: str | None = None) -> dict:
         from .catalog import catalog_items
         from .corpora import parse_s3_uri
+        from .steering import VALID_CORPUS_ROLES
         from .mcp_tools import NotFound
         from .tenant_knowledge_keys import corpus_key_of, own_corpora
 
         self._require_site_admin(principal)
-        rows = own_corpora(self.client.list_records("KnowledgeCorpus"), getattr(self.client, "tenant_id", None))
+        # One index read for each corpus role (a small partition), never the whole table.
+        found = [row for role in sorted(VALID_CORPUS_ROLES) for row in self.client.list_by_index("knowledgeCorporaByRoleAndName", role)]
+        rows = own_corpora(found, getattr(self.client, "tenant_id", None))
         wanted = [row for row in rows if not corpusKey or corpus_key_of(str(row.get("id") or "")) == corpusKey]
         if corpusKey and not wanted:
             raise NotFound(f"This site has no corpus {corpusKey}.", field="corpusKey")

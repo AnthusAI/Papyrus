@@ -41,9 +41,9 @@ class Client:
     def __init__(self, corpora=(), settings=None):
         self.corpora, self.settings = list(corpora), settings
 
-    def list_records(self, model):
-        assert model == "KnowledgeCorpus"
-        return self.corpora
+    def list_by_index(self, index, value, **options):
+        assert index == "knowledgeCorporaByRoleAndName"
+        return [row for row in self.corpora if row.get("role") == value]
 
     def graphql(self, query, variables=None):
         if "GetEditorialCheckSettings" in query:
@@ -114,8 +114,8 @@ class S3:
 def test_corpora_status_reads_records_and_catalog_heads_without_whole_table_reads():
     catalog = json.dumps({"items": [{"item_id": "a"}, {"item_id": "b"}]}).encode()
     s3 = S3({"corpora/news/metadata/catalog.json": catalog, "corpora/huge/metadata/catalog.json": 9 * 1024 * 1024})
-    client = Client(corpora=[{"id": "knowledge-corpus-news", "role": "canonical", "itemCount": 2}, {"id": "knowledge-corpus-gone", "role": "research", "itemCount": 5},
-                             {"id": "knowledge-corpus-huge", "role": "research", "itemCount": 1}, {"id": "knowledge-corpus-off", "role": "research", "itemCount": 3}])
+    client = Client(corpora=[{"id": "knowledge-corpus-news", "role": "canonical", "itemCount": 2}, {"id": "knowledge-corpus-gone", "role": "source", "itemCount": 5},
+                             {"id": "knowledge-corpus-huge", "role": "supporting", "itemCount": 1}, {"id": "knowledge-corpus-off", "role": "archive", "itemCount": 3}])
     result = staff(client, s3=s3).system_corpora_status(ADMIN)
     by_key = {item["key"]: item for item in result["corpora"]}
     assert by_key["news"]["catalog"]["items"] == 2 and by_key["news"]["issues"] == [] and by_key["news"]["s3Prefix"] == "s3://site-bucket/corpora/news/"
