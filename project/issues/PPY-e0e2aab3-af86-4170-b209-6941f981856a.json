@@ -1,0 +1,23 @@
+{
+  "id": "PPY-e0e2aab3-af86-4170-b209-6941f981856a",
+  "title": "papyrus today dumps 181 KB (176 unacknowledged attention items), overflowing agent context",
+  "description": "## User impact\nCalling `papyrus today` on `papyrus-mom` returned **181,361 bytes (181 KB)** of JSON, overflowing the MCP context threshold and spilling to a file on disk.\n\nBreakdown of the live response:\n- `waiting`: 3,830 bytes (4 items)\n- `rows`: 677 bytes (2 items)\n- `didNotRun`: 518 bytes (3 items)\n- `attention`: **175,585 bytes (176 items)**\n\n## Expected behavior (Product / User acceptance)\n1. Keep `papyrus today` compact by default (~5–10 KB): return `attentionCount` (total count) plus the top N (e.g. 10) most recent or highest-priority `attention` items, with a note/flag (`--attention-limit N` or `--all-attention`) to page through the rest on demand.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T20:44:39.110582Z",
+  "updated_at": "2026-12-08T20:44:39.110680Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
