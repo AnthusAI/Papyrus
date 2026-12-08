@@ -97,7 +97,6 @@ def stores_design_system(context, number):
 @when('the agent runs "{command}" on the papyrus tool')
 def tool_runs(context, command):
     staff = mcp_tools.StaffReads(object())
-    staff.unified_tools = True
     context.tool_answer = mcp_tools.call_tool(mcp_tools.Principal("staff", "agent", is_agent=True), "papyrus", {"command": command}, staff=staff)
 
 
