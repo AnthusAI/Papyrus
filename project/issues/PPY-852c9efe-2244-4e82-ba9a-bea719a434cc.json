@@ -3,7 +3,7 @@
   "title": "02 · Release and verify the schema on Machines on Machines",
   "description": "After schema review, identify exact engine release contents, site pins and target backend. Obtain release approval, run normal engine/site promotion, verify deployed fields, permissions and pre-feature client behavior with a controlled story. Record release SHA, site deployment and checks. This is production cycle one.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -15,9 +15,22 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "160a20f4-5e9a-4db4-83fe-58356b585302",
+      "author": "ryan",
+      "text": "Cycle one authorized by Ryan. Target is the Machines on Machines main branch. Schema PR https://github.com/AnthusAI/Papyrus/pull/2233. The existing live client read passed. The rollout timestamp is reserved for the feature release.",
+      "created_at": "2026-12-08T17:58:16.143038Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "spimes"
+      }
+    }
+  ],
   "created_at": "2026-12-08T17:22:38.688159Z",
-  "updated_at": "2026-12-08T17:22:38.827940Z",
+  "updated_at": "2026-12-08T17:58:16.143481Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
