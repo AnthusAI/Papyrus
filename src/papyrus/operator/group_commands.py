@@ -1,7 +1,7 @@
 """The subcommands of each `papyrus <group>`, one place for dispatch and for `--help`."""
 from __future__ import annotations
 
-CONTENT_GROUPS_BY_PAPYRUS_GROUP = {"stories": "stories", "analysis": "analysis"}
+CONTENT_GROUPS_BY_PAPYRUS_GROUP = {"stories": "stories"}
 
 # --- PPY-50ce3b: the commands that ran the newsroom CLI, as functions the operator verbs of the grammar call with the words after the verb ---
 def _newsroom(argv: list[str]) -> int:
@@ -43,24 +43,15 @@ COMMAND_USAGE = {
   ("references", "check-links"): "--reference ID | --corpus-id ID [--json]  (read only; lists Reference concept tags that are not the official shape)",
   ("stories", "note"): "--story LINEAGE --body TEXT|--body-file FILE [--summary TEXT] [--kind note|...] [--reference LINEAGE] [--version N]  (a person's note; the newsroom names you from your sign-in; an AI agent uses agent-note)",
   ("stories", "agent-note"): "--story LINEAGE --agent NAME --body TEXT|--body-file FILE [--summary TEXT] [--reference LINEAGE] [--version N] [--dry-run]  (an AI agent's note, shown labelled as AI; never a Message)",
-  ("site", "google-secrets"): "set|check [--site PATH] [--profile NAME] [--account ID] [--region R] [--app-id ID] [--branch NAME] [--client-id ID] [--secret-stdin]",
 }
 
 
 def group_subcommands(group: str) -> list[str] | None:
   """Subcommand names of a group that has no argparse parser, or None when the group is unknown."""
-  if group == "site":
-    return ["google-secrets"]
-  if group == "design-system":
-    from papyrus_content.figures.design_system_cli import COMMANDS as DESIGN_SYSTEM_COMMANDS
-
-    return list(DESIGN_SYSTEM_COMMANDS)
   if group in CONTENT_GROUPS_BY_PAPYRUS_GROUP:
     from papyrus_content.cli import PORTED_COMMANDS
 
     names = sorted(route.split(":", 1)[1] for route in PORTED_COMMANDS if route.split(":", 1)[0] == group)
-    if group == "analysis":
-      names = sorted({*names, "test"})
     return names
   return None
 
@@ -73,7 +64,6 @@ def generic_group_help(group: str) -> str | None:
   for name in names:
     usage = COMMAND_USAGE.get((group, name))
     lines.append(f"  {name}" + (f"  {usage}" if usage else ""))
-  if group not in {"site"}:
-    lines.append("")
-    lines.append("Mutating commands write by default; pass --dry-run to preview.")
+  lines.append("")
+  lines.append("Mutating commands write by default; pass --dry-run to preview.")
   return "\n".join(lines)

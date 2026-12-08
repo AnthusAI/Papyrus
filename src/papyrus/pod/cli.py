@@ -1,4 +1,4 @@
-"""``papyrus pod init|id|check|build|load``: work on a folder of notes. ``init``, ``id``, ``check`` and ``build``'s refusal need no sign-in, no site and no
+"""``papyrus pods create|generate-ids|check|build|load``: work on a folder of notes. ``create``, ``generate-ids``, ``check`` and ``build``'s refusal need no sign-in, no site and no
 network, and ``check`` only reads. ``load`` signs in to a site and writes its notes there as private newsroom data (``load.py``).
 
 Exit status: 0 for success, 1 when ``check`` found problems, 2 for a command that could not run (the operator-error status).
@@ -19,29 +19,27 @@ from .load import apply_plan, commit_of, plan_load, refuse_private, render
 
 ROUTES = {"init": {}, "id": {}, "check": {}, "build": {}, "load": {}}
 USAGE = {
-    "init": "papyrus pod init POD --id-base URL [--namespace URL]",
-    "id": "papyrus pod id POD [N]",
-    "check": "papyrus pod check POD",
-    "build": "papyrus pod build POD",
-    "load": "papyrus pod load POD [--dry-run] [--tenant ID]",
+    "init": "papyrus pods create POD --id-base URL [--namespace URL]",
+    "id": "papyrus pods generate-ids POD [N]",
+    "check": "papyrus pods check POD",
+    "build": "papyrus pods build POD",
+    "load": "papyrus pods load POD [--dry-run] [--tenant ID]",
 }
-
-
-def route_tree() -> dict:
-    return {name: dict(node) for name, node in ROUTES.items()}
+# The words a person types for each internal name (the grammar's pods group).
+WORDS = {"init": "create", "id": "generate-ids", "check": "check", "build": "build", "load": "load"}
 
 
 def command(argv: list[str], *, stdout: TextIO | None = None) -> int:
     out = stdout or sys.stdout
     if not argv or argv[0] not in ROUTES:
-        raise ValueError("papyrus pod requires <command>: init, id, check, build or load.")
+        raise ValueError("papyrus pods requires <command>: create, generate-ids, check, build or load.")
     name, rest = argv[0], argv[1:]
     return {"init": _init, "id": _id, "check": _check, "build": _build, "load": _load}[name](rest, out)
 
 
 def _pod_argument(args: list[str], name: str) -> Path:
     if not args or args[0].startswith("-"):
-        raise ValueError(f"papyrus pod {name} requires POD, the folder of notes.")
+        raise ValueError(f"papyrus pods {WORDS[name]} requires POD, the folder of notes.")
     return Path(args[0])
 
 
@@ -58,14 +56,14 @@ def _init(args: list[str], out: TextIO) -> int:
     while rest:
         flag, separator, inline = rest[0].partition("=")
         if flag not in ("--id-base", "--namespace"):
-            raise ValueError(f"papyrus pod init does not take {rest[0]!r}; the usage is {USAGE['init']}.")
+            raise ValueError(f"papyrus pods create does not take {rest[0]!r}; the usage is {USAGE['init']}.")
         value, rest = (inline, rest[1:]) if separator else (rest[1] if len(rest) > 1 else "", rest[2:])
         if flag == "--id-base":
             base = value
         else:
             namespace = value
     if not base:
-        raise ValueError("papyrus pod init requires --id-base URL, the address every note id starts with, such as https://example.org/id/.")
+        raise ValueError("papyrus pods create requires --id-base URL, the address every note id starts with, such as https://example.org/id/.")
     namespace_error = context.namespace_problem(namespace) if namespace else None
     if namespace_error:
         raise OperatorError(f"--namespace: {namespace_error}. Nothing was written.")
@@ -89,15 +87,15 @@ def _id(args: list[str], out: TextIO) -> int:
     pod = _pod_argument(args, "id")
     rest = args[1:]
     if len(rest) > 1:
-        raise ValueError(f"papyrus pod id does not take {rest[1]!r}; the usage is {USAGE['id']}.")
+        raise ValueError(f"papyrus pods generate-ids does not take {rest[1]!r}; the usage is {USAGE['id']}.")
     count = 1
     if rest:
         if not rest[0].isdecimal() or int(rest[0]) < 1:
-            raise ValueError(f"papyrus pod id takes a whole number of ids, one or more; got {rest[0]!r}.")
+            raise ValueError(f"papyrus pods generate-ids takes a whole number of ids, one or more; got {rest[0]!r}.")
         count = int(rest[0])
     root = _existing(pod) / profile.CONTEXT_FILE
     if not root.is_file():
-        raise OperatorError(f"{pod} has no {profile.CONTEXT_FILE}; run `papyrus pod init {pod} --id-base URL` first. No id was made.")
+        raise OperatorError(f"{pod} has no {profile.CONTEXT_FILE}; run `papyrus pods create {pod} --id-base URL` first. No id was made.")
     declared, problems = context.read_root(root)
     if not declared.id_base:
         raise OperatorError(f"{root} does not name a usable id base ({'; '.join(problems)}). No id was made.")
@@ -109,7 +107,7 @@ def _id(args: list[str], out: TextIO) -> int:
 def _check(args: list[str], out: TextIO) -> int:
     pod = _pod_argument(args, "check")
     if len(args) > 1:
-        raise ValueError(f"papyrus pod check does not take {args[1]!r}; the usage is {USAGE['check']}.")
+        raise ValueError(f"papyrus pods check does not take {args[1]!r}; the usage is {USAGE['check']}.")
     report = check_pod(_existing(pod))
     print(f"pod: {report.pod}", file=out)
     if report.level == 0:
@@ -132,9 +130,9 @@ def _check(args: list[str], out: TextIO) -> int:
 def _build(args: list[str], out: TextIO) -> int:
     pod = _pod_argument(args, "build")
     if len(args) > 1:
-        raise ValueError(f"papyrus pod build does not take {args[1]!r}; the usage is {USAGE['build']}.")
+        raise ValueError(f"papyrus pods build does not take {args[1]!r}; the usage is {USAGE['build']}.")
     refuse_private(_existing(pod), "build")
-    raise OperatorError(f"{pod} names a site, but building a site from a pod is not part of papyrus pod yet. Nothing was built.")
+    raise OperatorError(f"{pod} names a site, but building a site from a pod is not part of papyrus pods yet. Nothing was built.")
 
 
 def _load(args: list[str], out: TextIO) -> int:
@@ -151,7 +149,7 @@ def _load(args: list[str], out: TextIO) -> int:
             value, options = (inline, options[1:]) if separator else (options[1] if len(options) > 1 else "", options[2:])
             tenant = value
         else:
-            raise ValueError(f"papyrus pod load does not take {options[0]!r}; the usage is {USAGE['load']}.")
+            raise ValueError(f"papyrus pods load does not take {options[0]!r}; the usage is {USAGE['load']}.")
     if tenant == "":
         raise ValueError("--tenant takes a tenant id.")
     commit = commit_of(_existing(pod))
@@ -168,3 +166,25 @@ def _load(args: list[str], out: TextIO) -> int:
         apply_plan(plan, plan.client)
     render(plan, out, dry_run=dry_run)
     return 0
+
+
+# --- operator and session groups (PPY-6326a5): the grammar's pods verbs pass the words after them to the one command above ---
+def create_command(argv: list[str]) -> int:
+    return command(["init", *argv])
+
+
+def generate_ids_command(argv: list[str]) -> int:
+    return command(["id", *argv])
+
+
+def check_command(argv: list[str]) -> int:
+    return command(["check", *argv])
+
+
+def build_command(argv: list[str]) -> int:
+    return command(["build", *argv])
+
+
+def load_command(argv: list[str]) -> int:
+    return command(["load", *argv])
+# --- end operator and session groups ---

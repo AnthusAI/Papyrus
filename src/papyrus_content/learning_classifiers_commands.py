@@ -1,4 +1,4 @@
-"""``papyrus cyclotron export-examples`` and ``papyrus cyclotron evaluate-promotion`` for the learning classifiers.
+"""``papyrus system cyclotron export-examples`` and ``papyrus system cyclotron evaluate-promotion`` for the learning classifiers.
 
 The central retraining path of PPY-c6aced has no periodic export for these classifiers yet, so the export is a command a retraining round
 calls. ``export-examples`` writes the training split by default, so the held-out decisions are never trained on; ``evaluate-promotion`` takes
@@ -40,7 +40,7 @@ def classifier_option(options: dict[str, Any], usage: str) -> str:
 
 
 def cyclotron_export_examples(flags: list[str]) -> None:
-    """papyrus cyclotron export-examples --classifier reference-link-fit|idea-pack-fit --corpus-id ID [--split train|held-out|all] [--held-out-share 0.3] [--out FILE]"""
+    """papyrus system cyclotron export-examples --classifier reference-link-fit|idea-pack-fit --corpus-id ID [--split train|held-out|all] [--held-out-share 0.3] [--out FILE]"""
     options = parse_options(flags)
     classifier_id = classifier_option(options, cyclotron_export_examples.__doc__ or "")
     split = normalize_string(options.get("split")) or "train"
@@ -67,7 +67,7 @@ def read_probabilities(path: str) -> dict[str, float]:
 
 
 def cyclotron_evaluate_promotion(flags: list[str]) -> None:
-    """papyrus cyclotron evaluate-promotion --classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR [--held-out-share 0.3]"""
+    """papyrus system cyclotron evaluate-promotion --classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR [--held-out-share 0.3]"""
     options = parse_options(flags)
     classifier_id = classifier_option(options, cyclotron_evaluate_promotion.__doc__ or "")
     predictions, store = normalize_string(options.get("predictions")), normalize_string(options.get("store"))

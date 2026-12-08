@@ -13,17 +13,7 @@ Operator groups:
   guide         Print the agent CLI guide (papyrus guide --list; papyrus guide TASK)
   references    Show references (local pod or cloud GraphQL) and curate them; list and search them with `references list` and `references search` (signed in)
   knowledge     Knowledge query and steering utilities
-  analysis      Analysis and reindex tooling
-  pod           A folder of Markdown notes as a pod: start one, mint ids, check it (pod init|id|check; files only, no sign-in)
-  account       A customer's AWS account as one checked-in definition: read it against the live account (account plan|up|render; plan and up only read)
-  design-system The site's design system for figures, kept in the backend (design-system show|pull|push)
   editorial     Editorial context and quality loop commands
-  site          Site repository operations (site google-secrets set|check)
-  links         Console addresses of a Story, Reference, Concept, Assignment or review item (links --story|--reference|--concept|--assignment|--review)
-  login         Google newsroom sign-in using a configured native OAuth client
-  logout        Remove the local user session and attempt provider revocation
-  whoami        Renew and identify the selected newsroom user
-  auth status   Inspect the selected user session without opening a browser
 
 Signing in (which lane a command calls the site with):
   Signed in (the default): `papyrus login SITE` once, then every command runs as you. With no session a command refuses.

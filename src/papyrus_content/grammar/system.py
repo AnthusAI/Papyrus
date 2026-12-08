@@ -4,7 +4,7 @@ Four reads, for the site's admin group over the hosted tools. Every other comman
 credentials (``papyrus --auth iam system ...``) and hands its flags to the command it replaced (``system_cli.py``); ``--help`` on each prints that command's flags.
 """
 from . import tolerant
-from ..command_registry import OPERATOR_WRITE, SYSTEM_READ, Former, Group, Verb
+from ..command_registry import CLI_ANY, OPERATOR_WRITE, SYSTEM_READ, Former, Group, Verb
 from ._wrapped import wrapped
 
 GROUP = Group("system", "System & Navigation", "Deployments, costs and site settings.", ("Inspect", "Operate"), {
@@ -14,9 +14,14 @@ GROUP = Group("system", "System & Navigation", "Deployments, costs and site sett
     "config": "The site's deployed configuration and settings.",
     "pages": "Rendering, projecting and checking the site's pages.",
     "content": "Content maintenance: imports, exports, conversions and backfills.",
-    "site": "Copying a whole site.",
+    "site": "Copying a whole site, and its Google sign-in secrets.",
     "search-document": "The derived document that stories and references list and search read.",
     "messages": "Message maintenance: imports, exports and backfills.",
+    # --- operator and session groups (PPY-6326a5) ---
+    "analysis": "Corpus analysis profiles, reindex runs and the entity graph.",
+    "cyclotron": "Examples and promotion checks for the Cyclotron classifiers.",
+    "account": "The AWS account definition: plan, apply and the stacks file.",
+    # --- end operator and session groups ---
 }, cli_migrated=True)
 
 ADMIN = "For the site's admin group over the hosted tools; on the command line it runs with whatever credentials you have."
@@ -29,7 +34,45 @@ def _operator(sub: str, verb: str, function: str, summary: str, stage: str = "Op
                 cli_function=f"system_cli:{function}")
 
 
-VERBS: tuple[Verb, ...] = (
+AUTH_IAM = "Writes to the site, so it runs on the command line only, with AWS credentials (papyrus --auth iam)."
+SIGNED_IN = "Runs on the command line only, signed in with papyrus login or with AWS credentials (papyrus --auth iam). Add --help for its flags."
+
+
+def _wrapped(sub: str, verb: str, function: str, summary: str, writes_site: bool, stage: str, example: str = "") -> Verb:
+    """A command-line verb of ``system <sub> <verb>`` that passes the words after it, unparsed, to the function it always ran (``--help`` prints its usage table entry)."""
+    words = f"system {sub} {verb}"
+    note = AUTH_IAM if writes_site else SIGNED_IN
+    return Verb("", "system", verb, stage, summary, f"{summary} {note}", (example or f"papyrus {'--auth iam ' if writes_site else ''}{words} --help",), sub_noun=sub,
+                lane=OPERATOR_WRITE if writes_site else CLI_ANY, cli_function=function)
+
+
+# --- operator and session groups (PPY-6326a5): analysis, cyclotron, account and the Google secrets of a site repository ---
+OPERATOR_AND_SESSION_VERBS: tuple[Verb, ...] = (
+    _wrapped("analysis", "list-profiles", "analysis_profiles:analysis_profiles", "List the corpus analysis profiles.", False, "Inspect", example="papyrus system analysis list-profiles --json"),
+    _wrapped("analysis", "validate-profiles", "analysis_profiles:validate_analysis_profiles", "Check that the analysis profiles file is valid.", False, "Inspect"),
+    _wrapped("analysis", "preview-reindex", "analysis_commands:analysis_reindex_plan", "Show what a reindex of a corpus would run, and write nothing.", False, "Inspect",
+             example="papyrus system analysis preview-reindex --profile reference-entity-graph --corpus-key news"),
+    _wrapped("analysis", "check-entity-graph-run", "analysis_commands:analysis_entity_graph_preflight", "Check that an entity graph run has everything it needs.", False, "Inspect"),
+    _wrapped("analysis", "list-graph-artifacts", "analysis_commands:analysis_graph_artifacts", "List the imported graph artifacts, newest first.", False, "Inspect"),
+    _wrapped("analysis", "check-entity-graph", "analysis_commands:analysis_doctor_entity_graph", "Check the entity graph against the accepted References.", False, "Inspect"),
+    _wrapped("analysis", "create-reindex-assignment", "analysis_commands:analysis_create_reindex_assignment", "Create the Assignment that runs a reindex.", True, "Operate"),
+    _wrapped("analysis", "run-profile", "analysis_commands:analysis_run_now", "Run one analysis profile now.", True, "Operate",
+             example="papyrus --auth iam system analysis run-profile --profile reference-entity-graph"),
+    _wrapped("analysis", "run-assignment", "analysis_commands:analysis_execute_assignment", "Run an analysis Assignment.", True, "Operate"),
+    _wrapped("analysis", "publish-graph-snapshot", "analysis_commands:analysis_publish_graph_snapshot", "Publish an extraction snapshot as a graph artifact.", True, "Operate"),
+    _wrapped("analysis", "import-graph-artifact", "analysis_commands:analysis_import_graph_artifact", "Import a graph artifact into the site's Concepts and relations.", True, "Operate"),
+    _wrapped("cyclotron", "export-priming", "priming_export:cyclotron_export_priming", "Export a publication's editor labels as priming JSON Lines.", False, "Operate"),
+    _wrapped("cyclotron", "export-examples", "learning_classifiers_commands:cyclotron_export_examples", "Export the decisions people made as labeled examples for a classifier.", False, "Operate"),
+    _wrapped("cyclotron", "evaluate-promotion", "learning_classifiers_commands:cyclotron_evaluate_promotion", "Check whether a trained classifier version may be promoted.", False, "Operate"),
+    _wrapped("account", "plan", "papyrus.account.cli:plan_command", "Read the live AWS account against its definition; report drift.", False, "Inspect"),
+    _wrapped("account", "apply", "papyrus.account.cli:apply_command", "Plan the account; this version reports changes and applies none.", False, "Operate"),
+    _wrapped("account", "write-stacks-file", "papyrus.account.cli:write_stacks_file_command", "Write infra/stacks.json, the deployer's config, from the definition.", False, "Operate"),
+    _wrapped("site", "set-google-secrets", "papyrus.operator.site_google_secrets:set_google_secrets_command", "Store a site's Google sign-in client id and secret.", False, "Operate"),
+    _wrapped("site", "check-google-secrets", "papyrus.operator.site_google_secrets:check_google_secrets_command", "Check a site's Google sign-in client id and secret.", False, "Inspect"),
+)
+# --- end operator and session groups ---
+
+VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
     Verb("system:deployments-status", "system", "status", "Inspect", "Show the recent build and deploy jobs.",
          f"Show the recent jobs of each configured build: the CMS, the reader and the staging build, each with status, kind, commit and times. --limit sets how many jobs to show per build (1 to 20, default 5). {ADMIN}",
          ("papyrus system deployments status", "papyrus system deployments status --limit 10"), sub_noun="deployments", lane=SYSTEM_READ),
@@ -123,9 +166,30 @@ VERBS += (
 )
 # --- end remaining editorial groups ---
 
-FORMER: tuple[Former, ...] = (
     Former("ops", (), "is gone. Its commands moved to papyrus system and papyrus knowledge; run papyrus system --help."),
-    Former("ops content publish", ("stories publish",)), Former("ops content unpublish", ("stories unpublish",)), Former("ops content refresh", ("stories refresh-page",)),
+# --- operator and session groups (PPY-6326a5) ---
+OPERATOR_AND_SESSION_FORMER: tuple[Former, ...] = (
+    Former("analysis", (), "moved to papyrus system analysis; run papyrus system analysis --help."),
+    Former("analysis profiles", ("system analysis list-profiles",)), Former("analysis validate-profiles", ("system analysis validate-profiles",)),
+    Former("analysis reindex-plan", ("system analysis preview-reindex",)), Former("analysis preview-reindex", ("system analysis preview-reindex",)),
+    Former("analysis create-reindex-assignment", ("system analysis create-reindex-assignment",)), Former("analysis run-now", ("system analysis run-profile",)),
+    Former("analysis execute-assignment", ("system analysis run-assignment",)), Former("analysis entity-graph-preflight", ("system analysis check-entity-graph-run",)),
+    Former("analysis graph-artifacts", ("system analysis list-graph-artifacts",)), Former("analysis publish-graph-snapshot", ("system analysis publish-graph-snapshot",)),
+    Former("analysis import-graph-artifact", ("system analysis import-graph-artifact",)), Former("analysis doctor-entity-graph", ("system analysis check-entity-graph",)),
+    Former("analysis test", (), "was removed: it only ran unit tests. Run npm run test:categories or npm run test:identifier-backfill."),
+    Former("cyclotron", (), "moved to papyrus system cyclotron."),
+    Former("cyclotron export-priming", ("system cyclotron export-priming",)), Former("cyclotron export-examples", ("system cyclotron export-examples",)),
+    Former("cyclotron evaluate-promotion", ("system cyclotron evaluate-promotion",)),
+    Former("account", (), "moved to papyrus system account."),
+    Former("account plan", ("system account plan",)), Former("account up", ("system account apply",)), Former("account render", ("system account write-stacks-file",)),
+    Former("site", (), "moved to papyrus system site."),
+    Former("site google-secrets", ("system site set-google-secrets", "system site check-google-secrets")),
+)
+# --- end operator and session groups ---
+
+FORMER: tuple[Former, ...] = OPERATOR_AND_SESSION_FORMER + (
+    Former("ops", (), "is gone. Its commands moved to papyrus system and papyrus knowledge; run papyrus system --help."),
+        Former("ops content publish", ("stories publish",)), Former("ops content unpublish", ("stories unpublish",)), Former("ops content refresh", ("stories refresh-page",)),
     Former("ops content update-live", ("system pages update-live",)), Former("ops content rerender", ("system pages rerender",)),
     Former("ops content inspect-page", ("system pages inspect",)), Former("ops content project", ("system pages project",)),
     Former("ops content renditions", ("system pages create-renditions",)), Former("ops content rebuild", ("system deployments start-rebuild",)),

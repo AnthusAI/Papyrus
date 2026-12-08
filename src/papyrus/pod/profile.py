@@ -122,7 +122,7 @@ POD_MODE = "manual"
 # An attempt is a person's line: `<number> <time> <outcome> [by <name> | <code>]`.
 ATTEMPT_OUTCOMES = ("sent", "refused")
 
-# The `papyrus` prefix is the pod's own vocabulary namespace (chosen at `pod init`, recorded in its generated context); the rest are fixed.
+# The `papyrus` prefix is the pod's own vocabulary namespace (chosen at `pods create`, recorded in its generated context); the rest are fixed.
 NAMESPACE_PREFIX = "papyrus"
 FIXED_PREFIXES = {
     "schema": "https://schema.org/",

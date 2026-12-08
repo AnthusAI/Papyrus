@@ -336,7 +336,7 @@ NEW_NAMES = {
     "images:list-candidates": ["images list-candidates"], "images:show-candidate": ["images show-candidate"], "images:select": ["images select"],
     "images:apply": ["images apply"], "images:discard": ["images discard"], "images:resolve-style": ["images resolve-style"], "images:draft-style": ["images draft-style"],
     "images:add-style-example": ["images add-style-example"], "images:remove-style-example": ["images remove-style-example"], "images:upload-picture": ["images upload-picture"],
-    "figures:check": ["figures check"], "figures:show-rules": ["figures show-rules"], "figures:show-primitives": ["figures show-primitives"], "figures:render": ["figures render"],
+    "figures:check": ["figures check"], "figures:show-rules": ["figures show-rules"], "figures:show-primitives": ["figures show-primitives"], "figures:show-design-system": ["figures show-design-system"], "figures:render": ["figures render"],
     "figures:show-directive": ["figures show-directive"], "figures:localize": ["figures localize"], "figures:save-variant": ["figures save-variant"],
     "guidelines:show": ["guidelines show"], "guidelines:resolve": ["guidelines resolve"], "guidelines:list-versions": ["guidelines list-versions"], "guidelines:diff": ["guidelines diff"],
     "guidelines:save-version": ["guidelines save-version"], "guidelines:check-draft": ["guidelines check-draft"], "guidelines:run-editorial-checks": ["guidelines run-editorial-checks"],
@@ -595,6 +595,10 @@ def test_operator_verbs_keep_every_flag_of_their_old_usage_line():
         assert entry is not None and "papyrus " + verb.words in entry.render(), verb.words
 
 
+# The site-writing analysis verbs (the operator and session slice): they run only with --auth iam.
+ANALYSIS_WRITES = {f"system analysis {name}" for name in ("create-reindex-assignment", "run-profile", "run-assignment", "publish-graph-snapshot", "import-graph-artifact")}
+
+
 def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     from .command_registry import GRAMMAR, OPERATOR_WRITE, SYSTEM_READ
 
@@ -603,7 +607,8 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     assert all(verb.access == "read" and verb.command.writes == "reads" and verb.command.named_tool is False for verb in reads)
     operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
     assert len(operators) == 27 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
-    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild"}
+    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", *ANALYSIS_WRITES}
+
 
 
 # --- the remaining editorial groups (PPY-e509d3) -----------------------------------------------------------------------------------------------------

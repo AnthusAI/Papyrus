@@ -320,6 +320,10 @@ class Verb:
     # site makes its own client when it needs one, so the old offline commands keep working with no site selected.
     local: bool = False
     # --- end PPY-9ee137 ---
+    # --- operator and session groups (PPY-6326a5) ---
+    # True: the verb runs before the checkout root guard and before any --site check (login, logout, whoami, doctor and links always did).
+    before_site_checks: bool = False
+    # --- end operator and session groups ---
 
     @property
     def path(self) -> tuple[str, ...]:
@@ -370,6 +374,8 @@ from .grammar import (  # noqa: E402
     procedures as _procedures,
     monitors as _monitors,
     announcements as _announcements,
+    session as _session,
+    pods as _pods,
 )
 from .grammar import images as _images, figures as _figures, guidelines as _guidelines  # noqa: E402
 # --- remaining editorial groups (PPY-e509d3) ---
@@ -391,10 +397,12 @@ _GROUP_MODULES = (
     _monitors,
     _knowledge,
     _announcements,
+    _pods,
     _images,
     _figures,
     _guidelines,
     _sites,
+    _session,
     _system,
     _search_verbs,   # verbs only (no GROUP): stories list/search, references list/search (PPY-388a28)
     _stories_extra,  # verbs only (no GROUP): stories suggest-rating, confirm-rating, raise-rating-review, backfill-reference-links (PPY-e509d3)
@@ -403,7 +411,13 @@ _GROUP_MODULES = (
     _videos,
     _readers,
 )
-GROUPS: tuple[Group, ...] = tuple(module.GROUP for module in _GROUP_MODULES if hasattr(module, "GROUP"))   # a verbs-only module has no GROUP
+# --- operator and session groups (PPY-6326a5): a module may export GROUPS (the session module has five) instead of one GROUP ---
+def _module_groups(module) -> tuple[Group, ...]:
+    return (*getattr(module, "GROUPS", ()), *((module.GROUP,) if hasattr(module, "GROUP") else ()))
+
+
+GROUPS: tuple[Group, ...] = tuple(group for module in _GROUP_MODULES for group in _module_groups(module))   # a verbs-only module has no GROUP
+# --- end operator and session groups ---
 GRAMMAR: tuple[Verb, ...] = tuple(verb for module in _GROUP_MODULES for verb in module.VERBS)
 
 GROUPS_BY_NAME = {group.name: group for group in GROUPS}

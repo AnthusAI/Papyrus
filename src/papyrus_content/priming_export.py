@@ -1,4 +1,4 @@
-"""``papyrus cyclotron export-priming``: a publication's editor labels as JSON Lines for a Cyclotron's priming import.
+"""``papyrus system cyclotron export-priming``: a publication's editor labels as JSON Lines for a Cyclotron's priming import.
 
 Read-only. Two sources, one row per item, in the lab's priming import shape (docs/cyclotron-priming.md, "Exporting a
 publication's labels"):
@@ -269,11 +269,11 @@ def s3_extracted_text_reader() -> BodyReader:
 
 
 def cyclotron_export_priming(flags: list[str]) -> None:
-    """papyrus cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]"""
+    """papyrus system cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]"""
     options = parse_options(flags)
     publication, corpus_key = normalize_string(options.get("publication")), normalize_string(options.get("corpus-key"))
     if not publication or not corpus_key:
-        raise ValueError("Usage: papyrus cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]")
+        raise ValueError("Usage: papyrus system cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]")
     out = normalize_string(options.get("out"))
     client, _ = create_authoring_client()
     rows, skipped = export_priming(client, publication, corpus_key, include_unlabeled=bool(options.get("include-unlabeled")),

@@ -70,7 +70,7 @@ def graphql_posting(client, *, refuse: str | None = None, calls: list | None = N
         if calls is not None:
             calls.append(variables)
         if refuse:
-            raise GraphQLRequestError(f"GraphQL request failed: {refuse}\nCheck your newsroom identity with `papyrus auth status`.")
+            raise GraphQLRequestError(f"GraphQL request failed: {refuse}\nCheck your newsroom identity with `papyrus whoami --no-renew`.")
         client.tables.setdefault("Message", {})[variables["id"]] = {"id": variables["id"], "threadId": variables["threadId"], "sequenceNumber": variables["sequenceNumber"]}
         return {"postMessage": {"id": variables["id"], "authorSub": "sub-1", "authorLabel": "editor@example.test", "role": "human", "createdAt": NOW, "sequenceNumber": variables["sequenceNumber"]}}
     return graphql

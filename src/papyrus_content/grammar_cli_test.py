@@ -58,7 +58,9 @@ def with_verb(monkeypatch, verb):
 
 def test_the_grammar_claims_help_guide_and_migrated_groups_only():
     assert all(grammar_cli.claims(line) for line in ([], ["help"], ["--help"], ["-h"], ["guide", "--list"], ["today"], ["sites", "list"], ["help", "references"]))
-    assert not any(grammar_cli.claims(line) for line in (["references", "register"], ["--version"], ["doctor"], ["login", "x"], ["stories", "pull"]))
+    assert not any(grammar_cli.claims(line) for line in (["references", "register"], ["--version"], ["stories", "pull"]))
+    # The session commands, and the words the operator and session slice moved, are the grammar's (the old words get a hint).
+    assert all(grammar_cli.claims(line) for line in (["doctor"], ["login", "x"], ["whoami", "--no-renew"], ["auth", "status"], ["pod", "check", "x"], ["analysis", "run-now"]))
     # The ranked list and search verbs run through the grammar although their groups have not moved (PPY-388a28).
     assert all(grammar_cli.claims(line) for line in (["stories", "list"], ["stories", "search", "school", "board"], ["references", "list", "--json"], ["references", "search", "x"]))
     assert not grammar_cli.claims(["stories", "pull"])
@@ -74,13 +76,14 @@ def test_bare_papyrus_prints_layer_1_then_the_groups_not_yet_moved():
     assert "  today " in out and "  sites " in out
     assert "Not yet in the new grammar (each answers --help):" in out
     after = out.split("Not yet in the new grammar (each answers --help):")[1]
-    assert "  analysis " in after and "  references " not in after and "  knowledge " not in after and "  today " not in after and "  guide " not in after
+    assert "  login " in out.split("Not yet in the new grammar")[0] and "  login " not in after and "  analysis " not in after
+    assert "  editions " in after and "  references " not in after and "  knowledge " not in after and "  today " not in after and "  guide " not in after
     assert "Signing in (which lane a command calls the site with):" in after and "Backend selection:" in after
 
 
 def test_help_for_a_group_not_yet_moved_is_the_legacy_help(capsys):
-    assert run("help", "analysis")[0] == 0
-    assert capsys.readouterr().out.startswith("Usage: papyrus analysis <command>")
+    assert run("help", "editions")[0] == 0
+    assert capsys.readouterr().out.startswith("Usage: papyrus editions <command>")
 
 
 def test_group_and_command_help_use_the_cli_surface_wording():

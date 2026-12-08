@@ -90,7 +90,7 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
     ``save-revision`` uses), so it is not atomic against a save that lands in the same moment.
 
     A figure (a picture with a ``<name>.figure.json`` beside it, written by ``papyrus figures render``) saved with no dark picture is a ``figure-light-only``
-    warning in the answer; the site's ``requireDarkFigures`` setting (``papyrus design-system``) or PAPYRUS_REQUIRE_DARK_FIGURES=1 refuses it instead, before anything is
+    warning in the answer; the site's ``requireDarkFigures`` setting (``papyrus figures show-design-system``) or PAPYRUS_REQUIRE_DARK_FIGURES=1 refuses it instead, before anything is
     written. PAPYRUS_REQUIRE_DARK_FIGURES=0 saves a light-only figure even where the site refuses it.
 
     ``images`` is a folder: every local picture the body uses (``::image{src=...}`` and ``![](...)`` whose path resolves under it), plus a matching

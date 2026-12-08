@@ -12,7 +12,7 @@ Two kinds of file are attached to a version:
   its hash and size; and
 * one **asset** (role ``doctrine_asset``, ``sortKey`` = the font's path) for each font file, which is media and not text.
 
-Keeping the files verbatim means ``papyrus design-system pull`` hands back the folder that was pushed, and a ``BackendSource`` answers the three
+Keeping the files verbatim means ``papyrus figures download-design-system`` hands back the folder that was pushed, and a ``BackendSource`` answers the three
 ``DesignSystemSource`` questions (``read_text``, ``read_bytes``, ``list_examples``) without anything about the design system changing. The document's content
 hash covers the fonts through their hashes. The design system belongs to the site, so there is one lineage per site and tenant (a row carries ``tenantSlug``
 exactly as the other guidelines do); a section has none of its own.

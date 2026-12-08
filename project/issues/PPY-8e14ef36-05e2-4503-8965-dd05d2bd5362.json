@@ -1,0 +1,25 @@
+{
+  "id": "PPY-8e14ef36-05e2-4503-8965-dd05d2bd5362",
+  "title": "Move the remaining operator and session commands into the grammar",
+  "description": "",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T07:45:19.971094Z",
+  "updated_at": "2026-12-08T07:45:22.829024Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

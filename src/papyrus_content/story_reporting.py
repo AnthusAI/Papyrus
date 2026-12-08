@@ -190,7 +190,7 @@ def save_story_version(
     ``item_type`` gives the new version another Story type (the type is a field of the version, not of the lineage); the published version keeps the
     type it was published with, so the live address does not move until the new version is published.
     ``measurements`` (``story_measure.story_measurements``) are kept in the new version's metadata; a version saved without them has none, never the previous version's.
-    ``overrides`` replaces columns of the new row (``papyrus pod load`` sets the section this way); ``metadata_updates`` replaces keys of the new version's metadata.
+    ``overrides`` replaces columns of the new row (``papyrus pods load`` sets the section this way); ``metadata_updates`` replaces keys of the new version's metadata.
 
     When supplied, ``expected_current_id`` requires ``atomic_persist``. The hook must
     atomically check the exact lineage and current state, require the new ID to be
