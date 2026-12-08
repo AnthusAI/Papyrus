@@ -156,7 +156,7 @@ for versions someone checks or saves; there is no sweep). A lane that did not ru
 Tactus `papyrus_check_story_version` tool, which also stops calling such a result `clean`.
 
 **Passages copied across stories.** Each server check of a saved version (`checkItemVersion`, which `papyrus
-editorial check-version`, `papyrus stories save-version` and the article editor's save all use) and each `papyrus
+editorial check-version`, `papyrus stories save-revision` and the article editor's save all use) and each `papyrus
 editorial check --draft` (and `suggest --draft`) also looks for
 boilerplate: a run of 12 or more consecutive words (the same `COPIED_RUN_WORDS` the reference copy guard uses) that
 also appears, in the same order, in the latest version of another story on the same site. Each shared passage becomes
@@ -204,7 +204,7 @@ They are deterministic (no model is called) and read the text in its language: w
 - **Sourcing:** links and citations, how many per 500 units, and the share of paragraphs with none.
 - **Change:** units added, removed and rewritten against another version, and the share of the text changed. Markup-only edits are not changes.
 
-`papyrus stories measure` works on a saved Story or on a draft file before it is saved, and `papyrus stories save-version` prints the same rows for the
+`papyrus stories measure` works on a saved Story or on a draft file before it is saved, and `papyrus stories save-revision` prints the same rows for the
 version it saved and stores them on the version record (`metadata.measurements`, with `humanusVersion`, `measure` and `changeFromPrevious`). They are
 guidance for an editor or an agent, never a gate: no limit is applied, nothing is blocked, and a check or a publish never reads them. Concept density,
 which would take the Story's concepts as input, is a later slice. Executable spec: `features_backend/stories/story-measurements.feature`. Usage:

@@ -25,7 +25,7 @@ Feature: A language is enabled and disabled with the languages command
     And the command output says "papyrus guidelines save-version --kind writing --language es-419 --body-file OVERLAY.json"
     And the command output says "register (usted or tu)"
     And the command output says "papyrus guidelines save-version --kind glossary --language es-419"
-    And the command output says "papyrus stories localize --story LINEAGE --language es-419 --dry-run"
+    And the command output says "papyrus stories localize LINEAGE --language es-419"
     And the command output says "--set-public es-419"
 
   Scenario: A dry run says what would happen and writes nothing

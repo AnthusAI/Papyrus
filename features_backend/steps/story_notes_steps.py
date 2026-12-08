@@ -142,13 +142,11 @@ def _listed(context):
     assert len(notes) == 1 and notes[0]["agent"] == "ChatGPT"
 
 
-@when("a signed-in editor shows the Story")
+@when("an operator shows the Story")
 def _show(context):
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), mock.patch.object(story_commands, "create_authoring_client", return_value=(context.client, {})), \
-            mock.patch("papyrus_content.story_agent_notes.download_attachment_buffer", side_effect=lambda _client, attachment: context.stored.read(attachment)):
-        story_commands.stories_show(["--story", LINEAGE])
-    context.out = out.getvalue()
+    """`papyrus --auth iam stories show` prints the newsroom rows only to an operator: the rows are the library's `operator_story_show` through `story_show_rows`."""
+    with mock.patch("papyrus_content.story_agent_notes.download_attachment_buffer", side_effect=lambda _client, attachment: context.stored.read(attachment)):
+        context.out = "\n".join(story_commands.story_show_rows(story_commands.operator_story_show(context.client, LINEAGE, None)))
 
 
 @then('the show output has an "{kind}" line for "{who}"')

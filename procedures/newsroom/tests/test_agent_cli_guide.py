@@ -25,15 +25,8 @@ PACKAGED = REPO / "src" / "papyrus_content" / "data" / "agent-cli-guide.md"
 
 # Flags that exist only in a pull request that has not merged: flag -> the pull request. Recipes that use them sit in ```sh pending fences.
 PENDING = {
-    "--no-rerender": "PR #1344 (story link commands re-render the affected pages)",
 }
-# Commands that another slice of the unified grammar moves into the papyrus stories group (PPY-6326a5: `ops content publish|unpublish|refresh` became
-# `stories publish|unpublish|refresh-page`). A recipe that uses one sits in a ```sh pending fence until that slice merges; then the mark comes off.
-PENDING_COMMANDS = {
-    ("stories", "publish"): "the stories slice of PPY-6326a5",
-    ("stories", "unpublish"): "the stories slice of PPY-6326a5",
-    ("stories", "refresh-page"): "the stories slice of PPY-6326a5",
-}
+PENDING_COMMANDS: dict[tuple[str, ...], str] = {}   # every grammar slice has merged: no recipe waits for a command
 # Flags accepted by the whole CLI or by a form the usage text does not list per command.
 GLOBAL_FLAGS = {"--help", "-h", "--version", "--site", "--backend", "--allow-cross-root", "--budget", "--body-file", "--json"}
 
@@ -67,10 +60,10 @@ def is_legacy_route(words: list[str]) -> bool:
 
 
 def resolve(words: list[str]) -> list[str] | None:
-    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS, CLI_VERB_PATHS
+    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS
 
     # A moved group's legacy routes are still in the old route tree.
-    if (words[0] in CLI_GROUPS and not is_legacy_route(words)) or tuple(words[:2]) in CLI_VERB_PATHS:   # the words before the first flag name the command; its required flags come after
+    if words[0] in CLI_GROUPS and not is_legacy_route(words):   # the words before the first flag name the command; its required flags come after
         for size in (3, 2, 1):
             if tuple(words[:size]) in BY_PATH:
                 return list(words[:size])
@@ -91,11 +84,11 @@ def resolve(words: list[str]) -> list[str] | None:
 
 def usage_text(path: list[str]) -> str:
     from papyrus_content.command_grammar import GUIDE_USAGE, usage_line
-    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS, CLI_VERB_PATHS
+    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if ((path[0] in CLI_GROUPS and not is_legacy_route(path)) or tuple(path[:2]) in CLI_VERB_PATHS) and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
+    if (path[0] in CLI_GROUPS and not is_legacy_route(path)) and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
         return usage_line(BY_PATH[tuple(path)], True)
     entry = usage_for_path(path)
     return entry.render() if entry is not None else ""
@@ -218,10 +211,10 @@ def test_the_priority_commands_document_their_real_flags():
         "references create-from-catalog": ["--catalog", "--corpus-key", "--status", "--dry-run", "--ingestion-rationale"],
         "references link": ["--reference", "--to-reference", "--concept", "--create", "--predicate", "--dry-run"],
         "references link-concept": ["--concept", "--note"],
-        "stories create": ["--title", "--type", "--section", "--stage", "--reference", "--dry-run"],
-        "stories save-version": ["--story", "--body-file", "--reason", "--front-matter-file", "--dry-run"],
-        "stories link-story": ["--to", "--reference", "--note", "--dry-run"],
-        "stories link-reference": ["--role", "--citation-key", "--dry-run"],
+        "stories create": ["--title", "--type", "--section", "--stage", "--reference"],
+        "stories save-revision": ["--version-id", "--reason", "--front-matter"],
+        "stories link-story": ["--to", "--note"],
+        "stories link-reference": ["--reference", "--role", "--citation-key"],
         "knowledge concepts search": ["--limit", "--list"],
         "system pages rerender": ["--story", "--no-invalidate", "--dry-run"],
     }
@@ -245,7 +238,7 @@ def run_main(args: list[str]) -> tuple[int, str, str]:
     return status, out.getvalue(), err.getvalue()
 
 
-@pytest.mark.parametrize("args", [["stories", "create"], ["references", "link"], ["references", "make-catalog"], ["stories", "link-story"]])
+@pytest.mark.parametrize("args", [["references", "link"], ["references", "make-catalog"]])
 def test_a_bare_command_prints_usage_with_the_error(args, monkeypatch):
     monkeypatch.delenv("PAPYRUS_SITE", raising=False)
     status, out, err = run_main(args)

@@ -25,13 +25,17 @@ ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_
 
 def connect(context, **environment):
     saved = {key: os.environ.get(key) for key in ENVIRONMENT}
-    originals = {name: StaffReads.__dict__[name] for name in ("reference_decide", "story_save_draft", "story_get") if name in StaffReads.__dict__}
+    missing = object()   # a handler the adapter only inherits is removed again, not left behind as a stand-in
+    originals = {name: StaffReads.__dict__.get(name, missing) for name in ("reference_decide", "story_save_draft", "story_get")}
 
     def restore():
         for key, value in saved.items():
             os.environ.pop(key, None) if value is None else os.environ.__setitem__(key, value)
         for name, function in originals.items():
-            setattr(StaffReads, name, function)
+            if function is missing:
+                delattr(StaffReads, name)
+            else:
+                setattr(StaffReads, name, function)
 
     context.add_cleanup(restore)
     for key in ENVIRONMENT:

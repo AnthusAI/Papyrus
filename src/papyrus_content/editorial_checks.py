@@ -695,7 +695,7 @@ def _counts(findings: list[dict[str, Any]]) -> dict[str, int]:
 def check_item_version(arguments: dict[str, Any], services: Services) -> dict[str, Any]:
     """Check one saved version of a story against its section's pack and store the result with the version.
 
-    Every save path (the article editor, ``stories save-version``, imports, copywriting) calls this, so drafts written
+    Every save path (the article editor, ``stories save-revision``, imports, copywriting) calls this, so drafts written
     by people and by agents are copy-edited the same way. Turned-off checks are a skip, not an error. A version whose
     content, section and policies were already checked is not checked again: its stored result is kept or copied to it,
     and the answer says ``reused`` with the time of the check it came from, so a reused result never reads as a fresh one.

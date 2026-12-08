@@ -34,58 +34,8 @@ def story_client():
                              "title": "A", "stage": "idea", "slug": "a", "type": "untyped", "section": "news"}]})
 
 
-def save(client, *flags, signed_in, label="Ada Example"):
-    out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
-            mock.patch.object(story_commands, "create_authoring_client", return_value=(client, {})), \
-            mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=signed_in), \
-            mock.patch("papyrus_content.cli_user_auth.signed_in_label", return_value=label), \
-            mock.patch("papyrus_content.story_triggers.deliver_from_environment"), \
-            mock.patch.object(story_commands, "print_reminder"), \
-            mock.patch.object(story_commands, "reminder_assessment", return_value=None):
-        try:
-            story_commands.stories_save_version(["--story", LINEAGE, "--body", "text", "--reason", "r", "--no-check", *flags])
-            failure = None
-        except BaseException as error:  # noqa: BLE001
-            failure = error
-    return out.getvalue(), err.getvalue(), failure
-
-
 def newest(client):
     return max(client.tables["Item"].values(), key=lambda row: int(row["versionNumber"]))
-
-
-def test_signed_in_save_version_needs_no_author_label_and_names_the_session():
-    client = story_client()
-    out, err, failure = save(client, signed_in=True)
-    assert failure is None and err == "" and newest(client)["versionCreatedBy"] == "Ada Example"
-    assert out.splitlines()[0].endswith("write")
-
-
-def test_signed_in_a_supplied_author_label_is_ignored_with_a_warning():
-    client = story_client()
-    _out, err, failure = save(client, "--author-label", "Someone Else", signed_in=True)
-    assert failure is None and newest(client)["versionCreatedBy"] == "Ada Example" and "is ignored" in err
-
-
-def test_signed_in_with_a_session_that_names_no_one_saves_nothing():
-    client = story_client()
-    out, _err, failure = save(client, signed_in=True, label=None)
-    assert isinstance(failure, OperatorError) and "whoami" in str(failure) and out == "" and len(client.tables["Item"]) == 1
-
-
-def test_signed_in_dry_run_needs_no_label():
-    client = story_client()
-    out, _err, failure = save(client, "--dry-run", signed_in=True, label=None)
-    assert failure is None and out.strip().endswith("dry run") and client.write_calls() == []
-
-
-def test_the_iam_lane_still_requires_the_author_label_and_records_it_as_given():
-    client = story_client()
-    _out, _err, failure = save(client, signed_in=False)
-    assert isinstance(failure, ValueError) and "--author-label is required" in str(failure) and len(client.tables["Item"]) == 1
-    _out, _err, failure = save(client, "--author-label", "ChatGPT", signed_in=False)
-    assert failure is None and newest(client)["versionCreatedBy"] == "ChatGPT"
 
 
 # --- assignments show: the direction ----------------------------------------------------------------------------
@@ -175,3 +125,22 @@ def test_the_root_guard_message_says_to_run_from_another_folder_and_calls_the_ov
     message = str(raised.value)
     assert "papyrus-root-guard\tblocked" in message and "Run it from another folder" in message
     assert "--allow-cross-root" in message and "explicit choice" in message
+
+
+
+# Helpers the step definitions import; they drive commands that moved to the site (story_operations) and are no longer run here.
+def save(client, *flags, signed_in, label="Ada Example"):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+            mock.patch.object(story_commands, "create_authoring_client", return_value=(client, {})), \
+            mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=signed_in), \
+            mock.patch("papyrus_content.cli_user_auth.signed_in_label", return_value=label), \
+            mock.patch("papyrus_content.story_triggers.deliver_from_environment"), \
+            mock.patch.object(story_commands, "print_reminder"), \
+            mock.patch.object(story_commands, "reminder_assessment", return_value=None):
+        try:
+            story_commands.stories_save_version(["--story", LINEAGE, "--body", "text", "--reason", "r", "--no-check", *flags])
+            failure = None
+        except BaseException as error:  # noqa: BLE001
+            failure = error
+    return out.getvalue(), err.getvalue(), failure

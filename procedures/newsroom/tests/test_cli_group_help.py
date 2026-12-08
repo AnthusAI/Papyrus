@@ -50,4 +50,4 @@ def test_stories_group_describes_create_and_its_help_has_the_flags():
     group = run(["stories", "--help"])
     assert "create" in group and "Create a Story" in group   # one line per command; the flags are in the command's own help
     text = run(["stories", "create", "--help"])
-    assert "--stage" in text and "--with-assignment" in text and "--dry-run" in text
+    assert "--stage" in text and "--title" in text and "--reference" in text

@@ -27,10 +27,38 @@
       "text": "PR https://github.com/AnthusAI/Papyrus/pull/2206 (references part, base develop). Done: references read-text, add, clear-rating, set-section (conditional on the revision), link-concept, unlink-concept, reject --reason-code; old words answer with hints. Not done: references list/search (search slice); delegated relay retired, request-delegation stays a legacy route.",
       "created_at": "2026-12-08T05:31:37.215092Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0cb66d05-4c78-4fde-b471-7c017ab69bdd",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2209 (stories group). Done: all stories verbs, storyCommand mutation, delete with audit, next-steps suggestions, rename sweep. Not done: ~265 old Gherkin scenarios that drive removed CLI functions still fail (not rewritten); legacy tests for removed commands were dropped.",
+      "created_at": "2026-12-08T05:41:38.701190Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "164d131f-63af-4ac9-8fc3-97aaff61d2b5",
+      "author": "home",
+      "text": "PR 2209 updated: the ~265 old behave scenarios and ~75 Python tests now drive the new stories verbs (bridge in features_backend/steps/stories_bridge.py); deleted scenarios with reasons are in the PR description. Rebased onto develop after #2206 and #2207. Behave set: 4 failed + 2 errored, all also failing on develop. Open points in the PR: checklist sync after create/move-stage/save-revision-from-files, first-version versionState draft vs require_current.",
+      "created_at": "2026-12-08T07:04:30.371318Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "be7ef701-820d-4895-8f89-0c6e286945f0",
+      "author": "home",
+      "text": "PR 2209 rebased on develop; fixed never-saved Story reads/updates, checklist sync + next step after create/move-stage/save-revision-from-files, create --with-assignment, --type validation. Pushed.",
+      "created_at": "2026-12-08T07:54:16.402650Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "db099595-8bb6-4949-9f32-a6ff8a81ef49",
+      "author": "home",
+      "text": "PR 2209 rebased on develop; fixed never-saved Story reads/updates, checklist sync + next step after create/move-stage/save-revision-from-files, create --with-assignment, --type validation. Pushed.",
+      "created_at": "2026-12-08T07:54:27.103560Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:58.659591Z",
-  "updated_at": "2026-12-08T05:31:37.215811Z",
+  "updated_at": "2026-12-08T07:54:27.103813Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

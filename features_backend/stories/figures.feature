@@ -4,7 +4,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
   once for the light theme and once for the dark theme, lays it out in headless Chromium with the fonts embedded, measures the real layout
   for its checks (type size on a phone, text at the margin or hanging off its shape, contrast, overlapping labels, thin lines), and writes a
   light picture and a dark picture at twice the canvas size. Light and dark are both mandatory: there is no way to ask for one theme, a
-  problem in either theme fails the figure, and `stories save-version` warns when a figure is saved with only a light picture (a site or an
+  problem in either theme fails the figure, and `stories save-revision` warns when a figure is saved with only a light picture (a site or an
   editor can make that a refusal instead, and a site does so with its requireDarkFigures setting). The general rules and the shape library belong to Papyrus and name no brand. Everything that
   belongs to one site, its colors, fonts, role mapping and worked examples, is that site's design system, which is read through one loading
   seam: a folder, or the site's backend (see design-system-records.feature). A site with no design system gets a stated, unbranded default or a question, and
@@ -158,26 +158,24 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
 
   Scenario: Saving a figure with only a light picture warns
     Given a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save went ahead
     And the output warns that "chart.png" is a figure with no dark picture
 
   Scenario: A site or an editor can refuse a figure with only a light picture
     Given a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run, requiring dark figures
-    Then the save was refused naming "chart.png" and saying dark pictures are required
-    When a story version is saved with those pictures as a dry run, with PAPYRUS_REQUIRE_DARK_FIGURES set
+    When a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set
     Then the save was refused naming "chart.png" and saying dark pictures are required
 
   Scenario: A complete figure saves without a warning
     Given a pictures folder holding the figure "chart" with both pictures
-    When a story version is saved with those pictures as a dry run, requiring dark figures
+    When a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set
     Then the save went ahead
     And the output has no figure warning
 
   Scenario: An ordinary photograph with no dark picture is not a figure and is not warned about
     Given a pictures folder holding the photograph "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save went ahead
     And the output has no figure warning
 

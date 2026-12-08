@@ -129,7 +129,7 @@ the page) sets or changes it. The type is not locked after creation; it follows 
   (the redirect store of the site), and the publish result says `typeChangedFrom`. The editor shows both addresses before that happens. Publishing a version whose
   type has no page would remove the live page, so the editor turns Publish off in that case (unpublish is the explicit way).
 
-**Retired** (`retired`, not a board column). `papyrus stories retire --story X --redirect-to Y` unpublishes X and moves its head version to this stage, the stage a
+**Retired** (`retired`, not a board column). `papyrus stories retire X --version-id <version-id> --revision <revision> --redirect-to Y` unpublishes X and moves its head version to this stage, the stage a
 machine write that was undone also uses (`machine_writes.RETIRED_STAGE`; `CONTENT_ITEM_STAGES` is unchanged). X keeps every version and records `metadata.retiredInto`
 (the lineage it redirects to); the projection redirects every address X was served at, including the ones before a type change (`typeChangedFrom`), to Y's current
 address, and follows Y when it moves. `--undo` publishes the retired version again. See [story reporting](story-reporting.md#retiring-a-story-and-redirecting-its-address-stories-retire).
@@ -231,7 +231,7 @@ Item is versioned, so **every path that creates a new version carries the rating
 
 | Path | How the rating survives |
 | --- | --- |
-| `papyrus stories save-version`, the editor's "Save as new version" (`save_story_version`) | The new row is built from the working record and `carry_item_stars` copies the rating explicitly |
+| `papyrus stories save-revision`, the editor's "Save as new version" (`save_story_version`) | The new row is built from the working record and `carry_item_stars` copies the rating explicitly |
 | Saving the draft in place, `papyrus` import and Story creation (`save_item`) | An in-place update of the existing row, which keeps every field it already has |
 | A copywriting run that drafts the next version (`_draft_item_for_copywriting`) | `carry_item_stars` on the drafted row, because that row is built from the packet and not from the old version |
 | Moving a Story to another stage (`move_story_stage`), publishing and unpublishing (`publish_item`, `unpublish_item`) | In-place updates of named fields only; the rating is never among them |

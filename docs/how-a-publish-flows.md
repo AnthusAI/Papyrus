@@ -35,7 +35,7 @@ When it is `required`:
 - **Everything else is held for a person.** A publish from the command line (`papyrus stories publish`), from an automation or procedure, from an import, or from the content-actions function without a signed-in editor does not publish. It raises one **hard gate** review request about that version of the article ("Approve publishing: ...") and stops with the code `approval-required`. Trying again reuses the same request.
 - **Approving the request lets the next publish through; it does not publish by itself.** After a person approves it in the Notification Center, the caller publishes the next time it runs (re-run the command or the automation), or an editor presses Publish. Approval covers the words that were approved: if the text changes, the next publish asks again. A rejected version stays unpublished (`approval-rejected`) until its text changes.
 - **Unpublishing is never held.** Taking a page off the site needs no approval.
-- Changing an address (`papyrus stories set-slug`) republishes the article, so on a `required` site do it in the newsroom.
+- Changing an address (`papyrus stories update`) republishes the article, so on a `required` site do it in the newsroom.
 
 The operator reads and sets the setting. Writing needs an admin or operator credential, and a dry run writes nothing:
 
@@ -55,7 +55,7 @@ Image files are cached by browsers for a long time. If you replace a picture, up
 
 ### Dark-mode pictures
 
-To give a picture a dark version, upload it as a second image whose name is the light picture's name with `.dark` before the extension: `figure.png` and `figure.dark.png`. Insert the light image first; uploading a `.dark` file does not add anything to the story, it just sits next to the light file. The page then shows the dark picture to readers in dark mode, following the site's own light/dark switch and, if the reader has not chosen, their device setting. The two files must have the same proportions, or the page build stops with an error naming the image. For a dark file with any other name, write `srcDark="…"` on the image line. From the command line, `papyrus stories save-version --images <folder>` uploads the light and dark files and sets `srcDark` for you; see [story-reporting.md](story-reporting.md#saving-a-draft-with-its-pictures). See [markus-content-markup.md](markus-content-markup.md#light-and-dark-pictures).
+To give a picture a dark version, upload it as a second image whose name is the light picture's name with `.dark` before the extension: `figure.png` and `figure.dark.png`. Insert the light image first; uploading a `.dark` file does not add anything to the story, it just sits next to the light file. The page then shows the dark picture to readers in dark mode, following the site's own light/dark switch and, if the reader has not chosen, their device setting. The two files must have the same proportions, or the page build stops with an error naming the image. For a dark file with any other name, write `srcDark="…"` on the image line. From the command line, `papyrus stories save-revision --images <folder>` uploads the light and dark files and sets `srcDark` for you; see [story-reporting.md](story-reporting.md#saving-a-draft-with-its-pictures). See [markus-content-markup.md](markus-content-markup.md#light-and-dark-pictures).
 
 ## Some sites work differently
 

@@ -79,7 +79,7 @@ Feature: An editor or an agent tags a story or a Reference with an existing conc
 
   Scenario: No option can choose the predicate, the state or a new concept
     When a signed-in editor "Grace Editor" tags the story "big" with "#voice-cloning" passing the option "--predicate mentions"
-    Then the tagging fails with "is not accepted"
+    Then the tagging fails with "Unknown flag '--predicate'"
     And no tag was written
 
   Scenario: The audit lists what is not the official shape

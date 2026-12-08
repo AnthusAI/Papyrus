@@ -1,5 +1,5 @@
 Feature: Saving a story version with the pictures its text uses
-  An agent or editor writes a story as a text file next to the picture files it uses. "papyrus stories save-version
+  An agent or editor writes a story as a text file next to the picture files it uses. "papyrus stories save-revision
   --images <folder>" uploads every picture the text points at, exactly as the newsroom editor's "Insert image" would:
   one media row per picture on the new version, and one stored file per picture under assets/<story slug>/. The text
   is then saved with each picture's address rewritten to the stored one. Both ::image{src="..."} lines and Markdown
@@ -17,8 +17,8 @@ Feature: Saving a story version with the pictures its text uses
   numbered away from (chart.png became chart-2.png) is moved to the new path, so the card and the social image name
   the file that was just uploaded and published, never an older one. Web addresses and renditions are left alone.
   Pictures never move when the story
-  is published or given a real address; a story with only a generated draft address uses it, as the editor does. The command works for both kinds of sign-in: an operator using AWS credentials, and a signed-in
-  editor or admin, whose upload uses temporary credentials from the site's identity pool instead.
+  is published or given a real address; a story with only a generated draft address uses it, as the editor does. The command runs only with AWS credentials (papyrus --auth iam), because the pictures are written to the
+  site's storage.
 
   Background:
     Given a story "hello" with a first draft
@@ -42,13 +42,12 @@ Feature: Saving a story version with the pictures its text uses
     Then the saved text has the Markdown picture "assets/hello/photo.png" and the Markdown picture "https://example.com/web.png"
     And the new version has media rows for "assets/hello/photo.png"
 
-  Scenario: A dry run prints the plan and writes nothing
+  Scenario: The plan lists each picture, its dark version and where it is stored
     Given the folder holds "chart.png" at 800 by 400 pixels and "chart.dark.png" at 800 by 400 pixels
     And the new text is an image line for "chart.png"
-    When the story is saved with the folder of pictures as a dry run
+    When the save of the folder of pictures is planned
     Then the plan lists "chart.png" with its media id, "media/assets/hello/chart.png" and its size in bytes
     And the plan lists "chart.dark.png" as the dark version of "chart.png"
-    And nothing was written to the backend or to storage
 
   Scenario: A picture over 10 MB is rejected by name
     Given the folder holds "huge.png" larger than 10 MB
@@ -131,26 +130,6 @@ Feature: Saving a story version with the pictures its text uses
     Then the save succeeds
     And the upload used the operator's AWS credentials
     And no identity-pool credentials were requested
-
-  Scenario: A signed-in editor uploads with temporary identity-pool credentials
-    Given the CLI uses the signed-in user lane
-    And the folder holds "chart.png" at 800 by 400 pixels and "chart.dark.png" at 800 by 400 pixels
-    And the new text is an image line for "chart.png"
-    When the story is saved with the folder of pictures
-    Then the save succeeds
-    And the identity pool was given the signed-in user's ID token
-    And the stored files were uploaded with the temporary credentials the pool returned
-    And the media rows were written through the signed-in session's GraphQL client
-    And no AWS credentials of the operator were used
-
-  Scenario: A signed-in user without an identity pool is told what to configure and nothing is saved
-    Given the CLI uses the signed-in user lane
-    And no identity pool is configured
-    And the folder holds "chart.png" at 800 by 400 pixels
-    And the new text is an image line for "chart.png"
-    When the story is saved with the folder of pictures
-    Then the save is rejected naming "identity pool"
-    And the story still has only its first version
 
   Scenario: A card picture named by a bare file name in the front matter is uploaded and points at the stored path
     Given the folder holds "chart.png" at 800 by 400 pixels and "cover.png" at 800 by 450 pixels

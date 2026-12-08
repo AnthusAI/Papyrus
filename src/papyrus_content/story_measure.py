@@ -1,4 +1,4 @@
-"""Basic content measurements of a Story: what ``papyrus stories measure`` prints and ``stories save-version`` prints and stores.
+"""Basic content measurements of a Story: what ``papyrus stories measure`` prints and ``stories save-revision`` prints and stores.
 
 Every number comes from Humanus (``humanus.measure`` and ``humanus.diff``): size, structure, sourcing and the size of a change. Papyrus
 holds no counting logic of its own. It only hands Humanus the text, the language and the headline, dek and blurb the front matter names,

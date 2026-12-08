@@ -134,7 +134,7 @@ Feature: Every citation is checked before a Story publishes
 
   Scenario: The step cannot be marked done by hand
     Given the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step fact_check --state done --note 'Looks right'"
+    When I run "stories complete-step" with "story-1 --step fact_check --state done --note 'Looks right'"
     Then the procedure command was refused saying "Fact-check cannot be marked done by hand"
     And the procedure command was refused saying "papyrus stories fact-check --story story-1"
     And the checklist item "fact_check" is "open"

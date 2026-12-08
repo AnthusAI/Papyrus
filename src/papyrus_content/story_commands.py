@@ -7,23 +7,21 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
-from .console_links import print_console_rows, story_links
-from .audience_lenses import lens_lines, lens_payload, lens_step_states
+from .console_links import story_links
+from .audience_lenses import lens_lines, lens_payload
 from .graphql_authoring import create_authoring_client
-from .newsroom_process import assess, next_lines, print_next_lines, print_reminder, reminder_assessment, step_lines, story_facts, warn_skipped
+from .newsroom_process import assess, next_lines, print_reminder, step_lines, story_facts
 from .options import normalize_positive_integer, normalize_string, parse_boolean_option, parse_options, parse_repeated_option, resolve_mutation_apply
 from .story_reporting import (
     STAGE_MOVES_KEY,
     STORY_MESSAGE_KINDS,
     advance_stage,
+    published_story_version,
     append_story_message,
-    create_story,
     move_story_stage,
     current_story_version,
-    link_reference_to_story,
-    mark_story_outline,
-    published_story_version,
     repair_story_versions,
     save_story_version,
     story_messages,
@@ -83,123 +81,78 @@ def _site_requires_dark_figures(client) -> bool:
         ) from error
 
 
-def stories_save_version(flags: list[str]) -> None:
-    """papyrus stories save-version --story <lineage> --body-file <file> [--front-matter-file <file>] --reason <text> [--author-label <name>] [--stage <stage> | --advance] [--outline] [--no-check] [--images <dir> [--bucket <bucket>] [--identity-pool-id <id>] [--require-dark-figures]]
+def save_version(client, lineage_id: str, *, expected: str, body: str, reason: str, images: str | None = None, front_matter: str | None = None,
+                 advance: bool = False, stage: str | None = None, author: str = "papyrus-cli") -> dict:
+    """``papyrus stories save-revision-from-files``: save the next version of a Story from a body file and a folder of pictures. Returns what was saved.
 
-    A figure (a picture with a ``<name>.figure.json`` beside it, written by ``papyrus figures render``) saved with no dark picture prints
-    a ``figure-light-only`` warning; the site's ``requireDarkFigures`` setting (``papyrus design-system``), --require-dark-figures or PAPYRUS_REQUIRE_DARK_FIGURES=1 refuses
-    it instead, before anything is written. The flag and the variable are overrides: PAPYRUS_REQUIRE_DARK_FIGURES=0 saves a light-only figure even where the site refuses it.
+    ``expected`` is the id of the current version the caller read; a Story that has changed since is refused (``StaleRevision``) before anything is stored. The check
+    is made here, ahead of the save, because this path has no DynamoDB access of its own (a signed-in CLI cannot run the conditional transaction the hosted
+    ``save-revision`` uses), so it is not atomic against a save that lands in the same moment.
 
-    Signed in, the version records the person who signed in (the label the session holds) as its author, as `link-reference` does;
-    --author-label is ignored there (the backend does not verify a name, so the CLI never lets one be made up). On the IAM lane
-    (an operator's AWS credentials) --author-label is required and is recorded as given.
+    A figure (a picture with a ``<name>.figure.json`` beside it, written by ``papyrus figures render``) saved with no dark picture is a ``figure-light-only``
+    warning in the answer; the site's ``requireDarkFigures`` setting (``papyrus design-system``) or PAPYRUS_REQUIRE_DARK_FIGURES=1 refuses it instead, before anything is
+    written. PAPYRUS_REQUIRE_DARK_FIGURES=0 saves a light-only figure even where the site refuses it.
 
-    The output also prints the version's measurements and how much it changed from the version it replaces (the same rows as `stories measure`),
-    and stores them with the version (metadata.measurements). They are guidance from Humanus, never a limit. The version's language (its saved row) is required.
+    ``images`` is a folder: every local picture the body uses (``::image{src=...}`` and ``![](...)`` whose path resolves under it), plus a matching
+    ``<name>.dark.<ext>`` or ``srcDark`` file, is uploaded as the newsroom editor's "Insert image" would (the same MediaAsset rows and S3 objects,
+    ``media/assets/<slug>/<file>``), and the body is saved with ``src`` (and ``srcDark``) rewritten to the stored paths. Files over 10 MB, of a type other than
+    PNG/JPEG/GIF/WebP/AVIF/SVG, or whose dark version has a different aspect ratio (over 0.5%) are refused by name before anything is written. Running it again
+    is safe: a file whose content is already stored for the Story keeps its exact path; a name that holds different content gets -2, -3 (never overwritten).
+    MediaAsset rows are keyed by Story VERSION (media-<version id>-<hash of srcPath>), so each saved version has its own rows pointing at the same S3 objects.
+    A save without ``images`` carries forward, from the earlier versions, every stored picture the new body and front matter name. The stored path does not move:
+    publishing, a new slug and a later section change never rewrite media keys or body references.
 
-    --images <dir> uploads every local picture the body uses (::image{src=...} and ![](...) whose path resolves under
-    <dir>), plus a matching <name>.dark.<ext> or srcDark file, as the newsroom editor's "Insert image" would: the same
-    MediaAsset rows and S3 objects (media/assets/<slug>/<file>), then saves the body with src (and srcDark) rewritten
-    to the stored paths. Files over 10 MB, of a type other than PNG/JPEG/GIF/WebP/AVIF/SVG, or whose dark version has
-    a different aspect ratio (over 0.5%) are rejected by name before anything is written; --dry-run prints the upload
-    plan and writes nothing. Re-running is idempotent: a file whose content is already stored for the story keeps its exact
-    srcPath, so the S3 key and the body reference do not change; a name that holds different content gets -2, -3 (never
-    overwritten). MediaAsset rows are keyed by story VERSION (media-<version id>-<hash of srcPath>, as the editor and
-    version carry-forward do), so each saved version has its own rows pointing at the same S3 objects. A save without --images carries forward, from the earlier
-    versions, every stored picture the new body and front matter name: each image's src and srcDark and the front matter image keys (and their ...Dark twins). The path is
-    media/assets/<slug>/<file> with the slug the story has when the file is first stored (a story without a slug has
-    draft-unsectioned-<hash>, exactly what the editor uses). It does NOT move: publishing, set-slug and a later section
-    change never rewrite media keys or body references (the body keeps the stored srcPath), so the path is stable after
-    publish. Auth: both lanes work. With
-    PAPYRUS_GRAPHQL_AUTH=iam the AWS credentials write to S3; with PAPYRUS_GRAPHQL_AUTH=user (editor or admin group)
-    the signed-in ID token is traded for temporary credentials from the site's Cognito identity pool
-    (--identity-pool-id, PAPYRUS_IDENTITY_POOL_ID, amplify_outputs.json, or the identity pool the signed-in site publishes in
-    /.well-known/papyrus-site.json). Signed in, --bucket, PAPYRUS_MEDIA_BUCKET and --identity-pool-id win; otherwise the site's
-    published media bucket and identity pool are used, so no outputs file is needed. A site that publishes neither (it runs an
-    older Papyrus) fails with a message that says to pass the flags.
-    """
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories save-version")
-    lineage_id = _required_option(options, "story")
-    body = _text_from_option_or_file(options, "body", "body-file")
-    if body is None:
-        raise ValueError("--body-file (or --body) is required.")
-    images_dir = normalize_string(options.get("images"))
-    client, _ = create_authoring_client()
+    The answer also carries the version's measurements and how much it changed from the version it replaces (``stories measure``'s numbers; guidance from Humanus,
+    never a limit), which are stored with the version (metadata.measurements). The version's language (its saved row) is required."""
+    from .mcp_tools import InvalidArgument, StaleRevision
+
     latest = current_story_version(client, lineage_id)
-    front_matter = _text_from_option_or_file(options, "front-matter", "front-matter-file")
+    if latest["id"] != expected:
+        raise StaleRevision("The Story changed. Read it again and retry with the new version-id.")
     if front_matter is None:
         metadata = latest.get("metadata")
         front_matter = (json.loads(metadata) if isinstance(metadata, str) and metadata else {}).get("frontMatterYaml")
-    reason = _required_option(options, "reason")
-    author = _version_author(options, apply, client)
     next_number = int(latest.get("versionNumber") or 1) + 1
-    image_plan = None
-    if images_dir:
+    image_plan, warnings = None, []
+    if images:
         from .story_images import REQUIRE_DARK_FIGURES_VARIABLE, dark_figures_required, existing_assets, light_only_figure_error, plan_story_images
 
-        stored = [
-            row for version in story_versions(client, lineage_id)
-            for row in client.list_by_index("mediaAssetsByItemAndSortKey", version["id"])
-        ]
-        image_plan = plan_story_images(body, Path(images_dir), slug=latest["slug"], existing=existing_assets(stored), front_matter=front_matter)
+        stored = [row for version in story_versions(client, lineage_id) for row in client.list_by_index("mediaAssetsByItemAndSortKey", version["id"])]
+        image_plan = plan_story_images(body, Path(images), slug=latest["slug"], existing=existing_assets(stored), front_matter=front_matter)
         body = image_plan.body
         if image_plan.light_only_figures:
-            refuse, why = dark_figures_required(bool(options.get("require-dark-figures")), os.environ.get(REQUIRE_DARK_FIGURES_VARIABLE), lambda: _site_requires_dark_figures(client))
+            refuse, why = dark_figures_required(False, os.environ.get(REQUIRE_DARK_FIGURES_VARIABLE), lambda: _site_requires_dark_figures(client))
             if refuse:
                 raise ValueError(light_only_figure_error(image_plan, why))
+            warnings.append("figure-light-only: a figure was saved with no dark picture.")
         if image_plan.front_matter is not None:
             front_matter = image_plan.front_matter
-    header = f"stories\tsave-version\t{lineage_id}\tversion {next_number}\t"
-    plan_output: list[str] = []
-    if image_plan is not None:
-        from .story_images import plan_lines
-        from .story_reporting import planned_version_record_id
-
-        plan_output = list(plan_lines(image_plan, planned_version_record_id(client, lineage_id)))
-    if not apply:
-        print(header + "dry run")
-        for line in plan_output:
-            print(line)
-        return
     from .item_language import item_language
-    from .story_measure import measurement_rows, story_measurements
+    from .story_measure import story_measurements
 
     measurements = story_measurements(body, front_matter, item_language(latest), latest.get("bodyMarkus") or "", int(latest.get("versionNumber") or 1))
-    stage = normalize_string(options.get("stage"))
-    if options.get("advance"):
-        if stage:
-            raise ValueError("Pass --stage or --advance, not both.")
-        stage = advance_stage(latest.get("stage"))
-    upload_output: list[str] = []
+    if advance and stage:
+        raise InvalidArgument("Pass stage or advance, not both.")
+    target_stage = advance_stage(latest.get("stage")) if advance else stage
+    uploaded: list[str] = []
     if image_plan is not None and image_plan.images:
         from .story_images import open_media_store, upload_planned_images
 
-        store = open_media_store(normalize_string(options.get("bucket")), normalize_string(options.get("identity-pool-id")))
-        upload_output = [f"stories\tsave-version\timage-{outcome}\t{image.storage_path}" for image, outcome in upload_planned_images(image_plan, store)]
+        store = open_media_store(None, None)
+        uploaded = [f"{outcome}: {image.storage_path}" for image, outcome in upload_planned_images(image_plan, store)]
     record = save_story_version(
-        client, lineage_id, front_matter_yaml=front_matter, body_markus=body, actor=author, change_reason=reason, stage=stage,
+        client, lineage_id, front_matter_yaml=front_matter, body_markus=body, actor=author, change_reason=reason, stage=target_stage,
         media_rows=image_plan.media_rows if image_plan is not None else None, measurements=measurements,
     )
-    print(header + "write")
-    for line in [*plan_output, *upload_output]:
-        print(line)
-    print(f"stories\tsave-version\tsaved\t{record['id']}")
-    for line in measurement_rows("stories", "save-version", f"{lineage_id}\tversion {next_number}", measurements):
-        print(line)
-    print_console_rows("stories", "save-version", lambda base: story_links(base, lineage_id, record["id"], f"editor page of the version just saved (version {next_number})"))
-    if options.get("outline"):
-        mark_story_outline(client, record, actor=author)
-        print(f"stories\tsave-version\toutline\t{record['id']}")
-    if stage and stage != (latest.get("stage") or "idea"):
+    if target_stage and target_stage != (latest.get("stage") or "idea"):
         from .story_triggers import deliver_from_environment
 
         deliver_from_environment(client, lineage_id)
-    if not options.get("no-check"):
-        from .editorial_commands import check_after_save
+    from .editorial_commands import check_saved_version_best_effort
+    from .story_next_commands import follow_up
 
-        check_after_save(record["id"])
-    print_reminder(client, lineage_id)
+    return {"lineageId": lineage_id, "versionId": record["id"], "versionNumber": next_number, "stage": target_stage or latest.get("stage"), "images": uploaded,
+            "measurements": measurements, "check": check_saved_version_best_effort(record["id"]), "warnings": warnings, **follow_up(client, lineage_id)}
 
 
 def stories_measure(flags: list[str]) -> None:
@@ -260,7 +213,7 @@ def stories_pull(flags: list[str]) -> None:
     """papyrus stories pull --story <lineage> --body-file <file> --front-matter-file <file> [--version <N>] [--json]
 
     Read only: writes the two local files and nothing to the Story. They hold the stored text of the current version (the one `stories show` calls
-    current), or with --version N of that exact immutable version, exactly as `stories save-version --body-file --front-matter-file` takes them back.
+    current), or with --version N of that exact immutable version, exactly as `stories save-revision --body-file --front-matter-file` takes them back.
     A picture path in the body or front matter is the stored path, which a save without --images keeps. Saving the pulled files unchanged still
     makes a new version, whose text equals the one pulled: save-version never skips a save. A Story with no stored front matter gets an empty file.
     An unknown story or version is an error and no file is written."""
@@ -279,7 +232,7 @@ def stories_pull(flags: list[str]) -> None:
         record = next((row for row in versions if int(row.get("versionNumber") or 0) == int(wanted)), None)
         if record is None:
             have = ", ".join(str(row.get("versionNumber")) for row in versions)
-            raise ValueError(f"Story {lineage_id} has no version {wanted} (it has {have}). `papyrus stories versions --story {lineage_id}` lists them.")
+            raise ValueError(f"Story {lineage_id} has no version {wanted} (it has {have}). `papyrus stories list-versions {lineage_id}` lists them.")
     else:
         record = current_story_version(client, lineage_id)
     metadata = record.get("metadata")
@@ -442,129 +395,6 @@ def stories_repair_image_paths(flags: list[str]) -> None:
         raise SystemExit(1)
 
 
-def stories_link_reference(flags: list[str]) -> None:
-    """papyrus stories link-reference --story <lineage> --reference <reference id> --role consulted|cited|based_on [--author-label <name>] [--note <text>] [--citation-key <key>]
-
-    Signed in, the link records the person who signed in (the label the session holds) as who added it; --author-label is ignored there, so a
-    link never names someone else. On the IAM lane (an operator's AWS credentials) --author-label is required and is recorded as given.
-    The `write` line prints only after the link was saved."""
-    from .operator_errors import OperatorError
-    from .user_auth_mode import user_auth_requested
-
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories link-reference")
-    lineage_id = _required_option(options, "story")
-    reference_id = _required_option(options, "reference")
-    role = _required_option(options, "role")
-    as_person = user_auth_requested()
-    label = normalize_string(options.get("author-label"))
-    if not as_person and not label:
-        raise ValueError("--author-label is required on the IAM lane, where there is no sign-in to name the author.")
-    if not apply:
-        print(f"stories\tlink-reference\t{lineage_id}\t{reference_id}\t{role}\tdry run")
-        return
-    if as_person and label:
-        print("stories\tlink-reference\twarning\t--author-label is ignored: the link records the person who signed in.", file=sys.stderr)
-    client, _ = create_authoring_client()
-    if as_person:
-        from .cli_user_auth import signed_in_label
-
-        author = signed_in_label(client.endpoint)
-        if not author:
-            raise OperatorError("The link was not saved: the signed-in session names no one. Run `papyrus whoami` to check it.")
-    else:
-        author = label
-    result = link_reference_to_story(client, lineage_id, reference_id, role=role, actor=author, note=normalize_string(options.get("note")), citation_key=normalize_string(options.get("citation-key")))
-    print(f"stories\tlink-reference\t{lineage_id}\t{reference_id}\t{role}\twrite")
-    print(f"stories\tlink-reference\t{result['outcome']}\t{result['relationId']}")
-    print_reminder(client, lineage_id)
-
-
-def stories_link_story(flags: list[str]) -> None:
-    """papyrus stories link-story --story <lineage|slug> (--to <lineage|slug> [--to ...] | --reference <reference id> [--reference ...]) [--note <text>] [--author-label <name>] [--no-rerender] [--dry-run] [--json]
-
-    Links a story to one or more other stories (an article to related articles, a larger story to several posts) for its See also block. There is
-    one relation, `see_also`, and it cannot be chosen: no relation name is accepted (`--relation see_also` is tolerated, anything else is refused).
-    Every story must exist and none may be the story itself; all are checked before anything is written. The link is symmetric, so one that exists in
-    either direction is reported as `exists` and nothing is written (safe to repeat). A line per target gives its title, type and stage; a target that
-    is not published yet gets a warning on stderr, because the public See also block shows published stories only. Signed in, the link records the
-    person who signed in (--author-label is ignored); on the IAM lane --author-label is required. The `write` line prints only after the link was
-    saved. Links are only created: removing one is not a command yet (docs/story-reporting.md).
-
-    ``--reference REFERENCE_ID`` (repeatable, with or without --to) links the story to an accepted Reference with the same `see_also` ("read this source too";
-    directional, story to Reference). Every Reference must exist and be accepted, or nothing at all is written: only accepted References are shown on the
-    page, and there is no override. A line per Reference gives its title, host and curation status.
-
-    After a real write that created a link, the published stories whose page changed (both ends of a story link, the story of a Reference link) are re-rendered
-    at once with no purge (`rerender  LINEAGE  no purge  ok`; visible within about five minutes). A failure is a warning, never a failed command; --no-rerender skips it."""
-    from .operator_errors import OperatorError
-    from .story_links import STORY_LINK_RELATION, check_official_relation, link_story_set, resolve_link_targets
-    from .user_auth_mode import user_auth_requested
-
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories link-story")
-    story_ref = _required_option(options, "story")
-    reference_ids = parse_repeated_option(flags, "reference")
-    if not parse_repeated_option(flags, "to") and not reference_ids:
-        raise ValueError("--to or --reference is required (repeat either to link several).")
-    check_official_relation(options.get("relation"))
-    as_json = bool(options.get("json"))
-    as_person = user_auth_requested()
-    label = normalize_string(options.get("author-label"))
-    if not as_person and not label:
-        raise ValueError("--author-label is required on the IAM lane, where there is no sign-in to name the author.")
-    client, _ = create_authoring_client()
-    from .story_links import link_reference_set, resolve_link_references
-
-    if parse_repeated_option(flags, "to"):
-        story, others = resolve_link_targets(client, story_ref, parse_repeated_option(flags, "to"))
-    else:
-        from .story_links import resolve_story
-
-        story, others = resolve_story(client, story_ref), []
-    references = resolve_link_references(client, reference_ids)   # all checked before anything is written
-    lineage_id = story.get("lineageId") or story["id"]
-    author = None
-    if apply:
-        if as_person:
-            if label:
-                print("stories\tlink-story\twarning\t--author-label is ignored: the link records the person who signed in.", file=sys.stderr)
-            from .cli_user_auth import signed_in_label
-
-            author = signed_in_label(client.endpoint)
-            if not author:
-                raise OperatorError("The link was not saved: the signed-in session names no one. Run `papyrus whoami` to check it.")
-        else:
-            author = label
-
-    def show(row: dict) -> None:
-        if as_json:
-            return
-        print("\t".join(["stories", "link-story", lineage_id, row["lineageId"], STORY_LINK_RELATION, row["title"], f"type {row['type']}", f"stage {row['stage']}", row["outcome"]]))
-        if row.get("warning"):
-            print(f"stories\tlink-story\twarning\t{row['warning']}", file=sys.stderr)
-
-    def show_reference(row: dict) -> None:
-        if as_json:
-            return
-        print("\t".join(["stories", "link-story", lineage_id, row["referenceId"], STORY_LINK_RELATION, row["title"], f"host {row['host']}", f"status {row['status']}", row["outcome"]]))
-        if row.get("warning"):
-            print(f"stories\tlink-story\twarning\t{row['warning']}", file=sys.stderr)
-
-    note = normalize_string(options.get("note"))
-    rows = link_story_set(client, story, others, actor=author, note=note, apply=apply, on_row=show)
-    reference_rows = link_reference_set(client, story, references, actor=author, note=note, apply=apply, on_row=show_reference)
-    from .story_rerender import announce, progress_line, rerender_after_write
-
-    wrote = [row for row in rows if row["outcome"] == "write"]
-    changed = [lineage_id, *(row["lineageId"] for row in wrote)] if wrote or any(row["outcome"] == "write" for row in reference_rows) else []
-    done = rerender_after_write(client, changed, enabled=apply and not parse_boolean_option(options.get("no-rerender"), default=False, label="--no-rerender"), progress=progress_line)
-    if as_json:
-        print(json.dumps({"ok": True, "story": lineage_id, "dryRun": not apply, "links": rows, "referenceLinks": reference_rows, "rerendered": done["rerendered"]}, indent=2))
-    announce(done, quiet=as_json)
-
-
-
 def _one_line(error: BaseException) -> str:
     lines = [line.strip() for line in str(error).splitlines() if line.strip()]
     return lines[0] if lines else error.__class__.__name__
@@ -706,15 +536,6 @@ def _pending_suggestion(client, latest: dict) -> dict | None:
     return pending_suggestion(row)
 
 
-SIGNED_IN_CLIENT_FACTORY = create_authoring_client
-
-
-def stories_show(flags: list[str]) -> None:
-    from .registered_commands import run_registered_command
-
-    run_registered_command("stories:show", flags, create_client=create_authoring_client if create_authoring_client is not SIGNED_IN_CLIENT_FACTORY else None)
-
-
 def story_show_rows(result: dict) -> list[str]:
     lineage_id = result["lineageId"]
     rows = ["\t".join(["stories", "show", lineage_id, str(result["title"]), f"stage {result['stage']}", f"current version {result['currentVersion']} of {result['versionCount']}"])]
@@ -778,49 +599,6 @@ def story_next_rows(result: dict) -> list[str]:
             + checklist_lines(result["checklist"], len(result["stale"])) + remaining_lines(result) + next_lines(result) + lens_lines(states, lineage=lineage_id))
 
 
-def stories_step(flags: list[str]) -> None:
-    """papyrus stories step --story <lineage> --step <key> [--state done|skipped|not_applicable|open] [--reason TEXT] [--note TEXT] [--evidence TEXT] [--actor-label NAME] [--agent NAME]
-                           [--on-instruction-of PERSON --quote TEXT] [--dry-run]
-
-    Marks one step of the Story's checklist and records who did it and when. A skipped or not-applicable step needs --reason; a review step needs --note
-    (the findings) to be done; only a person reopens a step (--state open). With --note and no --state it adds a note to the step and changes nothing
-    else: notes accumulate (who, when, text), can be added to any step in any state, and are never edited or deleted. The change records the Story version it was made against;
-    a done review or copy edit reads STALE in `stories next` once the Story has a newer version, until you record it again. --agent NAME says an agent made the change; without it the actor is a person.
-    An agent closes the review step (review_people; a translation's human_review) only on a person's instruction: --on-instruction-of names the person and --quote
-    gives their words, both recorded with the change; without them it is refused (delegation-required)."""
-    from .story_checklist import ACTOR_AGENT, ACTOR_PERSON, ChecklistError, set_step
-
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories step")
-    lineage_id = _required_option(options, "story")
-    key = _required_option(options, "step")
-    state = normalize_string(options.get("state"))
-    if state is None and not normalize_string(options.get("note")):
-        raise ValueError("--state is required (or --note alone, to add a note without changing the state).")
-    agent = normalize_string(options.get("agent"))
-    actor = {"kind": ACTOR_AGENT if agent else ACTOR_PERSON, "label": agent or normalize_string(options.get("actor-label")) or "papyrus-cli"}
-    if not apply:
-        print(f"stories\tstep\t{lineage_id}\t{key}\t{state or 'note'}\tdry run")
-        return
-    client, _ = create_authoring_client()
-    if state is None:   # a note on its own: the step's state, reason and findings stay as they are
-        from .story_checklist import add_note
-
-        try:
-            row = add_note(client, lineage_id, key, normalize_string(options.get("note")) or "", actor=actor)
-        except ChecklistError as error:
-            raise ValueError(str(error)) from error
-        print(f"stories\tstep\t{lineage_id}\t{row['stepKey']}\tnote\twrite\t{len(row['notes'])} notes")
-        return
-    try:
-        row = set_step(client, lineage_id, key, state, actor=actor, reason=normalize_string(options.get("reason")),
-                       note=normalize_string(options.get("note")), evidence=normalize_string(options.get("evidence")),
-                       instruction={"person": normalize_string(options.get("on-instruction-of")), "quote": normalize_string(options.get("quote"))})
-    except ChecklistError as error:
-        raise ValueError(f"{error.code}: {error}" if error.code else str(error)) from error
-    print(f"stories\tstep\t{lineage_id}\t{row['stepKey']}\t{row['state']}\twrite")
-
-
 def stories_checklist_backfill(flags: list[str]) -> None:
     """papyrus stories checklist-backfill [--dry-run] [--stage STAGE ...] [--page-size N]
 
@@ -881,246 +659,6 @@ def stories_lens_check(flags: list[str]) -> None:
     print(f"notrun\t{len(skipped)} checks were not run (they need a model, the rest of the site or a person): " + ", ".join(row["check"] for row in skipped))
 
 
-SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-
-
-def stories_set_slug(flags: list[str]) -> None:
-    """papyrus stories set-slug --story <lineage|id> --slug <new> [--force] [--no-trigger] [--dry-run]"""
-    from .projection_trigger import SKIP_LINE, item_task, projection_enabled, projection_requested, trigger_projection
-    from .publishing import ItemFields, publish_item, published_item_id_for, save_item
-
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories set-slug")
-    story = _required_option(options, "story")
-    slug = _required_option(options, "slug")
-    if not SLUG_PATTERN.match(slug):
-        raise ValueError("--slug must be lowercase letters, digits and single hyphens (for example my-story-title).")
-    client, _ = create_authoring_client()
-    item = client.get_record("Item", story)
-    lineage_id = (item.get("lineageId") or item["id"]) if item is not None else story
-    if client.list_by_index("itemsByLineageAndVersion", lineage_id):
-        # Always the live text (or, if never published, the working draft), never a superseded record.
-        item = published_story_version(client, lineage_id) or current_story_version(client, lineage_id)
-    if item is None:
-        raise ValueError(f"No story found for {story}.")
-    item_id = item["id"]
-    if item.get("slug") == slug:
-        print(f"stories\tset-slug\tunchanged\t{item_id}\t{slug}")
-        return
-    clashes = [
-        row for row in client.list_by_index("itemBySlug", slug)
-        if row.get("section") == item.get("section") and (row.get("lineageId") or row["id"]) != lineage_id
-    ]
-    if clashes:
-        raise ValueError(f"Slug {slug!r} is already used by {clashes[0]['id']} in this publication section.")
-    published = item.get("status") == "published" or client.get_record("PublishedItem", published_item_id_for(lineage_id)) is not None
-    if published and not options.get("force"):
-        raise ValueError(
-            f"{item_id} is already published; changing its address needs --force "
-            "(the old address is kept as a redirect)."
-        )
-    if published and apply:
-        from .publish_gate import REQUIRED, publish_approval
-
-        if publish_approval(client) == REQUIRED:
-            raise ValueError("This site needs a person's approval to publish, and a new address republishes the story: change the address in the newsroom console.")
-    if not apply:
-        print(f"stories\tset-slug\t{item_id}\t{item.get('slug')} -> {slug}\tdry run")
-        return
-    metadata = item.get("metadata")
-    metadata = json.loads(metadata) if isinstance(metadata, str) and metadata else (metadata or {})
-    aliases = list(item.get("aliases") or [])
-    if published and item.get("slug") and item["slug"] not in aliases:
-        aliases.append(item["slug"])
-    fields = ItemFields(
-        type=item["type"], slug=slug, section=item.get("section"), front_matter_yaml=metadata.get("frontMatterYaml"),
-        body_markus=item.get("bodyMarkus") or "", aliases=aliases, id=item_id,
-    )
-    actor = normalize_string(options.get("author-label")) or "papyrus-cli"
-    save_item(client, fields, actor=actor, allow_published_slug_change=published)
-    print(f"stories\tset-slug\t{item_id}\t{item.get('slug')} -> {slug}\twrite")
-    for sibling in client.list_by_index("itemsByLineageAndVersion", lineage_id):
-        if sibling["id"] != item_id:  # a later draft must not publish under the old address
-            client.update_record("Item", {"id": sibling["id"], "slug": slug, "aliases": aliases})
-    print(f"stories\tset-slug\tsaved\t{item_id}\t{slug}")
-    if not published:
-        return
-    publish_item(client, item_id, actor=actor)
-    if not projection_requested():
-        return
-    if options.get("no-trigger"):
-        print(SKIP_LINE)
-    else:
-        from .projection_trigger import trigger_projection_as_user
-        from .user_auth_mode import user_auth_requested
-
-        task = item_task(item_id, unpublished=False)
-        outcome = trigger_projection_as_user(client, task) if user_auth_requested() else trigger_projection(task)
-        print(f"stories\tset-slug\tprojection\t{json.dumps(outcome)}")
-
-
-def chosen_story_type(options: dict[str, Any], *, static_directory: Path | None = None) -> str | None:
-    """The ``--type`` of a command, checked: a lowercase Story type name that is not a system type, and, when the site's own list is known (a ``projection.json`` in
-    ``PAPYRUS_SITE_STATIC_DIR`` or in ``./web``), one of the types the site offers. With no list the name is accepted with a note, never guessed."""
-    from .story_types import SITE_STATIC_DIRECTORY_ENV, read_projection_settings, require_story_type, story_types_from_mapping
-
-    raw = normalize_string(options.get("type"))
-    if not raw:
-        return None
-    name = require_story_type(raw, "--type")
-    directory = static_directory
-    if directory is None:
-        configured = (os.environ.get(SITE_STATIC_DIRECTORY_ENV) or "").strip()
-        directory = Path(configured) if configured else (Path("web") if Path("web/projection.json").is_file() else None)
-    offered = story_types_from_mapping(read_projection_settings(directory)).offered if directory is not None else ()
-    if offered and name not in offered:
-        raise ValueError(f"--type {name!r} is not one of this site's Story types ({', '.join(offered)}).")
-    if not offered:
-        print(f"stories\ttype\tnote\t{name} was not checked against the site's list of types (run from the site checkout or set {SITE_STATIC_DIRECTORY_ENV})")
-    return name
-
-
-def stories_set_type(flags: list[str]) -> None:
-    """papyrus stories set-type --story <lineage|slug> --type <article|post|...> [--dry-run]
-
-    Changes the type of a story that is not published yet (a draft, idea or in review). A published story is refused: its page lives at an address that
-    depends on its type, so that change is not made from the CLI."""
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories set-type")
-    story = _required_option(options, "story")
-    new_type = chosen_story_type({**options, "type": _required_option(options, "type")})
-    client, _ = create_authoring_client()
-    lineage_id = story
-    if not story_versions(client, lineage_id):
-        raise ValueError(f"No story found for {story}. Give the story's lineage id (see papyrus stories list).")
-    if published_story_version(client, lineage_id) is not None:
-        raise ValueError("That story is published, so its type cannot be changed here: its page address depends on the type. Take it down first (stories withdraw) or ask for the change in the newsroom.")
-    latest = current_story_version(client, lineage_id)
-    if latest.get("type") == new_type:
-        print(f"stories\tset-type\tunchanged\t{lineage_id}\t{new_type}")
-        return
-    print(f"stories\tset-type\t{lineage_id}\t{latest.get('type')} -> {new_type}\t{'write' if apply else 'dry run'}")
-    if not apply:
-        return
-    client.update_record("Item", {"id": latest["id"], "type": new_type, "typeStatus": f"{new_type}#{latest.get('status') or 'draft'}", "updatedAt": utc_now_iso()})
-    print(f"stories\tset-type\tdone\t{latest['id']}\t{new_type}")
-
-
-def stories_create(flags: list[str]) -> None:
-    """papyrus stories create --title <text> [--type article|post|...] [--section <key>] [--stage idea|assignment|reporting] [--summary <text>] [--brief <text>] [--reference <reference id> ...] [--with-assignment]
-
-    Each ``--reference`` is the Reference the story is based on: it is linked ``based_on`` (docs/reference-curation-pipeline.md)."""
-    options = parse_options(flags)
-    reference_ids = parse_repeated_option(flags, "reference")
-    apply = resolve_mutation_apply(options, "stories create")
-    title = _required_option(options, "title")
-    stage = normalize_string(options.get("stage")) or "idea"
-    if stage not in ("idea", "assignment", "reporting"):
-        raise ValueError("--stage must be idea, assignment or reporting.")
-    section_key = normalize_string(options.get("section"))
-    summary = normalize_string(options.get("summary")) or title
-    actor = normalize_string(options.get("actor-label")) or "papyrus-cli"
-    story_type = chosen_story_type(options)
-    if not apply:
-        print(f"stories\tcreate\t{title}\tstage {stage}\ttype {story_type or 'site default'}\tdry run")
-        if reference_ids:
-            print(f"stories\tcreate\tbased on\t{len(reference_ids)} reference(s) would be attached: {', '.join(reference_ids)}")
-        if options.get("with-assignment"):
-            print("stories\tcreate\twith-assignment\ta reporting.candidate Assignment would also be opened (the Story's --type is not the Assignment's type)")
-        return
-    client, _ = create_authoring_client()
-    item = create_story(client, title=title, section_key=section_key, stage=stage, summary=summary, actor=actor, item_type=story_type)
-    lineage_id = item["lineageId"]
-    print(f"stories\tcreate\t{title}\tstage {stage}\ttype {item.get('type')}\twrite")
-    if item.get("type") == "untyped":
-        print("stories\tcreate\twarning\tthis story has no type and cannot be published until it has one: run papyrus stories set-type --story <lineage> --type post|article")
-    print(f"stories\tcreate\tcreated\t{item['id']}")
-    print(f"stories\tcreate\tlineage\t{lineage_id}")
-    print_console_rows("stories", "create", lambda base: story_links(base, lineage_id, item["id"], "editor page of the first version"))
-    attached, unattached = [], []
-    for reference_id in reference_ids:
-        # The story record is passed in: the lineage index is eventually consistent and may not show a story created a moment ago.
-        try:
-            linked = link_reference_to_story(client, lineage_id, reference_id, role="based_on", actor=actor, story=item)
-        except Exception as error:  # noqa: BLE001 - one bad Reference must not drop the others or the assignment
-            unattached.append((reference_id, str(error).splitlines()[0] if str(error) else type(error).__name__))
-            print(f"stories\tcreate\tnot attached\t{reference_id}\t{unattached[-1][1]}")
-            continue
-        attached.append(linked["referenceLineageId"])
-        print(f"stories\tcreate\tbased on\t{linked['referenceLineageId']}")
-    from .story_triggers import deliver_from_environment
-
-    deliver_from_environment(client, lineage_id)   # a story created at a stage has entered it
-    failure = None
-    if options.get("with-assignment"):
-        from .assignments_workflow import create_reporting_assignment
-
-        # The Story's --type (article, post) is not the Assignment's type: this command only opens a reporting.candidate.
-        assignment_options = {k: v for k, v in options.items() if k != "type"}
-        try:
-            create_reporting_assignment(client, {**assignment_options, "type": "reporting.candidate", "content-item": lineage_id, "summary": summary})
-        except Exception as error:  # noqa: BLE001 - the Story and its References already exist; say so and exit non-zero
-            failure = str(error).splitlines()[0] if str(error) else type(error).__name__
-    print_reminder(client, lineage_id)
-    if failure is not None or unattached:
-        parts = [f"Story created (lineage {lineage_id}), references attached: {len(attached)}"]
-        if unattached:
-            parts.append("not attached: " + "; ".join(f"{ref} ({why})" for ref, why in unattached))
-        if failure is not None:
-            parts.append(f"assignment NOT created: {failure}")
-        print("stories\tcreate\tsummary\t" + ", ".join(parts), file=sys.stderr)
-        if failure is not None:
-            print(f"stories\tcreate\tretry\tpapyrus assignments create {lineage_id} --kind reporting --title {json.dumps(title)}"
-                  + (f" --section {section_key}" if section_key else ""), file=sys.stderr)
-        if unattached:
-            print(f"stories\tcreate\tretry\tpapyrus stories link-reference --story {lineage_id} --reference <id>", file=sys.stderr)
-        raise SystemExit(1)
-
-
-PUBLISHED_STAGE_WARNING = (
-    "warning: moving a story to the published stage only changes its board stage. No page is published and nothing goes live. "
-    "To publish it, run: papyrus stories publish --id <item-id>"
-)
-
-
-def stories_move(flags: list[str]) -> None:
-    """papyrus stories move --story <lineage> --stage <stage> [--reason <text>] [--author-label <name>]
-
-    Only the board stage changes (board-only). With --stage published it prints a warning on stderr: no page is published;
-    `papyrus stories publish` does that. Likewise --stage spiked takes no page down: a published Story stays live.
-    To take a published Story's page down, run `papyrus stories withdraw`; `stories restore` brings it back."""
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories move")
-    lineage_id = _required_option(options, "story")
-    stage = _required_option(options, "stage")
-    from .content_item_lifecycle import require_content_item_stage
-
-    require_content_item_stage(stage)
-    if not apply:
-        print(f"stories\tmove\t{lineage_id}\t{stage}\tdry run")
-        if stage == "published":
-            print(PUBLISHED_STAGE_WARNING, file=sys.stderr)
-        return
-    client, _ = create_authoring_client()
-    result = move_story_stage(
-        client, lineage_id, stage, actor=normalize_string(options.get("author-label")) or "papyrus-cli",
-        reason=normalize_string(options.get("reason")),
-    )
-    print(f"stories\tmove\t{lineage_id}\t{stage}\twrite")
-    if stage == "published":
-        # stderr, so the tab-separated lines keep their format.
-        print(PUBLISHED_STAGE_WARNING, file=sys.stderr)
-    print(f"stories\tmove\t{'moved' if result['changed'] else 'unchanged'}\t{result['from']}\t{result['stage']}")
-    if result["changed"]:
-        from .story_triggers import deliver_from_environment
-
-        deliver_from_environment(client, lineage_id)
-    assessment = reminder_assessment(client, lineage_id, sync_checklist=True)
-    if assessment is not None and result["changed"] and _moved_forward(result):
-        warn_skipped(assessment)
-    print_next_lines(assessment)
-
-
 def _withdrawal_options(flags: list[str], label: str) -> tuple[dict, bool]:
     from .page_refresh.cli import _explicit
 
@@ -1151,23 +689,10 @@ def _run_withdrawal(flags: list[str], label: str, function) -> None:
         raise SystemExit(1)
 
 
-def stories_withdraw(flags: list[str]) -> None:
-    """papyrus stories withdraw --story <lineage> [--reason <text>] [--author-label <name>] [--run] [--force-paths N] [--dry-run]
-
-    Takes a published Story down safely. It prints the exact plan first (the Story page and Markdown twin, every index page that lists it, the
-    invalidation paths with their count and cost), refuses above the 25-path cap unless --force-paths N, and with more than 5 paths is a dry
-    run until you repeat it with --run. Then it unpublishes the Story, has the site project the pages away, moves the board stage to spiked,
-    records who withdrew it and why on the Story, and purges exactly the planned paths. Withdrawing a withdrawn Story only says so.
-    The old address then shows the site's 404 page. `papyrus stories restore` brings the Story back."""
-    from .story_withdrawal import withdraw_story
-
-    _run_withdrawal(flags, "stories withdraw", withdraw_story)
-
-
 def stories_restore(flags: list[str]) -> None:
     """papyrus stories restore --story <lineage> [--author-label <name>] [--run] [--force-paths N] [--dry-run]
 
-    Republishes the version `stories withdraw` took down, puts the stage back to published, clears the withdrawal record, projects the
+    Republishes the version `stories unpublish` took down, puts the stage back to published, clears the withdrawal record, projects the
     pages again and purges the same kind of exact plan. Refuses when nothing was withdrawn."""
     from .story_withdrawal import restore_story
 
@@ -1395,7 +920,7 @@ def stories_import_translation(flags: list[str]) -> None:
     separated by blank lines), the same link targets, web addresses, citations, credits and figure settings, and the English's code blocks and rules; a copy
     that does not line up, or changes one of those, is refused and nothing is saved. No model is called: the parity and glossary rules and the language's
     copy-edit policies check each block and the whole body. An error-severity faithfulness finding is printed and leaves the version's "checked against the
-    original" step open, so it does not publish until you fix the copy and import it again or record that step skipped with a reason (papyrus stories step);
+    original" step open, so it does not publish until you fix the copy and import it again or record that step skipped with a reason (papyrus stories complete-step);
     nothing is held and no review request is raised. Other findings are printed as advice.
 
     The Story must be published, in a language the site writes in, and not itself a translation. The command also writes the Story's translation request
@@ -1454,87 +979,6 @@ LOCALIZE_VALUE_FLAGS = {
     "updated-since": "a date or a duration such as 7d", "updated-before": "a date or a duration such as 7d"}
 
 
-def stories_localize(flags: list[str]) -> None:
-    """papyrus stories localize --story LINEAGE --language TAG [--procedure KEY] [--automation ID] [--openai-key-parameter SSM_PARAMETER] [--ceiling-usd N] [--dry-run] [--json]
-
-    Asks for a translation of a published Story into one language (the Story translation procedure, papyrus.story.localize): writes the
-    desired-state record for the Story and language (LocalizationRequest: the newest published source version), then runs the site's registered
-    ``story_localize`` procedure for it. The run translates only the blocks whose source changed, checks every block against the English, polishes
-    until the findings stop shrinking and saves the result as an unpublished version of <story>--<language>; it never publishes.
-
-    Without --automation the run happens here, through the procedure runner's own code (a ProcedureRun records its status, usage and cost; the engine
-    records the outcome on the request): it needs the operator lane (``papyrus --auth iam``), the procedure registered under --procedure (default
-    SITE.story-localize), and the model key in OPENAI_API_KEY or --openai-key-parameter. With --automation ID the site's runner starts it instead.
-    Either way the procedure's earlier runs give the cost prediction.
-
-    Writes by default; --dry-run prints the plan (blocks to translate, glossary terms the translator will be given, the predicted cost from this
-    language's measured runs) and writes nothing.
-
-    Whole site: ``papyrus stories localize --all (--language TAG | --all-languages) [--publish-clean] [--dry-run] [--concurrency N] [--ceiling-usd N]
-    [--updated-since DATE|7d|1w] [--updated-before DATE|7d|1w] [--procedure KEY] [--automation ID] [--openai-key-parameter SSM_PARAMETER] [--json]`` finds every published primary-language Story with no up-to-date
-    translation in the language (or in every enabled language) and runs them all, printing one row per Story and language (saved, failed,
-    up to date, cost). ``--updated-since`` / ``--updated-before`` (an ISO date or datetime in UTC, or a duration such as 7d, 36h, 1w before now) keep only the
-    Stories whose current published version was published in the range (inclusive start, exclusive end), for every mode including ``--publish-clean``.
-    See ``localize/backfill.py``."""
-    from .localize.desired_state import want
-    from .localize.record import collect
-    from .story_reporting import published_story_version
-
-    options = parse_options(flags, values=LOCALIZE_VALUE_FLAGS)
-    if parse_boolean_option(options.get("all"), default=False, label="--all"):
-        return stories_localize_all(options)
-    if options.get("updated-since") or options.get("updated-before"):
-        raise ValueError("--updated-since and --updated-before narrow --all; to translate one Story, name it with --story.")
-    story = _required_option(options, "story")
-    language = _required_option(options, "language")
-    dry_run = parse_boolean_option(options.get("dry-run"), default=False, label="--dry-run")
-    ceiling = float(options["ceiling-usd"]) if options.get("ceiling-usd") else None
-    automation = options.get("automation") or None
-    procedure = options.get("procedure") or None
-    client, _ = create_authoring_client()
-    if not dry_run and not automation:
-        from .localize.start import default_procedure_key, openai_key
-        from .site_selection import host_for
-
-        from .user_auth_mode import iam_requested
-
-        if not iam_requested():
-            raise ValueError("A run started here executes the procedure in a child process that signs as the operator: use `papyrus --auth iam` "
-                             "(AWS credentials for the site), or start it through an automation with --automation.")
-        procedure = procedure or default_procedure_key(host_for(client.endpoint))
-        key = openai_key(options.get("openai-key-parameter"))
-    request = collect(client, story=story, language=language, judge=None, procedure_version="plan", ceiling_usd=ceiling,
-                      automation_id=automation, procedure_key=procedure)
-    from .localize.plan import plan_of
-
-    plan = plan_of(request, story=story)
-    if dry_run:
-        print("\t".join(["stories", "localize", "plan", json.dumps(plan, ensure_ascii=False)]))
-        return
-    source = published_story_version(client, story)
-    record = want(client, source=source, language=request.language, requested_by="cli")
-    if not automation:
-        from .localize.start import run_from_cli
-
-        result = run_from_cli(client, story=story, language=request.language, ceiling_usd=ceiling, procedure_key=procedure, key=key)
-        print("\t".join(["stories", "localize", "ran", record["id"], f"source v{record['sourceVersionNumber']}", "run", str(result.get("runId")),
-                         str(result.get("runStatus")), f"cost ${result.get('costUsd')}", json.dumps(result.get("output") or {}, ensure_ascii=False)]))
-        if result.get("runStatus") != "completed":
-            raise ValueError(f"The translation is requested ({record['id']}), but the run {result.get('runId')} failed: {result.get('error')}. "
-                             "Run the same command again: a failed run continues from its finished stages.")
-        return
-    from .automations_signed_in import RUN_MUTATION
-
-    answer = client.graphql(RUN_MUTATION, {"automationId": automation, "input": json.dumps({"story": story, "language": request.language,
-                                                                                               "ceiling_usd": ceiling or 0})})
-    started = answer.get("runAutomation")
-    started = json.loads(started) if isinstance(started, str) else (started or {})
-    if started.get("state") != "started":
-        raise ValueError(f"The translation is requested ({record['id']}), but the automation {automation} did not start: "
-                         f"{started.get('reason') or started.get('state') or 'no answer'}. Start it again with the same command.")
-    print("\t".join(["stories", "localize", "requested", record["id"], f"source v{record['sourceVersionNumber']}", "run", str(started.get("key"))]))
-
-
 def stories_import_edition(flags: list[str]) -> None:
     """Save independent original-language copy; no translation or publication."""
     from .authored_editions import import_edition
@@ -1576,7 +1020,7 @@ def stories_fact_check(flags: list[str]) -> None:
     from .record_helpers import to_aws_json
     from .story_checklist import ACTOR_AGENT, ACTOR_PERSON, ChecklistError, set_step
     from .story_citation_check import CITATION_CHECK_METADATA_KEY, CitationCheckError, citation_entries_of_metadata, step_note, verify_citation_check, worklist
-    from .story_reporting import current_story_version, utc_now_iso
+    from .story_reporting import current_story_version
 
     options = parse_options(flags)
     lineage_id = _required_option(options, "story")
@@ -1644,3 +1088,95 @@ def stories_fact_check(flags: list[str]) -> None:
         counts = outcome.record["counts"]
         print(f"stories\tfact-check\t{lineage_id}\tversion {number}\tpassed\t{counts['passages']} cited passages\t{counts['sources']} sources\t"
               f"{counts['primarySources']} primary\twrite\t{step_state}")
+
+
+def stories_localize_all_command(flags: list[str]) -> None:
+    """papyrus stories localize-all (--language TAG | --all-languages) [--publish-clean] [--dry-run] [--concurrency N] [--ceiling-usd N] [--updated-since DATE|7d|1w]
+    [--updated-before DATE|7d|1w] [--procedure KEY] [--automation ID] [--openai-key-parameter SSM_PARAMETER] [--json]
+
+    Finds every published primary-language Story with no up-to-date translation in the language (or in every enabled language) and runs them all, printing one row
+    per Story and language (saved, failed, up to date, cost). ``--updated-since`` / ``--updated-before`` (an ISO date or datetime in UTC, or a duration such as 7d,
+    36h, 1w before now) keep only the Stories whose current published version was published in the range (inclusive start, exclusive end), for every mode including
+    ``--publish-clean``. One Story is asked for with ``papyrus stories localize ID --language TAG``. See ``localize/backfill.py``."""
+    options = parse_options(flags, values=LOCALIZE_VALUE_FLAGS)
+    options["all"] = True
+    stories_localize_all(options)
+
+
+SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+# Kept as a library function for the Tactus tool papyrus_set_story_slug (an operator-lane agent tool); the command line sets a slug with `stories update --slug`.
+def stories_set_slug(flags: list[str]) -> None:
+    """Library function behind the Tactus tool papyrus_set_story_slug: set-slug --story <lineage|id> --slug <new> [--force] [--no-trigger] [--dry-run]"""
+    from .projection_trigger import SKIP_LINE, item_task, projection_requested, trigger_projection
+    from .publishing import ItemFields, publish_item, published_item_id_for, save_item
+
+    options = parse_options(flags)
+    apply = resolve_mutation_apply(options, "stories set-slug")
+    story = _required_option(options, "story")
+    slug = _required_option(options, "slug")
+    if not SLUG_PATTERN.match(slug):
+        raise ValueError("--slug must be lowercase letters, digits and single hyphens (for example my-story-title).")
+    client, _ = create_authoring_client()
+    item = client.get_record("Item", story)
+    lineage_id = (item.get("lineageId") or item["id"]) if item is not None else story
+    if client.list_by_index("itemsByLineageAndVersion", lineage_id):
+        # Always the live text (or, if never published, the working draft), never a superseded record.
+        item = published_story_version(client, lineage_id) or current_story_version(client, lineage_id)
+    if item is None:
+        raise ValueError(f"No story found for {story}.")
+    item_id = item["id"]
+    if item.get("slug") == slug:
+        print(f"stories\tset-slug\tunchanged\t{item_id}\t{slug}")
+        return
+    clashes = [
+        row for row in client.list_by_index("itemBySlug", slug)
+        if row.get("section") == item.get("section") and (row.get("lineageId") or row["id"]) != lineage_id
+    ]
+    if clashes:
+        raise ValueError(f"Slug {slug!r} is already used by {clashes[0]['id']} in this publication section.")
+    published = item.get("status") == "published" or client.get_record("PublishedItem", published_item_id_for(lineage_id)) is not None
+    if published and not options.get("force"):
+        raise ValueError(
+            f"{item_id} is already published; changing its address needs --force "
+            "(the old address is kept as a redirect)."
+        )
+    if published and apply:
+        from .publish_gate import REQUIRED, publish_approval
+
+        if publish_approval(client) == REQUIRED:
+            raise ValueError("This site needs a person's approval to publish, and a new address republishes the story: change the address in the newsroom console.")
+    if not apply:
+        print(f"stories\tset-slug\t{item_id}\t{item.get('slug')} -> {slug}\tdry run")
+        return
+    metadata = item.get("metadata")
+    metadata = json.loads(metadata) if isinstance(metadata, str) and metadata else (metadata or {})
+    aliases = list(item.get("aliases") or [])
+    if published and item.get("slug") and item["slug"] not in aliases:
+        aliases.append(item["slug"])
+    fields = ItemFields(
+        type=item["type"], slug=slug, section=item.get("section"), front_matter_yaml=metadata.get("frontMatterYaml"),
+        body_markus=item.get("bodyMarkus") or "", aliases=aliases, id=item_id,
+    )
+    actor = normalize_string(options.get("author-label")) or "papyrus-cli"
+    save_item(client, fields, actor=actor, allow_published_slug_change=published)
+    print(f"stories\tset-slug\t{item_id}\t{item.get('slug')} -> {slug}\twrite")
+    for sibling in client.list_by_index("itemsByLineageAndVersion", lineage_id):
+        if sibling["id"] != item_id:  # a later draft must not publish under the old address
+            client.update_record("Item", {"id": sibling["id"], "slug": slug, "aliases": aliases})
+    print(f"stories\tset-slug\tsaved\t{item_id}\t{slug}")
+    if not published:
+        return
+    publish_item(client, item_id, actor=actor)
+    if not projection_requested():
+        return
+    if options.get("no-trigger"):
+        print(SKIP_LINE)
+    else:
+        from .projection_trigger import trigger_projection_as_user
+        from .user_auth_mode import user_auth_requested
+
+        task = item_task(item_id, unpublished=False)
+        outcome = trigger_projection_as_user(client, task) if user_auth_requested() else trigger_projection(task)
+        print(f"stories\tset-slug\tprojection\t{json.dumps(outcome)}")

@@ -254,24 +254,22 @@ def _run_command(world, command):
     world.failure = None
     client = FakeAuthoringClient({"Item": _story_rows("item-story", "my-story")})
     published = lambda name: world.published.get(name)   # noqa: E731
-    record = {"id": "item-story-v3", "lineageId": "item-story", "versionNumber": 3}
-    patches = [mock.patch.object(env, "site_published", published),
-               mock.patch.object(story_commands, "create_authoring_client", return_value=(client, {})),
-               mock.patch.object(story_commands, "print_reminder"),
-               mock.patch("papyrus_content.story_triggers.deliver_from_environment")]
+    from stories_bridge import SiteOverFake, current_version_id, run_stories
+
+    site = SiteOverFake(client, lane="cli-session", actor="Ops via cli", person=None)
+    patches = [mock.patch.object(env, "site_published", published), mock.patch("papyrus_content.story_triggers.deliver_from_environment", return_value={})]
     with contextlib.ExitStack() as stack, contextlib.redirect_stdout(out):
         for patch in patches:
             stack.enter_context(patch)
+        ran = None
         try:
             if command == "stories create":
-                stack.enter_context(mock.patch.object(story_commands, "create_story", return_value={"id": "item-created-v1", "lineageId": "item-created", "type": "article"}))
-                story_commands.stories_create(["--title", "A new story"])
-            elif command == "stories save-version":
-                stack.enter_context(mock.patch.object(story_commands, "save_story_version", return_value=record))
-                stack.enter_context(mock.patch.object(story_commands, "_version_author", return_value="ops"))
-                story_commands.stories_save_version(["--story", "item-story", "--body", "text", "--reason", "r", "--no-check"])
+                stack.enter_context(mock.patch("papyrus_content.story_reporting.create_story", return_value={"id": "item-created-v1", "lineageId": "item-created", "type": "article"}))
+                ran = run_stories(site, 'stories create --title "A new story"')
+            elif command == "stories save-revision-from-files":
+                ran = run_stories(site, f"stories save-revision-from-files item-story --version-id {current_version_id(site, 'item-story')} --reason r", operator=True, body="text")
             elif command == "stories show":
-                story_commands.stories_show(["--story", "item-story"])
+                ran = run_stories(site, "stories show item-story")
             elif command == "references show":
                 from papyrus_content.grammar.references import TEXT_RENDERERS
 
@@ -280,6 +278,9 @@ def _run_command(world, command):
                     print(line)
             else:
                 raise AssertionError(command)
+            if ran is not None:
+                assert ran.status == 0, ran.text
+                print(ran.out, end="")
         except BaseException as error:  # noqa: BLE001
             world.failure = error
     world.out = out.getvalue()

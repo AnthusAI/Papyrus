@@ -98,6 +98,10 @@ def test_each_verb_calls_the_same_handler_with_the_same_arguments_as_its_named_t
     if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb runs on the command line only
         pytest.skip("an operator verb is not offered over MCP")
     arguments = _example_run(verb).arguments
+    if verb.lane != "editorial":   # a command-line-only verb: neither hosted tool runs it
+        refused = run(Recorder(), "papyrus_write", command=verb.examples[0], **({"body": "Story text"} if verb.body else {}))
+        assert refused["ok"] is False and refused["error"]["code"] == "unavailable"
+        return
     unified, named = Recorder(), Recorder()
     tool = "papyrus" if verb.access == "read" else "papyrus_write"
     answer = run(unified, tool, command=verb.examples[0], **({"body": "Story text"} if verb.body else {}))
@@ -245,3 +249,14 @@ def test_hosted_unavailable_verbs_are_unavailable():
     assert "check" in run(staff, "papyrus", command="figures --help")["result"]["text"]
     assert "check-files" not in run(staff, "papyrus", command="guidelines --help")["result"]["text"]
     assert staff.calls == []
+
+
+def test_unnamed_commands_run_only_via_grammar():
+    from .mcp_tools import ToolForbidden
+
+    staff = Recorder()
+    with pytest.raises(ToolForbidden):
+        call_tool(PRINCIPAL, "stories_create", {"title": "x"}, staff=staff)
+    assert staff.calls == []
+    assert run(staff, "papyrus_write", command='stories create --title "x"')["ok"] is True
+    assert staff.calls == [("story_create", {"title": "x"})]

@@ -37,7 +37,7 @@ def lineage_of(context) -> str:
 
 
 def evidence_patches(context) -> ExitStack:
-    """What `stories next` reads outside the Items: the stored check and the research packets."""
+    """What `stories next-steps` reads outside the Items: the stored check and the research packets."""
     world = context.world
     stack = ExitStack()
     stack.enter_context(patch("papyrus_content.editorial_commands.read_item_check_run", lambda _item_id: world.check_run))
@@ -738,3 +738,46 @@ def story_rating_cleared(context):
 @given("every required step except Rated is closed")
 def required_closed_but_rated(context):
     close_required(context, except_keys=("rated",))
+
+
+@when('a person reopens the step "{key}"')
+def person_reopens(context, key):
+    with evidence_patches(context):
+        checklist.set_step(client_of(context), lineage_of(context), key, "open", actor={"kind": "person", "label": "Editor"}, now=AT)
+
+
+def save_text(context, text: str, reason: str):
+    from stories_bridge import save_revision_from_files
+    from story_procedure_steps import site_of
+
+    ran = save_revision_from_files(site_of(context), LINEAGE, text, reason, extra="")
+    assert ran.status == 0, ran.text
+    context.world.version_number += 1
+    checklist.sync_checklist(client_of(context), LINEAGE, now=AT)   # the evidence logic runs when the procedure is next read; save-revision-from-files does not run it itself
+
+
+@when('the text "{text}" is saved as a new version with save-revision-from-files')
+def save_new_version(context, text):
+    with evidence_patches(context):
+        save_text(context, text, text.lower())
+
+
+@when('the text "{text}" is saved as the outline with save-revision-from-files')
+def save_outline(context, text):
+    from papyrus_content.story_reporting import mark_story_outline
+
+    with evidence_patches(context):
+        save_text(context, text, "outline")
+        mark_story_outline(client_of(context), latest_story_version(client_of(context), LINEAGE), actor="AI")
+        checklist.sync_checklist(client_of(context), LINEAGE, now=AT)
+
+
+@then("the full view wrote no records")
+def full_view_wrote_nothing(context):
+    assert context.view_wrote == 0
+
+
+@when('the {kind} "{label}" adds the note "{text}" to the step "{key}"')
+def adds_note(context, kind, label, text, key):
+    with evidence_patches(context):
+        checklist.add_note(client_of(context), lineage_of(context), key, text, actor={"kind": kind, "label": label}, now=AT)

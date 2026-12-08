@@ -281,9 +281,18 @@ def _site_records(context):
         else contextlib.nullcontext()
 
 
-def _save(context, flags: list[str], environment: dict[str, str]) -> None:
+class _NoStore:
+    """A media store that keeps nothing: the figure scenarios are about what a save refuses or warns, not about the files."""
+
+    def put(self, storage_path, local_path, *, content_type, sha256):
+        return "uploaded"
+
+
+def _save(context, environment: dict[str, str]) -> None:
+    import shlex
+
     from fake_client import FakeAuthoringClient
-    from papyrus_content import story_commands
+    from stories_bridge import SiteOverFake, save_revision_from_files
 
     lineage = "item-figure-story"
     client = FakeAuthoringClient({"Item": [{
@@ -291,38 +300,28 @@ def _save(context, flags: list[str], environment: dict[str, str]) -> None:
         "stage": "idea", "slug": "a-story", "type": "untyped", "section": "news"}]})
     client.endpoint = "https://example.test/graphql"
     work = _work(context)
-    (work / "body.md").write_text('::image{src="chart.png" alt="A chart" layout="inline"}\n')
-    out = io.StringIO()
     context.save_error = None
-    with contextlib.redirect_stdout(out), patch.dict(os.environ, environment), _site_records(context), \
-            patch.object(story_commands, "create_authoring_client", return_value=(client, {})), \
-            patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=False):
-        try:
-            story_commands.stories_save_version(["--story", lineage, "--body-file", str(work / "body.md"), "--reason", "r", "--author-label", "ops",
-                                                 "--images", str(work / "pictures"), "--dry-run", *flags])
-        except ValueError as error:
-            context.save_error = str(error)
-    context.save_output = out.getvalue()
+    with patch.dict(os.environ, environment), _site_records(context), \
+            patch("papyrus_content.story_images.open_media_store", lambda *a: _NoStore()), \
+            patch("papyrus_content.editorial_commands.check_saved_version_best_effort", lambda item_id, execute=None: {"itemId": item_id, "notChecked": "test"}):
+        ran = save_revision_from_files(SiteOverFake(client), lineage, '::image{src="chart.png" alt="A chart" layout="inline"}\n', "r", images=str(work / "pictures"), extra="--json")
+    context.save_error = None if ran.status == 0 else ran.text
+    context.save_output = ran.out
 
 
-@when("a story version is saved with those pictures as a dry run")
+@when("a story version is saved with those pictures")
 def save_plain(context):
-    _save(context, [], {})
+    _save(context, {})
 
 
-@when("a story version is saved with those pictures as a dry run, requiring dark figures")
-def save_requiring(context):
-    _save(context, ["--require-dark-figures"], {})
-
-
-@when("a story version is saved with those pictures as a dry run, with PAPYRUS_REQUIRE_DARK_FIGURES set")
+@when("a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set")
 def save_with_environment(context):
-    _save(context, [], {"PAPYRUS_REQUIRE_DARK_FIGURES": "1"})
+    _save(context, {"PAPYRUS_REQUIRE_DARK_FIGURES": "1"})
 
 
-@when('a story version is saved with those pictures as a dry run, with PAPYRUS_REQUIRE_DARK_FIGURES set to "{value}"')
+@when('a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set to "{value}"')
 def save_with_environment_value(context, value):
-    _save(context, [], {"PAPYRUS_REQUIRE_DARK_FIGURES": value})
+    _save(context, {"PAPYRUS_REQUIRE_DARK_FIGURES": value})
 
 
 @then("the refusal names this site's requireDarkFigures setting")
@@ -333,23 +332,23 @@ def refusal_names_setting(context):
 @then("the save was refused saying the site's requireDarkFigures setting could not be read")
 def refusal_unreadable(context):
     assert context.save_error and "Could not read the site's requireDarkFigures setting" in context.save_error, context.save_error
-    assert context.save_output == ""
+    assert '"versionId"' not in context.save_output
 
 
 @then("the save went ahead")
 def save_went_ahead(context):
-    assert context.save_error is None and "dry run" in context.save_output, (context.save_error, context.save_output)
+    assert context.save_error is None and '"versionId"' in context.save_output, (context.save_error, context.save_output)
 
 
 @then('the output warns that "{name}" is a figure with no dark picture')
 def output_warns(context, name):
-    assert re.search(rf"figure-light-only\t{re.escape(name)}\tWARNING: this figure has no dark picture", context.save_output), context.save_output
+    assert "figure-light-only: a figure was saved with no dark picture" in context.save_output, context.save_output
 
 
 @then('the save was refused naming "{name}" and saying dark pictures are required')
 def save_refused(context, name):
     assert context.save_error and name in context.save_error and "dark pictures are required" in context.save_error, context.save_error
-    assert context.save_output == ""
+    assert '"versionId"' not in context.save_output
 
 
 @then("the output has no figure warning")

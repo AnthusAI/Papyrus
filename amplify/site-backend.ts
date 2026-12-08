@@ -629,6 +629,26 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }
   // The MCP agent's own client, so a connected agent can decide as the person but never approve a delegation (docs/story-reporting.md).
   if (mcpStaffClient) (backend.categoryAction.resources.lambda as LambdaFunction).addEnvironment("CURATION_MCP_CLIENT_ID", mcpStaffClient.ref);
+  // --- stories group (PPY-617c64, PPY-802c06) ---
+  // content-actions runs the stories commands (the storyCommand mutation) and tells a CLI or agent session from the Newsroom's the way category-action does, so only
+  // a person at the Newsroom can approve a publish. It also records every delete first (audit/ in the media bucket), lists and deletes a Story's payloads, and deletes
+  // the Story's rows in one conditional transaction.
+  contentActionsLambda.addEnvironment("CURATION_WEB_CLIENT_ID", backend.auth.resources.userPoolClient.userPoolClientId);
+  if (prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient) {
+    contentActionsLambda.addEnvironment("CURATION_CLI_CLIENT_ID", prospectusGoogleOnlyClient.ref);
+  }
+  if (mcpStaffClient) contentActionsLambda.addEnvironment("CURATION_MCP_CLIENT_ID", mcpStaffClient.ref);
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["s3:PutObject"], resources: [`${storageBucket.bucketArn}/audit/*`] }));
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({
+    actions: ["s3:ListBucket"], resources: [storageBucket.bucketArn], conditions: { StringLike: { "s3:prefix": ["newsroom/payloads/item/*"] } },
+  }));
+  const storyItemTable = backend.data.resources.tables.Item;
+  if (storyItemTable) {
+    contentActionsLambda.addToRolePolicy(new PolicyStatement({
+      actions: ["dynamodb:DeleteItem"], resources: [storyItemTable.tableArn], conditions: { "ForAnyValue:StringEquals": { "dynamodb:EnclosingOperation": ["TransactWriteItems"] } },
+    }));
+  }
+  // --- end stories group ---
   // A backend that carries a tenant but serves one publication says so (exactly "true"), which lets an editor add References
   // (docs/multi-tenancy.md). Only content-actions runs Reference intake with the tenant set; the monitoring-view Lambda never gets the tenant.
   if (backendTenantId !== "" && (process.env.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true") {

@@ -1,6 +1,6 @@
 """The one definition of how a Story moves through the newsroom (docs/story-procedure.md).
 
-Pure data and pure functions, no model calls. The CLI reads it for `papyrus stories next` and for the reminders printed after a write.
+Pure data and pure functions, no model calls. The CLI reads it for `papyrus stories next-steps` and for the reminders printed after a write.
 Each live step is also an item of the Story's stored checklist (story_checklist.py): a skipped step needs a recorded reason, and publishing
 refuses while a required step is open. The four review steps are the template's readers' lenses. Human sign-off is never a stage: a person
 comes in through a review request."""
@@ -89,42 +89,42 @@ STEPS: tuple[Step, ...] = (
     Step("editor_review", "copywriting", "Editor agent", "Editor review", "", OFF, False,
          "Off: needs the editor_review.tac procedure, which no site has on."),
     Step("review_people", "copywriting", "A person, or an agent on a person's instruction", "Reviewed for readers",
-         "papyrus stories step --story {story} --step review_people --state done --note <findings>", LIVE, False,
+         "papyrus stories complete-step {story} --step review_people --state done --note <findings>", LIVE, False,
          "Human readers: a person reads the Story as a reader would and records the findings; this is the Story's human review stamp. An agent records it only on a "
          "person's instruction (--on-instruction-of and --quote). What each lens checks is a later design (PPY-59c772df).", True, versioned=True),
     Step("review_reader_agents", "copywriting", "Editor or reviewing agent", "Reviewed for AI reader agents",
-         "papyrus stories step --story {story} --step review_reader_agents --state done --note <findings>", LIVE, False,
+         "papyrus stories complete-step {story} --step review_reader_agents --state done --note <findings>", LIVE, False,
          "AI agents that read the page for a person. Findings are recorded by hand for now (PPY-59c772df).", True, versioned=True),
     Step("review_search", "copywriting", "Editor or reviewing agent", "Reviewed for search",
-         "papyrus stories step --story {story} --step review_search --state done --note <findings>", LIVE, False,
+         "papyrus stories complete-step {story} --step review_search --state done --note <findings>", LIVE, False,
          "Search crawlers. Findings are recorded by hand for now (PPY-59c772df).", True, versioned=True),
     Step("review_social", "copywriting", "Editor or reviewing agent", "Reviewed for social previews",
-         "papyrus stories step --story {story} --step review_social --state done --note <findings>", LIVE, False,
+         "papyrus stories complete-step {story} --step review_social --state done --note <findings>", LIVE, False,
          "Social previews (link cards). Run `papyrus stories lens-check --story {story} --lens social --static web`: it fetches the planned og:image (absolute HTTPS, status, Content-Type, format, size, shape). "
          "A WebP or AVIF, a small or oddly shaped picture, a missing, invalid or unreachable one is a warning or not verified, never a pass; make a JPEG or PNG share rendition and keep the modern format for the page. "
          "Also read title, description and picture together for relevance, legibility, alt text and misleading context. The findings note records the tested URL, format, dimensions and result, and any platform uncertainty "
          "(no result is proof a platform shows the card). After publishing, fetch the live page and check its og:image and twitter:image and the public picture; report CDN or platform cache staleness separately.", True, versioned=True),
     Step("concepts", "copywriting", "Editor or reviewing agent", "Associate with relevant Concepts",
-         "papyrus stories link-concept --story {story} --concept \"Name\" --note <why>", LIVE, False,
+         "papyrus stories link-concept {story} --concept \"Name\" --note <why>", LIVE, False,
          "Tag the Story with the existing accepted Concepts it is about (stories link-concept: exact names, never creates one). No Story command creates a Concept: make a missing one from a Reference "
          "(references link --reference <id> --concept NAME --create) or in the newsroom. Then mark this step done with a findings note that names the Concepts added and any considered and left out "
-         "(papyrus stories step --story {story} --step concepts --state done --note <findings>), or skipped with a reason.", True),
+         "(papyrus stories complete-step {story} --step concepts --state done --note <findings>), or skipped with a reason.", True),
     Step("related_content", "copywriting", "Editor or reviewing agent", "Add related associations",
          "papyrus stories suggest-links --story {story}", LIVE, False,
          "Read only: ranked related articles, posts and References from the Story's concepts, other than what the Story already links or cites. Add the good ones as see-also associations "
          "(stories link-story --story <lineage> --to <lineage>, and --reference <id> for a Reference). Then mark this step done with a findings note that says what was linked and what was left out and why "
-         "(papyrus stories step --story {story} --step related_content --state done --note <findings>), or skipped with a reason.", True),
+         "(papyrus stories complete-step {story} --step related_content --state done --note <findings>), or skipped with a reason.", True),
     Step("illustration", "illustration", "Editor, or an agent following the figures skill", "Illustrate",
-         "papyrus stories save-version --story {story} --body-file draft.md --images ./pictures", LIVE, False,
+         "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", LIVE, False,
          "Required for the Story types the site lists in its design-system setting illustrationRequiredTypes (articles by default). Done only when the records prove it: the current version has a cover "
          "(front matter image) that is a stored asset (no approval is required; an approval is recorded as metadata in the front matter coverImage record, never as a credit line; papyrus guide figures, "
          ".agents/skills/figures/SKILL.md), with its dark picture where the site requires dark figures. It cannot be marked done by hand. A person can record an exception instead: "
-         "papyrus stories step --story {story} --step illustration --state skipped --reason <why>.", versioned=True),
+         "papyrus stories complete-step {story} --step illustration --state skipped --reason <why>.", versioned=True),
     Step("rated", "illustration", "An editor", "Rate the Story",
-         "papyrus stories set-stars --story {story} --stars <1-5>", LIVE, False,
+         "papyrus stories set-rating {story} --version-id <version-id> --revision <revision> --stars <1-5>", LIVE, False,
          "Required only for a site that turns on the design-system setting publishRequiresRating (off by default; a site without it has no item for this step). Done only when the records prove it: "
          "the Story has an editor's star rating of 1 to 5 recorded by a person (a rating of 0 or a model's prediction does not count). It cannot be marked done, skipped or not applicable by hand; "
-         "an editor rates the Story with papyrus stories set-stars."),
+         "an editor rates the Story with papyrus stories set-rating."),
     Step("typesetting", "typesetting", "Editor", "Typeset", "", NOT_BUILT, True, "Not built yet."),
     Step("publish", "published", "A person", "Publish the Story", "papyrus stories publish --id <item id>", LIVE, False,
          "The only hard gate."),

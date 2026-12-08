@@ -1,7 +1,7 @@
 """`papyrus stories repair-image-paths`: move a story's pictures to the one key the renditions look under.
 
 Before the rule in ``renditions.media_key_for_source`` (a picture's object is ``media/<srcPath>``, for every tenant),
-``stories save-version --images`` on a tenant site stored pictures at ``media/<tenant>/<srcPath>``. The story's body and
+``stories save-revision --images`` on a tenant site stored pictures at ``media/<tenant>/<srcPath>``. The story's body and
 ``MediaAsset`` rows said ``assets/<slug>/<file>`` but the renditions function made renditions under the tenant's key, so
 a publish could not find them. This command repairs such a story without uploading anything again: it copies each object
 inside the bucket to ``media/<srcPath>`` (the bucket then announces a new object and the renditions function makes the

@@ -2,7 +2,7 @@ Feature: Editors find Stories by star rating and change it from the command line
   The editors rate Stories privately, and the layouts order Stories by a rolling recency bucket, then the effective quality rating, then newest first.
   `papyrus stories list` shows the rating on every row, filters by --min-stars and --type, and sorts by --sort stars (5 down to 1, unrated last) or by
   its default quality, which weighs the rating against freshness. The rating is read from the site's search document, so a list costs no request per
-  Story. The old --stars, --max-stars, --bucket and --sort rank are gone. `stories show` prints the signals and who rated and when. `stories set-stars` sets the editor's value through the newsroom's setItemStars mutation, from 1 to 5, and 0 clears it. A Story
+  Story. The old --stars, --max-stars, --bucket and --sort rank are gone. `stories show` prints the signals and who rated and when. `stories set-rating` sets the editor's value from 1 to 5 and `stories clear-rating` removes it; both quote the version-id and revision that `stories show` printed. A Story
   nobody rated shows 0 stars, source none and 0 votes everywhere. Ratings are private and reach no published row.
 
   Background:
@@ -33,12 +33,6 @@ Feature: Editors find Stories by star rating and change it from the command line
     When an editor shows the Story "b"
     Then the shown signals say 5 stars from the source "editor" and the rating names "An Editor"
 
-  Scenario: Showing an unrated Story with a suggestion waiting prints the suggested stars
-    Given the rating agent suggested 4 stars for the Story "c"
-    When an editor shows the Story "c"
-    Then the shown Story has a suggestion line "suggested 4 stars" by "agent:rate" and how to confirm it
-    And the shown signals say 0 stars from the source "none" and there is no rating line
-
   Scenario: Showing an unrated Story prints 0 stars and no rating line
     When an editor shows the Story "c"
     Then the shown signals say 0 stars from the source "none" and there is no rating line
@@ -47,13 +41,13 @@ Feature: Editors find Stories by star rating and change it from the command line
     When an editor sets the stars of the Story "a" to "4"
     Then the output says previous 2 and stars 4 and the newsroom was asked to set the stars to 4
 
-  Scenario: Setting 0 clears the rating
+  Scenario: Clearing the rating
     When an editor sets the stars of the Story "a" to "0"
     Then the newsroom was asked to clear the stars
 
-  Scenario Outline: A rating outside 0 to 5 is refused
+  Scenario Outline: A rating outside 1 to 5 is refused
     When an editor sets the stars of the Story "a" to "<stars>"
-    Then the command fails saying the stars run from 0 to 5 and the newsroom was not asked
+    Then the command fails saying the stars run from 1 to 5 and the newsroom was not asked
 
     Examples:
       | stars |

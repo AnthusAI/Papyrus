@@ -2,7 +2,7 @@
 
 This module has VERBS only (no GROUP): the verbs belong to the stories group, which ``grammar/stories.py`` owns. ``suggest-rating`` and ``confirm-rating`` run the rows of the
 operation table (``ratings_suggest``, ``ratings_confirm``) on the hosted tools and on the command line. An agent suggests stars and a person confirms them: an agent's
-``confirm-rating`` is refused. ``CLI_VERBS`` runs the verbs on the command line whether or not the stories group has moved to the grammar yet.
+``confirm-rating`` is refused.
 """
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Positional, Verb
 
@@ -26,9 +26,6 @@ VERBS: tuple[Verb, ...] = (
          "The words after the command are passed through unchanged.", ("papyrus stories backfill-reference-links --site shipped --dry-run",),
          lane=OPERATOR_WRITE, cli_function="items_commands:items_link_references"),
 )
-
-# The verbs run on the command line even while the stories group is served by the old dispatch.
-CLI_VERBS = VERBS
 
 FORMER = (
     Former("ratings", (), "is gone. Rate with papyrus stories set-rating, suggest stars with papyrus stories suggest-rating, confirm them with papyrus stories confirm-rating "

@@ -202,12 +202,14 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
     return operation(principal, command.operation, arguments) if command.operation else operation(principal, **arguments)
 
 
+from .story_reporting import working_rows
 from .mcp_story_writes import StaffStoryWrites
 from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
 from .mcp_reference_curation import StaffReferenceCuration   # references and knowledge (PPY-617c64, PPY-08bb30)
 from .mcp_knowledge import StaffKnowledge
 from .mcp_discovery import StaffDiscovery   # PPY-388a28: stories list/search, references list/search
 from .mcp_automation_commands import StaffAutomationCommands   # PPY-50ce3b: procedures, monitors, announcements, assignments create
+from .mcp_story_commands import StaffStoryCommands   # stories group (PPY-617c64, PPY-802c06): the commands that change a Story
 
 
 from .staff_visuals import StaffFigureCommands, StaffImageCommands   # PPY-9ee137: images and figures
@@ -226,6 +228,7 @@ class StaffReads(
     StaffFigureCommands,
     StaffGuidelineCommands,
     StaffSystemReads,
+    StaffStoryCommands,
 ):
     """Read through the same scoped GraphQL client used by the operator library."""
 
@@ -328,23 +331,44 @@ class StaffReads(
         return rows
 
     def story_get(self, principal: Principal, *, lineageId: str, bucket: str | None = None, version: int | None = None) -> dict:
-        if principal.is_operator:
-            from .story_commands import operator_story_show
-
-            if version is not None:
-                raise InvalidArgument("Invalid argument: version. On the command line, read a saved version with stories versions.", field="version")
-            return operator_story_show(self.client, lineageId, bucket)
-        if bucket is not None:
-            raise InvalidArgument("Invalid argument: bucket. It is only available on the command line.", field="bucket")
         if version is not None:
             # A saved version's text, on demand: stories_versions lists them without it (PPY-d0e24e).
             rows = [row for row in self._story_versions(lineageId) if int(row.get("versionNumber") or 0) == version]
             if not rows:
                 raise NotFound(f"Version {version} of Story {_shown(lineageId)} was not found.")
             return {"story": _story_fields(rows[0])}
-        story = self._story_current(principal, lineageId=lineageId)
-        links = self._story_links(lineageId)
-        return {"story": {**story["story"], **links}}
+        current = working_rows(self._story_versions(lineageId))
+        if not current:
+            raise NotFound(f"Story {_shown(lineageId)} was not found.")
+        if len(current) != 1:
+            raise ValueError("Story has no unambiguous current version.")
+        card = {**_story_fields(current[0]), **self._story_links(lineageId)}
+        result = {"story": card, "signals": self._story_signals(current[0], bucket), **self._story_schedule(lineageId)}
+        if principal.is_operator:   # the newsroom's own notes, messages and claims, which an editorial principal never carries
+            from .story_commands import operator_story_show
+
+            result["newsroom"] = operator_story_show(self.client, lineageId, bucket)
+        return result
+
+    @staticmethod
+    def _story_signals(row: dict, bucket: str | None) -> dict:
+        from .projection.standard.config import DEFAULT_STORY_BUCKET
+        from .quality_ranking import utc_today
+        from .story_signals import signals
+
+        return signals(row, bucket or DEFAULT_STORY_BUCKET, utc_today())
+
+    def _story_schedule(self, lineage_id: str) -> dict:
+        """The Story's schedule, from the site's own scheduling operation; a site that does not schedule says so and the card still reads."""
+        from .story_schedule import call_remote, refused_message
+
+        try:
+            answer = call_remote(self.client, "schedule_list", {"storyLineageId": lineage_id})
+        except Exception as error:   # noqa: BLE001 - a read of the card never fails because the schedule could not be read
+            return {"schedule": None, "scheduleNote": f"The schedule could not be read ({type(error).__name__})."}
+        if answer.get("ok") is False:
+            return {"schedule": None, "scheduleNote": refused_message(answer)[:300]}
+        return {"schedule": answer.get("schedules") or [], "timeZone": answer.get("timeZone")}
 
     def _story_links(self, lineage_id: str) -> dict:
         """The References and Concepts linked to a Story. Both models carry no tenant key, so they are read only where References are (``_reference_scope``)."""
@@ -386,26 +410,19 @@ class StaffReads(
         return {"links": {"references": references, "concepts": concepts}}
 
     def _story_current(self, principal: Principal, *, lineageId: str) -> dict:
-        rows = [row for row in self._story_versions(lineageId) if row.get("versionState") == "current"]
+        rows = working_rows(self._story_versions(lineageId))
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(rows) != 1:
             raise ValueError("Story has no unambiguous current version.")
         return {"story": _story_fields(rows[0])}
 
-    def story_star(self, principal: Principal, *, lineageId: str, stars: int, expectedCurrentVersionId: str | None = None,
-                   expectedRevision: str | None = None, dryRun: bool = False, agent: str | None = None) -> dict:
+    def _checked_story(self, principal: Principal, lineageId: str, expectedCurrentVersionId: str | None, expectedRevision: str | None) -> tuple[dict, list]:
+        """The Story's current card when it is the version and revision the caller read, and the revision as ``[updatedAt, starRevision]``; else StaleRevision."""
         import json
-        if principal.is_operator:
-            from .story_signals import set_story_stars
-
-            return set_story_stars(self.client, lineageId, stars, apply=not dryRun, agent=agent)
         for name, missing in (("expectedCurrentVersionId", expectedCurrentVersionId is None), ("expectedRevision", expectedRevision is None)):
             if missing:
                 raise InvalidArgument(f"Missing required argument: {name}.", field=name)
-        for name, given in (("dryRun", dryRun), ("agent", agent is not None)):
-            if given:
-                raise InvalidArgument(f"Invalid argument: {name}. It is only available on the command line.", field=name)
         try:
             revision = json.loads(expectedRevision)
             if not isinstance(revision, list) or len(revision) != 2 or not isinstance(revision[0], str) or (revision[1] is not None and not isinstance(revision[1], str)):
@@ -415,16 +432,37 @@ class StaffReads(
         current = self._story_current(principal, lineageId=lineageId)["story"]
         if current["id"] != expectedCurrentVersionId or current.get("revision") != expectedRevision:
             raise StaleRevision("The Story changed. Read it again and retry with the new revision.")
-        query = """mutation AgentStoryStars($itemId: ID!, $lineageId: ID!, $stars: Int!, $expectedUpdatedAt: String!, $expectedStarRevision: String) {
-          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: $stars, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision) {
+        return current, revision
+
+    def story_star(self, principal: Principal, *, lineageId: str, stars: int, expectedCurrentVersionId: str | None = None,
+                   expectedRevision: str | None = None, dryRun: bool = False, agentLabel: str | None = None) -> dict:
+        current, revision = self._checked_story(principal, lineageId, expectedCurrentVersionId, expectedRevision)
+        result = {"lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": stars, "applied": False}
+        if dryRun:
+            return result
+        query = """mutation AgentStoryStars($itemId: ID!, $lineageId: ID!, $stars: Int!, $expectedUpdatedAt: String!, $expectedStarRevision: String, $agentLabel: String) {
+          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: $stars, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision, agentLabel: $agentLabel) {
             ok itemId lineageId stars
           }
         }"""
-        result = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "stars": stars,
-                                             "expectedUpdatedAt": revision[0], "expectedStarRevision": revision[1]})
-        if not (result.get("agentSetItemStars") or {}).get("ok"):
+        answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "stars": stars, "expectedUpdatedAt": revision[0],
+                                             "expectedStarRevision": revision[1], "agentLabel": agentLabel})
+        if not (answer.get("agentSetItemStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Story rating.")
-        return self._story_current(principal, lineageId=lineageId)
+        return {**self._story_current(principal, lineageId=lineageId), **result, "applied": True}
+
+    def story_clear_rating(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str) -> dict:
+        """Remove the Story's rating through the same atomic conditional write as ``story_star``."""
+        current, revision = self._checked_story(principal, lineageId, expectedCurrentVersionId, expectedRevision)
+        query = """mutation AgentStoryClearStars($itemId: ID!, $lineageId: ID!, $expectedUpdatedAt: String!, $expectedStarRevision: String) {
+          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: 0, clear: true, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision) {
+            ok itemId lineageId stars
+          }
+        }"""
+        answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "expectedUpdatedAt": revision[0], "expectedStarRevision": revision[1]})
+        if not (answer.get("agentSetItemStars") or {}).get("ok"):
+            raise RuntimeError("The site did not confirm clearing the Story rating.")
+        return {**self._story_current(principal, lineageId=lineageId), "lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": 0, "applied": True}
 
     def story_versions(self, principal: Principal, *, lineageId: str) -> dict:
         rows = self._story_versions(lineageId)
@@ -456,17 +494,16 @@ class StaffReads(
                              "role": metadata.get("role", "consulted"), "note": metadata.get("note"), "citationKey": metadata.get("citationKey")})
         return {"evidence": evidence, "nextToken": page.get("nextToken")}
 
-    #: The MCP tool that does what a procedure step asks, where there is one. Any other step is done by a person or on the Papyrus command line.
-    _STEP_TOOLS = {"draft": "stories_save-draft", "rated": "stories_set-stars", "publish": "stories_request-publish"}
+    #: The papyrus command (grammar words) that does what a procedure step asks, where there is one; offered only where its named tool is. Any other
+    #: step is done by a person or on the Papyrus command line.
+    _STEP_COMMANDS = {"draft": ("stories_save-draft", "stories save-revision"), "rated": ("stories_set-stars", "stories set-rating"),
+                      "publish": ("stories_request-publish", "stories request-publish")}
 
     def story_next(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
-        if principal.is_operator:
-            from .story_commands import operator_story_next
-
-            return operator_story_next(self.client, lineageId)
         from .item_stars import item_stars
         from .newsroom_process import _metadata_of, assess
-        rows = [row for row in self._story_versions(lineageId) if row.get("versionState") == "current"]
+        versions = self._story_versions(lineageId)
+        rows = working_rows(versions)
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(rows) != 1:
@@ -478,20 +515,46 @@ class StaffReads(
                  "versionNumber": int(current.get("versionNumber") or 1), "body": current.get("bodyMarkus") or "",
                  "metadata": _metadata_of(current), "assignments": [], "assignmentsUnknown": True,
                  "checkRun": None, "checkRunError": True, "rating": rating}
+        from .newsroom_process import procedure_of
+
+        try:   # the site's own procedure decides which steps exist; a document that cannot be read is never guessed
+            facts["procedureSpec"] = procedure_of(self.client).spec()
+        except Exception as error:   # noqa: BLE001 - say why, rather than judge the Story against the default list
+            raise InvalidArgument(f"The site's Story procedure could not be read: {str(error)[:300]}") from error
         assessment = assess(facts)
+        stored = self._story_checklist(lineageId)
+        if stored:   # the Story's own checklist decides every step it has an item for (a step marked done by complete-step reads done here)
+            from .newsroom_process import resolve
+
+            facts["versionTimes"] = {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions}
+            assessment = resolve(assessment, stored, facts)
         offered = getattr(self, "available_tools", ())
 
         def brief(row: dict) -> dict:
-            tool = self._STEP_TOOLS.get(row["key"])
+            tool, words = self._STEP_COMMANDS.get(row["key"], (None, None))
             result = {"key": row["key"], "title": row["title"], "stage": row["stage"], "state": row["state"], "optional": row["optional"],
-                      "tool": tool if tool in offered else None}
+                      "command": words if tool in offered else None}
             if verbose:
                 result.update(role=row["role"], status=row["status"], manual=row["manual"], versioned=row["versioned"])
             return result
 
+        from .story_next_commands import next_stage_after, suggestions
+
         return {"procedure": {"stage": assessment["stage"], "next": brief(assessment["next"]) if assessment["next"] else None,
                               "skipped": [brief(row) for row in assessment["skipped"]], "steps": [brief(row) for row in assessment["steps"]],
-                              "note": "A step with no tool is done by a person or on the Papyrus command line; this server cannot run it."}}
+                              "note": "A step with no command is done by a person or on the Papyrus command line; this server cannot run it."},
+                "suggest": suggestions(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))}
+
+    def _story_checklist(self, lineage_id: str) -> list[dict]:
+        """The Story's stored checklist (one index read by parent), or nothing: a backend that holds more than one publication's rows has no tenant key on them."""
+        if getattr(self.client, "tenant_id", None):
+            return []
+        from .story_checklist import read_steps
+
+        try:
+            return read_steps(self.client, lineage_id)
+        except Exception:   # noqa: BLE001 - the evidence view still answers where the checklist cannot be read
+            return []
 
     def _assignment(self, row: dict) -> dict:
         return {key: row[key] for key in ("id", "itemLineageId", "title", "status", "assignmentTypeKey", "priority", "summary", "createdAt", "updatedAt") if key in row}

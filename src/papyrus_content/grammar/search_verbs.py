@@ -32,9 +32,6 @@ VERBS: tuple[Verb, ...] = (
          positionals=(QUERY,)),
 )
 
-#: The stories verbs run through the papyrus CLI's grammar although the stories group has not moved there yet (``cli_migrated``); references has moved.
-CLI_VERBS = tuple(verb for verb in VERBS if verb.noun == "stories")
-
 #: Flags the old commands had that no longer exist, by the words of the verb that replaced them: the unknown-flag error says so.
 RETIRED_FLAGS = {
     ("stories list", "bucket"): "is not available; see papyrus stories list --help.",

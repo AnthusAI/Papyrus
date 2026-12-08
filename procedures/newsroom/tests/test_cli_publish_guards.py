@@ -17,7 +17,6 @@ from unittest import mock
 from papyrus_content.projection_trigger import trigger_projection_as_user
 from papyrus_content.publish_commands import content_publish, content_unpublish, is_placeholder_slug
 from papyrus_content.publishing import ItemFields, publish_item, save_item
-from papyrus_content.story_commands import stories_move, stories_set_slug
 from fake_client import FakeAuthoringClient  # noqa: E402
 
 NOW = "2026-10-05T12:00:00Z"
@@ -214,7 +213,8 @@ class PlaceholderSlugTests(unittest.TestCase):
         client.calls.clear()
         out, err, code, invoke = run(content_publish, client, ["--id", ITEM], USER_LANE)
         self.assertEqual(code, 1)
-        self.assertIn("stories set-slug", out)
+        self.assertIn("stories update", out)
+        self.assertIn("--slug", out)
         self.assertIn(PLACEHOLDER, out)
         self.assertEqual(client.write_calls(), [])
         self.assertEqual(client.mutations, [])
@@ -233,60 +233,6 @@ class PlaceholderSlugTests(unittest.TestCase):
         publish_item(client, ITEM, actor="t", now=NOW)
         _out, _err, code, _ = run(content_unpublish, client, ["--id", ITEM], IAM_LANE)
         self.assertEqual(code, 0)
-
-
-class StoriesMoveWarningTests(unittest.TestCase):
-    def move(self, stage: str, *extra: str):
-        client = saved(FakeAuthoringClient())
-        out, err = io.StringIO(), io.StringIO()
-        with mock.patch("papyrus_content.story_commands.create_authoring_client", return_value=(client, {})), \
-                mock.patch("papyrus_content.story_triggers.deliver_from_environment"), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            stories_move(["--story", ITEM, "--stage", stage, *extra])
-        return client, out.getvalue(), err.getvalue()
-
-    def test_real_run_warns_on_stderr_and_keeps_stdout_format(self) -> None:
-        client, out, err = self.move("published")
-        self.assertIn("No page is published", err)
-        self.assertIn("papyrus stories publish", err)
-        self.assertNotIn("warning", out)
-        self.assertTrue(all(line.startswith(("stories\tmove\t", "next\t", "skipped\t")) for line in out.splitlines()))
-        self.assertEqual(client.get_record("Item", ITEM)["stage"], "published")
-
-    def test_dry_run_warns_and_writes_nothing(self) -> None:
-        client, out, err = self.move("published", "--dry-run")
-        self.assertIn("papyrus stories publish", err)
-        self.assertIn("dry run", out)
-        self.assertNotEqual(client.get_record("Item", ITEM)["stage"], "published")
-
-    def test_other_stages_print_no_warning(self) -> None:
-        _client, _out, err = self.move("reporting")
-        self.assertEqual(err, "")
-
-
-class SetSlugProjectionTests(unittest.TestCase):
-    """A slug change republishes the page under its new path, a full build like a publish, so it uses the same background job and must not time out."""
-
-    def set_slug(self, client):
-        publish_item(client, ITEM, actor="t", now=NOW)
-        out = io.StringIO()
-        with mock.patch.dict("os.environ", USER_LANE), \
-                mock.patch("papyrus_content.story_commands.create_authoring_client", return_value=(client, {})), \
-                mock.patch("papyrus_content.projection_trigger._invoke_lambda") as invoke, \
-                mock.patch("time.sleep"), \
-                contextlib.redirect_stdout(out):
-            stories_set_slug(["--story", ITEM, "--slug", "real-slug", "--force"])
-        invoke.assert_not_called()
-        return client
-
-    def test_signed_in_set_slug_projects_through_the_mutation(self) -> None:
-        client = self.set_slug(saved(MutationClient(), slug=PLACEHOLDER))
-        self.assertEqual(client.mutations, [ASYNC_PUBLISH])
-
-    def test_set_slug_waits_for_the_background_build_like_a_publish(self) -> None:
-        client = self.set_slug(job_client(slug=PLACEHOLDER))
-        self.assertEqual(client.mutations, [ASYNC_PUBLISH, JOB_STATUS, JOB_STATUS])
-        self.assertEqual(client.job_states, [])
 
 
 if __name__ == "__main__":

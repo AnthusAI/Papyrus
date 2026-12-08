@@ -80,8 +80,9 @@ def output_local_pod(context, name):
 
 @then('the printed error has the usage of "{command}" before the error')
 def usage_before_error(context, command):
-    assert context.guide_error.startswith(f"Usage: {command}"), context.guide_error
-    assert "Lane:" in context.guide_error and "Writes:" in context.guide_error
+    assert f"Usage: {command}" in context.guide_error, context.guide_error
+    if context.guide_error.startswith("Usage:"):   # the old routes print the usage first, with its lane and whether it writes; the grammar prints the error, then one usage line
+        assert "Lane:" in context.guide_error and "Writes:" in context.guide_error
 
 
 @then('the printed error contains "{text}"')

@@ -1,7 +1,7 @@
 @checklist-gate
 Feature: Illustration is a checklist step and a publish gate
   A Story that needs a cover must not publish without one. "Illustrate" is a live, required step of the Story procedure,
-  so it is on every Story's checklist, counted in its progress, shown by "papyrus stories next" and by the newsroom panel,
+  so it is on every Story's checklist, counted in its progress, shown by "papyrus stories next-steps" and by the newsroom panel,
   and checked when a Story publishes. It is closed by evidence, never by hand: the current version has a cover (front matter
   "image") that is a stored asset. No approval is required on any site. When a person does
   approve a cover, the approval is metadata: the front matter coverImage record names who approved it (or who picked it, for a stock
@@ -18,9 +18,11 @@ Feature: Illustration is a checklist step and a publish gate
   Scenario: Illustration is on the checklist and counts in the progress
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories next" with "--story story-1"
+    When I run "stories next-steps" with "story-1"
+    Then the procedure output has a "step" line for "illustration" showing "not_done"
+    And the next-steps output lists "illustration" as still to do
+    When the full procedure view of the Story is read
     Then the procedure output has an "item" line for "illustration" showing "open"
-    And the procedure output has a "step" line for "illustration" showing "not_done"
     And the procedure output has a "remaining" line for "illustration"
     And the procedure output mentions "1/15"
     And the Story card progress reads "1/15"
@@ -55,7 +57,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the Story has a generated cover whose alt text is the generation brief "A locked filing cabinet. No devils, horns, flames or pitchforks."
     When the checklist is brought up to date after a change
     Then the checklist item "illustration" is "open"
-    When I run "stories step" with "--story story-1 --step illustration --state done --note 'It looks fine'"
+    When I run "stories complete-step" with "story-1 --step illustration --state done --note 'It looks fine'"
     Then the procedure command was refused saying "copied from the generation brief"
 
   Scenario: A cover with no alt text does not close the step
@@ -64,7 +66,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the Story has a generated cover with no alt text made from the brief "A locked filing cabinet"
     When the checklist is brought up to date after a change
     Then the checklist item "illustration" is "open"
-    When I run "stories step" with "--story story-1 --step illustration --state done --note 'It looks fine'"
+    When I run "stories complete-step" with "story-1 --step illustration --state done --note 'It looks fine'"
     Then the procedure command was refused saying "has no alt text"
 
   Scenario: A cover described by someone who saw it closes the step
@@ -114,16 +116,16 @@ Feature: Illustration is a checklist step and a publish gate
   Scenario: The step cannot be marked done by hand
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step illustration --state done --note 'It looks fine'"
+    When I run "stories complete-step" with "story-1 --step illustration --state done --note 'It looks fine'"
     Then the procedure command was refused saying "cannot be marked done by hand"
-    And the procedure command was refused saying "papyrus stories step --story story-1 --step illustration --state skipped --reason"
+    And the checklist library refuses the step "illustration" marked done saying "papyrus stories complete-step story-1 --step illustration --state skipped --reason"
     And the checklist item "illustration" is "open"
 
   Scenario: Marking the step done is accepted when the records prove the cover
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     And the Story has a stock cover picked by "Ryan"
-    When I run "stories step" with "--story story-1 --step illustration --state done"
+    When I run "stories complete-step" with "story-1 --step illustration --state done"
     Then the procedure command succeeded
     And the checklist item "illustration" is "done"
     And the checklist item "illustration" has evidence naming "picked by Ryan"
@@ -131,7 +133,7 @@ Feature: Illustration is a checklist step and a publish gate
   Scenario: A person records an exception with a reason
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step illustration --state skipped --reason 'A data table needs no picture'"
+    When I run "stories complete-step" with "story-1 --step illustration --state skipped --reason 'A data table needs no picture'"
     Then the procedure command succeeded
     And the checklist item "illustration" is "skipped"
     And the checklist item "illustration" has the reason "A data table needs no picture"
@@ -139,7 +141,7 @@ Feature: Illustration is a checklist step and a publish gate
   Scenario: An exception without a reason is refused
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step illustration --state skipped"
+    When I run "stories complete-step" with "story-1 --step illustration --state skipped"
     Then the procedure command was refused saying "needs a reason"
     And the checklist item "illustration" is "open"
 
@@ -156,8 +158,8 @@ Feature: Illustration is a checklist step and a publish gate
     When the Story is published by an editor
     Then publishing was refused saying "Illustrate (illustration)"
     And publishing was refused saying "the Story has no cover picture"
-    And publishing was refused saying "papyrus stories save-version --story story-1"
-    And publishing was refused saying "papyrus stories step --story story-1 --step illustration --state skipped --reason"
+    And publishing was refused saying "papyrus stories save-revision-from-files story-1 --version-id <version-id>"
+    And publishing was refused saying "papyrus stories complete-step story-1 --step illustration --state skipped --reason"
 
   Scenario: First publication works with an approved cover
     Given a Story at the "copywriting" stage
@@ -187,9 +189,9 @@ Feature: Illustration is a checklist step and a publish gate
     And the Story has a stock cover picked by "Ryan"
     And the Story's checklist exists
     And the cover is taken off the Story in a new version
-    When I run "stories next" with "--story story-1"
+    When I run "stories next-steps" with "story-1"
     Then the procedure output has a "step" line for "illustration" showing "stale"
-    And the procedure output has a "remaining" line for "illustration"
+    And the next-steps output lists "illustration" as still to do
     When the Story is published by an editor
     Then publishing was refused saying "the Story has no cover picture"
 
@@ -237,12 +239,12 @@ Feature: Illustration is a checklist step and a publish gate
     And the Story has the type "post"
     And the Story's checklist exists
     Then the checklist has no item for "illustration"
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "step" line for "illustration" showing "not_applicable"
     And the procedure output has no "remaining" line for "illustration"
     When the Story is published by an editor
     Then publishing was refused saying "Reviewed for readers"
-    And publishing was refused saying "papyrus stories step"
+    And publishing was refused saying "papyrus stories complete-step"
 
   Scenario: A site can require a cover for another Story type
     Given a Story at the "copywriting" stage
@@ -254,9 +256,9 @@ Feature: Illustration is a checklist step and a publish gate
   Scenario: A Story published before the step existed is not marked as failing
     Given a Story at the "published" stage
     And the Story's checklist exists
-    When I run "stories next" with "--story story-1"
+    When I run "stories next-steps" with "story-1"
     Then the checklist has no item for "illustration"
-    And the procedure output has no "remaining" line for "illustration"
+    And the next-steps output does not list "illustration" as still to do
 
   Scenario: The backfill leaves a published Story without an Illustration item
     Given a Story at the "published" stage
@@ -285,7 +287,7 @@ Feature: Illustration is a checklist step and a publish gate
     And every required step except Illustration is closed
     When the Story is published by an editor
     Then publishing was refused saying "Illustrate (illustration)"
-    And publishing was refused saying "papyrus stories step --story story-1 --step illustration --state skipped --reason"
+    And publishing was refused saying "papyrus stories complete-step story-1 --step illustration --state skipped --reason"
 
   Scenario: That revision publishes once a cover is added
     Given a Story at the "published" stage

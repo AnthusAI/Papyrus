@@ -169,11 +169,11 @@ def test_next_is_compact_runnable_here_and_knows_the_story_is_rated():
         assert unrunnable not in text
     steps = {step["key"]: step for step in procedure["steps"]}
     assert steps["rated"]["state"] == "done"
-    assert steps["draft"]["tool"] == "stories_save-draft" and steps["fact_check"]["tool"] is None
+    assert steps["draft"]["command"] == "stories save-revision" and steps["fact_check"]["command"] is None
     assert procedure["next"]["key"] == next(step["key"] for step in procedure["steps"] if step["state"] not in ("done", "skipped", "not_applicable"))
     assert "role" not in procedure["next"]
     verbose = call_tool(EDITOR, "stories_next", {"lineageId": "x", "verbose": True}, staff=staff)["procedure"]
-    assert verbose["steps"][0]["role"] and "\"command\"" not in json.dumps(verbose) and "papyrus " not in json.dumps(verbose)
+    assert verbose["steps"][0]["role"] and "papyrus " not in json.dumps(verbose)
 
 
 def test_next_reports_an_unrated_story_as_not_rated():
@@ -329,3 +329,11 @@ def test_reference_tool_descriptions_name_the_write_arguments():
     from .command_registry import BY_TOOL_NAME
     for name in ("references_show", "references_search"):
         assert "expectedCurrentVersionId" in BY_TOOL_NAME[name].description and "expectedRevision" in BY_TOOL_NAME[name].description
+
+
+@pytest.fixture(autouse=True)
+def default_procedure(monkeypatch):
+    """A fake site saved no procedure of its own, so the default list applies (the procedure read is exercised in the behave specs)."""
+    from . import newsroom_process
+
+    monkeypatch.setattr(newsroom_process, "procedure_of", lambda client: newsroom_process.DEFAULT_PROCEDURE)
