@@ -25,7 +25,8 @@ KNOWLEDGE_COMMANDS = verb_words("knowledge proposals list", "knowledge proposals
                                 "knowledge concepts related", "knowledge concepts adopt", "knowledge sections list", "knowledge sections show",
                                 "knowledge sections create", "knowledge relations list")
 #: The Reference writes follow the decision switch.
-REFERENCE_WRITES = verb_words("references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept")
+REFERENCE_WRITES = verb_words("references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept",
+                              "references link-reference")
 #: Merging Concepts moves rows the editor's session cannot: it is a command-line operator action.
 COMMAND_LINE_ONLY = verb_words("knowledge concepts merge")
 #: Served from the site's search document; offered only where the site has the document's bucket.

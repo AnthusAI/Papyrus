@@ -9,7 +9,7 @@ from .hosted_commands import hosted_commands
 
 READS = {"references show", "references search", "references list"}
 DECISIONS = {"references approve", "references reject", "references set-rating"}
-WRITES = {"references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept"}
+WRITES = {"references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept", "references link-reference"}
 KNOWLEDGE = {"knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts related",
              "knowledge concepts adopt", "knowledge sections list", "knowledge sections show", "knowledge sections create", "knowledge relations list"}
 UNKEYED_OTHERS = {"knowledge concepts show", "knowledge concepts search", "stories list-evidence", "assignments list", "assignments show", "reviews list", "reviews show", "reviews answer"}
@@ -44,6 +44,16 @@ def test_tenant_declaration_and_switch_decide_the_reference_and_unkeyed_commands
     assert ((DECISIONS | WRITES) <= found) is (switch and single)
     assert not (DECISIONS | WRITES) & found if not (switch and single) else True
     assert ("references read-text" in found) is single
+
+
+def test_the_operator_commands_of_references_and_guidelines_are_offered_and_the_link_follows_the_reference_writes():
+    assert {"references link-reference", "guidelines show-editorial-context"} <= offered(switch=True)
+    assert "guidelines show-editorial-context" in offered() and "guidelines show-editorial-context" in offered(tenant="t", single=True)
+    assert "references link-reference" not in offered()   # no declaration or switch on a backend that has none: withheld like the other Reference writes
+    assert "references link-reference" not in offered(tenant="t")
+    assert "references link-reference" not in offered(tenant="t", single=True)
+    assert "references link-reference" not in offered(tenant="t", switch=True)
+    assert "references link-reference" in offered(tenant="t", single=True, switch=True)
 
 
 def test_the_search_commands_need_the_search_document_bucket():
