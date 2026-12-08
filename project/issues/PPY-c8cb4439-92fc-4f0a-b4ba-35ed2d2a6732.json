@@ -3,7 +3,7 @@
   "title": "References feed loads every Reference and attachment before showing anything",
   "description": "On Machines on Machines (about 7,700 References, 13,000 attachments) the newsroom's References page shows only the skeleton for up to about 2.5 minutes. loadEditorReferencesData pages the whole Reference and ReferenceAttachment tables, and the merged status loader asks each status for about 13 rows per request. The page waits for all of it. The indexes that make this unnecessary exist: listReferencesByFeedStateAndPrediction and its arrival twin, docs/reference-feed-indexes.md. If the load fails, the catch sets actionState but the loading flag stays true, so the skeleton never ends. Other sites have the same cost at smaller size: Shipped about 3,000 References, Threat Intelligence about 2,500.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,25 @@
       "text": "Fix on branch fix/PPY-c8cb44-feed-load: feed reads its first page from the feed-state indexes (24 per corpus partition, merged), pages on scroll, batches attachments and predictions for shown cards, error with Retry. All Reference-creating paths set the feed keys (records.py new versions and chat votes fixed). backfill-feed-keys takes --corpus-key a,b,c and --all-corpora. Deferred and filed: message counts per shown card, near-screen observer, whole-table reads on Desks/Topics/Concepts/Administration and List view.",
       "created_at": "2026-11-02T22:38:04.720325Z",
       "comment_type": "default"
+    },
+    {
+      "id": "776335b0-7538-48f1-9ec2-1c5f6175286d",
+      "author": "home",
+      "text": "Done on develop: PR #1060 (ce80ae3be) the References feed reads its first page from the feed-state indexes.",
+      "created_at": "2026-12-08T21:20:35.362394Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "fbb759e8-9c59-43fd-8a0b-428ede5f1b5d",
+      "author": "home",
+      "text": "Done on develop: PR #1060 (ce80ae3be) the References feed reads its first page from the feed-state indexes.",
+      "created_at": "2026-12-08T21:20:50.883947Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-02T21:54:01.054769Z",
-  "updated_at": "2026-11-02T22:38:04.720614Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:50.884227Z",
+  "closed_at": "2026-12-08T21:20:35.477747Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

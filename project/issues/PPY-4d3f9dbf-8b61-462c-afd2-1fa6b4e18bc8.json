@@ -3,7 +3,7 @@
   "title": "The execution policy lets CloudFormation pass its own role to nested stacks",
   "description": "The first Amplify backend build of a dedicated newsroom failed creating the nested stacks (auth, reference-word-table, knowledge-vectors): iam:PassRole denied on the CDK CloudFormation execution role, because CloudFormation passes its own role to every AWS::CloudFormation::Stack and the policy allowed PassRole only on the newsroom's own role stems. Fix: allow iam:PassRole on cdk-*-cfn-exec-role-<account>-<region> to cloudformation.amazonaws.com; PolicyVersion 8.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,25 @@
       "text": "Feature: Execution policy\n  Scenario: CloudFormation can pass its own execution role to the nested stacks it creates\n    Given a CDK app whose root stack creates nested stacks\n    When the cfn-exec role creates an AWS::CloudFormation::Stack under the narrowed execution policy\n    Then the policy allows iam:PassRole on the CDK CloudFormation execution role of this account and region, only for cloudformation.amazonaws.com\n    And no other bootstrap role, and no execution role of another account or region, can be passed",
       "created_at": "2026-12-07T14:11:45.835950Z",
       "comment_type": "default"
+    },
+    {
+      "id": "785bc840-2acb-4591-b304-a19efbc10444",
+      "author": "home",
+      "text": "Done on develop: PR #2153 (02af7330b) lets CloudFormation pass its own role to nested stacks (PolicyVersion 8).",
+      "created_at": "2026-12-08T21:20:25.857200Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f9e8e3cc-5f7d-4a59-9ab2-dfedf7bf2696",
+      "author": "home",
+      "text": "Done on develop: PR #2153 (02af7330b) lets CloudFormation pass its own role to nested stacks (PolicyVersion 8).",
+      "created_at": "2026-12-08T21:20:45.450295Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T14:11:42.326917Z",
-  "updated_at": "2026-12-07T14:11:45.836156Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:45.450522Z",
+  "closed_at": "2026-12-08T21:20:25.991183Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
