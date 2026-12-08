@@ -48,10 +48,17 @@
       "text": "## Product-Owner Answers to Review Questions (2026-12-07)\n\nAll of your conflict resolutions, verb splits (`show-budget`/`set-budget`, `schedule-publish`/`cancel-schedule`, `localize`/`list-localizations`), small additions (`refresh-page`, `unlink-*`, data-driven `complete-step --step`), group fold-ins (`agents` → `procedures`, `handoffs` → `reviews`), and safety points are approved.\n\nAnswers to your 4 questions:\n1. **`today`:** Keep **`today`** as a top-level command (like `help` and `guide`).\n2. **`monitors`:** Keep read-only (`monitors list` / `show`) for now; defer `enable`/`disable` until Always-on.\n3. **`stories delete`:** **Allow via `papyrus_write` (MCP)** with your proposed guardrails (refuses while published, requires `--reason`, audits actor, removes all versions/text/links/pages/search entry).\n4. **Renaming rollout:** **Approved** — new names on `papyrus` / `papyrus_write` from day 1, existing named tools stay untouched until removed in step (d), and the CLI renames each group as it migrates into the registry.\n\nProceed with `PPY-b46a52` (step a)!",
       "created_at": "2026-12-08T03:42:28.721520Z",
       "comment_type": "default"
+    },
+    {
+      "id": "b6d91c08-9a65-436a-8600-59cefde75e20",
+      "author": "home",
+      "text": "Status 2026-12-08 (Claude): step (a) foundation in PR #2198 (CI rerun pending one order-dependent behave failure). Exact plans written for all six slices: CLI front end + sites + today (in implementation now), stories, references + knowledge, automation (assignments, procedures, monitors, announcements, reviews), images/figures/guidelines/system, ranked search. The five group slices start as soon as the CLI front end lands, in parallel. Nothing is released until the whole epic works.\n\nDecisions I made so the plans fit together (say if you want any changed):\n1. stories publish/unpublish/refresh-page own publishing; the system group keeps only page-level operator verbs (rerender, project, inspect, update-live, create-renditions).\n2. Clear a rating: stories clear-rating and references clear-rating, CLI-only operator verbs, conditional on the revision.\n3. The delegated curation relay (references approve --delegation-file) is retired, not ported.\n4. Deleting a Story writes an audit record (who, why, which versions) to the media bucket under audit/story-deletions/ before anything is removed.\n5. Agent definition commands (apply, sync-schedules, set-rung, set-budget...) live under procedures; monitor worker commands live under monitors (read-only list/show stay the editorial side).\n6. Ranked search drops some old CLI-only options: references search by meaning (the References page keeps it), stories list --sort rank, --bucket and --max-stars. Every row still carries stars, prediction and dates, so an agent can re-sort.\n7. About 27 rarely used stories operator commands (backfills, note, measure, lens-check, import-translation...) and part of the editorial group keep their current words for now through a legacy passthrough; I will move them into the grammar as operator verbs in a follow-up slice inside this epic before release.",
+      "created_at": "2026-12-08T04:07:48.427783Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:57.986689Z",
-  "updated_at": "2026-12-08T03:42:28.722345Z",
+  "updated_at": "2026-12-08T04:07:48.428211Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
