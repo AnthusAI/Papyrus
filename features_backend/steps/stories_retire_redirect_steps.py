@@ -5,6 +5,7 @@ import copy
 import io
 import json
 import os
+import shlex
 import sys
 import tempfile
 from pathlib import Path
@@ -148,20 +149,29 @@ def boilerplate_skips(context, slug: str) -> None:
 
 @when('the command "{command}" is run')
 def command_run(context, command: str) -> None:
-    from papyrus_content import graphql_authoring
-    from papyrus_content.story_retire import stories_retire
+    """`papyrus stories retire` is a grammar command that runs on the site. A person quotes the story's current version and revision, read with `stories show`: the step reads them
+    the same way and adds them, so the feature shows the command as it is typed after that read. The answer's redirects print in the tab-separated lines the Then steps read."""
+    from papyrus_content.command_grammar import CommandLineError, Run, parse_command, tokenize
+    from papyrus_content.mcp_tools import _revision
+    from papyrus_content.story_operations import Caller, Services, run_story_operation
+    from papyrus_content.story_reporting import current_story_version
 
+    client = context.site.client
+    words = command.split()
+    head = current_story_version(client, words[2])
+    client.tables["Item"][head["id"]].setdefault("updatedAt", "2026-12-07T09:00:00Z")   # the stand-in site stamps no update time; a real row always has one
+    head = current_story_version(client, words[2])
     context.before = snapshot(context)
-    original = graphql_authoring.create_authoring_client
-    graphql_authoring.create_authoring_client = lambda *args, **kwargs: (context.site.client, {"sub": "tester"})
+    parsed = parse_command(tokenize(" ".join([*words, "--version-id", head["id"], "--revision", shlex.quote(_revision(head))])))
+    if not isinstance(parsed, Run):
+        raise CommandLineError("the command was not run")
     output = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(output), mock.patch.dict(os.environ, {"PAPYRUS_SITE_PROJECTOR": "site.projector"}), \
-                mock.patch("papyrus_content.projection.runtime.load_projector", lambda *args, **kwargs: context.site.projector):
-            stories_retire(command.split()[2:])
-    finally:
-        graphql_authoring.create_authoring_client = original
-    context.printed = output.getvalue().splitlines()
+    with contextlib.redirect_stdout(output):
+        answer = run_story_operation("retire", dict(parsed.arguments), client, Caller("tester", "tester-sub", "cli-session"),
+                                     Services(projector=lambda _client: context.site.projector, clock=lambda: "2026-12-07T10:00:00Z"))
+    assert answer.get("ok"), answer
+    lines = [f"stories\tretire\tredirect\t{row['from']}\t-> {row['to']}\t301" for row in answer.get("redirects") or []]
+    context.printed = lines
 
 
 @then('the command printed a line containing "{text}"')

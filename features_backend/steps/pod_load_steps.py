@@ -218,9 +218,10 @@ def editor_publishes(context, path):
 def stories_show(context, path):
     from papyrus_content import story_commands
 
+    # `stories show` is a grammar command now; the operator's newsroom rows (claims included) come from these two functions.
+    result = story_commands.operator_story_show(_newsroom(context), _lineage(context, path))
     out = io.StringIO()
-    with patch.object(story_commands, "create_authoring_client", lambda *args, **kwargs: (_newsroom(context), {})), redirect_stdout(out):
-        story_commands.stories_show(["--story", _lineage(context, path)])
+    out.write("\n".join(story_commands.story_show_rows(result)) + "\n")
     context.output = out.getvalue()
 
 

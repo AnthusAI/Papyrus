@@ -84,7 +84,7 @@ Feature: Retire a story and redirect its address to another story
     And no record changed
 
   Scenario: A real run prints the same redirects as the dry run
-    When the command "stories retire --story item-old-article --redirect-to item-merged" is run
+    When the command "stories retire item-old-article --redirect-to item-merged" is run
     Then the command printed the redirect from "/articles/old-article.html" to "/articles/merged.html"
 
   Scenario: Undo brings the story back and removes its redirects

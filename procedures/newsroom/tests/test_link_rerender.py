@@ -152,8 +152,3 @@ class TimeoutEnvTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-
-
-# Helpers the step definitions import; they drive commands that moved to the site (story_operations) and are no longer run here.
-def link(client, *flags):
-    return run(story_commands.stories_link_story, client, *flags, signed_in=True, label="Grace Editor")
