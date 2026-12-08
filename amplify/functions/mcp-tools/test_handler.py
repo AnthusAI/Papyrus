@@ -29,10 +29,10 @@ def test_user_pool_client_uses_only_supplied_token(monkeypatch):
 def test_public_arguments_cannot_choose_identity_or_tenant(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     event = {"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
-             "name": "stories_show", "arguments": {"lineageId": "story", "tenant": "other", "role": "admin"}}
+             "name": "papyrus", "arguments": {"command": "stories show story", "tenant": "other", "role": "admin"}}
     result = module.handler(event, None)
-    assert result["isError"] and result["structuredContent"]["code"] == "invalid_argument"
-    assert "Unknown argument" in result["structuredContent"]["message"]
+    assert result["isError"] and result["structuredContent"]["error"]["code"] == "invalid_request"
+    assert "Unknown input" in result["structuredContent"]["error"]["message"]
 
 
 def test_missing_id_token_never_uses_access_or_iam():
@@ -57,8 +57,8 @@ def test_stale_revision_is_a_stable_tool_error(monkeypatch):
         raise module.GraphQLRequestError("stale_revision: changed")
     monkeypatch.setattr(module, "call_tool", conflict)
     result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
-                             "name": "references_decide", "arguments": {}}, None)
-    assert result["isError"] and result["structuredContent"]["code"] == "stale_revision"
+                             "name": "papyrus_write", "arguments": {"command": "references approve r --version-id v --revision t"}}, None)
+    assert result["isError"] and result["structuredContent"]["error"]["code"] == "stale_revision"
 
 
 def test_graphql_redirect_is_never_followed():
@@ -73,19 +73,16 @@ def test_reader_identity_requires_verified_subject_format():
 def test_shared_backend_hides_unscoped_models(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
-    result = module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
-    names = {tool["name"] for tool in result["tools"]}
-    assert "stories_show" in names
-    assert not names.intersection({"references_show", "stories_evidence", "references_concept-get", "assignments_show", "reviews_show"})
+    names = _available(monkeypatch, tenant="account-one")
+    assert "stories show" in names
+    assert not names.intersection({"references show", "stories list-evidence", "knowledge concepts show", "assignments show", "reviews show"})
 
 
 def test_story_save_discovery_requires_deployment_opt_in(monkeypatch):
-    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.delenv("PAPYRUS_MCP_STORY_DRAFT_ENABLED", raising=False)
-    event = {"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}
-    assert "stories_save-draft" not in {t["name"] for t in module.handler(event, None)["tools"]}
+    assert "stories save-revision" not in _available(monkeypatch)
     monkeypatch.setenv("PAPYRUS_MCP_STORY_DRAFT_ENABLED", "true")
-    assert "stories_save-draft" in {t["name"] for t in module.handler(event, None)["tools"]}
+    assert "stories save-revision" in _available(monkeypatch)
 
 
 def test_save_result_preserves_post_save_check_status(monkeypatch):
@@ -95,50 +92,46 @@ def test_save_result_preserves_post_save_check_status(monkeypatch):
         return {"ok": True, "item": {"id": "story-v2"}, "editorialCheck": {"notChecked": "Check unavailable"}}
     monkeypatch.setattr(module, "call_tool", saved)
     result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
-                             "name": "stories_save-draft", "arguments": {}}, None)
+                             "name": "papyrus_write", "arguments": {"command": "stories save-revision s --version-id v --reason r", "body": "x"}}, None)
     assert result["structuredContent"]["editorialCheck"]["notChecked"] == "Check unavailable"
     assert result["structuredContent"]["item"]["id"] == "story-v2"
 
 
 def test_publish_request_needs_deployed_capability_and_unscoped_backend(monkeypatch):
-    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     monkeypatch.delenv("PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED", raising=False)
-    event = {"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}
-    names = lambda: {t["name"] for t in module.handler(event, None)["tools"]}
-    assert "stories_request-publish" not in names()
+    assert "stories request-publish" not in _available(monkeypatch)
     monkeypatch.setenv("PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED", "true")
-    assert "stories_request-publish" in names()
-    assert "stories_publish" not in names()
-    monkeypatch.setenv("PAPYRUS_TENANT_ID", "tenant-one")
-    assert "stories_request-publish" not in names()
+    assert "stories request-publish" in _available(monkeypatch)
+    assert "stories publish" in _available(monkeypatch)   # the grammar's own gated publish verb is not the request
+    assert "stories request-publish" not in _available(monkeypatch, tenant="tenant-one")
+
+
+REFERENCE_COMMANDS = {"references show", "references search", "references list", "references approve", "references reject", "references set-rating"}
 
 
 def _tenant_tools(monkeypatch, *, decisions, declared):
-    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
-    monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")   # the search tools are offered only on a site that has the document
-    for name, on in (("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", decisions), ("PAPYRUS_SINGLE_PUBLICATION_BACKEND", declared)):
-        monkeypatch.setenv(name, "true") if on else monkeypatch.delenv(name, raising=False)
-    result = module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
-    return {tool["name"] for tool in result["tools"]}
+    monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")   # the search commands are offered only on a site that has the document
+    return _available(monkeypatch, tenant="account-one", decisions=decisions, declared=declared)
 
 
 def test_tenant_backend_that_declares_one_publication_offers_reference_reads_decision_and_rating_only(monkeypatch):
     names = _tenant_tools(monkeypatch, decisions=True, declared=True)
-    assert {"references_show", "references_search", "references_decide", "references_set-stars"} <= names
-    assert not {name for name in names if name.startswith("references_")} - {"references_show", "references_search", "references_decide", "references_set-stars"}
-    assert not names & {"assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer", "references_concept-get", "references_concept-search", "stories_evidence"}
+    assert REFERENCE_COMMANDS <= names
+    reference_words = {"references show", "references search", "references list", "references approve", "references reject", "references set-rating",
+                       "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept", "references link-reference", "references read-text"}
+    assert not {name for name in names if name.startswith("references ")} - reference_words
+    assert not names & {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories list-evidence"}
 
 
 def test_tenant_backend_that_declares_one_publication_without_the_switch_offers_reference_reads_only(monkeypatch):
-    names = {name for name in _tenant_tools(monkeypatch, decisions=False, declared=True) if name.startswith("references_")}
-    assert names == {"references_show", "references_search"}
+    names = {name for name in _tenant_tools(monkeypatch, decisions=False, declared=True) if name.startswith("references ")}
+    assert names == {"references show", "references search", "references list", "references read-text"}
 
 
-def test_tenant_backend_without_the_declaration_offers_no_reference_tool(monkeypatch):
+def test_tenant_backend_without_the_declaration_offers_no_reference_command(monkeypatch):
     for decisions in (True, False):
-        assert not {name for name in _tenant_tools(monkeypatch, decisions=decisions, declared=False) if name.startswith("references_")}
+        assert not {name for name in _tenant_tools(monkeypatch, decisions=decisions, declared=False) if name.startswith("references ")}
 
 
 def test_declaration_must_be_exactly_true(monkeypatch):
@@ -146,15 +139,17 @@ def test_declaration_must_be_exactly_true(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
     monkeypatch.setenv("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true")
-    names = {tool["name"] for tool in module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)["tools"]}
-    assert "references_decide" not in names
+    seen = []
+    monkeypatch.setattr(module, "list_tools", lambda principal, staff=None, reader=None: seen.append(staff) or [])
+    module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
+    assert not {"references approve", "references reject"} & seen[0].available_commands
 
 
 # --- references and knowledge (PPY-617c64, PPY-08bb30): the commands only the grammar reaches ---
 
-KNOWLEDGE_COMMANDS = {"knowledge_proposals-list", "knowledge_proposals-show", "knowledge_proposals-approve", "knowledge_proposals-reject", "knowledge_concepts-related",
-                      "knowledge_concepts-adopt", "knowledge_sections-list", "knowledge_sections-show", "knowledge_sections-create", "knowledge_relations-list"}
-REFERENCE_WRITES = {"references_add", "references_clear-stars", "references_set-section", "references_link-concept", "references_unlink-concept"}
+KNOWLEDGE_COMMANDS = {"knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts related",
+                      "knowledge concepts adopt", "knowledge sections list", "knowledge sections show", "knowledge sections create", "knowledge relations list"}
+REFERENCE_WRITES = {"references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept"}
 
 
 def _available(monkeypatch, *, tenant=None, decisions=False, declared=False):
@@ -164,7 +159,7 @@ def _available(monkeypatch, *, tenant=None, decisions=False, declared=False):
     seen = []
     monkeypatch.setattr(module, "list_tools", lambda principal, staff=None, reader=None: seen.append(staff) or [])
     module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
-    return set(seen[0].available_tools)
+    return set(seen[0].available_commands)
 
 
 def test_knowledge_tools_are_withheld_on_a_tenant_backend(monkeypatch):
@@ -172,8 +167,8 @@ def test_knowledge_tools_are_withheld_on_a_tenant_backend(monkeypatch):
     for decisions, declared in ((False, False), (True, False), (True, True)):
         names = _available(monkeypatch, tenant="account-one", decisions=decisions, declared=declared)
         assert not names & KNOWLEDGE_COMMANDS, (decisions, declared)
-    assert "references_read-text" not in _available(monkeypatch, tenant="account-one", decisions=True, declared=False)
-    assert "references_read-text" in _available(monkeypatch, tenant="account-one", decisions=False, declared=True)
+    assert "references read-text" not in _available(monkeypatch, tenant="account-one", decisions=True, declared=False)
+    assert "references read-text" in _available(monkeypatch, tenant="account-one", decisions=False, declared=True)
 
 
 def test_reference_curation_writes_follow_the_reference_decision_switch(monkeypatch):
@@ -186,7 +181,7 @@ def test_reference_curation_writes_follow_the_reference_decision_switch(monkeypa
 
 def test_merge_is_never_offered(monkeypatch):
     for tenant, decisions, declared in ((None, False, False), (None, True, False), ("account-one", True, True)):
-        assert "knowledge_concepts-merge" not in _available(monkeypatch, tenant=tenant, decisions=decisions, declared=declared)
+        assert "knowledge concepts merge" not in _available(monkeypatch, tenant=tenant, decisions=decisions, declared=declared)
 
 
 def _failure_of(monkeypatch, error):
@@ -194,9 +189,9 @@ def _failure_of(monkeypatch, error):
     def raises(*args, **kwargs):
         raise error
     monkeypatch.setattr(module, "call_tool", raises)
-    result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}, "name": "stories_show", "arguments": {"lineageId": "x"}}, None)
+    result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}, "name": "papyrus", "arguments": {"command": "stories show x"}}, None)
     assert result["isError"]
-    return result["structuredContent"]
+    return {key: value for key, value in result["structuredContent"]["error"].items() if key != "usage"}
 
 
 def test_errors_carry_distinct_safe_codes_and_messages(monkeypatch):
@@ -230,22 +225,36 @@ def listed(monkeypatch=None):
     return [tool["name"] for tool in module.handler({"operation": "list", "principal": STAFF_EVENT}, None)["tools"]]
 
 
-def test_unified_tools_follow_the_environment_flag(monkeypatch):
+def test_staff_list_is_papyrus_and_papyrus_write_with_no_flag(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.delenv("PAPYRUS_MCP_UNIFIED_TOOLS", raising=False)
-    assert "papyrus" not in listed()
-    off = unified_call("papyrus", command="help")
-    assert off["isError"] and off["structuredContent"]["ok"] is False and off["structuredContent"]["error"]["code"] == "forbidden"
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
-    assert listed()[-2:] == ["papyrus", "papyrus_write"]
+    assert listed() == ["papyrus", "papyrus_write"]
     on = unified_call("papyrus", command="help")
     assert "isError" not in on and on["structuredContent"]["ok"] is True
     assert on["structuredContent"]["result"]["text"].startswith("Papyrus: one command per call.")
+    assert "_meta" not in on
 
 
-def test_unified_tools_obey_the_tenant_gating(monkeypatch):
+def test_a_removed_named_tool_is_forbidden_and_names_the_two_tools(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    result = module.handler({"operation": "call", "principal": STAFF_EVENT, "name": "stories_show", "arguments": {"lineageId": "s"}}, None)
+    assert result["isError"] and result["structuredContent"]["code"] == "forbidden"
+    assert "papyrus and papyrus_write" in result["structuredContent"]["message"]
+
+
+def test_stories_show_and_references_show_return_the_card_commands_in_meta(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+    monkeypatch.setattr(module.StaffReads, "story_get", lambda self, principal, **arguments: {"story": {"lineageId": "s1"}})
+    monkeypatch.setattr(module.StaffReads, "reference_get", lambda self, principal, **arguments: {"reference": {"lineageId": "r1"}})
+    for command in ("stories show s1", "references show r1"):
+        answer = unified_call("papyrus", command=command)
+        offered = answer["_meta"]["papyrus"]["availableCommands"]
+        assert {"stories show", "references show", "reviews list"} <= set(offered) and all(isinstance(word, str) and " " in word for word in offered)
+    assert "_meta" not in unified_call("papyrus", command="help")
+
+
+def test_papyrus_obeys_the_tenant_gating(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
     monkeypatch.delenv("PAPYRUS_SINGLE_PUBLICATION_BACKEND", raising=False)
     refused = unified_call("papyrus", command="references search budget")
@@ -256,7 +265,6 @@ def test_unified_tools_obey_the_tenant_gating(monkeypatch):
 
 def test_unified_runtime_errors_use_the_envelope_with_the_usage_line(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.setenv("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
 
@@ -271,12 +279,11 @@ def test_unified_runtime_errors_use_the_envelope_with_the_usage_line(monkeypatch
     assert error["usage"].startswith("papyrus references approve <id> --version-id VALUE --revision VALUE")
     assert result["structuredContent"]["ok"] is False
     named = module.handler({"operation": "call", "principal": STAFF_EVENT, "name": "references_decide", "arguments": {}}, None)
-    assert set(named["structuredContent"]) == {"code", "message"}
+    assert set(named["structuredContent"]) == {"code", "message"} and named["structuredContent"]["code"] == "forbidden"
 
 
 def test_unified_generic_errors_point_at_help(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
 
     def broken(self, principal, **arguments):
         raise ValueError("secret detail")
@@ -289,7 +296,6 @@ def test_unified_generic_errors_point_at_help(monkeypatch):
 
 def test_site_entry_and_site_names_come_from_one_source(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.setenv("PAPYRUS_SITE_HOST", "News.Example.")
     monkeypatch.setenv("PAPYRUS_SITE_ID", "news-site")
     monkeypatch.setenv("PAPYRUS_PUBLICATION_NAME", "The News")
@@ -306,7 +312,6 @@ def test_site_entry_and_site_names_come_from_one_source(monkeypatch):
 
 def test_site_names_come_from_the_environment(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.setenv("PAPYRUS_SITE_HOST", "News.Example.")
     monkeypatch.setenv("PAPYRUS_SITE_ID", "news-site")
     assert unified_call("papyrus", command="help", site="news.example")["structuredContent"]["ok"] is True
@@ -330,19 +335,17 @@ def _jwt(claims):
 
 def test_discovery_tools_need_the_search_document_bucket(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     monkeypatch.delenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", raising=False)
-    assert not {"stories_search", "references_search"} & set(listed())
+    assert not {"stories search", "references search"} & _available(monkeypatch)
     for command in ("stories list", "stories search school", "references list", "references search school"):
         assert unified_call("papyrus", command=command)["structuredContent"]["error"]["code"] == "unavailable"
     monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
-    assert {"stories_search", "references_search"} <= set(listed())
+    assert {"stories search", "references search"} <= _available(monkeypatch)
 
 
 def test_groups_come_from_the_id_token(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     assert module.id_token_groups(_jwt({"cognito:groups": ["editor", "reader"]})) == {"editor", "reader"}
@@ -357,7 +360,6 @@ def test_groups_come_from_the_id_token(monkeypatch):
 
 def test_a_caller_without_the_editor_or_admin_group_is_refused(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
 
@@ -382,7 +384,6 @@ def test_a_caller_without_the_editor_or_admin_group_is_refused(monkeypatch):
 
 def test_tenant_gating_covers_references_list(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
     monkeypatch.delenv("PAPYRUS_SINGLE_PUBLICATION_BACKEND", raising=False)
@@ -395,7 +396,6 @@ def test_tenant_gating_covers_references_list(monkeypatch):
 def test_list_pauses_and_story_preview_are_not_offered_over_mcp(monkeypatch):
     """The pauses are read from S3 through the signed-in identity pool and a Story's preview needs the site's origin and a model key: this function has neither."""
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     refused = unified_call("papyrus", command="procedures list-pauses")["structuredContent"]["error"]
     assert refused["code"] == "unavailable" and refused["usage"].startswith("papyrus procedures list-pauses")
@@ -406,10 +406,9 @@ def test_list_pauses_and_story_preview_are_not_offered_over_mcp(monkeypatch):
     assert "preview-delivery" in announcements and "list-scheduled" in announcements and not any(line.strip().startswith("preview ") for line in announcements.splitlines())
 
 
-def test_the_rating_commands_are_offered_when_the_unified_tools_are_on(monkeypatch):
+def test_the_rating_commands_are_offered(monkeypatch):
     """suggest-rating and confirm-rating read only the hosted publication and the Story, so the function needs no grant for them (PPY-e509d3)."""
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     stories = unified_call("papyrus", command="stories --help")["structuredContent"]["result"]["text"]
     assert "suggest-rating" in stories and "confirm-rating" in stories
@@ -418,7 +417,6 @@ def test_the_rating_commands_are_offered_when_the_unified_tools_are_on(monkeypat
 
 def test_assignment_create_is_not_offered_on_a_tenant_site(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
     assert unified_call("papyrus_write", command="assignments create story-1 --kind research --title Mill")["structuredContent"]["error"]["code"] == "unavailable"
     monkeypatch.delenv("PAPYRUS_TENANT_ID")
@@ -438,7 +436,6 @@ def _token(claims):
 
 def _unified_with(monkeypatch, claims, command, *, tool="papyrus", **environment):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
     for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_CMS_AMPLIFY_APP_ID", "PAPYRUS_MONITORING_TABLE_PARAMETER"):
         monkeypatch.delenv(name, raising=False)
     for name, value in environment.items():

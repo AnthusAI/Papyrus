@@ -127,12 +127,12 @@ def test_today_maps_forbidden_bad_request_and_unavailable():
         Server(GraphQLRequestError("boom", status_code=500)).make().today(None)
 
 
-def test_new_commands_are_not_named_tools_and_are_refused_by_name():
+def test_the_commands_have_no_tool_of_their_own_and_are_refused_by_name():
     principal = mcp_tools.Principal("staff", "x", is_agent=True)
     staff = mcp_tools.StaffReads(object())
-    assert {"sites_list", "today_show"}.isdisjoint(tool["name"] for tool in mcp_tools.list_tools(principal, staff=staff))
+    assert {tool["name"] for tool in mcp_tools.list_tools(principal, staff=staff)} == {"papyrus", "papyrus_write"}
     for name in ("sites_list", "today_show"):
-        with pytest.raises(mcp_tools.ToolForbidden, match="Tool is unavailable to this identity."):
+        with pytest.raises(mcp_tools.ToolForbidden, match="Tool is unavailable to this identity. This server offers papyrus and papyrus_write."):
             mcp_tools.call_tool(principal, name, {}, staff=staff)
     staff.sites = (SiteEntry("alpha", "Alpha", "a.example", None, True),)
-    assert mcp_tools.call_tool(principal, "sites_list", {}, staff=staff, via_grammar=True)["count"] == 1
+    assert mcp_tools.run_command(principal, "sites list", {}, staff=staff)["count"] == 1

@@ -20,7 +20,7 @@ def private_handler():
 
 EDITOR = {"kind": "staff", "subject": "editor", "idToken": "token"}
 ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT",
-               "PAPYRUS_MCP_UNIFIED_TOOLS", "PAPYRUS_SITE_HOST", "PAPYRUS_SITE_ID", "PAPYRUS_MCP_STORY_DRAFT_ENABLED", "PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED")
+               "PAPYRUS_SITE_HOST", "PAPYRUS_SITE_ID", "PAPYRUS_MCP_STORY_DRAFT_ENABLED", "PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED")
 
 
 def connect(context, **environment):
@@ -57,19 +57,14 @@ def error(context):
     return context.answer["error"]
 
 
-@given("an editor connected to a site that has not turned on the unified tools")
-def site_without(context):
-    connect(context)
-
-
-@given("an editor connected to a site that has turned on the unified tools")
+@given("an editor connected to a site with MCP")
 def site_with(context):
-    connect(context, PAPYRUS_MCP_UNIFIED_TOOLS="true", PAPYRUS_MCP_REFERENCE_SINGLE_TENANT="true")
+    connect(context, PAPYRUS_MCP_REFERENCE_SINGLE_TENANT="true")
 
 
 @given("an editor connected to a tenant-scoped site without a single-publication declaration")
 def site_tenant(context):
-    connect(context, PAPYRUS_MCP_UNIFIED_TOOLS="true", PAPYRUS_TENANT_ID="account-one")
+    connect(context, PAPYRUS_TENANT_ID="account-one")
 
 
 @when("the editor lists the tools the site offers")
@@ -78,16 +73,15 @@ def list_tools(context):
     context.tools = {tool["name"]: tool for tool in context.result["tools"]}
 
 
-@then("neither papyrus nor papyrus_write is listed")
-def neither(context):
-    assert not {"papyrus", "papyrus_write"} & set(context.tools)
+@then("the only tools are papyrus and papyrus_write")
+def only_two_tools(context):
+    assert set(context.tools) == {"papyrus", "papyrus_write"}, set(context.tools)
 
 
-@then("a site that turns them on lists both")
-def turned_on(context):
-    os.environ["PAPYRUS_MCP_UNIFIED_TOOLS"] = "true"
-    list_tools(context)
-    assert {"papyrus", "papyrus_write"} <= set(context.tools)
+@then('asking for the old tool "{name}" by name is refused')
+def old_tool_refused(context, name):
+    call(context, name, lineageId="story-1")
+    assert context.result["isError"] and context.answer["code"] == "forbidden" and "papyrus and papyrus_write" in context.answer["message"], context.answer
 
 
 @then("papyrus is annotated read-only and papyrus_write is annotated as changing data")
@@ -214,3 +208,21 @@ def stale_answer(context):
 @then('the answer is the error "unknown_site"')
 def unknown_site(context):
     assert error(context)["code"] == "unknown_site"
+
+
+@then("the result carries the commands the card may offer, in the site's words")
+def card_commands(context):
+    offered = context.result["_meta"]["papyrus"]["availableCommands"]
+    assert {"stories show", "stories next-steps", "references approve", "references reject", "references set-rating", "reviews answer"} <= set(offered), offered
+
+
+@then("a result that is not a Story or a Reference carries none")
+def no_card_commands(context):
+    call(context, "papyrus", command="help")
+    assert "_meta" not in context.result
+
+
+@then("the card commands include no Reference or review command")
+def tenant_card_commands(context):
+    offered = context.result["_meta"]["papyrus"]["availableCommands"]
+    assert "stories show" in offered and not [words for words in offered if words.startswith(("references ", "reviews "))], offered

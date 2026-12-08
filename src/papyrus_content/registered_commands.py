@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .command_registry import BY_ROUTE, RegisteredCommand, argument_name, option_name
+from .command_registry import BY_ROUTE, VERBS_BY_ROUTE, RegisteredCommand, argument_name, option_name
 from .options import parse_options
 
 CLI_PRINCIPAL_SUBJECT = "cli"
@@ -108,7 +108,7 @@ def arguments_from_options(command: RegisteredCommand, options: dict[str, Any]) 
 
 def run_registered_command(route: str, flags: list[str], *, create_client=None) -> int:
     from .graphql_authoring import create_authoring_client
-    from .mcp_tools import Principal, StaffReads, call_tool
+    from .mcp_tools import Principal, StaffReads, _dispatch
 
     create_authoring_client = create_client or create_authoring_client
 
@@ -120,7 +120,7 @@ def run_registered_command(route: str, flags: list[str], *, create_client=None) 
     if command.signed_in_only:
         return _run_signed_in(command, arguments, site, as_json)
     client, _ = create_authoring_client()
-    result = call_tool(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command.tool_name, arguments, staff=StaffReads(client))
+    result = _dispatch(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command, arguments, staff=StaffReads(client), words=VERBS_BY_ROUTE[command.route][0].words)
     _print_result(command, result, as_json)
     return 0
 
@@ -139,7 +139,7 @@ def _run_signed_in(command: RegisteredCommand, arguments: dict[str, Any], site: 
     import sys
 
     from . import signed_in_lane
-    from .mcp_tools import Principal, StaffReads, call_tool
+    from .mcp_tools import Principal, StaffReads, _dispatch
 
     os.environ["PAPYRUS_GRAPHQL_AUTH"] = "user"
     try:
@@ -147,7 +147,7 @@ def _run_signed_in(command: RegisteredCommand, arguments: dict[str, Any], site: 
             client = signed_in_lane.client(site)
         except ValueError as error:
             raise signed_in_lane.Refusal(f"Not signed in or session unusable: {str(error).splitlines()[0]}") from None
-        result = call_tool(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command.tool_name, arguments, staff=StaffReads(client))
+        result = _dispatch(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command, arguments, staff=StaffReads(client), words=VERBS_BY_ROUTE[command.route][0].words)
     except signed_in_lane.Refusal as refusal:
         print(str(refusal), file=sys.stderr)
         return 2

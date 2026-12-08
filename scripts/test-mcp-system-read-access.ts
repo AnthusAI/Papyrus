@@ -3,7 +3,7 @@ import { SITE_CONFIG_MAX_BYTES, siteConfigJson, systemReadSettings, type SiteCon
 
 const config: SiteConfigSnapshot = {
   publication: "news.example", tenant: "news", tenancyMode: "dedicated", cmsAppId: "cms1", branch: "main", papyrusVersion: "1.0.0",
-  mcp: { unifiedTools: true, referenceDecisions: false, storyDrafts: true, storyPublishRequests: false },
+  mcp: { referenceDecisions: false, storyDrafts: true, storyPublishRequests: false },
 };
 const base = {
   cmsAppId: "cms1", cmsBranch: "main", stagingEnabled: false, tenant: "news", siteBucketName: "site-bucket", siteBucketArn: "arn:aws:s3:::site-bucket",

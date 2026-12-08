@@ -1,6 +1,6 @@
 """The registered commands of ``papyrus images``: pictures made for Stories, and the publication's visual style (PPY-9ee137).
 
-None is a named MCP tool; the papyrus and papyrus_write tools and the CLI reach them by their words. Each one runs an operation of the image operation
+The papyrus and papyrus_write tools and the CLI reach them by their words. Each one runs an operation of the image operation
 table (``images/operations.py``) through ``staff_visuals.StaffImageCommands``.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ VERSION_GUARD = {"expectedCurrentVersionId": STRING}
 
 
 def _command(command: str, handler: str, description: str, required: dict | None = None, optional: dict | None = None, writes: str = "reads") -> RegisteredCommand:
-    return RegisteredCommand("images", command, STAFF, handler, description, required or {}, optional or {}, writes=writes, named_tool=False)
+    return RegisteredCommand("images", command, STAFF, handler, description, required or {}, optional or {}, writes=writes)
 
 
 COMMANDS: tuple[RegisteredCommand, ...] = (

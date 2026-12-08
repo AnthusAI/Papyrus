@@ -1,6 +1,6 @@
 """The registered commands of the automation and distribution groups (PPY-50ce3b): assignments, procedures, monitors, announcements and reviews.
 
-Every command here is reached only through the papyrus grammar (``named_tool=False``). A command that runs a row of the operation table names it in
+Every command here is reached by its words, on the papyrus and papyrus_write tools and the CLI. A command that runs a row of the operation table names it in
 ``operation`` and is run by ``StaffAutomationCommands.run_operation``; its flags are derived from the row, so nothing about an operation is written twice.
 """
 from __future__ import annotations
@@ -26,11 +26,11 @@ def operation_command(group: str, command: str, name: str, *, only: tuple[str, .
     needed = [key for key in keep if key in item.input.get("required", ())] if required is None else list(required)
     return RegisteredCommand(group, command, STAFF, "run_operation", item.summary, {key: _rule(properties[key]) for key in needed},
                              {**{key: _rule(properties[key]) for key in keep if key not in needed}, **(extra or {})},
-                             writes="reads" if item.effect == "read" else "writes", operation=name, named_tool=False)
+                             writes="reads" if item.effect == "read" else "writes", operation=name)
 
 
 def _cmd(group: str, command: str, handler: str, description: str, required: dict | None = None, optional: dict | None = None, writes: str = "reads") -> RegisteredCommand:
-    return RegisteredCommand(group, command, STAFF, handler, description, required or {}, optional or {}, writes=writes, named_tool=False)
+    return RegisteredCommand(group, command, STAFF, handler, description, required or {}, optional or {}, writes=writes)
 
 
 def _announcements() -> tuple[RegisteredCommand, ...]:
@@ -60,7 +60,7 @@ def _procedures() -> tuple[RegisteredCommand, ...]:
         op("list-pauses", "agents_pauses"),
         # dryRun is the operator's: --dry-run on the command line with --auth iam, never an argument of the hosted tools.
         RegisteredCommand("procedures", "run", STAFF, "procedure_start", "Start a run of a procedure now.", {"id": STRING}, {"input": {"type": "object"}}, writes="writes",
-                          operator_extra={"dryRun": {"type": "boolean"}}, named_tool=False),
+                          operator_extra={"dryRun": {"type": "boolean"}}),
         op("wake", "agents_wake"), op("redirect", "agents_redirect"), op("wake-overdue", "agents_wake_overdue"), op("pause", "agents_pause"), op("resume", "agents_resume"),
         op("undo-run", "agents_undo"),
     )

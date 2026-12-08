@@ -5,38 +5,38 @@ Feature: Agents work with pictures, figures and guidelines through the papyrus t
   or a folder on this machine is not offered on the hosted tools.
 
   Scenario: An agent lists and inspects the candidates of a round
-    Given a site on the unified tools with a finished round of two pictures
+    Given a site with MCP with a finished round of two pictures
     When the agent runs "images list-candidates round-1" on papyrus
     Then the answer lists the pictures "candidate-1" and "candidate-2" and says the round is done
     When the agent runs "images show-candidate candidate-1" on papyrus
     Then the answer holds the picture's model and a preview address and not its file path
 
   Scenario: An agent selects a picture without changing the Story
-    Given a site on the unified tools with a finished round of two pictures
+    Given a site with MCP with a finished round of two pictures
     When the agent runs "images select candidate-2 --reason 'Calmest of the two'" on papyrus_write
     Then the answer records the pick of "candidate-2" by an agent with the reason "Calmest of the two"
     And the picture "candidate-2" is still ready and no Story was saved
 
   Scenario: Generating and applying pictures is not offered on the hosted tools
-    Given a site on the unified tools with a finished round of two pictures
+    Given a site with MCP with a finished round of two pictures
     When the agent runs "images --help" on papyrus
     Then the help lists "show-candidate" and "select" and not "generate" or "apply"
     When the agent runs "images generate --use cover --brief 'A cabinet'" on papyrus_write
     Then the answer is the error "unavailable"
 
   Scenario: A figure is checked against the site's design system and rules
-    Given a site on the unified tools that stores the neutral design system
+    Given a site with MCP that stores the neutral design system
     When the agent checks the figure source with a missing alt text on papyrus
     Then the answer is not ok and names the missing alt text
     And the answer names the design system and the figure rules it checked against
 
   Scenario: A draft is checked against the site's guidelines
-    Given a site on the unified tools whose writing guidelines avoid "game-changing"
+    Given a site with MCP whose writing guidelines avoid "game-changing"
     When the agent checks the draft "A game-changing day." with guidelines check-draft on papyrus
     Then the answer has one error finding for "game-changing"
 
   Scenario: Setting languages with a stale revision is refused
-    Given a site on the unified tools whose language settings have the revision "2026-12-08T00:00:00Z"
+    Given a site with MCP whose language settings have the revision "2026-12-08T00:00:00Z"
     When the agent runs "guidelines set-languages --revision 2026-11-01T00:00:00Z --set-public es-419" on papyrus_write
     Then the answer is the error "stale_revision"
     And the language settings were not written

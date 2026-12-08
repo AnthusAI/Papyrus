@@ -15,7 +15,6 @@ AGENT_PRINCIPAL = Principal("staff", "editor", is_agent=True)
 
 
 def unified(staff, tool, command, body=None):
-    staff.unified_tools = True
     staff.site_names = frozenset({"x"})
     return call_unified_tool(AGENT_PRINCIPAL, tool, {"command": command, **({"body": body} if body else {})}, staff=staff)
 

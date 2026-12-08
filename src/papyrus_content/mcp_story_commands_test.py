@@ -189,13 +189,12 @@ def test_save_revision_from_files_is_cli_only_and_refuses_a_stale_version(monkey
 
 
 def call_tool_unified(staff_instance, command, body=None):
-    staff_instance.unified_tools = True
     staff_instance.site_names = frozenset({"x"})
     return call_tool(EDITOR, "papyrus_write", {"command": command, **({"body": body} if body else {})}, staff=staff_instance)
 
 
 def test_the_new_commands_refuse_to_run_as_named_tools():
-    with pytest.raises(ToolForbidden):
+    with pytest.raises(ToolForbidden, match="papyrus and papyrus_write"):
         call_tool(EDITOR, "stories_delete", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "reason": "x"}, staff=staff(Site()))
 
 

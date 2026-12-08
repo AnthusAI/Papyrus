@@ -16,7 +16,7 @@ if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from papyrus_content import grammar_cli, mcp_discovery  # noqa: E402
-from papyrus_content.mcp_tools import Principal, StaffReads, call_tool  # noqa: E402
+from papyrus_content.mcp_tools import Principal, StaffReads, call_tool, run_command  # noqa: E402
 from papyrus_content.search_document import store  # noqa: E402
 from papyrus_content.search_document.fakes import FakeS3, record, reference_row, story_row  # noqa: E402
 from papyrus_content.search_document.stream import stream_handler  # noqa: E402
@@ -85,12 +85,12 @@ class SearchSite:
         staff.search_store, staff.groups = self.reader, frozenset(groups)
         return staff
 
-    def call(self, tool: str, groups=("editor",), **arguments) -> dict:
-        return call_tool(Principal("staff", "someone", is_agent=True), tool, arguments, staff=self.staff(groups), via_grammar=True)
+    def call(self, words: str, groups=("editor",), **arguments) -> dict:
+        return run_command(Principal("staff", "someone", is_agent=True), words, arguments, staff=self.staff(groups))
 
     def papyrus(self, command: str) -> dict:
         staff = self.staff()
-        staff.unified_tools, staff.site_names = True, frozenset({"site"})
+        staff.site_names = frozenset({"site"})
         return call_tool(Principal("staff", "someone", is_agent=True), "papyrus", {"command": command}, staff=staff)
 
     def cli(self, *words: str) -> tuple[int, str, str]:

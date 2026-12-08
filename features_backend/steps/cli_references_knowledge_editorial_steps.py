@@ -71,7 +71,6 @@ def pack_handler(context):
 
 def _tool(tool: str, command: str):
     staff = mcp_tools.StaffReads(Backend())
-    staff.unified_tools = True
     staff.site_admin = True
     staff.site_names = frozenset({"x"})
     return mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), tool, {"command": command}, staff=staff)

@@ -41,29 +41,28 @@ guardTemplate.hasResourceProperties('AWS::IAM::Policy', { PolicyDocument: { Stat
 })]) } });
 assert.throws(() => wireMcpReferenceDecisionTable(guarded, {}), /Reference table/);
 
-// The unified papyrus tools are a separate opt-in: off by default, and on they also carry the names --site may use.
-const unifiedEnvironment = (unified: boolean) => {
-  const stack = new Stack(new App(), 'Unified', { env: { account: '123456789012', region: 'us-east-1' } });
-  addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: '', publication: readerPublication('https://public.example'), unifiedTools: unified, siteId: 'public-site', publicationName: 'Public Times' }, Code.fromInline('def handler(event, context): pass'));
+// The papyrus tools have no switch: every site with MCP carries the names --site may use when they are given, and never the removed unified-tools variable.
+const siteEnvironment = (withNames: boolean) => {
+  const stack = new Stack(new App(), 'Names', { env: { account: '123456789012', region: 'us-east-1' } });
+  addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: '', publication: withNames ? readerPublication('https://public.example') : '', ...(withNames ? { siteId: 'public-site', publicationName: 'Public Times' } : {}) }, Code.fromInline('def handler(event, context): pass'));
   const functions = Object.values(Template.fromStack(stack).findResources('AWS::Lambda::Function')) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
   return functions[0].Properties.Environment.Variables;
 };
-assert.equal(unifiedEnvironment(false).PAPYRUS_MCP_UNIFIED_TOOLS, undefined);
-assert.equal(unifiedEnvironment(false).PAPYRUS_SITE_HOST, undefined);
-assert.equal(unifiedEnvironment(true).PAPYRUS_MCP_UNIFIED_TOOLS, 'true');
-assert.equal(unifiedEnvironment(true).PAPYRUS_SITE_HOST, 'public.example');
-assert.equal(unifiedEnvironment(true).PAPYRUS_SITE_ID, 'public-site');
-assert.equal(unifiedEnvironment(true).PAPYRUS_PUBLICATION_NAME, 'Public Times');
-assert.equal(unifiedEnvironment(false).PAPYRUS_PUBLICATION_NAME, undefined);
+assert.equal(Object.keys(siteEnvironment(true)).some(name => name.includes('UNIFIED')), false);
+assert.equal(siteEnvironment(true).PAPYRUS_SITE_HOST, 'public.example');
+assert.equal(siteEnvironment(true).PAPYRUS_SITE_ID, 'public-site');
+assert.equal(siteEnvironment(true).PAPYRUS_PUBLICATION_NAME, 'Public Times');
+assert.equal(siteEnvironment(false).PAPYRUS_SITE_HOST, undefined);
+assert.equal(siteEnvironment(false).PAPYRUS_PUBLICATION_NAME, undefined);
 
-// The papyrus system reads (PPY-7f1d9e): the narrow read grants and their environment are wired only when the site turns the unified tools on.
+// The papyrus system reads (PPY-7f1d9e): the narrow read grants and their environment are wired whenever the site gives its system reads.
 const systemReads = {
   cmsAppId: 'cms1', cmsBranch: 'main', stagingEnabled: false, tenant: 'news', siteBucketName: 'site-bucket', siteBucketArn: 'arn:aws:s3:::site-bucket',
-  siteConfig: { publication: 'news.example', tenant: 'news', tenancyMode: 'dedicated', cmsAppId: 'cms1', branch: 'main', papyrusVersion: '1.0.0', mcp: { unifiedTools: true, referenceDecisions: false, storyDrafts: true, storyPublishRequests: false } },
+  siteConfig: { publication: 'news.example', tenant: 'news', tenancyMode: 'dedicated', cmsAppId: 'cms1', branch: 'main', papyrusVersion: '1.0.0', mcp: { referenceDecisions: false, storyDrafts: true, storyPublishRequests: false } },
 };
-const systemStack = (unifiedTools: boolean) => {
-  const stack = new Stack(new App(), `System${unifiedTools}`, { env: { account: '123456789012', region: 'us-east-1' } });
-  addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: 'news', publication: '', unifiedTools, systemReads }, Code.fromInline('def handler(event, context): pass'));
+const systemStack = (withReads: boolean) => {
+  const stack = new Stack(new App(), `System${withReads}`, { env: { account: '123456789012', region: 'us-east-1' } });
+  addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: 'news', publication: '', ...(withReads ? { systemReads } : {}) }, Code.fromInline('def handler(event, context): pass'));
   return Template.fromStack(stack);
 };
 const toolsVariables = (template: Template) => (Object.values(template.findResources('AWS::Lambda::Function'))[0] as { Properties: { Environment: { Variables: Record<string, string> } } }).Properties.Environment.Variables;
@@ -71,7 +70,7 @@ const policyActions = (template: Template) => Object.values(template.findResourc
 const on = systemStack(true);
 assert.equal(toolsVariables(on).PAPYRUS_CMS_AMPLIFY_APP_ID, 'cms1');
 assert.equal(toolsVariables(on).PAPYRUS_SITE_BUCKET, 'site-bucket');
-assert.ok(JSON.parse(toolsVariables(on).PAPYRUS_SITE_CONFIG).mcp.unifiedTools);
+assert.equal('unifiedTools' in JSON.parse(toolsVariables(on).PAPYRUS_SITE_CONFIG).mcp, false);
 assert.ok(policyActions(on).includes('amplify:ListJobs') && policyActions(on).includes('dynamodb:GetItem') && policyActions(on).includes('s3:GetObject'));
 const off = systemStack(false);
 assert.equal(toolsVariables(off).PAPYRUS_CMS_AMPLIFY_APP_ID, undefined);

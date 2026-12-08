@@ -1,6 +1,6 @@
 """The registered commands of ``papyrus guidelines``: writing, image and video guidelines, the editorial checks and the site's languages (PPY-9ee137).
 
-None is a named MCP tool. The commands that name a folder on this machine are not offered on the hosted tools (``staff_visuals.HOSTED_UNAVAILABLE_TOOLS``).
+The papyrus and papyrus_write tools and the CLI reach them by their words. The commands that name a folder on this machine are not offered on the hosted tools (``staff_visuals.HOSTED_UNAVAILABLE_COMMANDS``).
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ EDITORIAL_SCOPE = {"story": STRING, "section": STRING, "language": STRING}
 
 
 def _command(command: str, handler: str, description: str, required: dict | None = None, optional: dict | None = None, writes: str = "reads") -> RegisteredCommand:
-    return RegisteredCommand("guidelines", command, STAFF, handler, description, required or {}, optional or {}, writes=writes, named_tool=False)
+    return RegisteredCommand("guidelines", command, STAFF, handler, description, required or {}, optional or {}, writes=writes)
 
 
 COMMANDS: tuple[RegisteredCommand, ...] = (

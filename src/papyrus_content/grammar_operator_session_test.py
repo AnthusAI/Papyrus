@@ -145,16 +145,16 @@ DESIGN = {"publication": "pub", "version": 2, "itemId": "item-2", "contentHash":
 def test_the_hosted_papyrus_tool_serves_figures_show_design_system(monkeypatch):
     from .figures import design_system_cli, records
 
-    command = BY_PATH[("figures", "show-design-system")].command
-    assert command.named_tool is False and command.tool_name not in __import__("papyrus_content.staff_visuals", fromlist=["x"]).HOSTED_UNAVAILABLE_TOOLS
+    verb = BY_PATH[("figures", "show-design-system")]
+    assert verb.words not in __import__("papyrus_content.staff_visuals", fromlist=["x"]).HOSTED_UNAVAILABLE_COMMANDS
     stored = type("Stored", (), {})()
     monkeypatch.setattr(records, "open_records", lambda client=None: object())
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored if version != 9 else None)
     monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
     staff = mcp_tools.StaffReads(client=object())
-    result = mcp_tools.call_tool(mcp_tools.Principal("staff", "ada", is_operator=False), "figures_show-design-system", {}, staff=staff, via_grammar=True)
+    result = mcp_tools.run_command(mcp_tools.Principal("staff", "ada", is_operator=False), "figures show-design-system", {}, staff=staff)
     assert result["designSystem"] == DESIGN and "download-design-system" in result["next"]
-    none = mcp_tools.call_tool(mcp_tools.Principal("staff", "ada", is_operator=False), "figures_show-design-system", {"version": 9}, staff=staff, via_grammar=True)
+    none = mcp_tools.run_command(mcp_tools.Principal("staff", "ada", is_operator=False), "figures show-design-system", {"version": 9}, staff=staff)
     assert none["designSystem"] is None
 
 
@@ -166,7 +166,6 @@ def test_the_hosted_papyrus_tool_and_the_command_line_both_serve_the_design_syst
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored)
     monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
     staff = mcp_tools.StaffReads(object())
-    staff.unified_tools = True
     tool = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures show-design-system"}, staff=staff)
     assert tool["ok"] is True and tool["result"]["designSystem"] == DESIGN
     status, out, _ = run("figures", "show-design-system", client=object())

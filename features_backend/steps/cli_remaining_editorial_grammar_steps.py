@@ -73,7 +73,6 @@ def rating_site(context):
 
 def _staff(context):
     staff = mcp_tools.StaffReads(object())
-    staff.unified_tools = True
     staff.site_names = frozenset({"x"})
     return staff
 

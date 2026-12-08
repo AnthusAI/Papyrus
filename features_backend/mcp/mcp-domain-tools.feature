@@ -1,5 +1,5 @@
 Feature: Site tools act with the authority of the person behind them
-  Editors, readers and their agents use the site's structured tools with the authority of the person behind them and no more. A
+  Editors, readers and their agents use the papyrus tools and the reader tools with the authority of the person behind them and no more. A
   reader cannot reach a staff tool or grant itself staff authority through a tool's arguments, and one tenant cannot read
   another's records. Each card names the version it shows, so a decision, a rating or a review answer made from an out-of-date
   card is refused and cannot overwrite a newer one.
@@ -68,12 +68,12 @@ Feature: Site tools act with the authority of the person behind them
   Scenario: A tenant-scoped backend that declares one publication offers Reference reads with the decision and rating
     Given a staff identity connected to the private site-tools service of a tenant-scoped site that declares one publication
     When the editor lists the site's tools
-    Then the Reference read, decision and rating tools are offered and no assignment, review, evidence or Concept tool is
+    Then the Reference read, decision and rating commands are offered and no assignment, review, evidence or Concept command is
 
-  Scenario: A tenant-scoped backend without the declaration offers no Reference tool
+  Scenario: A tenant-scoped backend without the declaration offers no Reference command
     Given a staff identity connected to the private site-tools service of a tenant-scoped site without the declaration
     When the editor lists the site's tools
-    Then no Reference tool is offered
+    Then no Reference command is offered
 
   Scenario: An agent rates the Reference shown on a current card
     Given an editor connected to a site with a current Reference

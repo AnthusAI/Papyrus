@@ -1,7 +1,7 @@
 """The registered commands of ``papyrus figures``: check a figure against the site's design system, and draw or localize one on this machine (PPY-9ee137).
 
-None is a named MCP tool. ``check`` and the two ``show-`` commands that read the site run on the hosted tools; the commands that need a browser or a folder
-(``staff_visuals.HOSTED_UNAVAILABLE_TOOLS``) run on the command line only.
+They are reached by their words. ``check`` and the two ``show-`` commands that read the site run on the hosted tools; the commands that need a browser or a folder
+(``staff_visuals.HOSTED_UNAVAILABLE_COMMANDS``) run on the command line only.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ DESIGN = {"designSystem": STRING, "neutralDefault": BOOL}
 
 
 def _command(command: str, handler: str, description: str, required: dict | None = None, optional: dict | None = None, writes: str = "reads") -> RegisteredCommand:
-    return RegisteredCommand("figures", command, STAFF, handler, description, required or {}, optional or {}, writes=writes, named_tool=False)
+    return RegisteredCommand("figures", command, STAFF, handler, description, required or {}, optional or {}, writes=writes)
 
 
 COMMANDS: tuple[RegisteredCommand, ...] = (

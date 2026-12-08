@@ -23,7 +23,7 @@ class Principal:
 
 
 from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, tokenize, usage_line
-from .command_registry import BY_TOOL_NAME, EDITORIAL, GRAMMAR, GROUPS, OPERATOR_WRITE, REGISTRY, STAFF, SYSTEM_READ, Verb
+from .command_registry import BY_PATH, EDITORIAL, GRAMMAR, GROUPS, OPERATOR_WRITE, READER_TOOLS, STAFF, STAFF_COMMAND_WORDS, SYSTEM_READ, Verb
 from .grammar_help import guide_topic, guide_topics, render_help
 
 
@@ -127,14 +127,13 @@ def _story_fields(row: dict) -> dict:
 
 
 def list_tools(principal: Principal, *, staff: Any = None, reader: Callable[[dict], dict] | None = None) -> list[dict[str, Any]]:
+    """A staff identity is offered ``papyrus`` and, where a write is runnable, ``papyrus_write``; a reader is offered the two reader tools."""
     _identity(principal)
-    tools = [{"name": command.tool_name, "description": command.description, "inputSchema": command.input_schema}
-             for command in REGISTRY if command.audience == principal.kind and command.named_tool  # CLI front end: grammar-only commands are no named tools
-             and ((command.audience == "reader" and reader is not None)
-                  or (command.audience == STAFF and callable(getattr(staff, command.handler, None)) and command.tool_name in getattr(staff, "available_tools", ())))]
-    if principal.kind == "staff" and getattr(staff, "unified_tools", False):
-        tools += _unified_definitions(staff)
-    return tools
+    if principal.kind == "staff":
+        return _unified_definitions(staff)
+    if reader is None:
+        return []
+    return [{"name": name, "description": command.description, "inputSchema": command.input_schema} for name, command in READER_TOOLS.items()]
 
 
 def _identity(principal: Principal) -> None:
@@ -173,32 +172,46 @@ def _validate(schema: dict, args: Any) -> None:
             raise InvalidArgument(f"Invalid argument: {key}{_range_hint(rule)}.", field=key)
 
 
-def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
-              reader: Callable[[dict], dict] | None = None, via_grammar: bool = False) -> dict:
-    """Dispatch to authenticated site operations; writes must enforce their own conditions.
+def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any = None,
+              reader: Callable[[dict], dict] | None = None, meta: dict | None = None) -> dict:
+    """The hosted entry point. A staff identity calls ``papyrus`` or ``papyrus_write``; a reader calls a reader tool. ``meta``, when given, is filled with
+    what the card needs beside the result (``papyrus.availableCommands``).
 
-    ``staff`` implements named operations, including atomic conditional writes and the
-    existing publishing/review gates. It must preserve the supplied principal's authority.
     ``reader`` invokes the site's existing Reader Steering handler, including its policy.
     """
     _identity(principal)
-    if name in UNIFIED_TOOLS:
-        if principal.kind != "staff" or not getattr(staff, "unified_tools", False):
-            raise ToolForbidden("Tool is unavailable to this identity.")
-        return call_unified_tool(principal, name, arguments, staff=staff)
-    command = BY_TOOL_NAME.get(name)
-    if command is None or command.audience != principal.kind or not (command.named_tool or via_grammar):   # CLI front end: grammar-only commands run by verb only
+    if principal.kind == "staff":
+        if name not in UNIFIED_TOOLS:
+            raise ToolForbidden("Tool is unavailable to this identity. This server offers papyrus and papyrus_write.")
+        return call_unified_tool(principal, name, arguments, staff=staff, meta=meta)
+    command = READER_TOOLS.get(name)
+    if command is None:
         raise ToolForbidden("Tool is unavailable to this identity.")
     _validate(command.schema_for(principal.is_operator), arguments)
-    if principal.kind == "reader":
-        if reader is None:
-            raise RuntimeError("Reader Steering is unavailable.")
-        return reader({"siteSubject": principal.site_subject, "isStaff": False,
-                       "action": "comment" if name == "reader_comment" else "submit", "payload": arguments})
+    if reader is None:
+        raise RuntimeError("Reader Steering is unavailable.")
+    return reader({"siteSubject": principal.site_subject, "isStaff": False, "action": "comment" if name == "reader_comment" else "submit", "payload": arguments})
+
+
+def run_command(principal: Principal, verb: "Verb | str", arguments: dict, *, staff: Any) -> dict:
+    """The one internal dispatch: the papyrus tools, the CLI and tests run a grammar verb, given as a Verb or by its words, through the site's handler.
+    The verb's fixed arguments are added; the site must offer the verb's words in ``staff.available_commands``."""
+    found = verb if isinstance(verb, Verb) else BY_PATH.get(tuple(verb.split()))
+    if found is None or not found.route:
+        raise ToolForbidden("Command is unavailable.")
+    return _dispatch(principal, found.command, {**arguments, **found.fixed}, staff=staff, words=found.words)
+
+
+def _dispatch(principal: Principal, command: Any, arguments: dict, *, staff: Any, words: str) -> dict:
+    """Validate the arguments against the command's schema and run its handler, if the site offers ``words`` and has the handler."""
+    _identity(principal)
+    if command.audience != STAFF or principal.kind != "staff":
+        raise ToolForbidden("Command is unavailable to this identity.")
+    _validate(command.schema_for(principal.is_operator), arguments)
     operation = getattr(staff, command.handler, None)
-    if name not in getattr(staff, "available_tools", ()) or not callable(operation):
+    if words not in getattr(staff, "available_commands", ()) or not callable(operation):
         raise RuntimeError("Site operation is unavailable.")
-    # PPY-50ce3b: a command that runs a row of the operation table is handed the row's name and the arguments
+    # a command that runs a row of the operation table is handed the row's name and the arguments
     return operation(principal, command.operation, arguments) if command.operation else operation(principal, **arguments)
 
 
@@ -232,9 +245,8 @@ class StaffReads(
 ):
     """Read through the same scoped GraphQL client used by the operator library."""
 
-    available_tools = frozenset(command.tool_name for command in REGISTRY if command.audience == STAFF)
-    # The papyrus and papyrus_write tools are offered only when the site turns them on (PAPYRUS_MCP_UNIFIED_TOOLS); site_names are the names --site may use.
-    unified_tools = False
+    #: The words of the verbs this server runs; the hosted function removes what its site cannot serve (``hosted_commands``). site_names are the names --site may use.
+    available_commands = STAFF_COMMAND_WORDS
     site_names: frozenset[str] = frozenset()
     # Whether the verified identity is in the site's admin group (the hosted handler sets it from the ID token; the CLI from the signed-in token). The system reads need it.
     site_admin = False
@@ -332,7 +344,7 @@ class StaffReads(
 
     def story_get(self, principal: Principal, *, lineageId: str, bucket: str | None = None, version: int | None = None) -> dict:
         if version is not None:
-            # A saved version's text, on demand: stories_versions lists them without it (PPY-d0e24e).
+            # A saved version's text, on demand: stories list-versions lists them without it (PPY-d0e24e).
             rows = [row for row in self._story_versions(lineageId) if int(row.get("versionNumber") or 0) == version]
             if not rows:
                 raise NotFound(f"Version {version} of Story {_shown(lineageId)} was not found.")
@@ -428,7 +440,7 @@ class StaffReads(
             if not isinstance(revision, list) or len(revision) != 2 or not isinstance(revision[0], str) or (revision[1] is not None and not isinstance(revision[1], str)):
                 raise ValueError()
         except (ValueError, TypeError):
-            raise InvalidArgument("Invalid argument: expectedRevision. Pass the revision exactly as stories_show returned it.", field="expectedRevision") from None
+            raise InvalidArgument("Invalid argument: expectedRevision. Pass the revision exactly as stories show returned it.", field="expectedRevision") from None
         current = self._story_current(principal, lineageId=lineageId)["story"]
         if current["id"] != expectedCurrentVersionId or current.get("revision") != expectedRevision:
             raise StaleRevision("The Story changed. Read it again and retry with the new revision.")
@@ -469,7 +481,7 @@ class StaffReads(
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         return {"versions": [_version_fields(row) for row in sorted(rows, key=lambda r: int(r.get("versionNumber") or 0), reverse=True)],
-                "note": "Metadata only. Read one version's text with stories_show and its version number."}
+                "note": "Metadata only. Read one version's text with stories show and its version number."}
 
     def story_evidence(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)
@@ -494,10 +506,9 @@ class StaffReads(
                              "role": metadata.get("role", "consulted"), "note": metadata.get("note"), "citationKey": metadata.get("citationKey")})
         return {"evidence": evidence, "nextToken": page.get("nextToken")}
 
-    #: The papyrus command (grammar words) that does what a procedure step asks, where there is one; offered only where its named tool is. Any other
-    #: step is done by a person or on the Papyrus command line.
-    _STEP_COMMANDS = {"draft": ("stories_save-draft", "stories save-revision"), "rated": ("stories_set-stars", "stories set-rating"),
-                      "publish": ("stories_request-publish", "stories request-publish")}
+    #: The papyrus command (grammar words) that does what a procedure step asks, where there is one; offered only where the site's available commands
+    #: include it. Any other step is done by a person or on the Papyrus command line.
+    _STEP_COMMANDS = {"draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories request-publish"}
 
     def story_next(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
         from .item_stars import item_stars
@@ -528,22 +539,23 @@ class StaffReads(
 
             facts["versionTimes"] = {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions}
             assessment = resolve(assessment, stored, facts)
-        offered = getattr(self, "available_tools", ())
+        offered = getattr(self, "available_commands", ())
 
         def brief(row: dict) -> dict:
-            tool, words = self._STEP_COMMANDS.get(row["key"], (None, None))
+            words = self._STEP_COMMANDS.get(row["key"])
             result = {"key": row["key"], "title": row["title"], "stage": row["stage"], "state": row["state"], "optional": row["optional"],
-                      "command": words if tool in offered else None}
+                      "command": words if words in offered else None}
             if verbose:
                 result.update(role=row["role"], status=row["status"], manual=row["manual"], versioned=row["versioned"])
             return result
 
-        from .story_next_commands import next_stage_after, suggestions
+        from .story_next_commands import next_stage_after, suggestion_words, suggestions
 
         return {"procedure": {"stage": assessment["stage"], "next": brief(assessment["next"]) if assessment["next"] else None,
                               "skipped": [brief(row) for row in assessment["skipped"]], "steps": [brief(row) for row in assessment["steps"]],
                               "note": "A step with no command is done by a person or on the Papyrus command line; this server cannot run it."},
-                "suggest": suggestions(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))}
+                "suggest": [line for line in suggestions(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))
+                            if suggestion_words(line["command"]) in offered]}
 
     def _story_checklist(self, lineage_id: str) -> list[dict]:
         """The Story's stored checklist (one index read by parent), or nothing: a backend that holds more than one publication's rows has no tenant key on them."""
@@ -810,12 +822,12 @@ PAPYRUS_WRITE_DESCRIPTION = (
 
 
 def _runnable(verb: Verb, staff: Any) -> bool:
-    """A verb is offered where its named tool is: not available as a named tool means not runnable, listed or shown in help. A system read parses for anyone and
-    is refused to a person outside the site's admin group."""
+    """A verb runs, is listed and is shown in help only where the site's available commands include its words and the site has its handler. A system read
+    parses for anyone and is refused to a person outside the site's admin group."""
     if verb.lane not in (EDITORIAL, SYSTEM_READ) or verb.cli_function:
         return False
     command = verb.command
-    return (command.audience == STAFF and command.tool_name in getattr(staff, "available_tools", ())
+    return (command.audience == STAFF and verb.words in getattr(staff, "available_commands", ())
             and callable(getattr(staff, command.handler, None)))
 
 
@@ -856,8 +868,20 @@ def _normal_site(name: str) -> str:
     return name.strip().lower().rstrip(".")
 
 
-def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff: Any) -> dict:
-    """Run one papyrus command through the named tool it belongs to. Every outcome the grammar can explain is an envelope; a failure from the site itself
+#: The verbs whose result the MCP Apps card renders, and the commands the card may offer (``lib/mcp/cards.ts`` ``cardCommands`` lists the same words).
+CARD_VERBS = {("stories", "show"), ("references", "show")}
+CARD_COMMANDS = ("stories show", "stories list-evidence", "stories next-steps", "stories set-rating",
+                 "references show", "references approve", "references reject", "references set-rating",
+                 "reviews list", "reviews show", "reviews answer")
+
+
+def card_commands(staff: Any) -> list[str]:
+    """The card commands this site runs, for the card to decide which buttons to draw."""
+    return [words for words in CARD_COMMANDS if _runnable(BY_PATH[tuple(words.split())], staff)]
+
+
+def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff: Any, meta: dict | None = None) -> dict:
+    """Run one papyrus command on the tool it belongs to (papyrus reads, papyrus_write writes). Every outcome the grammar can explain is an envelope; a failure from the site itself
     is raised as it is, carrying the command's usage line for the service to return."""
     try:
         command, argv, body, site = _unified_input(arguments)
@@ -881,11 +905,13 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
     except CommandLineError as error:
         return error.envelope()
     try:
-        result = call_tool(principal, verb.command.tool_name, parsed.arguments, staff=staff, via_grammar=True)
+        result = run_command(principal, verb, parsed.arguments, staff=staff)
     except Exception as error:
         try:
             error.papyrus_usage = usage_line(verb)
         except AttributeError:
             pass
         raise
+    if meta is not None and verb.path in CARD_VERBS:
+        meta["papyrus"] = {"availableCommands": card_commands(staff)}
     return {"ok": True, "result": result}

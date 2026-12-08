@@ -4,10 +4,10 @@ import json
 import pytest
 
 from . import mcp_tools
-from .command_registry import BY_PATH, BY_TOOL_NAME, GRAMMAR
+from .command_registry import BY_PATH, BY_ROUTE, GRAMMAR, VERBS_BY_ROUTE
 from .images.handlers import ImageOperationError, Outcome
 from .images.operations import BY_NAME
-from .mcp_tools import Principal, StaffReads, call_tool
+from .mcp_tools import Principal, StaffReads, call_tool, run_command
 from .registry_automation import AUTOMATION_COMMANDS
 
 AGENT = Principal("staff", "an-agent", is_agent=True)
@@ -45,7 +45,8 @@ def staff(client=None, **named):
 
 
 def as_tool(principal, route, arguments, adapter):
-    return call_tool(principal, route, arguments, staff=adapter, via_grammar=True)
+    """Run the command ``<group>_<command>`` by its grammar words."""
+    return run_command(principal, VERBS_BY_ROUTE[route.replace("_", ":", 1)][0], arguments, staff=adapter)
 
 
 def test_operation_backed_verbs_derive_their_flags_from_the_operation_table():
@@ -57,19 +58,18 @@ def test_operation_backed_verbs_derive_their_flags_from_the_operation_table():
         arguments = {**command.required, **command.optional}
         scalar = {name for name, rule in properties.items() if isinstance(rule.get("type"), str) and rule["type"] in ("string", "integer", "boolean")}
         assert set(arguments) - {"changes"} <= scalar, command.route
-        assert command.writes == ("reads" if item.effect == "read" else "writes") and command.handler == "run_operation" and not command.named_tool
-    budget = BY_TOOL_NAME["announcements_set-budget"]
+        assert command.writes == ("reads" if item.effect == "read" else "writes") and command.handler == "run_operation"
+    budget = BY_ROUTE["announcements:set-budget"]
     assert set(budget.required) == {"budget"} and set(budget.optional) == {"billingCycleDay"}
-    update = BY_TOOL_NAME["announcements_update-settings"]
+    update = BY_ROUTE["announcements:update-settings"]
     assert {"changes", "mode", "budget", "billingCycleDay", "requireReviewedSource", "labelConfirmed"} <= set(update.optional) and not update.required
 
 
-def test_every_new_command_is_a_grammar_only_command_and_refuses_a_named_call():
+def test_every_new_command_is_reached_by_its_words_and_refuses_a_named_call():
+    assert {tool["name"] for tool in mcp_tools.list_tools(AGENT, staff=StaffReads(Client()))} == {"papyrus", "papyrus_write"}
     for command in AUTOMATION_COMMANDS:
-        assert command.named_tool is False
-        assert command.tool_name not in {tool["name"] for tool in mcp_tools.list_tools(AGENT, staff=StaffReads(Client()))}
         with pytest.raises(mcp_tools.ToolForbidden):
-            call_tool(AGENT, command.tool_name, {}, staff=StaffReads(Client()))
+            call_tool(AGENT, f"{command.group}_{command.command}", {}, staff=StaffReads(Client()))
     assert not [command.route for command in AUTOMATION_COMMANDS if command.route not in {verb.route for verb in GRAMMAR}]
 
 

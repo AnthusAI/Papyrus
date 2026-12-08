@@ -1,6 +1,6 @@
 """The papyrus command line, front end of the papyrus grammar (PPY-6326a5).
 
-``papyrus <group> [<sub-noun>] <verb> [<id>] [--flag value]`` is parsed by ``command_grammar`` and run through ``mcp_tools.call_tool``, the same
+``papyrus <group> [<sub-noun>] <verb> [<id>] [--flag value]`` is parsed by ``command_grammar`` and run through ``mcp_tools.run_command``, the same
 handlers the hosted ``papyrus`` tool reaches. This module owns what only a command line has: ``--json``, ``--body-file``, the site and the lane, text
 output and exit codes.
 
@@ -262,7 +262,7 @@ def _wrapped_help(verb: Verb) -> str:
 
 def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_guard, client, as_json: bool, out: TextIO) -> int:
     from . import graphql_authoring, request_meter
-    from .mcp_tools import ToolError, ToolForbidden, call_tool
+    from .mcp_tools import ToolError, ToolForbidden, run_command
     from .operator_errors import GraphQLRequestError
 
     verb = parsed.verb
@@ -288,7 +288,7 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     client = client or (None if verb.local else graphql_authoring.create_authoring_client()[0])   # a local verb runs with no site and no sign-in
     try:
         with request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
-            result = call_tool(principal, verb.command.tool_name, parsed.arguments, staff=_staff(client, verb), via_grammar=True)
+            result = run_command(principal, verb, parsed.arguments, staff=_staff(client, verb))
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None
     except ToolError as error:

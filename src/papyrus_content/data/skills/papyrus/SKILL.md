@@ -5,7 +5,7 @@ description: Use when working in a Papyrus newsroom through the papyrus / papyru
 
 # Working in a Papyrus newsroom
 
-Papyrus has one command grammar: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. Two MCP tools serve it. `papyrus` runs commands that read; `papyrus_write` runs commands that change something, with the same words. A command sent to the wrong tool is refused with the name of the right one.
+Papyrus has one command grammar: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. Two MCP tools serve it. `papyrus` runs commands that read; `papyrus_write` runs commands that change something, with the same words. A command sent to the wrong tool is refused with the name of the right one. These two are the only tools; there are no per-command tools.
 
 ## Find the command
 

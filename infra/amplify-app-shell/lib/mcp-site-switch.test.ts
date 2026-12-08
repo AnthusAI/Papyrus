@@ -71,14 +71,11 @@ test("split-origin reader sign-in is off unless the site asks for it, and needs 
   assert.throws(() => parseSiteConfig(site((c) => { c.cms.environment = { ...(c.cms.environment ?? {}), PAPYRUS_MCP_SPLIT_READER: "true" }; })), /PAPYRUS_MCP_SPLIT_READER/);
 });
 
-test("the unified papyrus tools are off unless the site asks for them", () => {
-  assert.equal(branchVariables(synth(withMcp({ enabled: true, oauthClients: CLIENTS })), "main").PAPYRUS_MCP_UNIFIED_TOOLS, undefined, "default off");
-  assert.equal(branchVariables(synth(withMcp({ enabled: true, oauthClients: CLIENTS, unifiedTools: false })), "main").PAPYRUS_MCP_UNIFIED_TOOLS, undefined);
-  const on = synth(withMcp({ enabled: true, oauthClients: CLIENTS, unifiedTools: true }));
-  assert.equal(branchVariables(on, "main").PAPYRUS_MCP_UNIFIED_TOOLS, "true");
-  const others = resources(on, "AWS::Amplify::Branch").filter((branch) => branch.Properties.BranchName !== "main");
-  for (const branch of others) assert.ok(!branch.Properties.EnvironmentVariables.map((v: any) => v.Name).includes("PAPYRUS_MCP_UNIFIED_TOOLS"));
-  assert.throws(() => parseSiteConfig(withMcp({ enabled: true, oauthClients: CLIENTS, unifiedTools: "yes" })), /cms\.mcp\.unifiedTools/);
+test("the removed unifiedTools setting is refused and its variable is never set", () => {
+  const template = synth(withMcp({ enabled: true, oauthClients: CLIENTS }));
+  for (const branch of resources(template, "AWS::Amplify::Branch")) assert.ok(!branch.Properties.EnvironmentVariables.map((v: any) => v.Name).includes("PAPYRUS_MCP_UNIFIED_TOOLS"));
+  for (const value of [true, false]) assert.throws(() => parseSiteConfig(withMcp({ enabled: true, oauthClients: CLIENTS, unifiedTools: value })), /cms\.mcp\.unifiedTools.*was removed.*papyrus and papyrus_write are the only MCP tools/);
+  assert.throws(() => parseSiteConfig(site((c) => { c.cms.environment = { ...(c.cms.environment ?? {}), PAPYRUS_MCP_UNIFIED_TOOLS: "true" }; })), /PAPYRUS_MCP_UNIFIED_TOOLS.*was removed/);
 });
 
 test("an invalid redirect is refused", () => {

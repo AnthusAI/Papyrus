@@ -1,6 +1,6 @@
 # The search document
 
-`papyrus stories list`, `stories search`, `references list` and `references search` (and the hosted tools `stories_search` and `references_search`) answer from one
+`papyrus stories list`, `stories search`, `references list` and `references search` (on the hosted `papyrus` tool as well) answer from one
 derived document per site, kept in the site's storage bucket. They do not scan a table, and they have no time budget to run out of. This page describes the
 document, how it is ranked, how fresh it is, how to build it, and who may read and write it (PPY-388a28, step c of PPY-6326a5).
 
@@ -86,7 +86,7 @@ papyrus --auth iam system search-document rebuild --kind stories --write
 It reads Stories through the head stage index (one partition for each stage, then by id) and References through the curation status index of each corpus (all of the
 site's corpora unless `--corpus-key KEY[,KEY]`), never by scan. Entries pass through the same version guard as the stream, so a rebuild that overlaps the stream never
 replaces a newer entry; the built marker is written last; a second run writes nothing. `--no-text` leaves out captured text. Run it once after the deploy that adds
-the document; until then the four commands (and the named `stories_search` and `references_search` tools) answer `unavailable` with that instruction.
+the document; until then the four commands (on the CLI and on the hosted tool) answer `unavailable` with that instruction.
 
 ## Access
 

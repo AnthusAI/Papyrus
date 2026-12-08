@@ -7,13 +7,13 @@ from datetime import datetime, timezone
 import pytest
 
 from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, ToolForbidden
-from .staff_system import SYSTEM_TOOLS, SystemSources, configured_system_commands
+from .staff_system import SYSTEM_READ_COMMANDS, SystemSources, configured_system_commands
 
 ADMIN = Principal("staff", "ada", is_agent=True)
 OPERATOR = Principal("staff", "cli", is_operator=True)
 ENVIRONMENT = {"PAPYRUS_CMS_AMPLIFY_APP_ID": "app-cms", "PAPYRUS_CMS_BRANCH": "main", "PAPYRUS_READER_AMPLIFY_APP_ID": "app-reader", "PAPYRUS_READER_BRANCH": "live",
                "PAPYRUS_STAGING_BRANCH": "staging", "PAPYRUS_TENANT_ID": "news", "PAPYRUS_MONITORING_TABLE_PARAMETER": "/papyrus/monitoring/table-name",
-               "PAPYRUS_SITE_BUCKET": "site-bucket", "PAPYRUS_SITE_CONFIG": json.dumps({"publication": "news", "tenant": "news", "mcp": {"unifiedTools": True}})}
+               "PAPYRUS_SITE_BUCKET": "site-bucket", "PAPYRUS_SITE_CONFIG": json.dumps({"publication": "news", "tenant": "news"})}
 
 
 class Amplify:
@@ -145,10 +145,10 @@ def test_system_reads_refuse_a_non_admin_principal_and_allow_the_operator():
 
 
 def test_the_configured_commands_follow_the_environment():
-    assert configured_system_commands({}) == {"system_config-show", "system_corpora-status"}
-    assert configured_system_commands({"PAPYRUS_CMS_AMPLIFY_APP_ID": "a"}) >= {"system_deployments-status"}
-    assert "system_costs-summary" not in configured_system_commands({"PAPYRUS_TENANT_ID": "t"})
-    assert configured_system_commands(ENVIRONMENT) == SYSTEM_TOOLS
+    assert configured_system_commands({}) == {"system config show", "system corpora status"}
+    assert configured_system_commands({"PAPYRUS_CMS_AMPLIFY_APP_ID": "a"}) >= {"system deployments status"}
+    assert "system costs summary" not in configured_system_commands({"PAPYRUS_TENANT_ID": "t"})
+    assert configured_system_commands(ENVIRONMENT) == SYSTEM_READ_COMMANDS
 
 
 # --- the operator commands -------------------------------------------------------------------------------------------------------------------
