@@ -104,4 +104,11 @@ def _language_edit(result: dict, arguments: dict) -> list[str]:
     return lines
 
 
-TEXT_RENDERERS = {"guidelines list-languages": _languages, "guidelines set-languages": _language_edit}
+@tolerant
+def _version_check(result: dict, arguments: dict) -> list[str]:
+    from ..editorial_commands import format_findings
+
+    return [result["summaryLine"], *format_findings(result["findings"])]
+
+
+TEXT_RENDERERS = {"guidelines check-version": _version_check, "guidelines list-languages": _languages, "guidelines set-languages": _language_edit}

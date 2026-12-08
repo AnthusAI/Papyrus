@@ -361,15 +361,12 @@ def step_cli_check(context, text):
     import io
     import tempfile
 
-    from papyrus_content.editorial_commands import editorial_check
+    from pathlib import Path
 
-    draft = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
-    draft.write(text)
-    draft.close()
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output):
-        editorial_check(["--draft", draft.name, "--pack", context.pack_path])
-    context.cli_result = json.loads(output.getvalue())
+    from papyrus_content.editorial_commands import PackFileStore, draft_check
+
+    # The draft is checked with the policy pack's rules, as guidelines run-editorial-checks checks it with the site's policies.
+    context.cli_result = draft_check(text, editorial.Services(store=PackFileStore(Path(context.pack_path))))
 
 
 @then('the printed check result has a "{key}" finding on "{excerpt}"')
@@ -822,19 +819,11 @@ def _run_draft_check(context, body, story=None):
 
     from papyrus_content import editorial_commands
 
-    draft = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
-    draft.write(body)
-    draft.close()
-    flags = ["--draft", draft.name] + (["--story", story] if story else [])
-    output = io.StringIO()
     context.cli_error = None
-    with mock.patch.object(editorial_commands, "_store", return_value=context.store), contextlib.redirect_stdout(output):
-        try:
-            editorial_commands.editorial_check(flags)
-        except ValueError as error:
-            context.cli_error = str(error)
-            return
-    context.cli_result = json.loads(output.getvalue())
+    try:
+        context.cli_result = editorial_commands.draft_check(body, editorial.Services(store=context.store), story=story)
+    except ValueError as error:
+        context.cli_error = str(error)
 
 
 @when("an operator runs papyrus guidelines run-editorial-checks on a draft that ends with the standard closing")
@@ -909,12 +898,15 @@ def _run_check_version(context, flags):
 
     from papyrus_content import editorial_commands as commands
 
+    from papyrus_content import grammar_cli
+
     summary = {"itemId": "story-v1", "violations": 1, "reviews": 1}
     output = io.StringIO()
     with mock.patch.object(commands, "request_item_check", return_value=summary), \
             mock.patch.object(commands, "read_item_check_run", return_value=context.stored_run), \
-            contextlib.redirect_stdout(output):
-        commands.editorial_check_version(["--item", "story-v1", *flags])
+            mock.patch.object(commands, "sync_checklist_of_version", lambda item_id, client=None: None), \
+            mock.patch("papyrus_content.actor_identity.terminal_is_interactive", lambda: True):
+        grammar_cli.run(["guidelines", "check-version", "story-v1", *flags], client=type("Client", (), {"graphql": None, "tenant_id": None})(), out=output, err=io.StringIO())
     context.printed = output.getvalue()
 
 
@@ -948,7 +940,7 @@ def step_violation_first(context):
 
 @then("the printed JSON lists both findings with their ids, probabilities and excerpts")
 def step_printed_json(context):
-    payload = json.loads(context.printed)
+    payload = json.loads(context.printed)["result"]
     assert [(f["id"], f["probability"], f["excerpt"]) for f in payload["findings"]] == [
         ("f-review", 0.53, "Sales doubled."), ("f-violation", 0.91, "game-changing")], payload
     assert payload["summary"]["violations"] == 1

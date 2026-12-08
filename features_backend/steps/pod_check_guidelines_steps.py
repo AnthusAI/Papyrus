@@ -15,7 +15,7 @@ from unittest.mock import patch
 import yaml
 from behave import given, then, when
 
-from papyrus_content.guidelines import cli as guidelines_cli
+from papyrus_content import grammar_cli
 from papyrus_content.guidelines import files as guideline_files
 
 GUIDELINES = "guidelines"
@@ -97,17 +97,17 @@ def guidelines_check_reads_pod(context):
         raise AssertionError("papyrus guidelines check-files opened a network connection")
 
     with patch.object(socket.socket, "connect", closed):
-        context.gl_status = guidelines_cli.command(["check", "--dir", str(context.pod / GUIDELINES), str(target)], stdout=out)
+        context.gl_status = grammar_cli.run(["guidelines", "check-files", str(context.pod / GUIDELINES), str(target), "--json"], client=object(), out=out, err=io.StringIO())
     context.gl_answer = json.loads(out.getvalue())
 
 
 @then("papyrus guidelines check-files accepts the folder")
 def guidelines_accepts(context):
-    assert context.gl_status == 0 and context.gl_answer["ok"] is True, context.gl_answer
+    assert context.gl_status == 0 and context.gl_answer["ok"] is True and context.gl_answer["result"]["ok"] is True, context.gl_answer
 
 
 @then('papyrus guidelines check-files refuses the folder with the key "{key}" and the message "{message}"')
 def guidelines_refuses(context, key, message):
-    problems = context.gl_answer.get("error", {}).get("details", {}).get("problems", [])
-    assert context.gl_status == 2 and context.gl_answer["ok"] is False, context.gl_answer
-    assert any(item["key"] == key and message in item["message"] for item in problems), problems
+    assert context.gl_status == 1 and context.gl_answer["ok"] is False, context.gl_answer
+    text = context.gl_answer["error"]["message"]
+    assert key in text and message in text, text
