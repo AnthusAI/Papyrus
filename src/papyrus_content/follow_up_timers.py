@@ -20,6 +20,7 @@ the scheduler role) are in amplify/agents/schedule-group.ts. The contract is des
 from __future__ import annotations
 
 import hashlib
+import re
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
@@ -201,6 +202,11 @@ def site_follow_ups(environment: Mapping[str, str], *, appsync_endpoint: str, pr
         base["tenantId"] = tenant
     if value("PAPYRUS_SITE_BUCKET"):
         base["siteBucket"] = value("PAPYRUS_SITE_BUCKET")
+    # The site's public address goes with the wake, as the runner gave it to this run (procedure_runner.child_environment), so a later run that links
+    # to a Story (a scheduled X Delivery, whose link is verified against this origin before it is sent) has it too. Only a plain https origin is carried.
+    origin = value("SITE_ORIGIN")
+    if re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]+)?", origin):
+        base["siteOrigin"] = origin
     return timers, base
 
 

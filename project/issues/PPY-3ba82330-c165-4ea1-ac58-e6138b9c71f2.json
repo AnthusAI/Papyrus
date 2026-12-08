@@ -3,17 +3,25 @@
   "title": "stories list/show: stars, filters, sorting, and stories set-stars",
   "description": "From the Anthus news desk editing session (Ryan's request), 2026-11-09: 'papyrus stories list' and 'papyrus stories show' do not show a Story's star rating and there is no way to filter or sort by stars; the editors had to write a script against story_versions() (starRating on the current version row) and call the setItemStars mutation by hand to list the 3-star published stories and raise them to 4. Ask: (1) stars column in stories list plus --stars N, --min-stars, --max-stars and --sort stars; also word count and last-published date columns; (2) stars, ratedBy and ratedAt in stories show; (3) papyrus stories set-stars --story LINEAGE --stars N (the earlier-filed command); same for the MCP equivalents. Stars are private newsroom data: never printed to published output. Gherkin: listing by stars, filtering, show, set-stars with validation (1-5, 0 clears), and a guard that nothing public gains a rating.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "bf53dfc6-05fe-41bd-b4fd-ef780d657d50",
+      "author": "home",
+      "text": "Superseded by the unified grammar (PPY-6326a5, verified live 2026-12-08): `stories list` shows each Story's star rating and takes `--min-stars N` and `--sort quality|recent|stars`; `stories show` includes the rating; `stories set-rating` / `clear-rating` replace the proposed `set-stars`.",
+      "created_at": "2026-12-08T21:02:25.582980Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-09T04:52:37.315733Z",
-  "updated_at": "2026-11-09T04:52:37.316Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:02:26.284090Z",
+  "closed_at": "2026-12-08T21:02:26.283786Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -3,6 +3,7 @@ import { Code, Runtime } from "aws-cdk-lib/aws-lambda";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RENDER_CODE_HASH_FILE, renderCodeHash, renderCodeHashPath } from "./render-code-hash.mjs";
@@ -99,57 +100,121 @@ export function siteFilesContentHash(siteFiles: SiteBundleFile[] | undefined): s
   return hash.digest("hex").slice(0, 16);
 }
 
-function pipSpec(): string {
-  return (process.env.PAPYRUS_PIP_SPEC ?? "").trim() || `papyrus-newsroom==${toPep440(papyrusVersion())}`;
+function pipSpec(environment: Record<string, string | undefined> = process.env): string {
+  return (environment.PAPYRUS_PIP_SPEC ?? "").trim() || `papyrus-newsroom==${toPep440(papyrusVersion())}`;
 }
 
 /** What the first pip install gets: `papyrus-newsroom` with its dependencies, plus the function's own requirements. Empty means skip it. */
-export function firstPipRequirements(options: Pick<PythonBundleOptions, "noDeps" | "requirements">): string[] {
-  return [...(options.noDeps ? [] : [pipSpec()]), ...(options.requirements ?? [])];
+export function firstPipRequirements(
+  options: Pick<PythonBundleOptions, "noDeps" | "requirements">,
+  environment: Record<string, string | undefined> = process.env,
+): string[] {
+  return [...(options.noDeps ? [] : [pipSpec(environment)]), ...(options.requirements ?? [])];
 }
 
-function bundleFromPip(outputDir: string, options: PythonBundleOptions): void {
-  const extra = (process.env.PAPYRUS_PIP_EXTRA_ARGS ?? "").trim().split(/\s+/).filter(Boolean);
-  const python = (process.env.PAPYRUS_PIP_PYTHON ?? "python3").trim();
-  const requirements = firstPipRequirements(options);
-  if (requirements.length > 0) {
-    execFileSync(
-      python,
-      [
-        "-m", "pip", "install",
-        "--target", outputDir,
-        "--no-cache-dir",
-        "--platform", "manylinux2014_aarch64",
-        "--implementation", "cp",
-        "--python-version", "3.12",
-        "--only-binary=:all:",
-        // Older pip (e.g. a Python 3.9 build image) checks Requires-Python against the host interpreter, not --python-version.
-        "--ignore-requires-python",
-        ...extra,
-        ...requirements,
-      ],
-      { stdio: "inherit" },
-    );
+/** Where finished pip trees are kept between builds. Set it to a directory the build host's cache keeps (Amplify's `cache.paths`); without it a tree is kept for this process only. */
+export const BUNDLE_CACHE_DIR_VARIABLE = "PAPYRUS_BUNDLE_CACHE_DIR";
+const BUNDLE_CACHE_LAYOUT = "bundle-v1";
+const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", "--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:"];
+
+/**
+ * The pip runs a package-mode bundle is made of, as the arguments after `pip install --target <dir>`. One run installs `papyrus-newsroom` with its dependencies and
+ * the function's requirements; a `noDeps` function installs its requirements, then `papyrus-newsroom` alone. Each run is a step of its own so that two functions
+ * that share a step (every `noDeps` function shares the second) share its result.
+ */
+export function pipInstallSteps(
+  options: Pick<PythonBundleOptions, "noDeps" | "requirements">,
+  environment: Record<string, string | undefined> = process.env,
+): string[][] {
+  const extra = (environment.PAPYRUS_PIP_EXTRA_ARGS ?? "").trim().split(/\s+/).filter(Boolean);
+  // Older pip (e.g. a Python 3.9 build image) checks Requires-Python against the host interpreter, not --python-version.
+  const common = ["--no-cache-dir", ...PIP_PLATFORM_FLAGS, "--ignore-requires-python", ...extra];
+  const steps: string[][] = [];
+  const requirements = firstPipRequirements(options, environment);
+  if (requirements.length > 0) steps.push([...common, ...requirements]);
+  if (options.noDeps) steps.push(["--no-cache-dir", "--no-deps", ...PIP_PLATFORM_FLAGS, "--ignore-requires-python", ...extra, pipSpec(environment)]);
+  return steps;
+}
+
+/** What decides the files a pip step leaves behind: the step's arguments and the interpreter that runs pip, never the target directory. */
+export function pipStepCacheKey(step: string[], python: string): string {
+  return createHash("sha256").update(JSON.stringify({ layout: BUNDLE_CACHE_LAYOUT, python, step })).digest("hex").slice(0, 32);
+}
+
+let processCacheRoot: string | undefined;
+const prunedCacheRoots = new Set<string>();
+
+function bundleCacheRoot(environment: Record<string, string | undefined>): { root: string; persistent: boolean } {
+  const configured = (environment[BUNDLE_CACHE_DIR_VARIABLE] ?? "").trim();
+  if (configured !== "") return { root: path.resolve(configured), persistent: true };
+  if (processCacheRoot === undefined) {
+    const created = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-bundle-"));
+    process.once("exit", () => fs.rmSync(created, { recursive: true, force: true }));
+    processCacheRoot = created;
   }
-  if (options.noDeps) {
-    execFileSync(
-      python,
-      [
-        "-m", "pip", "install",
-        "--target", outputDir,
-        "--no-cache-dir",
-        "--no-deps",
-        "--platform", "manylinux2014_aarch64",
-        "--implementation", "cp",
-        "--python-version", "3.12",
-        "--only-binary=:all:",
-        "--ignore-requires-python",
-        ...extra,
-        pipSpec(),
-      ],
-      { stdio: "inherit" },
-    );
+  return { root: processCacheRoot, persistent: false };
+}
+
+/**
+ * Trees of other Papyrus versions, and half-written ones a killed build left behind, are removed once per process, so a cache that outlives many releases does not
+ * grow without end. Only names this module makes are touched: the directory is the build host's, and may hold other things.
+ */
+function pruneBundleCache(layoutDir: string, currentSpecDir: string): void {
+  if (prunedCacheRoots.has(layoutDir) || !fs.existsSync(layoutDir)) return;
+  prunedCacheRoots.add(layoutDir);
+  for (const entry of fs.readdirSync(layoutDir)) {
+    if (/^spec-[0-9a-f]{12}$/.test(entry) && entry !== path.basename(currentSpecDir)) fs.rmSync(path.join(layoutDir, entry), { recursive: true, force: true });
   }
+  if (!fs.existsSync(currentSpecDir)) return;
+  for (const entry of fs.readdirSync(currentSpecDir)) {
+    if (/\.partial-/.test(entry)) fs.rmSync(path.join(currentSpecDir, entry), { recursive: true, force: true });
+  }
+}
+
+/**
+ * Installs one pip step into `outputDir`, from the cache when this exact step was installed before. A step is added to the cache only after pip finished, by a
+ * rename, so an interrupted run leaves nothing a later one could take for a complete tree. What is cached is only what pip wrote; the handler, the site files and
+ * the corpora are added to the bundle afterwards, as before. The CDK asset hash does not depend on the contents (it names the spec and the requirements), so a hit
+ * reproduces the bundle a build with the same hash would have made.
+ */
+function installPipStep(
+  outputDir: string,
+  step: string[],
+  python: string,
+  environment: Record<string, string | undefined>,
+): void {
+  const { root } = bundleCacheRoot(environment);
+  const specDir = path.join(root, BUNDLE_CACHE_LAYOUT, `spec-${createHash("sha256").update(pipSpec(environment)).digest("hex").slice(0, 12)}`);
+  pruneBundleCache(path.dirname(specDir), specDir);
+  const key = pipStepCacheKey(step, python);
+  const cached = path.join(specDir, key);
+  if (fs.existsSync(cached)) {
+    console.log(`papyrus bundle cache: hit ${key.slice(0, 12)}`);
+  } else {
+    console.log(`papyrus bundle cache: miss ${key.slice(0, 12)}, running pip`);
+    fs.mkdirSync(specDir, { recursive: true });
+    const partial = path.join(specDir, `${key}.partial-${process.pid}-${Date.now()}`);
+    fs.mkdirSync(partial);
+    try {
+      execFileSync(python, ["-m", "pip", "install", "--target", partial, ...step], { stdio: "inherit" });
+      try {
+        fs.renameSync(partial, cached);
+      } catch (error) {
+        // Another process finished the same step first: its tree is as good as this one.
+        if (!fs.existsSync(cached)) throw error;
+        fs.rmSync(partial, { recursive: true, force: true });
+      }
+    } catch (error) {
+      fs.rmSync(partial, { recursive: true, force: true });
+      throw error;
+    }
+  }
+  fs.cpSync(cached, outputDir, { recursive: true, verbatimSymlinks: true });
+}
+
+export function bundleFromPip(outputDir: string, options: PythonBundleOptions, environment: Record<string, string | undefined> = process.env): void {
+  const python = (environment.PAPYRUS_PIP_PYTHON ?? "python3").trim();
+  for (const step of pipInstallSteps(options, environment)) installPipStep(outputDir, step, python, environment);
   fs.copyFileSync(
     path.join(packageRoot, "amplify/functions", options.functionDir, "handler.py"),
     path.join(outputDir, "handler.py"),
@@ -204,7 +269,7 @@ export function checkoutBundleInputsHash(options: Pick<PythonBundleOptions, "fun
 
 /**
  * What the Python code of a bundle is, as a string that changes exactly when the code the Lambda runs can change, and not when only the version number does.
- * It is the render-code hash (`render-code-hash.mjs`: the handler, the `src/` modules it bundles and `requirements.txt`) plus the function's requirements list.
+ * It is the render-code hash (`render-code-hash.mjs`: the handler's deploy-render functions, the import closure of the render among the `src/` modules it bundles, and `requirements.txt`) plus the function's requirements list.
  * In checkout mode it is computed from the checkout. In package mode (every consumer site) it is read from the file the release shipped in the npm
  * package, computed at packaging from the same checkout inputs, so a release that does not touch the render code leaves it as it was. Without that file,
  * or when the site pins its own pip spec (the code is then not the package's), it falls back to the pip spec, which renders on every version: too often, never too rarely.

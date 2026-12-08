@@ -43,6 +43,7 @@ from schedule_fakes import ACCOUNT, ENDPOINT, REGION, TimerScheduler, WakeQueue,
 
 SITE, ANNOUNCEMENT = "mom", "announcement-1"
 TENANT, BUCKET = "alpha", "site-bucket"   # the tenant and bucket of runner_reads_policy_steps, where the runner reads the site's agent policy
+SITE_ORIGIN = "https://machines.example"   # the site's public address, which the scheduled run verifies a Story link against
 NOW = datetime(2026, 11, 22, 9, 0, tzinfo=timezone.utc)
 WORDS = "A look at whether a system can keep a secret from itself.\n\nhttps://machines.example/s"
 PRICES = {"createPost": 0.015, "createPostWithUrl": 0.2, "deletePost": 0.01, "readPost": 0.005, "asOf": "2026-11-12"}
@@ -103,8 +104,12 @@ def deliveries_with_timers(context):
     names = schedules.names_for(SITE)
     context.queue = WakeQueue()
     context.scheduler = TimerScheduler(names.group, context.queue)
-    base = {"appsyncEndpoint": ENDPOINT, "publicationId": SITE, "procedureKey": PROCEDURE_KEY, "tenantId": TENANT, "siteBucket": BUCKET}
-    context.timers = DeliveryTimers(fu.FollowUpTimers.for_site(SITE, account=ACCOUNT, region=REGION, client=context.scheduler), base)
+    # The wake's request is built as the site's own run builds it, from the environment the runner gave that run (its public address included).
+    site = {"PAPYRUS_AGENT_PUBLICATION_ID": SITE, "PAPYRUS_AWS_ACCOUNT_ID": ACCOUNT, "AWS_REGION": REGION, "PAPYRUS_TENANT_ID": TENANT,
+            "PAPYRUS_SITE_BUCKET": BUCKET, "SITE_ORIGIN": SITE_ORIGIN}
+    timers, base = fu.site_follow_ups(site, appsync_endpoint=ENDPOINT, procedure_key=PROCEDURE_KEY, actor_label="Papyrus announcements",
+                                      needed_for="a Delivery's release and lock times", client=context.scheduler)
+    context.timers = DeliveryTimers(timers, base)
     context.deliveries = Deliveries(context.records, context.files, context.timers)
     context.run_ids = []
 
@@ -185,7 +190,9 @@ def run_wake(context, body: str, moment: str) -> None:
     send_x = x_runner(context).send_due
     if hasattr(context, "guard_fetches"):
         # The real scheduled runner's deliver steps, with only its connection/ledger and public HTTPS reads replaced.
-        send_x, _ = story_wake.deliver_steps(context.records, {"SITE_ORIGIN": "https://machines.example"}, context.deliveries, None,
+        # The run's environment is the one the runner builds from the wake (procedure_runner.child_environment): the site address comes only from the wake.
+        child = pr.child_environment(request, None)
+        send_x, _ = story_wake.deliver_steps(context.records, {"SITE_ORIGIN": child.get("SITE_ORIGIN", "")}, context.deliveries, None,
                                             lists=lambda: {}, functions=context.functions, **context.guard_fetches)
     services = DeliverServices(context.deliveries, send_x=send_x)
 

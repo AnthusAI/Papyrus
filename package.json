@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "node scripts/ensure-sandbox-amplify-outputs.mjs && next dev -p 3001",
     "dev:production": "PAPYRUS_USE_PRODUCTION_AMPLIFY=1 node scripts/ensure-sandbox-amplify-outputs.mjs && next dev -p 3001",
+    "mcp:dev": "node scripts/mcp-dev.mjs",
+    "mcp:dev:check": "node scripts/mcp-dev.mjs --check",
     "dev:preview": "node scripts/dev-local-preview.mjs",
     "preview:screenshots": "node scripts/preview-screenshots.mjs",
     "dev:127": "node scripts/ensure-sandbox-amplify-outputs.mjs && next dev --hostname 127.0.0.1 -p 3001",
@@ -37,6 +39,7 @@
     "test:shared-stack": "tsx scripts/test-shared-stack.ts && tsx scripts/test-infra-shared-stack-deny.ts && poetry run pytest -q procedures/newsroom/tests/test_stack_deploy.py && poetry run behave features_backend/platform/shared-stack-bootstrap.feature",
     "test:tenancy-mode": "tsx scripts/test-tenancy-mode.ts && poetry run pytest -q src/papyrus_content/tenancy_test.py && poetry run behave features_backend/tenancy/tenancy-mode.feature",
     "test:schema-parity": "tsx scripts/test-schema-parity.ts",
+    "test:render-code-hash": "node --import tsx --test scripts/test-render-code-hash.ts && poetry run pytest -q src/papyrus_content/projection/render_code_closure_test.py && poetry run behave features_backend/platform/deploy-render-on-change.feature",
     "test:gsi-ledger": "tsx scripts/check-gsi-ledger.ts && node --import tsx --test scripts/test-gsi-ledger.ts && poetry run behave features_backend/platform/gsi-ledger.feature",
     "test:opportunity-reply": "cucumber-js --profile opportunityReply",
     "test:announcements": "tsx scripts/test-announcements.ts && tsx scripts/test-announcement-review-timing.ts && tsx scripts/test-delivery-editor.ts && poetry run behave features_backend/announcements/x-account-connection.feature features_backend/announcements/announcement-settings.feature features_backend/announcements/announcements-appsync-requests.feature features_backend/announcements/delivery-editor-door.feature && cucumber-js --profile newsroomAnnouncements && cucumber-js --profile newsroomAnnouncementsPage && cucumber-js --profile newsroomDraftEditor",

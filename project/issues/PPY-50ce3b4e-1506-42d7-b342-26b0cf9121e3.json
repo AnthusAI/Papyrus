@@ -3,7 +3,7 @@
   "title": "Assignments, reporting/research workflows, and agent operations via CLI & MCP",
   "description": "## User story\nAs a newsroom editor managing automated reporters and agents, I want to create and run reporting and research assignments, inspect what agents have done today, and handle review requests and handoffs through the same unified CLI/MCP interface.\n\n## Requirements & acceptance criteria\n1. **Assignments lifecycle**:\n   - `assignments list` (filterable by `--story`, `--status`, `--type`, `--queue`, `--section`)\n   - `assignments show <id>` (including direction/instructions and stored research packet)\n   - `assignments create` (e.g., research or reporting assignment on a story with direction via `body`/`stdin` or `--direction`)\n   - `assignments run` / trigger (kick off the responsible reporting/research agent workflow cleanly)\n2. **Agent visibility & daily triage**:\n   - `today` (what needs a person, what agents did, runs needing attention, cost summary)\n   - `agents list / status` and `handoffs` / `reviews list / show / answer`\n3. **Executable procedure guidance**: `stories next` returns compact, actionable next steps whose suggested commands are valid commands in the unified CLI/MCP grammar.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -34,11 +34,18 @@
       "text": "2026-12-08: automation and distribution groups on the unified grammar in PR #2208 (assignments, procedures, monitors read-only, announcements incl. list-scheduled, reviews incl. handoffs and publish approvals). Not done here: today/sites (in #2205), images/figures/guidelines (visuals slice), stories publishing (stories slice). Not released.",
       "created_at": "2026-12-08T05:32:50.731051Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3263c8f8-5f63-4809-96ad-8ff5bef234e7",
+      "author": "home",
+      "text": "Verified live on Machines on Machines on 2026-12-08 in Ryan's acceptance run of the two-tool papyrus / papyrus_write MCP (5.176.1): progressive help (help, --help, guide), rename hints, sites list, announcements list-scheduled, procedures list, monitors list, system deployments status, system costs summary and positional stories show all work. The remaining defects from that run are tracked as PPY-df0e97, PPY-ae8c0a, PPY-e0e2aa and PPY-57d844 under PPY-6326a5.",
+      "created_at": "2026-12-08T20:58:13.691456Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:58.879932Z",
-  "updated_at": "2026-12-08T05:32:50.731340Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T20:58:13.960866Z",
+  "closed_at": "2026-12-08T20:58:13.960827Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

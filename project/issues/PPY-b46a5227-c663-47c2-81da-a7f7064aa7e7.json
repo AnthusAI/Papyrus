@@ -3,7 +3,7 @@
   "title": "Single CLI-mirrored MCP tool with embedded progressive-disclosure help and companion skill",
   "description": "## User story\nAs an AI agent (or a user connecting an agent to Papyrus), I want a single `papyrus` MCP tool that mirrors the `papyrus` CLI grammar and provides progressive-disclosure `help` and `guide` subcommands, so the MCP server uses minimal baseline context while letting me discover and run any permitted command accurately.\n\n## Requirements & acceptance criteria\n1. **Single MCP tool (`papyrus`)**: Accepts either `command` (string) or `argv` (string array) plus an optional `stdin` / `body` string for multiline content (draft Markdown, front matter, notes) so agents never have to shell-escape long articles.\n2. **Safe command dispatch (no shell)**: Parse into allowlisted subcommands and typed flags directly in Python/TypeScript—never pass through `/bin/sh`.\n3. **100% shared logic & schema**: CLI and MCP execute the exact same parser, validator, handlers, and help renderer. Adding or changing a subcommand updates both surfaces automatically.\n4. **Progressive disclosure built in**:\n   - `papyrus help` lists top-level editorial groups with one-line summaries.\n   - `papyrus <group> --help` lists subcommands in that group with one-line summaries and read/write markers.\n   - `papyrus <group> <subcommand> --help` prints flags, types, defaults, examples, and lane/write safety.\n   - `papyrus guide [--list | <topic>]` returns concise workflow recipes directly through MCP as well as CLI.\n5. **Self-correcting errors**: Unknown subcommands, missing required flags, or invalid values return a clear error code, message, and the exact usage line for that command.\n6. **Structured, compact output**: Clean machine-friendly output (compact JSON or concise structured text) without dumping multi-kilobyte blobs unless explicitly requested.\n7. **Companion skill**: A concise skill (`SKILL.md`) explaining the mental model, auth/site basics, and how to use `help`/`guide` to discover everything else.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -44,11 +44,18 @@
         "model": "Claude Opus 5.5",
         "name": "ppy-b46a52"
       }
+    },
+    {
+      "id": "25421900-f74c-41cf-a019-a89bad260916",
+      "author": "home",
+      "text": "Verified live on Machines on Machines on 2026-12-08 in Ryan's acceptance run of the two-tool papyrus / papyrus_write MCP (5.176.1): progressive help (help, --help, guide), rename hints, sites list, announcements list-scheduled, procedures list, monitors list, system deployments status, system costs summary and positional stories show all work. The remaining defects from that run are tracked as PPY-df0e97, PPY-ae8c0a, PPY-e0e2aa and PPY-57d844 under PPY-6326a5.",
+      "created_at": "2026-12-08T20:58:18.902934Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:58.216475Z",
-  "updated_at": "2026-12-08T03:58:14.688690Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T20:58:19.064843Z",
+  "closed_at": "2026-12-08T20:58:19.064784Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

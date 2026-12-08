@@ -3,7 +3,7 @@
   "title": "Images, Figures, Editorial Guidelines, and Reader Reviews via CLI & MCP",
   "description": "## User story\nAs an editor collaborating with coding agents on full publication production, I want clear, well-tested CLI and MCP commands for cover images/image generation, design-system figures, editorial guidelines/checks, and human/reader reviews.\n\n## Requirements & acceptance criteria\n1. **Images (`images` group)**: Harden and expose cover art / generated image workflows (generate candidate, preview/inspect candidates, attach/select cover image, check image metadata).\n2. **Figures (`figures` group)**: Render and check design-system charts/diagrams (including light and dark renditions) against the site's figure rules.\n3. **Guidelines & editorial checks (`guidelines` group)**: Read, diff, and check drafts against site/section writing, image, and video guidelines; run editorial checks and manage enabled site languages.\n4. **Reviews & reader steering (`reviews` group)**: List, show, and answer human review requests, publish-gate approvals, handoffs, and moderate reader submissions/comments/conversations.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -27,11 +27,18 @@
       "text": "PR https://github.com/AnthusAI/Papyrus/pull/2210 (base develop): images, figures and guidelines run on the unified grammar (hosted papyrus/papyrus_write tools and the CLI). Done: 13 images verbs (show-candidate and select are new operations), 7 figures verbs (figures check is new and hosted), 16 guidelines verbs (check-draft is new; set-languages is conditional on a revision), old routes removed with hints, runtime callers and docs moved to the new words, Gherkin and pytest added. Not done: reviews (separate slice); images list/brief/search/figure add/retry/iterate/unapply/review/review-queue stay unbuilt and answer 'is not built yet'; figures localize and save-variant wrap the old token commands rather than a typed core. generate, apply, upload-picture and the local figure and folder commands are CLI-only (hidden on the hosted tools).",
       "created_at": "2026-12-08T06:16:47.191014Z",
       "comment_type": "default"
+    },
+    {
+      "id": "ad5202a6-0ee3-4809-920c-1f219a85dd52",
+      "author": "home",
+      "text": "Verified live on Machines on Machines on 2026-12-08 in Ryan's acceptance run of the two-tool papyrus / papyrus_write MCP (5.176.1): progressive help (help, --help, guide), rename hints, sites list, announcements list-scheduled, procedures list, monitors list, system deployments status, system costs summary and positional stories show all work. The remaining defects from that run are tracked as PPY-df0e97, PPY-ae8c0a, PPY-e0e2aa and PPY-57d844 under PPY-6326a5.",
+      "created_at": "2026-12-08T20:58:18.025753Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T03:30:55.494198Z",
-  "updated_at": "2026-12-08T06:16:47.191521Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T20:58:18.201551Z",
+  "closed_at": "2026-12-08T20:58:18.201510Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

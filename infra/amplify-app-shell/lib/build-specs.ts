@@ -101,8 +101,25 @@ function scheduleSync(config: AmplifyAppShellSiteConfig): string {
 // and holds no rung or pause. Never allowed to fail quietly either (features/agent-sync.feature).
 const LISTENER_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures write-listeners`;
 
+/** What the build log says when the bootstrap stage skips a registration step. */
+export const BOOTSTRAP_STAGE_SKIP_MESSAGE =
+  "Bootstrap stage (PAPYRUS_BOOTSTRAP_STAGE=1): the procedure and agent models are deferred to the second deploy, which runs this step";
+
+/**
+ * A registration step that runs only outside the bootstrap stage. The first deploy of a new site (PAPYRUS_BOOTSTRAP_STAGE=1,
+ * docs/site-hosting.md) leaves the optional model groups out of the data API, the procedure models among them, so registering
+ * procedures and agents then fails with an undefined GraphQL field. The second deploy, without the variable, runs the step.
+ * Outside the bootstrap stage the line's exit status is the step's own, so a failing registration still fails the build.
+ */
+export function outsideBootstrapStage(command: string): string {
+  return `if [ "\${PAPYRUS_BOOTSTRAP_STAGE:-}" = "1" ]; then echo "${BOOTSTRAP_STAGE_SKIP_MESSAGE}"; else ${command}; fi`;
+}
+
 function procedureSyncCommands(config: AmplifyAppShellSiteConfig): string[] {
-  return [...pythonProvisioningCommands(config), PROCEDURE_SYNC, AGENT_SYNC, scheduleSync(config), LISTENER_SYNC];
+  return [
+    ...pythonProvisioningCommands(config),
+    ...[PROCEDURE_SYNC, AGENT_SYNC, scheduleSync(config), LISTENER_SYNC].map(outsideBootstrapStage),
+  ];
 }
 
 const GATE_FAILURE_MESSAGE_PREFIX = "No LeftBlock CI receipt for";
@@ -146,6 +163,11 @@ export function ciReceiptGateCommands(config: AmplifyAppShellSiteConfig): string
   ];
 }
 
+// The pip trees the backend's Python functions are bundled from (amplify/functions/shared/python-bundle.ts). Every build installs the same pinned
+// Papyrus wheel for 30-odd functions; with this directory kept in the build cache the installs run once per Papyrus version, not once per function per build.
+export const BUNDLE_CACHE_DIRECTORY = ".papyrus-bundle-cache";
+const BUNDLE_CACHE_EXPORT = `export PAPYRUS_BUNDLE_CACHE_DIR="$PWD/${BUNDLE_CACHE_DIRECTORY}"`;
+
 const DEPLOY_STACK_IN_BUILD = "npx papyrus-infra deploy --site infra/site.json --only-branch main";
 
 export function cmsProductionBuildSpec(config: AmplifyAppShellSiteConfig): string {
@@ -161,6 +183,7 @@ export function cmsProductionBuildSpec(config: AmplifyAppShellSiteConfig): strin
         ...ciReceiptGateCommands(config),
         NPM_CLEAN_INSTALL,
         ...deployStackCommands,
+        BUNDLE_CACHE_EXPORT,
         // One pass per cost tag wave until the tags are complete (amplify/cost-tag-waves.ts); one pass after that.
         "npx papyrus-infra backend-deploy",
         ...procedureSyncCommands(config),
@@ -176,7 +199,7 @@ export function cmsProductionBuildSpec(config: AmplifyAppShellSiteConfig): strin
         ...(config.frontend === "pretext" ? [RUNTIME_OUTPUTS_COPY] : []),
       ],
       ".next",
-      [".next/cache/**/*", ".npm/**/*"],
+      [".next/cache/**/*", ".npm/**/*", `${BUNDLE_CACHE_DIRECTORY}/**/*`],
     ),
   ].join("\n") + "\n";
 }
