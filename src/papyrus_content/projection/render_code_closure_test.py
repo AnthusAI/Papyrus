@@ -6,6 +6,7 @@ hash's closure, and the one place the render imports by a computed name is the o
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -34,6 +35,27 @@ def test_every_module_the_render_loads_is_in_the_closure() -> None:
     loaded = loaded_by_importing(RENDER_ENTRY_MODULES)
     missing = sorted(name for name in loaded if name not in found["modules"])
     assert not missing, f"the render loads these modules but the render-code hash does not cover them: {missing}"
+
+
+#: Modules only the test's own harness loads: the render reads the CMS through `PublishedContentSource` in production, and a directory of Markdown here.
+HARNESS_MODULES = {"papyrus_content.projection.directory_source"}
+
+
+def test_every_module_a_real_render_of_the_fixture_sites_loads_is_in_the_closure() -> None:
+    """The closure is proven from running code: the deploy render over every fixture site (articles, pages, wiki pages, authors, sections, the home page,
+    feeds, the showcase), then every papyrus module Python has loaded must be inside what the render-code hash covers. A module reached by a longer chain of
+    function-level imports than the hash follows shows up here."""
+    done = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "render_fixture_sites.py")],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "PYTHONPATH": str(SOURCE_ROOT)},
+    )
+    loaded = set(json.loads(done.stdout.strip().splitlines()[-1])) - HARNESS_MODULES
+    assert len(loaded) > 100, "the render loaded suspiciously little: the fixtures did not render"
+    missing = sorted(loaded - set(closure()["modules"]))
+    assert not missing, f"a real render loads these modules but the render-code hash does not cover them: {missing}"
 
 
 def test_the_render_imports_by_a_computed_name_in_one_place_only() -> None:
