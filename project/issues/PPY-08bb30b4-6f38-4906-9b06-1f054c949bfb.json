@@ -13,9 +13,17 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f670e0fe-be3c-480f-a364-1e4041a1d2df",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2206 (base develop). Done: knowledge proposals list/show/approve/reject (Concepts, clusters, relations, revision-conditional, reasons, ai actor), concepts search/show/related/adopt/merge (merge operator CLI only), sections list/show/create (starts hidden), relations list; applyKnowledgeReview reviews topic clusters and checks expectedUpdatedAt. Not done: an index to replace the whole-table read behind proposals list (named sweep for now).",
+      "created_at": "2026-12-08T05:31:38.157279Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-08T03:30:55.296892Z",
-  "updated_at": "2026-12-08T05:20:25.727820Z",
+  "updated_at": "2026-12-08T05:31:38.157907Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
