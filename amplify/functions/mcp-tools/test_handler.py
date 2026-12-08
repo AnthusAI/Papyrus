@@ -122,15 +122,21 @@ def _tenant_tools(monkeypatch, *, decisions, declared):
     return {tool["name"] for tool in result["tools"]}
 
 
-def test_tenant_backend_offers_only_the_reference_decision_when_it_declares_one_publication(monkeypatch):
+def test_tenant_backend_that_declares_one_publication_offers_reference_reads_decision_and_rating_only(monkeypatch):
     names = _tenant_tools(monkeypatch, decisions=True, declared=True)
-    assert {"references_decide", "references_set-stars"} <= names
-    assert not {name for name in names if name.startswith("references_")} - {"references_decide", "references_set-stars"}
+    assert {"references_show", "references_search", "references_decide", "references_set-stars"} <= names
+    assert not {name for name in names if name.startswith("references_")} - {"references_show", "references_search", "references_decide", "references_set-stars"}
+    assert not names & {"assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer", "references_concept-get", "references_concept-search", "stories_evidence"}
 
 
-def test_tenant_backend_without_the_declaration_or_the_switch_offers_no_reference_tool(monkeypatch):
-    for decisions, declared in ((True, False), (False, True), (False, False)):
-        assert not {name for name in _tenant_tools(monkeypatch, decisions=decisions, declared=declared) if name.startswith("references_")}
+def test_tenant_backend_that_declares_one_publication_without_the_switch_offers_reference_reads_only(monkeypatch):
+    names = {name for name in _tenant_tools(monkeypatch, decisions=False, declared=True) if name.startswith("references_")}
+    assert names == {"references_show", "references_search"}
+
+
+def test_tenant_backend_without_the_declaration_offers_no_reference_tool(monkeypatch):
+    for decisions in (True, False):
+        assert not {name for name in _tenant_tools(monkeypatch, decisions=decisions, declared=False) if name.startswith("references_")}
 
 
 def test_declaration_must_be_exactly_true(monkeypatch):
