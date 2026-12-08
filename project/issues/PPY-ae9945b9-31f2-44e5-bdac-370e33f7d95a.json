@@ -3,7 +3,7 @@
   "title": "15 · Finish operator and designer docs and close the epic",
   "description": "Document template syntax with both modes, provenance setup, retention/disclosure, local preview, historical coverage limits and takedown operations. Link production verification and Ryan’s acceptance. Close tasks and epic only after their outcomes land.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,7 +17,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-08T17:22:43.221967Z",
-  "updated_at": "2026-12-08T17:22:43.372368Z",
+  "updated_at": "2026-12-08T18:05:21.182970Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
