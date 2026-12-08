@@ -818,7 +818,7 @@ def previews_from_command_line(context, words, channel, account):
 
     door = execute("announcements_preview", {"delivery": row_of(context, channel, account)["id"], "text": words}, EDITOR, _handlers(context))
     out = io.StringIO()
-    code = announcements_cli.command(["preview", row_of(context, channel, account)["id"], "--text", words], handlers=_handlers(context), environ={}, stdout=out)
+    code = announcements_cli.command(["preview-delivery", row_of(context, channel, account)["id"], "--text", words], handlers=_handlers(context), environ={}, stdout=out)
     context.cli_exit, context.cli_answer, context.door_answer = code, json.loads(out.getvalue()), door
 
 
