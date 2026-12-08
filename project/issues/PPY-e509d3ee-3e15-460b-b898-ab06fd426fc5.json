@@ -3,7 +3,7 @@
   "title": "Remaining editorial groups on the grammar (ideas, editions, videos, readers; ratings/items to stories; sections to knowledge; maintenance to system)",
   "description": "Slice of PPY-6326a5: move ideas, editions, videos and a new readers group (replacing proposals and reader) onto the unified grammar; ratings and items into stories (suggest-rating, confirm-rating, raise-rating-review, backfill-reference-links); sections and doctrine editor work into knowledge sections and knowledge doctrine; messages, home-page, batch, publication and newsroom maintenance into system.\n\nPR: https://github.com/AnthusAI/Papyrus/pull/2211",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "PR https://github.com/AnthusAI/Papyrus/pull/2211 (branch feat/PPY-6326a5-remaining-editorial). Done: ideas, editions, videos and readers on the grammar; ratings and items into stories; sections and doctrine into knowledge; messages, home-page, batch, publication and the newsroom maintenance into system; old words answer with their new words; docs, skills, scheduled jobs and tests ported. Not done: the generated operation table (lib/images/operations.generated.ts, images/cli_generated.py) still carries the old papyrus ratings words (follow-up); typed hosted verbs for readers and section editing (plan question 3, a follow-up if editors ask).",
       "created_at": "2026-12-08T08:17:50.266467Z",
       "comment_type": "default"
+    },
+    {
+      "id": "41c03613-030a-4996-9cae-c4a424871108",
+      "author": "home",
+      "text": "Verified live on Machines on Machines on 2026-12-08 in Ryan's acceptance run of the two-tool papyrus / papyrus_write MCP (5.176.1): progressive help (help, --help, guide), rename hints, sites list, announcements list-scheduled, procedures list, monitors list, system deployments status, system costs summary and positional stories show all work. The remaining defects from that run are tracked as PPY-df0e97, PPY-ae8c0a, PPY-e0e2aa and PPY-57d844 under PPY-6326a5.",
+      "created_at": "2026-12-08T20:58:19.702091Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T07:45:15.933696Z",
-  "updated_at": "2026-12-08T08:17:50.945516Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T20:58:19.925686Z",
+  "closed_at": "2026-12-08T20:58:19.925652Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",
