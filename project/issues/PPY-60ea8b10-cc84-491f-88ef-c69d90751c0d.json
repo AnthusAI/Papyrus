@@ -17,10 +17,17 @@
       "text": "Status 2026-12-07: fix merged to develop in #2167 (deploy render removes provably superseded es/ pages; others stay reported). Releasing via #2172. Closes when the next MoM deploy-render log shows supersededRemoved and the drift count drops.",
       "created_at": "2026-12-07T22:58:36.408292Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e3608d82-c27c-4ee7-81cd-1f0ec76e5e64",
+      "author": "home",
+      "text": "Released in 5.174.5 (MoM job 196). Next: check that deploy's render log for supersededRemoved and the drift count (needs a fresh aws login).",
+      "created_at": "2026-12-08T01:32:32.374094Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:41:06.168922Z",
-  "updated_at": "2026-12-07T22:58:36.408545Z",
+  "updated_at": "2026-12-08T01:32:32.374778Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
