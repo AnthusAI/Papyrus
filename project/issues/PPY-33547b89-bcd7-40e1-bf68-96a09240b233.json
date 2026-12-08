@@ -3,17 +3,25 @@
   "title": "Review queue source: unrated references in best-bets and needs-my-help order with title, deck and summary",
   "description": "`content/reference-queue.ts`, called with the user's token:\n- list unrated References for the site corpus;\n- order them by P(accept) (best bets) or by reviewRecommended then uncertainty (needs my help), sharing the rule with `lib/reference-feed-ranking.ts` and `lib/needs-me-ranking.ts` (import them, never copy);\n- give each item its display title, its dek (preview attachment) and its summary (metadata attachment, then the curation card);\n- page lazily, keep the session small (ids plus a cursor).\n\nGherkin coverage against a fake GraphQL client: ordering, a missing summary, an empty queue.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-3d58d6d0-8988-4191-b34b-d7058234dc4c",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7d1c25a8-aae6-4a4e-8dd1-33ed16247668",
+      "author": "home",
+      "text": "Done on develop: PR #960 (00a465d69); amplify/plugins/alexa/review/newsroom.ts builds the review queue from the editor's own session.",
+      "created_at": "2026-12-08T21:52:24.193362Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-31T19:52:08.065520Z",
-  "updated_at": "2026-10-31T19:52:08.065561Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:52:24.314875Z",
+  "closed_at": "2026-12-08T21:52:24.314844Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
