@@ -21,12 +21,26 @@ from typing import Any, Callable, Mapping
 from . import budget as budget_module
 from .attempts import AccountWorker, NotReleasable
 from .deliveries import Deliveries
-from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
+from .records import BLOCKED, BUDGET_REACHED_CODE, MANUAL, PAUSED_CODE, READY, RELEASE, RecordError, now_iso
 from .rules import OFF, ON, PAUSE_BUDGET, SYSTEM, post_price, view
 from .settings import spacing_minutes
 from .spend import SpendLedger
 from .withdrawals import Withdrawals
 from .x_channel import CHANNEL, XChannel
+from .link_guard import LinkGuardRejected, block_for_review
+
+
+class _ShareImageTransport:
+    """Attach verified image metadata and policy to the one transient provider handoff; never write it to Delivery or queue bytes."""
+
+    def __init__(self, transport: Any, image: Mapping[str, Any], *, required: bool):
+        self.transport, self.image, self.required = transport, dict(image), required
+
+    def submit(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
+        self.transport.submit({**row, "shareImage": self.image, "shareImageRequired": self.required}, text, event_id)
+
+    def delivery(self, event_id: str) -> Any:
+        return self.transport.delivery(event_id)
 
 BUDGET_PAUSE_REASON = "Budget reached for this cycle"
 #: The blocked Deliveries ``resume_blocked`` puts back: those a pause or the budget stopped.
@@ -98,8 +112,10 @@ class SpendControl:
 
 
 class XRunner:
-    def __init__(self, deliveries: Deliveries, withdrawals: Withdrawals, channel: XChannel, control: SpendControl, *, by: str = "deliver"):
+    def __init__(self, deliveries: Deliveries, withdrawals: Withdrawals, channel: XChannel, control: SpendControl, *, by: str = "deliver",
+                 link_guard: Callable[[Mapping[str, Any], str], Mapping[str, Any]] | None = None):
         self.deliveries, self.withdrawals, self.channel, self.control, self.by = deliveries, withdrawals, channel, control, by
+        self.link_guard = link_guard
 
     def send(self, delivery: str, *, now: str | None = None) -> dict[str, Any]:
         """Send one X Delivery through its account's worker. Nothing is sent, and no attempt opens, when X is not ready (``NotSendable``) or the Delivery may not go yet
@@ -109,11 +125,21 @@ class XRunner:
         row = self.deliveries.get(delivery)
         if row is None or row["channel"] != CHANNEL:
             raise RecordError(f"There is no X Delivery {delivery}.")
+        transient_channel = self.channel
+        if self.link_guard and row.get("state") == READY and row.get("mode") != MANUAL:
+            text = self.deliveries.sent_text(row) or ""
+            try:
+                verified = self.link_guard(row, text)
+            except Exception as error:
+                reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and share image could not be verified"
+                return block_for_review(self.deliveries, row, reason, by=self.by, now=now)
+            require_native_image = bool(self.control.settings.read().get("requireNativeImage", False))
+            transient_channel = _ShareImageTransport(self.channel, verified.image, required=require_native_image)
         if row.get("supersedes"):
             old = self.deliveries.get(row["supersedes"])
             if old is not None:
                 self.withdrawals.delete_superseded(old, by=self.by, now=now)
-        worker = AccountWorker(self.deliveries, self.channel, CHANNEL, row["accountId"], spacing_minutes=spacing_minutes(self.control.settings.read(), CHANNEL, row["accountId"]), posts=self.control.ledger)
+        worker = AccountWorker(self.deliveries, transient_channel, CHANNEL, row["accountId"], spacing_minutes=spacing_minutes(self.control.settings.read(), CHANNEL, row["accountId"]), posts=self.control.ledger)
         return self._after(worker.send(delivery, by=self.by, now=now))
 
     def settle(self, delivery: str, *, now: str | None = None) -> dict[str, Any]:

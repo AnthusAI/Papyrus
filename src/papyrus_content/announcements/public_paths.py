@@ -30,11 +30,19 @@ def fetch_text(url: str) -> str:
 def sitemap_paths(origin: str, fetch: Callable[[str], str] = fetch_text) -> tuple[str, ...]:
     """The path of every page the site's sitemap lists, following a sitemap index one level down."""
     root = origin.rstrip("/")
+    root_parts = urlsplit(root)
+
+    def on_site(location: str) -> bool:
+        parts = urlsplit(location)
+        return (parts.scheme == root_parts.scheme and parts.netloc.lower() == root_parts.netloc.lower()
+                and not parts.username and not parts.password)
+
     text = fetch(f"{root}/sitemap.xml")
     locations = LOC.findall(text)
     if "<sitemapindex" in text:
-        locations = [location for child in locations[:MAX_CHILD_SITEMAPS] for location in LOC.findall(fetch(child))]
-    return tuple(urlsplit(location).path or "/" for location in locations)
+        children = [location for location in locations if on_site(location)][:MAX_CHILD_SITEMAPS]
+        locations = [location for child in children for location in LOC.findall(fetch(child))]
+    return tuple(urlsplit(location).path or "/" for location in locations if on_site(location))
 
 
 def slug_of(path: str) -> str:
@@ -59,3 +67,27 @@ def published_path(origin: str, slug: str, rebuilt: str, *, fetch: Callable[[str
     # A language edition repeats a page under its prefix; the primary language's page is the shortest path.
     shortest = min(matches, key=len)
     return shortest if sum(1 for path in matches if len(path) == len(shortest)) == 1 else rebuilt
+
+
+def canonical_published_path(origin: str, slug: str, rebuilt: str, *, fetch: Callable[[str], str] = fetch_text,
+                             now: Callable[[], float] = time.monotonic) -> str | None:
+    """Return the unique sitemap-published path for a Story, or ``None`` when it cannot be proven.
+
+    Unlike ``published_path`` (used while drafting), this send-time resolver never falls back to a path guessed from front matter.
+    """
+    if not origin or not slug:
+        return None
+    try:
+        cached = _cache.get(origin)
+        if cached is None or now() - cached[0] > CACHE_SECONDS:
+            cached = (now(), sitemap_paths(origin, fetch))
+            _cache[origin] = cached
+    except Exception:
+        return None
+    matches = [path for path in cached[1] if slug_of(path) == slug]
+    if not matches:
+        return None
+    if rebuilt in matches:
+        return rebuilt
+    shortest = min(matches, key=len)
+    return shortest if sum(1 for path in matches if len(path) == len(shortest)) == 1 else None

@@ -59,6 +59,7 @@ class StoryFacts:
     summary: str
     body: str
     path: str
+    slug: str = ""
     rated_by: str = ""   # who gave the rating (the Story's starRatedBy); a five is counted only from a person (review_policy.floor_refusal)
     rated_at: str = ""   # when the current rating was given (the Story's starRatedAt)
     first_published_at: str = ""   # the earliest time one of the Story's versions went live (server time; ``story_published_dates.recorded_publishes``)
@@ -69,7 +70,7 @@ def _line(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
-def load_story(client: Any, lineage_id: str, *, item_url_style: str) -> StoryFacts:
+def load_story(client: Any, lineage_id: str, *, item_url_style: str, site_origin: str | None = None) -> StoryFacts:
     """The facts of one Story: its head (rating, retirement), its live version (text). One lineage query and one get; no table is listed."""
     versions = story_versions(client, lineage_id)
     head = current_story_version(client, lineage_id, versions)
@@ -92,8 +93,9 @@ def load_story(client: Any, lineage_id: str, *, item_url_style: str) -> StoryFac
         dek=_line(source.get("deck") or front.get("dek") or front.get("deck") or ""),
         summary=summary,
         body=str(source.get("bodyMarkus") or ""),
-        path=published_path(os.environ.get("SITE_ORIGIN", "").strip(), str(source.get("slug") or ""),
+        path=published_path((site_origin if site_origin is not None else os.environ.get("SITE_ORIGIN", "")).strip(), str(source.get("slug") or ""),
                             item_path(source.get("section") or None, str(source.get("slug") or ""), item_url_style)),
+        slug=str(source.get("slug") or ""),
         rated_by=str(head.get("starRatedBy") or ""),
         rated_at=str(head.get("starRatedAt") or ""),
         first_published_at=first_published,

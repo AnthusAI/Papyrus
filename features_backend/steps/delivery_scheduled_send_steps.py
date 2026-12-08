@@ -10,6 +10,7 @@ import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from behave import given, then, when
 
@@ -31,6 +32,8 @@ from papyrus_content.announcements.spend import SpendLedger  # noqa: E402
 from papyrus_content.announcements.withdrawals import Withdrawals  # noqa: E402
 from papyrus_content.announcements.x_channel import XChannel  # noqa: E402
 from papyrus_content.announcements.x_runner import SpendControl, XRunner  # noqa: E402
+from papyrus_content.announcements.link_guard import Resource, verify_delivery  # noqa: E402
+from papyrus_content.announcements import public_paths  # noqa: E402
 from papyrus_content.images.handlers import Caller, execute  # noqa: E402
 from papyrus_content.spend_ledger_test import FakeLedgerTable  # noqa: E402
 from schedule_fakes import ACCOUNT, ENDPOINT, REGION, TimerScheduler, WakeQueue, utc  # noqa: E402
@@ -61,7 +64,8 @@ def delivery(context) -> dict:
 
 def x_runner(context) -> XRunner:
     channel = XChannel(context.x, budget_wait_until=lambda: budget.next_cycle_start(budget.cycle_start(NOW, 1), 1).isoformat() + "T00:00:00Z")
-    return XRunner(context.deliveries, Withdrawals(context.deliveries, None, removers=lambda row: channel), channel, context.control)
+    return XRunner(context.deliveries, Withdrawals(context.deliveries, None, removers=lambda row: channel), channel, context.control,
+                   link_guard=getattr(context, "link_guard", None))
 
 
 def door(context) -> dict:
@@ -103,7 +107,7 @@ def deliveries_with_timers(context):
 
 
 def draft(context, approval, drafted, lock, release):
-    plan = Plan(channel="x", account_id="mom", approval=approval, approval_policy="publication default", text=WORDS, lock_at=lock, release_at=release)
+    plan = Plan(channel="x", account_id="mom", approval=approval, approval_policy="publication default", text=getattr(context, "draft_words", WORDS), lock_at=lock, release_at=release)
     context.delivery_id = context.deliveries.create(ANNOUNCEMENT, plan, release_at=release, by="announce", now=drafted)["id"]
 
 
@@ -192,6 +196,32 @@ def time_arrives(context, moment):
     while (message := context.queue.receive()) is not None:
         run_wake(context, message.body, moment)
         context.queue.delete(message)
+
+
+@given('the Delivery links to "{url}"')
+def delivery_link(context, url):
+    context.draft_words = f"The story's verified finding.\n\n{url}"
+
+
+@given("the site's sitemap lists \"{path}\" for Story \"{slug}\" and its page answers HTTP {status:d}")
+def sitemap_and_page_status(context, path, slug, status):
+    public_paths._cache.clear()
+    origin = "https://machines.example"
+    canonical = origin + path
+    image_url = origin + "/assets/cover.jpg"
+    page_body = f'<link rel="canonical" href="{canonical}"><meta property="og:image" content="{image_url}">'.encode()
+    relation_index = "semanticRelationsBySubjectState"
+    relation_key = f"announcement#{ANNOUNCEMENT}#current"
+    original_list_by_index = context.records.list_by_index
+    context.records.list_by_index = lambda index, partition, **kwargs: ([{"predicate": "announces", "objectLineageId": "story-lineage"}]
+        if index == relation_index and partition == relation_key else original_list_by_index(index, partition, **kwargs))
+    context.link_guard = lambda row, text: verify_delivery(
+        context.deliveries.client, row, text, site_origin=origin,
+        fetch_sitemap=lambda url: f"<urlset><url><loc>{canonical}</loc></url></urlset>",
+        fetch_page=lambda url, allowed, limit: Resource(status, url, "text/html", page_body if status == 200 else b""),
+        fetch_image=lambda url, allowed, limit: Resource(200, image_url, "image/jpeg", b"\xff\xd8\xfftest image"),
+        story_loader=lambda *args, **kwargs: SimpleNamespace(slug=slug, path=f"/security/{slug}.html"),
+    )
 
 
 @given('its timer fired at "{moment}" and the wake waits on the queue')
@@ -303,6 +333,25 @@ def blocked(context, reason):
     assert (row["state"], row.get("blockedReason")) == ("blocked", reason), row
 
 
+@then("the Delivery is blocked because its post URL is not the canonical Story URL")
+def stale_link_blocked(context):
+    row = delivery(context)
+    assert row["state"] == "blocked" and "not the Story's canonical published URL" in row["blockedReason"], row
+    assert len(context.records.rows("ReviewRequest")) == 1
+
+
+@then("the Delivery is blocked because its published page answered HTTP 404")
+def missing_page_blocked(context):
+    row = delivery(context)
+    assert row["state"] == "blocked" and "HTTP 404" in row["blockedReason"], row
+    assert len(context.records.rows("ReviewRequest")) == 1
+
+
+@then("the Delivery is sending")
+def delivery_is_sending(context):
+    assert delivery(context)["state"] == "sending", delivery(context)
+
+
 @then("nothing was posted to X")
 def nothing_posted(context):
     assert all(entry["status"] != "sent" for entry in context.x.deliveries.values()), context.x.deliveries
@@ -312,3 +361,10 @@ def nothing_posted(context):
 def paused_for_budget(context):
     settings = context.control.current()
     assert settings["paused"] and settings["pauseKind"] == "budget", settings
+
+
+@then("Caducus was handed the canonical Story URL")
+def handed_canonical_url(context):
+    events = list(context.x.events.values())
+    assert len(events) == 1, context.x.events
+    assert events[0]["url"] == "https://machines.example/articles/who-benefits-from-an-ai-cryptography-scare/?utm_source=x&utm_medium=social&utm_campaign=announcement", events
