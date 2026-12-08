@@ -27,9 +27,22 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c892b0c8-5cc2-45e9-93fa-9dc1c9945110",
+      "author": "ryan",
+      "text": "Final local regression run on the schema and feature together: 12,298 Python tests passed, 178 skipped, and one pre-existing figure-localization help-text assertion failed on this Mac. Reproduced that assertion separately on the schema-only baseline. All 964 story scenarios, TypeScript typecheck, schema parity, and changed-file lint passed. Both article and post review fixtures are available over the LAN. Reader and writer changes remain on local branches.",
+      "created_at": "2026-12-08T18:40:46.886718Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "spimes"
+      }
+    }
+  ],
   "created_at": "2026-12-08T17:22:41.934662Z",
-  "updated_at": "2026-12-08T18:05:21.333886Z",
+  "updated_at": "2026-12-08T18:40:46.887066Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
