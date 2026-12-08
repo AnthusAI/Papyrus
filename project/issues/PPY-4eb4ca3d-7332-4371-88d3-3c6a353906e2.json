@@ -1,0 +1,23 @@
+{
+  "id": "PPY-4eb4ca3d-7332-4371-88d3-3c6a353906e2",
+  "title": "Remove per-command named MCP tools; papyrus and papyrus_write are the only staff tools (step d)",
+  "description": "## User story\nAs an editor or agent connected to a site over MCP, I want exactly two staff tools, papyrus and papyrus_write, so that every command is reached by its grammar words and no per-command tool lists or drifts.\n\n## Acceptance\n- Whenever MCP is enabled a staff identity is offered papyrus, plus papyrus_write when a write is runnable, and nothing else.\n- cms.mcp.unifiedTools and PAPYRUS_MCP_UNIFIED_TOOLS are removed with a specific refusal.\n- RegisteredCommand.named_tool, tool_name and BY_TOOL_NAME are removed; readers keep reader_comment and reader_submit.\n- Gating is keyed on grammar words; one MCP Apps card on papyrus writes through papyrus_write argv.\n- Release waits for the whole epic.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T09:03:36.560859Z",
+  "updated_at": "2026-12-08T09:03:56.543485Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
