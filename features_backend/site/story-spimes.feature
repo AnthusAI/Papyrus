@@ -56,3 +56,9 @@ Feature: A reader can inspect a story's public provenance
     And the two snapshots share an item identifier and a person published an AI edit
     When its publisher projects the detailed history and updated date on the article
     Then the comparison reads both exact snapshots and credits publication and editing separately
+
+  Scenario: A table is typeset differently without changing any of its words
+    Given an existing article whose project cost was corrected after history rollout
+    And the editor only changes the table's number column from left to right alignment
+    When its publisher projects the detailed history and updated date on the article
+    Then opening the comparison shows the same figures aligned differently in the two versions

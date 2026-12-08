@@ -95,6 +95,8 @@ def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str)
             continue
         permitted = {"a": {"href"}, "img": {"src", "alt", "loading"}, "source": {"media", "srcset"},
                      "td": {"colspan", "rowspan"}, "th": {"colspan", "rowspan", "scope"}}.get(node.tag, set())
+        if node.tag in {"td", "th"} and node.get("style") in {"text-align:left", "text-align:center", "text-align:right"}:
+            permitted = permitted | {"style"}
         for name, value in list(node.attrib.items()):
             if (name not in permitted or (name in {"src", "srcset"} and value not in allowed_media)
                     or (name == "href" and not safe_link(value))):

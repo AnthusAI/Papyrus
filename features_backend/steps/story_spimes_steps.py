@@ -78,6 +78,9 @@ def project(context, *, include):
         versions.update(v1=first, v4=corrected, v5=dataclasses.replace(corrected, number=5, body_markus="The confidential source was *Alice Gray*."))
         context.spime_rows.append(dict(kind="revision_published", visibility="public", operationId="later", occurredAt="2026-12-18T12:00:00Z",
                                        previousPublishedVersionId="v4", publishedVersionId="v5"))
+    if getattr(context, "table_alignment", False):
+        for version_id, alignment in (("v1", ":---"), ("v4", "---:")):
+            versions[version_id] = dataclasses.replace(versions[version_id], body_markus=f"|Authorized expenditure|\n|{alignment}|\n|$20|")
     snapshots = {}
     if getattr(context, "same_item_id", False):
         snapshots = {("one", "old-snapshot"): versions["v1"], ("one", "new-snapshot"): versions["v4"]}
@@ -215,3 +218,13 @@ def has_edit_credit(context):
     assert "Human editor · Town desk" in context.spime_page.text_content()
     assert "Edited by Autonomous AI · Studio · Recorder" in context.spime_page.text_content()
     assert "one" not in context.spime_reads
+
+@given("the editor only changes the table's number column from left to right alignment")
+def aligned_table(context):
+    context.table_alignment = True
+
+
+@then("opening the comparison shows the same figures aligned differently in the two versions")
+def compare_typesetting(context):
+    for side, alignment in (("before", "left"), ("after", "right")):
+        assert context.spime_page.xpath(f'//section[@class="spime-{side}"]//td[@style="text-align:{alignment}"][text()="$20"]')
