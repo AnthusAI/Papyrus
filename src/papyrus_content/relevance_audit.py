@@ -1,4 +1,4 @@
-"""``papyrus references audit``: the relevance model's predictions against editors' decisions, read-only.
+"""``papyrus references audit-relevance``: the relevance model's predictions against editors' decisions, read-only.
 
 Every Reference the relevance Cyclotron scored carries ``predictedAcceptProbability``. Editors accept or reject
 References. This command lines the two up: how the scores of accepted References compare with those of References no

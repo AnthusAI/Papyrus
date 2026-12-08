@@ -110,7 +110,7 @@ Feature: Editors check a Story against the publication's editorial policies
   Scenario: Add a policy pack with a classifier question from the command line
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
-    When an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
     Then the policy command wrote 2 policies
     And policy "plain-claims" is stored as version 1 with source "operator-cli:fixture-judgment:ryan"
     And policy "plain-claims" keeps its classifier question, "yes" violation, threshold 0.7, review threshold 0.4 and message
@@ -118,17 +118,17 @@ Feature: Editors check a Story against the publication's editorial policies
   Scenario: Adding the same pack again changes nothing
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
-    When an operator adds the pack with papyrus editorial policies add
-    And an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
+    And an operator adds the pack with papyrus guidelines add-policies
     Then the policy command wrote 0 policies
     And the plan says "unchanged\tplain-claims"
 
   Scenario: Changed content creates the next version of only that policy
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
-    When an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
     And the pack's threshold is changed to 0.9
-    And an operator adds the pack with papyrus editorial policies add
+    And an operator adds the pack with papyrus guidelines add-policies
     Then the policy command wrote 1 policies
     And policy "plain-claims" is now version 2
     And policy "no-hype" is now version 1
@@ -144,7 +144,7 @@ Feature: Editors check a Story against the publication's editorial policies
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
     And the pack's threshold is 7
-    When an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
     Then the policy command is refused with "not a valid policy-pack-v1 document"
 
   Scenario: A pack for another publication is refused
@@ -156,7 +156,7 @@ Feature: Editors check a Story against the publication's editorial policies
   Scenario: Exported policies load back unchanged
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
-    When an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
     And an operator exports the policies and the site loses them and adds the export
     Then the site has the same detectors as before
 

@@ -57,7 +57,7 @@ def _link_concept(flags: list[str], group: str, target_kind: str, target_flag: s
         page = "public page" if row["publicPage"] else "no public page"
         print("\t".join([group, "link-concept", row["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]))
         if row.get("legacy"):
-            print(f"{group}\tlink-concept\twarning\t{row['name']} is already tagged with the legacy related_to; nothing was written (`papyrus relations migrate-concept-tags` moves it to tagged_with).", file=sys.stderr)
+            print(f"{group}\tlink-concept\twarning\t{row['name']} is already tagged with the legacy related_to; nothing was written (`papyrus knowledge concepts migrate-tags` moves it to tagged_with).", file=sys.stderr)
         if row.get("warning"):
             print(f"{group}\tlink-concept\twarning\t{row['warning']}", file=sys.stderr)
 
@@ -95,7 +95,7 @@ def stories_check_links(flags: list[str]) -> None:
 
     Read only. Lists, for the published stories (or one story), every story-to-story and story-to-concept relation that is not the official shape: a wrong predicate or
     kind, a state that is not current, a concept that is missing, not accepted or has no public page, a story target that is not published, a legacy related_to tag
-    ("legacy: migrate"; a row `papyrus relations migrate-concept-tags` has retired is `superseded` and is not read), and duplicate pairs. `--legacy-only` lists only the
+    ("legacy: migrate"; a row `papyrus knowledge concepts migrate-tags` has retired is `superseded` and is not read), and duplicate pairs. `--legacy-only` lists only the
     legacy tags and ends with their count. Fixing is out of scope. Cost: one read of the published-story summaries, then three index reads per story (25 keys to a request)
     and one batched read of the concepts they name."""
     options = parse_options(flags)
@@ -112,7 +112,7 @@ def stories_check_links(flags: list[str]) -> None:
 
 
 def references_check_links(flags: list[str]) -> None:
-    """papyrus references check-links (--reference <id|lineage> | --corpus-id ID) [--legacy-only] [--json]
+    """papyrus references list-link-problems (--reference <id|lineage> | --corpus-id ID) [--legacy-only] [--json]
 
     Read only. The same audit for Reference-to-concept relations. With --corpus-id it checks the corpus's accepted References, read through the
     referencesByCurationStatusKey index; the relations come from the subject-state index (three keys per Reference, 25 keys to a request), the concepts from one batched
@@ -132,5 +132,5 @@ def references_check_links(flags: list[str]) -> None:
         lineages = sorted({str(row.get("lineageId") or row["id"]) for row in client.list_by_index(REFERENCE_BY_CURATION_STATUS, f"{corpus}#accepted")
                            if row.get("versionState", "current") == "current"})
     else:
-        raise ValueError("references check-links needs --reference ID or --corpus-id ID.")
+        raise ValueError("references list-link-problems needs --reference ID or --corpus-id ID.")
     _print_findings("references", len(lineages), audit_reference_links(client, lineages), bool(options.get("json")), "References", legacy_only=bool(options.get("legacy-only")))

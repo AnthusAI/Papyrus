@@ -370,7 +370,7 @@ def duplicate_proposal(
         "summary": summary,
         "graphEntityId": hit.key,
         "displayName": hit.candidate_name,
-        "description": hit.sentence() + (f" Merge it with `knowledge concepts merge {candidate['nodeKey']} --into {hit.key} --revision <the Concept's revision from knowledge proposals show>`." if merge else f" Add it with `knowledge entities alias --key {hit.key} --add {hit.candidate_name!r}`."),
+        "description": hit.sentence() + (f" Merge it with `knowledge concepts merge {candidate['nodeKey']} --into {hit.key} --revision <the Concept's revision from knowledge proposals show>`." if merge else f" Add it with `knowledge concepts edit-aliases --key {hit.key} --add {hit.candidate_name!r}`."),
         "proposedAt": now,
         "updatedAt": now,
     }

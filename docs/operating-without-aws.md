@@ -25,11 +25,11 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 
 | Operation | Today | Home |
 |---|---|---|
-| Start a run, read runs and cost | `aws stepfunctions start-execution`, `papyrus knowledge runs` | New CLI and server API (PPY-e529c4) |
-| Knowledge query | `papyrus knowledge query` | Existing CLI. Remote queries run on the `papyrus login` session; `--execution local` still reads S3 and S3 Vectors with AWS credentials (PPY-544564) |
+| Start a run, read runs and cost | `aws stepfunctions start-execution`, `papyrus knowledge runs list` | New CLI and server API (PPY-e529c4) |
+| Knowledge query | `papyrus knowledge corpus query` | Existing CLI. Remote queries run on the `papyrus login` session; `--execution local` still reads S3 and S3 Vectors with AWS credentials (PPY-544564) |
 | Publish-run, entity and cluster review | `papyrus knowledge ... --auth user` | Existing CLI |
-| Snapshot and archive file writes | `papyrus knowledge snapshot`, `archive` | New CLI and server API (PPY-029a99) |
-| Vector index | `papyrus knowledge vector-index` | New CLI and server API, or a job |
+| Snapshot and archive file writes | `papyrus knowledge snapshot write`, `archive` | New CLI and server API (PPY-029a99) |
+| Vector index | `papyrus knowledge corpus update-vector-index` | New CLI and server API, or a job |
 | Finding a site's outputs, bucket and distribution | `ampx generate outputs`, `aws lambda get-function-configuration` | New: the CLI discovery document `papyrus login` already reads |
 | Stacks and images | `cdk deploy`, `build_image.sh` | Pipeline |
 

@@ -56,6 +56,7 @@ WRITES_TEXT = {
   "local": "nothing on a site; it writes only the local file named in its usage.",
   "writes": "yes, immediately. This command has NO --dry-run: do not run it to see what it does.",
   "apply": "only with --apply; without it, a dry run that writes nothing.",
+  "write-flag": "only with --write; without it, a preview that writes nothing.",
   "unknown": "not stated for this command. If the usage shows no --dry-run, assume it writes immediately.",
 }
 
@@ -68,8 +69,8 @@ def _e(path: str, summary: str, usage: str, lane: str, writes: str, guide: str =
 
 _ENTRIES = dict([
   # ---- references: find -------------------------------------------------------------------------------------------
-  _e("references register", "Register a Reference in the local pod only (a developer's Kanbus pod; it does not touch a site).",
-     "[--url URL] [--title TEXT] [--status pending] [--why TEXT] [--story ID] [--corpus-key KEY] [--id ID] [--backend local|cloud]", "operator", "writes", ""),
+  _e("references add-to-local-pod", "Register a Reference in the local pod only (a developer's Kanbus pod; it does not touch a site).",
+     "[--url URL] [--title TEXT] [--status pending] [--why TEXT] [--story ID] [--corpus-key KEY] [--id ID] [--backend local|cloud]", "both", "writes", ""),
   # ---- references: file from URLs ---------------------------------------------------------------------------------
   _e("references make-catalog", "Turn a text file of URLs into a catalog.json (local file only; nothing is sent to a site).",
      "--input SOURCES_FILE --output CATALOG.json", "both", "local", "file-reference"),
@@ -80,19 +81,38 @@ _ENTRIES = dict([
      "(signed in, every item holds only source_uri, item_id, title, media_type, ingestion_rationale; set PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300)", "both", _DRY, "file-reference"),
   _e("references create-from-catalog-split", "Operator: split a catalog into research and news corpora, then register each.",
      "--catalog CATALOG.json [--config STEERING.yml] [--research-corpus-key KEY] [--news-corpus-key KEY] [--dry-run]", "operator", _DRY, ""),
+  # ---- references: the signed-in workers that read a connection the platforms answer (legacy-routes slice) ---------
+  _e("references capture-transcripts", "Read the transcripts of videos that have no captured content and save them, as the signed-in editor (no AWS credentials). Run it on a non-cloud connection: YouTube refuses cloud addresses.",
+     "[--site SITE] [--corpus-key KEY[,KEY...]] [--status pending|accepted|rejected|all[,...]] [--limit N] [--pace SECONDS] [--dry-run]", "editor", _DRY),
+  _e("references repair-titles", "Give References whose title is a web address the page's real title, as the signed-in editor (no AWS credentials). Previews by default.",
+     "[--site SITE] [--corpus-key KEY[,KEY...]] [--status pending|accepted|rejected|all[,...]] [--limit N] [--pace SECONDS] [--fetch] [--write]  (--write records titles already stored with the Reference; --fetch, with --write, reads the pages of the rest)",
+     "editor", "write-flag"),
+  _e("references capture-thumbnails", "Give each video Reference its own thumbnail, copied into the site's media storage and recorded on the Reference, as the signed-in editor (no AWS credentials). Previews by default; run it on a connection the video platforms answer.",
+     "[--site SITE] [--corpus-key KEY[,KEY...]] [--status pending|accepted|rejected|all[,...]] [--limit N] [--pace SECONDS] [--bucket BUCKET] [--identity-pool-id ID] [--write]", "editor", "write-flag"),
+  _e("references audit-relevance", "Audit the Cyclotron's relevance predictions against the decisions people made. Reads every Reference.", "[--json]", "both", "reads"),
+  # ---- guidelines: the editorial policies (the old `editorial` commands) -------------------------------------------
+  _e("guidelines show-policy-pack", "Print the site's effective policy pack for a desk.", "[--section KEY] [--language TAG] [--output FILE]", "both", "reads"),
+  _e("guidelines import-style-profile", "Add a style profile's controls to the site as editorial policies.", "--profile STYLE-PROFILE.yml [--replace]", "both", "writes"),
+  _e("guidelines list-policies", "List the site's editorial policies: scope, language, key, severity, enabled, source.", "[--json]", "both", "reads"),
+  _e("guidelines import-starter-policies", "Add a starter pack's policies that the site does not have yet.", "NAME  (ai-writing-tells, plain-language, asd-ste100, typography-es ...)", "both", "writes"),
+  _e("guidelines ensure-default-policies", "Write the language of older policies, then import the starter packs of every enabled language once (what a deploy does).", "", "both", "writes"),
+  _e("guidelines add-policies", "Create or version policies from a policy-pack-v1 file.", "--file PACK [--dry-run] [--publication KEY] [--actor NAME]", "both", _DRY),
+  _e("guidelines export-policies", "Write the site's publication policies as a policy-pack-v1 file.", "--file PACK [--language TAG] [--pack-id ID] [--pack-version V] [--publication KEY]", "both", "reads"),
+  _e("guidelines apply-copy-edits", "Apply a policy's mechanical fixes to a Story version as a new version, attach rewrite options for the rest, and raise a review.",
+     "--story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]", "both", _DRY),
   # ---- references: tag and link -----------------------------------------------------------------------------------
-  _e("references link", "Link a Reference to another Reference or to a concept (the only way an editor makes a concept).",
-     "--reference REF (--to-reference REF | --concept NAME [--create [--display-name TEXT]]) [--predicate related_to|cites|supports|contradicts] [--note TEXT] [--dry-run]  "
-     "(a concept is linked with related_to only; no command updates or removes a link)", "editor", _DRY, "tag-and-link"),
-  _e("references check-links", "List Reference concept tags that are not the official shape (legacy related_to, no public page).",
+  _e("references create-concept", "Make a concept and tag a Reference with it (the only way an editor makes a concept).",
+     "REF --concept NAME [--display-name TEXT] [--note TEXT] [--dry-run]  (a concept is tagged with tagged_with; to tag with a concept that exists use `references link-concept`, "
+     "to link two References use `references link-reference`)", "editor", _DRY, "tag-and-link"),
+  _e("references list-link-problems", "List Reference concept tags that are not the official shape (legacy related_to, no public page).",
      "(--reference ID|LINEAGE | --corpus-id ID) [--json]", "both", "reads", "checks"),
-  _e("references auto-section", "Give each accepted Reference with no section (and no person's clear) the section the site cyclotron is sure of, by the threshold learned from the approved Section proof.",
+  _e("references assign-sections-automatically", "Give each accepted Reference with no section (and no person's clear) the section the site cyclotron is sure of, by the threshold learned from the approved Section proof.",
      "[--config STEERING.yml] [--doctrine DOCTRINE.yml] [--all] [--worker NAME] [--dry-run] [--json]  (--doctrine is required unless --dry-run)", "both", _DRY, ""),
-  _e("references promote", "Promote a Reference into a section.", "REFERENCE --section SECTION [--actor-label NAME] [--dry-run]", "operator", _DRY, ""),
+  _e("references promote-to-article", "Promote a Reference into a section.", "REFERENCE --section SECTION [--actor-label NAME] [--dry-run]", "operator", _DRY, ""),
   _e("references suggest-links", "Suggest related References and concepts from the vector index, written as `suggested` links.",
      "--corpus-id ID --reference-id ID [--dry-run]  (needs PAPYRUS_S3_VECTOR_INDEX_ARN: fails signed in; editors use `stories suggest-links` and `knowledge concepts related`)",
      "operator", _DRY, "find"),
-  _e("references auto-accept", "Run the router's automatic acceptance against one site.", "--site KEY [--corpus-key KEY] [--positive-label LABEL] [--precision P] [--latency-quantile Q] [--dry-run]", "operator", _DRY, ""),
+  _e("references accept-automatically", "Run the router's automatic acceptance against one site.", "--site KEY [--corpus-key KEY] [--positive-label LABEL] [--precision P] [--latency-quantile Q] [--dry-run]", "operator", _DRY, ""),
   _e("references accept-linked", "Accept every pending Reference that is already linked to a Story, a concept or another Reference (the rule new links follow on their own).",
      "--corpus-key KEY[,KEY...] [--agent YOUR_NAME] [--dry-run] [--json]", "both", _DRY, ""),
   _e("references queue-predictions", "Queue a Cyclotron prediction for every pending Reference that has none.", "(--site KEY | --corpus-key KEY[,KEY...]) [--dry-run]", "operator", _DRY, ""),
@@ -146,22 +166,22 @@ _ENTRIES = dict([
      "[--apply] [--dry-run] [--rate N]  (a dry run unless --apply; --rate is writes a second, default 5)", "both", "apply", ""),
   _e("stories repair-image-paths", "Repair image paths in a Story's versions. Read only unless you pass --write.", "--story LINEAGE [--write] [--bucket B] [--identity-pool-id ID]", "operator", "reads", ""),
   # ---- knowledge --------------------------------------------------------------------------------------------------
-  _e("knowledge concepts import-types", "Operator: import the relation-type vocabulary. Writes immediately.", "[--config FILE]", "operator", "writes", ""),
-  _e("knowledge concepts backfill", "Operator: backfill concept relations.", "[--config FILE] [--dry-run]", "operator", _DRY, ""),
-  _e("knowledge entities link", "Link two concepts with a related_to link and the words that say how they relate.",
+  _e("knowledge concepts import-relation-types", "Operator: import the relation-type vocabulary. Writes immediately.", "[--config FILE]", "operator", "writes", ""),
+  _e("knowledge concepts backfill-relations", "Operator: backfill concept relations.", "[--config FILE] [--dry-run]", "operator", _DRY, ""),
+  _e("knowledge concepts link", "Link two concepts with a related_to link and the words that say how they relate.",
      "--key CONCEPT --to CONCEPT --note TEXT [--dry-run]  (CONCEPT is a node key, node id or lineage id; running it again replaces the words)", "editor", _DRY, "tag-and-link"),
-  _e("knowledge entities rename", "Rename a concept.", "--key KEY --name NEW_NAME --actor ai|human [--actor-name N] [--dry-run]", "operator", _DRY, ""),
-  _e("knowledge entities alias", "Add an alias to a concept, or take one off.", "--key KEY (--add NAME | --remove NAME) --actor ai|human [--actor-name N] [--dry-run]", "operator", _DRY, ""),
-  _e("knowledge entities describe", "Set a concept's description.", "--key KEY --text DESCRIPTION --actor ai|human [--actor-name N] [--dry-run]", "operator", _DRY, ""),
-  _e("knowledge entities accept-description", "A person accepts the description a concept already has.", "--key KEY --actor human [--actor-name N] [--dry-run]", "operator", _DRY, ""),
-  _e("knowledge entities page", "Decide whether a concept has a public page.", "--key KEY --set yes|no|machine --actor ai|human [--actor-name N] [--dry-run]", "operator", _DRY, ""),
-  _e("knowledge entities retype", "Change a concept's kind.", "--key KEY --kind KIND --actor ai|human [--actor-name N] [--dry-run]", "operator", _DRY, ""),
-  _e("knowledge entities add", "Create an accepted concept (or find it), add its aliases, and tag Disambiguation when a name is ambiguous across kinds. Refuses a duplicate of an accepted concept.",
+  _e("knowledge concepts rename", "Rename a concept.", "--key KEY --name NEW_NAME --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
+  _e("knowledge concepts edit-aliases", "Add an alias to a concept, or take one off.", "--key KEY (--add NAME | --remove NAME) --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
+  _e("knowledge concepts describe", "Set a concept's description.", "--key KEY --text DESCRIPTION --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
+  _e("knowledge concepts accept-description", "A person accepts the description a concept already has.", "--key KEY --actor human [--actor-name N] [--dry-run]", "both", _DRY, ""),
+  _e("knowledge concepts set-page", "Decide whether a concept has a public page.", "--key KEY --set yes|no|machine --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
+  _e("knowledge concepts change-kind", "Change a concept's kind.", "--key KEY --kind KIND --actor ai|human [--actor-name N] [--dry-run]", "operator", _DRY, ""),
+  _e("knowledge concepts create", "Create an accepted concept (or find it), add its aliases, and tag Disambiguation when a name is ambiguous across kinds. Refuses a duplicate of an accepted concept.",
      "--kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]  (repeat --alias for each other name)", "operator", _DRY, "tag-and-link"),
-  _e("knowledge entities duplicates", "List the pairs of accepted concepts in which one duplicates the other, with the rule and the merge command. Read only.",
+  _e("knowledge concepts list-duplicates", "List the pairs of accepted concepts in which one duplicates the other, with the rule and the merge command. Read only.",
      "[--kind KIND] [--json]", "operator", "reads", "tag-and-link"),
-  _e("knowledge entities registry", "Write the entity registry JSON for `knowledge extract-entities --registry`.", "--out FILE [--vocabulary FILE]", "operator", "reads", ""),
-  _e("knowledge query", "Query the shared knowledge engine: ranked records around a query text or anchors. Prints one JSON object; with no query it still succeeds, with an empty one.",
+  _e("knowledge concepts write-registry", "Write the entity registry JSON for `knowledge extract-entities --registry`.", "--out FILE [--vocabulary FILE]", "operator", "reads", ""),
+  _e("knowledge corpus query", "Query the shared knowledge engine: ranked records around a query text or anchors. Prints one JSON object; with no query it still succeeds, with an empty one.",
      "(--query TEXT | --anchor KIND:ID [--anchor ...] | --input FILE|-) [--profile researcher|reporter|reporting|editor|reviewer|chat] [--format structured|markdown|both] "
      "[--site HOST] [--max-tokens N] [--depth N] [--top-k N] [--include-kind KIND ...] [--exclude-kind KIND ...] [--execution auto|remote|local]",
      "both", "reads", "find"),
@@ -177,14 +197,14 @@ _ENTRIES = dict([
   _e("system config set-publish-approval", "Show or set the site's publish approval setting.", "show | set --approval required|not_required [--dry-run] [--json]", "operator", _DRY, ""),
   _e("system deployments start-rebuild", "Trigger an Amplify rebuild of the reader or staging site.", "(--reader | --staging) [--app-id ID] [--branch B]", "operator", "writes", ""),
   # ---- concepts / corpora -----------------------------------------------------------------------------------
-  _e("knowledge concepts migrate-concept-tags", "Operator: move legacy related_to concept tags to tagged_with. Dry run by default.", "[--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]", "operator", "unknown", ""),
-  _e("knowledge concepts label-backfill", "Operator: give every concept its language and its name rows (the names it is found by). Run once after the release that adds them; the stream consumer keeps them true afterwards. Dry run by default.", "[--limit N] [--apply] [--json]", "operator", "apply", ""),
-  _e("knowledge concepts localize", "Name one concept in other languages: the glossary, the house model and the bilingual judge make its label; a clean one is current, a held one raises a review request.", "(--concept NAME|#HASHTAG|NODEKEY --language TAG [--language TAG ...] | --needed [--language TAG ...] [--sweep] [--ceiling-usd N]) [--dry-run] [--json]", "operator", "dry-run", ""),
-  _e("knowledge concepts labels", "Show every name of one concept in every language: role, text, origin, state.", "--concept NAME|#HASHTAG|NODEKEY [--json]", "both", "reads", ""),
+  _e("knowledge concepts migrate-tags", "Operator: move legacy related_to concept tags to tagged_with. Dry run by default.", "[--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]", "operator", "unknown", ""),
+  _e("knowledge concepts backfill-labels", "Operator: give every concept its language and its name rows (the names it is found by). Run once after the release that adds them; the stream consumer keeps them true afterwards. Dry run by default.", "[--limit N] [--apply] [--json]", "operator", "apply", ""),
+  _e("knowledge concepts localize-labels", "Name one concept in other languages: the glossary, the house model and the bilingual judge make its label; a clean one is current, a held one raises a review request.", "(--concept NAME|#HASHTAG|NODEKEY --language TAG [--language TAG ...] | --needed [--language TAG ...] [--sweep] [--ceiling-usd N]) [--dry-run] [--json]", "operator", "dry-run", ""),
+  _e("knowledge concepts list-labels", "Show every name of one concept in every language: role, text, origin, state.", "--concept NAME|#HASHTAG|NODEKEY [--json]", "both", "reads", ""),
   _e("system corpora check-local", "Show a corpus's local and cloud state.", "--corpus-key KEY [--config STEERING.yml] [--force] [--json]", "operator", "reads", ""),
   # ---- items ------------------------------------------------------------------------------------------------------
   # ---- editorial --------------------------------------------------------------------------------------------------
-  _e("editorial check-drafts", "Check every unpublished draft version not yet checked.", "[--limit N] [--dry-run]", "operator", _DRY, ""),
+  _e("guidelines check-unchecked-drafts", "Check every unpublished draft version not yet checked.", "[--limit N] [--dry-run]", "operator", _DRY, ""),
   # ---- guidelines (the operation table, src/papyrus_content/images/operations.py, is the source of the flags; a test keeps these in step) -------------
   # ---- ratings (the operation table is the source of the flags; a test keeps these in step) -----------------------------------------------
   # ---- figures (render reads the site's design system and writes local files only) -------------------------------------
@@ -387,26 +407,14 @@ def _drafted(path: str) -> Usage | None:
 
 
 GROUP_ORDER = {
-  "references": ["search", "list", "make-catalog", "create-from-catalog", "link", "check-links", "suggest-links"],
   "stories": ["list-scheduled", "suggest-publish-time", "suggest-links", "list-link-problems", "check-lenses", "measure-text", "add-note"],
   "pods": ["create", "generate-ids", "check", "build", "load"],
   "system account": ["plan", "apply", "write-stacks-file"],
-  "knowledge": ["concepts", "entities", "query"],
-  "knowledge concepts": ["import-types", "backfill", "labels", "localize"],
-  "knowledge entities": ["link"],
   "system pages": ["rerender", "project", "inspect", "update-live", "create-renditions"],
 }
 
 
 GROUP_SUMMARIES = {
-  "knowledge concepts": "Relation-maintenance imports and label commands (operator); search, show, related, adopt and merge are `papyrus knowledge concepts <verb>` in the grammar.",
-  "knowledge entities": "Link, rename, describe and add concepts (generated entities); approve or reject with `knowledge proposals`.",
-  "knowledge clusters": "Name a topic cluster (operator); list, approve and reject with `knowledge proposals`.",
-  "knowledge topics": "Category and topic steering (operator).",
-  "knowledge ontology": "Ontology maintenance (operator).",
-  "knowledge wiki": "Public wiki pages: sync and publish (operator).",
-  "knowledge run": "Undo or restore a knowledge run (operator).",
-  "knowledge corpus": "Export the published items of a site as a Biblicus-ready folder.",
 }
 GROUP_SUMMARIES["pods"] = "A folder of Markdown notes as a pod: create, generate-ids, check, build and load. Only load signs in to a site."
 GROUP_SUMMARIES["system account"] = "A customer's AWS account as one checked-in definition: plan and apply read the live account and report no changes or the drift; write-stacks-file writes the deployer's config from it."
@@ -418,8 +426,6 @@ def _legacy(path: list[str]) -> Usage | None:
   if len(path) < 2:
     return None
   text = COMMAND_USAGE.get((path[-2], path[-1]))
-  if path[:2] == ["knowledge", "concepts"] and len(path) == 3:
-    text = text or COMMAND_USAGE.get(("relations", path[2]))
   if not text:
     return None
   return Usage(" ".join(path), "", text, "unverified", "unknown")

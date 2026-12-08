@@ -4,7 +4,7 @@ The standard front end renders the publication's knowledge snapshot (trending en
 
 ## Data
 
-`papyrus knowledge snapshot` writes these files into the site store (or a directory). A projection reads them and never writes them.
+`papyrus knowledge snapshot write` writes these files into the site store (or a directory). A projection reads them and never writes them.
 
 | File | Read by |
 |---|---|

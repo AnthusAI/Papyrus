@@ -118,7 +118,7 @@ Biblicus snapshot metadata on the attachment so agents can see which extractor,
 configuration, and stage produced the selected text. Do not copy that text into
 `Reference.metadata`, `Message.body`, or a raw payload.
 
-Use `references process-status` to distinguish `snapshot_extracted` from
+Use `references show-process-status` to distinguish `snapshot_extracted` from
 `text_ready`. A snapshot-only reference still needs `process-attach-extracted-text` to
 register the selected snapshot path before it is eligible for analysis
 manifests.
@@ -181,7 +181,7 @@ extraction for accessioned sources and registers snapshot-backed text artifacts 
 extracted text in DynamoDB.
 
 YouTube references (`video/youtube`, `youtu.be`, `watch?v=`) skip PDF accession.
-Use `references process-fetch-url-text` to pull transcript markdown via
+Use `references extract-text` to pull transcript markdown via
 Biblicus/MarkItDown. Caption fetches can hit YouTube rate limits; Biblicus retries
 with long exponential backoff (default up to one hour). Tune with:
 
@@ -247,7 +247,7 @@ then ask for or record the human decision.
 Useful inspection command:
 
 ```bash
-poetry run papyrus references process-status \
+poetry run papyrus references show-process-status \
   --config corpora/papyrus-steering.yml \
   --corpus-key <corpus-key> \
   --status pending \
@@ -476,27 +476,27 @@ what makes the prospect visible as a pending or rejected `Reference`.
 Export accepted-only manifests before analysis runs:
 
 ```bash
-poetry run papyrus references process-status \
+poetry run papyrus references show-process-status \
   --config corpora/papyrus-steering.yml \
   --corpus-key <corpus-key> \
   --status all
 
-poetry run papyrus references process-create-accession-assignments \
+poetry run papyrus references create-accession-assignments \
   --config corpora/papyrus-steering.yml \
   --corpus-key <corpus-key> \
   --status pending \
 
 
-poetry run papyrus references process-accession-now \
+poetry run papyrus references run-accession-now \
   --reference <reference-id> \
   --assignee-key <worker-run-id>
 
-poetry run papyrus references process-extract-text-now \
+poetry run papyrus references extract-text-now \
   --config corpora/papyrus-steering.yml \
   --corpus-key <corpus-key> \
   --assignee-key <worker-run-id>
 
-poetry run papyrus references process-attach-extracted-text \
+poetry run papyrus references attach-extracted-text \
   --config corpora/papyrus-steering.yml \
   --corpus-key <corpus-key> \
   --max-count 10 \

@@ -34,9 +34,12 @@ from papyrus_content.steering import load_steering_config, require_corpus_config
 class PapyrusContentTests(unittest.TestCase):
     def test_is_ported_command(self) -> None:
         self.assertTrue(papyrus_content_cli.is_ported_command("corpora", "status"))
-        self.assertTrue(papyrus_content_cli.is_ported_command("references", "create-from-catalog"))
-        self.assertTrue(papyrus_content_cli.is_ported_command("references", "process-status"))
-        self.assertTrue(papyrus_content_cli.is_ported_command("references", "process-accession-now"))
+        # The references commands moved to the grammar (legacy-routes slice): the content dispatcher no longer serves them; each is a verb under its new words.
+        for old in ("create-from-catalog", "process-status", "process-accession-now", "duplicates", "label"):
+            self.assertFalse(papyrus_content_cli.is_ported_command("references", old))
+        from papyrus_content.command_registry import BY_PATH as VERBS
+        for new in ("create-from-catalog", "show-process-status", "run-accession-now", "list-duplicates", "add-label"):
+            self.assertTrue(VERBS[("references", new)].cli_function, new)
         self.assertTrue(papyrus_content_cli.is_ported_command("content", "inspect"))
         self.assertTrue(papyrus_content_cli.is_ported_command("content", "seed-edition"))
         self.assertFalse(papyrus_content_cli.is_ported_command("references", "register-catalog"))
@@ -50,6 +53,13 @@ class PapyrusContentTests(unittest.TestCase):
         self.assertEqual(FORMER_BY_WORDS[("editorial", "check")].new, ("guidelines run-editorial-checks",))
         self.assertEqual(FORMER_BY_WORDS[("editorial", "suggest")].new, ("guidelines suggest-rewrite",))
         self.assertFalse(papyrus_content_cli.is_ported_command("editorial", "diagnose"))
+        # The rest of the editorial group moved to guidelines (legacy-routes slice): every old word has a Former and the new words are verbs.
+        for old, new in (("pack", "show-policy-pack"), ("import", "import-style-profile"), ("copy-edit", "apply-copy-edits"), ("check-drafts", "check-unchecked-drafts"), ("context", "show-editorial-context")):
+            self.assertFalse(papyrus_content_cli.is_ported_command("editorial", old))
+            self.assertEqual(FORMER_BY_WORDS[("editorial", old)].new, (f"guidelines {new}",))
+            self.assertIn(("guidelines", new), BY_PATH)
+        self.assertEqual(FORMER_BY_WORDS[("editorial", "policies", "add")].new, ("guidelines add-policies",))
+        self.assertEqual(FORMER_BY_WORDS[("editorial",)].new, ())
 
     def test_seed_edition_payload_builds_current_edition_records(self) -> None:
         payload = load_seed_payload(REPO_ROOT / "amplify" / "seed" / "seed-edition-content.json")

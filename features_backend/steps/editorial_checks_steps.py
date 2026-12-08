@@ -627,7 +627,7 @@ def step_run_skipped(context):
     assert lane["status"] == "skipped" and "mission" in lane["reason"], lane
 
 
-# --- papyrus editorial policies add / export ----------------------------------------
+# --- papyrus guidelines add-policies / export ----------------------------------------
 
 
 def _run_policies(context, **options):
@@ -679,7 +679,7 @@ def step_bad_threshold(context):
     context.pack_path.write_text(json.dumps(pack))
 
 
-@when("an operator adds the pack with papyrus editorial policies add")
+@when("an operator adds the pack with papyrus guidelines add-policies")
 def step_add_pack(context):
     _run_policies(context, action="add", file=str(context.pack_path), actor="ryan")
 

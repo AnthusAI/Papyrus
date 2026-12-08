@@ -145,13 +145,13 @@ duplicate extracted text into a second canonical location.
 4. Materialize configured corpora and semantic relation types in Papyrus.
 
    ```bash
-   poetry run papyrus knowledge topics sandbox-steering-config \
+   poetry run papyrus knowledge topics write-sandbox-steering-config \
      --config corpora/papyrus-steering.yml \
      --output .papyrus-runs/<run-id>/sandbox-steering.yml
 
    poetry run papyrus knowledge topics import-config --config <steering.yml>
    poetry run papyrus knowledge sections import-from-file --config corpora/example-newsroom-sections.yml
-   poetry run papyrus knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml
+   poetry run papyrus knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml
    ```
 
 5. Register source materials into the GraphQL workflow. This creates a
@@ -190,27 +190,27 @@ duplicate extracted text into a second canonical location.
    means a snapshot-backed attachment exists.
 
    ```bash
-   poetry run papyrus references process-status \
+   poetry run papyrus references show-process-status \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --status all
 
-   poetry run papyrus references process-create-accession-assignments \
+   poetry run papyrus references create-accession-assignments \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --status pending \
 
 
-   poetry run papyrus references process-accession-now \
+   poetry run papyrus references run-accession-now \
      --reference <reference-id> \
      --assignee-key <worker-run-id>
 
-   poetry run papyrus references process-extract-text-now \
+   poetry run papyrus references extract-text-now \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --assignee-key <worker-run-id>
 
-   poetry run papyrus references process-attach-extracted-text \
+   poetry run papyrus references attach-extracted-text \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --max-count 10 \
@@ -313,12 +313,12 @@ Use a draft category set when the generated topic set is close but not useful
 enough. Draft edits do not mutate the current accepted set until promotion:
 
 ```bash
-poetry run papyrus knowledge topics draft-create \
+poetry run papyrus knowledge topics create-draft \
   --from-category-set <current-category-set-id> \
   --title "Initial topic sculpting pass" \
 
 
-poetry run papyrus knowledge topics draft-add-topic \
+poetry run papyrus knowledge topics add-draft-topic \
   --category-set <draft-category-set-id> \
   --display-name "<expected topic>" \
   --short-title "<one-or-two-word label>" \
@@ -330,7 +330,7 @@ Manually label accepted references as authoritative examples for draft or
 current topics:
 
 ```bash
-poetry run papyrus references label \
+poetry run papyrus references add-label \
   --reference <accepted-reference-id-or-external-item-id> \
   --category <category-key-or-lineage-id> \
   --category-set <draft-or-current-category-set-id> \

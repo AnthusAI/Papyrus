@@ -40,7 +40,7 @@ def latest_run(data: KnowledgeData) -> tuple[str, str | None, list[Cluster]]:
     """The newest cluster run and its clusters (the run with the latest date, as the clusters file picks it)."""
     runs = sorted((cluster.run_as_of or "", cluster.run_id) for cluster in data.clusters if cluster.run_id)
     if not runs:
-        raise ArchiveError("No cluster run is published, so there is no cluster identity to archive. Run `papyrus knowledge publish-run` first.")
+        raise ArchiveError("No cluster run is published, so there is no cluster identity to archive. Run `papyrus knowledge runs publish` first.")
     run_id = runs[-1][1]
     clusters = [cluster for cluster in data.clusters if cluster.run_id == run_id]
     return run_id, runs[-1][0] or None, clusters

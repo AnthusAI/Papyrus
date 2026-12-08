@@ -224,7 +224,7 @@ def test_a_file_for_the_chosen_site_still_supplies_its_bucket_and_pool(monkeypat
 # --- the flag -----------------------------------------------------------------------------------
 
 def test_the_leading_site_flag_sets_the_site_and_is_removed(monkeypatch):
-    assert _consume_leading_flags(['--site', 'a.anth.us', 'editorial', 'context']) == ['editorial', 'context']
+    assert _consume_leading_flags(['--site', 'a.anth.us', 'guidelines', 'show-editorial-context']) == ['guidelines', 'show-editorial-context']
     assert __import__('os').environ['PAPYRUS_SITE'] == 'a.anth.us'
     assert _consume_leading_flags(['--site=b.anth.us', 'references', 'list']) == ['references', 'list']
     assert __import__('os').environ['PAPYRUS_SITE'] == 'b.anth.us'
@@ -397,7 +397,7 @@ def test_the_real_dispatcher_gives_the_hint(monkeypatch, capsys):
     from papyrus.cli import main
     sign_in(A)
     monkeypatch.setattr(site_document, 'fetch', lambda origin, **k: {'papyrus_version': '99.0.0'})
-    assert main(['editorial', 'no-such-command']) == 2
+    assert main(['nonsense', 'no-such-command']) == 2
     assert 'Upgrade with `pipx upgrade papyrus-newsroom`' in capsys.readouterr().err
 
 

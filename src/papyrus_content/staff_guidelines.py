@@ -190,3 +190,15 @@ class StaffGuidelineCommands(_Operations):
         except (OSError, ValueError) as error:
             raise _errors().InvalidArgument(str(error), field="dir") from error
         return {"kind": kind, "dir": dir, "files": sorted(files), "itemId": found["itemId"], "versionNumber": found["versionNumber"], "contentHash": found["contentHash"]}
+
+    # --- guidelines operator commands (legacy-routes slice) ---
+    def guideline_editorial_context(self, principal, *, section: str | None = None, story: str | None = None, assignment: str | None = None, maxCharacters: int | None = None) -> dict:
+        from .editorial_context import resolve_editorial_context
+        from .env import graphql_endpoint
+
+        try:
+            return resolve_editorial_context(self.client, endpoint=getattr(self.client, "endpoint", None) or graphql_endpoint(), section_id=section, story_lineage_id=story,
+                                             assignment_id=assignment, max_characters=maxCharacters or 0, include_visual_style=True, include_design_system=True, include_guidelines=True)
+        except ValueError as error:
+            raise _errors().InvalidArgument(str(error).splitlines()[0]) from error
+    # --- end guidelines operator commands ---

@@ -1,7 +1,6 @@
 """Resolve private editorial policy once; render the same contract for agents and workers."""
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -256,21 +255,6 @@ def configured_context(*, publication_key=None, section_id=None, story_lineage_i
     return resolve_editorial_context(client, endpoint=graphql_endpoint(), publication_key=publication_key,
                                      section_id=section_id, story_lineage_id=story_lineage_id,
                                      assignment_id=assignment_id, max_characters=max_characters, include_visual_style=True, include_design_system=True, include_guidelines=True)
-
-
-def editorial_context_command(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog='papyrus editorial context')
-    parser.add_argument('--backend', choices=['cloud'], default='cloud')
-    parser.add_argument('--publication', help='Optional assertion of the hosted publication key.')
-    parser.add_argument('--section')
-    parser.add_argument('--story')
-    parser.add_argument('--assignment')
-    parser.add_argument('--max-characters', type=int, default=0)
-    parser.add_argument('--format', choices=['json', 'text'], default='json')
-    args = parser.parse_args(flags)
-    pack = configured_context(publication_key=args.publication, section_id=args.section, story_lineage_id=args.story,
-                              assignment_id=args.assignment, max_characters=args.max_characters)
-    print(json.dumps(pack, indent=2, ensure_ascii=False) if args.format == 'json' else pack['text'])
 
 
 EDITORIAL_WORKER_ALIASES = frozenset({'assignments.run-research', 'assignments.run-reporting', 'story-cycle.research', 'story-cycle.reporting'})

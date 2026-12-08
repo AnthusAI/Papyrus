@@ -22,74 +22,12 @@ from .accession import (
     reference_accession_assignment_id,
 )
 from .assignments import apply_assignment_action
-from .editorial_commands import (
-    editorial_check_drafts,
-    editorial_import,
-    editorial_pack,
-    editorial_policies,
-)
-from .categories_commands import (
-    categories_draft_add_topic,
-    categories_draft_archive_topic,
-    categories_draft_create,
-    categories_draft_promote,
-    categories_draft_update_topic,
-    categories_export_category_set,
-    categories_export_category_tree,
-    categories_export_classifier_seed_manifest,
-    categories_export_lexical_steering,
-    categories_export_steering_feedback,
-    categories_import_config,
-    categories_import_projection,
-    categories_import_steering,
-    categories_rebuild_roots,
-    categories_rebuild_roots_promote,
-    categories_review_proposal,
-    categories_reset,
-    categories_run_curation_cycle,
-    categories_sandbox_steering_config,
-)
 from .content_commands import content_inspect, content_list, content_schema_check
 from .item_content_commands import (
     content_backfill_item_body_attachments,
     content_scrub_item_inline_body,
 )
-from .relations_commands import relations_backfill, relations_import_types
 from .reference_reads import attachments_for_references, reference_by_token
-from .references_commands import (
-    references_attach_extracted_text,
-    references_backfill_corpus_storage_paths,
-    references_backfill_feed_keys,
-    references_backfill_reviewed_feed_key,
-    references_create_doi_backfill_assignment,
-    references_duplicates,
-    references_create_identifier_backfill_assignment,
-    references_curate_recent,
-    references_discover_citation_led,
-    references_doi_backfill_now,
-    references_execute_doi_backfill,
-    references_execute_identifier_backfill,
-    references_export_analysis_manifest,
-    references_export_scope_training,
-    references_extract_text_now,
-    references_find_pdf_url_text_queue,
-    references_find_url_text,
-    references_fetch_pdf_url_text_queue,
-    references_recount_citation_counts,
-    references_process_dedupe_identifiers,
-    references_process_resolve_citation_stubs,
-    references_filter_extracted_text,
-    references_fetch_url_text,
-    references_generate_metadata_from_text,
-    references_identifier_backfill_now,
-    references_label,
-    references_labels,
-    references_promote,
-    references_list_predictions,
-    references_review_classification,
-    references_review_curation,
-    references_unlabel,
-)
 from .catalog import (
     assert_reference_catalog_plan_safety,
     build_prepared_reference_catalog,
@@ -146,8 +84,6 @@ from .preview_upload_commands import content_upload_preview
 from .project_commands import content_project
 from .command_registry import GENERATED_CLI_ROUTES
 from .registered_commands import run_registered_command
-from .knowledge_snapshot.commands import KNOWLEDGE_COMMANDS
-from .knowledge_wiki.commands import WIKI_COMMANDS
 from .renditions_commands import content_renditions
 from .publish_commands import content_publish, content_rebuild, content_unpublish
 from .markus_renderer.commands import markus_build
@@ -178,118 +114,11 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "content:rerender",
         "content:update-live",
         "content:inspect-page",
-        *(f"knowledge:{name}" for name in (*KNOWLEDGE_COMMANDS, *WIKI_COMMANDS)),
         "content:renditions",
         "corpora:status",
         "corpora:worker-bootstrap",
         "corpora:sync-from-cloud",
         "corpora:sync-to-cloud",
-        "references:make-catalog",
-        "references:prepare-catalog",
-        "references:create-from-catalog",
-        "references:create-from-catalog-split",
-        "references:process-status",
-        "references:process-create-accession-assignments",
-        "references:process-accession-now",
-        "references:review-curation",
-        "references:request-delegation",
-        "references:link",
-        "references:check-links",
-        "references:list-predictions",
-        "references:audit",
-        "references:auto-accept",
-        "references:accept-linked",
-        "references:suggest-links",
-        "references:retire-junk-suggestions",
-        "references:review-classification",
-        "references:label",
-        "references:unlabel",
-        "references:labels",
-        "references:promote",
-        "references:find-fetch-url-text",
-        "references:find-fetch-pdf-queue",
-        "references:find-discover-citation-led",
-        "references:curate-recent",
-        "references:process-extract-text-now",
-        "references:process-attach-extracted-text",
-        "references:process-fetch-url-text",
-        "references:process-fetch-pdf-queue",
-        "references:process-recount-citation-counts",
-        "references:process-dedupe-identifiers",
-        "references:find-resolve-citation-stubs",
-        "references:process-filter-text",
-        "references:process-generate-metadata",
-        "references:create-doi-backfill-assignment",
-        "references:doi-backfill-now",
-        "references:execute-doi-backfill",
-        "references:create-identifier-backfill-assignment",
-        "references:identifier-backfill-now",
-        "references:execute-identifier-backfill",
-        "references:export-analysis-manifest",
-        "references:export-scope-training",
-        "references:decide-relevance",
-        "references:enrich-images",
-        "references:curate",
-        "references:backfill-publication-dates",
-        "references:decide-site-sections",
-        "references:auto-section",
-        "references:export-relevance-recording",
-        "references:freeze-priming-held-out",
-        "references:prove-priming",
-        "references:freeze-priming-cross-validation",
-        "references:backfill-vote-details",
-        "references:prove-priming-cross-validated",
-        "references:prove-site-sections",
-        "references:backfill-reviewed-feed-key",
-        "references:duplicates",
-        "references:backfill-monitor-deliveries",
-        "references:backfill-feed-keys",
-        "references:backfill-medium",
-        "references:backfill-word-index",
-        "references:backfill-public-fields",
-        "references:queue-predictions",
-        "references:queue-enrichment",
-        "references:retire-citation-stubs",
-        "references:backfill-corpus-storage-paths",
-        "relations:import-types",
-        "relations:backfill",
-        "relations:migrate-concept-tags",
-        "relations:label-backfill",
-        "relations:localize",
-        "relations:labels",
-        "ontology:preflight",
-        "ontology:rank",
-        "ontology:status",
-        "ontology:explain",
-        "ontology:profile",
-        "ontology:associate",
-        "ontology:dedupe",
-        "ontology:recompute-authority",
-        "ontology:doctor",
-        "categories:import-steering",
-        "categories:import-config",
-        "categories:sandbox-steering-config",
-        "categories:export-category-set",
-        "categories:export-category-tree",
-        "categories:export-steering-feedback",
-        "categories:export-lexical-steering",
-        "categories:export-classifier-seed-manifest",
-        "categories:import-projection",
-        "categories:draft-create",
-        "categories:draft-add-topic",
-        "categories:draft-update-topic",
-        "categories:draft-archive-topic",
-        "categories:draft-promote",
-        "categories:rebuild-roots",
-        "categories:rebuild-roots-promote",
-        "categories:review-proposal",
-        "categories:reset",
-        "categories:run-curation-cycle",
-        "editorial:pack",
-        "editorial:import",
-        "editorial:policies",
-        "editorial:copy-edit",
-        "editorial:check-drafts",
         "renderers:markus-build",
     }
 )
@@ -391,8 +220,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
     elif route == "content:rerender":
         from .page_refresh.cli import content_rerender
         content_rerender(flags)
-    elif group == "knowledge":
-        {**KNOWLEDGE_COMMANDS, **WIKI_COMMANDS}[command](flags)
     elif route == "content:renditions":
         content_renditions(flags)
     elif route == "corpora:status":
@@ -403,278 +230,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         corpora_sync(flags, direction="from-cloud")
     elif route == "corpora:sync-to-cloud":
         corpora_sync(flags, direction="to-cloud")
-    elif route == "references:make-catalog":
-        references_make_catalog(flags)
-    elif route == "references:prepare-catalog":
-        references_prepare_catalog(flags)
-    elif route == "references:create-from-catalog":
-        references_register_catalog(flags)
-    elif route == "references:create-from-catalog-split":
-        references_register_catalog_split(flags)
-    elif route == "references:process-status":
-        require_reference_process_runtime("references process-status")
-        references_source_status(flags)
-    elif route == "references:process-create-accession-assignments":
-        require_reference_process_runtime("references process-create-accession-assignments")
-        references_create_accession_assignments(flags)
-    elif route == "references:process-accession-now":
-        require_reference_process_runtime("references process-accession-now")
-        references_accession_now(flags)
-    elif route == "references:request-delegation":
-        from .references_commands import references_request_delegation
-        references_request_delegation(flags)
-    elif route == "references:link":
-        from .signed_in_concepts import references_link
-        references_link(flags)
-    elif route == "references:review-curation":
-        references_review_curation(flags)
-    elif route == "references:list-predictions":
-        references_list_predictions(flags)
-    elif route == "references:audit":
-        from .relevance_audit import references_audit
-        references_audit(flags)
-    elif route == "references:auto-accept":
-        from .references_commands import references_auto_accept
-        references_auto_accept(flags)
-    elif route == "references:accept-linked":
-        from .references_commands import references_accept_linked
-        references_accept_linked(flags)
-    elif route == "references:suggest-links":
-        from .references_commands import references_suggest_links
-        references_suggest_links(flags)
-    elif route == "references:retire-junk-suggestions":
-        from .references_commands import references_retire_junk_suggestions
-        references_retire_junk_suggestions(flags)
-    elif route == "references:review-classification":
-        references_review_classification(flags)
-    elif route == "references:label":
-        references_label(flags)
-    elif route == "references:unlabel":
-        references_unlabel(flags)
-    elif route == "references:labels":
-        references_labels(flags)
-    elif route == "references:promote":
-        references_promote(flags)
-    elif route == "references:find-fetch-url-text":
-        require_reference_process_runtime("references find-fetch-url-text")
-        references_find_url_text(flags)
-    elif route == "references:find-fetch-pdf-queue":
-        require_reference_process_runtime("references find-fetch-pdf-queue")
-        references_find_pdf_url_text_queue(flags)
-    elif route == "references:find-discover-citation-led":
-        references_discover_citation_led(flags)
-    elif route == "references:curate-recent":
-        references_curate_recent(flags)
-    elif route == "references:process-extract-text-now":
-        require_reference_process_runtime("references process-extract-text-now")
-        references_extract_text_now(flags)
-    elif route == "references:process-attach-extracted-text":
-        require_reference_process_runtime("references process-attach-extracted-text")
-        references_attach_extracted_text(flags)
-    elif route == "references:process-fetch-url-text":
-        require_reference_process_runtime("references process-fetch-url-text")
-        references_fetch_url_text(flags)
-    elif route == "references:process-fetch-pdf-queue":
-        require_reference_process_runtime("references process-fetch-pdf-queue")
-        references_fetch_pdf_url_text_queue(flags)
-    elif route == "references:process-recount-citation-counts":
-        require_reference_process_runtime("references process-recount-citation-counts")
-        references_recount_citation_counts(flags)
-    elif route == "references:process-dedupe-identifiers":
-        require_reference_process_runtime("references process-dedupe-identifiers")
-        references_process_dedupe_identifiers(flags)
-    elif route == "references:find-resolve-citation-stubs":
-        require_reference_process_runtime("references find-resolve-citation-stubs")
-        references_process_resolve_citation_stubs(flags)
-    elif route == "references:process-filter-text":
-        require_reference_process_runtime("references process-filter-text")
-        references_filter_extracted_text(flags)
-    elif route == "references:process-generate-metadata":
-        require_reference_process_runtime("references process-generate-metadata")
-        references_generate_metadata_from_text(flags)
-    elif route == "references:create-doi-backfill-assignment":
-        references_create_doi_backfill_assignment(flags)
-    elif route == "references:doi-backfill-now":
-        references_doi_backfill_now(flags)
-    elif route == "references:execute-doi-backfill":
-        references_execute_doi_backfill(flags)
-    elif route == "references:create-identifier-backfill-assignment":
-        references_create_identifier_backfill_assignment(flags)
-    elif route == "references:identifier-backfill-now":
-        references_identifier_backfill_now(flags)
-    elif route == "references:execute-identifier-backfill":
-        references_execute_identifier_backfill(flags)
-    elif route == "references:export-analysis-manifest":
-        references_export_analysis_manifest(flags)
-    elif route == "references:export-scope-training":
-        references_export_scope_training(flags)
-    elif route == "references:curate":
-        from .reference_curation import references_curate
-        references_curate(flags)
-    elif route == "references:backfill-publication-dates":
-        from .reference_curation import references_backfill_publication_dates
-        references_backfill_publication_dates(flags)
-    elif route == "references:enrich-images":
-        from .reference_images import references_enrich_images
-        references_enrich_images(flags)
-    elif route == "references:decide-relevance":
-        from .relevance_sweep import references_decide_relevance
-        references_decide_relevance(flags)
-    elif route == "references:decide-site-sections":
-        from .site_sweep import references_decide_site_sections
-        references_decide_site_sections(flags)
-    elif route == "references:auto-section":
-        from .site_auto_section import references_auto_section
-        references_auto_section(flags)
-    elif route == "references:export-relevance-recording":
-        from .relevance_recording import references_export_relevance_recording
-        references_export_relevance_recording(flags)
-    elif route == "references:freeze-priming-held-out":
-        from .priming_proof import references_freeze_priming_held_out
-        references_freeze_priming_held_out(flags)
-    elif route == "references:prove-priming":
-        from .priming_proof import references_prove_priming
-        references_prove_priming(flags)
-    elif route == "references:backfill-vote-details":
-        from .reference_vote_backfill import references_backfill_vote_details
-        references_backfill_vote_details(flags)
-    elif route == "references:freeze-priming-cross-validation":
-        from .priming_proof import references_freeze_priming_cross_validation
-        references_freeze_priming_cross_validation(flags)
-    elif route == "references:prove-priming-cross-validated":
-        from .priming_proof import references_prove_priming_cross_validated
-        references_prove_priming_cross_validated(flags)
-    elif route == "references:prove-site-sections":
-        from .section_proof import references_prove_site_sections
-        references_prove_site_sections(flags)
-    elif route == "references:backfill-monitor-deliveries":
-        from .monitor_delivery_backfill import references_backfill_monitor_deliveries
-        references_backfill_monitor_deliveries(flags)
-    elif route == "references:backfill-reviewed-feed-key":
-        references_backfill_reviewed_feed_key(flags)
-    elif route == "references:duplicates":
-        references_duplicates(flags)
-    elif route == "references:backfill-feed-keys":
-        references_backfill_feed_keys(flags)
-    elif route == "references:backfill-medium":
-        from .references_commands import references_backfill_medium
-        references_backfill_medium(flags)
-    elif route == "references:backfill-word-index":
-        from .references_commands import references_backfill_word_index
-        references_backfill_word_index(flags)
-    elif route == "references:backfill-public-fields":
-        from .references_commands import references_backfill_public_fields
-        references_backfill_public_fields(flags)
-    elif route == "references:queue-predictions":
-        from .references_commands import references_queue_predictions
-        references_queue_predictions(flags)
-    elif route == "references:queue-enrichment":
-        from .references_commands import references_queue_enrichment
-        references_queue_enrichment(flags)
-    elif route == "references:retire-citation-stubs":
-        from .references_commands import references_retire_citation_stubs
-        references_retire_citation_stubs(flags)
-    elif route == "references:backfill-corpus-storage-paths":
-        references_backfill_corpus_storage_paths(flags)
-    elif route == "references:check-links":
-        from . import concept_tags_commands
-
-        concept_tags_commands.references_check_links(flags)
-    elif route == "relations:import-types":
-        relations_import_types(flags)
-    elif route == "relations:backfill":
-        relations_backfill(flags)
-    elif route == "relations:migrate-concept-tags":
-        from .relations_commands import relations_migrate_concept_tags
-
-        relations_migrate_concept_tags(flags)
-    elif route in ("relations:label-backfill", "relations:labels", "relations:localize"):
-        from . import entity_labels_commands
-
-        {"relations:label-backfill": entity_labels_commands.relations_label_backfill, "relations:labels": entity_labels_commands.relations_labels,
-         "relations:localize": entity_labels_commands.relations_localize}[route](flags)
-    elif route.startswith("ontology:"):
-        from .ontology_enrichment import (
-            ontology_associate,
-            ontology_dedupe,
-            ontology_doctor,
-            ontology_explain,
-            ontology_preflight,
-            ontology_profile,
-            ontology_rank,
-            ontology_recompute_authority,
-            ontology_status,
-        )
-
-        if route == "ontology:preflight":
-            ontology_preflight(flags)
-        elif route == "ontology:rank":
-            ontology_rank(flags)
-        elif route == "ontology:status":
-            ontology_status(flags)
-        elif route == "ontology:explain":
-            ontology_explain(flags)
-        elif route == "ontology:profile":
-            ontology_profile(flags)
-        elif route == "ontology:associate":
-            ontology_associate(flags)
-        elif route == "ontology:dedupe":
-            ontology_dedupe(flags)
-        elif route == "ontology:recompute-authority":
-            ontology_recompute_authority(flags)
-        elif route == "ontology:doctor":
-            ontology_doctor(flags)
-        else:
-            raise ValueError(f"Unsupported ontology command: {route}")
-    elif route == "categories:import-steering":
-        categories_import_steering(flags)
-    elif route == "categories:import-config":
-        categories_import_config(flags)
-    elif route == "categories:sandbox-steering-config":
-        categories_sandbox_steering_config(flags)
-    elif route == "categories:export-category-set":
-        categories_export_category_set(flags)
-    elif route == "categories:export-category-tree":
-        categories_export_category_tree(flags)
-    elif route == "categories:export-steering-feedback":
-        categories_export_steering_feedback(flags)
-    elif route == "categories:export-lexical-steering":
-        categories_export_lexical_steering(flags)
-    elif route == "categories:export-classifier-seed-manifest":
-        categories_export_classifier_seed_manifest(flags)
-    elif route == "categories:import-projection":
-        categories_import_projection(flags)
-    elif route == "categories:draft-create":
-        categories_draft_create(flags)
-    elif route == "categories:draft-add-topic":
-        categories_draft_add_topic(flags)
-    elif route == "categories:draft-update-topic":
-        categories_draft_update_topic(flags)
-    elif route == "categories:draft-archive-topic":
-        categories_draft_archive_topic(flags)
-    elif route == "categories:draft-promote":
-        categories_draft_promote(flags)
-    elif route == "categories:rebuild-roots":
-        categories_rebuild_roots(flags)
-    elif route == "categories:rebuild-roots-promote":
-        categories_rebuild_roots_promote(flags)
-    elif route == "categories:review-proposal":
-        categories_review_proposal(flags)
-    elif route == "categories:reset":
-        categories_reset(flags)
-    elif route == "categories:run-curation-cycle":
-        categories_run_curation_cycle(flags)
-    elif route == "editorial:pack":
-        editorial_pack(flags)
-    elif route == "editorial:policies":
-        editorial_policies(flags)
-    elif route == "editorial:copy-edit":
-        from .copy_edit import run_command as copy_edit_command
-        copy_edit_command(flags)
-    elif route == "editorial:check-drafts":
-        editorial_check_drafts(flags)
-    elif route == "editorial:import":
-        editorial_import(flags)
     elif route == "renderers:markus-build":
         markus_build(flags)
     else:
@@ -891,7 +446,7 @@ def references_register_catalog_split(flags: list[str]) -> None:
 def references_source_status(flags: list[str]) -> None:
     options = parse_options(flags)
     if not options.get("corpus-key"):
-        raise ValueError("references process-status requires --corpus-key <key>.")
+        raise ValueError("references show-process-status requires --corpus-key <key>.")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_config = require_corpus_config(steering_config, options["corpus-key"], "--corpus-key")
     corpus_id = knowledge_corpus_id(corpus_config)
@@ -956,16 +511,16 @@ def references_source_status(flags: list[str]) -> None:
 
 def references_create_accession_assignments(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "references process-create-accession-assignments")
+    apply = resolve_mutation_apply(options, "references create-accession-assignments")
     if not options.get("corpus-key"):
-        raise ValueError("references process-create-accession-assignments requires --corpus-key <key>.")
+        raise ValueError("references create-accession-assignments requires --corpus-key <key>.")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_config = require_corpus_config(steering_config, options["corpus-key"], "--corpus-key")
     corpus_id = knowledge_corpus_id(corpus_config)
     status = normalize_source_status_filter(options.get("status") or "pending")
     if status == "all":
         raise ValueError(
-            "references process-create-accession-assignments requires --status pending|accepted|rejected|archived, not all."
+            "references create-accession-assignments requires --status pending|accepted|rejected|archived, not all."
         )
     client, _ = create_authoring_client()
     references = client.list_records("Reference")
@@ -1006,7 +561,7 @@ def references_create_accession_assignments(flags: list[str]) -> None:
 def references_accession_now(flags: list[str]) -> None:
     options = parse_options(flags)
     if not options.get("reference"):
-        raise ValueError("references process-accession-now requires --reference <reference-id>.")
+        raise ValueError("references run-accession-now requires --reference <reference-id>.")
     client, auth = create_authoring_client()
     reference = find_reference_for_source_accession(reference_by_token(client, options["reference"]), options["reference"])
     if not reference:
@@ -1220,7 +775,7 @@ def maybe_enrich_reference_catalog_title_subtitle(
     raise ValueError(
         "Pre-registration title/subtitle enrichment is disabled. "
         "Register references first, fetch extracted text, then run "
-        "`references process-generate-metadata`."
+        "`references generate-metadata-from-text`."
     )
 
 

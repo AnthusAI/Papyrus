@@ -5,7 +5,7 @@ Feature: A Reference carries one source quality rating from one to five
   Reference itself. Source quality is a relation in the knowledge graph from the Reference to one of five shared concepts, "one-star quality" to
   "five-star quality", and the knowledge search reads it to rank what it finds.
 
-  `papyrus references quality set` records a rating a person chose, and `papyrus references quality assess` asks a model for one. Both end in the same
+  `papyrus references curate-quality set` records a rating a person chose, and `papyrus references curate-quality assess` asks a model for one. Both end in the same
   plan. A Reference has one current rating: a new rating supersedes the old relation and never deletes it, so the history of how a Reference was rated
   stays readable. Giving the same rating again writes nothing unless the rating is asked for afresh. Each rating records who gave it, when, and why.
 

@@ -57,7 +57,7 @@ The only prompt code is `src/papyrus_content/images/prompt_skeleton.py`: the ord
 
 ## What agents read
 
-- `papyrus editorial context` includes a `visual-style` entry (publication scope, with its version and hash) when the publication has a profile.
+- `papyrus guidelines show-editorial-context` includes a `visual-style` entry (publication scope, with its version and hash) when the publication has a profile.
 - The `illustrator` context pack has a `visual_style` layer: the summary, what is never shown, the rules that cannot be loosened, and the image types, one plain line each grouped by use, followed by the instruction to choose a type before asking for a picture. The editor pack lists the types only. The reporter and copywriter packs do not have the layer. See [context packs](newsroom-context-packs.md).
 
 ## The door: the image-service function

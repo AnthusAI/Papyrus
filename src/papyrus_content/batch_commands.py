@@ -88,7 +88,7 @@ def register_catalog_batches(flags: list[str]) -> None:
             "run",
             "papyrus",
             "references",
-            "register-catalog",
+            "create-from-catalog",
             "--config",
             config_path,
             "--corpus-key",

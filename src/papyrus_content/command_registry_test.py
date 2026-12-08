@@ -357,6 +357,9 @@ NEW_NAMES = {
     "stories:clear-rating": ["stories clear-rating"],
     "stories:add-note": ["stories add-note"], "stories:suggest-links": ["stories suggest-links"], "stories:list-scheduled": ["stories list-scheduled"],   # the stories operator commands
     "stories:suggest-publish-time": ["stories suggest-publish-time"],
+    # --- references, knowledge and editorial operator commands (legacy-routes slice) ---
+    "references:link-reference": ["references link-reference"], "guidelines:show-editorial-context": ["guidelines show-editorial-context"],
+    # --- end references, knowledge and editorial operator commands ---
 }
 # PPY-50ce3b: the automation and distribution commands are each named by their route's own words
 from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
@@ -406,7 +409,7 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
     writes = {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function}
     assert writes >= {
         "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
-        "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept",
+        "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept", "references link-reference",
         "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts adopt", "knowledge concepts merge", "knowledge sections create",
         "images generate", "images select", "images apply", "images discard", "images add-style-example", "images remove-style-example", "images upload-picture",
         "figures localize", "figures save-variant", "guidelines save-version", "guidelines check-version", "guidelines set-languages", "guidelines save-files",
@@ -485,11 +488,20 @@ def _automation_formers():
     return [former for module in (assignments, procedures, monitors, announcements, reviews) for former in module.FORMER]
 
 
+# --- references, knowledge and editorial operator commands (legacy-routes slice) -----------------------------------------------------------------------------
+def _legacy_slice_formers():
+    """The Formers of the references and knowledge groups and the guidelines entries for the old ``editorial`` words."""
+    from .grammar import guidelines, knowledge, references
+
+    return [*references.FORMER, *knowledge.FORMER, *(former for former in guidelines.FORMER if former.old.split()[0] == "editorial")]
+# --- end references, knowledge and editorial operator commands ---
+
+
 def test_every_former_route_of_the_migrated_groups_points_to_a_verb_that_parses():
     from .command_grammar import CommandLineError, parse_command
     from .command_registry import BY_PATH
 
-    formers = _automation_formers()
+    formers = [*_automation_formers(), *_legacy_slice_formers()]
     assert len(formers) >= 70
     for former in formers:
         with pytest.raises(CommandLineError) as hint:
@@ -519,14 +531,15 @@ def test_no_product_text_names_a_removed_route():
     root = Path(__file__).resolve().parents[2]
     generated = {"src/papyrus_content/images/operations.py", "src/papyrus_content/images/cli_generated.py", "src/papyrus_content/images/mcp_tools.generated.json",
                  "lib/images/operations.generated.ts"}   # the operation table keeps its own command words, which the doors that serve a row still use
-    routes = sorted({former.old for former in _automation_formers()}, key=len, reverse=True)
+    routes = sorted({former.old for former in [*_automation_formers(), *_legacy_slice_formers()]}, key=len, reverse=True)
     pattern = re.compile(r"papyrus(?: --(?:auth|site|backend)(?:=\S+| \S+))* (" + "|".join(re.escape(route) for route in routes) + r")(?![\w-])")
     found = []
-    for folder in ("src", "lib", "components", "amplify"):
+    for folder in ("src", "lib", "components", "amplify", "docs", "skills", "infra", "scripts"):
         for path in (root / folder).rglob("*"):
             relative = path.relative_to(root).as_posix()
-            if (not path.is_file() or path.suffix not in (".py", ".ts", ".tsx", ".md", ".tac", ".json", ".feature") or relative in generated
-                    or "__pycache__" in relative or "node_modules" in relative or "/grammar/" in relative or relative.endswith(("_test.py", ".test.ts", ".test.tsx"))):
+            if (not path.is_file() or path.suffix not in (".py", ".ts", ".tsx", ".md", ".tac", ".json", ".feature", ".mjs", ".sh") or relative in generated
+                    or "__pycache__" in relative or "node_modules" in relative or "/grammar/" in relative or relative.startswith("docs/plans/")
+                    or relative.endswith(("_test.py", ".test.ts", ".test.tsx"))):
                 continue
             for number, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
                 if pattern.search(line):
@@ -581,10 +594,10 @@ def test_every_former_route_is_gone_from_the_cli_and_points_to_existing_words():
         for name in former.new:
             target = tuple(name.split())
             # A word in a group that is not in the grammar yet (stories, knowledge, messages) is checked when that group moves.
-            assert target in BY_PATH or target[0] not in {"images", "figures", "guidelines", "system"}, (former.old, name)
+            assert target in BY_PATH or target[0] not in {"images", "figures", "guidelines", "system", "knowledge", "references"}, (former.old, name)
     for group in ("ops", "images", "figures", "guidelines"):
         assert group not in tree
-    assert {"check", "suggest", "check-version", "languages"}.isdisjoint(tree["editorial"]) and {"pack", "import", "policies", "check-drafts", "copy-edit", "context"} <= set(tree["editorial"])
+    assert "editorial" not in tree and "references" not in tree and "knowledge" not in tree   # the references, knowledge and editorial groups are served only by the grammar
 
 
 def test_operator_verbs_keep_every_flag_of_their_old_usage_line():
@@ -691,3 +704,52 @@ def test_clear_rating_is_an_editorial_write_that_quotes_the_version_and_revision
     verb = BY_PATH[("stories", "clear-rating")]
     assert verb.lane == EDITORIAL and verb.access == "write"
     assert set(verb.command.schema_for(False)["required"]) == {"lineageId", "expectedCurrentVersionId", "expectedRevision"}
+# --- references, knowledge and editorial operator commands (legacy-routes slice) -----------------------------------------------------------------------------
+# The second words the old dispatch served for references and knowledge until this slice moved them (now grammar/references.py and grammar/knowledge.py).
+OLD_REFERENCES_ROUTES = (
+    "register", "link", "check-links", "request-delegation", "capture-transcripts", "repair-titles", "capture-thumbnails",
+    "curate-recent", "summaries", "summarize", "summarize-batch", "summary-cleanup-legacy", "quality", "title-subtitle",
+    "accept-linked", "audit", "auto-accept", "auto-section", "backfill-corpus-storage-paths", "backfill-feed-keys", "backfill-medium", "backfill-monitor-deliveries",
+    "backfill-public-fields", "backfill-publication-dates", "backfill-reviewed-feed-key", "backfill-vote-details", "backfill-word-index",
+    "create-doi-backfill-assignment", "create-from-catalog", "create-from-catalog-split", "create-identifier-backfill-assignment", "curate", "decide-relevance",
+    "decide-site-sections", "doi-backfill-now", "duplicates", "enrich-images", "execute-doi-backfill", "execute-identifier-backfill", "export-analysis-manifest",
+    "export-relevance-recording", "export-scope-training", "find-discover-citation-led", "find-fetch-pdf-queue", "find-fetch-url-text", "find-resolve-citation-stubs",
+    "freeze-priming-cross-validation", "freeze-priming-held-out", "identifier-backfill-now", "label", "labels", "list-predictions", "make-catalog", "prepare-catalog",
+    "process-accession-now", "process-attach-extracted-text", "process-create-accession-assignments", "process-dedupe-identifiers", "process-extract-text-now",
+    "process-fetch-pdf-queue", "process-fetch-url-text", "process-filter-text", "process-generate-metadata", "process-recount-citation-counts", "process-status",
+    "promote", "prove-priming", "prove-priming-cross-validated", "prove-site-sections", "queue-enrichment", "queue-predictions", "retire-citation-stubs",
+    "retire-junk-suggestions", "review-classification", "review-curation", "suggest-links", "unlabel",
+)
+OLD_KNOWLEDGE_ROUTES = (
+    "ontology", "query", "vector-index", "signals", "topics", "publish-run", "snapshot", "archive", "topic-config", "extract-entities", "cloud-run", "runs",
+    "corpus", "entities", "clusters", "run", "wiki",
+    "concepts import-types", "concepts backfill", "concepts migrate-concept-tags", "concepts label-backfill", "concepts labels", "concepts localize",
+)
+
+
+def test_every_former_legacy_word_has_a_home():
+    """Each old word of the two groups is still a verb (or a sub-noun) under the same words, or has a Former that says where it went, or was retired on purpose."""
+    from .command_registry import BY_PATH, FORMER_BY_WORDS
+
+    assert len(OLD_REFERENCES_ROUTES) == 77 and len(OLD_KNOWLEDGE_ROUTES) == 23
+    for group, words in (("references", OLD_REFERENCES_ROUTES), ("knowledge", OLD_KNOWLEDGE_ROUTES)):
+        for word in words:
+            old = (group, *word.split())
+            at_path = any(path[:len(old)] == old for path in BY_PATH)
+            former = any(key[:len(old)] == old for key in FORMER_BY_WORDS)
+            assert at_path or former, f"papyrus {group} {word} is gone and has no Former"
+    assert FORMER_BY_WORDS[("references", "request-delegation")].new == () and "retired" in FORMER_BY_WORDS[("references", "request-delegation")].note
+
+
+def test_the_operator_commands_of_references_knowledge_and_guidelines_keep_every_flag_of_their_old_usage_line():
+    from papyrus.operator.command_usage import usage_for_path
+    from .command_registry import CLI_ANY, GRAMMAR, OPERATOR_WRITE
+
+    wrapped = [verb for verb in GRAMMAR if verb.cli_function and verb.noun in ("references", "knowledge", "guidelines")]
+    assert len(wrapped) >= 130
+    for verb in wrapped:
+        assert verb.lane in (OPERATOR_WRITE, CLI_ANY) and not verb.route
+        entry = usage_for_path(list(verb.path))
+        assert entry is not None and "papyrus " + verb.words in entry.render(), verb.words
+        assert (entry.lane in ("editor", "both")) == (verb.lane == CLI_ANY) or entry.lane == "unverified", (verb.words, entry.lane)
+# --- end references, knowledge and editorial operator commands ---

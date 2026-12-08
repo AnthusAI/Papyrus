@@ -4051,7 +4051,7 @@ def _sync_reference_vectors(references: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _reference_vector_sync_command(reference_ids: tuple[str, ...]) -> str:
     flags = " ".join(f"--reference-id {reference_id}" for reference_id in reference_ids)
-    return f"poetry run papyrus knowledge-vector-index --action sync --force --progress-every 0 {flags}".strip()
+    return f"poetry run papyrus knowledge corpus update-vector-index --action sync --force --progress-every 0 {flags}".strip()
 
 
 def _reference_is_vector_eligible(reference: dict[str, Any]) -> bool:

@@ -8,7 +8,7 @@ Status: Beta. Public editing, history, discussion and contributor counts are out
 
 - **Nothing is public until it is published.** `wiki sync` writes drafts and never publishes. A page with generated text that nobody accepted has no review stamp, and a publish without a stamp is refused.
 - **Honest labels.** Today an AI agent accepts entities and publishes the pages, so a page says `Draft, not yet reviewed. Edited by AI on 2026-10-22`: text an AI edited is a draft until a person reviews it, and never reads as attested. A page a person reviewed says `Reviewed by Ada Reader on 2026-10-22` (or `Reviewed by an editor on 2026-10-22` with no name). A published page that somehow has no valid stamp says `Draft, not yet reviewed`. The footer links the entity data as `Graph JSON`.
-- **The node is the source of truth.** The page text comes from the accepted entity. Change the entity (`papyrus knowledge entities describe`, `rename`), run the sync, publish the revision.
+- **The node is the source of truth.** The page text comes from the accepted entity. Change the entity (`papyrus knowledge concepts describe`, `rename`), run the sync, publish the revision.
 - **No language model runs here.** The sync uses the entity's existing description when it has been accepted (state `reviewed`, or `ai_edited` by the AI editor). A description that is only a draft is left out and reported as a warning. An entity with no usable description gets one factual line: its name, its kind and its other names.
 
 ## Set up a site
@@ -42,7 +42,7 @@ Status: Beta. Public editing, history, discussion and contributor counts are out
 - `components.itemPagesDependOn` is needed only when topic pages list items (see "Topic pages"): name the sections they list. An item page re-renders when the entries it depends on change, so a listing in a topic page without it is a build error, not a stale page.
 - `seo.jsonLdTypes` is optional; without it a listed type reports `Article` structured data.
 - `wiki.types` (default `["wiki_page"]`) is the set of entry types that carry the stamp and the footer. `wiki.dataLink` (default true) turns the link to the entity's JSON on or off. `wiki.suggestForm` names a `forms` entry; without it the footer shows only the update date and the data link.
-- The knowledge snapshot must be written for the site (`papyrus knowledge snapshot`), with `--entity-href '/wiki/{slug}/'` so entity chips link to the pages. `{slug}` is the entity key with `--` folded to `-`, which is the page's slug (`maker--acme-loom` lives at `/wiki/maker-acme-loom/`).
+- The knowledge snapshot must be written for the site (`papyrus knowledge snapshot write`), with `--entity-href '/wiki/{slug}/'` so entity chips link to the pages. `{slug}` is the entity key with `--` folded to `-`, which is the page's slug (`maker--acme-loom` lives at `/wiki/maker-acme-loom/`).
 - A site whose hooks replace `main` or `page_body` places the parts itself: `page.wiki_stamp` goes above the text and `page.wiki_footer` below it.
 
 ## Commands
@@ -80,7 +80,7 @@ A site's graph holds nodes that are not subjects: paper authors, the editorial c
 - With neither flag every kind is public except those five and `personAuthor`. Paper authors get pages only when the vocabulary names `personAuthor`. A person's name stored without spaces (`AaronCohen`) is shown spaced (`Aaron Cohen`); the entity key is unchanged.
 - The knowledge snapshot takes the same `--vocabulary` / `--public-kinds`: it gives no link to an entity without a page and leaves the bookkeeping kinds out of its entities. The cloud knowledge run passes the run state's `config/vocabulary.yml` to the snapshot, the archive and the wiki sync.
 
-**The sync never takes a page down.** A page that was ever public may be indexed by search engines, so a page nothing generates any more (an entity rejected, or a kind that left the vocabulary) is reported as a warning and left as it is, live or draft. There is no `--retire` flag and the cloud run does not retire anything. A page that must disappear is a deliberate act that redirects its address, never a side effect of a daily run. A page an earlier version of the sync marked `retired: true` stays down (`wiki publish --all-drafts` skips a marked page), and the sync clears the mark if the entity becomes eligible again. A page an undo of a run retired (`papyrus knowledge run undo`) is left down too.
+**The sync never takes a page down.** A page that was ever public may be indexed by search engines, so a page nothing generates any more (an entity rejected, or a kind that left the vocabulary) is reported as a warning and left as it is, live or draft. There is no `--retire` flag and the cloud run does not retire anything. A page that must disappear is a deliberate act that redirects its address, never a side effect of a daily run. A page an earlier version of the sync marked `retired: true` stays down (`wiki publish --all-drafts` skips a marked page), and the sync clears the mark if the entity becomes eligible again. A page an undo of a run retired (`papyrus knowledge runs undo`) is left down too.
 
 **Tenants.** `wiki sync` and `wiki publish` write Items and PublishedItems, which on a tenant publication carry the tenant (`tenantId`, `tenantSlug` and the tenant-prefixed `typeStatus` and `sectionStatus`) so the publication's renders and console can see them. The tenant is `--tenant`, else `PAPYRUS_TENANT_ID`, else the signed-in site's, as for every command ([multi-tenancy](multi-tenancy.md)). A command that has no tenant refuses to run when the backend's Items belong to one, because what it wrote would be invisible to the publication.
 
@@ -149,12 +149,12 @@ When `wiki.suggestForm` is set, the footer of every wiki page shows `Updated <da
 ## Typical run
 
 ```bash
-papyrus knowledge publish-run --run-dir ./run --apply        # entities from a workstation run
+papyrus knowledge runs publish --run-dir ./run --apply        # entities from a workstation run
 papyrus knowledge proposals approve concept:maker--acme-loom --revision <revision>
-papyrus knowledge entities describe --key maker--acme-loom --text "..." --reviewed
+papyrus knowledge concepts describe --key maker--acme-loom --text "..." --reviewed
 papyrus knowledge wiki sync --beats-category-set <set id> --topic-sections posts --apply
 papyrus knowledge wiki publish --all-drafts --actor ai --apply
-papyrus knowledge snapshot --site-bucket <bucket> --entity-href '/wiki/{slug}/' --reproject
+papyrus knowledge snapshot write --site-bucket <bucket> --entity-href '/wiki/{slug}/' --reproject
 ```
 
 Code: `src/papyrus_content/knowledge_wiki/` (sync and commands), `src/papyrus_content/wiki_stamp.py` (the stamp and its checker), `src/papyrus_content/projection/standard/wiki.py` (the stamp, notice and footer on the page). Tests: `procedures/newsroom/tests/test_knowledge_wiki.py`.
@@ -164,4 +164,4 @@ Concepts that editors invent by typing a hashtag have the kind `editor_concept`.
 
 **Their address has no kind in it.** Every other kind keeps it (`maker-acme-loom`); a concept an editor invented is at its name alone: `containment`, from the name part of its node key (`editor_concept--containment`). The same plain name is its key in the knowledge snapshot, so the page and the snapshot agree. Two concepts cannot share a name part; a collision gets `-2`. If a page that is not that concept's already has the address (written by hand, or generated for another subject), the sync leaves that page as it is, writes nothing for the concept, and warns with both addresses; move or rename one of the two pages and sync again. This check applies to every generated page. An older page for the concept that has the kind in its address (`editor-concept-containment`) is reported, not moved: the address of a published page is locked, so if it was ever published, add its old address to the new page's `aliases` so readers are redirected, then retire it.
 
-**The description.** A page uses a concept's description only once a person accepted it (`knowledge entities describe --text ... --actor human` accepts the words as they are typed; `knowledge entities accept-description --key ... --actor human` accepts the words already there, and refuses `--actor ai`). Until then the page has the factual line and the sync warns that the description is a draft nobody accepted. Nothing accepts a model's words on its own. See [idea context packs](idea-context-packs.md#concepts-an-editor-invents-by-typing-a-hashtag).
+**The description.** A page uses a concept's description only once a person accepted it (`knowledge concepts describe --text ... --actor human` accepts the words as they are typed; `knowledge concepts accept-description --key ... --actor human` accepts the words already there, and refuses `--actor ai`). Until then the page has the factual line and the sync warns that the description is a draft nobody accepted. Nothing accepts a model's words on its own. See [idea context packs](idea-context-packs.md#concepts-an-editor-invents-by-typing-a-hashtag).

@@ -1,12 +1,12 @@
-"""`papyrus editorial`: the site's editorial policies, checked by Humanus from the command line. The draft checks, the rewrite options, the version check and the
+"""The editorial commands of `papyrus guidelines` (``show-policy-pack``, ``list-policies`` and the rest): the site's editorial policies, checked by Humanus from the command line. The draft checks, the rewrite options, the version check and the
 language settings are library functions here (``draft_check``, ``suggest_options``, ``version_check``, ``language_edit``) that ``papyrus guidelines`` runs (PPY-9ee137).
 
-    papyrus editorial pack [--section KEY] [--language TAG] [--output FILE]
-    papyrus editorial import --profile publications/<pub>/style-profile.yml [--replace]
-    papyrus editorial policies list | import-starter NAME | ensure-defaults
-    papyrus editorial policies add --file PACK [--dry-run] [--publication KEY] [--actor NAME]
-    papyrus editorial policies export --file PACK [--language TAG] [--pack-id ID] [--pack-version V]
-    papyrus editorial check-drafts [--limit N] [--dry-run]
+    papyrus guidelines show-policy-pack [--section KEY] [--language TAG] [--output FILE]
+    papyrus guidelines import-style-profile --profile publications/<pub>/style-profile.yml [--replace]
+    papyrus guidelines list-policies | import-starter-policies NAME | ensure-default-policies
+    papyrus guidelines add-policies --file PACK [--dry-run] [--publication KEY] [--actor NAME]
+    papyrus guidelines export-policies --file PACK [--language TAG] [--pack-id ID] [--pack-version V]
+    papyrus guidelines check-unchecked-drafts [--limit N] [--dry-run]
 
 Policies and settings come from the site (EditorialPolicy / EditorialCheckSettings,
 read with the authoring role) unless `--pack` names a Humanus policy-pack file.
@@ -121,7 +121,7 @@ def _language(args: argparse.Namespace, settings: dict[str, Any]) -> str:
 
 
 def editorial_pack(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="papyrus editorial pack", description="Print the site's policy pack for a section and language.")
+    parser = argparse.ArgumentParser(prog="papyrus guidelines show-policy-pack", description="Print the site's policy pack for a section and language.")
     parser.add_argument("--section", default=None, help="Desk key whose policies replace publication policies with the same key.")
     parser.add_argument("--language", default=None, help="The language of the text the pack checks. Default: the site's primary language.")
     parser.add_argument("--output", default=None)
@@ -153,7 +153,7 @@ def import_style_profile(store, profile: Path, *, replace: bool) -> dict[str, in
 
 def editorial_import(flags: list[str]) -> None:
     parser = argparse.ArgumentParser(
-        prog="papyrus editorial import",
+        prog="papyrus guidelines import-style-profile",
         description="Add a style profile's controls to the site as editorial policies (scope: publication). To keep the checks in step with the writing guidelines "
                     "instead, save them with `papyrus guidelines save-version --kind writing`.",
     )
@@ -373,13 +373,13 @@ def editorial_policies_pack(store, args: argparse.Namespace) -> None:
 
 
 def editorial_policies(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="papyrus editorial policies", description="List or add the site's editorial policies.")
+    parser = argparse.ArgumentParser(prog="papyrus guidelines", description="List or add the site's editorial policies.")
     subcommands = parser.add_subparsers(dest="action", required=True)
     listing = subcommands.add_parser("list", help="The site's policies: key, scope, severity, enabled, source.")
     listing.add_argument("--json", action="store_true")
     starter = subcommands.add_parser("import-starter", help="Add a Humanus starter pack's policies that the site does not have yet.")
     starter.add_argument("name", help="A starter pack Humanus ships: ai-writing-tells, plain-language, asd-ste100, typography-es, ai-writing-tells-zh-hans ...")
-    subcommands.add_parser("ensure-defaults", help="Write the language of older policies, then import the starter packs of every enabled language once (what a deploy does).")
+    ensure = subcommands.add_parser("ensure-defaults", help="Write the language of older policies, then import the starter packs of every enabled language once (what a deploy does).")
     add = subcommands.add_parser("add", help="Create or version policies (with classifier questions) from a policy-pack-v1 file.")
     add.add_argument("--file", required=True, help="Humanus policy-pack-v1 file (JSON or YAML).")
     add.add_argument("--dry-run", action="store_true", help="Print the plan; write nothing.")
@@ -392,6 +392,8 @@ def editorial_policies(flags: list[str]) -> None:
     export.add_argument("--pack-id", default="site-policies")
     export.add_argument("--pack-version", default=None, help="Default: the highest policy version.")
     export.add_argument("--publication", default=None, help="Refuse unless the site's publication key is this.")
+    for subparser, words in ((listing, "list-policies"), (starter, "import-starter-policies"), (ensure, "ensure-default-policies"), (add, "add-policies"), (export, "export-policies")):
+        subparser.prog = f"papyrus guidelines {words}"
     args = parser.parse_args(flags)
     store = GraphQLEditorialStore()
     if args.action in ("add", "export"):
@@ -531,7 +533,7 @@ def unchecked_draft_versions(items: list[dict[str, Any]], runs: list[dict[str, A
 
 
 def editorial_check_drafts(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="papyrus editorial check-drafts", description="Check every unpublished draft version that has no stored check yet.")
+    parser = argparse.ArgumentParser(prog="papyrus guidelines check-unchecked-drafts", description="Check every unpublished draft version that has no stored check yet.")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(flags)
@@ -554,3 +556,25 @@ def check_unchecked_drafts(client, *, limit: int = 0, dry_run: bool = False) -> 
         return
     for item in pending:
         check_after_save(item["id"])
+
+
+# --- guidelines operator commands (legacy-routes slice): the five policy commands, each one command of its own ---
+def editorial_policies_list(flags: list[str]) -> None:
+    editorial_policies(["list", *flags])
+
+
+def editorial_policies_import_starter(flags: list[str]) -> None:
+    editorial_policies(["import-starter", *flags])
+
+
+def editorial_policies_ensure_defaults(flags: list[str]) -> None:
+    editorial_policies(["ensure-defaults", *flags])
+
+
+def editorial_policies_add(flags: list[str]) -> None:
+    editorial_policies(["add", *flags])
+
+
+def editorial_policies_export(flags: list[str]) -> None:
+    editorial_policies(["export", *flags])
+# --- end guidelines operator commands ---

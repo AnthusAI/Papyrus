@@ -1,8 +1,9 @@
 """The ``papyrus guidelines`` commands (PPY-9ee137): guidelines, editorial checks and the site's languages."""
 from . import tolerant
-from ..command_registry import Former, Group, Positional, Verb
+from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Group, Positional, Verb
+from ._wrapped import TAKES_ITS_FLAGS, wrapped
 
-GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages"), cli_migrated=True)
+GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True)
 
 GUARD = {"expectedCurrentVersionId": "version-id"}
 SCOPE = "--section narrows it to one section and --language to one language's overlay."
@@ -64,7 +65,30 @@ VERBS: tuple[Verb, ...] = (
     Verb("guidelines:export-files", "guidelines", "export-files", "Read", "Write a kind's guideline files to a folder.",
          "Write the guideline files of a kind (writing) to <dir>, byte for byte as they were saved. Reads the site and changes nothing there. --version N exports an older version. Runs on the command line only.",
          ("papyrus guidelines export-files ./guidelines --kind writing",), positionals=(DIR,)),
+    # --- guidelines operator commands (legacy-routes slice): the context pack every procedure fetches first ---
+    Verb("guidelines:show-editorial-context", "guidelines", "show-editorial-context", "Policies", "Read the editorial context pack for a section, Story or assignment.",
+         "Read the editorial context pack: the publication's mission and policy, the section's and the assignment's laid over them, each entry with where it came from, and a pointer "
+         "to every writing and image guideline and the design system the site stores. --section, --story and --assignment narrow it to what applies there; --max-characters cuts the text. "
+         "The text is what an agent reads; --json prints the whole pack with its hash.",
+         ("papyrus guidelines show-editorial-context", "papyrus guidelines show-editorial-context --section news --assignment assignment-7 --max-characters 20000"),
+         flags={"maxCharacters": "max-characters"}),
+    # --- end guidelines operator commands ---
 )
+
+# --- guidelines operator commands (legacy-routes slice): the old editorial commands, now words of guidelines --------------------------------------------
+_EDITORIAL = "editorial_commands:"
+VERBS += (
+    wrapped("guidelines", "show-policy-pack", _EDITORIAL + "editorial_pack", "Policies", "Print the site's effective policy pack for a desk.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
+    wrapped("guidelines", "import-style-profile", _EDITORIAL + "editorial_import", "Policies", "Add a style profile's controls as editorial policies.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
+    wrapped("guidelines", "list-policies", _EDITORIAL + "editorial_policies_list", "Policies", "List the site's editorial policies.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
+    wrapped("guidelines", "import-starter-policies", _EDITORIAL + "editorial_policies_import_starter", "Policies", "Add a starter pack's policies the site does not have.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
+    wrapped("guidelines", "ensure-default-policies", _EDITORIAL + "editorial_policies_ensure_defaults", "Policies", "Import the starter packs of every enabled language once.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
+    wrapped("guidelines", "add-policies", _EDITORIAL + "editorial_policies_add", "Policies", "Create or version policies from a policy pack file.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
+    wrapped("guidelines", "export-policies", _EDITORIAL + "editorial_policies_export", "Policies", "Write the site's policies as a policy pack file.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
+    wrapped("guidelines", "apply-copy-edits", "copy_edit:run_command", "Policies", "Apply a policy's mechanical fixes to a Story version.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY),
+    wrapped("guidelines", "check-unchecked-drafts", _EDITORIAL + "editorial_check_drafts", "Policies", "Check every unpublished draft that has no stored check.", TAKES_ITS_FLAGS, "--help", lane=OPERATOR_WRITE),
+)
+# --- end guidelines operator commands ---
 
 FORMER: tuple[Former, ...] = (
     Former("guidelines history", ("guidelines list-versions",)), Former("guidelines save", ("guidelines save-version", "guidelines save-files")),
@@ -72,6 +96,15 @@ FORMER: tuple[Former, ...] = (
     Former("guidelines convert", ("system content convert-guideline-files",)),
     Former("editorial check", ("guidelines run-editorial-checks",)), Former("editorial suggest", ("guidelines suggest-rewrite",)),
     Former("editorial check-version", ("guidelines check-version",)), Former("editorial languages", ("guidelines list-languages", "guidelines set-languages")),
+    # --- guidelines operator commands (legacy-routes slice) ---
+    Former("editorial context", ("guidelines show-editorial-context",)), Former("editorial pack", ("guidelines show-policy-pack",)),
+    Former("editorial import", ("guidelines import-style-profile",)), Former("editorial copy-edit", ("guidelines apply-copy-edits",)),
+    Former("editorial check-drafts", ("guidelines check-unchecked-drafts",)),
+    Former("editorial policies list", ("guidelines list-policies",)), Former("editorial policies import-starter", ("guidelines import-starter-policies",)),
+    Former("editorial policies ensure-defaults", ("guidelines ensure-default-policies",)), Former("editorial policies add", ("guidelines add-policies",)),
+    Former("editorial policies export", ("guidelines export-policies",)),
+    Former("editorial", (), "is gone. Its commands moved to papyrus guidelines; run papyrus guidelines --help."),
+    # --- end guidelines operator commands ---
 )
 
 
@@ -111,4 +144,10 @@ def _version_check(result: dict, arguments: dict) -> list[str]:
     return [result["summaryLine"], *format_findings(result["findings"])]
 
 
-TEXT_RENDERERS = {"guidelines check-version": _version_check, "guidelines list-languages": _languages, "guidelines set-languages": _language_edit}
+@tolerant
+def _editorial_context(result: dict, arguments: dict) -> list[str]:
+    """The pack's text, which is what an agent reads."""
+    return str(result["text"]).splitlines()
+
+
+TEXT_RENDERERS = {"guidelines show-editorial-context": _editorial_context, "guidelines check-version": _version_check, "guidelines list-languages": _languages, "guidelines set-languages": _language_edit}

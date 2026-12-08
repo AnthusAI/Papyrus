@@ -73,9 +73,34 @@ Feature: One papyrus command works the same against a local pod and a cloud site
       | local              | cloud            |
       | cloud              | local            |
 
+  @backend @references
+  Scenario Outline: references list takes its backend from config with an optional override
+  # references list reads the site's search document; --backend local lists the local pod instead and needs no site, sign-in or AWS credentials.
+    Given operator CLI config selects backend "<configured_backend>"
+    When I run `papyrus references list --limit 1`
+    Then the exit code should be 0
+    And stdout should report backend "<configured_backend>"
+
+    When I run `papyrus references list --backend <override_backend> --limit 1`
+    Then the exit code should be 0
+    And stdout should report backend "<override_backend>"
+
+    Examples:
+      | configured_backend | override_backend |
+      | local              | cloud            |
+      | cloud              | local            |
+
+  @backend @references
+  Scenario: references list with an unknown backend fails with operator guidance
+    When I run `papyrus references list --backend nowhere`
+    Then the exit code should be 2
+    And stderr should contain "unknown backend"
+    And stderr should mention `local` and `cloud`
+    And stderr should not contain a Python traceback
+
   @backend
   Scenario: Invalid backend values fail with operator guidance
-    When I run `papyrus references register --backend nowhere`
+    When I run `papyrus references add-to-local-pod --backend nowhere`
     Then the exit code should be 2
     And stderr should contain "unknown backend"
     And stderr should mention `local` and `cloud`
@@ -95,6 +120,75 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     And stderr should not contain a Python traceback
 
   # ---------------------------------------------------------------------------
+  # references list on the operator backends (the cloud backend is the search document: features_backend/search/ranked-discovery.feature)
+  # ---------------------------------------------------------------------------
+
+  @config @references
+  Scenario: references list uses the publication corpus default without a corpus key
+    Given operator CLI config selects backend "cloud"
+    And operator CLI config sets default corpus key "threat-intelligence"
+    When I run `papyrus references list --limit 3`
+    Then the exit code should be 0
+    And stdout should report corpus key "threat-intelligence"
+    And stdout should not require `--corpus-key` on the command line
+
+  @references @cloud-backend
+  Scenario: Cloud references list uses tabular operator output
+    Given operator CLI config selects backend "cloud"
+    And the cloud references fixture is loaded
+    When I run `papyrus references list --limit 2`
+    Then the exit code should be 0
+    And stdout should be tabular operator output
+    And stdout header should include columns:
+      | column   |
+      | kind     |
+      | status   |
+      | id       |
+      | title    |
+      | corpus   |
+      | url      |
+    And stdout row kind should be "cloud-reference"
+    And stdout should contain reference id "ref-cloud-001"
+    And stdout should contain reference id "ref-cloud-002"
+
+  @references @cloud-backend
+  Scenario: Cloud references list honors filters shared with local backend
+    Given operator CLI config selects backend "cloud"
+    And the cloud references fixture is loaded
+    When I run `papyrus references list --status accepted --limit 10`
+    Then the exit code should be 0
+    And every listed reference should have status "accepted"
+
+  @references @local-backend
+  Scenario: Local pod references list uses the same argv and output contract
+    Given operator CLI config selects backend "local"
+    And the local pod fixture "anthus-blog" is configured
+    When I run `papyrus references list --limit 2`
+    Then the exit code should be 0
+    And stdout should be tabular operator output
+    And stdout header should include columns:
+      | column   |
+      | kind     |
+      | status   |
+      | id       |
+      | title    |
+      | corpus   |
+      | url      |
+    And stdout row kind should be "pod-reference"
+    And stdout should contain reference id "ref-pod-001"
+    And stdout should contain reference id "ref-pod-002"
+    And stdout should read pod artifacts from the Kanbus project
+    And stdout should not read a revived local Markdown content store
+
+  @references @local-backend
+  Scenario: Local pod references list honors the same filters as cloud
+    Given operator CLI config selects backend "local"
+    And the local pod fixture "anthus-blog" is configured
+    When I run `papyrus references list --status accepted --limit 10`
+    Then the exit code should be 0
+    And every listed reference should have status "accepted"
+
+  # ---------------------------------------------------------------------------
   # Auth
   # ---------------------------------------------------------------------------
 
@@ -110,7 +204,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     Given operator CLI config selects backend "cloud"
     And no operator CLI fixtures are loaded
     And a site's GraphQL endpoint is named with PAPYRUS_GRAPHQL_ENDPOINT
-    When I run `papyrus references audit`
+    When I run `papyrus references audit-relevance`
     Then the exit code should be 2
     And stderr should contain "papyrus login <site>"
     And stderr should contain "papyrus --auth iam"
@@ -123,7 +217,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     And the operator lane is named on purpose with PAPYRUS_GRAPHQL_AUTH=iam
     And no AWS credentials are available
     And a site's GraphQL endpoint is named with PAPYRUS_GRAPHQL_ENDPOINT
-    When I run `papyrus references audit`
+    When I run `papyrus references audit-relevance`
     Then the exit code should be 2
     And stderr should mention `AWS_PROFILE`
     And stderr should not contain "Traceback"
@@ -134,7 +228,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     And no operator CLI fixtures are loaded
     And the operator lane is named on purpose with PAPYRUS_GRAPHQL_AUTH=iam
     And a GraphQL endpoint that rejects credentials with status 401
-    When I run `papyrus references audit`
+    When I run `papyrus references audit-relevance`
     Then the exit code should be 2
     And stderr should contain "GraphQL request failed: 401"
     And stderr should contain "aws sso login"
@@ -144,10 +238,28 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   Scenario: A dangling --backend flag is an operator error, not an IndexError
     Given operator CLI config selects backend "local"
     And the local pod fixture "anthus-blog" is configured
-    When I run `papyrus references register --backend`
+    When I run `papyrus references add-to-local-pod --backend`
     Then the exit code should be 2
     And stderr should contain "--backend requires a value"
     And stderr should not contain "Traceback"
+
+  @errors @references
+  Scenario: A dangling --backend flag on references list is an operator error, not an IndexError
+    Given operator CLI config selects backend "local"
+    And the local pod fixture "anthus-blog" is configured
+    When I run `papyrus references list --backend`
+    Then the exit code should be 2
+    And stderr should contain "--backend needs a value"
+    And stderr should not contain "Traceback"
+
+  @auth @local-backend @references
+  Scenario: Local pod backend does not require AWS credentials for references list
+    Given operator CLI config selects backend "local"
+    And the local pod fixture "anthus-blog" is configured
+    And no AWS credentials are available
+    When I run `papyrus references list --limit 1`
+    Then the exit code should be 0
+    And stderr should not mention `AWS_PROFILE`
 
   @auth @local-backend
   Scenario: Local pod backend does not require AWS credentials for assignments list
@@ -162,6 +274,17 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   # Parity contract
   # ---------------------------------------------------------------------------
 
+  @parity @references
+  Scenario: Local and cloud backends accept the same operator flags for references list
+    Given the local pod fixture "anthus-blog" is configured
+    And the cloud references fixture is loaded
+    When I compare accepted flags for `papyrus references list`
+    Then local and cloud should accept the same flags:
+      | flag      |
+      | --limit   |
+      | --status  |
+      | --backend |
+
   @parity
   Scenario: Local and cloud backends accept the same operator flags for assignments list
     Given the local pod fixture "anthus-blog" is configured
@@ -175,7 +298,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
       | --backend |
 
   # ---------------------------------------------------------------------------
-  # Local pod references register — Researcher first-pass dogfood fixes
+  # Local pod references add-to-local-pod — Researcher first-pass dogfood fixes
   # ---------------------------------------------------------------------------
 
   @references @local-backend @register
@@ -183,7 +306,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     Given operator CLI config selects backend "local"
     And the writable local pod fixture "anthus-blog" is configured
     And local pod story "ANTH-33c4de" has an accepted reference for URL "https://example.com/articles/compaction-cliff"
-    When I run `papyrus references register --backend local --story ANTH-33c4de --url https://example.com/articles/compaction-cliff --title "Dup probe" --status pending --why "duplicate probe"`
+    When I run `papyrus references add-to-local-pod --backend local --story ANTH-33c4de --url https://example.com/articles/compaction-cliff --title "Dup probe" --status pending --why "duplicate probe"`
     Then the exit code should be 2
     And stderr should contain "already"
     And stderr should contain "accepted"
@@ -193,11 +316,11 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   Scenario: Local register requires an explicit story or configured default
     Given operator CLI config selects backend "local"
     And the writable local pod fixture "anthus-blog" is configured without default story
-    When I run `papyrus references register --backend local --url https://example.com/new --title "New ref" --status pending --why "probe"`
+    When I run `papyrus references add-to-local-pod --backend local --url https://example.com/new --title "New ref" --status pending --why "probe"`
     Then the exit code should be 2
     And stderr should contain "--story"
 
-    When I run `papyrus references register --backend local --story ANTH-33c4de --url https://example.com/new --title "New ref" --status pending --why "probe"`
+    When I run `papyrus references add-to-local-pod --backend local --story ANTH-33c4de --url https://example.com/new --title "New ref" --status pending --why "probe"`
     Then the exit code should be 0
     And stdout should mention `stories/ANTH-33c4de/references/`
 
@@ -205,11 +328,11 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   Scenario: Accepted and pending register reject empty why
     Given operator CLI config selects backend "local"
     And the writable local pod fixture "anthus-blog" is configured
-    When I run `papyrus references register --backend local --story ANTH-33c4de --url https://example.com/empty-why --title "Bad ref" --status accepted --why ""`
+    When I run `papyrus references add-to-local-pod --backend local --story ANTH-33c4de --url https://example.com/empty-why --title "Bad ref" --status accepted --why ""`
     Then the exit code should be 2
     And stderr should contain "non-empty --why"
 
-    When I run `papyrus references register --backend local --story ANTH-33c4de --url https://example.com/reject-me --title "Reject ref" --status rejected --why ""`
+    When I run `papyrus references add-to-local-pod --backend local --story ANTH-33c4de --url https://example.com/reject-me --title "Reject ref" --status rejected --why ""`
     Then the exit code should be 0
     And stdout should contain "no pod reference row written"
     And the local pod reference file for URL "https://example.com/reject-me" should not exist
@@ -218,7 +341,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   Scenario: project_key changes warn about legacy issue prefixes
     Given operator CLI config selects backend "local"
     And the writable local pod fixture "anthus-blog" is configured
-    When I run `papyrus references register --backend local --story ANTH-33c4de --url https://example.com/warn-only --title "Warn only" --status rejected --why ""`
+    When I run `papyrus references add-to-local-pod --backend local --story ANTH-33c4de --url https://example.com/warn-only --title "Warn only" --status rejected --why ""`
     Then the exit code should be 0
     And stderr should contain "legacy prefix"
     And stderr should mention `WIKI-650fd9`

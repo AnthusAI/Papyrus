@@ -14,7 +14,7 @@ For multi-section Coverage Theme runs that dispatch research and parallel
 reporting agents together, also use
 [`skills/newsroom-story-cycle/SKILL.md`](../newsroom-story-cycle/SKILL.md).
 The Python operator surface for that loop is
-`poetry run papyrus knowledge signals trend-report`,
+`poetry run papyrus knowledge signals report-trends`,
 `poetry run papyrus editions plan`,
 `poetry run papyrus assignments run-story-cycle`, and
 `poetry run papyrus assignments story-cycle-output`; Node `assignments
@@ -150,7 +150,7 @@ paths in `papyrus`; do not hand-edit
    no suitable assignment already exists:
 
    ```bash
-   poetry run papyrus assignments create-research \
+   poetry run papyrus assignments create \
      --title "<research assignment title>" \
      --summary "<brief operator-facing summary>" \
      --section <section-key> \
@@ -205,7 +205,7 @@ paths in `papyrus`; do not hand-edit
    ```bash
    AWS_PROFILE=Ryan AWS_REGION=us-east-1 \
      PYTHONPATH=../Tactus:src \
-     poetry run papyrus knowledge query \
+     poetry run papyrus knowledge corpus query \
        --query "<specific assignment research question>" \
        --profile researcher \
        --format both \
@@ -380,7 +380,7 @@ conversation-backed screening loop with the user.
 1. List the pending source prospects and their source readiness:
 
    ```bash
-   poetry run papyrus references process-status \
+   poetry run papyrus references show-process-status \
      --config corpora/papyrus-steering.yml \
      --corpus-key <corpus-key> \
      --status pending
@@ -415,13 +415,13 @@ conversation-backed screening loop with the user.
    selected extracted-text snapshot:
 
    ```bash
-   poetry run papyrus references process-create-accession-assignments \
+   poetry run papyrus references create-accession-assignments \
      --config corpora/papyrus-steering.yml \
      --corpus-key <corpus-key> \
      --status accepted \
 
 
-   poetry run papyrus references process-status \
+   poetry run papyrus references show-process-status \
      --config corpora/papyrus-steering.yml \
      --corpus-key <corpus-key> \
      --status accepted
@@ -431,12 +431,12 @@ conversation-backed screening loop with the user.
    the accepted references when useful:
 
    ```bash
-   poetry run papyrus references summarize \
+   poetry run papyrus references refresh-summary \
      --reference <reference-id> \
      --max-tokens 100 \
 
 
-   poetry run papyrus references quality set \
+   poetry run papyrus references curate-quality set \
      --reference <reference-id> \
      --rating 4 \
      --note "Strong evidence for the assignment focus." \
@@ -448,8 +448,8 @@ conversation-backed screening loop with the user.
    `Reference.curationStatus`.
 
    If the user and agent agree on a quality rating manually, use
-   `references quality set --rating <1-5>`. If the agent should classify
-   quality from the source and rubric, use `references quality assess`.
+   `references curate-quality set --rating <1-5>`. If the agent should classify
+   quality from the source and rubric, use `references curate-quality assess`.
 
 6. Sync the derived semantic vector index after accepted references have
    summaries and/or extracted-text attachments. The source of truth is still
@@ -458,10 +458,10 @@ conversation-backed screening loop with the user.
 
    ```bash
    AWS_PROFILE=<profile> AWS_REGION=<region> PYTHONPATH=src \
-     poetry run papyrus knowledge vector-index --action audit
+     poetry run papyrus knowledge corpus update-vector-index --action audit
 
    AWS_PROFILE=<profile> AWS_REGION=<region> PYTHONPATH=src \
-     poetry run papyrus knowledge vector-index --action sync \
+     poetry run papyrus knowledge corpus update-vector-index --action sync \
      --corpus-id <corpus-id> \
      --max-references 25 \
      --dry-run

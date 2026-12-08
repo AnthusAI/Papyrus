@@ -338,7 +338,7 @@ before 2026-11-09. Every writer (the console and the CLI through `createReferenc
 for two References and for two concepts. Rows written under the old name are still read (`CONCEPT_TAG_PREDICATES` in Python and `lib/reference-links.ts`), the audit lists them as
 "legacy: migrate", and a tag writer does not add a second row beside a legacy one (a rejected legacy tag stays rejected).
 
-`papyrus relations migrate-concept-tags [--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]` moves them (operator lane, IAM: editors cannot update relations).
+`papyrus knowledge concepts migrate-tags [--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]` moves them (operator lane, IAM: editors cannot update relations).
 **A dry run is the default** and writes nothing: it prints the counts by subject kind (story or Reference), state and provenance, and a sample. With `--apply`, for each legacy
 `related_to` edge from a story or a Reference to a concept, in the states `current`, `suggested` and `rejected`, it writes the equivalent `tagged_with` row (same ends, state,
 score, classifier, and the whole metadata: provenance, who added and decided it and when, the decision, reason, note and explanation, plus `migratedFromRelationId`), then
@@ -367,10 +367,10 @@ nothing is written; a tag a person rejected stays rejected (the line says `rejec
 wiki page (a published wiki page whose `entityKey` is the concept's slug, the part after `editor_concept--`, or its whole node key) and warns when it has none: the
 story page links a concept only once a page exists. Who added it comes from the sign-in as for `link-reference` (`human`); on the IAM lane `--author-label` is required
 (`derived`). The agent tool is `papyrus_link_concepts(target_kind, target, concepts[], author_label, note?)` (Tactus, `tactus_tools.py`; `target_kind` is `story` or
-`reference`) and the MCP-shaped entry of the same name in `story_signals_mcp.py`. The older `papyrus references link --concept` (editors; it can create a concept and
+`reference`) and the MCP-shaped entry of the same name in `story_signals_mcp.py`. The older `papyrus references create-concept` (editors; it can create a concept and
 writes `tagged_with` through the site's `createReferenceLink`, which also accepts `related_to` for a concept and writes `tagged_with`) is not the agent route.
 
-`papyrus stories list-link-problems [--story ...] [--json]` and `papyrus references check-links (--reference ID | --corpus-id ID) [--json]` are read only audits. They list every
+`papyrus stories list-link-problems [--story ...] [--json]` and `papyrus references list-link-problems (--reference ID | --corpus-id ID) [--json]` are read only audits. They list every
 story-to-story, story-to-concept and Reference-to-concept relation that is not the official shape: a wrong predicate or kind, a state that is not `current`, a concept that
 is missing, not accepted or without a public page, a story target that is not published, a legacy `related_to` tag (`--legacy-only` lists only those and counts them; a `superseded` row is not reported), and duplicate pairs. `mentions` to an accepted
 concept is an accepted shape. Fixing is out of scope. Cost: the stories audit reads the published-story summaries once, then three index reads per story (25 keys to a
@@ -583,7 +583,7 @@ name gets ` via cli (Claude)` (or ` via signed-in` when the site has not named a
 token's client cannot be read) in `curationStatusUpdatedBy` and `starRatedBy`. Newsroom actions carry no note.
 
 Delegation (below) is retired as a command-line path (PPY-617c64): `references approve`, `reject` and `set-rating` no longer take `--delegation-file`, `--delegation-token` or
-`--on-behalf-of`. The Newsroom's delegation routes and `papyrus references request-delegation` remain until a follow-up removes them.
+`--on-behalf-of`. The Newsroom's delegation routes and the retired `references request-delegation` command (gone from the command line) remain until a follow-up removes them.
 
 ## Approving a Reference on a person's behalf
 
@@ -625,7 +625,7 @@ through chat or through the server in plaintext.
 1. The agent runs:
 
    ```bash
-   papyrus references request-delegation --agent <your name> [--hours 8] --wait
+   references request-delegation --agent <your name> [--hours 8] --wait   # retired: the command no longer exists
    ```
 
    It generates `curation-delegation-<uuid>~<random secret>`, writes it to a
@@ -684,7 +684,7 @@ The routes above first worked only for an operator on AWS credentials. An agent 
 editor's own `papyrus login` session asks the same way, with no AWS login:
 
 ```bash
-papyrus references request-delegation --agent Claude --hours 2 --wait
+references request-delegation --agent Claude --hours 2 --wait   # retired: the command no longer exists
 ```
 
 The relay forms of `references approve` and `references set-rating` (the ones that took `--on-behalf-of` and a delegation file) are retired. A rating the person gave is

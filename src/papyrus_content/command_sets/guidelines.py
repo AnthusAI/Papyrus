@@ -46,4 +46,8 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
              {"kind": STRING, "dir": STRING, "reason": STRING, **VERSION}, SCOPE, writes="writes"),
     _command("export-files", "guideline_export_files", "Write the guideline files of a kind (writing) to a folder, byte for byte as they were saved. Reads the site; changes nothing there.",
              {"kind": STRING, "dir": STRING}, {**SCOPE, "version": {"type": "integer", "minimum": 1}}),
+    # --- guidelines operator commands (legacy-routes slice): the editorial context pack every procedure reads first ---
+    _command("show-editorial-context", "guideline_editorial_context", "Read the editorial context pack: the publication's doctrine, the section's and the assignment's, with where each entry came from, and pointers to the guidelines the site stores. "
+             "section, story and assignment narrow it; maxCharacters cuts the text.", {}, {"section": STRING, "story": STRING, "assignment": STRING, "maxCharacters": {"type": "integer", "minimum": 1}}),
+    # --- end guidelines operator commands ---
 )

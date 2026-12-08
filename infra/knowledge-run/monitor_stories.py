@@ -6,7 +6,7 @@ drafts the same Reference twice, so the step can run on every execution.
 
 It records its cost in the run ledger like a stage: one row, `<ISO week>#<execution>#monitor-stories`, with `details.cost` (Fargate compute
 for the step plus the model calls the command made, priced from the usage the API returned). The run's own total, written by `projection`,
-does not include it (it is written before this step runs); `papyrus knowledge runs` shows the row.
+does not include it (it is written before this step runs); `papyrus knowledge runs list` shows the row.
 
 This script never fails the run: every problem is logged as `monitor-stories: skipped: <reason>` or `monitor-stories: failed: <reason>` and
 the exit status is 0. It reads the OpenAI key from SSM at run time and hands it to the child process only; the key is never printed. Accounting

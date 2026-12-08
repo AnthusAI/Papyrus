@@ -143,7 +143,7 @@ def references_request_delegation(
     poll_interval_seconds: float = DELEGATION_REQUEST_POLL_INTERVAL_SECONDS,
     timeout_seconds: float = DELEGATION_REQUEST_WAIT_TIMEOUT_SECONDS,
 ) -> None:
-    """papyrus references request-delegation --agent <your name> [--hours N] [--wait] [--token-file <path>]
+    """The retired ``references request-delegation --agent <your name> [--hours N] [--wait] [--token-file <path>]`` (it is no longer a command line word; the feature that exercises it calls this function).
 
     Asks for permission to relay a person's curation decisions without any secret passing through a person.
     The secret is made here and written to a private file; only its hash is sent. Tell the person the printed
@@ -229,12 +229,12 @@ def references_list_predictions(flags: list[str]) -> None:
 
 
 def references_auto_accept(flags: list[str]) -> None:
-    """``papyrus references auto-accept --site KEY [--dry-run]``: the router's automatic acceptance (src/papyrus_content/auto_accept.py) against one site."""
+    """``papyrus references accept-automatically --site KEY [--dry-run]``: the router's automatic acceptance (src/papyrus_content/auto_accept.py) against one site."""
     from .auto_accept import validate_auto_accept, run_auto_accept
     options = parse_options(flags)
     site = normalize_string(options.get("site"))
     if not site:
-        raise ValueError("references auto-accept needs --site KEY.")
+        raise ValueError("references accept-automatically needs --site KEY.")
     policy_input: dict[str, Any] = {}
     for flag, key in (("precision", "precision"), ("latency-quantile", "latencyQuantile")):
         if options.get(flag) is not None:
@@ -543,7 +543,7 @@ def references_retire_citation_stubs(flags: list[str]) -> None:
 
 
 def references_duplicates(flags: list[str]) -> None:
-    """``papyrus references duplicates [--format text|json] [--groups] [--skip-text-hashes]``
+    """``papyrus references list-duplicates [--format text|json] [--groups] [--skip-text-hashes]``
 
     Read-only. Groups the publication's current References by identity key (URL, arXiv id, DOI, captured text hash) and counts same-title
     groups as candidates only. It lists the References, and the attachments unless ``--skip-text-hashes``; it writes nothing.
@@ -787,13 +787,13 @@ def references_review_classification(flags: list[str]) -> None:
 def references_label(flags: list[str]) -> None:
     options = parse_options(flags)
     if not options.get("reference"):
-        raise ValueError("references label requires --reference <reference-id|item-id>.")
+        raise ValueError("references add-label requires --reference <reference-id|item-id>.")
     if not options.get("category"):
-        raise ValueError("references label requires --category <category-key|lineage-id|id>.")
+        raise ValueError("references add-label requires --category <category-key|lineage-id|id>.")
     if not options.get("category-set"):
-        raise ValueError("references label requires --category-set <id>.")
+        raise ValueError("references add-label requires --category-set <id>.")
     if not options.get("note"):
-        raise ValueError("references label requires --note <text>.")
+        raise ValueError("references add-label requires --note <text>.")
     client, _ = create_authoring_client()
     category_set = client.get_record("CategorySet", options["category-set"])
     if not category_set:
@@ -821,7 +821,7 @@ def references_label(flags: list[str]) -> None:
             f"references\tlabel\t{reference['id']}\t{category.get('categoryKey')}\tidempotent\t{existing['id']}"
         )
         return
-    apply = resolve_mutation_apply(options, "references label")
+    apply = resolve_mutation_apply(options, "references add-label")
     print_reference_label_plan("label", [authoritative], apply=apply)
     if not apply:
         print("references\tlabel\tapply\tskipped\tuse --dry-run to preview without writes")
@@ -836,7 +836,7 @@ def references_label(flags: list[str]) -> None:
 
 
 def references_promote(flags: list[str]) -> None:
-    """papyrus references promote <reference> --section <section> [--actor-label <name>] [--dry-run]
+    """papyrus references promote-to-article <reference> --section <section> [--actor-label <name>] [--dry-run]
 
     Saves a draft article for a monitor record (a delivered Hub model). Nothing is published; promoting twice changes nothing."""
     from .knowledge_snapshot.monitor_records import record_of
@@ -846,9 +846,9 @@ def references_promote(flags: list[str]) -> None:
     options = parse_options(rest)
     token = token or normalize_string(options.get("reference"))
     if not token:
-        raise ValueError("references promote requires a reference id: papyrus references promote <reference-id> --section <section>.")
+        raise ValueError("references promote-to-article requires a reference id: papyrus references promote-to-article <reference-id> --section <section>.")
     section = validate_section(options.get("section"))
-    apply = resolve_mutation_apply(options, "references promote")
+    apply = resolve_mutation_apply(options, "references promote-to-article")
     client, _ = create_authoring_client()
     row = client.get_record("Reference", token) or resolve_reference_any(reference_by_token(client, token), token)
     record, _missing = record_of(row)
@@ -864,14 +864,14 @@ def references_unlabel(flags: list[str]) -> None:
     options = parse_options(flags)
     relation_id = options.get("relation") or options.get("relation-id")
     if not relation_id:
-        raise ValueError("references unlabel requires --relation <authoritative-label-relation-id>.")
+        raise ValueError("references remove-label requires --relation <authoritative-label-relation-id>.")
     client, _ = create_authoring_client()
     relation = client.get_record("SemanticRelation", relation_id)
     if not relation:
         raise ValueError(f"SemanticRelation {relation_id} was not found.")
     if (relation.get("relationTypeKey") or relation.get("predicate")) != "authoritative_label":
         raise ValueError(f"SemanticRelation {relation_id} is not an authoritative_label relation.")
-    apply = resolve_mutation_apply(options, "references unlabel")
+    apply = resolve_mutation_apply(options, "references remove-label")
     print_reference_label_plan("unlabel", [relation], apply=apply)
     if not apply:
         print("references\tunlabel\tapply\tskipped\tuse --dry-run to preview without writes")
@@ -1085,9 +1085,9 @@ def references_curate_recent(flags: list[str]) -> None:
 
 def references_extract_text_now(flags: list[str]) -> None:
     options = parse_options(flags)
-    _require_reference_process_runtime("references process-extract-text-now")
+    _require_reference_process_runtime("references extract-text-now")
     if not options.get("corpus-key"):
-        raise ValueError("references process-extract-text-now requires --corpus-key <key>.")
+        raise ValueError("references extract-text-now requires --corpus-key <key>.")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_config = require_corpus_config(steering_config, options["corpus-key"], "--corpus-key")
     corpus_id = knowledge_corpus_id(corpus_config)
@@ -1143,9 +1143,9 @@ def references_extract_text_now(flags: list[str]) -> None:
 
 def references_attach_extracted_text(flags: list[str]) -> None:
     options = parse_options(flags)
-    _require_reference_process_runtime("references process-attach-extracted-text")
+    _require_reference_process_runtime("references attach-extracted-text")
     if not options.get("corpus-key"):
-        raise ValueError("references process-attach-extracted-text requires --corpus-key <key>.")
+        raise ValueError("references attach-extracted-text requires --corpus-key <key>.")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_config = require_corpus_config(steering_config, options["corpus-key"], "--corpus-key")
     corpus_id = knowledge_corpus_id(corpus_config)
@@ -1183,7 +1183,7 @@ def references_attach_extracted_text(flags: list[str]) -> None:
             f"references\tprocess-attach-extracted-text\tomitted\t{len(changed) - print_limit}\t"
             f"pass --limit {len(changed)} to print every planned change"
         )
-    apply = resolve_mutation_apply(options, "references process-attach-extracted-text")
+    apply = resolve_mutation_apply(options, "references attach-extracted-text")
     if not apply:
         print(
             "references\tprocess-attach-extracted-text\tapply\tskipped\tuse --dry-run to preview without writes"
@@ -1202,7 +1202,7 @@ def references_attach_extracted_text(flags: list[str]) -> None:
 
 def references_find_url_text(flags: list[str]) -> None:
     options = parse_options(flags)
-    _require_reference_process_runtime("references find-fetch-url-text")
+    _require_reference_process_runtime("references fetch-source-documents")
     actor_label = options.get("actor") or "Papyrus content CLI"
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_key = normalize_string(options.get("corpus-key"))
@@ -1222,7 +1222,7 @@ def references_find_url_text(flags: list[str]) -> None:
     curation_status = _normalize_reference_status_filter(options.get("status"))
     max_count = normalize_positive_integer(options.get("max-count"), "--max-count")
     force = parse_boolean_option(options.get("force"), False, "--force")
-    apply = resolve_mutation_apply(options, "references find-fetch-url-text")
+    apply = resolve_mutation_apply(options, "references fetch-source-documents")
     pdf_only = parse_boolean_option(options.get("pdf-only"), False, "--pdf-only")
 
     client, _ = create_authoring_client()
@@ -1321,7 +1321,7 @@ def _could_have_duplicates(references: list[dict[str, Any]], corpus_id: str | No
 
 def references_fetch_url_text(flags: list[str]) -> None:
     options = parse_options(flags)
-    _require_reference_process_runtime("references process-fetch-url-text")
+    _require_reference_process_runtime("references extract-text")
     actor_label = options.get("actor") or "Papyrus content CLI"
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_key = normalize_string(options.get("corpus-key"))
@@ -1341,7 +1341,7 @@ def references_fetch_url_text(flags: list[str]) -> None:
     curation_status = _normalize_reference_status_filter(options.get("status"))
     max_count = normalize_positive_integer(options.get("max-count"), "--max-count")
     force = parse_boolean_option(options.get("force"), False, "--force")
-    apply = resolve_mutation_apply(options, "references process-fetch-url-text")
+    apply = resolve_mutation_apply(options, "references extract-text")
     bucket = normalize_string(options.get("bucket"))
     model = normalize_string(options.get("model")) or DEFAULT_REFERENCE_FILTER_MODEL
     pdf_only = parse_boolean_option(options.get("pdf-only"), False, "--pdf-only")
@@ -1352,7 +1352,7 @@ def references_fetch_url_text(flags: list[str]) -> None:
         grobid_url = ensure_grobid_running(grobid_url)
     except RuntimeError as error:
         raise RuntimeError(
-            "GROBID runtime preflight failed for references process-fetch-url-text. "
+            "GROBID runtime preflight failed for references extract-text. "
             f"endpoint={grobid_url} details={error}"
         ) from error
 
@@ -1531,7 +1531,7 @@ def references_find_pdf_url_text_queue(flags: list[str]) -> None:
 
 def references_recount_citation_counts(flags: list[str]) -> None:
     options = parse_options(flags)
-    _require_reference_process_runtime("references process-recount-citation-counts")
+    _require_reference_process_runtime("references recount-citations")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_key = normalize_string(options.get("corpus-key"))
     corpus_config = require_corpus_config(steering_config, corpus_key, "--corpus-key") if corpus_key else None
@@ -1543,7 +1543,7 @@ def references_recount_citation_counts(flags: list[str]) -> None:
     if options.get("external-item-id"):
         external_item_ids.add(str(options["external-item-id"]))
     curation_status = _normalize_reference_status_filter(options.get("status"))
-    apply = resolve_mutation_apply(options, "references process-recount-citation-counts")
+    apply = resolve_mutation_apply(options, "references recount-citations")
     print_limit = 25 if options.get("limit") is None else normalize_non_negative_integer(options.get("limit"), "--limit")
     print_limit = print_limit if print_limit is not None else 25
 
@@ -1598,7 +1598,7 @@ def references_recount_citation_counts(flags: list[str]) -> None:
 
 def references_process_dedupe_identifiers(flags: list[str]) -> None:
     options = parse_options(flags)
-    _require_reference_process_runtime("references process-dedupe-identifiers")
+    _require_reference_process_runtime("references merge-duplicate-identifiers")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_key = normalize_string(options.get("corpus-key"))
     corpus_config = require_corpus_config(steering_config, corpus_key, "--corpus-key") if corpus_key else None
@@ -1611,7 +1611,7 @@ def references_process_dedupe_identifiers(flags: list[str]) -> None:
         external_item_ids.add(str(options["external-item-id"]))
     curation_status = _normalize_reference_status_filter(options.get("status"))
     force = parse_boolean_option(options.get("force"), False, "--force")
-    apply = resolve_mutation_apply(options, "references process-dedupe-identifiers")
+    apply = resolve_mutation_apply(options, "references merge-duplicate-identifiers")
     print_limit = 25 if options.get("limit") is None else normalize_non_negative_integer(options.get("limit"), "--limit")
     print_limit = print_limit if print_limit is not None else 25
 
@@ -1679,7 +1679,7 @@ def references_process_dedupe_identifiers(flags: list[str]) -> None:
 
 def references_process_resolve_citation_stubs(flags: list[str]) -> None:
     options = parse_options(flags)
-    _require_reference_process_runtime("references find-resolve-citation-stubs")
+    _require_reference_process_runtime("references resolve-citation-stubs")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_key = normalize_string(options.get("corpus-key"))
     corpus_config = require_corpus_config(steering_config, corpus_key, "--corpus-key") if corpus_key else None
@@ -1694,7 +1694,7 @@ def references_process_resolve_citation_stubs(flags: list[str]) -> None:
     max_count = normalize_positive_integer(options.get("max-count"), "--max-count")
     force = parse_boolean_option(options.get("force"), False, "--force")
     promote_external_id = parse_boolean_option(options.get("promote-external-id"), False, "--promote-external-id")
-    apply = resolve_mutation_apply(options, "references find-resolve-citation-stubs")
+    apply = resolve_mutation_apply(options, "references resolve-citation-stubs")
     print_limit = 25 if options.get("limit") is None else normalize_non_negative_integer(options.get("limit"), "--limit")
     print_limit = print_limit if print_limit is not None else 25
 
@@ -1759,7 +1759,7 @@ def references_process_resolve_citation_stubs(flags: list[str]) -> None:
 
 def references_filter_extracted_text(flags: list[str]) -> None:
     options = parse_options(flags)
-    _require_reference_process_runtime("references process-filter-text")
+    _require_reference_process_runtime("references filter-extracted-text")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_key = normalize_string(options.get("corpus-key"))
     corpus_config = require_corpus_config(steering_config, corpus_key, "--corpus-key") if corpus_key else None
@@ -1773,7 +1773,7 @@ def references_filter_extracted_text(flags: list[str]) -> None:
     curation_status = _normalize_reference_status_filter(options.get("status"))
     max_count = normalize_positive_integer(options.get("max-count"), "--max-count")
     force = parse_boolean_option(options.get("force"), True, "--force")
-    apply = resolve_mutation_apply(options, "references process-filter-text")
+    apply = resolve_mutation_apply(options, "references filter-extracted-text")
     bucket = normalize_string(options.get("bucket"))
     model = normalize_string(options.get("model")) or DEFAULT_REFERENCE_FILTER_MODEL
     metadata_from_text = parse_boolean_option(options.get("metadata-from-text"), True, "--metadata-from-text")
@@ -1889,7 +1889,7 @@ def references_filter_extracted_text(flags: list[str]) -> None:
 
 def references_generate_metadata_from_text(flags: list[str]) -> None:
     options = parse_options(flags)
-    _require_reference_process_runtime("references process-generate-metadata")
+    _require_reference_process_runtime("references generate-metadata-from-text")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_key = normalize_string(options.get("corpus-key"))
     corpus_config = require_corpus_config(steering_config, corpus_key, "--corpus-key") if corpus_key else None
@@ -1902,7 +1902,7 @@ def references_generate_metadata_from_text(flags: list[str]) -> None:
         external_item_ids.add(str(options["external-item-id"]))
     curation_status = _normalize_reference_status_filter(options.get("status"))
     max_count = normalize_positive_integer(options.get("max-count"), "--max-count")
-    apply = resolve_mutation_apply(options, "references process-generate-metadata")
+    apply = resolve_mutation_apply(options, "references generate-metadata-from-text")
     model = normalize_string(options.get("model")) or DEFAULT_REFERENCE_SUMMARY_MODEL
     bucket = normalize_string(options.get("bucket"))
 
@@ -2004,7 +2004,7 @@ def references_create_identifier_backfill_assignment(flags: list[str]) -> None:
 def references_identifier_backfill_now(flags: list[str]) -> None:
     options = parse_options(flags)
     if not options.get("corpus-key"):
-        raise ValueError("references identifier-backfill-now requires --corpus-key <key>.")
+        raise ValueError("references backfill-identifiers-now requires --corpus-key <key>.")
     now = _utc_now()
     types = normalize_identifier_types(options.get("types"))
     run_now_options = {
@@ -2184,3 +2184,26 @@ def _normalize_reference_status_filter(value: Any) -> str:
     if status not in allowed:
         raise ValueError(f"--status must be one of {', '.join(sorted(allowed))}.")
     return status
+
+
+# --- references operator commands (legacy-routes slice): the three source-processing commands that lived in cli.py, each behind the process-runtime check ---
+def references_show_process_status(flags: list[str]) -> None:
+    _require_reference_process_runtime("references show-process-status")
+    from .cli import references_source_status
+
+    references_source_status(flags)
+
+
+def references_create_accession_assignments_command(flags: list[str]) -> None:
+    _require_reference_process_runtime("references create-accession-assignments")
+    from .cli import references_create_accession_assignments
+
+    references_create_accession_assignments(flags)
+
+
+def references_run_accession_now(flags: list[str]) -> None:
+    _require_reference_process_runtime("references run-accession-now")
+    from .cli import references_accession_now
+
+    references_accession_now(flags)
+# --- end references operator commands ---

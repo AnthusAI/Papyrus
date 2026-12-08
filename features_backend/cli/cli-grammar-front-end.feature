@@ -1,11 +1,10 @@
 Feature: The papyrus command line runs the papyrus grammar
-  A group that has moved to the grammar (today, sites) is served by the same words, help and handlers as the hosted papyrus tool. Groups that have not
-  moved keep their own commands and help. With several signed-in sites a command names its site with --site; nothing on the server remembers one.
+  A group that has moved to the grammar (today, sites) is served by the same words, help and handlers as the hosted papyrus tool. A group's words that have not moved keep their own commands and help. With several signed-in sites a command names its site with --site; nothing on the server remembers one.
 
-  Scenario: Bare papyrus lists the new groups by job and the groups not yet moved
+  Scenario: Bare papyrus lists the new groups by job and no group is left outside the grammar
     When the person types "papyrus"
     Then the CLI output lists the groups today and sites under their newsroom job headings
-    And the CLI output then lists the groups not yet in the new grammar, such as editorial
+    And the CLI output then lists no group as not yet in the new grammar
 
   Scenario: A moved group's help lists its commands by stage with read and write tags
     When the person types "papyrus sites --help"
@@ -16,10 +15,10 @@ Feature: The papyrus command line runs the papyrus grammar
     Then the first line of the CLI output is "papyrus today [--day VALUE] [--time-zone VALUE] [--runs]"
     And the CLI output says it reads only, and shows the flags and an example
 
-  Scenario: A group not yet moved keeps its own help and commands
+  Scenario: A group that has left the old commands says where its commands went
     When the person types "papyrus editorial --help"
-    Then the CLI output starts with "Usage: papyrus editorial <command>"
-    And running "papyrus help editorial" prints the same help
+    Then the CLI fails with exit code 2
+    And the CLI error says "Its commands moved to papyrus guidelines"
 
   Scenario: The guide lists workflow guides and older task recipes
     When the person types "papyrus guide"

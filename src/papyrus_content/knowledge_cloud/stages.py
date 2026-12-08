@@ -429,7 +429,7 @@ def topic_model(run: Run) -> dict:
     run_dir = run.run_dir
     stop_words = run.config_dir / "stop-words.txt"
     config_args = ["--stop-words", str(stop_words)] if stop_words.exists() else []
-    run.sh("papyrus", "knowledge", "topic-config", "--out", str(run_dir / "topic-modeling.yml"), *config_args)
+    run.sh("papyrus", "knowledge", "topics", "write-config", "--out", str(run_dir / "topic-modeling.yml"), *config_args)
     run.sh(
         "biblicus", "analyze", "topics", "--corpus", str(run.corpus), "--configuration", str(run_dir / "topic-modeling.yml"),
         "--extraction-snapshot", f"pipeline:{extraction}", stdout=run_dir / "topics.json",
@@ -455,11 +455,11 @@ def typed_extraction(run: Run) -> dict:
     run.pull(corpus=True, run=True)
     state = run.read_state()
     run_dir = run.run_dir
-    publish = ["papyrus", "knowledge", "publish-run", *backend_options(run), "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options()]
+    publish = ["papyrus", "knowledge", "runs", "publish", *backend_options(run), "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options()]
     run.sh(*publish)  # the dry run: its plan is in the task log
     run.sh(*publish, "--apply")  # front-matter entities first, so the extractor resolves to accepted entities
     run.sh(
-        "papyrus", "knowledge", "entities", "registry", *backend_options(run),
+        "papyrus", "knowledge", "concepts", "write-registry", *backend_options(run),
         "--out", str(run_dir / "registry.json"), "--vocabulary", str(run.config_dir / "vocabulary.yml"),
     )
     usage = run_dir / "typed-usage.json"
@@ -467,7 +467,7 @@ def typed_extraction(run: Run) -> dict:
     run.llm_sources.append(calls)  # read for the stage's cost even if the extraction fails half way
     try:
         run.sh(
-            "papyrus", "knowledge", "extract-entities", "--corpus", str(run.corpus), "--vocabulary", str(run.config_dir / "vocabulary.yml"),
+            "papyrus", "knowledge", "runs", "extract-concepts", "--corpus", str(run.corpus), "--vocabulary", str(run.config_dir / "vocabulary.yml"),
             "--registry", str(run_dir / "registry.json"), "--extraction-snapshot", f"pipeline:{state['extraction']}",
             "--out", str(run_dir / "typed"), "--usage-out", str(usage), env={"TYPESAFE_API_KEY": run.services.api_key(run.config.decision_parameter)},
         )
@@ -483,9 +483,9 @@ def typed_extraction(run: Run) -> dict:
 def import_arguments(run: Run) -> list[str]:
     state = run.read_state()
     if state.get("documents") == 0:  # only monitor records this week: no clusters, no extracted entities, just the records
-        return ["papyrus", "knowledge", "publish-run", *backend_options(run), "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options()]
+        return ["papyrus", "knowledge", "runs", "publish", *backend_options(run), "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options()]
     return [
-        "papyrus", "knowledge", "publish-run", *backend_options(run),
+        "papyrus", "knowledge", "runs", "publish", *backend_options(run),
         "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options(),
         "--identity", str(run.corpus / "analysis" / "topic-identity" / state["current"] / "output.json"),
         "--trends", str(run.corpus / "analysis" / "topic-governance" / state["trends"] / "output.json"),
@@ -625,7 +625,7 @@ def suggest_promotions(run: Run, client: Any) -> dict:
     """The week's monitor records most worth a look, as ONE soft review request (idempotent per week). Never fails the run.
 
     The first pass is the Hub's own interest (likes, then downloads) among the records of the last four weeks that no item carries
-    yet; nobody is asked to publish anything, only to promote the ones worth a story (``papyrus references promote``)."""
+    yet; nobody is asked to publish anything, only to promote the ones worth a story (``papyrus references promote-to-article``)."""
     from .. import review_requests  # noqa: PLC0415
     from ..knowledge_snapshot.monitor_records import read_records  # noqa: PLC0415
     from ..monitor_promotion import promoted_reference_ids, suggest  # noqa: PLC0415
@@ -642,7 +642,7 @@ def suggest_promotions(run: Run, client: Any) -> dict:
             mode="soft_review",
             raised_by="knowledge-run",
             reason=f"{len(picks)} monitor record{'s' if len(picks) != 1 else ''} worth a look this week",
-            ask="Promote the ones worth a story with `papyrus references promote <reference id> --section <section>` (it saves a draft; nothing is published). Approve when you have looked, or steer with a note.",
+            ask="Promote the ones worth a story with `papyrus references promote-to-article <reference id> --section <section>` (it saves a draft; nothing is published). Approve when you have looked, or steer with a note.",
             links=[{"label": f"{record.model_id} ({record.reference_id})", "url": record.url} for record in picks],
             request_id=f"rr-monitor-records-{run.config.publication}-{run.config.week}".lower(),
         )
@@ -655,7 +655,7 @@ def snapshot(run: Run) -> dict:
     if (idle := run.nothing_to_do()) is not None:
         return idle
     run.prepare_site()
-    run.sh("papyrus", "knowledge", "snapshot", *knowledge_options(run))
+    run.sh("papyrus", "knowledge", "snapshot", "write", *knowledge_options(run))
     return {"asOf": run.config.monday.isoformat()}
 
 
@@ -676,7 +676,7 @@ def archive(run: Run) -> dict:
             raise StageFailed(f"The archive entry {entry} says it is for {as_of}, not {run.config.monday}; not skipping it.")
         print(f"archive: kept-existing (run {run_id}): week {as_of} is already archived in {entry}", flush=True)
         return {"asOf": as_of, "archive": f"kept-existing (run {run_id})"}
-    run.sh("papyrus", "knowledge", "archive", *knowledge_options(run))  # never --replace: a week's entry is immutable
+    run.sh("papyrus", "knowledge", "snapshot", "archive", *knowledge_options(run))  # never --replace: a week's entry is immutable
     return {"asOf": run.config.monday.isoformat()}
 
 

@@ -22,7 +22,7 @@ from .story_reporting import current_reference, latest_story_version
 
 RELATED_TO = "related_to"
 # Concept tagging (a story or a Reference "tagged with" a concept) is `tagged_with`. `related_to` was the name before 2026-11-09; rows under it still exist
-# (written before the rename), so every reader accepts both until `papyrus relations migrate-concept-tags` has run: CONCEPT_TAG_PREDICATES. Every writer now writes
+# (written before the rename), so every reader accepts both until `papyrus knowledge concepts migrate-tags` has run: CONCEPT_TAG_PREDICATES. Every writer now writes
 # CONCEPT_TAG_PREDICATE; the legacy name is only read, and migrated.
 TAGGED_WITH = "tagged_with"
 CONCEPT_TAG_PREDICATE = TAGGED_WITH

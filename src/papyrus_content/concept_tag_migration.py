@@ -1,4 +1,4 @@
-"""Moves concept tags from the legacy ``related_to`` to ``tagged_with`` (``papyrus relations migrate-concept-tags``; docs/operator-cli.md, docs/story-reporting.md).
+"""Moves concept tags from the legacy ``related_to`` to ``tagged_with`` (``papyrus knowledge concepts migrate-tags``; docs/operator-cli.md, docs/story-reporting.md).
 
 Ryan, 2026-11-09: one predicate, one meaning. A story or a Reference tagged with a concept is ``tagged_with``; ``related_to`` stays generic (two References, two concepts).
 Every writer now writes ``tagged_with`` and every reader accepts both names, so this migration is the last step: for each legacy ``related_to`` edge whose subject is an

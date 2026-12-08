@@ -1,8 +1,9 @@
 """The ``papyrus references`` commands."""
 from ._text import tolerant
-from ..command_registry import Former, Group, Positional, Verb, ID, QUERY, REV_FLAGS, PAGE_HELP, STALE
+from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Group, Positional, Verb, ID, QUERY, REV_FLAGS, PAGE_HELP, STALE
+from ._wrapped import TAKES_ITS_FLAGS, wrapped
 
-GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links"), cli_migrated=True)
+GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True)
 
 VERBS: tuple[Verb, ...] = (
     Verb("references:show", "references", "show", "Discover", "Read one Reference with its version-id and revision.",
@@ -44,23 +45,105 @@ VERBS: tuple[Verb, ...] = (
          "Remove the Concept tag an editor or agent added to the Reference. The tag is rejected, not deleted, so it records who removed it and why (--note) and can be reinstated in the newsroom. "
          "A tag found by text extraction cannot be removed here; reject it in the newsroom. The answer says removed, or absent when there was no tag.",
          ('papyrus references unlink-concept ref-123 --concept "city council" --note "Not about the council"',), positionals=(ID,)),
+    # --- references operator commands (legacy-routes slice): the editorial link between two References ---
+    Verb("references:link-reference", "references", "link-reference", "Links", "Link a Reference to another Reference.",
+         "Link the Reference to another Reference (--to) with --predicate: how they relate, one of the values in the usage line (the default is the first). --note says why. "
+         "Linking the same pair with the same predicate again changes nothing. To tag a Reference with a Concept use link-concept; a Concept tag is refused here.",
+         ('papyrus references link-reference ref-123 --to ref-456 --predicate supports --note "Same budget figures"',), positionals=(ID,), flags={"toReference": "to"}),
+    # --- end references operator commands ---
 )
 
-# The second words the old dispatch still serves for this group until their own slices move them.
-LEGACY_ROUTES = (
-    "register", "link", "check-links", "request-delegation", "capture-transcripts", "repair-titles", "capture-thumbnails",
-    "curate-recent", "summaries", "summarize", "summarize-batch", "summary-cleanup-legacy", "quality", "title-subtitle",
-    "accept-linked", "audit", "auto-accept", "auto-section", "backfill-corpus-storage-paths", "backfill-feed-keys", "backfill-medium", "backfill-monitor-deliveries",
-    "backfill-public-fields", "backfill-publication-dates", "backfill-reviewed-feed-key", "backfill-vote-details", "backfill-word-index",
-    "create-doi-backfill-assignment", "create-from-catalog", "create-from-catalog-split", "create-identifier-backfill-assignment", "curate", "decide-relevance",
-    "decide-site-sections", "doi-backfill-now", "duplicates", "enrich-images", "execute-doi-backfill", "execute-identifier-backfill", "export-analysis-manifest",
-    "export-relevance-recording", "export-scope-training", "find-discover-citation-led", "find-fetch-pdf-queue", "find-fetch-url-text", "find-resolve-citation-stubs",
-    "freeze-priming-cross-validation", "freeze-priming-held-out", "identifier-backfill-now", "label", "labels", "list-predictions", "make-catalog", "prepare-catalog",
-    "process-accession-now", "process-attach-extracted-text", "process-create-accession-assignments", "process-dedupe-identifiers", "process-extract-text-now",
-    "process-fetch-pdf-queue", "process-fetch-url-text", "process-filter-text", "process-generate-metadata", "process-recount-citation-counts", "process-status",
-    "promote", "prove-priming", "prove-priming-cross-validated", "prove-site-sections", "queue-enrichment", "queue-predictions", "retire-citation-stubs",
-    "retire-junk-suggestions", "review-classification", "review-curation", "suggest-links", "unlabel",
-)
+# --- references operator commands (legacy-routes slice) -------------------------------------------------------------------------------------------
+# Command-line commands that pass the words after them, unparsed, to the function they always ran. A command an editor runs signed in is marked cli=True; the rest need
+# AWS credentials (papyrus --auth iam). Each is listed as (verb, stage, function, summary), and the function is relative to papyrus_content unless it names its package.
+_GROUP_COMMANDS = "papyrus.operator.group_commands:"
+_COMMANDS = "references_commands:"
+
+
+def _rows(rows: tuple[tuple, ...]) -> tuple[Verb, ...]:
+    return tuple(wrapped("references", verb, function, stage, summary, TAKES_ITS_FLAGS, "--help", lane=CLI_ANY if rest and rest[0] else OPERATOR_WRITE)
+                 for verb, stage, function, summary, *rest in rows)
+
+
+VERBS += _rows((
+    ("create-concept", "Links", "signed_in_concepts:references_create_concept", "Make a Concept and tag a Reference with it.", True),
+    ("add-to-local-pod", "Intake", _GROUP_COMMANDS + "references_add_to_local_pod", "Register a Reference in the local pod; no site is touched.", True),
+    ("make-catalog", "Intake", "cli:references_make_catalog", "Turn a text file of URLs into a catalog file.", True),
+    ("prepare-catalog", "Intake", "cli:references_prepare_catalog", "Add steering-config defaults to a catalog."),
+    ("create-from-catalog", "Intake", "cli:references_register_catalog", "File a catalog's sources as pending References.", True),
+    ("create-from-catalog-split", "Intake", "cli:references_register_catalog_split", "Split a catalog into research and news corpora and file each."),
+    ("capture-transcripts", "Intake", "references_transcripts:command", "Capture the transcripts of video References.", True),
+    ("capture-thumbnails", "Intake", "references_thumbnails:command", "Capture thumbnails for References that have none.", True),
+    ("discover-cited-sources", "Intake", _COMMANDS + "references_discover_citation_led", "Find the sources that accepted References cite."),
+    ("fetch-source-documents", "Intake", _COMMANDS + "references_find_url_text", "Fetch the documents behind References, ready to extract text."),
+    ("fetch-queued-pdf-sources", "Intake", _COMMANDS + "references_find_pdf_url_text_queue", "Fetch the queued PDF sources, ready to extract text."),
+    ("resolve-citation-stubs", "Intake", _COMMANDS + "references_process_resolve_citation_stubs", "Turn citation stubs into full References."),
+    ("retire-citation-stubs", "Intake", _COMMANDS + "references_retire_citation_stubs", "Retire the citation stubs that were resolved or are junk."),
+    ("extract-text", "Text & metadata", _COMMANDS + "references_fetch_url_text", "Extract the text of References from their fetched documents."),
+    ("extract-queued-pdf-text", "Text & metadata", _COMMANDS + "references_fetch_pdf_url_text_queue", "Extract the text of the queued PDF sources."),
+    ("extract-text-now", "Text & metadata", _COMMANDS + "references_extract_text_now", "Extract the text of one Reference now."),
+    ("attach-extracted-text", "Text & metadata", _COMMANDS + "references_attach_extracted_text", "Attach extracted text to its References."),
+    ("filter-extracted-text", "Text & metadata", _COMMANDS + "references_filter_extracted_text", "Filter boilerplate out of extracted text."),
+    ("generate-metadata-from-text", "Text & metadata", _COMMANDS + "references_generate_metadata_from_text", "Fill in a Reference's metadata from its extracted text."),
+    ("recount-citations", "Text & metadata", _COMMANDS + "references_recount_citation_counts", "Recount how often each Reference is cited."),
+    ("merge-duplicate-identifiers", "Text & metadata", _COMMANDS + "references_process_dedupe_identifiers", "Merge Reference identifiers that name the same work."),
+    ("show-process-status", "Text & metadata", _COMMANDS + "references_show_process_status", "Show how far the source-processing pipeline has got."),
+    ("create-accession-assignments", "Text & metadata", _COMMANDS + "references_create_accession_assignments_command", "Create the assignments that accession sources."),
+    ("run-accession-now", "Text & metadata", _COMMANDS + "references_run_accession_now", "Accession sources now, without waiting for an assignment."),
+    ("backfill-doi-now", "Text & metadata", _COMMANDS + "references_doi_backfill_now", "Look up missing DOIs now."),
+    ("backfill-identifiers-now", "Text & metadata", _COMMANDS + "references_identifier_backfill_now", "Look up missing identifiers now."),
+    ("create-doi-backfill-assignment", "Text & metadata", _COMMANDS + "references_create_doi_backfill_assignment", "Create the assignment that looks up missing DOIs."),
+    ("execute-doi-backfill", "Text & metadata", _COMMANDS + "references_execute_doi_backfill", "Run a DOI backfill assignment."),
+    ("create-identifier-backfill-assignment", "Text & metadata", _COMMANDS + "references_create_identifier_backfill_assignment", "Create the assignment that looks up identifiers."),
+    ("execute-identifier-backfill", "Text & metadata", _COMMANDS + "references_execute_identifier_backfill", "Run an identifier backfill assignment."),
+    ("repair-titles", "Text & metadata", "references_titles:command", "Repair References whose title is a placeholder.", True),
+    ("resolve-subtitles", "Text & metadata", _GROUP_COMMANDS + "references_resolve_subtitles", "Split each Reference's title from its subtitle."),
+    ("show-summary", "Text & metadata", _GROUP_COMMANDS + "references_show_summary", "Show the stored summaries of References."),
+    ("refresh-summary", "Text & metadata", _GROUP_COMMANDS + "references_refresh_summary", "Write a new summary for one Reference."),
+    ("summarize-corpus", "Text & metadata", _GROUP_COMMANDS + "references_summarize_corpus", "Write summaries for every Reference that has none."),
+    ("delete-legacy-summaries", "Text & metadata", _GROUP_COMMANDS + "references_delete_legacy_summaries", "Delete summaries written in the old format."),
+    ("enrich-images", "Text & metadata", "reference_images:references_enrich_images", "Find an image for each Reference that has none."),
+    ("queue-enrichment", "Text & metadata", _COMMANDS + "references_queue_enrichment", "Queue image enrichment for References that need it."),
+    ("accept-linked", "Curate", _COMMANDS + "references_accept_linked", "Accept every pending Reference already linked to a Story or Concept.", True),
+    ("promote-to-article", "Curate", _COMMANDS + "references_promote", "Save a draft article from a monitor record's Reference."),
+    ("suggest-links", "Links", _COMMANDS + "references_suggest_links", "Suggest related References and Concepts from the vector index."),
+    ("accept-automatically", "Classify & prove", _COMMANDS + "references_auto_accept", "Run the router's automatic acceptance against one site."),
+    ("assign-sections-automatically", "Classify & prove", "site_auto_section:references_auto_section", "Give accepted References the section the site is sure of.", True),
+    ("curate", "Classify & prove", "reference_curation:references_curate", "Curate a corpus's References with the site's rules."),
+    ("curate-recent", "Classify & prove", _GROUP_COMMANDS + "references_curate_recent", "Curate the References that arrived recently."),
+    ("curate-quality", "Classify & prove", _GROUP_COMMANDS + "references_curate_quality", "Check the quality of curation decisions."),
+    ("review-curation", "Classify & prove", _COMMANDS + "references_review_curation", "Review how curation decided a set of References."),
+    ("review-classification", "Classify & prove", _COMMANDS + "references_review_classification", "Review how References were classified."),
+    ("decide-relevance", "Classify & prove", "relevance_sweep:references_decide_relevance", "Decide each pending Reference's relevance."),
+    ("decide-site-sections", "Classify & prove", "site_sweep:references_decide_site_sections", "Decide each accepted Reference's section."),
+    ("queue-predictions", "Classify & prove", _COMMANDS + "references_queue_predictions", "Queue a Cyclotron prediction for each pending Reference."),
+    ("list-predictions", "Classify & prove", _COMMANDS + "references_list_predictions", "List the Cyclotron's predictions for a corpus."),
+    ("audit-relevance", "Classify & prove", "relevance_audit:references_audit", "Audit the relevance decisions against people's decisions.", True),
+    ("retire-junk-suggestions", "Classify & prove", _COMMANDS + "references_retire_junk_suggestions", "Retire suggested links that are junk."),
+    ("export-analysis-manifest", "Classify & prove", _COMMANDS + "references_export_analysis_manifest", "Export the manifest an analysis run reads."),
+    ("export-scope-training", "Classify & prove", _COMMANDS + "references_export_scope_training", "Export the training set for the scope classifier."),
+    ("export-relevance-recording", "Classify & prove", "relevance_recording:references_export_relevance_recording", "Export a recording of relevance decisions."),
+    ("freeze-priming-held-out", "Classify & prove", "priming_proof:references_freeze_priming_held_out", "Freeze the held-out set for a priming proof."),
+    ("freeze-priming-cross-validation", "Classify & prove", "priming_proof:references_freeze_priming_cross_validation", "Freeze the folds for a cross-validated priming proof."),
+    ("prove-priming", "Classify & prove", "priming_proof:references_prove_priming", "Prove priming helps on the held-out set."),
+    ("prove-priming-cross-validated", "Classify & prove", "priming_proof:references_prove_priming_cross_validated", "Prove priming helps across the frozen folds."),
+    ("prove-site-sections", "Classify & prove", "section_proof:references_prove_site_sections", "Prove the section classifier against people's decisions."),
+    ("list-duplicates", "Maintain", _COMMANDS + "references_duplicates", "List References that duplicate each other."),
+    ("list-link-problems", "Maintain", "concept_tags_commands:references_check_links", "List Concept tags that are not the official shape.", True),
+    ("add-label", "Maintain", _COMMANDS + "references_label", "Give a Reference an authoritative label."),
+    ("remove-label", "Maintain", _COMMANDS + "references_unlabel", "Remove an authoritative label from a Reference."),
+    ("list-labels", "Maintain", _COMMANDS + "references_labels", "List the authoritative labels of References."),
+    ("backfill-corpus-storage-paths", "Maintain", _COMMANDS + "references_backfill_corpus_storage_paths", "Fill in each Reference's storage path in its corpus."),
+    ("backfill-feed-keys", "Maintain", _COMMANDS + "references_backfill_feed_keys", "Fill in the feed key of each Reference."),
+    ("backfill-medium", "Maintain", _COMMANDS + "references_backfill_medium", "Fill in the medium of each Reference."),
+    ("backfill-monitor-deliveries", "Maintain", "monitor_delivery_backfill:references_backfill_monitor_deliveries", "Copy each delivery's monitor and details onto its Reference."),
+    ("backfill-public-fields", "Maintain", _COMMANDS + "references_backfill_public_fields", "Fill in the public fields of each Reference."),
+    ("backfill-publication-dates", "Maintain", "reference_curation:references_backfill_publication_dates", "Fill in each Reference's publication date."),
+    ("backfill-reviewed-feed-key", "Maintain", _COMMANDS + "references_backfill_reviewed_feed_key", "Fill in the reviewed feed key of each Reference."),
+    ("backfill-vote-details", "Maintain", "reference_vote_backfill:references_backfill_vote_details", "Copy each Reference's vote details to its record."),
+    ("backfill-word-index", "Maintain", _COMMANDS + "references_backfill_word_index", "Rebuild the word index of each Reference."),
+))
+# --- end references operator commands ---
 
 FORMER = (
     Former("references text", ("references read-text",)),
@@ -68,6 +151,27 @@ FORMER = (
     Former("references set-stars", ("references set-rating",)),
     Former("references concept-search", ("knowledge concepts search",)),
     Former("references concept-get", ("knowledge concepts show",)),
+    # --- references operator commands (legacy-routes slice) ---
+    Former("references register", ("references add-to-local-pod",)),
+    Former("references link", ("references link-reference", "references link-concept", "references create-concept")),
+    Former("references check-links", ("references list-link-problems",)), Former("references auto-accept", ("references accept-automatically",)),
+    Former("references auto-section", ("references assign-sections-automatically",)), Former("references promote", ("references promote-to-article",)),
+    Former("references duplicates", ("references list-duplicates",)), Former("references audit", ("references audit-relevance",)),
+    Former("references label", ("references add-label",)), Former("references unlabel", ("references remove-label",)), Former("references labels", ("references list-labels",)),
+    Former("references summaries", ("references show-summary",)), Former("references summarize", ("references refresh-summary",)),
+    Former("references summarize-batch", ("references summarize-corpus",)), Former("references summary-cleanup-legacy", ("references delete-legacy-summaries",)),
+    Former("references quality", ("references curate-quality",)), Former("references title-subtitle", ("references resolve-subtitles",)),
+    Former("references find-fetch-url-text", ("references fetch-source-documents",)), Former("references find-fetch-pdf-queue", ("references fetch-queued-pdf-sources",)),
+    Former("references find-discover-citation-led", ("references discover-cited-sources",)), Former("references find-resolve-citation-stubs", ("references resolve-citation-stubs",)),
+    Former("references process-fetch-url-text", ("references extract-text",)), Former("references process-fetch-pdf-queue", ("references extract-queued-pdf-text",)),
+    Former("references process-extract-text-now", ("references extract-text-now",)), Former("references process-attach-extracted-text", ("references attach-extracted-text",)),
+    Former("references process-filter-text", ("references filter-extracted-text",)), Former("references process-generate-metadata", ("references generate-metadata-from-text",)),
+    Former("references process-recount-citation-counts", ("references recount-citations",)), Former("references process-dedupe-identifiers", ("references merge-duplicate-identifiers",)),
+    Former("references process-status", ("references show-process-status",)), Former("references process-create-accession-assignments", ("references create-accession-assignments",)),
+    Former("references process-accession-now", ("references run-accession-now",)), Former("references doi-backfill-now", ("references backfill-doi-now",)),
+    Former("references identifier-backfill-now", ("references backfill-identifiers-now",)),
+    Former("references request-delegation", (), "was retired with the delegated curation relay."),
+    # --- end references operator commands ---
 )
 
 
@@ -101,4 +205,11 @@ def _read_text(result: dict, arguments: dict) -> list[str]:
     return [*lines, "---", found["text"]]
 
 
-TEXT_RENDERERS = {"references show": _show, "references read-text": _read_text}
+@tolerant
+def _link_reference(result: dict, arguments: dict) -> list[str]:
+    """The two rows `papyrus references link` printed for a link between two References, under the new words."""
+    return [f"references\tlink-reference\t{result['reference']}\t{result['predicate']}\t{result['to']}\twrite",
+            f"references\tlink-reference\t{result.get('outcome')}\t{result.get('relationId')}"]
+
+
+TEXT_RENDERERS = {"references show": _show, "references read-text": _read_text, "references link-reference": _link_reference}

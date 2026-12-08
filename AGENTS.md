@@ -10,7 +10,7 @@ Operating manual for any coding agent (Codex, Cursor, Claude Code) or person wor
 - Every task lives on the **Kanbus board** (project key `PPY`). Create or update the issue before coding.
 - Every behaviour change ships with **Gherkin specs** (narrative, complete). Unit tests alone are not enough. Put a backend feature in its product area under `features_backend/` ([reading order](features_backend/README.md)); every `Then` checks what its sentence says, never only another test's exit code.
 - Read `AGENTS.local.md` (gitignored, machine-local) before any AWS command, but treat the repository docs as the reference: that file may name the legacy account `335163751677` as production, and production is `papyrus-production` (`712236451410`).
-- Wording: never write "desk" in prose; attribution is just "AI" (for example "Edited by AI on DATE"); the shared directory tenant is an **Account**, never "Organization". Code identifiers that still say desk (`components/news-desk-*.tsx`, `NewsDeskShellState`, `news-desk-*` CSS classes, `deskId`, `desk_category`, `papyrus editorial pack` help text) are kept as they are; do not rename them in a docs change and do not copy the word into new prose.
+- Wording: never write "desk" in prose; attribution is just "AI" (for example "Edited by AI on DATE"); the shared directory tenant is an **Account**, never "Organization". Code identifiers that still say desk (`components/news-desk-*.tsx`, `NewsDeskShellState`, `news-desk-*` CSS classes, `deskId`, `desk_category`, `papyrus guidelines show-policy-pack` help text) are kept as they are; do not rename them in a docs change and do not copy the word into new prose.
 
 ## Map of the parts
 

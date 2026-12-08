@@ -25,7 +25,7 @@ reference state agree, and accepted references have extracted text attachments.
    values point at the sandbox bucket from `amplify_outputs.json`:
 
    ```bash
-   poetry run papyrus knowledge topics sandbox-steering-config \
+   poetry run papyrus knowledge topics write-sandbox-steering-config \
      --config corpora/papyrus-steering.yml \
      --output .papyrus-runs/<run-id>/sandbox-steering.yml
    ```
@@ -146,5 +146,5 @@ An accepted-only analysis run requires:
 
 If `corpora status` reports `s3_not_registered_in_graphql`, run
 `references prepare-catalog` and `references create-from-catalog`. If it reports
-`missing_extracted_text`, run `references process-status`,
-`references process-extract-text-now`, and `references process-attach-extracted-text`.
+`missing_extracted_text`, run `references show-process-status`,
+`references extract-text-now`, and `references attach-extracted-text`.

@@ -359,7 +359,7 @@ authorization.
   with that name is reused as-is, whatever its image or settings, so remove or rename a stale one to pick
   up new defaults. CrossRef consolidation is off unless `BIBLICUS_GROBID_CONSOLIDATE_HEADER` or
   `BIBLICUS_GROBID_CONSOLIDATE_CITATIONS` is set to a truthy value (`1`, `true`, `yes`, `on`).
-  `papyrus references process-fetch-url-text` runs its preflight through that same launcher
+  `papyrus references extract-text` runs its preflight through that same launcher
   (`biblicus.grobid_runtime.ensure_grobid_running`); Papyrus has no launcher of its own, and `--grobid-url` only
   chooses the endpoint that Biblicus then verifies or starts.
 - Human-input page (temporary loopback process, never a persistent service):
@@ -758,7 +758,7 @@ shared. A tenant with no Sections is refused with the command that seeds them:
   probabilities, version, fingerprint and provenance, and superseding that
   Reference's previous current relation for the same classifier. Every one is a
   suggestion; curation status is never changed.
-- A delegated accept comes from a delegation a person approved: the agent requests it with `papyrus references request-delegation`, keeps the secret in a private file, and a person approves the short code in the Newsroom (see "Getting a delegation without pasting a secret" in `docs/story-reporting.md`). A pending, denied or unapproved delegation is refused.
+- A delegated accept comes from a delegation a person approved: the agent requested it with the retired `references request-delegation` command, keeps the secret in a private file, and a person approves the short code in the Newsroom (see "Getting a delegation without pasting a secret" in `docs/story-reporting.md`). A pending, denied or unapproved delegation is refused.
 - Teaching comes only from an explicit human or delegated accept that names a
   Section (`human_section_for_review`). For a Reference placed in Section S the
   selector learns S, `section-fit-S` learns `fits`, and every other

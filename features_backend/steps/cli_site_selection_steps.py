@@ -154,7 +154,7 @@ def ask_endpoint(context):
 @when('a command asks for the site\'s GraphQL endpoint after the person names "{host}" with the leading site flag')
 def ask_endpoint_with_flag(context, host):
     world = _world(context)
-    assert _consume_leading_flags(['--site', host, 'editorial', 'context']) == ['editorial', 'context']
+    assert _consume_leading_flags(['--site', host, 'guidelines', 'show-editorial-context']) == ['guidelines', 'show-editorial-context']
     world.endpoint = _try(world, env.graphql_endpoint)
 
 

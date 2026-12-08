@@ -110,7 +110,7 @@ Papyrus-visible registration contract.
 Materialize config:
 
 ```bash
-poetry run papyrus knowledge topics sandbox-steering-config \
+poetry run papyrus knowledge topics write-sandbox-steering-config \
   --config corpora/papyrus-steering.yml \
   --output .papyrus-runs/<run-id>/sandbox-steering.yml
 
@@ -125,7 +125,7 @@ poetry run papyrus references prepare-catalog \
   --output .papyrus-runs/<run-id>/<corpus-key>-prepared-catalog.json
 
 poetry run papyrus knowledge topics import-config --config <steering.yml>
-poetry run papyrus knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml
+poetry run papyrus knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml
 ```
 
 Register source materials:
@@ -224,19 +224,19 @@ When expected top-level topics are missing or unclear, sculpt a draft category
 set instead of trying to tune BERTopic into the exact desired taxonomy:
 
 ```bash
-poetry run papyrus knowledge topics draft-create \
+poetry run papyrus knowledge topics create-draft \
   --from-category-set <current-category-set-id> \
   --title "Initial topic sculpting pass" \
 
 
-poetry run papyrus knowledge topics draft-add-topic \
+poetry run papyrus knowledge topics add-draft-topic \
   --category-set <draft-category-set-id> \
   --display-name "<expected topic>" \
   --short-title "<one-or-two-word label>" \
   --subtitle "<short description>" \
 
 
-poetry run papyrus references label \
+poetry run papyrus references add-label \
   --reference <accepted-reference-id-or-item-id> \
   --category <category-key-or-lineage-id> \
   --category-set <draft-category-set-id> \

@@ -44,14 +44,14 @@ Feature: Procedures and knowledge queries from the command line without an AWS l
 
   Scenario: A knowledge query runs on the signed-in session
     Given a signed-in editor of a site with one automation, on a machine with no AWS credentials and no AWS library
-    When the editor runs the signed-in command "papyrus knowledge query --query 'a synthetic topic'"
+    When the editor runs the signed-in command "papyrus knowledge corpus query --query 'a synthetic topic'"
     Then the command succeeds and prints the context the site returned
     And the knowledge request carried the editor's sign-in token and no AWS signature
     And no AWS library was loaded
 
   Scenario: A knowledge query signed out refuses and does not try AWS
     Given an editor who has chosen the signed-in lane but has not signed in
-    When the editor runs the signed-in command "papyrus knowledge query --query 'a synthetic topic' --execution remote"
+    When the editor runs the signed-in command "papyrus knowledge corpus query --query 'a synthetic topic' --execution remote"
     Then the command fails with a message telling them to run "papyrus login"
     And nothing was sent to the site
 

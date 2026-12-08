@@ -100,7 +100,7 @@ def knowledge_entities_reject(flags: list[str]) -> None:
 
 
 def knowledge_entities_merge(flags: list[str]) -> None:
-    """papyrus knowledge entities merge --from KEY --into KEY --actor ai|human [--actor-name N] [--dry-run]
+    """papyrus knowledge concepts merge --from KEY --into KEY --actor ai|human [--actor-name N] [--dry-run]
 
     Merge a duplicate entity (--from) into the entity that stays (--into): the duplicate is superseded, its name and aliases become aliases of the survivor, and
     its item mentions and relations move to the survivor (``entity_merge.py``). Needs AWS credentials (``--auth iam``), like ``retype``. Afterwards: ``entities registry``,

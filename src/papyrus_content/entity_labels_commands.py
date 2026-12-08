@@ -1,4 +1,4 @@
-"""`papyrus knowledge concepts label-backfill` and `labels` (docs/multilingual-labels.md)."""
+"""`papyrus knowledge concepts backfill-labels` and `labels` (docs/multilingual-labels.md)."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ from .options import normalize_positive_integer, parse_boolean_option, parse_opt
 
 
 def relations_label_backfill(flags: list[str], *, client=None) -> None:
-    """papyrus knowledge concepts label-backfill [--limit N] [--apply] [--json]
+    """papyrus knowledge concepts backfill-labels [--limit N] [--apply] [--json]
 
     Gives every concept its language (the site's primary language) and its name rows, so a concept is found by name with one index query. DRY RUN IS THE
     DEFAULT. Operator lane (IAM): editors cannot write concepts. Run it again after an interruption: a concept already in order is skipped."""
@@ -30,7 +30,7 @@ def relations_label_backfill(flags: list[str], *, client=None) -> None:
 
 
 def relations_labels(flags: list[str], *, client=None) -> None:
-    """papyrus knowledge concepts labels --concept NAME|#HASHTAG|NODEKEY [--json]  (read only: every name of the concept in every language)."""
+    """papyrus knowledge concepts list-labels --concept NAME|#HASHTAG|NODEKEY [--json]  (read only: every name of the concept in every language)."""
     from .entity_labels.keys import CONCEPT, entity_key
     from .entity_labels.primary import lineage_of
     from .entity_labels.store import LabelStore
@@ -61,8 +61,8 @@ def _localizer(models_for):
 
 
 def relations_localize(flags: list[str], *, client=None, models_for=None) -> None:
-    """papyrus knowledge concepts localize --concept NAME|#HASHTAG|NODEKEY --language TAG [--language TAG ...] [--dry-run] [--json]
-           papyrus knowledge concepts localize --needed [--language TAG ...] [--sweep] [--ceiling-usd N] [--dry-run] [--json]
+    """papyrus knowledge concepts localize-labels --concept NAME|#HASHTAG|NODEKEY --language TAG [--language TAG ...] [--dry-run] [--json]
+           papyrus knowledge concepts localize-labels --needed [--language TAG ...] [--sweep] [--ceiling-usd N] [--dry-run] [--json]
 
     Names one concept in other languages with the label procedure (the glossary decides what it covers, the house model translates the rest, the bilingual
     judge checks the description, a name another concept already has is held). A clean label is current; a held one raises a review request. Needs a model
@@ -71,7 +71,7 @@ def relations_localize(flags: list[str], *, client=None, models_for=None) -> Non
     just switched on (resumable too)."""
     import argparse
 
-    parser = argparse.ArgumentParser(prog="papyrus knowledge concepts localize", description=relations_localize.__doc__)
+    parser = argparse.ArgumentParser(prog="papyrus knowledge concepts localize-labels", description=relations_localize.__doc__)
     parser.add_argument("--concept")
     parser.add_argument("--language", action="append")
     parser.add_argument("--needed", action="store_true")

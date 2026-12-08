@@ -26,30 +26,13 @@ from papyrus_content.operator_errors import (  # noqa: E402
     OperatorError,
     run_with_operator_error_handling,
 )
-from papyrus_newsroom import cli as newsroom_cli  # noqa: E402
 from papyrus.operator.help_dispatch import answer_help  # noqa: E402
 from papyrus.operator.help_text import print_group_help  # noqa: E402
-from papyrus.operator.runtime import (  # noqa: E402
-    dispatch_operator_command,
-    print_top_level_help,
-)
+from papyrus.operator.runtime import print_top_level_help  # noqa: E402
 
 
 def _usage() -> None:
     print_top_level_help()
-
-
-def _delegate_content(group: str, command: str, flags: list[str]) -> None:
-    content_cli.load_dotenv()
-    content_cli.dispatch(group, command, flags)
-
-
-def _delegate_newsroom(argv: list[str]) -> int:
-    return newsroom_cli.main(argv)
-
-
-def _operator_groups_with_help() -> set[str]:
-    return {"references", "knowledge"}
 
 
 def _leading_flag(args: list[str], name: str) -> tuple[str, list[str]] | None:
@@ -109,86 +92,6 @@ def _consume_global_flags(args: list[str]) -> tuple[list[str], list[str]]:
         passthrough.extend(["--backend", args[3]])
         remaining = [args[0], args[1], *args[4:]]
     return remaining, passthrough
-
-
-def _map_references(command: str, flags: list[str]) -> int:
-    if command == "capture-transcripts":
-        from papyrus_content.references_transcripts import command as transcripts_command
-        return transcripts_command(flags)
-    if command == "repair-titles":
-        from papyrus_content.references_titles import command as titles_command
-        return titles_command(flags)
-    if command == "capture-thumbnails":
-        from papyrus_content.references_thumbnails import command as thumbnails_command
-        return thumbnails_command(flags)
-    if command == "register":
-        return dispatch_operator_command("references", command, flags)
-    newsroom_reference_commands = {
-        "curate-recent",
-        "summaries",
-        "summarize",
-        "summarize-batch",
-        "summary-cleanup-legacy",
-        "quality",
-        "title-subtitle",
-    }
-    if command in newsroom_reference_commands:
-        return _delegate_newsroom(["references", command, *flags])
-    _delegate_content("references", command, flags)
-    return 0
-
-
-def _map_knowledge(command: str, flags: list[str]) -> int:
-    if command == "ontology":
-        if not flags:
-            raise ValueError("papyrus knowledge ontology requires <command>.")
-        _delegate_content("ontology", flags[0], flags[1:])
-        return 0
-    if command == "query":
-        return _delegate_newsroom(["knowledge-query", *flags])
-    if command == "vector-index":
-        return _delegate_newsroom(["knowledge-vector-index", *flags])
-    if command == "signals":
-        return _delegate_newsroom(["signals", *flags])
-    if command == "topics":
-        if not flags:
-            raise ValueError("papyrus knowledge topics requires <command>.")
-        _delegate_content("categories", flags[0], flags[1:])
-        return 0
-    if command == "concepts":
-        # search, show, related, adopt and merge are grammar commands; only the relation-maintenance commands (import-types, backfill, labels...) come here.
-        if not flags:
-            raise ValueError("papyrus knowledge concepts requires <command>.")
-        _delegate_content("relations", flags[0], flags[1:])
-        return 0
-    if command in {"publish-run", "snapshot", "archive", "topic-config", "extract-entities", "cloud-run", "runs"}:
-        _delegate_content("knowledge", command, flags)
-        return 0
-    if command == "corpus":
-        if not flags or flags[0] != "export":
-            raise ValueError("papyrus knowledge corpus requires <command>: export.")
-        _delegate_content("knowledge", "corpus-export", flags[1:])
-        return 0
-    if command in {"entities", "clusters"}:
-        allowed = {
-            "entities": "rename, alias, describe, accept-description, page, link, retype, add, duplicates or registry",
-            "clusters": "name",
-        }[command]
-        if not flags or flags[0].startswith("-"):
-            raise ValueError(f"papyrus knowledge {command} requires <command>: {allowed}.")
-        _delegate_content("knowledge", f"{command}-{flags[0]}", flags[1:])
-        return 0
-    if command == "run":
-        if not flags or flags[0] not in {"undo", "restore"}:
-            raise ValueError("papyrus knowledge run requires <command>: undo or restore (both are dry runs unless --apply is given).")
-        _delegate_content("knowledge", f"run-{flags[0]}", flags[1:])
-        return 0
-    if command == "wiki":
-        if not flags or flags[0].startswith("-"):
-            raise ValueError("papyrus knowledge wiki requires <command>: sync or publish.")
-        _delegate_content("knowledge", f"wiki-{flags[0]}", flags[1:])
-        return 0
-    raise ValueError(f"Unsupported papyrus knowledge command: {command}")
 
 
 def _find_operator_repo_root(start: Path) -> Path | None:
@@ -273,7 +176,7 @@ def _run_with_arguments(argv: list[str] | None) -> int:
 
     if grammar_cli.claims(args):
         return grammar_cli.run(args, enforce_root_guard=None if allow_cross_root else _enforce_root_guard)
-    args, global_flags = _consume_global_flags(args)
+    args, _global_flags = _consume_global_flags(args)
 
     if not args or args == ["--help"] or (len(args) == 1 and args[0] in {"--help", "-h"}):
         _usage()
@@ -297,37 +200,11 @@ def _run_with_arguments(argv: list[str] | None) -> int:
         _enforce_root_guard(args)
     group = args[0]
     command = args[1] if len(args) > 1 else None
-    flags = [*global_flags, *(args[2:] if len(args) > 2 else [])]
 
     if command in {"--help", "-h"}:
         print_group_help(group)
         return 0
 
-    if command is None and group in _operator_groups_with_help():
-        print_group_help(group)
-        return 0
-
-    if group == "references":
-        if command is None:
-            print_group_help(group)
-            return 0
-        return _map_references(command, flags)
-    if group == "knowledge":
-        if command is None:
-            print_group_help(group)
-            return 0
-        return _map_knowledge(command, flags)
-    if group == "editorial" and command == "context":
-        from papyrus_content.editorial_context import editorial_context_command
-
-        editorial_context_command(flags)
-        return 0
-    if group == "editorial":
-        if command is None:
-            print_group_help(group)
-            return 0
-        _delegate_content("editorial", command, flags)
-        return 0
     from papyrus_content.site_selection import unsupported_command
 
     raise unsupported_command(f"group: {group}")

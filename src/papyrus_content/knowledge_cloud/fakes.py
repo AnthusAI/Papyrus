@@ -172,7 +172,7 @@ class FakeShell:
             out = json.dumps({"snapshot_id": self.trends})
         elif args[:3] == ["biblicus", "analyze", "topic-identity"]:
             out = "{}"
-        elif args[:3] == ["papyrus", "knowledge", "extract-entities"]:
+        elif args[:4] == ["papyrus", "knowledge", "runs", "extract-concepts"]:
             typed = Path(args[args.index("--out") + 1])
             typed.mkdir(parents=True, exist_ok=True)
             (typed / "output.json").write_text("{}")

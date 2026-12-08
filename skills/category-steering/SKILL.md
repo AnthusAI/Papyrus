@@ -234,24 +234,24 @@ promotion supersedes the previous current version.
 Create and edit a draft:
 
 ```bash
-poetry run papyrus knowledge topics draft-create \
+poetry run papyrus knowledge topics create-draft \
   --from-category-set <current-category-set-id> \
   --title "Topic sculpting draft" \
 
 
-poetry run papyrus knowledge topics draft-add-topic \
+poetry run papyrus knowledge topics add-draft-topic \
   --category-set <draft-category-set-id> \
   --display-name "Agent Tooling" \
   --short-title "Tools" \
   --subtitle "Tool use" \
 
 
-poetry run papyrus knowledge topics draft-update-topic \
+poetry run papyrus knowledge topics update-draft-topic \
   --category <category-id-or-key> \
   --display-name "Clearer topic name" \
 
 
-poetry run papyrus knowledge topics draft-archive-topic \
+poetry run papyrus knowledge topics archive-draft-topic \
   --category <category-id-or-key> \
 
 ```
@@ -260,14 +260,14 @@ Manual reference labels are immediate authoritative labels. They are allowed
 only for current accepted `Reference` rows:
 
 ```bash
-poetry run papyrus references label \
+poetry run papyrus references add-label \
   --reference <reference-id-or-external-item-id> \
   --category <category-key-or-lineage-id> \
   --category-set <draft-or-current-category-set-id> \
   --note "Why this reference is a good seed example." \
 
 
-poetry run papyrus references labels --reference <reference-id-or-item-id>
+poetry run papyrus references list-labels --reference <reference-id-or-item-id>
 ```
 
 Export the strict Biblicus seed manifest from authoritative labels, then pass it
@@ -289,7 +289,7 @@ poetry run papyrus system analysis preview-reindex \
 Promote only when the draft is ready to become the accepted publication basis:
 
 ```bash
-poetry run papyrus knowledge topics draft-promote \
+poetry run papyrus knowledge topics promote-draft \
   --category-set <draft-category-set-id> \
 
 ```

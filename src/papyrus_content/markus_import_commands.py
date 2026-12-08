@@ -95,6 +95,6 @@ def content_import_markus(flags: list[str]) -> None:
         try:
             check_unchecked_drafts(client)
         except Exception as error:
-            print(f"editorial\tcheck-drafts\tnot checked\t{str(error)[:200]} (run: papyrus editorial check-drafts)")
+            print(f"editorial\tcheck-drafts\tnot checked\t{str(error)[:200]} (run: papyrus guidelines check-unchecked-drafts)")
     if not report.ok:
         raise SystemExit(1)

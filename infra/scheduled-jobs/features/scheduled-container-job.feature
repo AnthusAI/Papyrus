@@ -25,7 +25,7 @@ Feature: Scheduled container jobs
 
   Scenario: every stage is a Fargate task with retries, backoff and a timeout
     Then each of the ten knowledge stages is an "ecs:runTask.sync" task on Fargate
-    And each runs "papyrus knowledge cloud-run --stage <name>" in the container "job"
+    And each runs "papyrus knowledge runs run-cloud-stage --stage <name>" in the container "job"
     And each retries task failures and ECS service errors twice, 60 seconds apart, doubling, with full jitter
     And each has a TimeoutSeconds of 7200 unless the config overrides that stage
 

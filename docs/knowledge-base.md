@@ -34,7 +34,7 @@ Accepted topics are a versioned tree: a `CategorySet` with parent and child `Cat
 
 ## Concept tags are `tagged_with`
 
-A story or a Reference is tagged with a concept by a `tagged_with` relation (renamed from `related_to` on 2026-11-09; `related_to` stays for two References and for two concepts). Concept statistics, the concept pages, "Linked by editors", the knowledge query, the context packs and the wiki read both names until `papyrus relations migrate-concept-tags` has moved the stored rows (the old rows become `superseded`, not deleted). See [Tagging with concepts](story-reporting.md#tagging-with-concepts).
+A story or a Reference is tagged with a concept by a `tagged_with` relation (renamed from `related_to` on 2026-11-09; `related_to` stays for two References and for two concepts). Concept statistics, the concept pages, "Linked by editors", the knowledge query, the context packs and the wiki read both names until `papyrus knowledge concepts migrate-tags` has moved the stored rows (the old rows become `superseded`, not deleted). See [Tagging with concepts](story-reporting.md#tagging-with-concepts).
 
 ## Trending concepts report (Beta)
 
@@ -45,13 +45,13 @@ A report ranks concepts by popularity, by trend over a time window, or by PageRa
 papyrus signals concept-report --corpus-key <corpus key> --report-type trending --json
 ```
 
-The command only prints. It has no `--apply`: Messages come only from people, so a report is never saved as a Message. `papyrus knowledge signals trend-report` behaves the same way.
+The command only prints. It has no `--apply`: Messages come only from people, so a report is never saved as a Message. `papyrus knowledge signals report-trends` behaves the same way.
 
 Options: `--report-type all|popularity|trending|pagerank` (default `all`), `--trend-window-days` (default 30), `--limit` (default 25), `--node-kinds` (default `entity`), `--max-nodes-per-reference`, `--run-id` and `--input` (a fixture file). The report creates no article and no edition item. The command is in `src/papyrus_newsroom/cli.py` and is reached through `papyrus signals`.
 
 ## Knowledge snapshot (Beta)
 
-`papyrus knowledge snapshot` writes the public, read-only entities, weekly trends and named topic clusters of a site as JSON under `_data/knowledge/`, from the published items, the accepted entities and the clusters a workstation run produced. See [knowledge-snapshot.md](knowledge-snapshot.md).
+`papyrus knowledge snapshot write` writes the public, read-only entities, weekly trends and named topic clusters of a site as JSON under `_data/knowledge/`, from the published items, the accepted entities and the clusters a workstation run produced. See [knowledge-snapshot.md](knowledge-snapshot.md).
 
 ## Biblicus (Live)
 

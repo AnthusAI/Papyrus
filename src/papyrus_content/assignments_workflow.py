@@ -1399,7 +1399,7 @@ def intake_research_packet_proposals(client: PapyrusGraphQLAuthoringClient, opti
         "prediction": prediction,
         "blockedReason": blocked_reason,
         "next": (
-            f"poetry run papyrus references process-status --config {options.get('config')} "
+            f"poetry run papyrus references show-process-status --config {options.get('config')} "
             f"--corpus-key {corpus_key} --status "
             f"{normalize_reference_curation_status(options.get('status'), 'pending')}"
         ),

@@ -9,7 +9,7 @@ from . import grammar_cli, grammar_help, mcp_tools, navigation_commands, site_se
 from .cli_user_auth import SiteRequired
 from .command_grammar import CommandLineError, Run, parse_command, tokenize, usage_line
 from .command_registry import (
-    BY_PATH, CLI_GROUPS, FORMER_BY_WORDS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, LEGACY_ROUTES, LEGACY_ROUTE_WORDS, OPERATOR_WRITE, Former, Positional, Verb,
+    BY_PATH, CLI_GROUPS, FORMER_BY_WORDS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, OPERATOR_WRITE, Former, Positional, Verb,
 )
 from .navigation_commands import SiteEntry
 
@@ -58,9 +58,11 @@ def with_verb(monkeypatch, verb):
 
 def test_the_grammar_claims_help_guide_and_migrated_groups_only():
     assert all(grammar_cli.claims(line) for line in ([], ["help"], ["--help"], ["-h"], ["guide", "--list"], ["today"], ["sites", "list"], ["help", "references"]))
-    assert not any(grammar_cli.claims(line) for line in (["references", "register"], ["--version"]))
+    assert not any(grammar_cli.claims(line) for line in (["--version"],))
     # The session commands, and the words the operator and session slice moved, are the grammar's (the old words get a hint).
     assert all(grammar_cli.claims(line) for line in (["doctor"], ["login", "x"], ["whoami", "--no-renew"], ["auth", "status"], ["pod", "check", "x"], ["analysis", "run-now"]))
+    # references, knowledge and editorial have no old routes left: every word of theirs is a verb or a Former, so the grammar answers it.
+    assert all(grammar_cli.claims(line) for line in (["references", "register"], ["references", "list-duplicates"], ["knowledge", "entities", "rename"], ["editorial", "pack"], ["editorial"]))
     # The ranked list and search verbs run through the grammar although their groups have not moved (PPY-388a28).
     assert all(grammar_cli.claims(line) for line in (["stories", "list"], ["stories", "search", "school", "board"], ["references", "list", "--json"], ["references", "search", "x"]))
     assert grammar_cli.claims(["stories", "pull"]) and grammar_cli.claims(["stories", "export-files", "--story", "s1"])   # stories has moved whole: its old words are Formers
@@ -69,21 +71,18 @@ def test_the_grammar_claims_help_guide_and_migrated_groups_only():
     assert grammar_cli.claims(["--json", "today"]) and grammar_cli.claims(["today", "--body-file", "x.md"])
 
 
-def test_bare_papyrus_prints_layer_1_then_the_groups_not_yet_moved():
+def test_bare_papyrus_prints_layer_1_then_the_signing_in_notes_with_no_group_left_outside_the_grammar():
     status, out, _ = run()
     lines = out.splitlines()
     assert status == 0 and lines[0].startswith("Papyrus: one command per line: papyrus <group>")
-    assert "  today " in out and "  sites " in out
-    assert "Not yet in the new grammar (each answers --help):" in out
-    after = out.split("Not yet in the new grammar (each answers --help):")[1]
-    assert "  login " in out.split("Not yet in the new grammar")[0] and "  login " not in after and "  analysis " not in after
-    assert "  editorial " in after and "  references " not in after and "  knowledge " not in after and "  today " not in after and "  guide " not in after
-    assert "Signing in (which lane a command calls the site with):" in after and "Backend selection:" in after
+    assert "  today " in out and "  sites " in out and "  login " in out and "  references " in out and "  knowledge " in out and "  guidelines " in out
+    assert "Not yet in the new grammar" not in out and "  editorial " not in out and "  analysis " not in out
+    assert "Signing in (which lane a command calls the site with):" in out and "Backend selection:" in out
 
 
-def test_help_for_a_group_not_yet_moved_is_the_legacy_help(capsys):
-    assert run("help", "editorial")[0] == 0
-    assert capsys.readouterr().out.startswith("Usage: papyrus editorial <command>")
+def test_help_for_a_word_that_is_no_group_any_more_says_so():
+    with pytest.raises(ValueError, match="Unsupported papyrus group: editorial"):
+        run("help", "editorial")
 
 
 def test_group_and_command_help_use_the_cli_surface_wording():
@@ -285,31 +284,6 @@ def test_an_optional_variadic_positional_is_bracketed_and_may_be_left_out(monkey
     assert parse_command(["today", "2026-12-07"]).arguments == {"day": "2026-12-07"}
 
 
-def test_legacy_routes_of_a_migrated_group_fall_through(monkeypatch):
-    monkeypatch.setattr(grammar_cli, "LEGACY_ROUTE_WORDS", frozenset({("today", "pull")}))
-    monkeypatch.setattr(grammar_help, "LEGACY_ROUTES", {"today": ("pull", "suggest-links")})
-    assert not grammar_cli.claims(["today", "pull", "--x"]) and grammar_cli.claims(["today", "--runs"])
-    text = grammar_help.render_help(("sites",), lambda verb: True, surface="cli")
-    assert "Not yet in the new grammar" not in text
-    monkeypatch.setattr(grammar_help, "LEGACY_ROUTES", {"sites": ("pull", "suggest-links")})
-    text = grammar_help.render_help(("sites",), lambda verb: True, surface="cli")
-    assert text.endswith("Not yet in the new grammar (each answers --help):\n  papyrus sites pull\n  papyrus sites suggest-links")
-    assert "Not yet in the new grammar" not in grammar_help.render_help(("sites",), lambda verb: True)
-
-
-@pytest.mark.parametrize("group, word", [(group, word) for group, words in LEGACY_ROUTES.items() for word in words] or [pytest.param("", "", marks=pytest.mark.skip("no group lists legacy routes yet"))])
-def test_every_legacy_route_still_resolves_in_the_old_dispatch_and_is_not_a_grammar_verb(group, word):
-    from papyrus.operator.help_dispatch import route_tree
-
-    node = route_tree().get(group, {})
-    for part in word.split():   # a legacy route may be two words (references and knowledge: "concepts import-types")
-        assert part in node, f"papyrus {group} {word} is listed as legacy but the old dispatch does not know it"
-        node = node[part]
-    # references and knowledge (PPY-617c64, PPY-08bb30): `references search` is still a grammar verb (served over MCP) while the command line keeps the old
-    # search until the search slice moves it, which removes it from LEGACY_ROUTES.
-    assert (group, word) == ("references", "search") or not any(verb.noun == group and word.split()[0] in (verb.verb, verb.sub_noun) and len(word.split()) == 1 for verb in GRAMMAR)
-
-
 def test_body_file_and_stdin_fill_the_body(monkeypatch, tmp_path):
     # A group that has moved offers no verb with a body yet, so a moved group's verb stands in for one.
     with_verb(monkeypatch, dataclasses.replace(BY_PATH[("stories", "save-revision")], noun="sites", sub_noun="", verb="save", examples=("papyrus sites save s1",)))
@@ -360,19 +334,16 @@ def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, 
     assert len(calls) == 2 and calls[0] == calls[1]
 
 
-def test_no_legacy_route_remains_for_a_migrated_group():
+def test_no_group_module_defines_legacy_routes():
+    """Every group is on the grammar: no group module lists second words for the old dispatch, and the old dispatch has no group left."""
     from papyrus.operator.help_dispatch import route_tree
     from . import cli as content_cli
+    from .command_registry import _GROUP_MODULES
 
-    tree = route_tree()
-    for group in CLI_GROUPS:
-        allowed = set(LEGACY_ROUTES.get(group, ()))
-        first_words = {word.split()[0] for word in allowed}   # references and knowledge (PPY-617c64, PPY-08bb30): a legacy route may be "concepts import-types"
-        grammar_words = {verb.sub_noun for verb in GRAMMAR if verb.noun == group and verb.sub_noun}   # a sub-noun the grammar and a legacy route share (concepts)
-        assert set(tree.get(group, {})) <= first_words | grammar_words, f"{group} still has old routes: {sorted(set(tree.get(group, {})) - first_words)}"
-        # the content CLI names a prefixed command with a hyphen (entities-link): it belongs to the legacy word it starts with
-        assert {route.split(":", 1)[1] for route in content_cli.PORTED_COMMANDS if route.startswith(f"{group}:")
-                if not any(route.split(":", 1)[1] == word or route.split(":", 1)[1].startswith(word + "-") for word in first_words)} == set()
+    assert not [module.__name__ for module in _GROUP_MODULES if getattr(module, "LEGACY_ROUTES", ())]
+    assert route_tree() == {}
+    for group in (*CLI_GROUPS, "editorial", "relations", "ontology", "categories"):
+        assert not [route for route in content_cli.PORTED_COMMANDS if route.startswith(f"{group}:")], group
     assert not GENERATED_CLI_ROUTES & GRAMMAR_CLI_ROUTES
 
 
@@ -393,8 +364,7 @@ def test_every_former_name_is_valid():
         assert len(words) >= 2 or words[0] not in tree, f"{former.old}: a one-word former names a group the old routes no longer have"
         assert not any(path[:len(words)] == words for path in BY_PATH), f"{former.old} is still a verb"
         # A new name in a group that has moved must be a verb; one in a group that has not moved yet (or an old route) names words another slice or the old CLI serves.
-        # (a legacy route of a moved group, such as knowledge topics, is a word the old dispatch serves)
-        assert all(tuple(new.split()) in BY_PATH or new.split()[0] not in CLI_GROUPS or (new.split()[0], " ".join(new.split()[1:])) in LEGACY_ROUTE_WORDS
+        assert all(tuple(new.split()) in BY_PATH or new.split()[0] not in CLI_GROUPS
                    for new in former.new), former.old
         assert former.new or former.note, former.old
         # A former name may sit under a group that is only partly moved (editorial check) when that name is gone from the old routes.
@@ -460,6 +430,62 @@ def test_backend_is_never_a_tool_argument(monkeypatch):
         parse_command(["assignments", "list", "--backend", "local"], runnable=lambda verb: True)
 
 
+# --- references list on the local pod (legacy-routes slice) ------------------------------------------------------------------------------------------
+
+def _local_reference_listing(monkeypatch, tmp_path):
+    from papyrus.operator.commands import references
+
+    monkeypatch.delenv("PAPYRUS_OPERATOR_FIXTURE_ROOT", raising=False)
+    monkeypatch.delenv("PAPYRUS_BACKEND", raising=False)
+    monkeypatch.setenv("PAPYRUS_OPERATOR_CONFIG", str(tmp_path / "missing.yaml"))
+    listed = []
+    monkeypatch.setattr(references, "list_references_from_backend", lambda config, **options: listed.append((config.backend, options)))
+    return listed
+
+
+def test_references_list_backend_local_lists_the_pod_without_a_site(monkeypatch, tmp_path):
+    listed = _local_reference_listing(monkeypatch, tmp_path)
+    monkeypatch.setattr(grammar_cli, "_site_for", lambda *a, **k: pytest.fail("the local backend needs no site"))
+    assert run("references", "list", "--backend", "local", "--limit", "3", "--status", "accepted")[0] == 0
+    assert listed == [("local", {"limit": 3, "status": "accepted"})]
+
+
+def test_references_list_takes_the_configured_backend_when_none_is_named(monkeypatch, tmp_path):
+    listed = _local_reference_listing(monkeypatch, tmp_path)
+    monkeypatch.setenv("PAPYRUS_BACKEND", "local")
+    monkeypatch.setattr(grammar_cli, "_site_for", lambda *a, **k: pytest.fail("the local backend needs no site"))
+    assert run("references", "list")[0] == 0
+    assert listed == [("local", {"limit": 25, "status": ""})]
+
+
+def test_references_list_backend_cloud_runs_the_grammar_verb(monkeypatch, tmp_path):
+    listed = _local_reference_listing(monkeypatch, tmp_path)
+
+    class Chosen(Exception):
+        pass
+
+    def choose(*args, **kwargs):
+        raise Chosen
+
+    monkeypatch.setattr(grammar_cli, "_site_for", choose)
+    with pytest.raises(Chosen):
+        run("references", "list", "--backend", "cloud")
+    assert listed == []
+
+
+def test_references_list_an_unknown_backend_is_an_operator_error(monkeypatch, tmp_path):
+    _local_reference_listing(monkeypatch, tmp_path)
+    with pytest.raises(ValueError, match="unknown backend"):
+        run("references", "list", "--backend", "nowhere")
+
+
+def test_references_list_backend_is_never_a_tool_argument():
+    with pytest.raises(mcp_tools.InvalidArgument, match="only available on the command line"):
+        mcp_tools.StaffReads(None).reference_list(mcp_tools.Principal("staff", "someone", is_operator=True), backend="local")
+    with pytest.raises(CommandLineError):
+        parse_command(["references", "list", "--backend", "local"], runnable=lambda verb: True)
+
+
 # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) ---------------------------------------------------------------------------------
 
 def test_a_removed_images_ops_or_editorial_name_points_to_its_new_words():
@@ -475,9 +501,9 @@ def test_a_removed_images_ops_or_editorial_name_points_to_its_new_words():
     assert status == 2 and "'editorial languages' is now 'guidelines list-languages' or 'guidelines set-languages'." in err
 
 
-def test_editorial_words_that_did_not_move_still_go_to_the_old_dispatch():
+def test_every_editorial_word_is_the_grammars_to_answer():
     assert grammar_cli.claims(["editorial", "check", "--draft", "x"]) and grammar_cli.claims(["editorial", "languages"])
-    assert not grammar_cli.claims(["editorial", "pack"]) and not grammar_cli.claims(["editorial", "policies", "list"]) and not grammar_cli.claims(["editorial"])
+    assert grammar_cli.claims(["editorial", "pack"]) and grammar_cli.claims(["editorial", "policies", "list"]) and grammar_cli.claims(["editorial"])
     assert grammar_cli.claims(["ops"]) and grammar_cli.claims(["ops", "corpora", "status"]) and grammar_cli.claims(["system", "config", "show"])
 
 
@@ -568,6 +594,6 @@ def test_the_stories_group_serves_no_old_route():
     from . import cli as content_cli
     from .grammar import stories
 
-    assert not getattr(stories, "LEGACY_ROUTES", ()) and "stories" not in LEGACY_ROUTES
+    assert not getattr(stories, "LEGACY_ROUTES", ())
     assert "stories" not in route_tree()
     assert not {route for route in content_cli.PORTED_COMMANDS if route.startswith("stories:")}

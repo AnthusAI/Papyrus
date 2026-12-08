@@ -551,7 +551,7 @@ class YouTubeSourcePlugin(SourceSitePlugin):
                 "code": "youtube_transcript_via_markitdown",
                 "message": (
                     "YouTube references resolve video id here; transcript text is extracted via "
-                    "Biblicus/MarkItDown during references process-fetch-url-text."
+                    "Biblicus/MarkItDown during references extract-text."
                 ),
             }
         ]

@@ -179,9 +179,9 @@ def step_no_run_row(context):
 @when('an operator lists the runs with "papyrus {command}"')
 def step_operator(context, command):
     words = command.split()
-    assert words[:2] == ["knowledge", "runs"], command
+    assert words[:3] == ["knowledge", "runs", "list"], command
     context.output = []
-    knowledge_runs(words[2:], table=context.run_.ledger.table, out=context.output.append)
+    knowledge_runs(words[3:], table=context.run_.ledger.table, out=context.output.append)
     context.shown = "\n".join(context.output)
 
 

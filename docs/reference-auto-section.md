@@ -86,7 +86,7 @@ Section the same: the Section's label comes from the `NewsroomSection` record, a
   then gives a Section to each Reference accepted (or given a new version) since its last completed pass. It reads the accepted-status index
   (`referencesByCurationStatusKey`, sorted by `updatedAt`) newest first and stops at the stored watermark (`cyclotron-auto-section`
   KnowledgeRawPayload of the cyclotron), so a pass reads only what changed. Its decisions count toward `maxDecisionsPerDay`.
-- **The backfill: `papyrus references auto-section`.** The same pass on its own. Writes by default; `--dry-run` decides in a throwaway copy of
+- **The backfill: `papyrus references assign-sections-automatically`.** The same pass on its own. Writes by default; `--dry-run` decides in a throwaway copy of
   the cyclotron store and prints what it would set, with the confidence, the top three Sections and the evidence, and writes nothing to the site,
   the bucket or the store; `--json` prints the same as JSON. Without a watermark (the first run) or with `--all` it reads the whole accepted
   partition (a named sweep); otherwise it starts after the last completed pass. It is idempotent (a Reference whose current decision it already
@@ -97,8 +97,8 @@ Section the same: the Section's label comes from the `NewsroomSection` record, a
 ```bash
 papyrus references prove-site-sections --proof-id sections-1 --apply --output proofs/sections-1.json   # the held-out evidence (model calls)
 # name it in the steering config: siteCyclotron.autoSection.proofPath: proofs/sections-1.json
-papyrus references auto-section --doctrine <doctrine.yml> --dry-run        # what it would set; writes nothing
-papyrus references auto-section --doctrine <doctrine.yml>                  # the backfill
+papyrus references assign-sections-automatically --doctrine <doctrine.yml> --dry-run        # what it would set; writes nothing
+papyrus references assign-sections-automatically --doctrine <doctrine.yml>                  # the backfill
 papyrus references decide-site-sections --apply --doctrine <doctrine.yml>  # each later pass: teach, decide, tag what was accepted since
 ```
 

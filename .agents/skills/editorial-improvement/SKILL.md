@@ -89,7 +89,7 @@ in the report if you think one should change.
   older than `stories export-files`, stop and ask whoever assigned the work how to
   read the stored version; the brief should say.
 - **The site's mission, policies and audience.** Run
-  `editorial pack --section SECTION --output pack.json`. The audience in the
+  `papyrus guidelines show-policy-pack --section SECTION --output pack.json`. The audience in the
   pack is who you write for. Many sites' readers are not technical: if a
   reader in their eighties could not follow a paragraph, rewrite it.
 - **The site repository's AGENTS.md, from `origin/develop`.** It says which

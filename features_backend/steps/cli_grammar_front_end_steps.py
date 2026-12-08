@@ -173,13 +173,6 @@ def agent_runs(context, line):
     run_line(context, line)
 
 
-@then('running "{line}" prints the same help')
-def prints_same_help(context, line):
-    first = context.grammar_cli.out
-    run_line(context, line)
-    assert context.grammar_cli.out == first, context.grammar_cli.out[:200]
-
-
 @then('running "{line}" prints that guide')
 def prints_guide(context, line):
     run_line(context, line)
@@ -200,10 +193,10 @@ def groups_by_job(context):
     assert out.index("Daily & Discovery") < out.index("  today ") < out.index("System & Navigation") < out.index("  sites ")
 
 
-@then("the CLI output then lists the groups not yet in the new grammar, such as editorial")
-def groups_not_yet(context):
+@then("the CLI output then lists no group as not yet in the new grammar")
+def no_group_not_yet(context):
     out = context.grammar_cli.out
-    assert "Not yet in the new grammar (each answers --help):" in out and "  editorial " in out.split("Not yet in the new grammar")[1] and "  references " not in out.split("Not yet in the new grammar")[1]
+    assert "Not yet in the new grammar" not in out and "Signing in (which lane a command calls the site with):" in out and "  editorial " not in out
 
 
 @then('the CLI output lists "{word}" under the stage "{stage}" tagged read')

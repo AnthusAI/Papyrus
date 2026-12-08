@@ -4,8 +4,7 @@
 handlers the hosted ``papyrus`` tool reaches. This module owns what only a command line has: ``--json``, ``--body-file``, the site and the lane, text
 output and exit codes.
 
-A group that has not moved to the grammar (``Group.cli_migrated`` is false) never reaches this module; its old commands and help are served as before.
-A moved group is claimed whole, apart from the second words it lists in ``LEGACY_ROUTES``, which still go to the old dispatch.
+Every group is moved (``Group.cli_migrated``); a word that is no group's is answered by the old dispatch, which only says it is unsupported.
 """
 from __future__ import annotations
 
@@ -16,8 +15,8 @@ import sys
 from typing import Any, Callable, TextIO
 
 from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, usage_line
-from .command_registry import CLI_GROUPS, EDITORIAL, FORMER_BY_WORDS, FORMER_FIRST_WORDS, LEGACY_ROUTE_WORDS, OPERATOR_WRITE, TEXT_RENDERERS, Verb
-from .grammar_help import NOT_YET_MOVED, guide_topic, guide_topics, render_help
+from .command_registry import CLI_GROUPS, EDITORIAL, FORMER_BY_WORDS, FORMER_FIRST_WORDS, OPERATOR_WRITE, TEXT_RENDERERS, Verb
+from .grammar_help import guide_topic, guide_topics, render_help
 
 CLI_ONLY_FLAGS = ("--json", "--body-file")
 GUIDE_WORDS = {"help", "--help", "-h", "guide"}
@@ -51,19 +50,16 @@ def _strip_cli_flags(args: list[str]) -> tuple[list[str], bool, str | None]:
 
 
 def claims(args: list[str]) -> bool:
-    """True when the grammar owns this line: no words, help, --help, -h, guide, a moved group (today, sites) or a former first word. A moved group's
-    ``LEGACY_ROUTES`` words are not claimed; they fall through to the old dispatch."""
+    """True when the grammar owns this line: no words, help, --help, -h, guide, a group or a former first word."""
     try:
         words = _strip_cli_flags(args)[0]
     except CommandLineError:
         words = [word for word in args if word not in CLI_ONLY_FLAGS]
     if not words:
         return True
-    # --- references and knowledge (PPY-617c64, PPY-08bb30): a removed three-word command is the grammar's to explain; a legacy route may be two or three words ---
+    # --- references and knowledge (PPY-617c64, PPY-08bb30): a removed three-word command is the grammar's to explain ---
     if tuple(words[:3]) in FORMER_BY_WORDS and len(words) >= 3:
         return True
-    if (words[0], words[1] if len(words) > 1 else "") in LEGACY_ROUTE_WORDS or (len(words) > 2 and (words[0], f"{words[1]} {words[2]}") in LEGACY_ROUTE_WORDS):
-        return False
     # --- end references and knowledge ---
     # --- PPY-9ee137: a first word that only a Former names (editorial check) is claimed when the leading words are that Former; the group's other words still go to the old dispatch ---
     return words[0] in GUIDE_WORDS | CLI_GROUPS or (words[0] in FORMER_FIRST_WORDS and any(tuple(words[:size]) in FORMER_BY_WORDS for size in (1, 2, 3)))
@@ -94,37 +90,32 @@ def _read_body(path: str, stdin: TextIO) -> str:
 
 
 def _legacy_help_words(words: list[str]) -> list[str] | None:
-    """For ``help <words>`` naming a group that has not moved (or one of a moved group's legacy routes): the old dispatch's help line, else None."""
+    """For ``help <words>`` naming no group of the grammar: the old dispatch's help line (it says the word is unsupported), else None."""
     if not words or words[0] != "help" or len(words) < 2:
         return None
-    if words[1] not in CLI_GROUPS or (words[1], words[2] if len(words) > 2 else "") in LEGACY_ROUTE_WORDS or (len(words) > 3 and (words[1], f"{words[2]} {words[3]}") in LEGACY_ROUTE_WORDS):
+    if words[1] not in CLI_GROUPS:
         return [*words[1:], "--help"]
     return None
 
 
-def _not_yet_moved() -> tuple[list[str], list[str]]:
-    """From the old top-level help: the operator group lines that are not in the grammar yet, and its signing-in and backend blocks, verbatim."""
+def _signing_in_notes() -> list[str]:
+    """From the old top-level help: its signing-in and backend blocks, verbatim."""
     from papyrus.operator.help_text import TOP_LEVEL_HELP
 
-    groups: list[str] = []
     tail: list[str] = []
     block = ""
-    moved = CLI_GROUPS | {"guide"}
     for line in TOP_LEVEL_HELP.splitlines():
         if line and not line.startswith(" "):
             block = line
             if line.startswith(("Signing in", "Backend selection")):
                 tail += ["", line]
-        elif block == "Operator groups:" and line.strip() and line.split(None, 1)[0] not in moved:
-            groups.append(line)
         elif block.startswith(("Signing in", "Backend selection")):
             tail.append(line)
-    return groups, tail
+    return tail
 
 
 def _top_help() -> str:
-    groups, tail = _not_yet_moved()
-    return "\n".join([render_help((), cli_runnable, surface="cli"), "", NOT_YET_MOVED, *groups, *tail])
+    return "\n".join([render_help((), cli_runnable, surface="cli"), *_signing_in_notes()])
 
 
 def _guide_text(topic: str | None, as_json: bool) -> tuple[Any, str]:
@@ -241,17 +232,22 @@ def _call_function(verb: Verb, argv: list[str]) -> int:
     return 0 if result is None else int(result)
 
 
-def _list_from_operator_backend(arguments: dict[str, Any]) -> bool:
+
+def _list_from_operator_backend(arguments: dict[str, Any], noun: str = "assignments") -> bool:
     """``--backend`` is a command-line choice of where one run reads from, never a tool argument: it is taken out of the arguments here. The local backend (and the
-    operator fixture root) lists through the operator backend, which needs no site, sign-in or AWS credentials; the cloud backend returns False and the verb runs as it does."""
-    from papyrus.operator.commands.references import list_assignments_from_backend
+    operator fixture root) lists through the operator backend, which needs no site, sign-in or AWS credentials; the cloud backend returns False and the verb runs as it does.
+    ``noun`` is the list the verb gives: ``assignments`` or ``references`` (the pod's References, newest first, in the publication's default corpus)."""
+    from papyrus.operator.commands import references as pod_listing
     from papyrus.operator.config import load_operator_config
 
     config = load_operator_config(backend_override=arguments.pop("backend", None))
     if config.backend != "local" and not config.fixture_root:
         return False
-    list_assignments_from_backend(config, limit=int(arguments.get("limit") or 25), status=str(arguments.get("status") or ""),
-                                  assignment_type=str(arguments.get("type") or ""))
+    if noun == "references":
+        pod_listing.list_references_from_backend(config, limit=int(arguments.get("limit") or 25), status=str(arguments.get("status") or ""))
+        return True
+    pod_listing.list_assignments_from_backend(config, limit=int(arguments.get("limit") or 25), status=str(arguments.get("status") or ""),
+                                              assignment_type=str(arguments.get("type") or ""))
     return True
 
 
@@ -281,7 +277,7 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     if enforce_root_guard is not None and not verb.before_site_checks:
         enforce_root_guard(args)
     # --- end operator and session groups ---
-    if "backend" in verb.cli_flags and client is None and _list_from_operator_backend(parsed.arguments):
+    if "backend" in verb.cli_flags and client is None and _list_from_operator_backend(parsed.arguments, verb.noun):
         return 0
     # --- PPY-7f1d9e: a local verb needs no site (a wrapped command already settles none: see _site_for) ---
     choice = None if (client is not None or verb.local or verb.before_site_checks) else _site_for(verb, parsed.site)
