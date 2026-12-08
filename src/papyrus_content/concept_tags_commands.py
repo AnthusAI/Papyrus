@@ -1,4 +1,4 @@
-"""`papyrus stories link-concept`, `papyrus references link-concept` and the two `check-links` audits (docs/story-reporting.md, "Tagging with concepts")."""
+"""`papyrus stories link-concept` and the two `check-links` audits (docs/story-reporting.md, "Tagging with concepts")."""
 
 from __future__ import annotations
 
@@ -84,14 +84,6 @@ def stories_link_concept(flags: list[str]) -> None:
     is reported and nothing is written; a tag a person rejected stays rejected. Each concept line says whether it has a public wiki page, and warns when it has none.
     Signed in, the tag records the person who signed in (provenance human); on the IAM lane --author-label is required (provenance derived)."""
     _link_concept(flags, "stories", "story", "story")
-
-
-def references_link_concept(flags: list[str]) -> None:
-    """papyrus references link-concept --reference <id|lineage> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--author-label NAME] [--dry-run] [--json]
-
-    The same rules as `stories link-concept` for a Reference. `references link --concept` is the editors' older route (it can create a concept and writes the legacy
-    related_to); an agent uses this one."""
-    _link_concept(flags, "references", "reference", "reference")
 
 
 def _print_findings(group: str, checked: int, findings: list[dict], as_json: bool, label: str, *, legacy_only: bool = False) -> None:

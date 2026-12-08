@@ -103,6 +103,20 @@ def handler(event: dict, context: Any) -> dict:
                 available -= {"references_decide", "references_set-stars"}
             elif tenant:
                 available |= {"references_decide", "references_set-stars"}
+            # --- references and knowledge (PPY-617c64, PPY-08bb30): knowledge and Reference-text rows carry no tenant key, and the Reference writes follow the decision switch ---
+            knowledge_tools = {"knowledge_proposals-list", "knowledge_proposals-show", "knowledge_proposals-approve", "knowledge_proposals-reject", "knowledge_concepts-related",
+                               "knowledge_concepts-adopt", "knowledge_sections-list", "knowledge_sections-show", "knowledge_sections-create", "knowledge_relations-list"}
+            reference_writes = {"references_add", "references_clear-stars", "references_set-section", "references_link-concept", "references_unlink-concept"}
+            available.discard("knowledge_concepts-merge")   # merging Concepts moves rows the editor's session cannot: it is a command-line operator action
+            if tenant:
+                available -= knowledge_tools | {"references_read-text"} | reference_writes
+                if single_publication:
+                    available |= {"references_read-text"}
+            if not reference_decisions:
+                available -= reference_writes
+            elif tenant:
+                available |= reference_writes
+            # --- end references and knowledge ---
             staff.available_tools = frozenset(available)
             staff.unified_tools = os.environ.get("PAPYRUS_MCP_UNIFIED_TOOLS") == "true"
             # --- CLI front end (PPY-6326a5 slice): the one site this server serves, for `sites list` and the names --site may use (its id and host) ---

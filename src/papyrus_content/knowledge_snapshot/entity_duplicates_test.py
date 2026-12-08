@@ -157,7 +157,7 @@ def test_a_proposal_is_one_row_per_candidate_and_entity_and_says_what_to_run():
     assert "knowledge entities alias --key person--elon-musk" in alias["description"]
     generated = node("person", "Musk", status="generated")
     merge = duplicate_proposal(hit, "person", generated, corpus_id="corpus-1", import_run_id="run-1", now="2026-11-10T00:00:00Z")
-    assert merge["proposalKind"] == "merge-graph-entity" and "knowledge entities merge --from person--musk --into person--elon-musk" in merge["description"]
+    assert merge["proposalKind"] == "merge-graph-entity" and "knowledge concepts merge person--musk --into person--elon-musk" in merge["description"]
     assert alias["id"] == merge["id"] == proposal_id("person", "Musk", existing)
     again = duplicate_proposal(find_duplicate("person", " musk ", [existing]), "person", None, corpus_id="corpus-1", import_run_id="run-2", now="2026-11-11T00:00:00Z")
     assert again["id"] == alias["id"]

@@ -261,25 +261,25 @@ Do this only after step 9 was applied.
 
 ### 11. Review as the AI editor
 
-An AI agent accepts entities, accepts and names clusters, and publishes the wiki pages for now; every command records who with `--actor ai` (people will use `--actor human --actor-name NAME` later; accepting again as a person replaces the AI record). Accept only what is clearly real, correctly typed and stated in the item text; reject junk spans; do not accept in bulk.
+An AI agent approves entities, approves and names clusters, and publishes the wiki pages for now; every decision records who (`--actor ai`; people will use `--actor human` later; approving again as a person replaces the AI record). A decision quotes the `--revision` that `proposals show` printed and is refused as stale when the row has moved. Accept only what is clearly real, correctly typed and stated in the item text; reject junk spans; do not accept in bulk.
 
 ```bash
-papyrus knowledge entities list --auth iam --amplify-outputs $OUT --status generated --counts --kind model --limit 200
-papyrus knowledge entities accept   --auth iam --amplify-outputs $OUT --key model--qwen3-tts --actor ai
-papyrus knowledge entities reject   --auth iam --amplify-outputs $OUT --key platform--card --actor ai
+papyrus knowledge proposals list    --auth iam --amplify-outputs $OUT --limit 100
+papyrus knowledge proposals approve --auth iam --amplify-outputs $OUT concept:model--qwen3-tts --revision <revision> --actor ai
+papyrus knowledge proposals reject  --auth iam --amplify-outputs $OUT concept:platform--card --revision <revision> --actor ai --reason "Not a model"
 papyrus knowledge entities rename   --auth iam --amplify-outputs $OUT --key model--qwen3-tts --name "Qwen3-TTS" --actor ai
 papyrus knowledge entities describe --auth iam --amplify-outputs $OUT --key model--qwen3-tts --text "..." --actor ai   # facts stated in the site's items only
 papyrus knowledge entities alias    --auth iam --amplify-outputs $OUT --key maker--mistral-ai --add "Mistral" --actor ai   # a rejected duplicate name becomes an alias; re-run step 7's registry
 papyrus knowledge entities retype   --auth iam --amplify-outputs $OUT --key platform--swe-bench --kind benchmark --actor ai   # wrong kind: add --dry-run first
 
-papyrus knowledge clusters list     --auth iam --amplify-outputs $OUT --status all
-papyrus knowledge clusters accept   --auth iam --amplify-outputs $OUT --uid cl-... --name "Short plain name" --actor ai
+papyrus knowledge proposals list    --auth iam --amplify-outputs $OUT --kind cluster --status all
+papyrus knowledge proposals approve --auth iam --amplify-outputs $OUT cluster:<proposal id> --revision <revision> --name "Short plain name" --actor ai
 papyrus knowledge clusters name     --auth iam --amplify-outputs $OUT --uid cl-... --name "Better name" --actor ai
-papyrus knowledge clusters reject   --auth iam --amplify-outputs $OUT --uid cl-... --actor ai
+papyrus knowledge proposals reject  --auth iam --amplify-outputs $OUT cluster:<proposal id> --revision <revision> --actor ai
 
-papyrus knowledge relations list    --auth iam --amplify-outputs $OUT --state proposed
-papyrus knowledge relations accept  --auth iam --amplify-outputs $OUT --id ... --actor ai
-papyrus knowledge relations reject  --auth iam --amplify-outputs $OUT --id ... --actor ai
+papyrus knowledge relations list    --auth iam --amplify-outputs $OUT --state proposed --all
+papyrus knowledge proposals approve --auth iam --amplify-outputs $OUT relation:<relation id> --revision <revision> --actor ai
+papyrus knowledge proposals reject  --auth iam --amplify-outputs $OUT relation:<relation id> --revision <revision> --actor ai
 ```
 
 Each command reads the whole entity table, so a long review is faster in one Python process that calls the same functions (`papyrus_content.knowledge_snapshot.entity_review`, `cluster_review`, `relation_review`, then `apply_record_changes`); it records the same fields.

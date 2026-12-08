@@ -93,18 +93,25 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references list", "knowledge entities accept", "ops content list", "ops content publish", "stories create",
+    assert {"references list", "knowledge entities rename", "ops content list", "ops content publish", "stories create",
             "procedures policy", "analysis test", "site google-secrets", "editorial check"} <= routes
 
 
 @pytest.mark.parametrize("flag", HELP_FLAGS)
 def test_every_route_answers_help_with_usage_and_touches_nothing(forbidden_world, flag):
+    from papyrus_content.command_registry import CLI_GROUPS, GRAMMAR
+
+    grammar_routes = {(group,) for group in CLI_GROUPS} | {(verb.noun, verb.sub_noun) for verb in GRAMMAR if verb.sub_noun}
     failures = []
     for route in all_routes():
         if route == ["monitors"]:
             continue
+        route_key = tuple(route)
         status, out, err = run(cli.main, [*route, flag])
-        if status != 0 or "usage" not in out.lower():
+        if route_key in grammar_routes:   # references and knowledge: a group or sub-noun the grammar owns answers with its own help, which names the group
+            if status != 0 or not out.startswith(f"papyrus {' '.join(route)} "):
+                failures.append((route, status, out[:80], err[:80]))
+        elif status != 0 or "usage" not in out.lower():
             failures.append((route, status, out[:80], err[:80]))
     assert not failures
     assert forbidden_world == []
@@ -154,13 +161,13 @@ def test_help_needs_no_checkout_root(forbidden_world):
     assert status == 0 and "Usage" in out
 
 
-@pytest.mark.parametrize("args", [["references", "bogus", "--help"], ["ops", "content", "bogus", "-h"], ["nonsense", "--help"],
+@pytest.mark.parametrize("args", [["analysis", "bogus", "--help"], ["ops", "content", "bogus", "-h"], ["nonsense", "--help"],
                                   ["ops", "nonsense", "--help"]])
 def test_unknown_commands_still_say_so_with_the_group_usage(forbidden_world, args):
     status, out, err = run(cli.main, args)
     assert status != 0
     assert "Unsupported papyrus" in err
-    assert ("Usage" in err) and (args[0] != "references" or "list" in err)
+    assert "Usage" in err
     assert forbidden_world == []
 
 

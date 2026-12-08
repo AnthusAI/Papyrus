@@ -120,7 +120,7 @@ def stage_help(context):
 @then("the answer shows the usage line, the required note, an example and that it runs on papyrus_write")
 def verb_help(context):
     text = context.answer["result"]["text"]
-    assert text.splitlines()[0] == "papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE"
+    assert text.splitlines()[0] == "papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]"
     assert "--note  text, required" in text and "papyrus references reject ref-123" in text and "Run with papyrus_write" in text
 
 
@@ -154,7 +154,7 @@ def nothing_ran(context):
 def missing(context, flag):
     failure = error(context)
     assert failure["code"] == "missing_argument" and failure["message"] == f"Missing {flag}."
-    assert failure["usage"] == "papyrus references approve <id> --version-id VALUE --revision VALUE [--note VALUE]"
+    assert failure["usage"] == "papyrus references approve <id> --version-id VALUE --revision VALUE [--note VALUE] [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]"
 
 
 @when("the editor saves a revision whose command line holds shell syntax and whose body holds the Markdown")

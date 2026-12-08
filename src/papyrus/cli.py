@@ -183,7 +183,7 @@ def _map_references(command: str, flags: list[str]) -> int:
     if command == "capture-thumbnails":
         from papyrus_content.references_thumbnails import command as thumbnails_command
         return thumbnails_command(flags)
-    if command in {"list", "show", "text", "register"}:
+    if command in {"list", "register"}:
         return dispatch_operator_command("references", command, flags)
     newsroom_reference_commands = {
         "curate-recent",
@@ -218,6 +218,7 @@ def _map_knowledge(command: str, flags: list[str]) -> int:
         _delegate_content("categories", flags[0], flags[1:])
         return 0
     if command == "concepts":
+        # search, show, related, adopt and merge are grammar commands; only the relation-maintenance commands (import-types, backfill, labels...) come here.
         if not flags:
             raise ValueError("papyrus knowledge concepts requires <command>.")
         _delegate_content("relations", flags[0], flags[1:])
@@ -230,11 +231,10 @@ def _map_knowledge(command: str, flags: list[str]) -> int:
             raise ValueError("papyrus knowledge corpus requires <command>: export.")
         _delegate_content("knowledge", "corpus-export", flags[1:])
         return 0
-    if command in {"entities", "clusters", "relations"}:
+    if command in {"entities", "clusters"}:
         allowed = {
-            "entities": "list, accept, reject, rename, alias, describe, accept-description, page, link, retype, add, merge, duplicates or registry",
-            "clusters": "list, accept, name or reject",
-            "relations": "list, accept or reject",
+            "entities": "rename, alias, describe, accept-description, page, link, retype, add, duplicates or registry",
+            "clusters": "name",
         }[command]
         if not flags or flags[0].startswith("-"):
             raise ValueError(f"papyrus knowledge {command} requires <command>: {allowed}.")

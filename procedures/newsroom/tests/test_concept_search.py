@@ -1,8 +1,6 @@
 """`papyrus knowledge concepts search`: meaning decides the order, popularity never does; duplicates and a stale index are said plainly."""
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import sys
 import unittest
@@ -15,7 +13,6 @@ for entry in (HERE.parents[2] / "src", HERE.parents[2], HERE):
         sys.path.insert(0, str(entry))
 
 from test_link_suggestions import site  # noqa: E402
-from papyrus_content import link_suggestions_commands  # noqa: E402
 from papyrus_content.concept_search import DUPLICATE_COSINE, search_concepts  # noqa: E402
 from papyrus_content.link_suggestions import _lineage, related_concepts, suggest_links  # noqa: E402
 from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_tools  # noqa: E402
@@ -128,24 +125,33 @@ class SearchTests(unittest.TestCase):
 
 
 class CommandAndToolTests(unittest.TestCase):
-    def run_command(self, *flags):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch.object(link_suggestions_commands, "create_authoring_client", return_value=(with_extra_nodes(site()), {})), \
-                mock.patch("papyrus_content.concept_search.default_provider", return_value=FakeIndex()):
-            link_suggestions_commands.relations_search(list(flags))
-        return out.getvalue()
+    """`knowledge concepts search` is the handler `concept_search`: one answer for the hosted tool and the command line."""
 
-    def test_text_and_json_carry_the_same_results(self):
-        text = self.run_command("acoustic leakage")
-        self.assertIn("concepts\tsearch\t1\tAcoustic Side Channel", text)
-        data = json.loads(self.run_command("acoustic leakage", "--json", "--limit", "3"))
+    def search(self, *, index=None, **arguments):
+        from papyrus_content.mcp_tools import Principal, StaffReads
+
+        with mock.patch("papyrus_content.concept_search.default_provider", return_value=index):
+            return StaffReads(with_extra_nodes(site())).concept_search(Principal("staff", "editor"), **arguments)
+
+    def test_a_query_and_a_list_share_one_result_shape(self):
+        data = self.search(index=FakeIndex(), query="acoustic leakage", limit=3)
         self.assertEqual(len(data["results"]), 3)
         self.assertEqual(data["results"][0]["name"], "Acoustic Side Channel")
-        self.assertIn("accepted concepts", self.run_command("--list"))
+        self.assertEqual({"query", "mode", "acceptedConcepts", "results", "requests"} - set(data), set())
+        listed = self.search(index=FakeIndex(), list=True, limit=100)
+        self.assertEqual(listed["mode"], "list")
+        self.assertEqual(listed["acceptedConcepts"], len(listed["results"]))
 
     def test_a_missing_query_is_an_error(self):
-        with self.assertRaises(ValueError):
-            self.run_command()
+        from papyrus_content.mcp_tools import InvalidArgument
+
+        with self.assertRaises(InvalidArgument):
+            self.search(index=FakeIndex())
+
+    def test_with_no_vector_index_the_answer_matches_names_and_says_so(self):
+        data = self.search(index=None, query="privacy")
+        self.assertEqual(data["results"][0]["name"], "Privacy")
+        self.assertIn("only names were matched", data["indexNote"])
 
     def test_the_agent_tool_is_closed_and_read_only(self):
         self.assertIs(story_signal_tools()["papyrus_search_concepts"][1]["additionalProperties"], False)
@@ -218,11 +224,11 @@ class MissingKeyTests(unittest.TestCase):
         self.assertTrue(result["embeddingKeyProblem"])
         for phrase in ("OPENAI_API_KEY", "signed-in editor lane has no embedding key", "references search", "follow-up"):
             self.assertIn(phrase, result["indexNote"])
-        with mock.patch.object(link_suggestions_commands, "create_authoring_client", return_value=(site(), {})), \
-                mock.patch("papyrus_content.concept_search.default_provider", return_value=Broken()):
-            with self.assertRaises(ValueError) as caught:
-                link_suggestions_commands.relations_search(["no such name"])
-        self.assertIn("OPENAI_API_KEY", str(caught.exception))
+        from papyrus_content.mcp_tools import Principal, StaffReads
+
+        with mock.patch("papyrus_content.concept_search.default_provider", return_value=Broken()):
+            answer = StaffReads(site()).concept_search(Principal("staff", "editor"), query="no such name")
+        self.assertIn("OPENAI_API_KEY", answer["indexNote"])
 
 
 if __name__ == "__main__":

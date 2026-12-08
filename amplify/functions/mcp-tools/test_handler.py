@@ -149,6 +149,45 @@ def test_declaration_must_be_exactly_true(monkeypatch):
     assert "references_decide" not in names
 
 
+# --- references and knowledge (PPY-617c64, PPY-08bb30): the commands only the grammar reaches ---
+
+KNOWLEDGE_COMMANDS = {"knowledge_proposals-list", "knowledge_proposals-show", "knowledge_proposals-approve", "knowledge_proposals-reject", "knowledge_concepts-related",
+                      "knowledge_concepts-adopt", "knowledge_sections-list", "knowledge_sections-show", "knowledge_sections-create", "knowledge_relations-list"}
+REFERENCE_WRITES = {"references_add", "references_clear-stars", "references_set-section", "references_link-concept", "references_unlink-concept"}
+
+
+def _available(monkeypatch, *, tenant=None, decisions=False, declared=False):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    for name, value in (("PAPYRUS_TENANT_ID", tenant), ("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true" if decisions else None), ("PAPYRUS_SINGLE_PUBLICATION_BACKEND", "true" if declared else None)):
+        monkeypatch.setenv(name, value) if value else monkeypatch.delenv(name, raising=False)
+    seen = []
+    monkeypatch.setattr(module, "list_tools", lambda principal, staff=None, reader=None: seen.append(staff) or [])
+    module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
+    return set(seen[0].available_tools)
+
+
+def test_knowledge_tools_are_withheld_on_a_tenant_backend(monkeypatch):
+    assert KNOWLEDGE_COMMANDS <= _available(monkeypatch)
+    for decisions, declared in ((False, False), (True, False), (True, True)):
+        names = _available(monkeypatch, tenant="account-one", decisions=decisions, declared=declared)
+        assert not names & KNOWLEDGE_COMMANDS, (decisions, declared)
+    assert "references_read-text" not in _available(monkeypatch, tenant="account-one", decisions=True, declared=False)
+    assert "references_read-text" in _available(monkeypatch, tenant="account-one", decisions=False, declared=True)
+
+
+def test_reference_curation_writes_follow_the_reference_decision_switch(monkeypatch):
+    assert not REFERENCE_WRITES & _available(monkeypatch)                      # the switch is off: no write
+    assert REFERENCE_WRITES <= _available(monkeypatch, decisions=True)
+    assert not REFERENCE_WRITES & _available(monkeypatch, tenant="account-one", decisions=True, declared=False)
+    assert REFERENCE_WRITES <= _available(monkeypatch, tenant="account-one", decisions=True, declared=True)
+    assert not REFERENCE_WRITES & _available(monkeypatch, tenant="account-one", decisions=False, declared=True)
+
+
+def test_merge_is_never_offered(monkeypatch):
+    for tenant, decisions, declared in ((None, False, False), (None, True, False), ("account-one", True, True)):
+        assert "knowledge_concepts-merge" not in _available(monkeypatch, tenant=tenant, decisions=decisions, declared=declared)
+
+
 def _failure_of(monkeypatch, error):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     def raises(*args, **kwargs):

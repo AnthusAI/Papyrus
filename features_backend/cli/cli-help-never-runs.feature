@@ -35,7 +35,7 @@ Feature: Asking any command for help never runs it
 
   Scenario: An unknown command is still reported, with the group's usage
     Given a world where touching a backend client, the network or a file fails the test
-    When the operator runs "papyrus references no-such-command --help"
+    When the operator runs "papyrus automations no-such-command --help"
     Then the exit code is not 0
     And the error says the command is unsupported and lists the group's commands
     And nothing was touched

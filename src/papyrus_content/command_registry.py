@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .reference_policy import REFERENCE_REJECTION_REASON_CODES
+
 STRING = {"type": "string", "minLength": 1}
 LIMIT = {"type": "integer", "minimum": 1, "maximum": 100}
 STARS = {"type": "integer", "minimum": 1, "maximum": 5}
@@ -22,6 +24,8 @@ REVISION = {**VERSION, "expectedRevision": STRING}
 PAGE = {"limit": LIMIT, "nextToken": STRING}
 
 STORY_FLAG = {"lineageId": "story"}
+PROPOSAL_ID = {"id": STRING}
+ACTOR = {"actor": {"type": "string", "enum": ["ai", "human"]}}
 
 STAFF = "staff"
 READER = "reader"
@@ -77,8 +81,8 @@ def _command(group: str, command: str, audience: str, handler: str, description:
 REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("references", "search", STAFF, "reference_search", "Find current References whose title or source address contains a phrase (any case). Each hit carries lineageId, id (the expectedCurrentVersionId for references_decide and references_set-stars), updatedAt (also revision: the expectedRevision), starRating, curationStatus, sourceUri, title and the Cyclotron prediction (predictedAcceptProbability). A search that runs past its time budget returns partial: true and a nextToken; call again with it to keep searching.", {"query": STRING}, PAGE,
              signed_in_only=True, operator_extra={"show": {"type": "string", "enum": ["unrated", "rated", "accepted", "rejected", "all"]}, "cursor": STRING}),
-    _command("references", "show", STAFF, "reference_get", "Read a current Reference: lineageId, id (the expectedCurrentVersionId for references_decide and references_set-stars), updatedAt (also revision: the expectedRevision), starRating, curationStatus, sourceUri, title and the Cyclotron prediction (predictedAcceptProbability, predictionDecidedAt).", LINEAGE, cli_native=True),
-    _command("references", "concept-search", STAFF, "concept_search", "Find concepts matching a phrase.", {"query": STRING}, PAGE),
+    _command("references", "show", STAFF, "reference_get", "Read a current Reference: lineageId, id (the expectedCurrentVersionId for references_decide and references_set-stars), updatedAt (also revision: the expectedRevision), starRating, curationStatus, sourceUri, title and the Cyclotron prediction (predictedAcceptProbability, predictionDecidedAt).", LINEAGE),
+    _command("references", "concept-search", STAFF, "concept_search", "Find concepts matching a phrase, or list them all.", {}, {"query": STRING, "list": {"type": "boolean"}, **PAGE}),
     _command("references", "concept-get", STAFF, "concept_get", "Read a concept.", {"id": STRING}),
     _command("stories", "search", STAFF, "story_search", "Find current Stories whose title, headline, subtitle, blurb or text contain a phrase (any case), newest first. Spiked and retired Stories are left out unless includeInactive is true. Translations are left out unless language names their language (for example es-419) or is all. A search that runs past its time budget returns the matches so far with partial: true and a nextToken; call again with it to keep searching older Stories.", {"query": STRING}, {**PAGE, "includeInactive": {"type": "boolean"}, "language": STRING}),
     _command("stories", "show", STAFF, "story_get", "Read the current version of a Story with its editorial metadata, linked References and Concepts. Pass version to read one saved version's text instead.", LINEAGE, {"version": {"type": "integer", "minimum": 1}}, cli_flag_aliases=STORY_FLAG,
@@ -92,7 +96,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "save-draft", STAFF, "story_save_draft", "Save a new immutable Story draft.",
              {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}}, writes="writes"),
     _command("references", "decide", STAFF, "reference_decide", "Accept or reject a Reference.",
-             {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}}, {"note": STRING}, writes="writes"),
+             {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
+             {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}}, writes="writes"),
     _command("references", "set-stars", STAFF, "reference_star", "Rate a Reference with stars.", {**REVISION, "stars": STARS}, writes="writes"),
     _command("stories", "set-stars", STAFF, "story_star", "Rate a Story with stars.", {**REVISION, "stars": STARS}, cli_flag_aliases=STORY_FLAG,
              writes="dry-run", operator_extra={"dryRun": {"type": "boolean"}, "agent": STRING}, operator_optional=("expectedCurrentVersionId", "expectedRevision"),
@@ -109,6 +114,42 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("today", "show", STAFF, "today", "What needs a person today, what the agents did and what it cost.", {},
              {"day": STRING, "timeZone": STRING, "runs": {"type": "boolean"}}, named_tool=False),
     # --- end CLI front end ---
+    # --- references and knowledge (PPY-617c64, PPY-08bb30): reached only through the grammar, never as named MCP tools ---
+    _command("references", "read-text", STAFF, "reference_read_text", "Read a slice of a Reference's captured text.", LINEAGE,
+             {"offset": {"type": "integer", "minimum": 0}, "length": {"type": "integer", "minimum": 1, "maximum": 50000}}, named_tool=False),
+    _command("references", "add", STAFF, "reference_add", "Add a source by its address; it is approved at once.",
+             {"url": {**STRING, "maxLength": 4096}, "title": {**STRING, "maxLength": 1000}, "rationale": {**STRING, "maxLength": 4000}},
+             {"rating": STARS}, writes="writes", named_tool=False),
+    _command("references", "clear-stars", STAFF, "reference_clear_stars", "Clear a Reference's star rating.", REVISION, writes="writes", named_tool=False),
+    _command("references", "set-section", STAFF, "reference_set_section", "Set or clear an accepted Reference's section.", REVISION,
+             {"section": STRING, "clear": {"type": "boolean"}}, writes="writes", named_tool=False),
+    _command("references", "link-concept", STAFF, "reference_link_concept", "Tag a Reference with an accepted Concept.",
+             {**LINEAGE, "concept": STRING}, {"note": STRING}, writes="writes", named_tool=False),
+    _command("references", "unlink-concept", STAFF, "reference_unlink_concept", "Remove a Concept tag from a Reference.",
+             {**LINEAGE, "concept": STRING}, {"note": STRING}, writes="writes", named_tool=False),
+    _command("knowledge", "proposals-list", STAFF, "knowledge_proposals_list", "List proposed Concepts, topic clusters or relations.", {},
+             {"kind": {"type": "string", "enum": ["concept", "relation", "cluster"]}, "status": {"type": "string", "enum": ["proposed", "accepted", "rejected", "all"]},
+              "concept": STRING, "importRun": STRING, **PAGE}, operator_extra={"all": {"type": "boolean"}}, named_tool=False),
+    _command("knowledge", "proposals-show", STAFF, "knowledge_proposal_get", "Read one proposal with its evidence.", PROPOSAL_ID, named_tool=False),
+    _command("knowledge", "proposals-approve", STAFF, "knowledge_proposal_approve", "Approve a proposal.", {**PROPOSAL_ID, "expectedRevision": STRING},
+             {"name": STRING, **ACTOR}, writes="writes", named_tool=False),
+    _command("knowledge", "proposals-reject", STAFF, "knowledge_proposal_reject", "Reject a proposal.", {**PROPOSAL_ID, "expectedRevision": STRING},
+             {"reason": {**STRING, "maxLength": 500}, **ACTOR}, writes="writes", named_tool=False),
+    _command("knowledge", "concepts-related", STAFF, "knowledge_concept_related", "Find the Concepts near one Concept.", {"concept": STRING},
+             {"limit": LIMIT}, named_tool=False),
+    _command("knowledge", "concepts-adopt", STAFF, "knowledge_concept_adopt", "Adopt a proposed Concept.", {"concept": STRING, "expectedRevision": STRING}, ACTOR,
+             writes="writes", named_tool=False),
+    _command("knowledge", "concepts-merge", STAFF, "knowledge_concept_merge", "Merge a duplicate Concept into another.",
+             {"duplicate": STRING, "into": STRING, "expectedRevision": STRING}, {"dryRun": {"type": "boolean"}}, writes="writes", named_tool=False),
+    _command("knowledge", "sections-list", STAFF, "knowledge_sections_list", "List the site's sections.", {}, {"includeDisabled": {"type": "boolean"}}, named_tool=False),
+    _command("knowledge", "sections-show", STAFF, "knowledge_section_get", "Read one section.", {"section": STRING}, named_tool=False),
+    _command("knowledge", "sections-create", STAFF, "knowledge_section_create", "Create a section (disabled until enabled).",
+             {"id": {**STRING, "maxLength": 64}, "title": {**STRING, "maxLength": 200}, "editorialMission": {**STRING, "maxLength": 4000}, "editorialPolicy": {**STRING, "maxLength": 4000}},
+             {"shortTitle": {**STRING, "maxLength": 80}, "type": {"type": "string", "enum": ["canonical", "floating"]}, "sortOrder": {"type": "integer", "minimum": 1, "maximum": 1000},
+              "enabled": {"type": "boolean"}}, writes="writes", named_tool=False),
+    _command("knowledge", "relations-list", STAFF, "knowledge_relations_list", "List relations between Concepts.", {},
+             {"state": {"type": "string", "enum": ["proposed", "accepted", "rejected", "all"]}, "concept": STRING, **PAGE}, operator_extra={"all": {"type": "boolean"}}, named_tool=False),
+    # --- end references and knowledge ---
     _command("reader", "comment", READER, "reader_comment", "Comment on a subject under the site's reader policy.",
              {"subject": STRING, "body": STRING}, {"parent": STRING, "ratingContext": {"type": "object"}}, cli_available=False, writes="writes"),
     _command("reader", "submit", READER, "reader_submit", "Submit a link under the site's reader policy.",

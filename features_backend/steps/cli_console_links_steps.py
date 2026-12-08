@@ -273,15 +273,11 @@ def _run_command(world, command):
             elif command == "stories show":
                 story_commands.stories_show(["--story", "item-story"])
             elif command == "references show":
-                from papyrus.operator.commands.references import run_references_show
-                from papyrus.operator.config import OperatorConfig
-                from papyrus.operator.output import OperatorRow
+                from papyrus_content.grammar.references import TEXT_RENDERERS
 
-                row = OperatorRow(kind="reference", identifier="reference-a-v1", status="accepted", title="T", extra={"lineageId": "reference-a"})
-                backend = mock.Mock(show_reference=mock.Mock(return_value=row))
-                config = mock.Mock(spec=OperatorConfig, backend="cloud", fixture_root=None)
-                stack.enter_context(mock.patch("papyrus.operator.commands.references.create_backend", return_value=backend))
-                run_references_show(config, ["reference-a-v1"])
+                card = {"id": "reference-a-v1", "lineageId": "reference-a", "curationStatus": "accepted", "title": "T"}
+                for line in TEXT_RENDERERS["references show"]({"reference": card}, {"lineageId": "reference-a"}):
+                    print(line)
             else:
                 raise AssertionError(command)
         except BaseException as error:  # noqa: BLE001

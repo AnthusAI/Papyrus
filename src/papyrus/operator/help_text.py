@@ -74,10 +74,6 @@ def build_references_parser() -> argparse.ArgumentParser:
   list_parser.add_argument("--corpus-key", default="")
   list_parser.add_argument("--backend", choices=["local", "cloud"], default="")
 
-  show_parser = subparsers.add_parser("show", help="Show one reference")
-  show_parser.add_argument("reference_id")
-  show_parser.add_argument("--backend", choices=["local", "cloud"], default="")
-
   search_parser = subparsers.add_parser("search", help="Find References by words and meaning, rated or not (signed in, read-only)")
   search_parser.add_argument("query", nargs="+")
   search_parser.add_argument("--site", default="")
@@ -132,12 +128,10 @@ def build_knowledge_parser() -> argparse.ArgumentParser:
   subparsers.add_parser("cloud-run", help="One stage of the scheduled cloud knowledge run: --stage NAME (the container command; see docs/knowledge-cloud-run.md)")
   subparsers.add_parser("topic-config", help="Write the BERTopic configuration with the stop-word vectorizer: --out FILE [--stop-words FILE]")
   subparsers.add_parser("extract-entities", help="Find the entities in a corpus's extracted texts with Jev: --corpus DIR --extraction-snapshot EXTRACTOR:ID --vocabulary FILE --registry FILE --out DIR")
-  entities = subparsers.add_parser("entities", help="Review entities (--actor ai|human required): list, accept, reject, rename, describe, retype, registry")
+  entities = subparsers.add_parser("entities", help="Maintain entities (--actor ai|human required): rename, alias, describe, retype, registry (approve or reject with `knowledge proposals`, merge with `knowledge concepts merge`)")
   entities.add_argument("entities_command")
-  clusters = subparsers.add_parser("clusters", help="Review topic clusters (--actor ai|human required): list, accept, name, reject")
+  clusters = subparsers.add_parser("clusters", help="Name a topic cluster (--actor ai|human required): name (list, approve and reject are `knowledge proposals`)")
   clusters.add_argument("clusters_command")
-  relations = subparsers.add_parser("relations", help="Review typed relations between entities (--actor ai|human required): list, accept, reject")
-  relations.add_argument("relations_command")
   wiki = subparsers.add_parser("wiki", help="Public wiki pages: sync accepted entities and topics into drafts, publish with a review stamp")
   wiki.add_argument("wiki_command")
   return parser

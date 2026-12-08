@@ -201,6 +201,36 @@ def tag_with_concepts(client, target_kind: str, target: str, concepts: list[str]
     return {"target": lineage, "targetKind": target_kind, "dryRun": not apply, "concepts": rows, **({"translationOf": original} if target_kind == "story" and original else {})}
 
 
+def untag_concept(client, target_kind: str, target: str, concept: str, *, note: str | None = None) -> dict[str, Any]:
+    """Takes a concept tag off a story or a Reference: the edge is rejected through the site (``decideReferenceLink``), so who removed it and why is recorded and
+    the tag can be reinstated. Only an editor's own tag kinds (``item.concept``, ``reference.concept``) can be removed here; an edge the text extraction found is
+    rejected in the newsroom. Returns ``{target, nodeKey, outcome}``: ``removed`` (with ``relationId``) or ``absent`` (there was no live tag)."""
+    from .signed_in_concepts import DECIDE_REFERENCE_LINK_MUTATION, run_mutation
+
+    if target_kind not in TARGET_KINDS:
+        raise ValueError(f"target_kind must be one of {', '.join(TARGET_KINDS)}.")
+    if target_kind == "story":
+        story = resolve_story(client, target)
+        original = translation_original(story, getattr(client, "tenant_id", None))
+        if original:
+            story = resolve_story(client, original)
+        lineage, state_kind = story.get("lineageId") or story["id"], "item"
+    else:
+        reference = current_reference(client, target)
+        if reference is None:
+            raise ValueError(f"Reference not found: {target}")
+        lineage, state_kind = reference.get("lineageId") or reference["id"], "reference"
+    node = resolve_concept_exact(client, concept)
+    existing = _existing_tag(client, state_kind, lineage, node)
+    base = {"target": lineage, "nodeKey": node.get("nodeKey")}
+    if existing is None or existing.get("relationState") == "rejected":
+        return {**base, "outcome": "absent"}
+    if _metadata(existing).get("kind") not in (ITEM_CONCEPT_KIND, REFERENCE_CONCEPT_KIND):
+        raise ValueError("This tag came from text extraction; reject it in the newsroom.")
+    run_mutation(client, DECIDE_REFERENCE_LINK_MUTATION, {"relationId": existing["id"], "decision": "reject", "note": note}, "decideReferenceLink")
+    return {**base, "relationId": existing["id"], "outcome": "removed"}
+
+
 # ---- the audit -------------------------------------------------------------------------------------------------------------------------------------------------
 
 def _metadata(row: dict[str, Any]) -> dict[str, Any]:

@@ -52,16 +52,22 @@ def fenced_commands() -> list[tuple[int, bool, str]]:
     return found
 
 
-def resolve(words: list[str]) -> list[str] | None:
-    from papyrus_content.command_grammar import CommandLineError, Run, parse_command
-    from papyrus_content.command_registry import CLI_GROUPS
+def is_legacy_route(words: list[str]) -> bool:
+    """A word of a moved group that the old dispatch still serves (references list, knowledge entities rename, knowledge concepts import-types)."""
+    from papyrus_content.command_registry import LEGACY_ROUTE_WORDS
 
-    if words[0] in CLI_GROUPS:   # a group that moved to the grammar is no longer in the old route tree
-        try:
-            parsed = parse_command(words, cli=True)
-        except CommandLineError:
-            return None
-        return list(parsed.verb.path) if isinstance(parsed, Run) else None
+    return len(words) > 1 and ((words[0], words[1]) in LEGACY_ROUTE_WORDS or (len(words) > 2 and (words[0], f"{words[1]} {words[2]}") in LEGACY_ROUTE_WORDS))
+
+
+def resolve(words: list[str]) -> list[str] | None:
+    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS
+
+    # A moved group's legacy routes are still in the old route tree.
+    if words[0] in CLI_GROUPS and not is_legacy_route(words):   # the words before the first flag name the command; its required flags come after
+        for size in (3, 2, 1):
+            if tuple(words[:size]) in BY_PATH:
+                return list(words[:size])
+        return None
     if words[0] == "guide":
         return ["guide"]
     node = route_tree()
@@ -82,7 +88,7 @@ def usage_text(path: list[str]) -> str:
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if path[0] in CLI_GROUPS:
+    if path[0] in CLI_GROUPS and not is_legacy_route(path) and tuple(path) in BY_PATH:
         return usage_line(BY_PATH[tuple(path)], True)
     if path[0] == "images":
         from papyrus_content.images.cli import usage_for
@@ -126,6 +132,10 @@ def test_every_fenced_command_exists_with_the_flags_it_uses(number, pending, lin
     assert usage, f"line {number}: `{' '.join(path)}` prints no usage"
     for flag in flags_of(tokens[len(path):]):
         if flag in GLOBAL_FLAGS:
+            continue
+        from papyrus_content.command_registry import CLI_GROUPS
+
+        if flag in {"--json", "--body-file"} and path[0] in CLI_GROUPS and not is_legacy_route(path):   # the command line's own flags, on every grammar command
             continue
         if flag in PENDING:
             assert pending, f"line {number}: {flag} is pending ({PENDING[flag]}) but this fence is not marked `pending`"
@@ -196,12 +206,12 @@ def test_the_priority_commands_document_their_real_flags():
         "references prepare-catalog": ["--catalog", "--output", "--corpus-key"],
         "references create-from-catalog": ["--catalog", "--corpus-key", "--status", "--dry-run", "--ingestion-rationale"],
         "references link": ["--reference", "--to-reference", "--concept", "--create", "--predicate", "--dry-run"],
-        "references link-concept": ["--reference", "--concept", "--dry-run"],
+        "references link-concept": ["--concept", "--note"],
         "stories create": ["--title", "--type", "--section", "--stage", "--reference", "--dry-run"],
         "stories save-version": ["--story", "--body-file", "--reason", "--front-matter-file", "--dry-run"],
         "stories link-story": ["--to", "--reference", "--note", "--dry-run"],
         "stories link-reference": ["--role", "--citation-key", "--dry-run"],
-        "knowledge concepts search": ["--limit", "--list", "--json"],
+        "knowledge concepts search": ["--limit", "--list"],
         "ops content publish": ["--id", "--slug", "--verify", "--dry-run"],
         "ops content rerender": ["--story", "--no-invalidate", "--dry-run"],
         "ops content refresh": ["--path", "--run", "--force-paths", "--dry-run"],
@@ -259,7 +269,7 @@ def test_top_level_help_and_group_help_point_to_the_guide():
     status, out, _ = run_main(["references", "--help"])
     assert status == 0
     assert re.search(r"make-catalog\s+\S", out) and re.search(r"create-from-catalog\s+\S", out)
-    assert "local pod only" in out and "papyrus guide" in out
+    assert "Not yet in the new grammar" in out and "papyrus references list" in out
 
 
 def test_the_docs_and_skills_point_to_the_guide():

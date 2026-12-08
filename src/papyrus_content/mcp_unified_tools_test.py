@@ -94,6 +94,8 @@ def _example_run(verb):
 
 @pytest.mark.parametrize("verb", GRAMMAR, ids=lambda verb: verb.words)
 def test_each_verb_calls_the_same_handler_with_the_same_arguments_as_its_named_tool(verb):
+    if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb runs on the command line only
+        pytest.skip("an operator verb is not offered over MCP")
     arguments = _example_run(verb).arguments
     unified, named = Recorder(), Recorder()
     tool = "papyrus" if verb.access == "read" else "papyrus_write"
@@ -162,7 +164,7 @@ def test_tool_descriptions_stay_within_the_layer_0_budget():
         if tool["name"] in ("papyrus", "papyrus_write"):
             assert len(tool["description"].split()) <= 200, tool["name"]
     papyrus = next(tool for tool in list_tools(PRINCIPAL, staff=Recorder()) if tool["name"] == "papyrus")
-    assert "knowledge (The newsroom's shared knowledge)" in papyrus["description"]
+    assert "knowledge (The newsroom's shared knowledge:" in papyrus["description"]
 
 
 # --- sites list and today (PPY-ad528a) ---------------------------------------------------------------------------------------------------------

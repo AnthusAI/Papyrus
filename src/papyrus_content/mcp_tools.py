@@ -10,6 +10,8 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from .reference_policy import REFERENCE_REJECTION_REASON_CODES
+
 
 @dataclass(frozen=True)
 class Principal:
@@ -210,9 +212,16 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
 
 from .mcp_story_writes import StaffStoryWrites
 from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
+from .mcp_reference_curation import StaffReferenceCuration   # references and knowledge (PPY-617c64, PPY-08bb30)
+from .mcp_knowledge import StaffKnowledge
 
 
-class StaffReads(StaffStoryWrites, StaffNavigation):
+class StaffReads(
+    StaffStoryWrites,
+    StaffNavigation,
+    StaffReferenceCuration,
+    StaffKnowledge,
+):
     """Read through the same scoped GraphQL client used by the operator library."""
 
     available_tools = frozenset(command.tool_name for command in REGISTRY if command.audience == STAFF)
@@ -323,20 +332,22 @@ class StaffReads(StaffStoryWrites, StaffNavigation):
         raise InvalidArgument("Invalid argument: nextToken.", field="nextToken")
 
     def reference_decide(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
-                         expectedRevision: str, decision: str, note: str | None = None) -> dict:
+                         expectedRevision: str, decision: str, note: str | None = None, reasonCode: str | None = None) -> dict:
         self._reference_scope()
         if decision == "reject" and not (note or "").strip():
             raise InvalidArgument("Invalid argument: note. A rejection needs a reason.", field="note")
+        if reasonCode is not None and reasonCode not in REFERENCE_REJECTION_REASON_CODES:
+            raise InvalidArgument(f"Invalid argument: reasonCode. Use one of: {', '.join(sorted(REFERENCE_REJECTION_REASON_CODES))}.", field="reasonCode")
         current = self.reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
-        mutation = """mutation AgentReviewReference($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!, $action: String!, $note: String) {
-          agentReviewReferenceCuration(referenceId: $referenceId, lineageId: $lineageId, expectedRevision: $expectedRevision, action: $action, note: $note) {
+        mutation = """mutation AgentReviewReference($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!, $action: String!, $note: String, $reasonCode: String) {
+          agentReviewReferenceCuration(referenceId: $referenceId, lineageId: $lineageId, expectedRevision: $expectedRevision, action: $action, note: $note, reasonCode: $reasonCode) {
             ok action referenceId status reasonCode
           }
         }"""
         result = self.client.graphql(mutation, {"referenceId": expectedCurrentVersionId, "lineageId": lineageId,
-            "expectedRevision": expectedRevision, "action": decision, "note": note})
+            "expectedRevision": expectedRevision, "action": decision, "note": note, "reasonCode": reasonCode})
         answer = result.get("agentReviewReferenceCuration")
         if not isinstance(answer, dict) or not answer.get("ok"):
             raise RuntimeError("The site did not confirm the Reference decision.")
@@ -649,10 +660,20 @@ class StaffReads(StaffStoryWrites, StaffNavigation):
         }"""
         return self.client.graphql(operation, {"limit": limit, "nextToken": token, "filter": filter_}).get("listSemanticNodes") or {}
 
-    def concept_search(self, principal: Principal, *, query: str, limit: int = 20, nextToken: str | None = None) -> dict:
+    def concept_search(self, principal: Principal, *, query: str | None = None, limit: int | None = None, nextToken: str | None = None, list: bool = False) -> dict:
+        """Accepted Concepts by name, and by meaning where the site has an embedding index; with ``list`` every accepted Concept, alphabetically."""
+        from .concept_search import default_provider, search_concepts
+
         self._reference_scope()
-        page = self._concept_page({"and": [{"displayName": {"contains": query}}, {"versionState": {"eq": "current"}}]}, limit, nextToken)
-        return {"concepts": [row for row in page.get("items", []) if row], "nextToken": page.get("nextToken")}
+        if not (query or "").strip() and not list:
+            raise InvalidArgument("Give the words to search for, or --list.", field="query")
+        if nextToken is not None:
+            raise InvalidArgument("Invalid argument: nextToken. A Concept search returns its best matches in one answer; narrow the words or raise --limit.", field="nextToken")
+        try:
+            provider = None if list else default_provider()
+        except Exception:   # noqa: BLE001 - no vector index here: the search falls back to names, and the answer says so
+            provider = None
+        return search_concepts(self.client, provider, query, limit=limit or 10, list_all=bool(list))
 
     def _scope_review(self, principal: Principal, row: dict) -> dict:
         from .review_requests import read_review

@@ -21,7 +21,6 @@ from test_story_cli_live_test_edges import run  # noqa: E402
 from test_story_links import site as link_site  # noqa: E402
 
 CONCEPT = concept_tags_commands.stories_link_concept
-REFERENCE_CONCEPT = concept_tags_commands.references_link_concept
 
 
 class Recorder:
@@ -186,11 +185,6 @@ class ConceptCommandRerenderTests(WithRecorder):
         self.link(site, CONCEPT, "--story", "big", "--concept", "#voice-cloning", "--no-rerender")
         self.assertEqual(self.recorder.asked, [])
         self.link(site, CONCEPT, "--story", "big", "--concept", "#voice-cloning")   # exists: nothing new
-        self.assertEqual(self.recorder.asked, [])
-
-    def test_a_reference_has_no_page_to_rerender(self):
-        _out, err, failure = self.link(ConceptSite(), REFERENCE_CONCEPT, "--reference", "reference-a", "--concept", "#voice-cloning")
-        self.assertIsNone(failure, err)
         self.assertEqual(self.recorder.asked, [])
 
     def test_a_failure_is_a_warning(self):

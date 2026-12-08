@@ -173,90 +173,17 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     And every listed reference should have status "accepted"
 
   # ---------------------------------------------------------------------------
-  # references show
+  # references show and references text moved to the papyrus grammar:
+  # features_backend/references/reference-curation-grammar.feature and cli/cli-grammar-front-end.feature
   # ---------------------------------------------------------------------------
 
-  @references @cloud-backend
-  Scenario: Cloud references show prints one record
-    Given operator CLI config selects backend "cloud"
-    And the cloud references fixture is loaded
-    When I run `papyrus references show ref-cloud-001`
-    Then the exit code should be 0
-    And stdout should be a single reference detail block
-    And stdout should report kind "cloud-reference"
-    And stdout should report id "ref-cloud-001"
-    And stdout should report url "https://example.com/articles/cloud-reference-one"
-    And stdout should report why "Canonical accepted cloud fixture for operator CLI list/show."
-
-  @references @local-backend
-  Scenario: Local pod references show prints one record with the same shape
-    Given operator CLI config selects backend "local"
-    And the local pod fixture "anthus-blog" is configured
-    When I run `papyrus references show ref-pod-001`
-    Then the exit code should be 0
-    And stdout should be a single reference detail block
-    And stdout should report kind "pod-reference"
-    And stdout should report id "ref-pod-001"
-    And stdout should report url "https://example.com/articles/compaction-cliff"
-    And stdout should report why "Canonical accepted fixture for operator CLI list/show."
-
   @references
-  Scenario: Missing references fail with operator guidance
+  Scenario: references text is now references read-text
     Given operator CLI config selects backend "cloud"
-    And the cloud references fixture is loaded
-    When I run `papyrus references show missing-reference`
+    When I run `papyrus references text ref-cloud-001`
     Then the exit code should be 2
-    And stderr should contain "not found"
+    And stderr should contain "'references text' is now 'references read-text'"
     And stderr should not contain a Python traceback
-
-  @references @cloud-backend
-  Scenario: references show takes the Reference id after --reference as well as positionally
-    Given operator CLI config selects backend "cloud"
-    And the cloud references fixture is loaded
-    When I run `papyrus references show --reference ref-cloud-001`
-    Then the exit code should be 0
-    And stdout should be a single reference detail block
-    And stdout should report id "ref-cloud-001"
-
-  @references @cloud-backend
-  Scenario: references show takes a record id with its version suffix after --reference
-    Given operator CLI config selects backend "cloud"
-    And the cloud references fixture is loaded
-    When I run `papyrus references show --reference ref-cloud-001-v1`
-    Then the exit code should be 0
-    And stdout should report id "ref-cloud-001"
-
-  @references @cloud-backend
-  Scenario: references show with no Reference id says so and exits 2
-    Given operator CLI config selects backend "cloud"
-    And the cloud references fixture is loaded
-    When I run `papyrus references show --backend cloud`
-    Then the exit code should be 2
-    And stderr should contain "requires a Reference id"
-    And stderr should not contain a Python traceback
-
-  @references @cloud-backend
-  Scenario: references show names a flag it does not take and exits 2
-    Given operator CLI config selects backend "cloud"
-    And the cloud references fixture is loaded
-    When I run `papyrus references show ref-cloud-001 --refrence ref-cloud-001`
-    Then the exit code should be 2
-    And stderr should contain "does not take --refrence"
-    And stderr should not contain a Python traceback
-
-  @references
-  Scenario: references text with no Reference id says so and exits 2
-    Given operator CLI config selects backend "cloud"
-    When I run `papyrus references text`
-    Then the exit code should be 2
-    And stderr should contain "requires a Reference id"
-
-  @references
-  Scenario: references text names a flag it does not take and exits 2
-    Given operator CLI config selects backend "cloud"
-    When I run `papyrus references text --reference ref-cloud-001 --offest 5`
-    Then the exit code should be 2
-    And stderr should contain "does not take --offest"
 
   # ---------------------------------------------------------------------------
   # assignments list — distinguish newsroom work from pod stories

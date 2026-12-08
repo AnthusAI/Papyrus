@@ -68,9 +68,10 @@ The run date is the trends `as_of`, else the date of `generated_at`.
 ### Review
 
 ```bash
-papyrus knowledge entities list --status generated --counts        # also: --kind, --query, --import-run, --limit, accepted, rejected, all; ordered by page score, see Page answer
-papyrus knowledge entities accept --key task--voice-cloning --actor ai --actor-name "Research agent"   # --keep-links-unconfirmed to leave its extractor links alone
-papyrus knowledge entities reject --key task--voice-cloning --actor ai
+papyrus knowledge proposals list                                   # the generated concepts, best page score first (see Page answer); also --status accepted|rejected|all, --import-run, --limit
+papyrus knowledge proposals show concept:task--voice-cloning       # the evidence: confirmed and unconfirmed mentions, and the Stories and References that mention it
+papyrus knowledge proposals approve concept:task--voice-cloning --revision <revision>   # an agent's decision is recorded as ai; --actor ai|human says it otherwise
+papyrus knowledge proposals reject concept:task--voice-cloning --revision <revision> --reason "Not a topic we cover"
 papyrus knowledge entities rename --key task--voice-cloning --name "Voice cloning" --actor ai
 papyrus knowledge entities describe --key task--voice-cloning --text "..." --actor human --actor-name Ada
 papyrus knowledge entities alias --key maker--mistral-ai --add Mistral --actor ai    # another name for an accepted entity; the extractor resolves it next run
@@ -80,17 +81,17 @@ papyrus knowledge entities link --key editor_concept--containment --to editor_co
 papyrus knowledge entities retype --key platform--swe-bench --kind benchmark --actor ai    # fixes a wrong kind; --dry-run shows the plan
 papyrus knowledge entities registry --out registry.json --vocabulary vocabulary.yml   # the entity step's registry: every accepted entity with all its names
 
-papyrus knowledge clusters list                                    # --status proposed|accepted|rejected|all
-papyrus knowledge clusters accept --uid <cluster uid> --name "Voice cloning" --actor ai
+papyrus knowledge proposals list --kind cluster                    # --status proposed|accepted|rejected|all
+papyrus knowledge proposals approve cluster:<proposal id> --revision <revision> --name "Voice cloning"
 papyrus knowledge clusters name --uid <cluster uid> --name "Voice cloning and TTS" --actor ai
-papyrus knowledge clusters reject --uid <cluster uid> --actor ai
+papyrus knowledge proposals reject cluster:<proposal id> --revision <revision> --reason "Too broad"
 
-papyrus knowledge relations list                                   # --state proposed|accepted|rejected|all
-papyrus knowledge relations accept --id <relation id> --actor ai
-papyrus knowledge relations reject --id <relation id> --actor ai
+papyrus knowledge relations list --concept <concept>               # --state proposed|accepted|rejected|all; the command line also takes --all
+papyrus knowledge proposals approve relation:<relation id> --revision <revision>
+papyrus knowledge proposals reject relation:<relation id> --revision <revision>
 ```
 
-`--key` takes a node key, an id or a lineage id. These commands write at once; add `--dry-run` to preview. A node is edited in place, so links stay valid. `entities accept` also confirms the node's extractor links, because the snapshot counts only confirmed links. `rename` keeps the old name as an alias and keeps the node key, so public keys and URLs do not move. `describe` sets the description and records who edited it. A cluster is a `topic_cluster` proposal: `clusters accept` names it (a name is required the first time) and records who accepted it; `papyrus knowledge topics review-proposal` refuses these proposals and points here.
+`--key` takes a node key, an id or a lineage id. These commands write at once; add `--dry-run` to preview (the `proposals` commands have no `--dry-run`: each quotes the `--revision` that `proposals show` printed and is refused as stale when the row has moved). A node is edited in place, so links stay valid. Approving a concept also confirms the node's extractor links, because the snapshot counts only confirmed links. `rename` keeps the old name as an alias and keeps the node key, so public keys and URLs do not move. `describe` sets the description and records who edited it. A cluster is a `topic_cluster` proposal: approving it (`--name` gives its name) records who accepted it in its summary, and rejecting it records who and why; `papyrus knowledge topics review-proposal` refuses these proposals and points here.
 
 **Page answer.** (PPY-ce6234) Jev's third question, whether a name deserves a wiki page of its own, decides the concept's public page; filing is separate, and a real name is filed as a concept either way. `publish-run` keeps the extractor's answer on the concept in `SemanticNode.pageAnswer`, one JSON field: `{score, answer, documents, runId}` (the page score, yes from 0.5, and the number of documents the name is in, which is shown beside the score and never blended into it). A new concept gets it when it is created; a later run updates it (the only thing a run changes on an existing concept besides the derived numbers, and never on a rejected one), and writes nothing when the answer has not changed. A name in only one document gets score 0 and no page until a second document mentions it. `wiki sync` gives a page only to an accepted concept whose answer is yes, besides what already gated pages ([public wiki](public-wiki.md)); the snapshot links only to concepts with a page. A concept with no page stays accepted, filed and linkable.
 
@@ -108,13 +109,13 @@ papyrus knowledge relations reject --id <relation id> --actor ai
 
 The rules are data: edit the YAML (order, `kinds`, `action`) and the pairs in `entity_duplicates_test.py` and `features_backend/knowledge/knowledge-entity-duplicates.feature` say what each rule must and must not catch.
 
-`entities duplicates [--kind K] [--json]` reads the accepted entities and prints the pairs the rules catch, each with the `merge` command that would join it. `entities add --kind K --name NAME --alias A [--alias B ...] --actor ai|human` creates the accepted entity (or finds it, accepting it when it was generated), adds every alias, and refuses a name that duplicates an accepted entity. When a name or alias is also the name of an entity of another kind, or of an editor concept, it tags the **Disambiguation** concept on the entity and on every entity it clashes with (a concept link from each one to `concept--disambiguation`, made if the site has none, with a note naming the clash), so the ambiguity is on the record instead of left to whoever added the entity. `entities merge --from KEY --into KEY --actor ai|human` joins two entities of the same kind: the duplicate is superseded (`mergedBy` is recorded on both), its name and aliases become aliases of the survivor, a description the survivor lacks is taken over, and its item mentions and relations are superseded and re-created on the survivor with the same metadata. A relation the survivor already has stays as it is, and one between the two is dropped. It is refused when the survivor is not accepted, the kinds differ (retype first), the duplicate is rejected, or a third entity of the kind holds one of the names. `add` and `merge` write unless `--dry-run`, and need AWS credentials (`--auth iam`) like `retype`; `merge` prints the follow-up (`entities registry`, `snapshot`, and `wiki sync --retire`, which takes the duplicate's page down because the snapshot no longer lists it).
+`entities duplicates [--kind K] [--json]` reads the accepted entities and prints the pairs the rules catch, each with the `knowledge concepts merge` command that would join it. `entities add --kind K --name NAME --alias A [--alias B ...] --actor ai|human` creates the accepted entity (or finds it, accepting it when it was generated), adds every alias, and refuses a name that duplicates an accepted entity. When a name or alias is also the name of an entity of another kind, or of an editor concept, it tags the **Disambiguation** concept on the entity and on every entity it clashes with (a concept link from each one to `concept--disambiguation`, made if the site has none, with a note naming the clash), so the ambiguity is on the record instead of left to whoever added the entity. `knowledge concepts merge DUPLICATE --into KEY --revision R` (operator credentials, `--dry-run` previews) joins two entities of the same kind: the duplicate is superseded (`mergedBy` is recorded on both), its name and aliases become aliases of the survivor, a description the survivor lacks is taken over, and its item mentions and relations are superseded and re-created on the survivor with the same metadata. A relation the survivor already has stays as it is, and one between the two is dropped. It is refused when the survivor is not accepted, the kinds differ (retype first), the duplicate is rejected, or a third entity of the kind holds one of the names. `add` and `merge` write unless `--dry-run`, and need AWS credentials (`--auth iam`) like `retype`; `merge` says the follow-up (`entities registry`, `snapshot`, and `wiki sync --retire`, which takes the duplicate's page down because the snapshot no longer lists it).
 
 *Cleaning up an existing map (a procedure for a person; nothing here is run by a release).*
 
 1. Read the pairs: `papyrus knowledge entities duplicates --auth iam --amplify-outputs $OUT --json > duplicates.json`. Nothing is written.
 2. Look at each pair. `acronym`, `surname` and `containment` are proposals: confirm they are one thing (two people can share a surname; `Redwood` can be two organizations). Keep the entity with the fuller name, so the page and the key read well (`person--elon-musk`, not `person--musk`).
-3. Rehearse: `papyrus knowledge entities merge --from person--musk --into person--elon-musk --actor human --actor-name NAME --dry-run`. It prints the node and relation changes and writes none.
+3. Rehearse: `papyrus --auth iam knowledge concepts merge person--musk --into person--elon-musk --revision <its revision> --dry-run`. It prints the node and relation changes and writes none.
 4. Run it without `--dry-run`, one pair at a time. Running it again fails with "No entity" because the duplicate is superseded, so nothing repeats.
 5. When the pairs are done: `entities registry --out registry.json` (the next extraction resolves every old spelling to the survivor), `snapshot`, then `wiki sync` (a duplicate's page is left as it is: the sync never takes a page down) and `wiki publish` as usual.
 6. Rerun `entities duplicates`: it should list only the pairs you decided to keep apart. Leave a kept pair apart by giving the two entities different kinds or names; the check is per name, so there is no per-pair exception list.
@@ -266,8 +267,8 @@ papyrus knowledge publish-run --auth iam --amplify-outputs $OUT --actor-name "Re
 
 # 3. The same with --apply, then the review and the snapshot.
 papyrus knowledge publish-run --auth iam --amplify-outputs $OUT --actor-name "Research agent" --apply
-papyrus knowledge entities list --auth iam --amplify-outputs $OUT --status all
-papyrus knowledge entities accept --auth iam --amplify-outputs $OUT --key task--voice-cloning --actor ai --actor-name "Research agent"
+papyrus knowledge proposals list --auth iam --amplify-outputs $OUT --status all
+papyrus knowledge proposals approve concept:task--voice-cloning --auth iam --amplify-outputs $OUT --revision <revision> --actor ai
 export PAPYRUS_EDGE_DISTRIBUTION_ID=EUQZ249T4OKXH                                       # so a changed file is purged on CloudFront
 papyrus knowledge snapshot --auth iam --amplify-outputs $OUT --static-dir ~/Projects/Shipped-web/web \
   --site-bucket amplify-dkycd9pntgo6d-main-bran-sitebucket397a1860-072ufgwmonqo --as-of YYYY-MM-DD

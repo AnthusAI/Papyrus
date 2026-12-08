@@ -69,13 +69,13 @@ def test_bare_papyrus_prints_layer_1_then_the_groups_not_yet_moved():
     assert "  today " in out and "  sites " in out
     assert "Not yet in the new grammar (each answers --help):" in out
     after = out.split("Not yet in the new grammar (each answers --help):")[1]
-    assert "  references " in after and "  today " not in after and "  guide " not in after
+    assert "  analysis " in after and "  references " not in after and "  knowledge " not in after and "  today " not in after and "  guide " not in after
     assert "Signing in (which lane a command calls the site with):" in after and "Backend selection:" in after
 
 
 def test_help_for_a_group_not_yet_moved_is_the_legacy_help(capsys):
-    assert run("help", "references")[0] == 0
-    assert capsys.readouterr().out.startswith("Usage: papyrus references <command>")
+    assert run("help", "analysis")[0] == 0
+    assert capsys.readouterr().out.startswith("Usage: papyrus analysis <command>")
 
 
 def test_group_and_command_help_use_the_cli_surface_wording():
@@ -276,8 +276,13 @@ def test_legacy_routes_of_a_migrated_group_fall_through(monkeypatch):
 def test_every_legacy_route_still_resolves_in_the_old_dispatch_and_is_not_a_grammar_verb(group, word):
     from papyrus.operator.help_dispatch import route_tree
 
-    assert word in route_tree().get(group, {}), f"papyrus {group} {word} is listed as legacy but the old dispatch does not know it"
-    assert not any(verb.noun == group and word in (verb.verb, verb.sub_noun) for verb in GRAMMAR)
+    node = route_tree().get(group, {})
+    for part in word.split():   # a legacy route may be two words (references and knowledge: "concepts import-types")
+        assert part in node, f"papyrus {group} {word} is listed as legacy but the old dispatch does not know it"
+        node = node[part]
+    # references and knowledge (PPY-617c64, PPY-08bb30): `references search` is still a grammar verb (served over MCP) while the command line keeps the old
+    # search until the search slice moves it, which removes it from LEGACY_ROUTES.
+    assert (group, word) == ("references", "search") or not any(verb.noun == group and word.split()[0] in (verb.verb, verb.sub_noun) and len(word.split()) == 1 for verb in GRAMMAR)
 
 
 def test_body_file_and_stdin_fill_the_body(monkeypatch, tmp_path):
@@ -310,13 +315,17 @@ def test_former_cli_names_point_to_the_new_words(monkeypatch):
 @pytest.mark.parametrize("route", sorted(GRAMMAR_CLI_ROUTES))
 def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, route):
     verb = next(item for item in GRAMMAR if item.route == route)
+    if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb is not offered over MCP
+        pytest.skip("an operator verb runs on the command line only")
     calls = []
     monkeypatch.setattr(mcp_tools.StaffReads, verb.command.handler, lambda self, principal, **arguments: calls.append(arguments) or {"sites": [], "count": 0, **OVERVIEW})
-    run(*verb.examples[0].split()[1:], client=Client())
+    import shlex
+
+    run(*shlex.split(verb.examples[0])[1:], client=Client())
     staff = mcp_tools.StaffReads(Client())
     staff.unified_tools = True
     staff.site_names = frozenset({"x"})
-    mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": verb.examples[0]}, staff=staff)
+    mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus" if verb.access == "read" else "papyrus_write", {"command": verb.examples[0]}, staff=staff)
     assert len(calls) == 2 and calls[0] == calls[1]
 
 
@@ -327,8 +336,12 @@ def test_no_legacy_route_remains_for_a_migrated_group():
     tree = route_tree()
     for group in CLI_GROUPS:
         allowed = set(LEGACY_ROUTES.get(group, ()))
-        assert set(tree.get(group, {})) <= allowed, f"{group} still has old routes: {sorted(set(tree.get(group, {})) - allowed)}"
-        assert {route.split(":", 1)[1] for route in content_cli.PORTED_COMMANDS if route.startswith(f"{group}:")} <= allowed
+        first_words = {word.split()[0] for word in allowed}   # references and knowledge (PPY-617c64, PPY-08bb30): a legacy route may be "concepts import-types"
+        grammar_words = {verb.sub_noun for verb in GRAMMAR if verb.noun == group and verb.sub_noun}   # a sub-noun the grammar and a legacy route share (concepts)
+        assert set(tree.get(group, {})) <= first_words | grammar_words, f"{group} still has old routes: {sorted(set(tree.get(group, {})) - first_words)}"
+        # the content CLI names a prefixed command with a hyphen (entities-link): it belongs to the legacy word it starts with
+        assert {route.split(":", 1)[1] for route in content_cli.PORTED_COMMANDS if route.startswith(f"{group}:")
+                if not any(route.split(":", 1)[1] == word or route.split(":", 1)[1].startswith(word + "-") for word in first_words)} == set()
     assert not GENERATED_CLI_ROUTES & GRAMMAR_CLI_ROUTES
 
 

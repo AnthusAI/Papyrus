@@ -205,7 +205,7 @@ def test_a_signed_in_client_sends_review_patches_through_the_site_and_an_aws_cli
             commands.write_patches(signed_in, patches)
     assert len(sent) == 1 and "applyKnowledgeReview" in sent[0][0] and "via cli" in out.getvalue()
     direct: list[Any] = []
-    with mock.patch.object(commands, "apply_record_changes", lambda client, changes: direct.append(changes)):
+    with mock.patch("papyrus_content.knowledge_snapshot.review_writes.apply_record_changes", lambda client, changes: direct.append(changes)):
         commands.write_patches(Site(), patches)
     assert direct and direct[0][0]["action"] == "update"
 

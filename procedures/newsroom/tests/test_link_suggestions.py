@@ -1,4 +1,4 @@
-"""`papyrus stories suggest-links` and `papyrus knowledge concepts related`: read only, two hops, rarity weighted, exclusions, closed agent tools."""
+"""`papyrus stories suggest-links` and `papyrus knowledge concepts related` (the handler `knowledge_concept_related`): read only, two hops, rarity weighted, exclusions, closed agent tools."""
 from __future__ import annotations
 
 import contextlib
@@ -130,7 +130,11 @@ class CommandAndToolTests(unittest.TestCase):
         self.assertIn("papyrus stories link-story --story s0 --to s1", text)
         data = json.loads(self.run_command(link_suggestions_commands.stories_suggest_links, "--story", "s0", "--json", "--kinds", "articles"))
         self.assertEqual(list(data["candidates"]), ["articles"])
-        self.assertIn("request", self.run_command(link_suggestions_commands.relations_related, "--concept", "privacy"))
+        from papyrus_content.mcp_tools import Principal, StaffReads
+
+        related = StaffReads(site()).knowledge_concept_related(Principal("staff", "editor"), concept="privacy")
+        self.assertEqual(related["concept"]["name"], "Privacy")
+        self.assertIn("requests", related)
 
     def test_the_agent_tools_are_closed_and_read_only(self):
         for name in ("papyrus_suggest_links", "papyrus_related_concepts"):

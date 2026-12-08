@@ -9,6 +9,7 @@ import pytest
 
 from ..knowledge_cloud import ai_review as review
 from . import commands
+from . import review_drivers_test as drivers
 from .actors import decode_review, make_actor
 from .commands_test import FakeClient, published_row
 from .entity_add import DISAMBIGUATION_LINEAGE
@@ -155,11 +156,11 @@ def test_merge_supersedes_the_duplicate_moves_names_and_relations_and_is_idempot
     between = {**moved, "id": "between", "subjectKind": "semanticNode", "subjectId": keep["id"], "subjectLineageId": keep["lineageId"], "subjectStateKey": f"semanticNode#{keep['lineageId']}"}
     client.rows["SemanticRelation"]["between"] = {**between, "objectId": gone["id"], "objectLineageId": gone["lineageId"], "predicate": "related_to"}
 
-    run(commands.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai", "--dry-run")
+    run(drivers.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai", "--dry-run")
     out = capsys.readouterr().out
     assert "dry-run" in out and "never takes a page down" in out and client.rows["SemanticNode"][gone["id"]]["status"] == "accepted"
 
-    run(commands.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "human", "--actor-name", "Ryan")
+    run(drivers.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "human", "--actor-name", "Ryan")
     survivor = client.rows["SemanticNode"][keep["id"]]
     assert survivor["aliases"] == ["E. Musk", "Musk", "Musk, Elon"] and survivor["description"] == "Entrepreneur." and survivor["status"] == "accepted"
     marks = decode_review(survivor["changeReason"])
@@ -180,7 +181,7 @@ def test_merge_supersedes_the_duplicate_moves_names_and_relations_and_is_idempot
 
     before = len(client.writes)
     with pytest.raises(ValueError, match="No entity"):
-        run(commands.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
+        run(drivers.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
     assert len(client.writes) == before
 
 
@@ -191,25 +192,25 @@ def test_merge_refuses_what_it_should(client):
     rejected = seed(client, "person", "Rejected Person", status="rejected")
     third = seed(client, "person", "Third Person", aliases=["Musk, Elon"])
     with pytest.raises(ValueError, match="into itself"):
-        run(commands.knowledge_entities_merge, "--from", keep["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
+        run(drivers.knowledge_entities_merge, "--from", keep["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
     with pytest.raises(ValueError, match="different kinds"):
-        run(commands.knowledge_entities_merge, "--from", other_kind["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
+        run(drivers.knowledge_entities_merge, "--from", other_kind["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
     with pytest.raises(ValueError, match="not accepted"):
-        run(commands.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", generated["nodeKey"], "--actor", "ai")
+        run(drivers.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", generated["nodeKey"], "--actor", "ai")
     with pytest.raises(ValueError, match="rejected"):
-        run(commands.knowledge_entities_merge, "--from", rejected["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
+        run(drivers.knowledge_entities_merge, "--from", rejected["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
     with pytest.raises(ValueError, match="already has the name 'Musk, Elon'"):
-        run(commands.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
+        run(drivers.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
     with pytest.raises(ValueError, match="requires --from"):
-        run(commands.knowledge_entities_merge, "--into", keep["nodeKey"], "--actor", "ai")
+        run(drivers.knowledge_entities_merge, "--into", keep["nodeKey"], "--actor", "ai")
     with pytest.raises(ValueError, match="requires --actor"):
-        run(commands.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"])
+        run(drivers.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"])
     assert third["status"] == "accepted" and all(row["status"] != "superseded" for row in client.rows["SemanticNode"].values())
 
 
 def test_after_a_merge_the_registry_resolves_the_old_spelling_to_the_survivor(client, tmp_path):
     keep, gone = two_entities(client)
-    run(commands.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
+    run(drivers.knowledge_entities_merge, "--from", gone["nodeKey"], "--into", keep["nodeKey"], "--actor", "ai")
     out = tmp_path / "registry.json"
     run(commands.knowledge_entities_registry, "--out", str(out))
     [entry] = json.loads(out.read_text())
@@ -225,7 +226,7 @@ def test_duplicates_lists_the_pairs_read_only_and_json_is_machine_readable(clien
     before = len(client.writes)
     run(commands.knowledge_entities_duplicates)
     out = capsys.readouterr().out
-    assert "organization--ntsb\torganization--national-transportation-safety-board\tacronym\tpropose\tmerge --from organization--ntsb --into organization--national-transportation-safety-board" in out
+    assert "organization--ntsb\torganization--national-transportation-safety-board\tacronym\tpropose\tconcepts merge organization--ntsb --into organization--national-transportation-safety-board" in out
     assert "1 pairs" in out and "alphago" not in out and len(client.writes) == before
     run(commands.knowledge_entities_duplicates, "--kind", "model")
     assert "0 pairs" in capsys.readouterr().out
@@ -328,7 +329,7 @@ def test_the_ai_review_holds_back_a_possible_duplicate_and_files_a_merge_proposa
     assert [patch["expected"]["id"] for patch in patches if patch["expected"].get("status") == "accepted"] == [fine["id"]]
     [proposal] = proposals
     assert (proposal["proposalKind"], proposal["graphEntityId"], proposal["corpusId"]) == ("merge-graph-entity", accepted["nodeKey"], "corpus-1")
-    assert f"knowledge entities merge --from {dup['nodeKey']} --into {accepted['nodeKey']}" in proposal["description"]
+    assert f"knowledge concepts merge {dup['nodeKey']} --into {accepted['nodeKey']}" in proposal["description"]
     changes = review.proposal_changes([proposal, proposal], client.get_record)
     assert len(changes) == 1 and changes[0]["action"] == "create"
     client.rows["SteeringProposal"] = {proposal["id"]: proposal}
