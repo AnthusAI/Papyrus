@@ -27,6 +27,9 @@ async function main() {
   } });
   assert.equal((await (await post(write, 'tools/call', { name: 'stories_save-draft' })).json()).result.content[0].text, 'Saved');
   assert.equal(discoveryCount, 1);
+  const annotated = createSiteMcpHandler({ ...config, verify: async () => ({ principal: staff }), invoke: async () => ({ tools: [{ name: 'papyrus', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true, destructiveHint: false } }] }) });
+  const listed = (await (await post(annotated, 'tools/list')).json()).result.tools.find((tool: { name: string }) => tool.name === 'papyrus');
+  assert.equal(listed.annotations.readOnlyHint, true); assert.equal(listed.annotations.destructiveHint, false);
   const noApps = createSiteMcpHandler({ ...config, domain: { ...config.domain, appsEnabled: false }, verify: async () => ({ principal: staff }), invoke: async () => ({ tools: [{ name: 'stories_show', inputSchema: { type: 'object' } }] }) });
   assert.ok((await (await post(noApps, 'resources/list')).json()).error);
   const preflight = await handler(new Request('https://example.test/api/mcp', { method: 'OPTIONS', headers: { origin: 'https://client.example' } }));

@@ -45,6 +45,14 @@ Feature: A site turns on its MCP service with cms.mcp in site.json
     And a site that sets cms.mcp.renewableStaff true gets it "true" on the production branch only
     And renewableStaff without cms.mcp.enabled is refused
 
+  Scenario: Unified tools are a separate opt-in that defaults off
+    Given a site with cms.mcp enabled and no unifiedTools setting
+    When the app shell template is synthesized
+    Then PAPYRUS_MCP_UNIFIED_TOOLS is not set on any branch
+    And a site that sets cms.mcp.unifiedTools true gets it "true" on the production branch only
+    And a non-boolean unifiedTools is refused
+    And the template manages the variable so it cannot be set by hand
+
   Scenario: Split-origin reader sign-in is a separate opt-in that defaults off
     Given a site with cms.mcp enabled and a console origin on its own host
     When the app shell template is synthesized
