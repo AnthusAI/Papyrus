@@ -24,12 +24,12 @@ for (const name of siteNames) {
   if (!config.cms) continue;
   const commands = backendCommands(cmsProductionBuildSpec(config));
   const deploy = commands.indexOf("npx papyrus-infra backend-deploy");
-  const sync = commands.findIndex((line) => line.includes("papyrus procedures seed-required"));
+  const sync = commands.findIndex((line) => line.includes("python -m papyrus.site_build seed-required"));
   assert.ok(deploy >= 0 && sync > deploy, `${name}: the registration comes after the backend deploy`);
   const install = commands.findIndex((line) => line.includes("uv pip install") && line.includes("papyrus-newsroom"));
   assert.ok(install > deploy && install < sync, `${name}: the pinned engine is installed before the command runs`);
   assert.ok(commands[install].includes(`==${papyrusVersionToPep440(config.papyrusVersion)}"`), `${name}: it installs the Papyrus version the site pins`);
-  assert.equal(commands[sync], 'PAPYRUS_ROOT="$PWD" PAPYRUS_GRAPHQL_AUTH=iam papyrus procedures seed-required', `${name}: build role, operator lane, the site's checkout`);
+  assert.equal(commands[sync], 'PAPYRUS_ROOT="$PWD" PAPYRUS_GRAPHQL_AUTH=iam python -m papyrus.site_build seed-required', `${name}: build role, operator lane, the site's checkout`);
   assert.ok(!commands[sync].includes("||"), `${name}: a failing registration fails the build`);
   assert.ok(!/dry-run|--check/.test(commands[sync]), `${name}: the build applies`);
   const alexa = commands.findIndex((line) => line.includes("alexa-sync"));
