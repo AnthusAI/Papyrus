@@ -17,6 +17,10 @@ from typing import Any, Mapping
 ROLE_ORDER = ("admin", "editor", "curator", "member")
 
 
+#: How many Needs attention items Today shows when the caller does not say.
+ATTENTION_PAGE = 10
+
+
 @dataclass(frozen=True)
 class SiteEntry:
     id: str
@@ -108,6 +112,24 @@ def cli_site_entries() -> list[SiteEntry]:
     return entries
 
 
+def page_attention(overview: dict, limit: int | None, token: str | None) -> dict:
+    """One page of Needs attention. A site can have hundreds of unacknowledged items, so Today carries the first ``ATTENTION_PAGE`` (the order Needs attention
+    already has: unknown outcomes, failures, overdue records, then flags), ``attentionCount`` says how many there are, and ``attentionNextToken`` (the offset of the
+    next item) is present while more remain. The token and ``--attention-limit`` page through the rest, as ``--next-token`` does for the list commands."""
+    from .mcp_tools import InvalidArgument
+
+    try:
+        start = int(token) if token is not None else 0
+    except ValueError:
+        start = -1
+    if start < 0:
+        raise InvalidArgument("--attention-next-token is the value Today printed as attentionNextToken.")
+    items = overview["attention"]
+    stop = start + (limit or ATTENTION_PAGE)
+    page = {**overview, "attention": items[start:stop], "attentionCount": len(items)}
+    return {**page, "attentionNextToken": str(stop)} if stop < len(items) else page
+
+
 class StaffNavigation:
     """Where a person is and what needs them: the handlers of ``sites list`` and ``today``."""
 
@@ -116,7 +138,8 @@ class StaffNavigation:
     def sites_list(self, principal) -> dict:
         return {"sites": [site.card() for site in self.sites], "count": len(self.sites)}
 
-    def today(self, principal, *, day: str | None = None, timeZone: str | None = None, runs: bool = False) -> dict:
+    def today(self, principal, *, day: str | None = None, timeZone: str | None = None, runs: bool = False, attentionLimit: int | None = None,
+              attentionNextToken: str | None = None) -> dict:
         from .mcp_tools import InvalidArgument, ToolForbidden, Unavailable
         from .operator_errors import GraphQLRequestError
         from .today import OVERVIEW_QUERY
@@ -142,6 +165,7 @@ class StaffNavigation:
             raise InvalidArgument(raw.get("message") or "Give --day as YYYY-MM-DD and --time-zone as a zone name.")
         if raw.get("error") or raw.get("state") != "ready":
             raise Unavailable("Today is unavailable for this site right now.")
+        raw = page_attention(raw, attentionLimit, attentionNextToken)
         if runs:
             return raw
         return {**raw, "rows": [{key: value for key, value in group.items() if key != "runs"} for group in raw["rows"]]}

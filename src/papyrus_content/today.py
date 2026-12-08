@@ -293,8 +293,11 @@ def render(overview: dict[str, Any]) -> list[str]:
             ("GOING OUT UNLESS YOU STOP IT", overview.get("goingOut") or [], "Nothing is going out on its own.", going_out_text),
             ("NEEDS ATTENTION", overview["attention"], "Nothing needs attention.", waiting_text),
             ("DUE TODAY", overview["due"], "Nothing is due in this day.", due_text)):
-        lines.append(f"{heading} ({len(entries)})")
+        total = overview.get("attentionCount", len(entries)) if entries is overview["attention"] else len(entries)
+        lines.append(f"{heading} ({len(entries)} of {total})" if total > len(entries) else f"{heading} ({total})")
         lines.extend([f"  {shown(entry)}" for entry in entries] or [f"  {empty}"])
+        if entries is overview["attention"] and overview.get("attentionNextToken"):
+            lines.append(f"  more: papyrus today --attention-next-token {overview['attentionNextToken']} (--attention-limit N sets the page, 1 to 200)")
     lines.append(f"WHAT RAN · {totals['runs']} run{'' if totals['runs'] == 1 else 's'} · {cost_text(totals)}")
     if not overview["rows"]:
         lines.append("  Nothing ran in this day.")
