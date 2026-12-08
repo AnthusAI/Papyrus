@@ -414,6 +414,13 @@ def ensure_default_editorial_policies(client) -> None:
         print(json.dumps({"defaultEditorialPoliciesError": str(error)[:500]}))
 
 
+def run_deploy_render(client) -> dict:
+    """The deploy render as the Lambda runs it. This function and what it calls here are one of the entry points of the render's fingerprint
+    (``amplify/functions/shared/render-code-hash.mjs``), so a change to them renders the site again and a change to another task does not."""
+    wait_for_live_schema(client)   # the deploy that adds attributes updates the schema and this code together; the schema can lag
+    return run_deploy_render_task(client)
+
+
 def run_deploy_render_task(client) -> dict:
     """Render every published page after a backend deploy, then report drift (a dry run: nothing is deleted)."""
     ensure_publication_from_environment(client)
@@ -671,8 +678,7 @@ def _run_projection_task(task: dict, lambda_context=None) -> dict:
         report = project_all(bulk_projection_context(client))
         after_release(publish_jobs_from_environment())
     elif task.get("task") == "deploy-render":
-        wait_for_live_schema(client)   # the deploy that adds attributes updates the schema and this code together; the schema can lag
-        return run_deploy_render_task(client)
+        return run_deploy_render(client)
     elif task.get("task") == READER_SNAPSHOT_TASK:
         return run_reader_snapshot(projection_context(client), client, poll_retirements=task.get("retirementPoll") is True).to_dict()
     elif task.get("task") == HOME_PAGE_SNAPSHOT_TASK:

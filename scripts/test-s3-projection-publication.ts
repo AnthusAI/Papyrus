@@ -520,7 +520,7 @@ assert.equal(reprojectDeployToken({ AWS_JOB_ID: "17" }, "fp-abc"), "fp-abc", "a 
   try {
     const checkout = (code: string) => {
       const dir = fs.mkdtempSync(path.join(root, "checkout-"));
-      for (const [relative, text] of [["amplify/functions/content-actions/handler.py", code], ["amplify/functions/content-actions/requirements.txt", "PyYAML\n"], ["src/papyrus_content/a.py", "A = 1\n"], ["src/papyrus_knowledge_query/q.py", "Q = 1\n"]]) {
+      for (const [relative, text] of [["amplify/functions/content-actions/handler.py", `def run_deploy_render(client):\n    ${code}\n`], ["amplify/functions/content-actions/requirements.txt", "PyYAML\n"], ["src/papyrus_content/__init__.py", ""], ["src/papyrus_content/projection/__init__.py", ""], ["src/papyrus_content/projection/deploy_render.py", "from .. import a\n"], ["src/papyrus_content/a.py", "A = 1\n"], ["src/papyrus_knowledge_query/q.py", "Q = 1\n"]]) {
         fs.mkdirSync(path.dirname(path.join(dir, relative)), { recursive: true });
         fs.writeFileSync(path.join(dir, relative), text);
       }

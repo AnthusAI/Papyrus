@@ -50,7 +50,9 @@ export function stableJson(value: unknown): string {
  * - the publication settings and the render environment (public origin, site environment, output prefix), which set URLs, canonicals and cache headers;
  * - the enabled plugins and their settings;
  * - this module's version, to force a render.
- * It errs toward too much: any change under `src/` renders, whether or not it touches rendering.
+ * The code part is the render's own (`amplify/functions/shared/render-code-hash.mjs`): the handler's deploy-render functions and the import closure of the render found by reading the
+ * source, so a change to a module the render never imports (a command, an agent) does not render. It errs toward too much where imports cannot tell (a function-level import chain
+ * is followed one hop, a data directory counts when a closure module points `__file__` at it).
  */
 export function renderFingerprint(inputs: RenderFingerprintInputs): string {
   const parts: Record<string, string> = {

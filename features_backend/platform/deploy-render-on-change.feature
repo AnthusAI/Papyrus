@@ -1,8 +1,9 @@
 Feature: The post-deploy render runs only when it could write different pages
   Every Amplify deploy used to re-render the whole published site, about nine minutes of a twenty-four minute build on Machines on Machines, even
   when it wrote nothing. The render is a CloudFormation custom resource, and CloudFormation calls a resource only when one of its properties
-  changed. The deploy token is now a fingerprint (a content hash) of everything the render reads: the code, the site's files (projector,
-  templates, styles, brand pack), the publication settings, the public origin and the plugins. A build id is not one of them. A rollback has no
+  changed. The deploy token is now a fingerprint (a content hash) of everything the render reads: the code the render runs (the modules it
+  imports, not the whole engine), the site's files (projector, templates, styles, brand pack), the publication settings, the public origin and the plugins.
+  A release that changes only a command or an agent does not render the site again. A build id is not one of them. A rollback has no
   order to read in a hash, so it is recognised by the status of the stack that is running it, and still renders nothing and succeeds.
 
   Background:
@@ -72,6 +73,26 @@ Feature: The post-deploy render runs only when it could write different pages
     Given Papyrus 5.1.0 whose render code is "RENDER = 1"
     When a site built on Papyrus 5.1.0 and a site built on Papyrus 5.2.0 whose render code is "RENDER = 2" are fingerprinted
     Then the deploy tokens differ
+
+  Scenario Outline: A Papyrus release that changes only code the render never runs leaves the deploy render's properties unchanged
+    Given Papyrus 5.1.0 whose render code is "RENDER = 1"
+    When a site built on Papyrus 5.1.0 and a site built on Papyrus 5.2.0 in which "<module>" differs are fingerprinted
+    Then the resource properties of both builds are identical
+
+    Examples:
+      | module                                  |
+      | papyrus_content/commands.py             |
+      | papyrus_content/announcements_agent.py  |
+
+  Scenario Outline: A Papyrus release that changes code the render runs changes the deploy render's properties
+    Given Papyrus 5.1.0 whose render code is "RENDER = 1"
+    When a site built on Papyrus 5.1.0 and a site built on Papyrus 5.2.0 in which "<module>" differs are fingerprinted
+    Then the deploy tokens differ
+
+    Examples:
+      | module                                       |
+      | papyrus_content/render.py                    |
+      | papyrus_content/projection/deploy_render.py  |
 
   Scenario: A package without the shipped render-code hash renders on every version
     Given Papyrus 5.1.0 whose render code is "RENDER = 1"
