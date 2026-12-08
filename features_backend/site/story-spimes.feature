@@ -19,7 +19,7 @@ Feature: A reader can inspect a story's public provenance
   Scenario: A publication opts into the compact history in its Markus story layout
     Given an existing article whose project cost was corrected after history rollout
     When its publisher projects the summary include in its Markus story layout
-    Then the compact history links to the correction and omits the expanded comparison
+    Then the compact history identifies the correction and omits the expanded comparison
 
   Scenario: A private change after publication cannot advance the reader's date
     Given an existing article whose project cost was corrected after history rollout

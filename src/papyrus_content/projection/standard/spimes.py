@@ -28,7 +28,7 @@ DEFAULTS = {
     "unavailable": "Historical picture unavailable.",
     "person": "Human editor", "interactive": "Interactive AI", "autonomous": "Autonomous AI", "unrecorded": "Attribution unrecorded",
     "modelUnavailable": "Model version unavailable", "evidence": "Public evidence", "approval": "Approved by {name}",
-    "permalink": "Link to this change", "versionAffected": "Affected: {versions}", "unavailableVersion": "Historical version unavailable.",
+    "versionAffected": "Affected: {versions}", "unavailableVersion": "Historical version unavailable.",
 }
 
 
@@ -168,11 +168,8 @@ class SpimePresentation:
         action = esc(self.label(event.kind))
         at = f'<time datetime="{esc(event.at)}">{esc(self.date(event.at))}</time>'
         summary = f'{action} <span class="spime-when">{at}</span>'
-        link = f'<a href="#{esc(quote(anchor, safe=""))}">{esc(self.label("permalink"))}</a>'
-        if event.kind == "first_publication":
-            if event.actor.category == "unrecorded":
-                return f'<li id="{esc(anchor)}"><strong>{action}</strong> <span class="spime-when">{at}</span></li>'
-            link = ""
+        if event.kind == "first_publication" and event.actor.category == "unrecorded":
+            return f'<li id="{esc(anchor)}"><strong>{action}</strong> <span class="spime-when">{at}</span></li>'
 
         def attribution(actor):
             return " · ".join(value for value in (self.label(actor.category), actor.display_name, actor.vendor,
@@ -196,7 +193,7 @@ class SpimePresentation:
             notes.append(f'<p>{esc(self.label("evidence"))}</p><ul>{links}</ul>')
         if detailed:
             notes.append(self.comparison(event))
-        return f'<li><details id="{esc(anchor)}"><summary>{summary}</summary>{"".join(notes)}{link}</details></li>'
+        return f'<li><details id="{esc(anchor)}"><summary>{summary}</summary>{"".join(notes)}</details></li>'
 
     def render(self, mode: str = "detailed") -> str:
         if mode not in {"summary", "detailed"}:

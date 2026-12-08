@@ -123,7 +123,7 @@ def has_action(context):
     assert p.xpath('//details[@class="spime"][@open]//details[@id="spime-correct-1" and not(@open)]')
     for required in ("Autonomous AI", "Version 1", "Recorder", "Editor", "Model version unavailable", "Town budget"):
         assert required in p.text_content(), required
-    assert p.xpath('//a[@href="#spime-correct-1"]')
+    assert not p.xpath('//a[@href="#spime-correct-1"]')
     assert p.xpath('//a[@href="https://town.example/budget"]')
     assert "private-principal" not in context.public_html
 
@@ -152,9 +152,10 @@ def redacted(context):
     assert "Affected: Version 1" in context.spime_page.text_content()
 
 
-@then("the compact history links to the correction and omits the expanded comparison")
+@then("the compact history identifies the correction and omits the expanded comparison")
 def no_body(context):
-    assert context.spime_page.xpath('//a[@href="#spime-correct-1"]')
+    assert context.spime_page.xpath('//details[@id="spime-correct-1"]')
+    assert not context.spime_page.xpath('//a[@href="#spime-correct-1"]')
     assert "$1.5 million" not in context.public_html
 
 

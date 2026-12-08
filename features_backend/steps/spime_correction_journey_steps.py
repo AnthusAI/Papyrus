@@ -122,7 +122,7 @@ def corrected_page(context):
     state.correction_date, = detail.xpath(".//time/@datetime")
     assert detail.xpath('.//strong[text()="$1.5 million"]') and detail.xpath('.//strong[text()="$150,000"]')
     assert detail.xpath('.//a[@href="https://town.example/minutes" and text()="Council minutes"]')
-    assert page.xpath('//a[@href=$anchor]', anchor="#" + state.anchor), page.text_content()
+    assert not page.xpath('//a[@href=$anchor]', anchor="#" + state.anchor), page.text_content()
     for label in ("Before · Version 6", "After · Version 7", "Fixture client", "Fixture model", "Model version unavailable", "We corrected the appropriation."):
         assert label in detail.text_content(), (label, detail.text_content())
     assert all(text not in detail.text_content() for text in ("Version 12", "Version 13", "working text", "Private outline"))
@@ -136,12 +136,12 @@ def suppress_old_budget(context):
     assert result["suppressionRecorded"] and result["edgeStatus"] == "completed", result
 
 
-@then("the regenerated page retains the same correction link and omits the withdrawn amount")
+@then("the regenerated page retains the dated correction and omits the withdrawn amount")
 def read_after_suppression(context):
     state = context.budget_journey
     page = html.fromstring(state.site.text(state.page_key))
     detail, = page.xpath('//*[@id=$id]', id=state.anchor)
-    assert page.xpath('//a[@href=$anchor]', anchor="#" + state.anchor), page.text_content()
+    assert not page.xpath('//a[@href=$anchor]', anchor="#" + state.anchor), page.text_content()
     assert detail.xpath(".//time/@datetime") == [state.correction_date]
     assert all(text in detail.text_content() for text in ("Correction", "Version 6", "Historical material withheld.")), detail.text_content()
     assert "Version 12" not in detail.text_content() and "Version 13" not in detail.text_content()

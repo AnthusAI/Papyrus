@@ -16,7 +16,7 @@ Use `::include{kind="spime" mode="summary"}` for a compact timeline. The Updated
 ::include{kind="story-updated"}
 ```
 
-Python site hooks can call `page.story_spime(mode="detailed")` and `page.story_updated_date()` on the item page. Machines on Machines uses the latter beside the original publication date on articles and posts. The generic component supplies accessible disclosure controls, per-entry links, and side-by-side comparisons of rendered Markus blocks and retained pictures.
+Python site hooks can call `page.story_spime(mode="detailed")` and `page.story_updated_date()` on the item page. Machines on Machines uses the latter beside the original publication date on articles and posts. The generic component supplies accessible disclosure controls and side-by-side comparisons of rendered Markus blocks and retained pictures.
 
 ## Start coverage
 
@@ -39,11 +39,11 @@ papyrus stories publish STORY --version-id VERSION \
   --public-evidence-label "Approved meeting minutes"
 ```
 
-The correction’s link identifies its dated entry and affected published version. Reader-facing version numbers come from the published record. Private draft saves do not advance them. A historical comparison requires retained snapshots, and a snapshot without a verified publication number has an unnumbered Before or After label. A recorded approval can accompany it. For AI edits, the entry identifies the vendor, product, model and version when disclosed. Interactive edits can also show the human’s approved public name. A provider withholding the version is reported as such. Earlier activity with no provenance stays unattributed. See `papyrus guide provenance` for session setup.
+A correction identifies its date and affected published version. Reader-facing version numbers come from the published record. Private draft saves do not advance them. A historical comparison requires retained snapshots, and a snapshot without a verified publication number has an unnumbered Before or After label. A recorded approval can accompany it. For AI edits, the entry identifies the vendor, product, model and version when disclosed. Interactive edits can also show the human’s approved public name. A provider withholding the version is reported as such. Earlier activity with no provenance stays unattributed. See `papyrus guide provenance` for session setup.
 
 ## Suppress sensitive material
 
-Use the public correction’s identifier to withhold earlier versions across the story’s comparisons. Supply the retained picture’s source SHA-256 as well when it must be withheld anywhere it recurs. The correction retains its date and permalink. A comparison containing a suppressed snapshot is withheld in full, including its earlier explanation and evidence links. A later comparison that reintroduces a recorded withdrawn paragraph or picture is also withheld. The affected version number remains visible.
+Use the public correction’s identifier to withhold earlier versions across the story’s comparisons. Supply the retained picture’s source SHA-256 as well when it must be withheld anywhere it recurs. The dated correction stays in the timeline. A comparison containing a suppressed snapshot is withheld in full, including its earlier explanation and evidence links. A later comparison that reintroduces a recorded withdrawn paragraph or picture is also withheld. The affected version number remains visible.
 
 ```sh
 papyrus stories suppress-history STORY --correction-id CORRECTION

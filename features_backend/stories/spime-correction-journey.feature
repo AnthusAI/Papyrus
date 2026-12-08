@@ -7,4 +7,4 @@ Feature: A reader can follow a correction after an editor withdraws the old comp
     When an authenticated interactive agent publishes the correction with the council minutes
     Then the reader page compares the two amounts and identifies the version, agent and public source
     When an authenticated editor suppresses the old material for that correction
-    Then the regenerated page retains the same correction link and omits the withdrawn amount
+    Then the regenerated page retains the dated correction and omits the withdrawn amount
