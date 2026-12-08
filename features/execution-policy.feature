@@ -108,3 +108,8 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     Then the policy allows the pass of those group roles, and of no other newsroom role, when the key is absent or is a Cognito service
     And a pass of a group role to any other service is still refused
 
+  Scenario: Names that CDK and Amplify generate without a newsroom stem can be created
+    Given a dedicated newsroom's backend, whose BucketDeployment layers, Amplify table waiter state machine, Amplify Data model roles and unnamed log groups are named by CDK, Amplify or CloudFormation
+    When the cfn-exec role creates them under the narrowed execution policy
+    Then the policy allows layer *AwsCliLayer*, stateMachine AmplifyTableWaiterStateMachine*, role *-NONE and log-group amplify-<app>-*
+    And the model roles are still created only with the permissions boundary and passed only to a listed service
