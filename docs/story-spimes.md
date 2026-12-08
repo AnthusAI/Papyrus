@@ -43,7 +43,7 @@ The correction’s link identifies its dated entry and affected published versio
 
 ## Suppress sensitive material
 
-Use the public correction’s identifier to withhold earlier versions across the story’s comparisons. Supply the retained picture’s source SHA-256 as well when it must be withheld anywhere it recurs. The correction retains its date and permalink. This works at whole-version granularity, so a comparison containing a suppressed snapshot is withheld in full.
+Use the public correction’s identifier to withhold earlier versions across the story’s comparisons. Supply the retained picture’s source SHA-256 as well when it must be withheld anywhere it recurs. The correction retains its date and permalink. A comparison containing a suppressed snapshot is withheld in full, including its earlier explanation and evidence links. A later comparison that reintroduces a recorded withdrawn paragraph or picture is also withheld. The affected version number remains visible.
 
 ```sh
 papyrus stories suppress-history STORY --correction-id CORRECTION
