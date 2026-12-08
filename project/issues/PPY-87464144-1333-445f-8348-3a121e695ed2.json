@@ -22,10 +22,22 @@
         "model": "GPT-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "b3ac7274-6b80-4113-a0be-0fc097793312",
+      "author": "ryan",
+      "text": "Scenario: An autonomous agent publishes a correction\nGiven the publication authorizes the agent to publish the correction\nWhen the agent publishes it without a recorded human approval\nThen the dated correction appears automatically in the public spime and identifies the autonomous AI\nAnd the entry makes no claim of human approval",
+      "created_at": "2026-12-08T17:32:01.162033Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-08T17:24:14.763458Z",
-  "updated_at": "2026-12-08T17:27:46.198640Z",
+  "updated_at": "2026-12-08T17:32:01.162312Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

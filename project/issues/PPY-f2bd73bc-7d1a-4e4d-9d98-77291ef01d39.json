@@ -55,10 +55,22 @@
         "model": "GPT-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "68f51342-086e-4445-8199-7980cd7d100b",
+      "author": "ryan",
+      "text": "Ryan confirmed that a correction published by an authorized autonomous agent automatically enters the public spime under the existing publication rules. Approval references are optional.",
+      "created_at": "2026-12-08T17:32:00.836597Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-08T17:21:07.598057Z",
-  "updated_at": "2026-12-08T17:27:45.720191Z",
+  "updated_at": "2026-12-08T17:32:00.837243Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
