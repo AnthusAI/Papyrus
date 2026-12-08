@@ -520,6 +520,19 @@ def test_a_system_read_on_the_command_line_needs_the_admin_group_or_operator_cre
     assert run("system", "config", "show", client=Client())[0] == 0
 
 
+def test_a_local_projection_needs_no_auth_iam_but_a_bucket_does(monkeypatch):
+    from . import system_cli
+
+    ran = []
+    monkeypatch.setattr(system_cli, "pages_project", lambda argv: ran.append(argv) or 0)
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH", raising=False)
+    assert run("system", "pages", "project", "--all", "--from-dir", "content", "--out", "out", client=Client())[0] == 0
+    assert run("system", "pages", "project", "--all", "--from-dir=content", "--out", "out", client=Client())[0] == 0
+    assert ran == [["--all", "--from-dir", "content", "--out", "out"], ["--all", "--from-dir=content", "--out", "out"]]
+    status, _, err = run("system", "pages", "project", "--all", "--from-dir", "content", "--out", "out", "--bucket", "b", client=Client())
+    assert status == 1 and "papyrus --auth iam system pages project" in err and len(ran) == 2
+
+
 def test_an_operator_system_command_needs_auth_iam_and_passes_its_words_through(monkeypatch):
     from . import system_cli
 
