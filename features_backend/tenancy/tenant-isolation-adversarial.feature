@@ -1068,6 +1068,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | reference-word-index        | iam-call-without-tenant          | refused before any read            |
       | renditions                  | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | renditions                  | iam-call-without-tenant          | refused before any read            |
+      | search-document             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | search-document             | iam-call-without-tenant          | refused before any read            |
       | ses-inbound-receive         | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | ses-inbound-receive         | iam-call-without-tenant          | refused before any read            |
       | signup/function             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
