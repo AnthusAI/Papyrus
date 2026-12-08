@@ -447,8 +447,10 @@ def add_story_note(client, lineage_id: str, *, body: str, summary: str | None = 
                                        message_kind=note_kind, reference_lineage_id=reference_id, version_number=version, as_person=not operator)
     except GraphQLRequestError as error:
         raise OperatorError(f"The note was not saved: {_one_line(error)}") from error
+    warnings = [*(["--author-label is ignored: the newsroom names the author from your sign-in."] if label and not operator else []),
+                *([f"The note is saved, but the conversation's summary line was not updated: {message['threadWarning']}"] if message.get("threadWarning") else [])]
     return {"kind": "note", "lineageId": lineage_id, "noteKind": note_kind, "messageId": message["id"], "sequenceNumber": message["sequenceNumber"], "applied": True,
-            **({"warning": f"The note is saved, but the conversation's summary line was not updated: {message['threadWarning']}"} if message.get("threadWarning") else {})}
+            **({"warnings": warnings} if warnings else {})}
 
 
 ADD_STORY_AGENT_NOTE_MUTATION = "mutation AddStoryAgentNote($input: AWSJSON!) { addStoryAgentNote(input: $input) }"
@@ -577,7 +579,7 @@ def stories_checklist_backfill(flags: list[str]) -> None:
     from .story_checklist import backfill
 
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories checklist-backfill")
+    apply = resolve_mutation_apply(options, "stories backfill-checklists")
     stages = tuple(parse_repeated_option(flags, "stage")) or None
     client, _ = create_authoring_client()
     from . import request_meter
@@ -1013,7 +1015,7 @@ def stories_fact_check(flags: list[str]) -> None:
             print(rendered)
         return
 
-    apply = resolve_mutation_apply(options, "stories fact-check")
+    apply = resolve_mutation_apply(options, "stories check-facts")
     path = Path(answers_path)
     try:
         answers = yaml.safe_load(path.read_text(encoding="utf-8")) or {}

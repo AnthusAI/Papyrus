@@ -341,8 +341,8 @@ def _add_note_lines(result: dict, arguments: dict) -> list[str]:
         return [f"stories\tadd-note\t{lineage}\t{result['agent']}\twrite", f"stories\tadd-note\tsaved\t{result['attachmentId']}"]
     if not result.get("applied"):
         return [f"stories\tadd-note\t{lineage}\t{result['noteKind']}\tdry run"]
-    lines = [f"stories\tadd-note\t{lineage}\t{result['noteKind']}\twrite", f"stories\tadd-note\tposted\t{result['messageId']}\t#{result['sequenceNumber']}"]
-    return [*lines, f"stories\tadd-note\twarning\t{result['warning']}"] if result.get("warning") else lines
+    return [f"stories\tadd-note\t{lineage}\t{result['noteKind']}\twrite", f"stories\tadd-note\tposted\t{result['messageId']}\t#{result['sequenceNumber']}",
+            *(f"stories\tadd-note\twarning\t{warning}" for warning in result.get("warnings") or [])]
 
 
 def _suggest_links_lines(result: dict, arguments: dict) -> list[str]:

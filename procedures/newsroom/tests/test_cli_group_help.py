@@ -27,6 +27,10 @@ def subcommands(group):
     if group in PARSER_GROUPS:
         parser = PARSER_GROUPS[group]()
         return sorted(next(a for a in parser._actions if a.dest == "command").choices)
+    if group == "stories":   # the stories group runs on the grammar: its help lists the grammar's verbs
+        from papyrus_content.command_registry import GRAMMAR
+
+        return sorted({verb.verb for verb in GRAMMAR if verb.noun == "stories"})
     return group_subcommands(group)
 
 

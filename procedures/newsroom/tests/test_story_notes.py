@@ -82,6 +82,7 @@ class PersonNoteTests(unittest.TestCase):
         self.assertNotIn("authorLabel", calls[0])
         self.assertEqual((result["kind"], result["noteKind"], result["applied"]), ("note", "note", True))
         self.assertTrue(result["messageId"])
+        self.assertIn("--author-label is ignored", result["warnings"][0])
 
     def test_a_failed_save_returns_no_result_and_fails_in_one_honest_line(self):
         client = story_client()
