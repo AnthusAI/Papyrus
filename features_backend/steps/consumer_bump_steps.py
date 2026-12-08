@@ -17,6 +17,21 @@ with open(os.environ['GH_LOG'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\\n')
 if sys.argv[1:3] == ['pr', 'list']:
     print('[]')
+if sys.argv[1] == 'api':
+    # The base branch's required checks: a ruleset (rules/branches), or classic protection (404 when there is none).
+    if os.environ.get('FAKE_REQUIRED_CHECKS') == 'ruleset' and '/rules/branches/' in sys.argv[2]:
+        print('[{"type": "required_status_checks"}]')
+    elif os.environ.get('FAKE_REQUIRED_CHECKS') == 'ruleset':
+        sys.exit(1)
+    elif os.environ.get('FAKE_REQUIRED_CHECKS') == 'protection' and sys.argv[2].endswith('/protection/required_status_checks'):
+        print('{}')
+    elif '/rules/branches/' in sys.argv[2]:
+        print('[]')
+    else:
+        sys.exit(1)
+if sys.argv[1:3] == ['pr', 'merge'] and os.environ.get('FAKE_AUTO_MERGE_OFF'):
+    print('Auto merge is not allowed for this repository', file=sys.stderr)
+    sys.exit(1)
 """
 
 
@@ -127,6 +142,21 @@ def _run(context, *extra):
     context.create = next((c for c in context.gh_calls if c[:2] == ['pr', 'create']), None)
 
 
+@given('develop requires a status check')
+def step_required(context):
+    context.env['FAKE_REQUIRED_CHECKS'] = 'ruleset'
+
+
+@given('develop is protected with a required status check')
+def step_protected(context):
+    context.env['FAKE_REQUIRED_CHECKS'] = 'protection'
+
+
+@given('the repository does not allow auto-merge')
+def step_no_auto(context):
+    context.env['FAKE_AUTO_MERGE_OFF'] = '1'
+
+
 @when('the bump runs')
 def step_run(context):
     _run(context)
@@ -218,3 +248,24 @@ def step_not_names(context, table):
 @then('infra/site.json still pins {version}')
 def step_still(context, version):
     assert version in (context.site / 'infra' / 'site.json').read_text()
+
+
+def _auto_merges(context):
+    return [c for c in context.gh_calls if c[:2] == ['pr', 'merge']]
+
+
+@then('auto-merge is enabled with a squash on the bump branch')
+def step_auto(context):
+    merges = _auto_merges(context)
+    branch = 'chore/bump-papyrus-' + _opt(context.create, '--title').rsplit(' ', 1)[1]
+    assert merges == [['pr', 'merge', branch, '--auto', '--squash']], context.gh_calls
+
+
+@then('auto-merge is not asked for')
+def step_no_merge(context):
+    assert _auto_merges(context) == [], context.gh_calls
+
+
+@then('the bump says "{text}"')
+def step_says(context, text):
+    assert text in context.result.stdout, context.result.stdout
