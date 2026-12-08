@@ -51,8 +51,8 @@ export function stableJson(value: unknown): string {
  * - the enabled plugins and their settings;
  * - this module's version, to force a render.
  * The code part is the render's own (`amplify/functions/shared/render-code-hash.mjs`): the handler's deploy-render functions and the import closure of the render found by reading the
- * source, so a change to a module the render never imports (a command, an agent) does not render. It errs toward too much where imports cannot tell (a function-level import chain
- * is followed one hop, a data directory counts when a closure module points `__file__` at it).
+ * source, so a change to a module the render never imports (a command, an agent) does not render. It errs toward too much where imports cannot tell (function-level imports are followed without limit, a data
+ * directory counts when a closure module points `__file__` at it).
  */
 export function renderFingerprint(inputs: RenderFingerprintInputs): string {
   const parts: Record<string, string> = {

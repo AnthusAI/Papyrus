@@ -9,10 +9,9 @@
 //
 // The closure follows the imports the source states:
 // - every import that runs when a module loads (also under `if`, `try` and `class`), without limit;
-// - every import inside a function, for LAZY_IMPORT_DEPTH hops: a module reached by a function-level import joins the closure with its load-time imports, and
-//   the function-level imports of those are not followed again. Following them without limit reaches almost every module of the package (a publish path
-//   imports a checklist, which imports the command line, ...) and would make the hash as wide as the directory it replaces. The depth is the one place this
-//   errs toward fewer renders, and `render_code_closure_test.py` (the import-time trace) is what keeps the load-time part honest.
+// - every import inside a function, also without limit, because a module imported lazily runs on the render when that code path does, however long the chain.
+//   The closure is wide for it (about 570 of 930 modules): a publish path imports a checklist, which imports the command line. That is the price of never
+//   skipping a render a module could have changed; `render_code_closure_test.py` renders the fixture sites and checks the closure against the modules Python loaded.
 // - the package `__init__` of every module, because importing a module runs it;
 // - the data files a closure module reads next to itself (a module that uses `__file__`): the sibling files it names and the data directories it points
 //   `__file__` at (the standard front end's `assets`, the citation style).
@@ -22,9 +21,6 @@ import path from "node:path";
 
 export const RENDER_CODE_HASH_FILE = "render-code-hash.json";
 export const CONTENT_ACTIONS_RENDER_INPUTS = { functionDir: "content-actions", modules: ["papyrus_content", "papyrus_knowledge_query"] };
-
-/** How many function-level import hops the closure follows (see above). */
-export const LAZY_IMPORT_DEPTH = 1;
 
 /**
  * Where the render starts. The handler's own code that serves the deploy render (the functions below and what they call in the handler) is hashed, and the modules
@@ -228,26 +224,23 @@ function dataFilesOf(file) {
 }
 
 /** The Python modules (dotted names, sorted) and data files the render can reach from `roots`, as relative paths under `root`. */
-export function importClosure(root, roots, lazyDepth = LAZY_IMPORT_DEPTH) {
-  const depthOf = new Map();
+export function importClosure(root, roots) {
+  const reached = new Set();
   const queue = [];
-  const reach = (name, depth) => {
-    if (depth > lazyDepth || !moduleFile(root, name)) return;
-    if (!depthOf.has(name) || depthOf.get(name) > depth) {
-      depthOf.set(name, depth);
-      queue.push(name);
-    }
+  const reach = (name) => {
+    if (reached.has(name) || !moduleFile(root, name)) return;
+    reached.add(name);
+    queue.push(name);
   };
-  for (const name of roots) reach(name, 0);
+  for (const name of roots) reach(name);
   while (queue.length > 0) {
     const name = queue.shift();
     const file = moduleFile(root, name);
-    const depth = depthOf.get(name);
     const parts = name.split(".");
-    for (let length = 1; length < parts.length; length += 1) reach(parts.slice(0, length).join("."), depth);
-    for (const entry of parseImports(fs.readFileSync(file, "utf8"), name, file.endsWith("__init__.py"))) reach(entry.module, depth + (entry.lazy ? 1 : 0));
+    for (let length = 1; length < parts.length; length += 1) reach(parts.slice(0, length).join("."));
+    for (const entry of parseImports(fs.readFileSync(file, "utf8"), name, file.endsWith("__init__.py"))) reach(entry.module);
   }
-  const modules = [...depthOf.keys()].sort();
+  const modules = [...reached].sort();
   const data = new Set();
   for (const name of modules) for (const file of dataFilesOf(moduleFile(root, name))) data.add(path.relative(root, file));
   return { modules, files: [...modules.map((name) => path.relative(root, moduleFile(root, name))), ...data].sort() };

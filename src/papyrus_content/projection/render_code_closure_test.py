@@ -75,6 +75,6 @@ def test_the_render_imports_by_a_computed_name_in_one_place_only() -> None:
     )
 
 
-@pytest.mark.parametrize("name", ["papyrus_content.cli", "papyrus_content.cli_doctor"])
+@pytest.mark.parametrize("name", ["papyrus_content.cli", "papyrus_content.command_registry", "papyrus_content.mcp_discovery"])
 def test_the_command_line_is_outside_the_closure(name: str) -> None:
     assert name not in closure()["modules"]

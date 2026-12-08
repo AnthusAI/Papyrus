@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { handlerRenderPath, importClosure, parseImports, renderCodeHash, renderCodeInputs } from "../amplify/functions/shared/render-code-hash.mjs";
+import { handlerRenderPath, parseImports, renderCodeHash, renderCodeInputs } from "../amplify/functions/shared/render-code-hash.mjs";
 
 const HANDLER = `from __future__ import annotations
 
@@ -81,9 +81,9 @@ test("a change to a module inside the closure changes the hash", () => {
   assert.equal(hashAfter({ "src/papyrus_content/projection/engine.py": "from ..markus import render\n# changed\n" }), "different");
 });
 
-test("a change to a module reached by a function-level import changes the hash, one hop deep and no further", () => {
+test("a change to a module reached by a chain of function-level imports changes the hash, however long the chain", () => {
   assert.equal(hashAfter({ "src/papyrus_content/lazy_one.py": "def helper():\n    return 2\n" }), "different");
-  assert.equal(hashAfter({ "src/papyrus_content/lazy_three.py": "def deepest():\n    return 3\n" }), "same");
+  assert.equal(hashAfter({ "src/papyrus_content/lazy_three.py": "def deepest():\n    return 3\n" }), "different");
 });
 
 test("a data file a closure module reads next to itself is covered, and a file nothing names is not", () => {
@@ -163,15 +163,14 @@ test("the handler's render path names the entry functions and what they call, no
   assert.ok(!found.modules.includes("papyrus_content.story_schedule"));
 });
 
-test("the closure of this checkout holds the render and leaves out the command line", () => {
+test("the closure of this checkout holds the render and leaves out the command line and MCP discovery", () => {
   const root = path.resolve(import.meta.dirname, "..");
   const found = renderCodeInputs(root);
   for (const name of ["papyrus_content.projection.deploy_render", "papyrus_content.projection.engine", "papyrus_content.projection.standard.projector", "papyrus_content.markus_renderer.build"]) {
     assert.ok(found.modules.includes(name), `${name} is in the closure`);
   }
-  for (const name of ["papyrus_content.cli", "papyrus_content.cli_doctor", "papyrus_content.images.operations"]) {
+  for (const name of ["papyrus_content.cli", "papyrus_content.command_registry", "papyrus_content.mcp_discovery"]) {
     assert.ok(!found.modules.includes(name), `${name} is not in the closure`);
   }
   assert.ok(found.files.some((file) => file.includes("projection/standard/assets/papyrus-publication.css")), "the standard front end's assets are covered");
-  assert.ok(importClosure(root, ["papyrus_content.projection.deploy_render"], 0).modules.length < found.modules.length);
 });
