@@ -205,7 +205,7 @@ These four moved to the grammar (PPY-9ee137, PPY-7f1d9e), and `papyrus ops` is g
 | `ops content list`, `seed-edition`, `markus-derive`, `import-markus`, `export-published`, `copy-backend`, `convert-bodies`, `adopt-tenant-data`, `backfill-tenant-id` | `system content list-published`, `seed-edition`, `derive-markus`, `import-markus`, `export-published`, `copy-backend`, `convert-bodies`, `adopt-tenant-data`, `backfill-tenant-id` |
 | `ops content publish`, `unpublish`, `refresh` | `stories publish`, `unpublish`, `refresh-page` (the stories slice) |
 | `ops corpora status`, `worker-bootstrap`, `sync-from-cloud`, `sync-to-cloud`, `ops site copy` | `system corpora check-local` (the local steering check; `system corpora status` reads the site's corpora), `bootstrap-worker`, `sync-from-cloud`, `sync-to-cloud`, `system site copy` |
-| `ops categories`, `ops relations`, `ops messages` | `knowledge topics`, `knowledge concepts`, `messages` |
+| `ops categories`, `ops relations`, `ops messages` | `knowledge topics`, `knowledge concepts import-types`, `backfill` and `labels`, `messages` |
 
 - **Operator commands of `system`** take every word after the verb unchanged (`--json`, `--help` and all), exactly as the command they replaced did; `--help` is answered first, with no credentials and no site, and never runs the command. They need `papyrus --auth iam`, except one that names its own lane, such as `system content export-published --auth guest`.
 - **`--version-id` and `--revision`** replace `--expected-current-version-id` and the language settings' `--dry-run`-only editing: `guidelines save-version` and `save-files` quote the version-id `show` printed, `set-languages` quotes the revision `list-languages` printed, and a stale one is refused.

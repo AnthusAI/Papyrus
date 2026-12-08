@@ -169,7 +169,8 @@ def test_select_records_the_pick_and_refuses_a_closed_candidate():
 
 
 def test_generate_apply_and_local_figure_verbs_are_not_hosted():
-    assert {"images_generate", "images_apply", "images_upload-picture", "figures_render", "figures_localize", "guidelines_check-files", "guidelines_export-files"} <= HOSTED_UNAVAILABLE_TOOLS
+    assert {"images_generate", "images_apply", "images_upload-picture", "figures_render", "figures_localize", "guidelines_check-files", "guidelines_export-files",
+            "guidelines_run-editorial-checks", "guidelines_suggest-rewrite"} <= HOSTED_UNAVAILABLE_TOOLS
     for words in ("images generate", "figures check", "guidelines show"):
         assert BY_PATH[tuple(words.split())].command.tool_name in {"images_generate", "figures_check", "guidelines_show"}
     assert "figures_check" not in HOSTED_UNAVAILABLE_TOOLS and "images_show-candidate" not in HOSTED_UNAVAILABLE_TOOLS

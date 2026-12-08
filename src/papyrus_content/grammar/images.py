@@ -2,7 +2,7 @@
 from . import tolerant
 from ..command_registry import Former, Group, Positional, Verb
 
-GROUP = Group("images", "Editorial & Visuals", "Generated pictures, cover art and the publication's visual style.",
+GROUP = Group("images", "Editorial & Visuals", "Cover art and the publication's visual style.",
               ("Discover", "Make", "Choose & Apply", "Style"), cli_migrated=True)
 
 ROUND = Positional("roundId", "round-id")

@@ -143,7 +143,7 @@ def handler(event: dict, context: Any) -> dict:
             staff.available_tools = frozenset(available)
             staff.unified_tools = os.environ.get("PAPYRUS_MCP_UNIFIED_TOOLS") == "true"
             # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e): who the site's admin is, and which of those commands this site can run ---
-            from papyrus_content.staff_groups import id_token_claims, is_site_admin
+            from papyrus_content.staff_groups import is_site_admin
             from papyrus_content.staff_system import SYSTEM_TOOLS, configured_system_commands
             from papyrus_content.staff_visuals import HOSTED_UNAVAILABLE_TOOLS, VISUAL_TOOLS
 

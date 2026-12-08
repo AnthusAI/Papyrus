@@ -2,7 +2,7 @@
 from . import tolerant
 from ..command_registry import Former, Group, Positional, Verb
 
-GROUP = Group("figures", "Editorial & Visuals", "Design-system charts and diagrams, drawn in light and dark.", ("Check", "Render"), cli_migrated=True)
+GROUP = Group("figures", "Editorial & Visuals", "Charts and diagrams, in light and dark.", ("Check", "Render"), cli_migrated=True)
 
 FOLDER = Positional("folder", "folder")
 DESIGN = ("--design-system DIR draws with the design system in that folder; --neutral-default uses the unbranded default and you must say so in your note to the person; with neither, "

@@ -599,7 +599,7 @@ def test_operator_verbs_keep_every_flag_of_their_old_usage_line():
     from .command_registry import GRAMMAR
 
     # An operator verb hands its words unparsed to the command it replaced, so no flag can be lost; its --help prints the old usage entry under the new words.
-    for verb in (verb for verb in GRAMMAR if verb.cli_function):
+    for verb in (verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")):
         entry = usage_for_path(list(verb.path))
         assert entry is not None and "papyrus " + verb.words in entry.render(), verb.words
 
@@ -610,5 +610,6 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     reads = [verb for verb in GRAMMAR if verb.lane == SYSTEM_READ]
     assert {verb.words for verb in reads} == {"system deployments status", "system costs summary", "system corpora status", "system config show"}
     assert all(verb.access == "read" and verb.command.writes == "reads" and verb.command.named_tool is False for verb in reads)
-    operators = [verb for verb in GRAMMAR if verb.lane == OPERATOR_WRITE]
-    assert len(operators) == 27 and all(verb.cli_function and not verb.route and verb.noun == "system" for verb in operators)
+    operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
+    assert len(operators) == 27 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
+    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild"}

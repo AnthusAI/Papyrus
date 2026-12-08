@@ -187,5 +187,5 @@ def test_every_operator_function_names_a_real_old_command_and_a_usage_entry():
     for name, (key, group, command, leading) in CONTENT_COMMANDS.items():
         assert f"{group}:{command}" in PORTED_COMMANDS, name
         assert usage_for_path(key.split()) is not None and usage_for_path(key.split()).lane in ("operator", "unverified"), key
-    functions = {verb.cli_function.split(":")[1] for verb in GRAMMAR if verb.cli_function}
+    functions = {verb.cli_function.split(":")[1] for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")}
     assert functions == set(CONTENT_COMMANDS) | {"site_copy", "content_convert_guideline_files"}

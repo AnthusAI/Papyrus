@@ -168,7 +168,7 @@ def test_help_needs_no_checkout_root(forbidden_world):
     assert status == 0 and out.startswith("papyrus stories list")
 
 
-@pytest.mark.parametrize("args", [["references", "bogus", "--help"], ["nonsense", "--help"]])
+@pytest.mark.parametrize("args", [["analysis", "bogus", "--help"], ["nonsense", "--help"]])
 def test_unknown_commands_still_say_so_with_the_group_usage(forbidden_world, args):
     status, out, err = run(cli.main, args)
     assert status != 0

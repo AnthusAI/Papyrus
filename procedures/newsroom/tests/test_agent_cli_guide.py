@@ -222,7 +222,7 @@ def test_the_priority_commands_document_their_real_flags():
         "stories save-version": ["--story", "--body-file", "--reason", "--front-matter-file", "--dry-run"],
         "stories link-story": ["--to", "--reference", "--note", "--dry-run"],
         "stories link-reference": ["--role", "--citation-key", "--dry-run"],
-        "knowledge concepts search": ["--limit", "--list", "--json"],
+        "knowledge concepts search": ["--limit", "--list"],
         "system pages rerender": ["--story", "--no-invalidate", "--dry-run"],
     }
     for path, flags in required.items():

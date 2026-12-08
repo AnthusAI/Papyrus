@@ -9,7 +9,7 @@ from . import grammar_cli, grammar_help, mcp_tools, navigation_commands, site_se
 from .cli_user_auth import SiteRequired
 from .command_grammar import CommandLineError, Run, parse_command, usage_line
 from .command_registry import (
-    BY_PATH, CLI_GROUPS, FORMER_BY_WORDS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, LEGACY_ROUTES, OPERATOR_WRITE, Former, Positional, Verb,
+    BY_PATH, CLI_GROUPS, FORMER_BY_WORDS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, LEGACY_ROUTES, LEGACY_ROUTE_WORDS, OPERATOR_WRITE, Former, Positional, Verb,
 )
 from .navigation_commands import SiteEntry
 
@@ -386,7 +386,9 @@ def test_every_former_name_is_valid():
         assert len(words) >= 2 or words[0] not in tree, f"{former.old}: a one-word former names a group the old routes no longer have"
         assert not any(path[:len(words)] == words for path in BY_PATH), f"{former.old} is still a verb"
         # A new name in a group that has moved must be a verb; one in a group that has not moved yet (or an old route) names words another slice or the old CLI serves.
-        assert all(tuple(new.split()) in BY_PATH or new.split()[0] not in CLI_GROUPS for new in former.new), former.old
+        # (a legacy route of a moved group, such as knowledge topics, is a word the old dispatch serves)
+        assert all(tuple(new.split()) in BY_PATH or new.split()[0] not in CLI_GROUPS or (new.split()[0], " ".join(new.split()[1:])) in LEGACY_ROUTE_WORDS
+                   for new in former.new), former.old
         assert former.new or former.note, former.old
         # A former name may sit under a group that is only partly moved (editorial check) when that name is gone from the old routes.
         assert words[0] in CLI_GROUPS or not _old_route_exists(tree, words), former.old
@@ -499,7 +501,8 @@ def test_an_operator_system_command_needs_auth_iam_and_passes_its_words_through(
     assert ran == [["--all", "--bucket", "b", "--json"]]
     monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH")
     ran.clear()
-    assert run("system", "pages", "project", "--help")[0] == 0 and ran == [["--help"]]   # help needs no credentials and no site
+    status, out, _ = run("system", "pages", "project", "--help")
+    assert status == 0 and ran == [] and out.startswith("Usage: papyrus system pages project")   # help needs no credentials and no site, and never runs the command
     exported = []
     monkeypatch.setattr(system_cli, "content_export_published", lambda argv: exported.append(argv) or 0)
     assert run("system", "content", "export-published", "--auth", "guest", "--out", "x")[0] == 0 and exported == [["--auth", "guest", "--out", "x"]]   # it names its own lane

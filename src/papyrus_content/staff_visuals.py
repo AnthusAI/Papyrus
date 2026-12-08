@@ -5,7 +5,7 @@ agent gate and the answer are the ones the old command and the image service alr
 function that is the person's own user-pool client, so the site applies their rights to every read and write.
 
 Nothing here declares a schema (the registered commands in ``command_sets`` do). The tool names in ``HOSTED_UNAVAILABLE_TOOLS`` cannot run in the hosted tools
-function (they spend with the provider key, write the media bucket or need a browser and local folders) and are removed from ``available_tools`` there.
+function (they spend with the provider key, call models, write the media bucket or need a browser and local folders) and are removed from ``available_tools`` there.
 """
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ HOSTED_UNAVAILABLE_TOOLS = frozenset({
     "images_generate", "images_apply", "images_upload-picture",
     "figures_render", "figures_show-directive", "figures_localize", "figures_save-variant",
     "guidelines_check-files", "guidelines_diff-files", "guidelines_save-files", "guidelines_export-files",
+    "guidelines_run-editorial-checks", "guidelines_suggest-rewrite",   # they may call models: the tools function holds no model credentials and times out at 25 seconds
 })
 #: Guideline and candidate rows live in a one-publication backend; a tenant backend that serves several publications offers none of them (PPY-9ee137).
 VISUAL_TOOLS = frozenset(command.tool_name for command in REGISTRY if command.group in ("images", "figures", "guidelines"))

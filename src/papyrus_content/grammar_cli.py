@@ -70,8 +70,6 @@ def claims(args: list[str]) -> bool:
     # --- end ranked discovery ---
     # --- end references and knowledge ---
     # --- PPY-9ee137: a first word that only a Former names (editorial check) is claimed when the leading words are that Former; the group's other words still go to the old dispatch ---
-    from .command_registry import FORMER_BY_WORDS
-
     return words[0] in GUIDE_WORDS | CLI_GROUPS or (words[0] in FORMER_FIRST_WORDS and any(tuple(words[:size]) in FORMER_BY_WORDS for size in (1, 2, 3)))
     # --- end PPY-9ee137 ---
 
@@ -261,6 +259,15 @@ def _list_from_operator_backend(arguments: dict[str, Any]) -> bool:
     return True
 
 
+def _wrapped_help(verb: Verb) -> str:
+    """The help of a verb that wraps a command-line function: that command's own usage entry (every flag it takes, under the new words) where it has one (PPY-7f1d9e),
+    else the verb's help. It never runs the function."""
+    from papyrus.operator.command_usage import usage_for_path
+
+    entry = usage_for_path(list(verb.path))
+    return entry.render() if entry is not None else render_help(verb.path, cli_runnable, surface="cli")
+
+
 def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_guard, client, as_json: bool, out: TextIO) -> int:
     from . import graphql_authoring, request_meter
     from .mcp_tools import ToolError, ToolForbidden, call_tool
@@ -271,7 +278,7 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     from .command_help import wants_help
 
     if verb.cli_function and wants_help(parsed.arguments["argv"]):
-        print(render_help(verb.path, cli_runnable, surface="cli"), file=out)
+        print(_wrapped_help(verb), file=out)
         return 0
     # --- end PPY-50ce3b ---
     if enforce_root_guard is not None:

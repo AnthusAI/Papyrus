@@ -6,7 +6,7 @@ credentials (``papyrus --auth iam system ...``) and hands its flags to the comma
 from . import tolerant
 from ..command_registry import OPERATOR_WRITE, SYSTEM_READ, Former, Group, Verb
 
-GROUP = Group("system", "System & Navigation", "Deployments, costs, corpora and site settings.", ("Inspect", "Operate"), {
+GROUP = Group("system", "System & Navigation", "Deployments, costs and site settings.", ("Inspect", "Operate"), {
     "deployments": "Builds and deploys of the CMS, reader and staging sites.",
     "costs": "What the site's AI work costs.",
     "corpora": "The site's corpora and their catalogs.",
@@ -93,7 +93,7 @@ FORMER: tuple[Former, ...] = (
     Former("ops corpora status", ("system corpora status", "system corpora check-local")), Former("ops corpora worker-bootstrap", ("system corpora bootstrap-worker",)),
     Former("ops corpora sync-from-cloud", ("system corpora sync-from-cloud",)), Former("ops corpora sync-to-cloud", ("system corpora sync-to-cloud",)),
     Former("ops site copy", ("system site copy",)),
-    Former("ops categories", ("knowledge topics",)), Former("ops relations", ("knowledge concepts",)), Former("ops messages", ("messages",)),
+    Former("ops categories", ("knowledge topics",)), Former("ops relations", ("knowledge concepts import-types", "knowledge concepts backfill", "knowledge concepts labels", "knowledge concepts migrate-concept-tags")), Former("ops messages", ("messages",)),
 )
 
 

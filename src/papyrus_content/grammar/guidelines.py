@@ -2,7 +2,7 @@
 from . import tolerant
 from ..command_registry import Former, Group, Positional, Verb
 
-GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines, editorial checks and languages.", ("Read", "Check", "Change", "Languages"), cli_migrated=True)
+GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages"), cli_migrated=True)
 
 GUARD = {"expectedCurrentVersionId": "version-id"}
 SCOPE = "--section narrows it to one section and --language to one language's overlay."
