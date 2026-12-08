@@ -189,8 +189,9 @@ def _run(operation: str, payload: dict[str, Any], actor: str, accounts: XAccount
         "announcementsSaveSettings": lambda: {"settings": settings.save(payload["settings"], status()["connection"])},
         "announcementsPause": lambda: {"settings": settings.manual_pause(bool(payload["paused"]), actor, payload.get("reason"))},
         "announcementsXSaveApp": lambda: {"status": accounts.save_app(payload["clientId"], payload["clientSecret"], actor)},
-        "announcementsXBegin": lambda: accounts.begin(payload["redirectUri"], reference_reads=True) if payload.get("referenceReads") is True
-        else accounts.begin(payload["redirectUri"]),
+        "announcementsXBegin": lambda: accounts.begin(payload["redirectUri"],
+            reference_reads=payload.get("referenceReads") is True,
+            media_write=payload.get("mediaWrite") is True),
         "announcementsXComplete": lambda: {"status": accounts.complete(payload["code"], payload["state"], payload["redirectUri"], actor)},
         "announcementsXDisconnect": lambda: {"status": accounts.disconnect(actor), "settings": settings.read()},
     }
