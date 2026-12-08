@@ -39,10 +39,22 @@
         "model": "GPT-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "c187edab-40a8-464d-837c-fa3b289db173",
+      "author": "ryan",
+      "text": "Ryan requires efficient single-story event reads. Proposed schema now uses StoryActivity with a tenant-scoped lineage partition key and time plus stable event ID sort key. Every newly captured editorial operation gets a lightweight entry referencing existing details where possible. Existing Item and ModelAttachment indexes remain as defined. No new secondary indexes. Verify the exact DynamoDB Query access pattern before release.",
+      "created_at": "2026-12-08T17:33:01.844474Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-08T17:22:38.420039Z",
-  "updated_at": "2026-12-08T17:32:01.260059Z",
+  "updated_at": "2026-12-08T17:33:01.845191Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
