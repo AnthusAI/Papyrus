@@ -190,6 +190,10 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {**LINEAGE, "concept": STRING}, {"note": STRING}, writes="writes", named_tool=False),
     _command("references", "unlink-concept", STAFF, "reference_unlink_concept", "Remove a Concept tag from a Reference.",
              {**LINEAGE, "concept": STRING}, {"note": STRING}, writes="writes", named_tool=False),
+    # --- references operator commands (legacy-routes slice): reached only through the grammar ---
+    _command("references", "link-reference", STAFF, "reference_link_reference", "Link a Reference to another Reference.", {**LINEAGE, "toReference": STRING},
+             {"predicate": {"type": "string", "enum": ["related_to", "cites", "supports", "contradicts"]}, "note": STRING}, writes="writes", named_tool=False),
+    # --- end references operator commands ---
     _command("knowledge", "proposals-list", STAFF, "knowledge_proposals_list", "List proposed Concepts, topic clusters or relations.", {},
              {"kind": {"type": "string", "enum": ["concept", "relation", "cluster"]}, "status": {"type": "string", "enum": ["proposed", "accepted", "rejected", "all"]},
               "concept": STRING, "importRun": STRING, **PAGE}, operator_extra={"all": {"type": "boolean"}}, named_tool=False),
@@ -215,7 +219,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     # --- end references and knowledge ---
     # --- ranked discovery (PPY-388a28): reached only through the grammar ---
     _command("stories", "list", STAFF, "story_list", "List Stories best first, from the site's search document.", None, STORY_DISCOVERY, named_tool=False),
-    _command("references", "list", STAFF, "reference_list", "List References best first, from the site's search document.", None, REFERENCE_DISCOVERY, named_tool=False),
+    _command("references", "list", STAFF, "reference_list", "List References best first, from the site's search document.", None, REFERENCE_DISCOVERY, named_tool=False,
+             operator_extra={"backend": STRING}),   # command line only: --backend local lists the local pod (legacy-routes slice)
     # --- end ranked discovery ---
     _command("reader", "comment", READER, "reader_comment", "Comment on a subject under the site's reader policy.",
              {"subject": STRING, "body": STRING}, {"parent": STRING, "ratingContext": {"type": "object"}}, cli_available=False, writes="writes"),
@@ -441,16 +446,12 @@ for _verb in GRAMMAR:
 
 # --- CLI front end (PPY-6326a5 slice) -------------------------------------------------------------------------------------------------------------
 # A group marks itself migrated in its own grammar/<group>.py (``GROUP = Group(..., cli_migrated=True)``), lists every CLI route it removed in
-# ``FORMER`` and the second words it still serves through the old dispatch in ``LEGACY_ROUTES``, and may add ``TEXT_RENDERERS``.
+# ``FORMER``, and may add ``TEXT_RENDERERS``.
 CLI_GROUPS = frozenset(group.name for group in GROUPS if group.cli_migrated)
 FORMER_BY_WORDS = {tuple(former.old.split()): former for module in _GROUP_MODULES for former in getattr(module, "FORMER", ())}
 FORMER_FIRST_WORDS = frozenset(words[0] for words in FORMER_BY_WORDS)
 TEXT_RENDERERS = {words: render for module in _GROUP_MODULES for words, render in getattr(module, "TEXT_RENDERERS", {}).items()}
 GRAMMAR_CLI_ROUTES = frozenset(verb.route for verb in GRAMMAR if verb.route and GROUPS_BY_NAME[verb.noun].cli_migrated)
-# Second words a migrated group still serves through the old dispatch until they are migrated: {group: ("pull", "suggest-links")}.
-LEGACY_ROUTES: dict[str, tuple[str, ...]] = {module.GROUP.name: tuple(getattr(module, "LEGACY_ROUTES", ())) for module in _GROUP_MODULES
-                                             if hasattr(module, "GROUP") and module.GROUP.cli_migrated and getattr(module, "LEGACY_ROUTES", ())}
-LEGACY_ROUTE_WORDS = frozenset((group, word) for group, words in LEGACY_ROUTES.items() for word in words)
 
 GENERATED_CLI_COMMANDS = tuple(command for command in REGISTRY if command.cli_available and not command.cli_native and command.route not in GRAMMAR_CLI_ROUTES)
 GENERATED_CLI_ROUTES = frozenset(command.route for command in GENERATED_CLI_COMMANDS)

@@ -9,7 +9,7 @@ replaces a publication policy with the same key -- and Humanus is called with
 that language (``editorial_languages``; PPY-d0132d).
 
 The site's editorial-checks function (core to every Papyrus backend) routes its GraphQL fields through
-``handle``; the ``papyrus editorial`` CLI uses the same operations.
+``handle``; the ``papyrus guidelines`` commands use the same operations.
 """
 from __future__ import annotations
 
@@ -221,7 +221,7 @@ def policy_language(record: dict[str, Any]) -> str:
     if not language:
         raise PolicyLanguageMissing(
             f"Editorial policy {record.get('id') or record.get('policyKey')} names no language. A deploy writes the language of every older policy; "
-            "run `papyrus editorial policies ensure-defaults` to write it now."
+            "run `papyrus guidelines ensure-default-policies` to write it now."
         )
     return str(language)
 
@@ -523,7 +523,7 @@ def ensure_default_policies(store: EditorialStore, packs: tuple[str, ...] | None
     """A publication starts with working policies in every language it writes: each default starter pack is imported once.
 
     ``packs`` defaults to the starter packs of the site's enabled languages, so enabling Chinese or Spanish in the settings brings that
-    language's starter rules on the next deploy (or ``papyrus editorial policies ensure-defaults``). The packs applied are recorded in the stored
+    language's starter rules on the next deploy (or ``papyrus guidelines ensure-default-policies``). The packs applied are recorded in the stored
     settings (``defaultStarterPacks``), so a policy an admin later edits, disables or deletes is never added back. Policies that already exist with
     the same scope, language and key are left alone. Older policies without a language get theirs written first.
     """

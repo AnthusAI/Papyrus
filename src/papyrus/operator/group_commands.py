@@ -26,16 +26,57 @@ def procedures_execute_tactus(argv: list[str]) -> int:
   return _newsroom(["execute-tactus", *argv])
 # --- end PPY-50ce3b ---
 
+# --- references and knowledge operator commands (legacy-routes slice): the commands that ran the newsroom CLI or the operator backend, as functions the verbs of the grammar call ---
+def references_add_to_local_pod(argv: list[str]) -> int:
+  from papyrus_content.operator_errors import OperatorError
+
+  from .runtime import dispatch_operator_command
+
+  for index, word in enumerate(argv):
+    if word == "--backend" and (index + 1 >= len(argv) or argv[index + 1].startswith("--")):
+      raise OperatorError("--backend requires a value: local or cloud.")
+  return dispatch_operator_command("references", "register", argv)
+
+
+def _references(command: str):
+  def run(argv: list[str]) -> int:
+    return _newsroom(["references", command, *argv])
+
+  run.__name__ = f"references_{command.replace('-', '_')}"
+  return run
+
+
+references_curate_recent = _references("curate-recent")
+references_curate_quality = _references("quality")
+references_resolve_subtitles = _references("title-subtitle")
+references_show_summary = _references("summaries")
+references_refresh_summary = _references("summarize")
+references_summarize_corpus = _references("summarize-batch")
+references_delete_legacy_summaries = _references("summary-cleanup-legacy")
+
+
+def knowledge_query_corpus(argv: list[str]) -> int:
+  return _newsroom(["knowledge-query", *argv])
+
+
+def knowledge_update_vector_index(argv: list[str]) -> int:
+  return _newsroom(["knowledge-vector-index", *argv])
+
+
+def knowledge_report_concepts(argv: list[str]) -> int:
+  return _newsroom(["signals", "concept-report", *argv])
+
+
+def knowledge_report_trends(argv: list[str]) -> int:
+  return _newsroom(["signals", "trend-report", *argv])
+# --- end references and knowledge operator commands ---
+
 # Usage lines for commands whose flags are worth showing in group help.
 COMMAND_USAGE = {
   ("content", "refresh"): "--path PATH [--path PATH ...] | --story LINEAGE | --indexes  [--run] [--force-paths N] [--dry-run] [--json]  (purge pages at the edge now: both URL forms and the Markdown twin; never the whole site; over 5 paths is a dry run until --run; cap 25 paths unless --force-paths N)",
   ("content", "update-live"): "--story LINEAGE [--run] [--force-paths N] [--verify-seconds N] [--dry-run] [--json]  (re-project one Story, purge exactly its pages and the index pages that list it, check the live page shows the new version)",
   ("content", "inspect-page"): "--path PATH | --story LINEAGE [--fix] [--run] [--force-paths N] [--json]  (read only unless --fix: the record, the stored page and what the edge serves, with one verdict)",
   ("content", "rerender"): "--story LINEAGE | --indexes [--under /PREFIX/ ...] | --all  [--no-invalidate] [--dry-run] [--json]  (rebuild pages from the deployed hooks, then purge what was written)",
-  ("relations", "related"): "--concept NAME|#HASHTAG|NODEKEY [--limit N] [--json]  (read only; the concepts near a concept: confirmed links, aliases, co-occurrence; `papyrus knowledge concepts related`)",
-  ("relations", "search"): "\"free text\" [--limit N] [--json] | --list  (read only; accepted concepts by meaning, name matches first, duplicates flagged; `papyrus knowledge concepts search`)",
-  ("references", "link-concept"): "--reference ID --concept NAME|#HASHTAG|NODEKEY [--concept ...] [--note TEXT] [--dry-run] [--json]  (tags a Reference with existing accepted concepts, exact match only; never creates one)",
-  ("references", "check-links"): "--reference ID | --corpus-id ID [--json]  (read only; lists Reference concept tags that are not the official shape)",
 }
 
 

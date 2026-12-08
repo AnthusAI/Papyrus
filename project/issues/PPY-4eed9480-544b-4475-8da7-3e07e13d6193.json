@@ -1,0 +1,35 @@
+{
+  "id": "PPY-4eed9480-544b-4475-8da7-3e07e13d6193",
+  "title": "References, knowledge and editorial operator commands on the unified grammar",
+  "description": "PR A of the legacy-routes plan: the 77 references and 23 knowledge legacy routes and the editorial group become verbs of the unified grammar (editorial folds into guidelines); the old dispatch for them is removed. New MCP verbs: references link-reference, guidelines show-editorial-context. references list honours --backend local|cloud.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3c7ff5b3-bcfb-44a9-a84e-a5b467695a6b",
+      "author": "home",
+      "text": "PR A open: https://github.com/AnthusAI/Papyrus/pull/2213 (references, knowledge and editorial operator commands on the unified grammar; references list honours --backend local|cloud). Done: all of plan sections 0 to 6. Not done: section 7 (stories, PR B, after #2209). Release note: the scheduled-jobs stack and the knowledge-run image deploy together (knowledge cloud-run is now knowledge runs run-cloud-stage).",
+      "created_at": "2026-12-08T08:58:03.134650Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "34db6a62-3de7-4a25-af68-6cce42fc9d54",
+      "author": "home",
+      "text": "PR A open: https://github.com/AnthusAI/Papyrus/pull/2213 (references, knowledge and editorial operator commands on the unified grammar; references list honours --backend local|cloud). Done: all of plan sections 0 to 6. Not done: section 7 (stories, PR B, after #2209). Release note: the scheduled-jobs stack and the knowledge-run image deploy together (knowledge cloud-run is now knowledge runs run-cloud-stage).",
+      "created_at": "2026-12-08T08:58:15.070003Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-08T07:47:15.912244Z",
+  "updated_at": "2026-12-08T08:58:15.070226Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

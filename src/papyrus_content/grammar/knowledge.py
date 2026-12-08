@@ -1,12 +1,18 @@
 """The ``papyrus knowledge`` commands."""
 from ._text import tolerant
-from ..command_registry import Former, Group, Positional, Verb, OPERATOR_WRITE, RID, QUERY, PAGE_HELP
-from ._wrapped import wrapped
+from ..command_registry import CLI_ANY, Former, Group, Positional, Verb, OPERATOR_WRITE, RID, QUERY, PAGE_HELP
+from ._wrapped import TAKES_ITS_FLAGS, wrapped
 
-GROUP = Group("knowledge", "Knowledge & Distribution", "Concepts, sections, doctrine and relations.", ("Discover", "Curate", "Structure"),
+GROUP = Group("knowledge", "Knowledge & Distribution", "Concepts, sections, doctrine and relations.", ("Discover", "Curate", "Structure", "Operate"),
               {"proposals": "Concepts, topic clusters and relations waiting for a decision.", "concepts": "Concepts that tag Stories and References.",
                "sections": "The site's sections.", "relations": "Relations between Concepts.",
-               "doctrine": "The publication's mission and policy."}, cli_migrated=True)
+               "doctrine": "The publication's mission and policy.",
+               # --- knowledge operator commands (legacy-routes slice) ---
+               "runs": "The knowledge run: its cloud stages, results and undo.", "snapshot": "The public knowledge files of a site.",
+               "corpus": "The site's published items as a corpus, and the knowledge index.", "ontology": "Ontology maintenance.",
+               "topics": "Topic and category steering.", "signals": "Signal and trend reports.", "wiki": "The public wiki pages."},
+              # --- end knowledge operator commands ---
+              cli_migrated=True)
 
 REVISION_FLAG = {"expectedRevision": "revision"}
 CONCEPT = Positional("concept", "concept")
@@ -79,35 +85,109 @@ _CONCEPT_FLAGS = "--section S --concept NAME [--note TEXT] [--create] [--display
 VERBS += (
     wrapped("knowledge", "import-from-file", "newsroom_commands:newsroom_import_sections", "Structure", "Create the sections a seed file lists that the site lacks.",
             "Usage: [--config FILE] [--tenant ID]. Reads the section seed file and adds each section the site lacks. A section that exists is never changed.",
-            "--config corpora/newsroom-sections.yml", sub_noun="sections"),
+            "--config corpora/newsroom-sections.yml", sub_noun="sections", lane=CLI_ANY),
     wrapped("knowledge", "update", f"{_SECTIONS_EDITING}sections_update", "Structure", "Change a section's mission, policy, guidance or whether it shows.",
             "Usage: --id SECTION [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]. "
-            "It writes unless --dry-run is given.", "--id security --editorial-policy-file policy.md --dry-run", sub_noun="sections"),
+            "It writes unless --dry-run is given.", "--id security --editorial-policy-file policy.md --dry-run", sub_noun="sections", lane=CLI_ANY),
     wrapped("knowledge", "list-concepts", f"{_SECTION_CONCEPTS}sections_list_concepts", "Structure", "List a section's core concepts.",
-            "Usage: --section S. The core concepts every agent working in that section knows. It reads only.", "--section security", sub_noun="sections"),
+            "Usage: --section S. The core concepts every agent working in that section knows. It reads only.", "--section security", sub_noun="sections", lane=CLI_ANY),
     wrapped("knowledge", "link-concept", f"{_SECTION_CONCEPTS}sections_link_concept", "Structure", "Add a core concept to a section.",
             f"Usage: {_CONCEPT_FLAGS}. NAME is a name, an alias, a hashtag or a node key; an unknown name fails unless --create makes the concept. It writes unless --dry-run is given.",
-            "--section security --concept city-council --dry-run", sub_noun="sections"),
+            "--section security --concept city-council --dry-run", sub_noun="sections", lane=CLI_ANY),
     wrapped("knowledge", "unlink-concept", f"{_SECTION_CONCEPTS}sections_unlink_concept", "Structure", "Remove a core concept from a section.",
-            "Usage: --section S --concept NAME [--dry-run]. It writes unless --dry-run is given.", "--section security --concept city-council --dry-run", sub_noun="sections"),
+            "Usage: --section S --concept NAME [--dry-run]. It writes unless --dry-run is given.", "--section security --concept city-council --dry-run", sub_noun="sections", lane=CLI_ANY),
     wrapped("knowledge", "translate-labels", "section_labels:sections_labels", "Structure", "Translate section names and descriptions into other languages.",
             "Usage: (--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]. Needs AWS "
             "credentials, so run it as papyrus --auth iam knowledge sections translate-labels. A clean label is current; a held one raises a review request.",
             "--language es-419 --dry-run", sub_noun="sections", lane=OPERATOR_WRITE),
     wrapped("knowledge", "import-from-file", "newsroom_commands:newsroom_import_doctrine", "Structure", "Create the doctrine records a seed file lists that the site lacks.",
             "Usage: --config FILE. One-time import of the publication's mission and policy: it creates what is absent and never touches what exists.",
-            "--config corpora/publication-doctrine.yml", sub_noun="doctrine"),
+            "--config corpora/publication-doctrine.yml", sub_noun="doctrine", lane=CLI_ANY),
     wrapped("knowledge", "update", f"{_SECTIONS_EDITING}doctrine_update", "Structure", "Set the publication's mission or policy from a Markdown file.",
-            "Usage: --kind mission|policy --file MD [--dry-run]. It writes unless --dry-run is given.", "--kind mission --file mission.md --dry-run", sub_noun="doctrine"),
+            "Usage: --kind mission|policy --file MD [--dry-run]. It writes unless --dry-run is given.", "--kind mission --file mission.md --dry-run", sub_noun="doctrine", lane=CLI_ANY),
 )
 
-# The second words the old dispatch still serves for this group until their own slices move them. ``concepts`` is a grammar noun now, so only its old
-# relation-maintenance commands (three words) are listed.
-LEGACY_ROUTES = (
-    "ontology", "query", "vector-index", "signals", "topics", "publish-run", "snapshot", "archive", "topic-config", "extract-entities", "cloud-run", "runs",
-    "corpus", "entities", "clusters", "run", "wiki",
-    "concepts import-types", "concepts backfill", "concepts migrate-concept-tags", "concepts label-backfill", "concepts labels", "concepts localize",
-)
+# --- knowledge operator commands (legacy-routes slice) --------------------------------------------------------------------------------------------
+# Command-line commands that pass the words after them, unparsed, to the function they always ran, as (sub-noun, verb, stage, function, summary, signed-in). A command an editor runs
+# signed in is marked True; the rest need AWS credentials (papyrus --auth iam; the knowledge container passes it after the verb).
+_SNAPSHOT = "knowledge_snapshot.commands:"
+_WIKI = "knowledge_wiki.commands:"
+_GROUP_COMMANDS = "papyrus.operator.group_commands:"
+_ONTOLOGY = "ontology_enrichment:"
+_TOPICS = "categories_commands:"
+_LABELS = "entity_labels_commands:"
+_RELATIONS = "relations_commands:"
+
+
+def _rows(rows: tuple[tuple, ...]) -> tuple[Verb, ...]:
+    return tuple(wrapped("knowledge", verb, function, stage, summary, TAKES_ITS_FLAGS, "--help", sub_noun=sub, lane=CLI_ANY if rest and rest[0] else OPERATOR_WRITE)
+                 for sub, verb, stage, function, summary, *rest in rows)
+
+
+VERBS += _rows((
+    ("runs", "run-cloud-stage", "Operate", _SNAPSHOT + "knowledge_cloud_run", "Run one stage of the scheduled cloud knowledge run."),
+    ("runs", "list", "Operate", _SNAPSHOT + "knowledge_runs", "List the knowledge runs and their results."),
+    ("runs", "undo", "Operate", _SNAPSHOT + "knowledge_run_undo", "Undo one knowledge run (a dry run unless --apply)."),
+    ("runs", "restore", "Operate", _SNAPSHOT + "knowledge_run_restore", "Restore what an undone knowledge run changed (a dry run unless --apply)."),
+    ("runs", "publish", "Operate", _SNAPSHOT + "knowledge_publish_run", "Import a workstation run's clusters and Concepts."),
+    ("runs", "extract-concepts", "Operate", _SNAPSHOT + "knowledge_extract_entities", "Find the Concepts named in a corpus's extracted texts."),
+    ("snapshot", "write", "Operate", _SNAPSHOT + "knowledge_snapshot", "Write the public knowledge files for a site."),
+    ("snapshot", "archive", "Operate", _SNAPSHOT + "knowledge_archive", "Archive the week's knowledge snapshot under its history."),
+    ("corpus", "export", "Operate", _SNAPSHOT + "knowledge_corpus_export", "Export a site's published items as a Biblicus-ready folder."),
+    ("corpus", "query", "Discover", _GROUP_COMMANDS + "knowledge_query_corpus", "Query the shared knowledge engine for ranked records.", True),
+    ("corpus", "update-vector-index", "Operate", _GROUP_COMMANDS + "knowledge_update_vector_index", "Update the vector index the knowledge query reads."),
+    ("signals", "report-concepts", "Operate", _GROUP_COMMANDS + "knowledge_report_concepts", "Report how Concepts are moving in the reference signals."),
+    ("signals", "report-trends", "Operate", _GROUP_COMMANDS + "knowledge_report_trends", "Report the trends in the reference signals."),
+    ("wiki", "sync", "Operate", _WIKI + "knowledge_wiki_sync", "Write wiki drafts for accepted Concepts and topics."),
+    ("wiki", "publish", "Operate", _WIKI + "knowledge_wiki_publish", "Publish reviewed wiki drafts with a review stamp."),
+    ("proposals", "name-cluster", "Curate", _SNAPSHOT + "knowledge_clusters_name", "Name a topic cluster (--actor ai or human)."),
+    ("concepts", "rename", "Curate", _SNAPSHOT + "knowledge_entities_rename", "Rename a Concept.", True),
+    ("concepts", "edit-aliases", "Curate", _SNAPSHOT + "knowledge_entities_alias", "Add an alias to a Concept, or take one off.", True),
+    ("concepts", "describe", "Curate", _SNAPSHOT + "knowledge_entities_describe", "Set a Concept's description.", True),
+    ("concepts", "accept-description", "Curate", _SNAPSHOT + "knowledge_entities_accept_description", "Accept the description a Concept already has.", True),
+    ("concepts", "set-page", "Curate", _SNAPSHOT + "knowledge_entities_page", "Decide whether a Concept has a public page.", True),
+    ("concepts", "link", "Curate", _SNAPSHOT + "knowledge_entities_link", "Link two Concepts with the words that say how they relate.", True),
+    ("concepts", "change-kind", "Structure", _SNAPSHOT + "knowledge_entities_retype", "Change a Concept's kind."),
+    ("concepts", "create", "Structure", _SNAPSHOT + "knowledge_entities_add", "Create an accepted Concept, or find it if it exists."),
+    ("concepts", "list-duplicates", "Structure", _SNAPSHOT + "knowledge_entities_duplicates", "List pairs of accepted Concepts where one duplicates the other."),
+    ("concepts", "write-registry", "Structure", _SNAPSHOT + "knowledge_entities_registry", "Write the Concept registry file the extraction reads."),
+    ("concepts", "import-relation-types", "Structure", _RELATIONS + "relations_import_types", "Import the relation-type vocabulary."),
+    ("concepts", "backfill-relations", "Structure", _RELATIONS + "relations_backfill", "Backfill the relations between Concepts."),
+    ("concepts", "migrate-tags", "Structure", _RELATIONS + "relations_migrate_concept_tags", "Move old Concept tags to the current kind of tag."),
+    ("concepts", "backfill-labels", "Structure", _LABELS + "relations_label_backfill", "Give every Concept its language and name rows."),
+    ("concepts", "list-labels", "Structure", _LABELS + "relations_labels", "Show every name of a Concept in every language.", True),
+    ("concepts", "localize-labels", "Structure", _LABELS + "relations_localize", "Name a Concept in other languages."),
+    ("ontology", "check-ready", "Structure", _ONTOLOGY + "ontology_preflight", "Check that the ontology is ready to enrich."),
+    ("ontology", "show-status", "Structure", _ONTOLOGY + "ontology_status", "Show the state of the ontology enrichment."),
+    ("ontology", "remove-duplicates", "Structure", _ONTOLOGY + "ontology_dedupe", "Remove duplicate ontology entries."),
+    ("ontology", "diagnose", "Structure", _ONTOLOGY + "ontology_doctor", "Diagnose problems in the ontology."),
+    ("ontology", "rank", "Structure", _ONTOLOGY + "ontology_rank", "Rank ontology entries."),
+    ("ontology", "explain", "Structure", _ONTOLOGY + "ontology_explain", "Explain how an ontology entry was scored."),
+    ("ontology", "profile", "Structure", _ONTOLOGY + "ontology_profile", "Profile the ontology."),
+    ("ontology", "associate", "Structure", _ONTOLOGY + "ontology_associate", "Associate ontology entries with each other."),
+    ("ontology", "recompute-authority", "Structure", _ONTOLOGY + "ontology_recompute_authority", "Recompute each ontology entry's authority."),
+    ("topics", "import-steering", "Structure", _TOPICS + "categories_import_steering", "Import a steering file for the topic classifier."),
+    ("topics", "import-config", "Structure", _TOPICS + "categories_import_config", "Import a topic configuration."),
+    ("topics", "write-sandbox-steering-config", "Structure", _TOPICS + "categories_sandbox_steering_config", "Write a sandbox steering configuration."),
+    ("topics", "export-category-set", "Structure", _TOPICS + "categories_export_category_set", "Export a category set."),
+    ("topics", "export-category-tree", "Structure", _TOPICS + "categories_export_category_tree", "Export a category tree."),
+    ("topics", "export-steering-feedback", "Structure", _TOPICS + "categories_export_steering_feedback", "Export the feedback that steers the topics."),
+    ("topics", "export-lexical-steering", "Structure", _TOPICS + "categories_export_lexical_steering", "Export the lexical steering of the topics."),
+    ("topics", "export-classifier-seed-manifest", "Structure", _TOPICS + "categories_export_classifier_seed_manifest", "Export the classifier's seed manifest."),
+    ("topics", "import-projection", "Structure", _TOPICS + "categories_import_projection", "Import a topic projection."),
+    ("topics", "create-draft", "Structure", _TOPICS + "categories_draft_create", "Create a draft topic set."),
+    ("topics", "add-draft-topic", "Structure", _TOPICS + "categories_draft_add_topic", "Add a topic to a draft topic set."),
+    ("topics", "update-draft-topic", "Structure", _TOPICS + "categories_draft_update_topic", "Change a topic in a draft topic set."),
+    ("topics", "archive-draft-topic", "Structure", _TOPICS + "categories_draft_archive_topic", "Archive a topic in a draft topic set."),
+    ("topics", "promote-draft", "Structure", _TOPICS + "categories_draft_promote", "Make a draft topic set the current one."),
+    ("topics", "rebuild-roots", "Structure", _TOPICS + "categories_rebuild_roots", "Rebuild the root topics as a draft."),
+    ("topics", "promote-rebuilt-roots", "Structure", _TOPICS + "categories_rebuild_roots_promote", "Make the rebuilt root topics the current ones."),
+    ("topics", "review-proposal", "Structure", _TOPICS + "categories_review_proposal", "Review a proposed topic change."),
+    ("topics", "reset", "Structure", _TOPICS + "categories_reset", "Reset the topic set to its starting point."),
+    ("topics", "run-curation-cycle", "Structure", _TOPICS + "categories_run_curation_cycle", "Run one curation cycle over the topics."),
+    ("topics", "write-config", "Structure", _SNAPSHOT + "knowledge_topic_config", "Write the topic model configuration with its stop words."),
+))
+# --- end knowledge operator commands ---
 
 FORMER = (
     Former("knowledge entities list", ("knowledge proposals list", "knowledge concepts search")),
@@ -126,6 +206,29 @@ FORMER = (
     Former("sections labels", ("knowledge sections translate-labels",)), Former("sections import-doctrine", ("knowledge doctrine import-from-file",)),
     Former("sections doctrine", ("knowledge doctrine update",)),
     # --- end remaining editorial groups ---
+    # --- knowledge operator commands (legacy-routes slice) ---
+    # `knowledge runs`, `knowledge snapshot` and `knowledge signals` are sub-nouns now, so the old words answer with that sub-noun's own list of commands.
+    Former("knowledge cloud-run", ("knowledge runs run-cloud-stage",)), Former("knowledge run undo", ("knowledge runs undo",)),
+    Former("knowledge run restore", ("knowledge runs restore",)), Former("knowledge publish-run", ("knowledge runs publish",)),
+    Former("knowledge extract-entities", ("knowledge runs extract-concepts",)), Former("knowledge archive", ("knowledge snapshot archive",)),
+    Former("knowledge query", ("knowledge corpus query",)), Former("knowledge vector-index", ("knowledge corpus update-vector-index",)),
+    Former("knowledge signals concept-report", ("knowledge signals report-concepts",)), Former("knowledge signals trend-report", ("knowledge signals report-trends",)),
+    Former("knowledge clusters name", ("knowledge proposals name-cluster",)),
+    Former("knowledge entities rename", ("knowledge concepts rename",)), Former("knowledge entities alias", ("knowledge concepts edit-aliases",)),
+    Former("knowledge entities describe", ("knowledge concepts describe",)), Former("knowledge entities accept-description", ("knowledge concepts accept-description",)),
+    Former("knowledge entities page", ("knowledge concepts set-page",)), Former("knowledge entities link", ("knowledge concepts link",)),
+    Former("knowledge entities retype", ("knowledge concepts change-kind",)), Former("knowledge entities add", ("knowledge concepts create",)),
+    Former("knowledge entities duplicates", ("knowledge concepts list-duplicates",)), Former("knowledge entities registry", ("knowledge concepts write-registry",)),
+    Former("knowledge concepts import-types", ("knowledge concepts import-relation-types",)), Former("knowledge concepts backfill", ("knowledge concepts backfill-relations",)),
+    Former("knowledge concepts migrate-concept-tags", ("knowledge concepts migrate-tags",)), Former("knowledge concepts label-backfill", ("knowledge concepts backfill-labels",)),
+    Former("knowledge concepts labels", ("knowledge concepts list-labels",)), Former("knowledge concepts localize", ("knowledge concepts localize-labels",)),
+    Former("knowledge ontology preflight", ("knowledge ontology check-ready",)), Former("knowledge ontology status", ("knowledge ontology show-status",)),
+    Former("knowledge ontology dedupe", ("knowledge ontology remove-duplicates",)), Former("knowledge ontology doctor", ("knowledge ontology diagnose",)),
+    Former("knowledge topics draft-create", ("knowledge topics create-draft",)), Former("knowledge topics draft-add-topic", ("knowledge topics add-draft-topic",)),
+    Former("knowledge topics draft-update-topic", ("knowledge topics update-draft-topic",)), Former("knowledge topics draft-archive-topic", ("knowledge topics archive-draft-topic",)),
+    Former("knowledge topics draft-promote", ("knowledge topics promote-draft",)), Former("knowledge topics rebuild-roots-promote", ("knowledge topics promote-rebuilt-roots",)),
+    Former("knowledge topics sandbox-steering-config", ("knowledge topics write-sandbox-steering-config",)), Former("knowledge topic-config", ("knowledge topics write-config",)),
+    # --- end knowledge operator commands ---
 )
 
 

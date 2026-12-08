@@ -549,8 +549,8 @@ def test_the_cli_command_is_registered_and_dry_run_prints_counts(capsys):
     with mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(client, {})):
         curation.references_curate(["--corpus", "site", "--dry-run"])
     assert "planned=2" in capsys.readouterr().out
-    from papyrus_content.cli import PORTED_COMMANDS
-    assert "references:curate" in PORTED_COMMANDS
+    from papyrus_content.command_registry import BY_PATH
+    assert BY_PATH[("references", "curate")].cli_function == "reference_curation:references_curate"
 
 
 def test_grobid_url_resolution_is_explicit_and_a_missing_service_is_none():

@@ -67,7 +67,7 @@ def test_a_corpus_key_of_its_own_reaches_every_command_that_names_the_corpus(tmp
     assert run.config.corpus_key == "ai-ml-research" and run.config.publication == "shipped"
     without_ai_review(run)
     export = commands(shell, ["papyrus", "knowledge", "corpus", "export"])[0]
-    imports = commands(shell, ["papyrus", "knowledge", "publish-run"])
+    imports = commands(shell, ["papyrus", "knowledge", "runs", "publish"])
     assert value_of(export, "--corpus-key") == "ai-ml-research"
     assert len(imports) == 5  # typed-extraction (dry run, apply), publish-run (dry run, apply), publish-relations
     assert {value_of(call, "--corpus-key") for call in imports} == {"ai-ml-research"}
@@ -92,7 +92,7 @@ def test_a_new_site_without_a_vocabulary_gets_the_generic_one_and_writes_nothing
     run, shell = make_run(tmp_path, NEW_SITE, seeded=False)
     assert run.state.names("config/") == []
     assert run_stage("corpus-sync", run) == 0 and run_stage("topic-model", run) == 0 and run_stage("typed-extraction", run) == 0
-    registry = commands(shell, ["papyrus", "knowledge", "entities", "registry"])[0]
+    registry = commands(shell, ["papyrus", "knowledge", "concepts", "write-registry"])[0]
     assert Path(value_of(registry, "--vocabulary")).read_text().count("- {key: ") >= 4
     generic = (run.config_dir / "vocabulary.yml").read_text()
     assert "publication: newsite" in generic
@@ -102,7 +102,7 @@ def test_a_new_site_without_a_vocabulary_gets_the_generic_one_and_writes_nothing
     from ..knowledge_snapshot.registry import read_vocabulary_kinds
 
     assert read_vocabulary_kinds(run.config_dir / "vocabulary.yml") == ["organization", "product", "person", "topic"]
-    typed = commands(shell, ["papyrus", "knowledge", "extract-entities"])[0]
+    typed = commands(shell, ["papyrus", "knowledge", "runs", "extract-concepts"])[0]
     assert value_of(typed, "--vocabulary") == str(run.config_dir / "vocabulary.yml")
 
 
@@ -131,7 +131,7 @@ def test_without_an_api_id_nothing_is_invented_for_the_endpoint(tmp_path):
 def test_a_new_site_without_beats_or_concept_kinds_snapshots_with_neither(tmp_path):
     run, shell = make_run(tmp_path, NEW_SITE, seeded=False)
     assert set(without_ai_review(run).values()) == {0}
-    for prefix in (["papyrus", "knowledge", "snapshot"], ["papyrus", "knowledge", "archive"], ["papyrus", "knowledge", "wiki", "sync"]):
+    for prefix in (["papyrus", "knowledge", "snapshot", "write"], ["papyrus", "knowledge", "snapshot", "archive"], ["papyrus", "knowledge", "wiki", "sync"]):
         for call in commands(shell, prefix):
             assert "--beats-config" not in call and "--concept-kinds" not in call, call
 
@@ -139,14 +139,14 @@ def test_a_new_site_without_beats_or_concept_kinds_snapshots_with_neither(tmp_pa
 def test_a_beats_file_the_site_names_but_does_not_have_is_skipped_not_fatal(tmp_path, capsys):
     run, shell = make_run(tmp_path, {**NEW_SITE, "KNOWLEDGE_BEATS_CONFIG": "web/not-there.json"}, seeded=False)
     assert run_stage("snapshot", run) == 0
-    assert "--beats-config" not in commands(shell, ["papyrus", "knowledge", "snapshot"])[0]
+    assert "--beats-config" not in commands(shell, ["papyrus", "knowledge", "snapshot", "write"])[0]
     assert "continuing without beats" in capsys.readouterr().out
 
 
 def test_a_beats_file_that_exists_is_still_used(tmp_path):
     run, shell = make_run(tmp_path, {"KNOWLEDGE_BEATS_CONFIG": "web/scoring.json"})
     assert run_stage("snapshot", run) == 0
-    assert value_of(commands(shell, ["papyrus", "knowledge", "snapshot"])[0], "--beats-config").endswith("site/web/scoring.json")
+    assert value_of(commands(shell, ["papyrus", "knowledge", "snapshot", "write"])[0], "--beats-config").endswith("site/web/scoring.json")
 
 
 # -- a site with nothing in it yet ---------------------------------------------------------------------------------------
@@ -156,9 +156,9 @@ def test_a_site_with_no_items_and_no_records_succeeds_every_stage_with_nothing_t
     assert all_stages(run) == {stage: 0 for stage in STAGES}
     for stage in STAGES[1:]:
         assert not [call for call in shell.calls if call[:3] == ["biblicus", "analyze", "topics"]]
-    assert not commands(shell, ["papyrus", "knowledge", "extract-entities"])
-    assert not commands(shell, ["papyrus", "knowledge", "publish-run"])
-    assert not commands(shell, ["papyrus", "knowledge", "snapshot"])
+    assert not commands(shell, ["papyrus", "knowledge", "runs", "extract-concepts"])
+    assert not commands(shell, ["papyrus", "knowledge", "runs", "publish"])
+    assert not commands(shell, ["papyrus", "knowledge", "snapshot", "write"])
     assert not commands(shell, ["papyrus", "system", "pages", "project"]), "nothing is projected for a run that found nothing"
     for stage in STAGES:
         row = details(run, stage)
@@ -192,11 +192,11 @@ def test_monitor_records_without_items_are_still_imported_and_counted_but_not_mo
     shell.items, shell.records = 0, 2
     assert all_stages(run) == {stage: 0 for stage in STAGES}
     assert run.read_state()["empty"] is False and run.read_state()["documents"] == 0
-    assert not commands(shell, ["biblicus", "analyze", "topics"]) and not commands(shell, ["papyrus", "knowledge", "extract-entities"])
-    imports = commands(shell, ["papyrus", "knowledge", "publish-run"])
+    assert not commands(shell, ["biblicus", "analyze", "topics"]) and not commands(shell, ["papyrus", "knowledge", "runs", "extract-concepts"])
+    imports = commands(shell, ["papyrus", "knowledge", "runs", "publish"])
     assert imports and all("--identity" not in call and "--entities" not in call for call in imports)
     assert all("--monitor-records" in call for call in imports)
-    assert commands(shell, ["papyrus", "knowledge", "snapshot"]) and commands(shell, ["papyrus", "system", "pages", "project"])
+    assert commands(shell, ["papyrus", "knowledge", "snapshot", "write"]) and commands(shell, ["papyrus", "system", "pages", "project"])
     assert not (run.corpus / "knowledge-run.json").exists(), "no topic run was imported, so there is no previous run to carry"
     assert details(run, "topic-model")["details"]["status"] == "nothing to do"
 

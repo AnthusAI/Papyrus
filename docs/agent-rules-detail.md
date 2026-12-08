@@ -181,8 +181,8 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   `SemanticRelation.predicate` remains required for v1 compatibility and
   indexes, but new relation writes must also set `relationTypeId`,
   `relationTypeKey`, and `relationDomain` by resolving the seeded type. Use
-  `poetry run papyrus knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml`
-  after schema deploy, then `poetry run papyrus knowledge concepts backfill --config corpora/papyrus-semantic-relation-types.yml`
+  `poetry run papyrus knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml`
+  after schema deploy, then `poetry run papyrus knowledge concepts backfill-relations --config corpora/papyrus-semantic-relation-types.yml`
   to denormalize existing relation rows.
 - Assignment lifecycle changes use protected actions or the IAM authoring CLI
   and append `AssignmentEvent` audit rows. The Newsroom `Assignments` tab
@@ -253,7 +253,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   packet payloads.
   In live apply smoke tests, require agent success unless fallback/degraded
   packets are explicitly being tested.
-- Use `papyrus knowledge signals trend-report` and `papyrus editions
+- Use `papyrus knowledge signals report-trends` and `papyrus editions
   plan` as the Python assignment-section layer when an edition should be planned
   from recent accepted knowledge-base trends, section slots, and Coverage Theme
   candidates.

@@ -124,7 +124,7 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
 # --- remaining editorial groups (PPY-e509d3): maintenance that ran as the old sections, messages, home-page, batch and publication groups. Each passes the words after it,
 # unparsed, to the function it always ran, on either lane (signed in with papyrus login, or AWS credentials); backfill-feed-fields and backfill-operational-indexes need AWS credentials to write. ---
 def _maintenance(sub: str, verb: str, function: str, summary: str, help_text: str, example: str = "") -> Verb:
-    return wrapped("system", verb, function, "Operate", summary, help_text, example, sub_noun=sub)
+    return wrapped("system", verb, function, "Operate", summary, help_text, example, sub_noun=sub, lane=CLI_ANY)
 
 
 _NEWSROOM = "newsroom_commands:"
@@ -203,7 +203,9 @@ FORMER: tuple[Former, ...] = OPERATOR_AND_SESSION_FORMER + (
     Former("ops corpora status", ("system corpora status", "system corpora check-local")), Former("ops corpora worker-bootstrap", ("system corpora bootstrap-worker",)),
     Former("ops corpora sync-from-cloud", ("system corpora sync-from-cloud",)), Former("ops corpora sync-to-cloud", ("system corpora sync-to-cloud",)),
     Former("ops site copy", ("system site copy",)),
-    Former("ops categories", ("knowledge topics",)), Former("ops relations", ("knowledge concepts import-types", "knowledge concepts backfill", "knowledge concepts labels", "knowledge concepts migrate-concept-tags")), Former("ops messages", ("system messages export-legacy-comments", "system messages import-legacy-comments", "system messages scrub-inline-content",
+    Former("ops categories", (), "moved to papyrus knowledge topics; run papyrus knowledge topics --help."),
+    Former("ops relations", ("knowledge concepts import-relation-types", "knowledge concepts backfill-relations", "knowledge concepts list-labels", "knowledge concepts migrate-tags")),
+    Former("ops messages", ("system messages export-legacy-comments", "system messages import-legacy-comments", "system messages scrub-inline-content",
                                                                                           "system messages backfill-bodies", "system messages backfill-note-bodies", "system messages convert-insights-to-notes")),
     # --- remaining editorial groups (PPY-e509d3) ---
     Former("sections recount-summary", ("system content recount-newsroom-summary",)), Former("sections backfill-feed-fields", ("system content backfill-feed-fields",)),

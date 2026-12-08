@@ -99,7 +99,7 @@ def resolve_story_id(*, pod_root: Path, explicit_story: str | None, default_stor
   story_id = (explicit_story or default_story or "").strip()
   if not story_id:
     raise OperatorError(
-      "papyrus references register --backend local requires --story <story-id> "
+      "papyrus references add-to-local-pod --backend local requires --story <story-id> "
       "or local.defaultStory in operator CLI config."
     )
   issue_path = pod_root / "project" / "issues" / f"{story_id}.json"

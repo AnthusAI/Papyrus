@@ -1,4 +1,4 @@
-"""Review of entities: the partial updates behind ``papyrus knowledge concepts adopt``, ``proposals approve|reject concept:<key>`` and ``knowledge entities rename|describe``.
+"""Review of entities: the partial updates behind ``papyrus knowledge concepts adopt``, ``proposals approve|reject concept:<key>`` and ``knowledge concepts rename|describe``.
 
 Pure functions over rows. A node is edited in place (same id, same lineage), so the links that point at it stay valid.
 Accepting a node also confirms its extractor links: the reviewer has said the entity is real, and only confirmed links
@@ -187,7 +187,7 @@ def accept_description_patches(node: Mapping[str, Any], *, actor: Actor, now: st
     if not actor.is_human:
         raise EntityReviewError("Only a person accepts a description: pass --actor human.")
     if not str(node.get("description") or "").strip():
-        raise EntityReviewError(f"{node['nodeKey']} has no description to accept; write one with `knowledge entities describe --text`.")
+        raise EntityReviewError(f"{node['nodeKey']} has no description to accept; write one with `knowledge concepts describe --text`.")
     if contains_email(str(node.get("description"))):
         raise EntityReviewError("A description must not hold an email address.")
     marks = decode_review(node.get("changeReason"))

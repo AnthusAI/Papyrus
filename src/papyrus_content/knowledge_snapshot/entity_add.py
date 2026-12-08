@@ -1,4 +1,4 @@
-"""Add an entity with its aliases in one step: ``papyrus knowledge entities add --kind K --name NAME --alias A [--alias B ...] --actor ai|human``.
+"""Add an entity with its aliases in one step: ``papyrus knowledge concepts create --kind K --name NAME --alias A [--alias B ...] --actor ai|human``.
 
 The command an agent uses when it knows a thing by several names (``The NTSB`` and ``National Transportation Safety Board``): it creates the accepted node
 or finds the one that is already there, adds every alias, and does what ``entities alias`` does for one (refuses an email address, a rejected node, a name that
@@ -128,7 +128,7 @@ def add_plan(
     kind = kind_key(kind)
     display = " ".join(name.split())
     if not kind or not display:
-        raise EntityReviewError("knowledge entities add requires --kind and --name.")
+        raise EntityReviewError("knowledge concepts create requires --kind and --name.")
     if contains_email(display):
         raise EntityReviewError("An entity name must not hold an email address.")
     extra = clean_aliases(aliases, display)
@@ -141,7 +141,7 @@ def add_plan(
     if node is None:
         hit = find_duplicate(kind, display, rows)
         if hit is not None:
-            raise EntityReviewError(f"{hit.sentence()} Add the name to it with `knowledge entities alias --key {hit.key} --add ...`, or give this entity one of its names.")
+            raise EntityReviewError(f"{hit.sentence()} Add the name to it with `knowledge concepts edit-aliases --key {hit.key} --add ...`, or give this entity one of its names.")
         marks = decode_review(None).replace(accepted_by=actor)
         plan_node = new_node_row(kind, display, STATUS_ACCEPTED, import_run_id=IMPORT_RUN_ID, corpus_id=corpus_id, now=now, reason=marks.encode())
         clash = same_kind_holder(kind, extra, rows)

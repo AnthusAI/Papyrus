@@ -20,12 +20,20 @@ def list_assignments_from_backend(config: OperatorConfig, *, limit: int, status:
   print_tabular(rows, columns=ASSIGNMENT_LIST_COLUMNS)
 
 
+def list_references_from_backend(config: OperatorConfig, *, limit: int, status: str) -> None:
+  """Print the Reference rows of the configured operator backend (the local pod, or the operator fixture) after the backend line, newest first, in the publication's default corpus."""
+  corpus_key = normalize_corpus_key(resolve_default_corpus_key(config))
+  rows = create_backend(config).list_references(corpus_key=corpus_key, limit=limit, status=status, order="newest")
+  print(format_meta_line(backend=config.backend, corpusKey=corpus_key))
+  print_tabular(rows, columns=REFERENCE_LIST_COLUMNS)
+
+
 def run_references_register(config: OperatorConfig, flags: list[str]) -> int:
   options, _ = parse_operator_flags(flags)
   active_config = _with_overrides(config, options)
   backend_name = str(options.get("backend") or active_config.backend)
   if backend_name != "local":
-    raise OperatorError("papyrus references register is only supported for --backend local")
+    raise OperatorError("papyrus references add-to-local-pod is only supported for --backend local")
 
   url = str(options.get("url") or "").strip()
   title = str(options.get("title") or "").strip()
@@ -36,9 +44,9 @@ def run_references_register(config: OperatorConfig, flags: list[str]) -> int:
   reference_id = str(options.get("id") or "").strip() or None
 
   if not url:
-    raise OperatorError("papyrus references register requires --url")
+    raise OperatorError("papyrus references add-to-local-pod requires --url")
   if not title:
-    raise OperatorError("papyrus references register requires --title")
+    raise OperatorError("papyrus references add-to-local-pod requires --title")
 
   backend = create_backend(active_config)
   backend.register_reference(
@@ -54,10 +62,12 @@ def run_references_register(config: OperatorConfig, flags: list[str]) -> int:
 
 
 def accepted_flags_for(command: str) -> set[str]:
-  if command == "papyrus references register":
+  if command == "papyrus references add-to-local-pod":
     return {"--url", "--title", "--status", "--why", "--story", "--corpus-key", "--backend", "--id"}
   if command == "papyrus assignments list":
     return {"--limit", "--status", "--type", "--backend"}
+  if command == "papyrus references list":
+    return {"--limit", "--status", "--backend"}
   return set()
 
 

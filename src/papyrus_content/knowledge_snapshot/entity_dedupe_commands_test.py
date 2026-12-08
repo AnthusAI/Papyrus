@@ -1,4 +1,4 @@
-"""``knowledge entities add | merge | duplicates``, the duplicate check in ``publish-run``, and the AI review's accept path, on a fake store."""
+"""``knowledge concepts create | merge | duplicates``, the duplicate check in ``publish-run``, and the AI review's accept path, on a fake store."""
 
 from __future__ import annotations
 

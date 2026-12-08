@@ -1,4 +1,4 @@
-"""Credential-free steps for the signed-in `papyrus procedures` and `papyrus knowledge query`, through the real CLI dispatcher."""
+"""Credential-free steps for the signed-in `papyrus procedures` and `papyrus knowledge corpus query`, through the real CLI dispatcher."""
 import json
 import shlex
 import sys
@@ -61,7 +61,7 @@ def run(context, command):
     words = shlex.split(command)
     env = context.signed_in_env
     if words[0] == "knowledge":
-        code, out, err, seen = knowledge(env, context.monkeypatch, *words[2:])
+        code, out, err, seen = knowledge(env, context.monkeypatch, *words[3:])
         context.result, context.knowledge_requests = (code, out, err), seen
         return
     context.result = env.run(words[1:], context.monkeypatch, group=("procedures",))

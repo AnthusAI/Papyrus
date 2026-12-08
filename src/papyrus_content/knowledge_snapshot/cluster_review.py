@@ -1,4 +1,4 @@
-"""Review of topic clusters: the partial updates behind ``papyrus knowledge proposals approve|reject cluster:<id>`` and ``knowledge clusters name``.
+"""Review of topic clusters: the partial updates behind ``papyrus knowledge proposals approve|reject cluster:<id>`` and ``knowledge proposals name-cluster``.
 
 A cluster is a ``topic_cluster`` ``SteeringProposal``. Accepting it names it and records who accepted it in the
 ``acceptedBy`` of its summary object; the run that imports the next version of the cluster keeps all of it.

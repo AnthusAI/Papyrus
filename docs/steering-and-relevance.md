@@ -58,11 +58,11 @@ Its results are suggestions only; it never changes a Reference's curation status
 
 ### Audit the relevance model against editors' decisions
 
-`papyrus references audit` compares what the relevance model predicted with what editors actually did. It only reads a site's References and changes nothing, so it is safe to run at any time. It needs access to the site's backend, the same as the other `papyrus references` commands.
+`papyrus references audit-relevance` compares what the relevance model predicted with what editors actually did. It only reads a site's References and changes nothing, so it is safe to run at any time. It needs access to the site's backend, the same as the other `papyrus references` commands.
 
 ```bash
-papyrus references audit           # a plain-text report
-papyrus references audit --json    # the same numbers for a script
+papyrus references audit-relevance           # a plain-text report
+papyrus references audit-relevance --json    # the same numbers for a script
 ```
 
 It considers the current version of each Reference. A Reference counts as scored when the model stored a predicted probability that an editor would accept it (`predictedAcceptProbability`). Each scored Reference is then one of:

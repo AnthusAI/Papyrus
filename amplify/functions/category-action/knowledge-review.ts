@@ -1,6 +1,6 @@
 /**
- * An editor's review of knowledge nodes from the signed-in CLI: `papyrus knowledge entities accept | reject | rename | alias | describe |
- * accept-description | page`.
+ * An editor's review of knowledge nodes from the signed-in CLI: `papyrus knowledge concepts adopt | rename | edit-aliases | describe |
+ * accept-description | set-page` and `papyrus knowledge proposals approve | reject`.
  *
  * Those commands work out the change as small patches (src/papyrus_content/knowledge_snapshot/entity_review.py) and used to write them to the `SemanticNode`
  * and `SemanticRelation` models directly. An editor's token may read those models and nothing more (the write rules are AWS credentials only), so the

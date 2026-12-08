@@ -68,7 +68,7 @@ def merge_plan(
     if not _is_live(duplicate) or not _is_live(survivor):
         raise EntityReviewError("Both entities must be current.")
     if kind_key(duplicate.get("nodeKind") or "") != kind_key(survivor.get("nodeKind") or ""):
-        raise EntityReviewError(f"{duplicate['nodeKey']} and {survivor['nodeKey']} are of different kinds; retype one first (`knowledge entities retype`).")
+        raise EntityReviewError(f"{duplicate['nodeKey']} and {survivor['nodeKey']} are of different kinds; retype one first (`knowledge concepts change-kind`).")
     aliases = merged_aliases(duplicate, survivor)
     kind = kind_key(survivor.get("nodeKind") or "")
     for other in node_rows:

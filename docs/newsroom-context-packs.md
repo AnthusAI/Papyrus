@@ -34,7 +34,7 @@ A site's guidelines ([guidelines as data](plans/guidelines-as-data.md)) reach an
 - **`visual_style`** reads the publication's image style and lays the section's own image guidelines (when it has them) over it; its entry records both layers' versions and hashes.
 - **`voice_examples`** starts with the Stories the section's resolved writing guidelines name as exemplars, in their order and with the editors' notes, then the published Stories as before. No Story appears twice.
 
-`papyrus editorial context` (and the assignment action's editorial context) also lists the guidelines as pointer entries: `writing-guidelines` and `visual-style`, at the publication and at the section, each with its lineage, version and sha256, and the command that reads them resolved. The pack does not ask for them (its layers carry the documents in full).
+`papyrus guidelines show-editorial-context` (and the assignment action's editorial context) also lists the guidelines as pointer entries: `writing-guidelines` and `visual-style`, at the publication and at the section, each with its lineage, version and sha256, and the command that reads them resolved. The pack does not ask for them (its layers carry the documents in full).
 
 To add a signal, change the layer or the ranking it belongs to (`reference_rank` for References). To add an agent, add a profile. To add a kind of context, add a row to `LAYERS` and name it in the profiles that need it.
 
@@ -61,7 +61,7 @@ papyrus knowledge sections unlink-concept --section <section> --concept "#contai
 
 A concept is named by its name, an alias, a `#hashtag` or its node key; it must be current and not rejected. An unknown name fails unless `--create`, which makes an `editor_concept` node as typing its hashtag in the console does (`scripts/fixtures/editor-concept-vectors.json` keeps the two writers identical), through the site's `createEditorConcept` route, so it works on a signed-in session with no AWS login. The name keeps the capitals typed (`"Information flow control"`, `"Non-interference"`); a `#hashtag` or a bare lower-case slug reads with spaces, and `--display-name "Non-interference"` gives other words with the same letters. Writes happen by default; `--dry-run` previews, and `--help` sends nothing.
 
-A link between two concepts, with the words that say how they relate, is `papyrus knowledge entities link --key <concept> --to <concept> --note "..."` (see [cli-login.md](cli-login.md#managing-concepts-from-the-signed-in-cli)). The card above lists it on both concepts with the editor's words.
+A link between two concepts, with the words that say how they relate, is `papyrus knowledge concepts link --key <concept> --to <concept> --note "..."` (see [cli-login.md](cli-login.md#managing-concepts-from-the-signed-in-cli)). The card above lists it on both concepts with the editor's words.
 
 Two layers carry them into every agent's pack, first in the section block:
 

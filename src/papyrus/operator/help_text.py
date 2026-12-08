@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 
 VERSION = "0.1.0"
 
@@ -11,9 +10,6 @@ Agents: run `papyrus guide` (or `papyrus guide --list`) for task-first recipes w
 
 Operator groups:
   guide         Print the agent CLI guide (papyrus guide --list; papyrus guide TASK)
-  references    Show references (local pod or cloud GraphQL) and curate them; list and search them with `references list` and `references search` (signed in)
-  knowledge     Knowledge query and steering utilities
-  editorial     Editorial context and quality loop commands
 
 Signing in (which lane a command calls the site with):
   Signed in (the default): `papyrus login SITE` once, then every command runs as you. With no session a command refuses.
@@ -28,79 +24,6 @@ Backend selection:
 """
 
 
-def build_references_parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(prog="papyrus references", add_help=False)
-  subparsers = parser.add_subparsers(dest="command")
-
-
-  search_parser = subparsers.add_parser("search", help="Find References by words and meaning, rated or not (signed in, read-only)")
-  search_parser.add_argument("query", nargs="+")
-  search_parser.add_argument("--site", default="")
-  search_parser.add_argument("--show", choices=["unrated", "rated", "all"], default="all")
-  search_parser.add_argument("--limit", type=int, default=24)
-  search_parser.add_argument("--cursor", default="")
-  search_parser.add_argument("--json", action="store_true")
-
-  register_parser = subparsers.add_parser("register", help="Register a local pod reference artifact")
-  register_parser.add_argument("--url", required=False, default="")
-  register_parser.add_argument("--title", required=False, default="")
-  register_parser.add_argument("--status", default="pending")
-  register_parser.add_argument("--why", default="")
-  register_parser.add_argument("--story", default="", help="Kanbus story id (or use local.defaultStory in config)")
-  register_parser.add_argument("--corpus-key", default="")
-  register_parser.add_argument("--id", default="", help="Optional stable reference id")
-  register_parser.add_argument("--backend", choices=["local", "cloud"], default="local")
-
-  return parser
-
-
-def build_knowledge_parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(prog="papyrus knowledge", add_help=False)
-  subparsers = parser.add_subparsers(dest="command")
-  subparsers.add_parser("query", help="Run knowledge query")
-  subparsers.add_parser("vector-index", help="Vector index maintenance")
-  subparsers.add_parser("signals", help="Signal reports")
-  ontology = subparsers.add_parser("ontology", help="Ontology utilities")
-  ontology.add_argument("ontology_command")
-  topics = subparsers.add_parser("topics", help="Category/topic steering")
-  topics.add_argument("topics_command")
-  concepts = subparsers.add_parser("concepts", help="Semantic relation concepts")
-  concepts.add_argument("concepts_command")
-  corpus = subparsers.add_parser("corpus", help="Export the published items of a site as a Biblicus-ready folder: export --out DIR")
-  corpus.add_argument("corpus_command")
-  subparsers.add_parser("publish-run", help="Import a workstation run (clusters, entities, front-matter entities); dry run unless --apply")
-  subparsers.add_parser("snapshot", help="Write the public knowledge JSON (_data/knowledge/) for a site")
-  subparsers.add_parser("archive", help="Archive the week's snapshot under _data/knowledge/history/ (same options as snapshot)")
-  subparsers.add_parser("cloud-run", help="One stage of the scheduled cloud knowledge run: --stage NAME (the container command; see docs/knowledge-cloud-run.md)")
-  subparsers.add_parser("topic-config", help="Write the BERTopic configuration with the stop-word vectorizer: --out FILE [--stop-words FILE]")
-  subparsers.add_parser("extract-entities", help="Find the entities in a corpus's extracted texts with Jev: --corpus DIR --extraction-snapshot EXTRACTOR:ID --vocabulary FILE --registry FILE --out DIR")
-  entities = subparsers.add_parser("entities", help="Maintain entities (--actor ai|human required): rename, alias, describe, retype, registry (approve or reject with `knowledge proposals`, merge with `knowledge concepts merge`)")
-  entities.add_argument("entities_command")
-  clusters = subparsers.add_parser("clusters", help="Name a topic cluster (--actor ai|human required): name (list, approve and reject are `knowledge proposals`)")
-  clusters.add_argument("clusters_command")
-  wiki = subparsers.add_parser("wiki", help="Public wiki pages: sync accepted entities and topics into drafts, publish with a review stamp")
-  wiki.add_argument("wiki_command")
-  return parser
-
-
-def build_editorial_parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(prog="papyrus editorial", add_help=False)
-  subparsers = parser.add_subparsers(dest="command")
-  context = subparsers.add_parser("context", help="Resolve current editorial guidance with source provenance")
-  context.add_argument("--section")
-  context.add_argument("--story")
-  context.add_argument("--assignment")
-  context.add_argument("--format", choices=["json", "text"], default="json")
-  context.add_argument("--max-characters", type=int, default=0)
-  subparsers.add_parser("pack", help="Print the site's effective policy pack for a desk")
-  subparsers.add_parser("import", help="Add a style profile's controls as editorial policies")
-  subparsers.add_parser("policies", help="List policies, import a starter pack, ensure the default packs, add policies from a policy-pack file (add), or export them (export)")
-  drafts = subparsers.add_parser("check-drafts", help="Check every unpublished draft version not yet checked")
-  drafts.add_argument("--limit", type=int)
-  drafts.add_argument("--dry-run", action="store_true")
-  return parser
-
-
 def print_group_help(group: str) -> None:
   """`papyrus <group>`: every command of the group with a one-line description (from the usage table), the useful ones first."""
   from papyrus.operator.help_dispatch import group_text, route_tree
@@ -110,6 +33,3 @@ def print_group_help(group: str) -> None:
     print(TOP_LEVEL_HELP)
     return
   print(group_text([group], node))
-  if group == "references":
-    print("\nFiling and linking References as an agent: `papyrus guide find`, `papyrus guide file-reference`, `papyrus guide tag-and-link`.")
-    print("`register` is for the local pod only; it does not file a Reference on a site.")

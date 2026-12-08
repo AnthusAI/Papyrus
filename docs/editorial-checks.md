@@ -51,14 +51,14 @@ answers the language questions in one module, `src/papyrus_content/editorial_lan
   release runs once more (only for versions someone checks or saves; there is no sweep). A starter-pack policy is written for its pack's language; a policy drawn from the writing
   guidelines for the site's primary language, or for its overlay's language. Two languages may use the same key (both the
   Spanish and the Chinese typography packs have `quotation-marks`), so new policy ids are `<scope>#<language>#<key>`.
-- **Policies saved before languages existed** have no `language`. The deploy's `ensure_default_policies` (and `papyrus editorial
-  policies ensure-defaults`) writes it once: the starter pack's language for a `starter:<pack>` policy, otherwise the site's primary
+- **Policies saved before languages existed** have no `language`. The deploy's `ensure_default_policies` (and `papyrus guidelines
+  ensure-default-policies`) writes it once: the starter pack's language for a `starter:<pack>` policy, otherwise the site's primary
   language. The record keeps its id and version. Until then a check that meets such a policy is refused, naming it; nothing guesses.
 - **Enabling a language brings its starter rules.** `ensure_default_policies` imports the default starter packs of every enabled
   language once (`DEFAULT_STARTER_PACKS`): English `ai-writing-tells`; Spanish `typography-es`, `ai-writing-tells-es` and `initialisms-es` (standalone "AI" becomes "IA"; DNA, HIV, GDP, NATO and WHO become ADN, VIH, PIB, OTAN and OMS; "OpenAI" and other English names stay), plus
   `word-choice-es-419` for `es-419`; Simplified Chinese `typography-zh-hans`, `translationese-zh-hans` and
-  `ai-writing-tells-zh-hans`. They run on the next deploy after the setting changes, or at once with `papyrus editorial policies
-  ensure-defaults`; `papyrus guidelines set-languages --enable TAG` changes the setting and imports them in one step. All of them are advice (`info` or `warn`): Humanus marks each policy's evidence grade (measured, normative,
+  `ai-writing-tells-zh-hans`. They run on the next deploy after the setting changes, or at once with `papyrus guidelines
+  ensure-default-policies`; `papyrus guidelines set-languages --enable TAG` changes the setting and imports them in one step. All of them are advice (`info` or `warn`): Humanus marks each policy's evidence grade (measured, normative,
   folk), and a rule may only drive rewrites once it is about 9 in 10 correct on held-out examples in that language. A pack added to a
   language's starters later reaches a site that enabled the language earlier on its next deploy, once (the packs applied are recorded in the
   settings' `defaultStarterPacks`); a policy an admin edited or deleted is never added back.
@@ -124,7 +124,7 @@ Results are keyed by the version's content hash plus its section: identical cont
 stored result is kept, or copied to a new version with the same content), while a check whose judgment lane did not
 finish is retried on the next update. A failed server check never undoes the save.
 
-**The copy-edit gate.** After copywriting saves a version, `papyrus editorial copy-edit --story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]` (and the Tactus tool `papyrus_copy_edit_story_version`) sorts the findings. It never publishes and never moves a stage.
+**The copy-edit gate.** After copywriting saves a version, `papyrus guidelines apply-copy-edits --story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]` (and the Tactus tool `papyrus_copy_edit_story_version`) sorts the findings. It never publishes and never moves a stage.
 
 - **Mechanical fixes are applied.** Mechanical means a deterministic replacement that the site's own policies declare: a rules finding that carries a `replacement`. That is a phrase policy that names what the phrase becomes (a stale product name, say), or the built-in `uncontracted_forms` check in a policy the site enabled because its house voice wants contractions. Policy data decides what is mechanical: a policy with no replacement, and every judgment (classifier) finding, is never rewritten by this step. Overlapping edits keep the first; an edit whose text no longer matches the finding is skipped. All the fixes land as one new version with the reason `copy edit: N mechanical fixes (policy ids)` and the author `AI`.
 - **Everything else stays a finding with rewrite options.** The new version is checked in full, and each surviving violation or review finding that quotes text (not `info` severity) gets up to three rewrite options from the same operation as the editor's Rewrite options button. They are stored in the version's `EditorialCheckRun` on the finding as `suggest` (id, replacement, rationale, `factVerificationRequired`, `unresolvedQuestions`), and the run's `lanes.copyEdit` records the count of fixes and how many options were attached. Nothing is applied. No provider key means no options: the result and `lanes.copyEdit.options.unavailable` say so once.
@@ -184,8 +184,8 @@ call. The other stories' windows are built once per check. Rules:
 
 **From a file.** Operators and agents without a signed-in admin can load policies,
 including judgment (classifier) questions, from a Humanus `policy-pack-v1` file with
-`papyrus editorial policies add --file pack.json`, and write the site's policies back
-out with `papyrus editorial policies export --file pack.json`. `add` saves what the
+`papyrus guidelines add-policies --file pack.json`, and write the site's policies back
+out with `papyrus guidelines export-policies --file pack.json`. `add` saves what the
 panel saves (new policies at version 1, changed ones at the next version, identical
 ones untouched), `--dry-run` shows the plan first, and each policy's source records
 the pack and actor. A judgment question is a `classifier` detector:

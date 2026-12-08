@@ -1,6 +1,6 @@
-"""The Reference curation commands beyond decide and rate: read the captured text, add a source by its address, set a section, tag with a Concept.
+"""The Reference curation commands beyond decide and rate: read the captured text, add a source by its address, set a section, tag with a Concept, link to another Reference.
 
-These are the handlers of ``papyrus references read-text|add|clear-rating|set-section|link-concept|unlink-concept``. They are composed into ``StaffReads``
+These are the handlers of ``papyrus references read-text|add|clear-rating|set-section|link-concept|unlink-concept|link-reference``. They are composed into ``StaffReads``
 (``mcp_tools.py``) the way the Story writes are, and each runs through the signed-in editor's own session, so every decision is recorded as theirs. This
 module holds no tool table: the commands are registered in ``command_registry.py`` and reached through the grammar only.
 
@@ -144,3 +144,23 @@ class StaffReferenceCuration:
             if text.startswith("Reference not found"):
                 raise NotFound(text) from None
             raise InvalidArgument(text, field="concept") from None
+
+    # --- references operator commands (legacy-routes slice): the editorial link between two References ---
+    def reference_link_reference(self, principal, *, lineageId: str, toReference: str, predicate: str | None = None, note: str | None = None) -> dict:
+        from .mcp_tools import InvalidArgument
+        from .signed_in_concepts import REFERENCE_LINK_PREDICATES, create_reference_link
+
+        self._reference_scope()
+        predicate = predicate or "related_to"
+        if predicate == "tagged_with":
+            raise InvalidArgument("tagged_with tags a Reference with a concept; between two References use related_to, cites, supports or contradicts.", field="predicate")
+        if predicate not in REFERENCE_LINK_PREDICATES:
+            raise InvalidArgument(f"predicate must be one of {', '.join(REFERENCE_LINK_PREDICATES[:-1])}.", field="predicate")
+        subject = self.reference_get(principal, lineageId=lineageId)["reference"]["lineageId"]
+        target = self.reference_get(principal, lineageId=toReference)["reference"]["lineageId"]
+        try:
+            answer = create_reference_link(self.client, reference=subject, object_kind="reference", object_id=target, predicate=predicate, note=note)
+        except ValueError as error:
+            raise InvalidArgument(str(error).splitlines()[0], field="toReference") from None
+        return {"reference": subject, "to": target, "predicate": predicate, "outcome": answer.get("outcome"), "relationId": answer.get("relationId")}
+    # --- end references operator commands ---

@@ -13,6 +13,10 @@ _REFERENCE_HELP = ("By default human star ratings, the Cyclotron's predicted acc
                    "every 7 days, and References rated 1 or 2 stars come after unrated ones. Unrated References rank by the Cyclotron's predicted accept "
                    "probability; --min-prediction takes 0 to 1. --sort recent, stars, prediction or quality picks one order. --since takes a date (2026-12-01) "
                    "or a span (7d, 36h, 2w). Each row shows its rating, prediction, status, section, type and dates, never the text. " + PAGE_HELP)
+# --- legacy-routes slice: references list on the local pod ---
+_REFERENCE_BACKEND_HELP = (" On the command line --backend local|cloud picks where to list from for this run (the operator config chooses otherwise); the local backend lists the "
+                           "local pod, newest first, in the publication's default corpus, and needs no site, sign-in or AWS credentials (only --limit and --status narrow it).")
+# --- end legacy-routes slice ---
 _FOUND = "Every word must appear; each row says whether it matched in the title or the text. "
 
 VERBS: tuple[Verb, ...] = (
@@ -24,8 +28,9 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus stories search budget --sort recent", 'papyrus stories search "school board" --include-archived --language es-419'),
          positionals=(QUERY,)),
     Verb("references:list", "references", "list", "Discover", "List References best first.",
-         "List References best first. " + _REFERENCE_HELP,
-         ("papyrus references list --status pending --min-prediction 0.7", "papyrus references list --sort prediction --limit 10")),
+         "List References best first. " + _REFERENCE_HELP + _REFERENCE_BACKEND_HELP,
+         ("papyrus references list --status pending --min-prediction 0.7", "papyrus references list --sort prediction --limit 10"),
+         cli_flags={"backend": "backend"}),
     Verb("references:search", "references", "search", "Discover", "Find References by the words in any text field, best first.",
          "Find References by the words in their title, authors, address, summary or captured text, best first. " + _FOUND + _REFERENCE_HELP,
          ("papyrus references search agent memory --limit 10", 'papyrus references search "climate bill" --status accepted'),
@@ -41,7 +46,6 @@ RETIRED_FLAGS = {
     ("references search", "cursor"): "is not available; see papyrus references search --help (pass --next-token).",
     ("references list", "order"): "is not available; see papyrus references list --help (--sort picks the order).",
     ("references list", "corpus-key"): "is not available; see papyrus references list --help.",
-    ("references list", "backend"): "is not available; see papyrus references list --help.",
 }
 
 

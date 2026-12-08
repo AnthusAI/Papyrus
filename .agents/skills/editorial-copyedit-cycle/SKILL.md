@@ -2,7 +2,7 @@
 name: editorial-copyedit-cycle
 description: >
   Copy-edit Papyrus articles against the site's editorial policies with Humanus:
-  `papyrus editorial check` (rule and judgment lanes), `papyrus editorial suggest`
+  `papyrus guidelines run-editorial-checks` (rule and judgment lanes), `papyrus guidelines suggest-rewrite`
   (rewrite options), a person's choice, then a new Papyrus version and, when
   authorized, a publish. Use when someone asks to check, lint, proofread or
   copy-edit a draft or recently published articles, to find AI-writing tells or
@@ -40,9 +40,9 @@ article editor.
 - **Load context and policies** before editing:
 
   ```bash
-  papyrus editorial context --backend cloud --section SECTION_ID --format json
-  papyrus editorial pack --section SECTION_ID
-  papyrus editorial policies list
+  papyrus guidelines show-editorial-context --backend cloud --section SECTION_ID --format json
+  papyrus guidelines show-policy-pack --section SECTION_ID
+  papyrus guidelines list-policies
   ```
 
   Omit `--section` for publication-wide work, or use the context command's
@@ -81,7 +81,7 @@ article editor.
 2. **Check** (read-only):
 
    ```bash
-   papyrus editorial check --draft draft.md --section <section> > check.json
+   papyrus guidelines run-editorial-checks --draft draft.md --section <section> > check.json
    ```
 
    The check runs everything a saved version gets, including the cross-story
@@ -123,8 +123,8 @@ article editor.
 4. **Suggest** for the findings worth fixing, or for any passage:
 
    ```bash
-   papyrus editorial suggest --draft draft.md --finding-id f-0123456789abcdef --note "shorter"
-   papyrus editorial suggest --draft draft.md --select "Exact passage from the draft."
+   papyrus guidelines suggest-rewrite --draft draft.md --finding-id f-0123456789abcdef --note "shorter"
+   papyrus guidelines suggest-rewrite --draft draft.md --select "Exact passage from the draft."
    ```
 
    The finding must come from the unchanged draft. A finding is rewritten as
@@ -151,7 +151,7 @@ article editor.
    `humanus check --draft draft.md --pack candidate.json --language en` (the pack needs
    `language` too) and show the person the
    hits. Only after approval, add it to the site:
-   `papyrus editorial policies add --file candidate.json --dry-run`, then without
+   `papyrus guidelines add-policies --file candidate.json --dry-run`, then without
    `--dry-run`.
 
 ## Save and publish
@@ -169,7 +169,7 @@ article editor.
   `save-version` writes unless `--dry-run` is passed. Run the dry run first, then
   the real save. Every save checks the new version. If that check fails (for
   example an authorization error under IAM), the save still stands. Re-run
-  `papyrus editorial check-version --item <lineage>-vN` from a signed-in session.
+  `papyrus guidelines check-version --item <lineage>-vN` from a signed-in session.
 - **Publish** only when a person authorized publishing these edits. Copy editing
   never publishes as a side effect:
 
@@ -188,12 +188,12 @@ article editor.
 
 ## Policies
 
-- `papyrus editorial pack [--section <section>]` prints the composed policy pack.
-- `papyrus editorial import --profile publications/<pub>/style-profile.yml`
+- `papyrus guidelines show-policy-pack [--section <section>]` prints the composed policy pack.
+- `papyrus guidelines import-style-profile --profile publications/<pub>/style-profile.yml`
   turns a legacy style profile's lexicon, banned phrases, patterns, checks and
   guidance into publication policies (`--replace` overwrites policies with the
   same key).
-- `papyrus editorial policies add --file pack.json [--dry-run]` creates or
+- `papyrus guidelines add-policies --file pack.json [--dry-run]` creates or
   versions policies from a policy pack, including judgment questions.
 - New policies, the AI-writing tells starter pack, drafted judgment questions and
   recalibration from editors' decisions are also in Administration → Editorial

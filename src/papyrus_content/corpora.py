@@ -329,7 +329,7 @@ def next_corpus_bootstrap_command(status: dict[str, Any]) -> str:
         )
     if not status["readiness"]["readyForAcceptedAnalysis"]:
         return (
-            f"poetry run papyrus references process-status --config <steering.yml> "
+            f"poetry run papyrus references show-process-status --config <steering.yml> "
             f"--corpus-key {status['key']} --status accepted"
         )
     return (

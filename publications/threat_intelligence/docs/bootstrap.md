@@ -34,7 +34,7 @@ AWS_PROFILE=<profile> PYTHONPATH=src python -m papyrus.cli system config check-a
 PYTHONPATH=src python -m papyrus.cli knowledge doctrine import-from-file --config corpora/example-publication-doctrine.yml
 PYTHONPATH=src python -m papyrus.cli knowledge sections import-from-file --config corpora/threat-intelligence-newsroom-sections.yml
 PYTHONPATH=src python -m papyrus.cli ops categories import-config --config corpora/papyrus-steering.yml
-PYTHONPATH=src python -m papyrus.cli knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml
+PYTHONPATH=src python -m papyrus.cli knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml
 PAPYRUS_SEED_PROFILE=threat-intelligence npm run seed:amplify
 ```
 
@@ -105,7 +105,7 @@ PYTHONPATH=src python -m papyrus_newsroom.cli knowledge-query \
 Vector index sync (after text attachments exist):
 
 ```bash
-PYTHONPATH=src python -m papyrus.cli knowledge vector-index --action sync
+PYTHONPATH=src python -m papyrus.cli knowledge corpus update-vector-index --action sync
 ```
 
 ## Newsroom sections

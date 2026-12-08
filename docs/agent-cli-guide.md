@@ -45,7 +45,7 @@ When the operator lane fails with `Error when retrieving token from sso: Token h
 ### Write by default, and which commands cannot dry-run
 Mutation commands **write unless you pass `--dry-run`**. `--apply` is rejected ("no longer accepts --apply"). `--help` never writes: it is answered before anything runs.
 
-Commands that write with **no `--dry-run`** (their `--help` says `Writes: yes, immediately`): `papyrus knowledge concepts import-types`, `papyrus knowledge concepts import-types`, `papyrus system deployments start-rebuild`, `papyrus system deployments upload-preview`, `papyrus system pages project` (only `--reconcile` takes `--dry-run`), `papyrus stories fire-triggers`, `papyrus guidelines check-version` (it stores its result with the version), `papyrus ideas generate-from-digest` (it files the ideas it makes), `papyrus references register`, `papyrus login` and `papyrus logout`. Never run one to see what it does. `--help` prints `Writes:` for every command; when it says `not stated`, assume the command writes immediately.
+Commands that write with **no `--dry-run`** (their `--help` says `Writes: yes, immediately`): `papyrus knowledge concepts import-relation-types`, `papyrus knowledge concepts import-relation-types`, `papyrus system deployments start-rebuild`, `papyrus system deployments upload-preview`, `papyrus system pages project` (only `--reconcile` takes `--dry-run`), `papyrus stories fire-triggers`, `papyrus guidelines check-version` (it stores its result with the version), `papyrus ideas generate-from-digest` (it files the ideas it makes), `papyrus references add-to-local-pod`, `papyrus login` and `papyrus logout`. Never run one to see what it does. `--help` prints `Writes:` for every command; when it says `not stated`, assume the command writes immediately.
 
 `papyrus system pages rerender --no-invalidate --dry-run` was seen to re-render the story's pages anyway on 5.100.0 (the flag is sent to the site's function, which acted on it). Preview a re-render with `papyrus system pages update-live --story LINEAGE --dry-run` instead.
 
@@ -207,37 +207,37 @@ Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node
 **Lane:** editor. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus references link --reference REFERENCE_ID --concept "License plate readers" --create --display-name "License plate readers" --dry-run
+papyrus references create-concept REFERENCE_ID --concept "License plate readers" --display-name "License plate readers" --dry-run
 ```
 
-This is the only way an editor makes a concept from the CLI; it links with the legacy `related_to`. For later References use `link-concept`. Without `--create` an unknown name stops with `No concept is named 'x'. Name an existing concept, or add --create to make it.`
+This is the only way an editor makes a concept from the CLI (a command-line command; the hosted tools never create a concept). For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
 
 ### Link a Reference to another Reference
 **Lane:** editor. **Version:** 5.100.0.
 
 ```sh
-papyrus references link --reference REFERENCE_A --to-reference REFERENCE_B --predicate supports --note "Same case, second source" --dry-run
+papyrus references link-reference REFERENCE_A --to REFERENCE_B --predicate supports --note "Same case, second source"
 ```
 
-Predicates: `related_to`, `cites`, `supports`, `contradicts`. There is no command to update or remove a link; running it again with new words replaces nothing for References (see "Not built yet").
+Predicates: `related_to`, `cites`, `supports`, `contradicts`. There is no command to update or remove a link; running it again with the same predicate changes nothing (see "Not built yet").
 
 ### Link two concepts
 **Lane:** editor. **Version:** 5.100.0.
 
 ```sh
-papyrus knowledge entities link --key CONCEPT_KEY --to OTHER_CONCEPT_KEY --note "Why they relate" --dry-run
+papyrus knowledge concepts link --key CONCEPT_KEY --to OTHER_CONCEPT_KEY --note "Why they relate" --dry-run
 ```
 
 ### Add an entity with its aliases, and merge a duplicate (operators)
 **Lane:** operator (`--auth iam`). **Version:** the release after 5.100. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus knowledge entities add --kind organization --name "National Transportation Safety Board" --alias NTSB --alias "The NTSB" --actor ai --dry-run
-papyrus knowledge entities duplicates --kind person
+papyrus knowledge concepts create --kind organization --name "National Transportation Safety Board" --alias NTSB --alias "The NTSB" --actor ai --dry-run
+papyrus knowledge concepts list-duplicates --kind person
 papyrus knowledge concepts merge person--musk --into person--elon-musk --revision 2026-12-07T10:00:00Z --dry-run
 ```
 
-`add` creates the accepted entity or finds it, adds every `--alias`, and refuses a name that duplicates an accepted entity of the kind (it names the entity to use). When a name is also the name of an entity of another kind, or of a concept, the command tags the entity and the ones it shares the name with with the **Disambiguation** concept, in code, so do not tag by hand. `duplicates` only reads: it lists the pairs the duplicate rules catch and the `merge` command for each. `merge` supersedes the duplicate (`--from`), keeps its name and aliases on the entity that stays (`--into`) and moves its item mentions and relations; afterwards run `knowledge entities registry`, `knowledge snapshot`, then `knowledge wiki sync` (the duplicate's page is left as it is: the sync never takes a page down). The knowledge run also asks the duplicate rules before it makes or accepts an entity: a candidate that is only another spelling is linked to the entity it duplicates and its name becomes an alias; one that only looks like a duplicate is held back with a proposal for a person.
+`add` creates the accepted entity or finds it, adds every `--alias`, and refuses a name that duplicates an accepted entity of the kind (it names the entity to use). When a name is also the name of an entity of another kind, or of a concept, the command tags the entity and the ones it shares the name with with the **Disambiguation** concept, in code, so do not tag by hand. `duplicates` only reads: it lists the pairs the duplicate rules catch and the `merge` command for each. `merge` supersedes the duplicate (`--from`), keeps its name and aliases on the entity that stays (`--into`) and moves its item mentions and relations; afterwards run `knowledge concepts write-registry`, `knowledge snapshot`, then `knowledge wiki sync` (the duplicate's page is left as it is: the sync never takes a page down). The knowledge run also asks the duplicate rules before it makes or accepts an entity: a candidate that is only another spelling is linked to the entity it duplicates and its name becomes an alias; one that only looks like a duplicate is held back with a proposal for a person.
 
 ### Link a Story to its References and to other Stories
 **Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
@@ -450,7 +450,7 @@ papyrus guidelines run-editorial-checks --body-file body.md --story LINEAGE
 papyrus guidelines check-version LINEAGE-v3
 papyrus stories check-lenses --story LINEAGE --static web
 papyrus stories list-link-problems --story LINEAGE
-papyrus references check-links --reference REFERENCE_ID
+papyrus references list-link-problems --reference REFERENCE_ID
 papyrus stories next-steps LINEAGE
 papyrus stories check-facts --story LINEAGE --worklist-file answers.yaml
 papyrus stories complete-step LINEAGE --step copy_edit --state done --note "Checked against the house rules"
@@ -772,7 +772,7 @@ Both group by section and Cyclotron label, not by concept cluster or Reference l
 
 | Exact text | Cause | Fix |
 | --- | --- | --- |
-| `usage: papyrus knowledge query [-h]` | Old CLI printed nothing else | Upgrade; `papyrus knowledge query --help` now prints the real usage |
+| `usage: papyrus knowledge corpus query [-h]` | Old CLI printed nothing else | Upgrade; `papyrus knowledge corpus query --help` now prints the real usage |
 | `User-session intake accepts source_uri, item_id, title, media_type and ingestion_rationale only.` | The catalog still has the `id` field `make-catalog` writes, or another extra field | Delete `id` (and anything else) from every item |
 | `Every source needs a title and ingestion rationale.` | `make-catalog` leaves `title` null and writes no rationale | Fill `title` and `ingestion_rationale` |
 | `Unknown --corpus-key: ai-ml-research` | `references prepare-catalog` reads a local steering file | Do not use `prepare-catalog` signed in; go straight to `create-from-catalog` |

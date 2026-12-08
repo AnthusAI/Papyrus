@@ -1986,7 +1986,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if forum is not None and key.startswith(f"{forum.thread_base}/") and key.endswith((".html", ".md")):
             return True    # a thread page, and its twin, goes when the thread stops being public
         if key.startswith(DATA_PREFIX):
-            return False   # the knowledge snapshot belongs to `papyrus knowledge snapshot`; reconcile leaves it alone
+            return False   # the knowledge snapshot belongs to `papyrus knowledge snapshot write`; reconcile leaves it alone
         if owns_public_data_key(key):
             return True
         if key.startswith(f"{home_page_lists.LIST_DIRECTORY}/") and key.endswith(".json"):

@@ -10,12 +10,11 @@ from importlib import resources
 from typing import Callable
 
 from .command_grammar import CommandLineError, _flag_items, _positional_label, _range, positional_is_optional, usage_line, verb_schema
-from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, GROUPS, GROUPS_BY_NAME, JOBS, LEGACY_ROUTES, OPERATOR_WRITE, Verb
+from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, GROUPS, GROUPS_BY_NAME, JOBS, OPERATOR_WRITE, Verb
 
 INTRO = "Papyrus: one command per call. Reads run on papyrus, writes on papyrus_write."
 # --- CLI front end (PPY-6326a5 slice): the papyrus CLI surface of the same help ---
 CLI_INTRO = "Papyrus: one command per line: papyrus <group> [<sub-noun>] <verb> [<id>] [--flag value]. [read] commands only read; [write] commands change the site."
-NOT_YET_MOVED = "Not yet in the new grammar (each answers --help):"
 # --- end CLI front end ---
 SYSTEM = (("help", "This list; papyrus <group> --help for a group."), ("guide", "Workflow recipes: papyrus guide --list."))
 
@@ -54,8 +53,6 @@ def _layer_2(path: tuple[str, ...], runnable: Callable[[Verb], bool], surface: s
                                   *(_positional_label(item, positional_is_optional(verb, item)) for item in verb.positionals)])
                 lines += [f"  {words}  [{verb.access}]", f"    {verb.summary}"]
     lines += ["", f"Flags and examples: papyrus {' '.join(path[:1])} <command> --help"]
-    if surface == "cli" and LEGACY_ROUTES.get(group.name):
-        lines += ["", NOT_YET_MOVED, *(f"  papyrus {group.name} {word}" for word in LEGACY_ROUTES[group.name])]
     return "\n".join(lines)
 
 

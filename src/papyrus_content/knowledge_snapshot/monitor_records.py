@@ -3,7 +3,7 @@
 A monitor (docs/monitoring-cloud.md) delivers pending ``Reference`` rows: a Hugging Face Hub model, say. Such a row is a
 **monitor record**. It counts in the weekly Knowledge Map (entities and their weekly trends; not the topic model's clusters) and is never a page: it is
 not a published item, the wiki sync makes no page for an entity only records mention, and the projection never sees it.
-Notable records are promoted by a person to normal items (``papyrus references promote``).
+Notable records are promoted by a person to normal items (``papyrus references promote-to-article``).
 
 ``load_monitor_records`` reads the records of a publication from the backend once (the weekly run's ``corpus-sync``
 stage) and ``write_records`` keeps them in a JSON file; every later command reads that file (``--monitor-records``), so

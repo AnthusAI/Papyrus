@@ -168,7 +168,7 @@ or cost becomes a real problem.
 
 **Python extras.** Base install = PyYAML, citeproc-py, `humanus`. `humanus` is a
 **base** dependency because the `papyrus` CLI imports it at import time
-(`papyrus editorial`, `papyrus_content/editorial_checks.py`), and the core editorial-checks function bundles it.
+(`papyrus guidelines`, `papyrus_content/editorial_checks.py`), and the core editorial-checks function bundles it.
 The `markus` extra is `anthus-markus`, Pillow and boto3 (the static Markus reader
 build needs base + `markus`; boto3 serves guest S3 media and the guest Cognito
 identity lane of `export-published --auth guest`). The `newsroom` extra is boto3, markitdown, tiktoken, tactus.

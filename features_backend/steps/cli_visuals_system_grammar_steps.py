@@ -1,7 +1,6 @@
 """Steps for features_backend/cli/cli-visuals-system-grammar.feature. The typing, exit code, error and help steps are those of cli-grammar-front-end.feature."""
 from __future__ import annotations
 
-import shlex
 from unittest.mock import patch
 
 from behave import given, then
@@ -23,13 +22,6 @@ def operator(context):
 @then('the CLI error shows the usage line "{text}"')
 def usage_shows(context, text):
     assert f"Usage: {text}" in context.grammar_cli.err, context.grammar_cli.err
-
-
-@then('the editorial command "{line}" is still served by the old commands')
-def old_dispatch(context, line):
-    from papyrus_content import grammar_cli
-
-    assert not grammar_cli.claims(shlex.split(line)[1:])
 
 
 @then('the command that ran is "{words}" with the flags "{flags}"')

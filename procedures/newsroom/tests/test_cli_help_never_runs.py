@@ -93,8 +93,7 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references register", "knowledge entities rename", "editorial pack"} <= routes
-    assert not {"ops", "images", "figures", "guidelines", "editorial check", "stories", "analysis", "cyclotron", "site", "pod", "account", "design-system", "login", "whoami", "doctor", "links", "auth"} & routes   # moved to the grammar (PPY-9ee137, PPY-7f1d9e)
+    assert not {"ops", "images", "figures", "guidelines", "editorial", "references", "knowledge", "stories", "analysis", "cyclotron", "site", "pod", "account", "design-system", "login", "whoami", "doctor", "links", "auth"} & {route.split()[0] for route in routes}   # moved to the grammar (PPY-9ee137, PPY-7f1d9e, legacy-routes slice)
 
 
 @pytest.mark.parametrize("flag", HELP_FLAGS)
@@ -140,9 +139,22 @@ def test_the_reported_cases(forbidden_world):
     assert forbidden_world == []
 
 
+@pytest.mark.parametrize("flag", HELP_FLAGS)
+def test_every_references_knowledge_and_guidelines_command_answers_help_with_its_usage_and_runs_nothing(forbidden_world, flag, monkeypatch):
+    """The commands that moved from the old dispatch: `--help` after their new words prints their usage and never calls the function they wrap."""
+    from papyrus_content.command_registry import GRAMMAR
+
+    called = []
+    monkeypatch.setattr("papyrus_content.grammar_cli._call_function", lambda verb, argv: called.append(verb.words) or 0)
+    for verb in (verb for verb in GRAMMAR if verb.cli_function and verb.noun in ("references", "knowledge", "guidelines")):
+        status, out, _ = run(cli.main, [*verb.path, flag])
+        assert status == 0 and f"Usage: papyrus {verb.words}" in out, (verb.words, out[:80])
+    assert called == [] and forbidden_world == []
+
+
 def test_a_group_lists_its_commands(forbidden_world):
-    for group, expected in (("knowledge", ["entities", "wiki", "query"]),
-                            ("references", ["show", "text", "approve"])):
+    for group, expected in (("knowledge", ["concepts", "wiki", "corpus"]),
+                            ("references", ["show", "read-text", "approve"])):
         status, out, _ = run(cli.main, [group, "--help"])
         assert status == 0
         for name in expected:
@@ -168,7 +180,7 @@ def test_help_needs_no_checkout_root(forbidden_world):
     assert status == 0 and out.startswith("papyrus stories list")
 
 
-@pytest.mark.parametrize("args", [["editorial", "bogus", "--help"], ["nonsense", "--help"]])
+@pytest.mark.parametrize("args", [["nonsense", "bogus", "--help"], ["nonsense", "--help"]])
 def test_unknown_commands_still_say_so_with_the_group_usage(forbidden_world, args):
     status, out, err = run(cli.main, args)
     assert status != 0

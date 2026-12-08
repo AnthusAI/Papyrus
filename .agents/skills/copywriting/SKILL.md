@@ -18,8 +18,8 @@ The order of the steps for a Story, and what comes next, is defined once in [doc
 ## Fetch guidance first
 
 ```bash
-papyrus editorial context --backend cloud --story STORY_LINEAGE --format json
-papyrus editorial pack
+papyrus guidelines show-editorial-context --backend cloud --story STORY_LINEAGE --format json
+papyrus guidelines show-policy-pack
 ```
 
 Then read the site's writing guidelines resolved for the Story's section, with the
@@ -90,7 +90,7 @@ Run the site's checks on your own draft and fix what you can before anyone sees
 it:
 
 ```bash
-papyrus editorial check --draft draft.md
+papyrus guidelines run-editorial-checks --draft draft.md
 ```
 
 Read `lanes`: if the judgment lane ran with zero detectors, or did not run,

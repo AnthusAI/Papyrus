@@ -52,18 +52,11 @@ def fenced_commands() -> list[tuple[int, bool, str]]:
     return found
 
 
-def is_legacy_route(words: list[str]) -> bool:
-    """A word of a moved group that the old dispatch still serves (references list, knowledge entities rename, knowledge concepts import-types)."""
-    from papyrus_content.command_registry import LEGACY_ROUTE_WORDS
-
-    return len(words) > 1 and ((words[0], words[1]) in LEGACY_ROUTE_WORDS or (len(words) > 2 and (words[0], f"{words[1]} {words[2]}") in LEGACY_ROUTE_WORDS))
-
-
 def resolve(words: list[str]) -> list[str] | None:
     from papyrus_content.command_registry import BY_PATH, CLI_GROUPS
 
     # A moved group's legacy routes are still in the old route tree.
-    if words[0] in CLI_GROUPS and not is_legacy_route(words):   # the words before the first flag name the command; its required flags come after
+    if words[0] in CLI_GROUPS:   # the words before the first flag name the command; its required flags come after
         for size in (3, 2, 1):
             if tuple(words[:size]) in BY_PATH:
                 return list(words[:size])
@@ -88,7 +81,7 @@ def usage_text(path: list[str]) -> str:
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if (path[0] in CLI_GROUPS and not is_legacy_route(path)) and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
+    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
         return usage_line(BY_PATH[tuple(path)], True)
     entry = usage_for_path(path)
     return entry.render() if entry is not None else ""
@@ -137,7 +130,7 @@ def test_every_fenced_command_exists_with_the_flags_it_uses(number, pending, lin
             continue
         from papyrus_content.command_registry import CLI_GROUPS
 
-        if flag in {"--json", "--body-file"} and path[0] in CLI_GROUPS and not is_legacy_route(path):   # the command line's own flags, on every grammar command
+        if flag in {"--json", "--body-file"} and path[0] in CLI_GROUPS:   # the command line's own flags, on every grammar command
             continue
         if flag in PENDING:
             assert pending, f"line {number}: {flag} is pending ({PENDING[flag]}) but this fence is not marked `pending`"
@@ -209,7 +202,8 @@ def test_the_priority_commands_document_their_real_flags():
         "references make-catalog": ["--input", "--output"],
         "references prepare-catalog": ["--catalog", "--output", "--corpus-key"],
         "references create-from-catalog": ["--catalog", "--corpus-key", "--status", "--dry-run", "--ingestion-rationale"],
-        "references link": ["--reference", "--to-reference", "--concept", "--create", "--predicate", "--dry-run"],
+        "references create-concept": ["--concept", "--display-name", "--note", "--dry-run"],
+        "references link-reference": ["--to", "--predicate", "--note"],
         "references link-concept": ["--concept", "--note"],
         "stories create": ["--title", "--type", "--section", "--stage", "--reference"],
         "stories save-revision": ["--version-id", "--reason", "--front-matter"],
@@ -225,7 +219,7 @@ def test_the_priority_commands_document_their_real_flags():
 
 
 def test_a_command_with_no_dry_run_says_it_writes_immediately():
-    for path in ("knowledge concepts import-types", "system deployments start-rebuild"):
+    for path in ("knowledge concepts import-relation-types", "system deployments start-rebuild"):
         text = usage_text(path.split())
         assert "NO --dry-run" in text, path
     assert "NO --dry-run" not in usage_text(["stories", "create"])
@@ -238,7 +232,7 @@ def run_main(args: list[str]) -> tuple[int, str, str]:
     return status, out.getvalue(), err.getvalue()
 
 
-@pytest.mark.parametrize("args", [["references", "link"], ["references", "make-catalog"]])
+@pytest.mark.parametrize("args", [["references", "create-from-catalog"], ["references", "make-catalog"]])
 def test_a_bare_command_prints_usage_with_the_error(args, monkeypatch):
     monkeypatch.delenv("PAPYRUS_SITE", raising=False)
     status, out, err = run_main(args)
@@ -271,7 +265,7 @@ def test_top_level_help_and_group_help_point_to_the_guide():
     status, out, _ = run_main(["references", "--help"])
     assert status == 0
     assert re.search(r"make-catalog\s+\S", out) and re.search(r"create-from-catalog\s+\S", out)
-    assert "Not yet in the new grammar" in out and "papyrus references list" in out
+    assert "Not yet in the new grammar" not in out and "Intake" in out and "list-duplicates" in out   # an operator command is listed under its stage, none is left in the old dispatch
 
 
 def test_the_docs_and_skills_point_to_the_guide():

@@ -218,9 +218,9 @@ def step_identity_not(context, text):
 
 @then("the archive command has the snapshot's options and the Monday of the week \"{monday}\"")
 def step_archive(context, monday):
-    snapshot = called(context, "knowledge snapshot")[0]
-    archive = called(context, "knowledge archive")[0]
-    assert snapshot[3:] == archive[3:] and archive[archive.index("--as-of") + 1] == monday
+    snapshot = called(context, "knowledge snapshot write")[0]
+    archive = called(context, "knowledge snapshot archive")[0]
+    assert snapshot[4:] == archive[4:] and archive[archive.index("--as-of") + 1] == monday
 
 
 @then('the wiki publish command was given "{flag}"')

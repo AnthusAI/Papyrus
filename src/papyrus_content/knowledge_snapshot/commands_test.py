@@ -1172,19 +1172,21 @@ def test_archive_runs_through_the_papyrus_cli_entry_point(client, tmp_path, monk
     from papyrus import cli
 
     published_run(client, tmp_path)
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")   # an operator command: it names its lane
     monkeypatch.setattr(commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))
     out = tmp_path / "site"
-    assert cli.main(["knowledge", "archive", "--out", str(out), "--as-of", "2026-10-19"]) == 0
+    assert cli.main(["knowledge", "snapshot", "archive", "--out", str(out), "--as-of", "2026-10-19"]) == 0
     assert (out / f"{HISTORY}/2026-10-19.json").is_file()
     assert "knowledge\tarchive\tcreated" in capsys.readouterr().out
     monkeypatch.setattr(commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))
-    assert cli.main(["knowledge", "archive", "--out", str(out), "--as-of", "2026-10-19", "--replace"]) == 0
+    assert cli.main(["knowledge", "snapshot", "archive", "--out", str(out), "--as-of", "2026-10-19", "--replace"]) == 0
 
 
-def test_the_cli_help_lists_the_archive_command():
-    from papyrus.operator import help_text
+def test_the_cli_help_lists_the_archive_command(capsys):
+    from papyrus import cli
 
-    assert "archive" in help_text.build_knowledge_parser().format_help()
+    assert cli.main(["knowledge", "snapshot"]) == 0
+    assert "archive" in capsys.readouterr().out
 
 
 # -- monitor records (docs/knowledge-cloud-run.md, "Monitor records"): the Hub counts in the map and makes no page ----------

@@ -26,7 +26,7 @@ Feature: An agent can use the Papyrus CLI without guessing
     And the printed text contains "Writes: yes, by default"
 
   Scenario: A command that cannot preview says so
-    When an agent runs "papyrus knowledge concepts import-types --help"
+    When an agent runs "papyrus knowledge concepts import-relation-types --help"
     Then the printed text contains "NO --dry-run"
 
   Scenario: A group lists its commands with a description each
@@ -34,11 +34,11 @@ Feature: An agent can use the Papyrus CLI without guessing
     Then the command succeeded
     And the printed text has a line for "acknowledge-run" followed by its description
 
-  Scenario: A moved group's help still lists the commands that have not moved
+  Scenario: A moved group's help lists its operator commands under their stage
     When an agent runs "papyrus references --help"
     Then the command succeeded
-    And the printed text contains "Not yet in the new grammar"
-    And the printed text contains "papyrus references make-catalog"
+    And the printed text contains "make-catalog"
+    And the printed text does not contain "Not yet in the new grammar"
 
   Scenario: A command run with no arguments prints its usage with the error
     When an agent runs "papyrus stories create" with no site and no arguments

@@ -1,4 +1,4 @@
-"""CLI entries: ``papyrus knowledge publish-run | snapshot | archive | entities ... | clusters ... | relations ...``.
+"""CLI entries: ``papyrus knowledge runs publish | snapshot | archive | entities ... | clusters ... | relations ...``.
 
 Every command that reads or writes the CMS takes ``--auth user|iam`` and ``--amplify-outputs FILE`` (or the
 ``PAPYRUS_GRAPHQL_AUTH`` and ``PAPYRUS_GRAPHQL_ENDPOINT`` variables), says on stderr which lane and endpoint it uses,
@@ -689,7 +689,7 @@ def knowledge_archive(flags: list[str]) -> None:
     """Archive this week's snapshot with the cluster identity of the latest run (see ``archive.py``)."""
     options = parse_options(flags)
     if options.get("reproject"):
-        raise ValueError("archive never re-projects pages; run `papyrus knowledge snapshot --reproject` for that.")
+        raise ValueError("archive never re-projects pages; run `papyrus knowledge snapshot write --reproject` for that.")
     context, data, snapshot_options = _snapshot_inputs(options)
     files = build_files(data, snapshot_options)
     try:
@@ -762,7 +762,7 @@ def knowledge_entities_rename(flags: list[str]) -> None:
     def build(options, node, client, rows, actor):
         name = normalize_string(options.get("name"))
         if not name:
-            raise EntityReviewError("knowledge entities rename requires --name <new name>.")
+            raise EntityReviewError("knowledge concepts rename requires --name <new name>.")
         return rename_patches(node, name, rows, now=utc_now())
 
     _review(flags, "rename", build)
@@ -772,7 +772,7 @@ def knowledge_entities_alias(flags: list[str]) -> None:
     def build(options, node, client, rows, actor):
         added, removed = normalize_string(options.get("add")), normalize_string(options.get("remove"))
         if bool(added) == bool(removed):
-            raise EntityReviewError("knowledge entities alias requires --add <name> or --remove <name> (one of them).")
+            raise EntityReviewError("knowledge concepts edit-aliases requires --add <name> or --remove <name> (one of them).")
         if removed:
             return alias_remove_patches(node, removed, actor=actor, now=utc_now())
         return alias_patches(node, added, rows, actor=actor, now=utc_now())
@@ -784,31 +784,31 @@ def knowledge_entities_describe(flags: list[str]) -> None:
     def build(options, node, client, rows, actor):
         text = normalize_string(options.get("text"))
         if not text:
-            raise EntityReviewError("knowledge entities describe requires --text <description>.")
+            raise EntityReviewError("knowledge concepts describe requires --text <description>.")
         return describe_patches(node, text, actor=actor, now=utc_now())
 
     _review(flags, "describe", build)
 
 
 def knowledge_entities_page(flags: list[str]) -> None:
-    """papyrus knowledge entities page --key K --set yes|no|machine --actor ai|human [--actor-name N] [--dry-run]
+    """papyrus knowledge concepts set-page --key K --set yes|no|machine --actor ai|human [--actor-name N] [--dry-run]
 
     An editor's decision whether the concept has a public page of its own, against the extractor's answer: ``yes`` gives it a page, ``no`` takes it away,
     ``machine`` hands the decision back to the extractor's answer. A knowledge run never changes it. The page appears or goes with the next ``wiki sync``."""
     def build(options, node, client, rows, actor):
         choice = (normalize_string(options.get("set")) or "").casefold()
         if choice not in PAGE_CHOICES:
-            raise EntityReviewError("knowledge entities page requires --set yes, no or machine.")
+            raise EntityReviewError("knowledge concepts set-page requires --set yes, no or machine.")
         return page_decision_patches(node, PAGE_CHOICES[choice], actor=actor, now=utc_now())
 
     _review(flags, "page", build)
 
 
 def knowledge_entities_accept_description(flags: list[str]) -> None:
-    """papyrus knowledge entities accept-description --key K --actor human [--actor-name N] [--dry-run]
+    """papyrus knowledge concepts accept-description --key K --actor human [--actor-name N] [--dry-run]
 
     A person accepts the description the entity already has, as it stands, so the wiki publishes it instead of the factual line. Only a person: the
-    command refuses ``--actor ai``. To accept words you typed yourself, ``knowledge entities describe --text ... --actor human`` does it in one step."""
+    command refuses ``--actor ai``. To accept words you typed yourself, ``knowledge concepts describe --text ... --actor human`` does it in one step."""
     def build(options, node, client, rows, actor):
         return accept_description_patches(node, actor=actor, now=utc_now())
 
@@ -816,7 +816,7 @@ def knowledge_entities_accept_description(flags: list[str]) -> None:
 
 
 def knowledge_entities_link(flags: list[str]) -> None:
-    """papyrus knowledge entities link --key CONCEPT --to CONCEPT --note TEXT [--dry-run]"""
+    """papyrus knowledge concepts link --key CONCEPT --to CONCEPT --note TEXT [--dry-run]"""
     from ..signed_in_concepts import knowledge_entities_link as link  # noqa: PLC0415
 
     select_backend(parse_options(flags))
@@ -833,7 +833,7 @@ def knowledge_entities_retype(flags: list[str]) -> None:
     identifier = normalize_string(options.get("key"))
     kind = normalize_string(options.get("kind"))
     if not identifier or not kind:
-        raise ValueError("knowledge entities retype requires --key <node key, id or lineage id> and --kind <new kind>.")
+        raise ValueError("knowledge concepts change-kind requires --key <node key, id or lineage id> and --kind <new kind>.")
     actor = actor_from_options(options, today(), command="knowledge entities retype")
     client = authoring_client(options)
     rows = client.list_records("SemanticNode")
@@ -851,7 +851,7 @@ def knowledge_entities_retype(flags: list[str]) -> None:
 
 
 def knowledge_entities_duplicates(flags: list[str]) -> None:
-    """papyrus knowledge entities duplicates [--kind KIND] [--json]
+    """papyrus knowledge concepts list-duplicates [--kind KIND] [--json]
 
     Read only. The pairs of accepted entities in which one duplicates the other by the duplicate rules (``entity_duplicates.py``), each with the rule, what the rule
     says to do (resolve or propose) and the merge command that would join them. The report a person reads before a cleanup."""
@@ -876,14 +876,14 @@ def _alias_values(flags: list[str]) -> list[str]:
 
 
 def knowledge_entities_add(flags: list[str]) -> None:
-    """papyrus knowledge entities add --kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]
+    """papyrus knowledge concepts create --kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]
 
     Create the accepted entity (or find it), add every alias, and tag the standard Disambiguation concept on it and on the entities it shares a name with when the
     name is ambiguous across kinds (``entity_add.py``). Refuses a name that duplicates an accepted entity (``entity_duplicates.py``). Needs AWS credentials (``--auth iam``)."""
     options = parse_options(flags)
     kind, name = normalize_string(options.get("kind")), normalize_string(options.get("name"))
     if not kind or kind is True or not name or name is True:
-        raise ValueError("knowledge entities add requires --kind <kind> and --name <name> (and --alias <name> once for each other name).")
+        raise ValueError("knowledge concepts create requires --kind <kind> and --name <name> (and --alias <name> once for each other name).")
     actor = actor_from_options(options, today(), command="knowledge entities add")
     corpus_id = normalize_string(options.get("corpus-id")) or (knowledge_corpus_id({"key": options["corpus-key"]}) if normalize_string(options.get("corpus-key")) else None)
     client = authoring_client(options)
@@ -924,7 +924,7 @@ def knowledge_entities_registry(flags: list[str]) -> None:
     options = parse_options(flags)
     out = _path_option(options, "out")
     if out is None:
-        raise ValueError("Pass --out FILE: the registry JSON for `papyrus knowledge extract-entities --registry`.")
+        raise ValueError("Pass --out FILE: the registry JSON for `papyrus knowledge runs extract-concepts --registry`.")
     vocabulary_file = _path_option(options, "vocabulary")
     vocabulary = read_vocabulary_kinds(vocabulary_file) if vocabulary_file else None
     client = authoring_client(options)
@@ -1009,7 +1009,7 @@ def knowledge_clusters_name(flags: list[str]) -> None:
     def build(options, proposal, actor):
         name = normalize_string(options.get("name"))
         if not name:
-            raise ClusterReviewError("knowledge clusters name requires --name <cluster name>.")
+            raise ClusterReviewError("knowledge proposals name-cluster requires --name <cluster name>.")
         return name_cluster_patches(proposal, name, now=utc_now())
 
     _review_cluster(flags, "name", build)

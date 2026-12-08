@@ -1,4 +1,4 @@
-"""Plan the entities and relations of monitor records (``papyrus knowledge publish-run --monitor-records FILE``).
+"""Plan the entities and relations of monitor records (``papyrus knowledge runs publish --monitor-records FILE``).
 
 Everything here is a source fact, so it is deterministic and skips the extractor and the AI review:
 

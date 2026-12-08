@@ -15,7 +15,7 @@ export BIBLICUS_WORKDIR=/path/to/biblicus-workdir
 poetry run papyrus --help
 poetry run papyrus assignments build-context --assignment <assignment-id>
 poetry run papyrus procedures execute-tactus 'return api_list{}'
-poetry run papyrus knowledge signals trend-report --corpus-key <key> --topic "<topic>" --sections culture,methods --json
+poetry run papyrus knowledge signals report-trends --corpus-key <key> --topic "<topic>" --sections culture,methods --json
 poetry run papyrus editions plan --date YYYY-MM-DD --sections culture,methods --section-budgets culture:2,methods:1 --signal-report <signal-report.json> --json
 poetry run papyrus assignments run-story-cycle --date YYYY-MM-DD --topic "<topic>" --category <category-key> --coverage-key <coverage.key> --sections culture,methods --section-budgets culture:2,methods:1 --through plan|research|reporting --json
 poetry run papyrus assignments story-cycle-output --run-id <coverage-theme-run-id> --json
@@ -132,7 +132,7 @@ poetry run papyrus knowledge topics import-config --config corpora/papyrus-steer
 poetry run papyrus knowledge sections import-from-file --config corpora/example-newsroom-sections.yml
 poetry run papyrus knowledge topics import-steering --config corpora/papyrus-steering.yml --corpus-key <key>
 poetry run papyrus assignments research-packets --assignment <assignment-id>
-poetry run papyrus knowledge signals trend-report --corpus-key <key> --topic "<topic>" --sections culture,methods --json
+poetry run papyrus knowledge signals report-trends --corpus-key <key> --topic "<topic>" --sections culture,methods --json
 poetry run papyrus assignments run-story-cycle --date YYYY-MM-DD --topic "<topic>" --category <category-key> --coverage-key <coverage.key> --sections culture,methods --section-budgets culture:2,methods:1 --through reporting --json
 poetry run papyrus assignments story-cycle-output --run-id <coverage-theme-run-id> --json
 poetry run papyrus assignments run-story-cycle --date YYYY-MM-DD --topic "<topic>" --category <category-key> --coverage-key <coverage.key> --sections culture,methods,business,law --section-budgets culture:2,methods:1,business:1,law:1 --through plan|research|reporting [--refresh-packets] --json
@@ -199,10 +199,10 @@ Knowledge search quick recipes:
 
 ```bash
 # General semantic knowledge search
-poetry run papyrus knowledge query --query "text classifier benchmarking" --max-tokens 600 --format both
+poetry run papyrus knowledge corpus query --query "text classifier benchmarking" --max-tokens 600 --format both
 
 # Section-anchored semantic knowledge search (section anchor)
-poetry run papyrus knowledge query --query "AI in games" --anchor newsroomSection:technology --max-tokens 600 --format structured
+poetry run papyrus knowledge corpus query --query "AI in games" --anchor newsroomSection:technology --max-tokens 600 --format structured
 
 # Build the exact section-aware assignment agent context used by research/reporting
 poetry run papyrus assignments build-assignment-agent-context --assignment-id <assignment-id> --max-tokens 4000 --recent-days 30

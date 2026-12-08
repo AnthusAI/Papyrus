@@ -86,4 +86,4 @@ def test_step_templates_print_grammar_commands():
             continue
         words = line.split()
         if words[1] == "stories":
-            assert tuple(words[1:3]) in BY_PATH or words[2] in __import__("papyrus_content.command_registry", fromlist=["LEGACY_ROUTES"]).LEGACY_ROUTES["stories"], line
+            assert tuple(words[1:3]) in BY_PATH, line

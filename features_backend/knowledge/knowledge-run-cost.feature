@@ -5,7 +5,7 @@ Feature: What the cloud knowledge run costs
   rate for US East) and of the language-model calls it made, read from the usage the
   model API reported and priced from the model price table. The last stage adds the
   stages up into one run-level row and a report in the state bucket, and an operator
-  reads all of it with `papyrus knowledge runs`. The figures are estimates, never a
+  reads all of it with `papyrus knowledge runs list`. The figures are estimates, never a
   bill. A figure that cannot be known is recorded as null with the reason, not as zero,
   and a problem in the accounting never fails a stage.
 
@@ -63,12 +63,12 @@ Feature: What the cloud knowledge run costs
 
   Scenario: The runs command prints each run and stage with cost and duration
     Given every stage of the run has succeeded
-    When an operator lists the runs with "papyrus knowledge runs --site shipped --last 3"
+    When an operator lists the runs with "papyrus knowledge runs list --site shipped --last 3"
     Then the output starts with the week, the execution, the status and the total cost
     And the output has a line for every stage with its time and cost
 
   Scenario: The runs command can print JSON and limits how many runs it shows
     Given every stage of the run has succeeded
     And every stage of execution "manual-2" has succeeded
-    When an operator lists the runs with "papyrus knowledge runs --site shipped --last 1 --json"
+    When an operator lists the runs with "papyrus knowledge runs list --site shipped --last 1 --json"
     Then the output is JSON for 1 run with its total cost

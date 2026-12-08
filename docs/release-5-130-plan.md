@@ -63,17 +63,17 @@ new PolicyStatement({ effect: Effect.ALLOW, actions: ["sqs:SendMessage"], resour
 
 ### 1.4 Build role: scheduler, queue and monitoring reads, PassRole to the scheduler only [repo: already covered by AdministratorAccess, nothing written]
 
-- **Who:** the Amplify build role that runs `papyrus agents schedules --site <brand>` in the site's production build (`infra/amplify-app-shell/lib/build-specs.ts`, `scheduleSync`).
+- **Who:** the Amplify build role that runs `papyrus procedures sync-schedules --site <brand>` in the site's production build (`infra/amplify-app-shell/lib/build-specs.ts`, `scheduleSync`).
 - **Why:** it reconciles one EventBridge Scheduler entry per switched-on agent that names a schedule, and reads the router publication through the monitoring table. It never creates a group or role.
 - **Where, as built (2026-11-17):** no statement was written. The production build of every app-shell site with a `cms` section runs as that app's `AmplifyServiceRole`
   (`iamServiceRole: cmsServiceRole.roleArn` on the `App`, `infra/amplify-app-shell/lib/amplify-app-shell.ts`), and that role carries the managed `AdministratorAccess`
-  policy (documented risk). `infra/amplify-app-shell/examples/machines-on-machines.site.json` is a `cms` site, its production spec runs `papyrus agents schedules`
+  policy (documented risk). `infra/amplify-app-shell/examples/machines-on-machines.site.json` is a `cms` site, its production spec runs `papyrus procedures sync-schedules`
   as that role (`build-specs.ts`, `scheduleSync`), and the only deny on the role is the shared tier's (`shared-stack-deny.ts`, `papyrus-shared-*` resources), which
   the site's own queue, schedule group and scheduler role (`papyrus-machines-on-machines-*`) are not. So `sqs:GetQueueUrl`, the scheduler actions, `iam:PassRole` to the scheduler
   role and the monitoring-table read are all allowed already. The statements below are the least the step needs, kept as the reference if the role is ever narrowed; a
   narrower role is the point at which they become a template change.
   **[verify on deploy]** I ran no AWS command: that MoM's live app uses this role (that it was created from this template, not by hand) is read from the template and the example
-  config, not from the account. `papyrus agents schedules --dry-run` run by the build role is the check, and it needs no change to any role.
+  config, not from the account. `papyrus procedures sync-schedules --dry-run` run by the build role is the check, and it needs no change to any role.
 
 ```json
 [
@@ -94,12 +94,12 @@ new PolicyStatement({ effect: Effect.ALLOW, actions: ["sqs:SendMessage"], resour
 ]
 ```
 
-The last two names (the table's name, the parameter's name) are what `papyrus automations run` reads today; I did not look them up and the final text must copy them from that code path.
+The last two names (the table's name, the parameter's name) are what `papyrus procedures run` reads today; I did not look them up and the final text must copy them from that code path.
 The group-level `scheduler:*` on the pipeline role (`infra/pipeline/papyrus-stack-pipeline.yaml`, `schedule/default/papyrus-*`) is for stack deploys and is not this.
 
 ### 1.5 Signed-in admin: write the policy body [repo: written, not a storage rule]
 
-- **Who:** the signed-in admin's Cognito group role (identity pool), used by `papyrus agents set-rung --apply` (`src/papyrus_content/agent_policy/store.py` through `story_images.user_lane_s3_client`).
+- **Who:** the signed-in admin's Cognito group role (identity pool), used by `papyrus procedures set-rung --apply` (`src/papyrus_content/agent_policy/store.py` through `story_images.user_lane_s3_client`).
 - **Why:** `--apply` puts `tenants/<tenant>/site/agents/<version>.json` in the site's media bucket (`site_store.py`). Until the grant exists the call stops with S3 `AccessDenied` and writes nothing.
 - **Can `defineStorage` say it?** No. `amplify/storage/resource.ts` grants admins `media/*`, `newsroom/*`, `corpora/*` (read) and `preview/*` (read); a rule takes a prefix ending in `/*`, and
   `tenants/*/site/agents/*` has a wildcard in the middle. The repo's mechanism for a grant a storage rule cannot express is an IAM statement in `amplify/site-backend.ts`
@@ -152,7 +152,7 @@ Ordering:
 6. **The window** (quiet: no MoM publish, nobody saves guidelines). **MoM only.** Merge the MoM bump and the engine PR that lifts the hold (runner, and the router if held) together. Until both have finished, MoM runs are refused, never doubled. Other sites' runs
    are refused too while the runner is the new one and their backends are old, so **this is the cost of one shared runner**: every other site that runs procedures must already be on 5.129.0 and be bumped in the same window, or accept refused runs until its own bump. Sites with no procedures or automations are unaffected.
 7. **MoM:** `papyrus system content convert-guideline-files --apply` as the signed-in admin; `resolve` for the publication, one section and one language; `export`; `convert` again shows `already_files`.
-8. **MoM:** one real run ends with an outcome word (a translation); re-read the trigger row counts and re-run anything refused with `papyrus automations run`.
+8. **MoM:** one real run ends with an outcome word (a translation); re-read the trigger row counts and re-run anything refused with `papyrus procedures run`.
 9. **Once-only check** on MoM: start the same wake key twice; one run record, the second answer `duplicate`. Record it on PPY-a5513c and PPY-567bf9.
 10. **Then, with the 1.4 and 1.5 grants in place:** the first-agent steps in [releasing](releasing.md#the-first-agent-rating-on-machines-on-machines-ppy-d85860) (head index check, `adopt` dry run then real, `set-rung --rung observe --reason`, schedule link). The model key is **not** rotated, so the run will fail closed with "The run has no model key". That is a correct stop, not a failure of the release; it means no first run until the key is replaced.
 11. **Other sites** (Shipped, Pilobolus, Threat Intelligence, Data Parade; Anth.us only on explicit instruction): bump and convert, one per window, before their next procedure run. They are on 5.106.0 or older, so each needs stepped bumps first.
@@ -202,7 +202,7 @@ During and after:
 
 ## 6. Checks run for this plan
 
-- `papyrus agents validate --dir src/papyrus_content/agent_definitions/core --core src/papyrus_content/agent_definitions/core` returns `ok: true` with one definition, `rate` (responsibility `rate`; operations `guidelines_resolve` at observe, `ratings_set` at draft). `rate_items` is in `src/papyrus_content/data/corpora/papyrus-required-procedures.json` and `data/procedures/rate_items.tac`, so a core definition naming it does not break builds.
+- `papyrus procedures validate-definitions --dir src/papyrus_content/agent_definitions/core --core src/papyrus_content/agent_definitions/core` returns `ok: true` with one definition, `rate` (responsibility `rate`; operations `guidelines_resolve` at observe, `ratings_set` at draft). `rate_items` is in `src/papyrus_content/data/corpora/papyrus-required-procedures.json` and `data/procedures/rate_items.tac`, so a core definition naming it does not break builds.
 - Develop CI: green on the last code commit (above).
 
 ## 7. Open questions for Ryan

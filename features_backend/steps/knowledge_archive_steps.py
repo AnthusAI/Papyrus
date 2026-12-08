@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 from datetime import date
@@ -18,7 +19,6 @@ from papyrus_content.knowledge_snapshot.archive import (  # noqa: E402
     ArchiveError, HISTORY_INDEX_FILE, archive_entry, build_entry, entry_file,
 )
 from papyrus_content.knowledge_snapshot.builder import build_files  # noqa: E402
-from papyrus_content.knowledge_snapshot.commands import KNOWLEDGE_COMMANDS  # noqa: E402
 from papyrus_content.knowledge_snapshot.model import Cluster, KnowledgeData, SnapshotOptions  # noqa: E402
 from papyrus_content.projection.writers import LocalDirectoryWriter  # noqa: E402
 
@@ -185,16 +185,17 @@ def step_nothing_archived(context):
     assert _writer(context).list("") == []
 
 
-@when('the operator runs "papyrus knowledge archive {arguments}" on the command line')
+@when('the operator runs "papyrus knowledge snapshot archive {arguments}" on the command line')
 def step_cli_archive(context, arguments):
     from unittest import mock
 
     from papyrus import cli
 
     received = []
-    with mock.patch.dict(KNOWLEDGE_COMMANDS, {"archive": lambda flags: received.append(flags)}), \
-            mock.patch.object(cli.content_cli, "load_dotenv", lambda: None):
-        code = cli.main(["knowledge", "archive", *arguments.split()])
+    with mock.patch("papyrus_content.knowledge_snapshot.commands.knowledge_archive", lambda flags: received.append(flags)), \
+            mock.patch.dict(os.environ, {"PAPYRUS_GRAPHQL_AUTH": "iam"}), \
+            mock.patch.object(cli.content_cli, "load_dotenv", lambda: None):   # an operator command: the run names its lane
+        code = cli.main(["knowledge", "snapshot", "archive", *arguments.split()])
     _state(context)["cli"] = {"code": code, "received": received}
 
 
@@ -207,6 +208,12 @@ def step_cli_received(context, arguments):
 
 @then("the knowledge help lists the archive command")
 def step_cli_help(context):
-    from papyrus.operator import help_text
+    import io
+    from contextlib import redirect_stdout
 
-    assert "archive" in help_text.build_knowledge_parser().format_help()
+    from papyrus import cli
+
+    out = io.StringIO()
+    with redirect_stdout(out):
+        assert cli.main(["knowledge", "snapshot"]) == 0
+    assert "archive" in out.getvalue()

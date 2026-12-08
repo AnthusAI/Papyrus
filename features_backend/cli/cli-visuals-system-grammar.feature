@@ -26,10 +26,11 @@ Feature: images, figures, guidelines and system run on the papyrus grammar from 
     When the person types "papyrus ops content publish --id story-v3"
     Then the CLI error says "'ops content publish' is now 'stories publish'."
 
-  Scenario: A former editorial command points to the guidelines group while the other editorial commands stay
+  Scenario: Every former editorial command points to the guidelines group
     When the person types "papyrus editorial languages"
     Then the CLI error says "'editorial languages' is now 'guidelines list-languages' or 'guidelines set-languages'."
-    And the editorial command "papyrus editorial pack" is still served by the old commands
+    When the person types "papyrus editorial pack"
+    Then the CLI error says "'editorial pack' is now 'guidelines show-policy-pack'."
 
   Scenario: Operator commands need operator credentials
     When the person types "papyrus system pages project --all"

@@ -152,7 +152,7 @@ export function buildEditorialContext(publication: EditorialRecord, scope: Edito
   return { ...payload, contextHash: digest(JSON.stringify(canonical(payload))), resolvedAt: new Date().toISOString() };
 }
 
-/** Private source adapter for the same deterministic contract exposed by papyrus editorial context. */
+/** Private source adapter for the same deterministic contract exposed by papyrus guidelines show-editorial-context. */
 export async function resolveEditorialContext(client: EditorialClient, options: EditorialOptions) {
   if (!options.endpoint) throw new Error("Explicit publication endpoint is required for hosted editorial context.");
   const corpora = ownCorpora(await pages(client, "KnowledgeCorpus", "listKnowledgeCorporaByRoleAndName", { role: "canonical" }), options.tenantId);

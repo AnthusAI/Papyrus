@@ -1,4 +1,4 @@
-"""`papyrus procedures list|show|list-runs|run` and `papyrus knowledge query` signed in: no AWS credentials, no boto3. Synthetic data."""
+"""`papyrus procedures list|show|list-runs|run` and `papyrus knowledge corpus query` signed in: no AWS credentials, no boto3. Synthetic data."""
 import json
 import sys
 from contextlib import redirect_stderr, redirect_stdout
@@ -148,13 +148,14 @@ def test_signed_out_with_the_iam_lane_named_keeps_the_operator_path(tmp_path, mo
             run_command("list", [])
 
 
-# --- papyrus knowledge query ---------------------------------------------------------------------------------
+# --- papyrus knowledge corpus query ---------------------------------------------------------------------------------
 
 RESULT = {"context": {"text": "synthetic context"}, "debug": {}, "provenance": {}}
 
 
 def knowledge(env, monkeypatch, *argv):
     from papyrus import cli
+    import papyrus_knowledge_query.cli  # noqa: F401 - loaded before the patches, so it binds the real IAM signer
     for name in [m for m in sys.modules if m == "boto3" or m == "botocore" or m.startswith(("boto3.", "botocore."))]:
         monkeypatch.delitem(sys.modules, name)
     monkeypatch.setitem(sys.modules, "boto3", None)
@@ -183,7 +184,7 @@ def knowledge(env, monkeypatch, *argv):
          patch("papyrus_knowledge_query.cli.urllib.request.urlopen", fake_urlopen), \
          redirect_stdout(out), redirect_stderr(err):
         try:
-            code = cli.main(["knowledge", "query", *argv])
+            code = cli.main(["knowledge", "corpus", "query", *argv])
         except SystemExit as stop:
             code = stop.code
     return code, out.getvalue(), err.getvalue(), seen

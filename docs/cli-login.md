@@ -281,11 +281,11 @@ An editor's token can read the concepts and links of a site and write none of th
 | Command | Route |
 | --- | --- |
 | `papyrus knowledge sections link-concept --section S --concept NAME --create [--display-name TEXT]` | `createEditorConcept(name, displayName)` |
-| `papyrus knowledge entities accept\|reject\|rename\|alias\|describe\|accept-description\|page --key K --actor ai\|human ...` | `applyKnowledgeReview(patches)` |
-| `papyrus knowledge entities link --key A --to B --note TEXT` | `createConceptLink` (the words are required) |
-| `papyrus references link --reference R (--to-reference R2 \| --concept NAME [--create]) [--predicate P] [--note TEXT]` | `createReferenceLink` |
+| `papyrus knowledge concepts rename\|edit-aliases\|describe\|accept-description\|set-page --key K --actor ai\|human ...` and `papyrus knowledge proposals approve\|reject` | `applyKnowledgeReview(patches)` |
+| `papyrus knowledge concepts link --key A --to B --note TEXT` | `createConceptLink` (the words are required) |
+| `papyrus references link-reference R --to R2 [--predicate P] [--note TEXT]` and `papyrus references create-concept R --concept NAME [--display-name TEXT] [--note TEXT]` | `createReferenceLink` |
 
-All of them write unless `--dry-run`, and `--help` sends nothing. A review may change only a node's name, aliases, description, status and review marks, and a link's confirmation; it cannot change a kind, a key or another model. `knowledge entities retype`, `add` and `merge` still need AWS credentials (`--auth iam`).
+All of them write unless `--dry-run`, and `--help` sends nothing. A review may change only a node's name, aliases, description, status and review marks, and a link's confirmation; it cannot change a kind, a key or another model. `knowledge concepts change-kind`, `add` and `merge` still need AWS credentials (`--auth iam`).
 
 **Where a decision was made is on the record.** A person may decide from the CLI, but a script or agent can work inside the same session, so the site stamps `via` on what it writes, from the sign-in client the token was issued to (Cognito signs it): `cli`, `newsroom`, or `signed-in` on a site that has not named its CLI client (`cliOnFederationClient`) and so cannot tell. On a link: `metadata.addedVia` and `metadata.decidedVia`. On a review mark in a node's change reason: `via` on the reviewer. The call cannot choose it: a mark it claims for the Newsroom is stamped `cli`, and a mark it leaves unchanged keeps the place it was made. The console shows words written through the CLI as "Written by an editor on <date> through the CLI". This does not make a CLI decision count for less (a person's `--actor human` is a person's review), and it does not change the Cyclotron's accept and reject counts; it makes the record tell the truth. Votes and ratings are different and stricter (`curation-caller.ts`): a vote from a CLI session is recorded as an agent's.
 
@@ -317,7 +317,7 @@ login to run a newsroom command from any directory. The CLI chooses the site in 
 5. **The only signed-in site.** With several signed in and none chosen, the error lists them and shows the flag; the CLI never guesses.
 
 The flag is a leading global because a trailing `--site` already means something else for several commands (`stories backfill-reference-links`
-and `references auto-accept` take a publication key, `references search` takes a host, `system pages write-home-page-snapshot` takes a key). Only
+and `references accept-automatically` take a publication key, `references search` takes a host, `system pages write-home-page-snapshot` takes a key). Only
 the leading position is read as the global choice; those commands keep their own option. A token still goes only to the
 registered site that owns the endpoint, as in [How a request picks its session](#how-a-request-picks-its-session).
 

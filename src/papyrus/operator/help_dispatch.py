@@ -18,11 +18,6 @@ from papyrus_content.command_help import HELP_FLAGS, ported_commands, wants_help
 Tree = dict[str, "Tree"]
 
 CONTENT_GROUPS: tuple[str, ...] = ()
-REFERENCE_EXTRAS = ("register", "capture-transcripts", "repair-titles", "capture-thumbnails",
-                    "curate-recent", "summaries", "summarize", "summarize-batch", "summary-cleanup-legacy", "quality", "title-subtitle")
-KNOWLEDGE_EXTRAS = ("query", "vector-index", "signals", "publish-run", "snapshot", "archive", "topic-config", "extract-entities",
-                    "cloud-run", "runs")
-KNOWLEDGE_PREFIXED = ("entities", "clusters", "run", "wiki")
 
 
 def _leaves(names) -> Tree:
@@ -31,18 +26,7 @@ def _leaves(names) -> Tree:
 
 def route_tree() -> Tree:
 
-    knowledge_names = ported_commands("knowledge")
-    knowledge: Tree = _leaves(KNOWLEDGE_EXTRAS)
-    knowledge["ontology"] = _leaves(ported_commands("ontology"))
-    knowledge["topics"] = _leaves(ported_commands("categories"))
-    knowledge["concepts"] = _leaves(ported_commands("relations"))
-    knowledge["corpus"] = {"export": {}}
-    for prefix in KNOWLEDGE_PREFIXED:
-        knowledge[prefix] = _leaves(name[len(prefix) + 1:] for name in knowledge_names if name.startswith(prefix + "-"))
     tree: Tree = {
-        "references": _leaves({*REFERENCE_EXTRAS, *ported_commands("references")}),
-        "knowledge": knowledge,
-        "editorial": _leaves({*ported_commands("editorial"), "context"}),
     }
     for group in CONTENT_GROUPS:
         tree[group] = _leaves(ported_commands(group))
@@ -130,24 +114,6 @@ def _command_text(path: list[str]) -> str:
     return "\n".join(lines)
 
 
-def _print_parser_command_help(path: list[str]) -> bool:
-    """The argparse usage of `references list` and friends, where the group has a parser."""
-    from papyrus.operator import help_text
-
-    builders = {"references": help_text.build_references_parser,
-                "knowledge": help_text.build_knowledge_parser, "editorial": help_text.build_editorial_parser}
-    builder = builders.get(path[0])
-    if builder is None or len(path) != 2:
-        return False
-    parser = builder()
-    for action in parser._actions:
-        choices = getattr(action, "choices", None)
-        if choices and path[1] in choices:
-            choices[path[1]].print_help()
-            return True
-    return False
-
-
 def answer_help(args: list[str]) -> int | None:
     """Print usage and return the exit status when `args` asks for help; None when it does not."""
     if not wants_help(args):
@@ -177,11 +143,7 @@ def answer_help(args: list[str]) -> int | None:
         else:
             print(_group_text(resolved, node))
         return 0
-    from papyrus.operator.command_usage import usage_for_path
-
-    # The usage table first; the group's argparse stub (`usage: papyrus knowledge query [-h]`) only for a command nobody has described.
-    if usage_for_path(resolved) is not None or not _print_parser_command_help(resolved):
-        print(_command_text(resolved))
+    print(_command_text(resolved))
     return 0
 
 

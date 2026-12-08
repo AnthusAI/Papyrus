@@ -43,7 +43,11 @@ class StaffDiscovery:
                                                               includeArchived=includeArchived, language=language), sort, limit, nextToken)
 
     def reference_list(self, principal, *, status=None, section=None, minStars=None, minPrediction=None, since=None, sort="quality", limit=20,
-                       nextToken=None) -> dict:
+                       nextToken=None, backend=None) -> dict:
+        if backend is not None:   # --backend is the command line's choice of where to list from; the grammar takes it out before the tool runs
+            from .mcp_tools import InvalidArgument
+
+            raise InvalidArgument("Invalid argument: backend. It is only available on the command line.", field="backend")
         return self._discover(principal, "references", None, dict(status=status, section=section, minStars=minStars, minPrediction=minPrediction, since=since),
                               sort, limit, nextToken)
 

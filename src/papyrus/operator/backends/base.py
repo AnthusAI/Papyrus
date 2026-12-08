@@ -47,7 +47,7 @@ class OperatorBackend(ABC):
     corpus_key: str,
     reference_id: str | None = None,
   ) -> None:
-    raise OperatorError("papyrus references register is only supported for --backend local")
+    raise OperatorError("papyrus references add-to-local-pod is only supported for --backend local")
 
 
 def load_fixture_json(fixture_root: Path, filename: str) -> dict[str, Any]:

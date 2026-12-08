@@ -30,7 +30,7 @@ def relations_import_types(flags: list[str]) -> None:
 
 def relations_backfill(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "knowledge concepts backfill")
+    apply = resolve_mutation_apply(options, "knowledge concepts backfill-relations")
     config_path = options.get("config") or str(DEFAULT_RELATION_TYPES_PATH)
     relation_types = load_semantic_relation_type_seeds(config_path)
     client, _ = create_authoring_client()
@@ -66,7 +66,7 @@ def relations_backfill(flags: list[str]) -> None:
 
 
 def relations_migrate_concept_tags(flags: list[str], *, client: Any = None) -> None:
-    """papyrus relations migrate-concept-tags [--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]
+    """papyrus knowledge concepts migrate-tags [--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]
 
     Moves the stories' and References' concept tags from the legacy `related_to` to `tagged_with` (src/papyrus_content/concept_tag_migration.py). DRY RUN IS THE
     DEFAULT: it writes nothing and prints the counts by subject kind, state and provenance, and a sample. `--apply` writes each `tagged_with` row, then retires the

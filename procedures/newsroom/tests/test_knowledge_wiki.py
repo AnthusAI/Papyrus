@@ -577,16 +577,18 @@ def test_the_wiki_settings_are_checked():
 
 def test_the_operator_command_routes_wiki_sync_and_publish(monkeypatch):
     from papyrus import cli
+    from papyrus_content.knowledge_wiki import commands
 
     calls = []
-    monkeypatch.setattr(cli, "_delegate_content", lambda group, command, flags: calls.append((group, command, flags)))
-    assert cli._map_knowledge("wiki", ["sync", "--apply"]) == 0 and cli._map_knowledge("wiki", ["publish", "--all-drafts", "--actor", "ai"]) == 0
-    assert calls == [("knowledge", "wiki-sync", ["--apply"]), ("knowledge", "wiki-publish", ["--all-drafts", "--actor", "ai"])]
-    with pytest.raises(ValueError, match="sync or publish"):
-        cli._map_knowledge("wiki", [])
+    monkeypatch.setattr(commands, "knowledge_wiki_sync", lambda flags: calls.append(("sync", flags)))
+    monkeypatch.setattr(commands, "knowledge_wiki_publish", lambda flags: calls.append(("publish", flags)))
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")   # an operator command: the run names its lane
+    assert cli.main(["knowledge", "wiki", "sync", "--apply"]) == 0 and cli.main(["knowledge", "wiki", "publish", "--all-drafts", "--actor", "ai"]) == 0
+    assert calls == [("sync", ["--apply"]), ("publish", ["--all-drafts", "--actor", "ai"])]
+    assert cli.main(["knowledge", "wiki"]) == 0   # the sub-noun lists its two commands
     from papyrus_content.cli import is_ported_command
 
-    assert is_ported_command("knowledge", "wiki-sync") and is_ported_command("knowledge", "wiki-publish")
+    assert not is_ported_command("knowledge", "wiki-sync") and not is_ported_command("knowledge", "wiki-publish")   # the old dispatch no longer serves them
 
 
 def test_markus_accepts_the_include_directive_so_a_page_can_be_saved(client):
