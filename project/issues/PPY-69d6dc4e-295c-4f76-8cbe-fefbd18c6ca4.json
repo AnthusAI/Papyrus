@@ -3,20 +3,27 @@
   "title": "SiteBrand setting: editions on/off (default off), shared by reader, CLI and agents",
   "description": "Add a typed SiteBrand option (for example editions: { enabled: boolean }) defaulting to off, plus the Python-side reader of the same setting from papyrus.config. Off on every site today. Keep it minimal (YAGNI).",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-b21e0548-8274-40a4-8f23-e1c10104c439",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "195513ce-65ba-4350-a4fa-e2717fdf4f0a",
+      "author": "home",
+      "text": "Done on develop: lib/site-brand.ts defines the typed `editions?: { enabled: boolean }` brand option, off unless enabled, with PAPYRUS_EDITIONS_ENABLED deciding when the brand sets nothing (c710de33b, #346); editionsEnabled() is read by the reader.",
+      "created_at": "2026-12-08T22:05:15.373937Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-19T12:00:34.920243Z",
-  "updated_at": "2026-10-19T12:00:34.920631Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T22:05:15.508910Z",
+  "closed_at": "2026-12-08T22:05:15.508870Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},
-  "agent": null,
   "agent_assignment": null
 }
