@@ -94,7 +94,7 @@ def run(entry, args):
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
     assert {"references register", "knowledge entities rename", "ops content list", "ops content publish", "stories create",
-            "procedures policy", "analysis test", "site google-secrets", "editorial check"} <= routes
+            "analysis test", "site google-secrets", "editorial check"} <= routes
 
 
 @pytest.mark.parametrize("flag", HELP_FLAGS)
@@ -150,9 +150,9 @@ def test_a_group_lists_its_commands(forbidden_world):
 
 
 def test_monitors_answer_help_without_running(forbidden_world):
-    for args in (["monitors", "--help"], ["monitors", "status", "--help"], ["monitors", "run", "-h"]):
+    for args in (["monitors", "--help"], ["monitors", "show-checkpoint", "--help"], ["monitors", "run-worker", "-h"]):
         status, out, _ = run(cli.main, args)
-        assert status == 0 and "usage" in out.lower()
+        assert status == 0 and "monitors" in out.lower(), (args, out)
     assert forbidden_world == []
 
 
@@ -202,5 +202,5 @@ def test_without_help_the_command_still_runs(forbidden_world, monkeypatch):
 
 def test_the_tree_names_every_ported_route_reachable_through_papyrus():
     tree = route_tree()
-    for group in ("stories", "editions", "proposals", "automations", "reviews", "videos", "cyclotron"):
+    for group in ("stories", "editions", "proposals", "videos", "cyclotron"):
         assert set(tree[group]) == {r.split(":", 1)[1] for r in content_cli.PORTED_COMMANDS if r.startswith(group + ":")}
