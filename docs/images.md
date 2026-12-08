@@ -28,20 +28,20 @@ An agent (`PAPYRUS_ACTOR_KIND=agent`) may save a style document but not change a
 | [`image_profile_example_add`](#image-profile-example-add) | `papyrus images add-style-example` | write | Add an example or an avoid-this picture to the profile, as a new version. |
 | [`image_profile_example_remove`](#image-profile-example-remove) | `papyrus images remove-style-example` | write | Remove an example picture from the profile, as a new version. |
 | [`image_capabilities`](#image-capabilities) | `papyrus images show-capabilities` | read | Say which image models this site can use and whether spending is approved. |
-| [`image_brief_draft`](#image-brief-draft) | `none: not offered on the command line` | read | Work out a starting brief and stock search from a Story's title and deck. |
+| [`image_brief_draft`](#image-brief-draft) | `papyrus images (no command offers it yet)` | read | Work out a starting brief and stock search from a Story's title and deck. |
 | [`image_prompt_preview`](#image-prompt-preview) | `papyrus images preview-prompt` | read | Show exactly what would be asked of the image model, and what it would cost, without making anything. |
-| [`image_search`](#image-search) | `none: not offered on the command line` | read | Find stock pictures for a Story, four at a time. |
+| [`image_search`](#image-search) | `papyrus images (no command offers it yet)` | read | Find stock pictures for a Story, four at a time. |
 | [`image_generate`](#image-generate) | `papyrus images generate` | spend | Make pictures from a brief in the publication's style. The pictures arrive later. |
-| [`image_figure_add`](#image-figure-add) | `none: not offered on the command line` | write | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. |
+| [`image_figure_add`](#image-figure-add) | `papyrus images (no command offers it yet)` | write | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. |
 | [`image_round_get`](#image-round-get) | `papyrus images list-candidates` | read | Read a round of pictures and say whether they are all done. |
 | [`image_candidate_get`](#image-candidate-get) | `papyrus images show-candidate` | read | Read one picture's full record, with a short-lived preview address. |
-| [`image_list`](#image-list) | `none: not offered on the command line` | read | List the rounds and pictures made for a Story or Reference, newest first. |
-| [`image_retry`](#image-retry) | `none: not offered on the command line` | spend | Make a new picture to replace one that failed. The ones that worked stay. |
-| [`image_iterate`](#image-iterate) | `none: not offered on the command line` | spend | Make new pictures from one you have, with an instruction such as 'less busy'. |
+| [`image_list`](#image-list) | `papyrus images (no command offers it yet)` | read | List the rounds and pictures made for a Story or Reference, newest first. |
+| [`image_retry`](#image-retry) | `papyrus images (no command offers it yet)` | spend | Make a new picture to replace one that failed. The ones that worked stay. |
+| [`image_iterate`](#image-iterate) | `papyrus images (no command offers it yet)` | spend | Make new pictures from one you have, with an instruction such as 'less busy'. |
 | [`image_select`](#image-select) | `papyrus images select` | write | Record a picture as the pick. It changes no Story and is not approval. |
-| [`image_unapply`](#image-unapply) | `none: not offered on the command line` | write | Undo an applied picture: the Story gets a new version with the old cover or the placeholder back. |
-| [`image_review`](#image-review) | `none: not offered on the command line` | write | Keep or remove a picture that was added without a person looking at it. Only a person may. |
-| [`image_review_queue`](#image-review-queue) | `none: not offered on the command line` | read | List the pictures that were added without a person, oldest first. |
+| [`image_unapply`](#image-unapply) | `papyrus images (no command offers it yet)` | write | Undo an applied picture: the Story gets a new version with the old cover or the placeholder back. |
+| [`image_review`](#image-review) | `papyrus images (no command offers it yet)` | write | Keep or remove a picture that was added without a person looking at it. Only a person may. |
+| [`image_review_queue`](#image-review-queue) | `papyrus images (no command offers it yet)` | read | List the pictures that were added without a person, oldest first. |
 | [`image_apply`](#image-apply) | `papyrus images apply` | write | Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes. |
 | [`image_discard`](#image-discard) | `papyrus images discard` | write | Reject a picture, or a whole round (which keeps the placeholder). The private file is deleted; the record stays. |
 
@@ -617,7 +617,7 @@ Example result:
 
 Work out a starting brief and stock search from a Story's title and deck.
 
-- Command: `none: not offered on the command line`
+- Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_brief_draft`
 - Effect: read
 - Agent may call: from `observe`
@@ -759,7 +759,7 @@ Example result:
 
 Find stock pictures for a Story, four at a time.
 
-- Command: `none: not offered on the command line`
+- Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_search`
 - Effect: read
 - Agent may call: from `observe`
@@ -896,7 +896,7 @@ Example result:
 
 Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing.
 
-- Command: `none: not offered on the command line`
+- Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_figure_add`
 - Effect: write
 - Agent may call: from `draft`
@@ -1079,7 +1079,7 @@ Example result:
 
 List the rounds and pictures made for a Story or Reference, newest first.
 
-- Command: `none: not offered on the command line`
+- Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_list`
 - Effect: read
 - Agent may call: from `observe`
@@ -1144,7 +1144,7 @@ Example result:
 
 Make a new picture to replace one that failed. The ones that worked stay.
 
-- Command: `none: not offered on the command line`
+- Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_retry`
 - Effect: spend
 - Agent may call: from `draft`
@@ -1196,7 +1196,7 @@ Example result:
 
 Make new pictures from one you have, with an instruction such as 'less busy'.
 
-- Command: `none: not offered on the command line`
+- Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_iterate`
 - Effect: spend
 - Agent may call: from `draft`
@@ -1306,7 +1306,7 @@ Example result:
 
 Undo an applied picture: the Story gets a new version with the old cover or the placeholder back.
 
-- Command: `none: not offered on the command line`
+- Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_unapply`
 - Effect: write
 - Agent may call: from `draft`
@@ -1367,7 +1367,7 @@ Example result:
 
 Keep or remove a picture that was added without a person looking at it. Only a person may.
 
-- Command: `none: not offered on the command line`
+- Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_review`
 - Effect: write
 - Agent may call: no (human_required)
@@ -1416,7 +1416,7 @@ Example result:
 
 List the pictures that were added without a person, oldest first.
 
-- Command: `none: not offered on the command line`
+- Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_review_queue`
 - Effect: read
 - Agent may call: from `observe`

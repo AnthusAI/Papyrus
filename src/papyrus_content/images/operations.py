@@ -117,7 +117,7 @@ class Example:
 
 
 # What the table says is the command of an operation that no `papyrus` command runs yet: an agent calls it as a tool operation (and the commands it names would be removed words).
-NOT_ON_THE_COMMAND_LINE = "none: not offered on the command line"
+NOT_ON_THE_COMMAND_LINE = "papyrus images (no command offers it yet)"
 
 
 @dataclass(frozen=True)
