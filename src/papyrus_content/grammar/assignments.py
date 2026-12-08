@@ -1,5 +1,8 @@
 """The ``papyrus assignments`` commands: work handed to people and agents (PPY-50ce3b).
 
+The status commands (claim, release, complete, cancel, reopen) run for a signed-in editor and for the operator: signed in, each asks the data API's own status mutation; on the
+operator lane they write the rows directly.
+
 The editorial verbs (list, show, create) run on the hosted tools too. Every other command this group had is an operator verb that passes the words after it, unparsed, to the
 function it always ran; ``--help`` on it prints the text here and runs nothing.
 """
@@ -79,11 +82,11 @@ VERBS += (
     _operator("research-packets", f"{_ASSIGNMENT}assignments_research_packets", "Operate", "List the research packets of an Assignment.", "Takes the options the old command took."),
     _operator("events", f"{_ASSIGNMENT}assignments_events", "Operate", "List an Assignment's events, oldest first.", "Takes the options the old command took."),
     _operator("process-queue", f"{_ASSIGNMENT}assignments_process_queue", "Operate", "Process the open Assignments of a queue.", "Takes the options the old command took."),
-    _operator("claim", f"{_ASSIGNMENT}assignments_claim", "Operate", "Claim an Assignment for yourself.", "Usage: --assignment ID."),
-    _operator("release", f"{_ASSIGNMENT}assignments_release", "Operate", "Give a claimed Assignment back to its queue.", "Usage: --assignment ID."),
-    _operator("complete", f"{_ASSIGNMENT}assignments_complete", "Operate", "Mark an Assignment complete.", "Usage: --assignment ID."),
-    _operator("cancel", f"{_ASSIGNMENT}assignments_cancel", "Operate", "Cancel an Assignment.", "Usage: --assignment ID."),
-    _operator("reopen", f"{_ASSIGNMENT}assignments_reopen", "Operate", "Reopen a completed or cancelled Assignment.", "Usage: --assignment ID."),
+    _operator("claim", f"{_ASSIGNMENT}assignments_claim", "Operate", "Claim an Assignment for yourself.", "Usage: --assignment ID.", CLI_ANY),
+    _operator("release", f"{_ASSIGNMENT}assignments_release", "Operate", "Give a claimed Assignment back to its queue.", "Usage: --assignment ID.", CLI_ANY),
+    _operator("complete", f"{_ASSIGNMENT}assignments_complete", "Operate", "Mark an Assignment complete.", "Usage: --assignment ID.", CLI_ANY),
+    _operator("cancel", f"{_ASSIGNMENT}assignments_cancel", "Operate", "Cancel an Assignment.", "Usage: --assignment ID.", CLI_ANY),
+    _operator("reopen", f"{_ASSIGNMENT}assignments_reopen", "Operate", "Reopen a completed or cancelled Assignment.", "Usage: --assignment ID.", CLI_ANY),
 )
 
 FORMER = (

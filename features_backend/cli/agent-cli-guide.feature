@@ -30,9 +30,9 @@ Feature: An agent can use the Papyrus CLI without guessing
     Then the printed text contains "NO --dry-run"
 
   Scenario: A group lists its commands with a description each
-    When an agent runs "papyrus automations --help"
+    When an agent runs "papyrus procedures --help"
     Then the command succeeded
-    And the printed text has a line for "acknowledge" followed by its description
+    And the printed text has a line for "acknowledge-run" followed by its description
 
   Scenario: A moved group's help still lists the commands that have not moved
     When an agent runs "papyrus references --help"

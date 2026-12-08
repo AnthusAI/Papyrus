@@ -79,7 +79,7 @@ def step_attached(context):
 @then('the summary says "{a}" and "{b}" and a retry command')
 def step_summary(context, a, b):
     assert "Story created (lineage " in context.stderr and a in context.stderr and b in context.stderr, context.stderr
-    assert "assignments create-reporting" in context.stderr, context.stderr
+    assert "assignments create " in context.stderr and "--kind reporting" in context.stderr, context.stderr
 
 
 @then("the output mentions one reference and a reporting.candidate Assignment")
