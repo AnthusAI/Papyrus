@@ -397,7 +397,7 @@ def test_the_real_dispatcher_gives_the_hint(monkeypatch, capsys):
     from papyrus.cli import main
     sign_in(A)
     monkeypatch.setattr(site_document, 'fetch', lambda origin, **k: {'papyrus_version': '99.0.0'})
-    assert main(['assignments', 'no-such-command']) == 2
+    assert main(['editions', 'no-such-command']) == 2
     assert 'Upgrade with `pipx upgrade papyrus-newsroom`' in capsys.readouterr().err
 
 
