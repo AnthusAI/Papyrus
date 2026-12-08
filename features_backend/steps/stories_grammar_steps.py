@@ -6,7 +6,9 @@ from behave import given, then, when
 from procedures.newsroom.tests.schedule_support import LINEAGE
 from papyrus_content import story_operations
 from papyrus_content.command_grammar import tokenize, parse_command, Run, CommandLineError
-from papyrus_content.mcp_tools import Principal, _revision, call_tool, call_unified_tool
+from features_backend.fixtures.tool_session import call_tool
+from features_backend.fixtures.tool_session import call_tool as call_unified_tool
+from papyrus_content.mcp_tools import Principal, _revision
 from papyrus_content.mcp_story_commands_test import CURRENT, Site, Staff
 from papyrus_content.story_operations_test import AGENT, EDITOR, NEWSROOM, NOW, Serving, World, current_relation, error_code, publish_the_story
 from papyrus_content.story_next_commands import suggestions

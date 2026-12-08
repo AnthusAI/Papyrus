@@ -1,6 +1,7 @@
 """Steps for features_backend/cli/cli-operator-session-grammar.feature. The typing, exit code, error and output steps are those of cli-grammar-front-end.feature."""
 from __future__ import annotations
 
+from features_backend.fixtures.tool_session import call_tool as configured_tool
 import io
 import json
 import os
@@ -97,7 +98,7 @@ def stores_design_system(context, number):
 @when('the agent runs "{command}" on the papyrus tool')
 def tool_runs(context, command):
     staff = mcp_tools.StaffReads(object())
-    context.tool_answer = mcp_tools.call_tool(mcp_tools.Principal("staff", "agent", is_agent=True), "papyrus", {"command": command}, staff=staff)
+    context.tool_answer = configured_tool(mcp_tools.Principal("staff", "agent", is_agent=True), "papyrus", {"command": command}, staff=staff)
 
 
 @then("the tool answers with the design system at version {number:d}")

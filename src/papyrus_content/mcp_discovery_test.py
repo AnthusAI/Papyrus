@@ -4,7 +4,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from . import mcp_discovery
-from .mcp_tools import InvalidArgument, Principal, SearchNotBuilt, StaffReads, ToolForbidden, call_tool, run_command
+from features_backend.fixtures.tool_session import call_tool
+from .mcp_tools import InvalidArgument, Principal, SearchNotBuilt, StaffReads, ToolForbidden, run_command
 from .search_document import store
 from .search_document.entries import reference_entry, story_entry
 from .search_document.fakes import FakeS3, reference_row, story_row

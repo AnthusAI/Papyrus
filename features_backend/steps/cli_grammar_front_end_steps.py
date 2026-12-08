@@ -1,4 +1,5 @@
 """Steps for features_backend/cli/cli-grammar-front-end.feature: the papyrus CLI through papyrus.cli.main. No network, login or AWS."""
+from features_backend.fixtures.tool_session import call_tool as configured_tool
 import base64
 import dataclasses
 import io
@@ -59,7 +60,7 @@ def _world(context):
     world = type("World", (), {})()
     world.roles, world.tenants, world.backends, world.answers_today = {}, {}, [], False
     world.status, world.out, world.err = None, "", ""
-    environment = {name: value for name, value in os.environ.items() if not name.startswith(("PAPYRUS_", "AWS_"))}
+    environment = {name: value for name, value in os.environ.items() if name == "PAPYRUS_PROVENANCE" or not name.startswith(("PAPYRUS_", "AWS_"))}
     environment["PAPYRUS_CLI_STATE_DIR"] = str(root / "state")
     patcher = patch.dict(os.environ, environment, clear=True)
     patcher.start(); context.add_cleanup(patcher.stop)
@@ -236,7 +237,7 @@ def lists_guides(context):
 @then('the CLI output is the envelope the papyrus tool returns for "{command}"')
 def same_envelope(context, command):
     staff = mcp_tools.StaffReads(Backend())
-    expected = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": command}, staff=staff)
+    expected = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": command}, staff=staff)
     assert json.loads(context.grammar_cli.out) == expected
 
 

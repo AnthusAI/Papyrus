@@ -1,3 +1,4 @@
+from features_backend.fixtures.tool_session import connection_arguments
 import json
 import os
 
@@ -48,7 +49,7 @@ def connect(context, **environment):
 
 
 def call(context, tool, **arguments):
-    context.result = context.handler.handler({"operation": "call", "principal": EDITOR, "name": tool, "arguments": arguments}, None)
+    context.result = context.handler.handler({"operation": "call", "principal": EDITOR, "name": tool, "arguments": connection_arguments(arguments)}, None)
     context.answer = context.result["structuredContent"]
 
 

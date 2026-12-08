@@ -36,8 +36,10 @@ def test_the_tool_list_is_the_two_papyrus_tools_for_staff_and_the_reader_tools_f
 def test_each_reader_tool_carries_the_registry_description_and_schema():
     for tool in list_tools(READER_PRINCIPAL, reader=lambda event: {}):
         command = READER_TOOLS[tool["name"]]
-        assert tool["description"] == command.description
-        assert tool["inputSchema"] == command.input_schema
+        assert tool["description"].startswith(command.description) and "X-Papyrus-Provenance" in tool["description"]
+        schema = tool["inputSchema"]
+        assert {**schema, "properties": {k: v for k, v in schema["properties"].items() if k != "provenance"}} == command.input_schema
+        assert schema["properties"]["provenance"]["type"] == "object"
 
 
 def test_every_handler_method_on_the_staff_adapter_is_a_registered_command():
@@ -695,7 +697,8 @@ def test_new_story_commands_are_signed_in_writes_or_operation_rows():
 
 
 def test_a_story_command_cannot_be_called_by_its_old_tool_name():
-    from .mcp_tools import ToolForbidden, call_tool
+    from features_backend.fixtures.tool_session import call_tool
+    from .mcp_tools import ToolForbidden
 
     staff = StaffReads(client=object())
     with pytest.raises(ToolForbidden, match="papyrus and papyrus_write"):

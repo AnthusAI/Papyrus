@@ -61,7 +61,7 @@ def _site_opener(context):
 def _run(context, line: str, working_folder: Path | None = None) -> None:
     arguments = shlex.split(line)[1:]
     out, err = io.StringIO(), io.StringIO()
-    environment = {name: value for name, value in os.environ.items() if not name.startswith(("PAPYRUS_", "AWS_"))}
+    environment = {name: value for name, value in os.environ.items() if name == "PAPYRUS_PROVENANCE" or not name.startswith(("PAPYRUS_", "AWS_"))}
     previous = Path.cwd()
     try:
         if working_folder is not None:

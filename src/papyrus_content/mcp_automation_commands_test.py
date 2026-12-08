@@ -7,7 +7,8 @@ from . import mcp_tools
 from .command_registry import BY_PATH, BY_ROUTE, GRAMMAR, VERBS_BY_ROUTE
 from .images.handlers import ImageOperationError, Outcome
 from .images.operations import BY_NAME
-from .mcp_tools import Principal, StaffReads, call_tool, run_command
+from features_backend.fixtures.tool_session import call_tool
+from .mcp_tools import Principal, StaffReads, run_command
 from .registry_automation import AUTOMATION_COMMANDS
 
 AGENT = Principal("staff", "an-agent", is_agent=True)

@@ -868,7 +868,7 @@ def _listed(verb: Verb, staff: Any) -> bool:
 def _unified_definitions(staff: Any) -> list[dict]:
     runnable = [verb for verb in GRAMMAR if _listed(verb, staff)]
     groups = ", ".join(f"{group.name} ({group.summary.rstrip('.')})" for group in GROUPS if any(verb.noun == group.name for verb in runnable))
-    tools = [{"name": "papyrus", "title": "Papyrus (read)", "description": PAPYRUS_DESCRIPTION.format(groups=groups or "none"), "inputSchema": UNIFIED_SCHEMA,
+    tools = [{"name": "papyrus", "title": "Papyrus (read)", "description": PAPYRUS_DESCRIPTION.format(groups=groups or "none") + " " + SESSION_HELP, "inputSchema": UNIFIED_SCHEMA,
               "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}}]
     if any(verb.access == "write" for verb in runnable):
         tools.append({"name": "papyrus_write", "title": "Papyrus (write)", "description": PAPYRUS_WRITE_DESCRIPTION.format(), "inputSchema": UNIFIED_SCHEMA,

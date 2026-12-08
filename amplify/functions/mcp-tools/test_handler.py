@@ -1,4 +1,5 @@
 """Contract checks for the private CMS-to-site-tools boundary."""
+from features_backend.fixtures.tool_session import connection_arguments
 import os
 import importlib.util
 from pathlib import Path
@@ -29,7 +30,7 @@ def test_user_pool_client_uses_only_supplied_token(monkeypatch):
 def test_public_arguments_cannot_choose_identity_or_tenant(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     event = {"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
-             "name": "papyrus", "arguments": {"command": "stories show story", "tenant": "other", "role": "admin"}}
+             "name": "papyrus", "arguments": connection_arguments({"command": "stories show story", "tenant": "other", "role": "admin"})}
     result = module.handler(event, None)
     assert result["isError"] and result["structuredContent"]["error"]["code"] == "invalid_request"
     assert "Unknown input" in result["structuredContent"]["error"]["message"]
@@ -57,7 +58,7 @@ def test_stale_revision_is_a_stable_tool_error(monkeypatch):
         raise module.GraphQLRequestError("stale_revision: changed")
     monkeypatch.setattr(module, "call_tool", conflict)
     result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
-                             "name": "papyrus_write", "arguments": {"command": "references approve r --version-id v --revision t"}}, None)
+                             "name": "papyrus_write", "arguments": connection_arguments({"command": "references approve r --version-id v --revision t"})}, None)
     assert result["isError"] and result["structuredContent"]["error"]["code"] == "stale_revision"
 
 
@@ -92,7 +93,7 @@ def test_save_result_preserves_post_save_check_status(monkeypatch):
         return {"ok": True, "item": {"id": "story-v2"}, "editorialCheck": {"notChecked": "Check unavailable"}}
     monkeypatch.setattr(module, "call_tool", saved)
     result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
-                             "name": "papyrus_write", "arguments": {"command": "stories save-revision s --version-id v --reason r", "body": "x"}}, None)
+                             "name": "papyrus_write", "arguments": connection_arguments({"command": "stories save-revision s --version-id v --reason r", "body": "x"})}, None)
     assert result["structuredContent"]["editorialCheck"]["notChecked"] == "Check unavailable"
     assert result["structuredContent"]["item"]["id"] == "story-v2"
 
@@ -189,7 +190,7 @@ def _failure_of(monkeypatch, error):
     def raises(*args, **kwargs):
         raise error
     monkeypatch.setattr(module, "call_tool", raises)
-    result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}, "name": "papyrus", "arguments": {"command": "stories show x"}}, None)
+    result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}, "name": "papyrus", "arguments": connection_arguments({"command": "stories show x"})}, None)
     assert result["isError"]
     return {key: value for key, value in result["structuredContent"]["error"].items() if key != "usage"}
 
@@ -218,7 +219,7 @@ STAFF_EVENT = {"kind": "staff", "subject": "editor", "idToken": "token"}
 
 
 def unified_call(name, **arguments):
-    return module.handler({"operation": "call", "principal": STAFF_EVENT, "name": name, "arguments": arguments}, None)
+    return module.handler({"operation": "call", "principal": STAFF_EVENT, "name": name, "arguments": connection_arguments(arguments)}, None)
 
 
 def listed(monkeypatch=None):
@@ -236,7 +237,7 @@ def test_staff_list_is_papyrus_and_papyrus_write_with_no_flag(monkeypatch):
 
 def test_a_removed_named_tool_is_forbidden_and_names_the_two_tools(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
-    result = module.handler({"operation": "call", "principal": STAFF_EVENT, "name": "stories_show", "arguments": {"lineageId": "s"}}, None)
+    result = module.handler({"operation": "call", "principal": STAFF_EVENT, "name": "stories_show", "arguments": connection_arguments({"lineageId": "s"})}, None)
     assert result["isError"] and result["structuredContent"]["code"] == "forbidden"
     assert "papyrus and papyrus_write" in result["structuredContent"]["message"]
 
@@ -278,7 +279,7 @@ def test_unified_runtime_errors_use_the_envelope_with_the_usage_line(monkeypatch
     assert error["code"] == "stale_revision"
     assert error["usage"].startswith("papyrus references approve <id> --version-id VALUE --revision VALUE")
     assert result["structuredContent"]["ok"] is False
-    named = module.handler({"operation": "call", "principal": STAFF_EVENT, "name": "references_decide", "arguments": {}}, None)
+    named = module.handler({"operation": "call", "principal": STAFF_EVENT, "name": "references_decide", "arguments": connection_arguments({})}, None)
     assert set(named["structuredContent"]) == {"code", "message"} and named["structuredContent"]["code"] == "forbidden"
 
 
@@ -354,7 +355,7 @@ def test_groups_come_from_the_id_token(monkeypatch):
     seen = []
     monkeypatch.setattr(module.StaffReads, "story_list", lambda self, principal, **arguments: seen.append(set(self.groups)) or {"stories": []})
     event = {"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": _jwt({"cognito:groups": ["editor"]})}, "name": "papyrus",
-             "arguments": {"command": "stories list"}}
+             "arguments": connection_arguments({"command": "stories list"})}
     assert module.handler(event, None)["structuredContent"] == {"ok": True, "result": {"stories": []}} and seen == [{"editor"}]
 
 
@@ -377,7 +378,7 @@ def test_a_caller_without_the_editor_or_admin_group_is_refused(monkeypatch):
     import papyrus_content.mcp_discovery as discovery
     monkeypatch.setattr(discovery, "primary_language_of", lambda client: "en")
     event = {"operation": "call", "principal": {"kind": "staff", "subject": "someone", "idToken": _jwt({"cognito:groups": ["reader"]})}, "name": "papyrus",
-             "arguments": {"command": "stories list"}}
+             "arguments": connection_arguments({"command": "stories list"})}
     answer = module.handler(event, None)
     assert answer["isError"] and answer["structuredContent"]["error"]["code"] == "forbidden" and "editors and admins" in answer["structuredContent"]["error"]["message"]
 
@@ -441,7 +442,7 @@ def _unified_with(monkeypatch, claims, command, *, tool="papyrus", **environment
     for name, value in environment.items():
         monkeypatch.setenv(name, value)
     principal = {"kind": "staff", "subject": "someone", "idToken": _token(claims)}
-    return module.handler({"operation": "call", "principal": principal, "name": tool, "arguments": {"command": command}}, None)
+    return module.handler({"operation": "call", "principal": principal, "name": tool, "arguments": connection_arguments({"command": command})}, None)
 
 
 def test_site_admin_comes_from_the_id_token_groups(monkeypatch):
@@ -480,3 +481,16 @@ def test_visual_tools_need_a_single_publication_on_a_tenant_backend(monkeypatch)
     assert untenanted["structuredContent"]["ok"] is True
     local_only = _unified_with(monkeypatch, claims, "images generate --use cover --brief x", tool="papyrus_write")
     assert local_only["structuredContent"]["error"]["code"] == "unavailable"
+
+
+def test_connection_provenance_cannot_supply_the_signed_in_identity(monkeypatch):
+    from features_backend.fixtures.tool_session import AGENT
+
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.test/graphql")
+    event = {"operation": "call", "name": "papyrus",
+             "principal": {"kind": "staff", "subject": "staff-1", "idToken": _jwt({"cognito:groups": ["editor"]})},
+             "arguments": {"command": "sites list", "provenance": {**AGENT, "actorSub": "impersonated"}}}
+    answer = module.handler(event, None)["structuredContent"]
+    assert answer["error"]["code"] == "invalid_provenance"
+    event["arguments"]["provenance"] = AGENT
+    assert module.handler(event, None)["structuredContent"]["ok"]

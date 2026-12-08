@@ -1,3 +1,4 @@
+from features_backend.fixtures.tool_session import call_tool as configured_tool
 import dataclasses
 import io
 import json
@@ -124,7 +125,7 @@ def test_json_prints_the_same_envelope_as_the_papyrus_tool():
     status, out, _ = run("today", "--json", client=Client())
     assert status == 0
     staff = mcp_tools.StaffReads(Client())
-    tool = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "today"}, staff=staff)
+    tool = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "today"}, staff=staff)
     assert json.loads(out) == tool == {"ok": True, "result": {**OVERVIEW, "rows": [{k: v for k, v in OVERVIEW["rows"][0].items() if k != "runs"}]}}
     status, out, _ = run("help", "--json")
     assert json.loads(out)["result"]["text"].startswith("Papyrus: one command per line")
@@ -244,9 +245,9 @@ def test_a_cli_function_verb_has_help_and_is_never_a_hosted_command(monkeypatch)
     assert isinstance(parsed, Run) and parsed.arguments == {"argv": ["--help", "-x"]}
     staff = mcp_tools.StaffReads(object())
     assert not mcp_tools._runnable(verb, staff)
-    answer = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus_write", {"command": "sites tidy"}, staff=staff)
+    answer = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus_write", {"command": "sites tidy"}, staff=staff)
     assert answer["ok"] is False and answer["error"]["code"] == "unavailable"
-    assert "tidy" not in mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "sites --help"}, staff=staff)["result"]["text"]
+    assert "tidy" not in configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "sites --help"}, staff=staff)["result"]["text"]
 
 
 def test_a_cli_function_runs_with_the_module_relative_to_papyrus_content(monkeypatch):
@@ -327,7 +328,7 @@ def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, 
     staff = mcp_tools.StaffReads(Client())
     staff.site_admin = True
     staff.site_names = frozenset({"x"})
-    mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus" if verb.access == "read" else "papyrus_write",
+    configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus" if verb.access == "read" else "papyrus_write",
                         {"command": verb.examples[0], **({"body": "Text"} if verb.body else {})}, staff=staff)
     assert len(calls) == 2 and calls[0] == calls[1]
 

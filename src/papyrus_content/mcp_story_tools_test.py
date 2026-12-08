@@ -3,7 +3,8 @@ import json
 
 import pytest
 
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden, call_tool, run_command
+from features_backend.fixtures.tool_session import call_tool
+from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden, run_command
 from .search_document import store
 from .search_document.entries import reference_entry, story_entry
 from .search_document.fakes import FakeS3

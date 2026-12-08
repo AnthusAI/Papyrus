@@ -21,7 +21,10 @@ from papyrus.operator.pod_references import find_reference_by_url, normalize_ref
 
 def _run_papyrus(context, command: str, *, clean_env: bool = False) -> None:
     context.last_command = command
+    from features_backend.fixtures.tool_session import AGENT_ENV
+
     env = {} if clean_env else os.environ.copy()
+    env.update(AGENT_ENV)
     env["PYTHONPATH"] = f"{context.repo_root / 'src'}:{context.repo_root}"
     if context.config_path:
         env["PAPYRUS_OPERATOR_CONFIG"] = str(context.config_path)

@@ -1,6 +1,7 @@
 """Steps for features_backend/mcp/mcp-visual-commands.feature: the private tools function with the site's backend replaced by in-memory fakes."""
 from __future__ import annotations
 
+from features_backend.fixtures.tool_session import connection_arguments
 import importlib.util
 import json
 import os
@@ -60,7 +61,7 @@ def connect(context):
 
 def ask(context, tool, command, **arguments):
     principal = {"kind": "staff", "subject": "an-agent", "idToken": "token"}
-    context.result = context.handler.handler({"operation": "call", "principal": principal, "name": tool, "arguments": {"command": command, **arguments}}, None)
+    context.result = context.handler.handler({"operation": "call", "principal": principal, "name": tool, "arguments": connection_arguments({"command": command, **arguments})}, None)
     context.answer = context.result["structuredContent"]
 
 
