@@ -51,10 +51,22 @@
         "model": "gpt-6",
         "name": "spimes"
       }
+    },
+    {
+      "id": "3e8c8b39-91f8-4b84-b462-aa96545ae9ef",
+      "author": "ryan",
+      "text": "Local forward preview on feature/PPY-f2bd73-spimes-local and feature/MOM-52e56e-spimes-local: Chrome at 390px and 1280px opened all six captured publications of reading-the-calibration-chart. Verified the new paragraph, old/new bylines, original/replacement chart bytes and caption change, stacked mobile comparisons, and no per-entry self-links. Existing correction evidence still resolves. Private capture paths return 404 on the preview. Initial integration check: 49 backend spime scenarios and 8 focused unit tests passed. Production reader rollout remains off.",
+      "created_at": "2026-12-08T21:38:01.942835Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-08T17:22:41.934662Z",
-  "updated_at": "2026-12-08T19:34:17.890444Z",
+  "updated_at": "2026-12-08T21:38:05.690401Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
