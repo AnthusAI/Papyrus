@@ -83,3 +83,18 @@ Feature: Editors list and search Stories and References best first from the site
     Then the document holds every Story and Reference and the built marker
     When an operator runs the search rebuild with --write again
     Then only the built marker is written
+
+  Scenario: A deploy builds the document in the background when it was never built
+    Given a site whose Stories and References exist but whose search document was never built
+    When the deploy checks the search document
+    Then the build is started and nothing is written yet
+    When the started build runs
+    Then the document holds every Story and Reference and the built marker
+    When the deploy checks the search document
+    Then no build is started
+
+  Scenario: A site that deploys with an empty document store builds its Stories
+    Given a site whose Stories exist and whose corpus does not yet
+    When the deploy checks the search document
+    And the started build runs
+    Then the document holds the Stories and the built marker

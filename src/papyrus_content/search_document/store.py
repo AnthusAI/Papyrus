@@ -203,6 +203,11 @@ class SearchDocumentWriter:
         body, _ = self._read(shard_key(kind, shard))
         return decode(body) if body is not None else {}
 
+    def is_built(self) -> bool:
+        """Whether the rebuild's marker is there: one read, no scan."""
+        body, _ = self._read(BUILT_KEY)
+        return body is not None
+
     def write_built_marker(self, counts: Mapping[str, int]) -> None:
         marker = {"schema": SCHEMA, "builtAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"), "counts": dict(counts)}
         self.s3.put_object(Bucket=self.bucket, Key=BUILT_KEY, Body=json.dumps(marker).encode("utf-8"), ContentType="application/json")
