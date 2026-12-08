@@ -98,7 +98,7 @@ def project(context, *, include):
         reads.append((ref, digest))
         return snapshots[(ref, digest)]
     def load_spime(story):
-        return build_public_spime(story, context.spime_rows, rollout_at="2026-12-08T10:00:00.000Z", load_snapshot=load_snapshot)
+        return build_public_spime(story, context.spime_rows, rollout_at="2026-12-08T10:00:00.000Z", current_public_version=6, load_snapshot=load_snapshot)
     index = dataclasses.replace(index, items=(summary,), load_spime=load_spime)
     live = dataclasses.replace(source.load_item(summary.item_id), summary=summary)
     result = StandardMarkusProjector.from_static_directory(site.static, environ=site.environ).item_pages(live, index)
@@ -160,6 +160,9 @@ def no_body(context):
 
 @then("only original publication is visible and there is no updated date")
 def baseline(context):
+    assert "This is published version 6." in context.spime_page.text_content()
+    assert context.spime_page.xpath('//li[@id="spime-publication"]/strong[text()="First published"]')
+    assert not context.spime_page.xpath('//a[@href="#spime-publication"]')
     assert context.spime_page.xpath('//details[@class="spime"]//time[starts-with(@datetime,"2026-11-19")]')
     assert not context.spime_page.xpath('//time[@class="spime-updated-date"]')
 

@@ -23,7 +23,8 @@ DEFAULTS = {
     "heading": "Story history", "first_publication": "First published", "revision_published": "Revision published",
     "correction": "Correction", "public_metadata_changed": "Story details updated", "withdrawal": "Withdrawal",
     "before": "Before", "after": "After", "version": "Version {number}", "updated": "Updated {date}",
-    "coverage": "Detailed comparisons begin {date}.", "withheld": "Historical material withheld.",
+    "currentVersion": "This is published version {number}.",
+    "coverage": "Detailed change tracking began {date}. Earlier revisions are outside this timeline.", "withheld": "Historical material withheld.",
     "unavailable": "Historical picture unavailable.",
     "person": "Human editor", "interactive": "Interactive AI", "autonomous": "Autonomous AI", "unrecorded": "Attribution unrecorded",
     "modelUnavailable": "Model version unavailable", "evidence": "Public evidence", "approval": "Approved by {name}",
@@ -168,6 +169,11 @@ class SpimePresentation:
         at = f'<time datetime="{esc(event.at)}">{esc(self.date(event.at))}</time>'
         summary = f'{action} <span class="spime-when">{at}</span>'
         link = f'<a href="#{esc(quote(anchor, safe=""))}">{esc(self.label("permalink"))}</a>'
+        if event.kind == "first_publication":
+            if event.actor.category == "unrecorded":
+                return f'<li id="{esc(anchor)}"><strong>{action}</strong> <span class="spime-when">{at}</span></li>'
+            link = ""
+
         def attribution(actor):
             return " · ".join(value for value in (self.label(actor.category), actor.display_name, actor.vendor,
                               actor.product, actor.model, actor.version, self.label("modelUnavailable") if actor.version_unavailable else "") if value)
@@ -199,7 +205,11 @@ class SpimePresentation:
             return ""
         coverage = ""
         if self.history.coverage_from:
-            coverage = "<p>" + esc(self.label("coverage").format(date=self.date(self.history.coverage_from))) + "</p>"
+            note = self.label("coverage").format(date=self.date(self.history.coverage_from))
+            if self.history.current_public_version is not None:
+                current = self.label("currentVersion").format(number=self.history.current_public_version)
+                note = f"{current} {note}"
+            coverage = f"<p>{esc(note)}</p>"
         rows = "".join(self.entry(event, detailed=mode == "detailed") for event in self.history.events)
         opened = " open" if mode == "detailed" else ""
         return f'<details class="spime"{opened}><summary>{esc(self.label("heading"))}</summary>{coverage}<ol>{rows}</ol></details>'

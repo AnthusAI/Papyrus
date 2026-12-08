@@ -103,6 +103,7 @@ class PublicStorySpime:
     coverage_from: str | None
     events: tuple[PublicEvent, ...]
     updated_at: str | None
+    current_public_version: int | None = None
 
 
 def _actor(value: Mapping | None) -> PublicActor:
@@ -158,6 +159,7 @@ def withdrawn_text_hashes(before: SpimeVersion, after: SpimeVersion) -> set[str]
 
 
 def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollout_at: str | None,
+                       current_public_version: int | None = None,
                        load_snapshot: Callable[[str, str], SpimeVersion | None] | None = None) -> PublicStorySpime | None:
     """Materialize one authorized lineage. Check every suppression before loading or exposing a snapshot."""
     if not summary.published_at or not rollout_at:
@@ -224,4 +226,5 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
                                   affected, withheld, editor if editor != actor else None))
     public.sort(key=lambda e: (_instant(e.at), e.identifier), reverse=True)
     updated_at = next((e.at for e in public if _instant(e.at) > publication), None)
-    return PublicStorySpime(summary.published_at, rollout_at if publication < rollout else None, (*public, initial), updated_at)
+    return PublicStorySpime(summary.published_at, rollout_at if publication < rollout else None, (*public, initial), updated_at,
+                            publication_number(current_public_version))

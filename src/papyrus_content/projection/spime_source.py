@@ -38,4 +38,5 @@ def load_public_spime(source, client, summary, *, rollout):
 
     from ..spime_snapshots import load_snapshot
     return build_public_spime(summary, _events(client, tenant, summary.lineage_id), rollout_at=rollout,
+                              current_public_version=live.get("versionNumber"),
                               load_snapshot=lambda version, digest: load_snapshot(tenant, summary.lineage_id, version, digest))
