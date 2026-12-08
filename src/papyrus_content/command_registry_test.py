@@ -664,7 +664,7 @@ def test_operator_write_stories_verbs_are_cli_only():
     staff = StaffReads(client=object())
     staff.unified_tools = True
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
-    assert [verb.words for verb in operator_only] == ["stories save-revision-from-files"]
+    assert [verb.words for verb in operator_only] == ["stories save-revision-from-files", "stories backfill-reference-links"]
     assert not any(_runnable(verb, staff) for verb in operator_only)
     assert all(_runnable(verb, staff) for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE)
 
