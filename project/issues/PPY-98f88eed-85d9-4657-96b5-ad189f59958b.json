@@ -3,7 +3,7 @@
   "title": "Translation as an agent",
   "description": "Translation on publish runs from a stream on `LocalizationRequest` into a dispatcher that invokes the runner. Give it a definition; wake it from the feed; its rung replaces `languages.auto`. Whole-site translation becomes many wakes, one per Story and language, never one long run. Holds stay holds.\n\n**Acceptance criteria**\n- A publish translates into each configured language once.\n- Whole-site translation is cut per Story and language.\n- The dispatcher's direct invocation is deleted.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- translation-agent.feature: a publish wants and starts one run per language; a held translation flags once; whole-site translation queues one wake per Story and language.\n\n**Infrastructure as code touched:** Site backend: localization dispatcher replaced by the feed.\n\n**Part of:** Every other responsibility as an agent. Slice code M4 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -29,10 +29,18 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "16dafc5e-7dd6-48a3-9288-2ad742e1d6ca",
+      "author": "home",
+      "text": "Done on develop: PR #1928 (09c1baaa3) adds the translation agent as a core definition bound to the site's translation automation, and the translator is a ReAct agent that revises against the checks (#1939, 06cd59fb8).",
+      "created_at": "2026-12-08T21:46:32.549642Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:14.890319Z",
-  "updated_at": "2026-11-16T22:46:11.800441Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:46:32.675954Z",
+  "closed_at": "2026-12-08T21:46:32.675914Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

@@ -21,9 +21,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "cd2a6402-4ebc-488c-9683-094e2df1d9a6",
+      "author": "home",
+      "text": "2026-12-08 board review: title/body mismatch. Title says 'archive research data and retire the legacy apps'; the body is the closing docs task (a docs/migrations recipe for a cross-account template-site move, the R1 outcome, topology notes). Not done: docs/migrations on develop has app-shell-repository, copy-backend, p-apyr-us, pilobol-us and tenant-scoped-ids, but no Threat Intelligence or shared-root recipe. Left open.",
+      "created_at": "2026-12-08T21:44:12.690654Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-10T17:18:03.693283Z",
-  "updated_at": "2026-10-10T17:20:00.298389Z",
+  "updated_at": "2026-12-08T21:44:12.690869Z",
   "closed_at": null,
   "right_now_summary": "The team is documenting the migration, retiring legacy systems, and preparing the final Anth.us move.",
   "right_now_updated_at": "2026-10-10T17:20:01.312797Z",
