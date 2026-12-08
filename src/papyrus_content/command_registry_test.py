@@ -143,7 +143,10 @@ def test_the_stories_commands_have_no_cli_flag_aliases_because_the_group_runs_th
     assert not [command.route for command in REGISTRY if command.group == "stories" and command.cli_flag_aliases]
 
 
-def test_story_next_gives_every_principal_the_procedure_and_the_commands_that_do_each_step():
+def test_story_next_gives_every_principal_the_procedure_and_the_commands_that_do_each_step(monkeypatch):
+    from . import newsroom_process
+
+    monkeypatch.setattr(newsroom_process, "procedure_of", lambda client: newsroom_process.DEFAULT_PROCEDURE)   # this site saved no procedure of its own
     class CurrentVersionOnlyStaff(StaffReads):
         def _story_versions(self, lineage_id):
             return [{"id": f"{lineage_id}-v1", "versionState": "current", "versionNumber": 1, "stage": "idea", "bodyMarkus": "", "metadata": "{}", "updatedAt": "2026-12-07T10:00:00Z"}]
