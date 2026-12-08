@@ -310,7 +310,14 @@ def item_with_assignment(context, stage):
 
 @when('the operator creates a reporting assignment titled "{title}" in section "{section}" with no corpus key')
 def create_reporting(context, title, section):
-    _run_cli(context, ["assignments", "create-reporting", "--title", title, "--section", section])
+    from papyrus_content import assignments_commands
+
+    # the command line makes this assignment through `assignments create <story> --kind reporting`, which wraps this library function
+    with patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(context.backend, {})), \
+            patch("papyrus_content.assignments_commands.create_authoring_client", return_value=(context.backend, {})), \
+            patch("papyrus_content.records.upload_attachment_body"), _hide_steering():
+        _run(context, lambda: assignments_commands.assignments_create_reporting(["--title", title, "--section", section]))
+    assert context.error is None, context.error
 
 
 @then('the assignment is for corpus "{key}"')

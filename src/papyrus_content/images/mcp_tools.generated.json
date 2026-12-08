@@ -4850,6 +4850,59 @@
       }
     },
     {
+      "name": "announcements_scheduled",
+      "audience": "staff",
+      "description": "The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words.",
+      "agentAllowed": true,
+      "agentRung": "observe",
+      "agentRefusal": "human_required",
+      "effect": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The size of a page, 1 to 100; 25 when left out.",
+            "maximum": 100
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Only Deliveries due before this time."
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Only Deliveries due after this time: pass the `next` of the last page to continue."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scheduled": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as after for the next page; null on the last page."
+          }
+        },
+        "required": [
+          "scheduled"
+        ]
+      }
+    },
+    {
       "name": "announcements_review_show",
       "audience": "staff",
       "description": "Show the publication's announcement review and each override, and what a channel and kind would get.",

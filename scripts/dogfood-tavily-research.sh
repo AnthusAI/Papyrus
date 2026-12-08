@@ -22,7 +22,7 @@ if [[ -z "${TAVILY_API_KEY:-}" ]]; then
 fi
 
 echo "Creating research assignment: ${TITLE}"
-CREATE_OUT="$(poetry run papyrus assignments create-research \
+CREATE_OUT="$(poetry run papyrus assignments create <story> --kind research \
   --title "$TITLE" \
   --corpus-key "$CORPUS_KEY" \
   --research-mode source_discovery \

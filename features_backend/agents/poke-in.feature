@@ -1,6 +1,6 @@
 Feature: Poking in: pause, resume, wake now, redirect and undo
   A person steps into what the agents are doing with five operations, each one row of the operation table, so the newsroom's Automation page and
-  `papyrus agents pause|resume|wake|redirect|undo` ask for the same thing by the same name and get the same answer.
+  `papyrus procedures pause|resume|wake|redirect|undo` ask for the same thing by the same name and get the same answer.
 
   Pausing is a new version of the site's agent policy, with who, when and why. The runner reads the policy at the start of every run, so the pause stops
   the next run: the wake still arrives, and its run record says "nothing to do" and why. Resuming is another version, and it starts the agent again. Wake now

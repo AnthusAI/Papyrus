@@ -203,8 +203,23 @@ def test_an_operator_write_verb_needs_auth_iam(monkeypatch):
     assert status == 1 and "papyrus sites tidy is an operator command. Run it with AWS credentials: papyrus --auth iam sites tidy" in err
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
     wrapped.seen.clear()
-    assert run("sites", "tidy", "--dry-run", "x", "--help", client=Client())[0] == 3
-    assert wrapped.seen == [["--dry-run", "x", "--help"]]
+    assert run("sites", "tidy", "--dry-run", "x", client=Client())[0] == 3
+    assert wrapped.seen == [["--dry-run", "x"]]
+    # --help answers with the verb's help before sign-in and never reaches the function (mutations write by default, and most functions do not read --help)  (PPY-50ce3b)
+    wrapped.seen.clear()
+    status, out, _ = run("sites", "tidy", "--dry-run", "--help", client=Client())
+    assert status == 0 and "Tidies the runs." in out and wrapped.seen == []
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH")
+    assert "Tidies the runs." in run("sites", "tidy", "--help", client=Client())[1]
+
+
+def test_a_command_line_command_keeps_json_and_body_file_as_its_own_words(monkeypatch):
+    verb = Verb("", "sites", "tidy", "Discover", "Tidy up.", "Tidies the runs.", ("papyrus sites tidy",), lane=OPERATOR_WRITE, cli_function="papyrus_content.grammar_cli_test:wrapped")
+    with_verb(monkeypatch, verb)
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    wrapped.seen.clear()
+    assert run("sites", "tidy", "--json", "--body-file", "words.txt", "--file", "x", client=Client())[0] == 3
+    assert wrapped.seen == [["--json", "--body-file", "words.txt", "--file", "x"]]
 
 
 def wrapped(argv):
@@ -316,19 +331,24 @@ def test_former_cli_names_point_to_the_new_words(monkeypatch):
 
 
 @pytest.mark.parametrize("route", sorted(GRAMMAR_CLI_ROUTES))
-def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, route):
+def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, tmp_path, route):
+    import shlex
+
     verb = next(item for item in GRAMMAR if item.route == route)
     if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb is not offered over MCP
         pytest.skip("an operator verb runs on the command line only")
     calls = []
-    monkeypatch.setattr(mcp_tools.StaffReads, verb.command.handler, lambda self, principal, **arguments: calls.append(arguments) or {"sites": [], "count": 0, **OVERVIEW})
-    import shlex
-
-    run(*shlex.split(verb.examples[0])[1:], client=Client())
+    # a command that runs a row of the operation table is handed (principal, the operation's name, the arguments)  (PPY-50ce3b)
+    monkeypatch.setattr(mcp_tools.StaffReads, verb.command.handler,
+                        lambda self, principal, *operation, **arguments: calls.append(operation[1] if operation else arguments) or {"sites": [], "count": 0, **OVERVIEW})
+    body_file = tmp_path / "body.txt"
+    body_file.write_text("Text", encoding="utf-8")
+    run(*shlex.split(verb.examples[0])[1:], *(["--body-file", str(body_file)] if verb.body else []), client=Client())
     staff = mcp_tools.StaffReads(Client())
     staff.unified_tools = True
     staff.site_names = frozenset({"x"})
-    mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus" if verb.access == "read" else "papyrus_write", {"command": verb.examples[0]}, staff=staff)
+    mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus" if verb.access == "read" else "papyrus_write",
+                        {"command": verb.examples[0], **({"body": "Text"} if verb.body else {})}, staff=staff)
     assert len(calls) == 2 and calls[0] == calls[1]
 
 

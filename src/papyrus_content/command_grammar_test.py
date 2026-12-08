@@ -60,7 +60,7 @@ def test_missing_required_flag_returns_the_exact_usage_line():
     assert missing.code == "missing_argument" and missing.message == "Missing --revision."
     assert missing.usage == "papyrus references approve <id> --version-id VALUE --revision VALUE [--note VALUE] [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]"
     assert error("stories show").message == "Missing <id>."
-    assert error("assignments list").message == "Missing --story."
+    assert error("assignments show").message == "Missing <id>."
 
 
 def test_unknown_group_verb_and_flag_suggest_the_closest_name():

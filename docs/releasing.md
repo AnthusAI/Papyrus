@@ -60,11 +60,11 @@ raised above `off` in the site's policy, starts nothing: the run is recorded as 
 1. In the router config, name the site's `tenantId` and `siteBucket` on its publication (the site's media bucket; the policy body is at
    `tenants/<tenant>/site/agents/<version>.json` in it).
 2. Adopt each automation (an admin who is a person, signed in with `papyrus login`). Dry run first:
-   `papyrus automations adopt --id AUTOMATION_ID --responsibility KEY --dry-run`, then the same without `--dry-run`. Adopting sets no rung.
+   `papyrus procedures adopt --id AUTOMATION_ID --responsibility KEY --dry-run`, then the same without `--dry-run`. Adopting sets no rung.
 3. Write the policy line for that responsibility at the rung that matches today's behaviour, with a reason. **Ryan approves the rung;
-   an engineer never picks it.** (`papyrus agents set-rung --id AGENT --rung RUNG --reason TEXT`, a dry run until `--apply`; see
+   an engineer never picks it.** (`papyrus procedures set-rung --id AGENT --rung RUNG --reason TEXT`, a dry run until `--apply`; see
    [the first agent](#the-first-agent-rating-on-machines-on-machines-ppy-d85860) for what it checks and the storage permission it needs.)
-4. Check: `papyrus automations runs --id AUTOMATION_ID` after the next wake shows the run with the policy version and rung, not
+4. Check: `papyrus procedures list-runs --id AUTOMATION_ID` after the next wake shows the run with the policy version and rung, not
    "Nothing to do (not_adopted)".
 
 Distinctive's TTAB analysis is the automation `distinctive.ttab`. The responsibility catalog has no entry for a ruling analysis, so which one it
@@ -100,7 +100,7 @@ an older pin stops at the missing command instead of skipping the step.
 
 ## Agent definitions are applied by the site's deploy
 
-Right after it registers the procedures, a site's Amplify build runs `papyrus agents apply` (the generated production build spec; [details](automations.md#applying-the-definitions-the-deploy-does-it)). It needs no step from a person and no new IAM permission: the build role already signs GraphQL requests to the site's API, which is all the step does (list, read, create and update `Automation` records). A site's own definitions are in `papyrus-site-agents` at its checkout root.
+Right after it registers the procedures, a site's Amplify build runs `papyrus procedures apply-definitions` (the generated production build spec; [details](automations.md#applying-the-definitions-the-deploy-does-it)). It needs no step from a person and no new IAM permission: the build role already signs GraphQL requests to the site's API, which is all the step does (list, read, create and update `Automation` records). A site's own definitions are in `papyrus-site-agents` at its checkout root.
 
 - It stops the build, before writing anything, when a definition is invalid or names a procedure that is not registered. **A core definition whose procedure is not registered therefore fails every site's build.** `core/rate.yaml` names `rate_items`, which the registry lists since PPY-d85860 (the procedure and the definition ship in the same release, and a test keeps them so).
 - It creates each new agent's automation disabled, writes the registered copy (the same digest writes nothing) and retires a definition gone from Git. It never writes the agent policy document and never adopts an automation, so a deploy does not move a rung or a pause and a new agent arrives at `off`.
@@ -108,7 +108,7 @@ Right after it registers the procedures, a site's Amplify build runs `papyrus ag
 
 ## The schedule group is reconciled by the site's deploy
 
-Right after `papyrus agents apply`, the production build runs `papyrus agents schedules --site <brand id>` ([details](automations.md#the-schedule-trigger)): one EventBridge Scheduler entry for each switched-on agent that names a schedule, targeting the site's wake queue. **Unlike the apply step, it needs permissions the build role does not have yet** (the scheduler actions on the site's group, `iam:PassRole` on the scheduler role, the wake queue's address and the monitoring table read; the exact list is in automations.md). **Do not release a version that carries this step until a person has granted them**, or every site's build stops at it. The schedule group and the scheduler role are in the site's `agents` stack, which the first deploy of a new site leaves out.
+Right after `papyrus procedures apply-definitions`, the production build runs `papyrus procedures sync-schedules --brand <brand id>` ([details](automations.md#the-schedule-trigger)): one EventBridge Scheduler entry for each switched-on agent that names a schedule, targeting the site's wake queue. **Unlike the apply step, it needs permissions the build role does not have yet** (the scheduler actions on the site's group, `iam:PassRole` on the scheduler role, the wake queue's address and the monitoring table read; the exact list is in automations.md). **Do not release a version that carries this step until a person has granted them**, or every site's build stops at it. The schedule group and the scheduler role are in the site's `agents` stack, which the first deploy of a new site leaves out.
 
 ## The Item change feed and the listener index (PPY-8a374e)
 
@@ -116,7 +116,7 @@ The release that carries slice B2 does three things, all ordinary updates (nothi
 
 1. **The Item table gets a stream** (both images; it had none and no reader). It is switched on only with the `agents` stack that reads it, so a site's second deploy turns it on and a first deploy does not. Enabling a stream is a property change on an existing table: no index is added, so the one-new-index-per-table rule is untouched.
 2. **The `agents` stack gains the feed**: a function, its role and policy, and the stream mapping (4 resources), for a dedicated site that has a tenant id. A shared stack gets none.
-3. **The production build writes the listener index** right after the schedule step: `papyrus agents listeners` ([details](automations.md#the-listener-index-and-the-item-change-feed)). It needs nothing the schedule step does not. A site whose index has not been written has no listeners, so the feed sends nothing until its first build with this step; no agent is switched on by it (the runner still checks the policy for every wake).
+3. **The production build writes the listener index** right after the schedule step: `papyrus procedures write-listeners` ([details](automations.md#the-listener-index-and-the-item-change-feed)). It needs nothing the schedule step does not. A site whose index has not been written has no listeners, so the feed sends nothing until its first build with this step; no agent is switched on by it (the runner still checks the policy for every wake).
 
 What a deploy cannot show, and a person checks once on a real site after the release: a board move and a CLI save each put one wake per listening agent on the queue, a repeat of the same record puts none, and the dead-letter queue stays empty (PPY-8a374e lists the proof that remains).
 
@@ -140,7 +140,7 @@ The release that carries slice B3 is an ordinary update too; a new site's first 
 1. **The ReviewRequest and Delivery tables get a stream** (both images; neither had one). It is switched on only with the `agents` stack that reads it. A model group left out of a site's schema has no table, so no stream and no mapping for it. A stream is a property of an existing table: no index is added, so the one-new-index-per-table rule is untouched. Staged where a table gains a stream: nothing else in the release changes a table's stream.
 2. **The `agents` stack gains one feed function** with its role and policy (3 resources) and one mapping, with a filter, for each stream the feed reads itself (up to 5): 8 resources for a site with every table. It reads no stream that already has two readers.
 3. **Where a stream already has two readers** (the Reference stream with the word index and the home page; the Message stream with two or three of the console responder, Slack delivery and the home page) the feed gets no mapping. The reader that stays on the stream (the word index, Slack delivery or the home page) is given the feed's function name and permission to invoke it, and hands its batch over. This changes the reader's function code and settings and adds no resource. Until the `agents` stack has created the function the reader finds none and has nothing to hand over; there are no listeners before the deploy writes the listener index, so nothing is lost.
-4. **The listener index** (`papyrus agents listeners`, unchanged) now holds the new changes for any agent definition that names them.
+4. **The listener index** (`papyrus procedures write-listeners`, unchanged) now holds the new changes for any agent definition that names them.
 
 What a deploy cannot show, and a person checks once on a real site after the release: accepting a Reference puts one wake per listening agent on the queue; answering a review request puts one wake for the agent that asked; a comment on a Story wakes that Story's listeners; a Delivery state change wakes its listeners; a repeat of the same record puts none; and the dead-letter queue stays empty. The Message stream already has three readers on a site that turns on the console responder, Slack and the home page together; the feed adds none there, but that site's stream is over the guidance until one of those readers moves behind another (not done here).
 
@@ -148,7 +148,7 @@ What a deploy cannot show, and a person checks once on a real site after the rel
 
 The release that carries slice C3 adds one index to `ReviewRequest` (`listReviewRequestsByReviewStateKeyAndUpdatedAt`, partition `reviewStateKey`, sort `updatedAt`) and the field `dueAt`; nothing else in the release may add an index to that table. It also registers the engine procedure `review_deadline` with the other core procedures.
 
-1. **Backfill the index once, after the deploy has finished** (Engineer, per site, operator credentials for the site): requests stored before the index have no `reviewStateKey`, so the Notification Center, `papyrus reviews list`, steering and the curation flag do not see them until they do. `papyrus reviews index-backfill` lists what it would write; `papyrus reviews index-backfill --apply` writes `reviewStateKey` on every request and `dueAt` on each open soft review with a deadline. It is the one read of the whole table and writes nothing a second time. An open soft review written before this release has no follow-up timer: once its `dueAt` is written it is shown as Overdue after its deadline, and the hygiene wake re-sends its deadline wake with the timer's own key (overdue.py).
+1. **Backfill the index once, after the deploy has finished** (Engineer, per site, operator credentials for the site): requests stored before the index have no `reviewStateKey`, so the Notification Center, `papyrus reviews list`, steering and the curation flag do not see them until they do. `papyrus reviews backfill-state-index` lists what it would write; `papyrus reviews backfill-state-index --apply` writes `reviewStateKey` on every request and `dueAt` on each open soft review with a deadline. It is the one read of the whole table and writes nothing a second time. An open soft review written before this release has no follow-up timer: once its `dueAt` is written it is shown as Overdue after its deadline, and the hygiene wake re-sends its deadline wake with the timer's own key (overdue.py).
 2. **A soft review with a deadline needs the site's timers.** `papyrus reviews raise --mode soft_review --deadline ...` builds them from `PAPYRUS_AGENT_PUBLICATION_ID`, `PAPYRUS_AWS_ACCOUNT_ID` and `AWS_REGION` (and carries `PAPYRUS_TENANT_ID` and `PAPYRUS_SITE_BUCKET`, which the runner needs to start the wake), and refuses without them. The caller needs `allowFollowUpTimers` on its role, as for any follow-up (docs/follow-up-timers.md).
 3. **The deadline wake runs with no adopted agent** (`engine_follow_ups.py`): nothing to adopt and no rung to set. A paused site skips it, and the request is Overdue until the site resumes.
 
@@ -166,15 +166,15 @@ What a deploy cannot show, and a person checks once on a real site: with the ann
 
 ## The announce agent's definition (PPY-e3bb2b)
 
-`core/announce.yaml` (procedure `announce_story`, registered with the engine's procedures in the same release) is the second core definition. The build of every site that takes this release creates the automation `announce`, **disabled**, with its registered copy, and the next listener-index write lists it under `Item/stage_entered` (`stage=published`) and `Item/rated` (`stage=published`). The site's agent policy starts it at `off`, so the runner refuses its wakes until a person adopts it (`papyrus automations adopt --id announce --responsibility announce`) and sets a rung. A site that already has its own automation named `announce` that the deploy did not create is stopped by `papyrus agents apply` before anything is written (the plan names it). This release also removes the publish path's call to the newsletter and notifications functions: the plugins no longer give `content-actions` their names or an invoke grant, so a site's newsletter alerts and `story.published` notices stop being raised from a publish until PPY-58d962 replaces them with the Delivery of an Announcement.
+`core/announce.yaml` (procedure `announce_story`, registered with the engine's procedures in the same release) is the second core definition. The build of every site that takes this release creates the automation `announce`, **disabled**, with its registered copy, and the next listener-index write lists it under `Item/stage_entered` (`stage=published`) and `Item/rated` (`stage=published`). The site's agent policy starts it at `off`, so the runner refuses its wakes until a person adopts it (`papyrus procedures adopt --id announce --responsibility announce`) and sets a rung. A site that already has its own automation named `announce` that the deploy did not create is stopped by `papyrus procedures apply-definitions` before anything is written (the plan names it). This release also removes the publish path's call to the newsletter and notifications functions: the plugins no longer give `content-actions` their names or an invoke grant, so a site's newsletter alerts and `story.published` notices stop being raised from a publish until PPY-58d962 replaces them with the Delivery of an Announcement.
 
 ## The translation agent's definition
 
-`core/translate.yaml` (procedure `story.localize`, responsibility `translate`, ceiling `draft`) is the third core definition. Since the run gate (PPY-c8175e) a translation automation with no responsibility or a rung of `off` starts nothing (`not_adopted`), and only an agent with a definition can be given a rung, so translations ran nowhere until it shipped. Its runs are started by the translation dispatcher (`wakes: {dispatcher: localization}`): the listener index and the schedules leave it out, so no feed wakes it. A site's translation automation is named for the site (`SITE.story-localize`), so `papyrus agents apply` registers the definition on **the automation a person adopted as `translate`** when there is one (two adopted automations stop the build), and creates a disabled `translate` automation only when none is adopted. Adopt first, then deploy, then set the rung:
+`core/translate.yaml` (procedure `story.localize`, responsibility `translate`, ceiling `draft`) is the third core definition. Since the run gate (PPY-c8175e) a translation automation with no responsibility or a rung of `off` starts nothing (`not_adopted`), and only an agent with a definition can be given a rung, so translations ran nowhere until it shipped. Its runs are started by the translation dispatcher (`wakes: {dispatcher: localization}`): the listener index and the schedules leave it out, so no feed wakes it. A site's translation automation is named for the site (`SITE.story-localize`), so `papyrus procedures apply-definitions` registers the definition on **the automation a person adopted as `translate`** when there is one (two adopted automations stop the build), and creates a disabled `translate` automation only when none is adopted. Adopt first, then deploy, then set the rung:
 
 ```sh
-papyrus automations adopt --id SITE.story-localize --responsibility translate
-papyrus agents set-rung --id translate --rung draft --reason "..."
+papyrus procedures adopt --id SITE.story-localize --responsibility translate
+papyrus procedures set-rung --id translate --rung draft --reason "..."
 ```
 
 The procedure does not read the rung yet: at any rung above `off` it writes unpublished translations (no translation is held and no flag is raised), so set `translate` to `draft` or `off`.
@@ -193,7 +193,7 @@ Before the first run (each is a separate decision or piece of work):
    `rate_items` and applies the definition on its own: the automation `rate` appears **disabled**, with its registered copy. (Engineer, with Ryan's go for the window.)
 2. **The router publication names the site's policy.** In `infra/monitoring/router-config/hn.json`, the `machines-on-machines` publication has `tenantId` and `siteBucket`
    (PPY-d85860): the site's media bucket, where the policy body lives at `tenants/machines-on-machines/site/agents/<version>.json`. It is the same bucket the publication names as
-   `monitorStories.storageBucketName`, and the one `papyrus agents set-rung` writes to (the site's published `media_bucket`, the `storage.bucket_name` of its `amplify_outputs.json`).
+   `monitorStories.storageBucketName`, and the one `papyrus procedures set-rung` writes to (the site's published `media_bucket`, the `storage.bucket_name` of its `amplify_outputs.json`).
    The release applies the router config. Until it has, the runner refuses every wake ("the request names no site policy"). (Engineer.)
 3. **The model key.** The site's key (`/amplify/shared/d260vp72hqglnc/OPENAI_API_KEY`, the router publication's `openaiKeyParameter`) expired on 14 November; the run fails closed
    without a working one (`The run has no model key`). PPY-6af46b. (Ryan rotates it.)
@@ -204,19 +204,19 @@ Before the first run (each is a separate decision or piece of work):
 The first run, in this order, signed in with `papyrus login` as an admin, `--site machines-on-machines`:
 
 ```
-papyrus --site machines-on-machines automations adopt --id rate --responsibility rate --dry-run
-papyrus --site machines-on-machines automations adopt --id rate --responsibility rate
-papyrus --site machines-on-machines agents set-rung --id rate --rung observe --reason "<Ryan's reason>"            # dry run: prints before and after
-papyrus --site machines-on-machines agents set-rung --id rate --rung observe --reason "<Ryan's reason>" --apply    # sets rate to observe
-papyrus --site machines-on-machines automations update --id rate --monitor hn --publication machines-on-machines --enabled true
-papyrus --site machines-on-machines agents schedules --site machines-on-machines --dry-run
-papyrus --site machines-on-machines agents schedules --site machines-on-machines
-papyrus --site machines-on-machines automations run --id rate --input '{}'       # the first run now; otherwise the schedule runs it at 03:30 New York time
-papyrus --site machines-on-machines automations runs --id rate
+papyrus --site machines-on-machines procedures adopt --id rate --responsibility rate --dry-run
+papyrus --site machines-on-machines procedures adopt --id rate --responsibility rate
+papyrus --site machines-on-machines procedures set-rung --id rate --rung observe --reason "<Ryan's reason>"            # dry run: prints before and after
+papyrus --site machines-on-machines procedures set-rung --id rate --rung observe --reason "<Ryan's reason>" --apply    # sets rate to observe
+papyrus --site machines-on-machines procedures update-automation --id rate --monitor hn --publication machines-on-machines --enabled true
+papyrus --site machines-on-machines procedures sync-schedules --brand machines-on-machines --dry-run
+papyrus --site machines-on-machines procedures sync-schedules --brand machines-on-machines
+papyrus --site machines-on-machines procedures run --id rate --input '{}'       # the first run now; otherwise the schedule runs it at 03:30 New York time
+papyrus --site machines-on-machines procedures list-runs --id rate
 ```
 
 * `adopt` names the responsibility and sets no rung. Until a rung is set the policy says `off` for `rate`, and a wake is recorded as "Nothing to do (rung_off)", never run.
-* **`papyrus agents set-rung` sets the rung** (slice H3, PPY-e6f31e; spec `features_backend/agents/agent-set-rung.feature`). It is admin-only (an admin who is a person, signed in with
+* **`papyrus procedures set-rung` sets the rung** (slice H3, PPY-e6f31e; spec `features_backend/agents/agent-set-rung.feature`). It is admin-only (an admin who is a person, signed in with
   `papyrus login`; an editor is refused and an agent is blocked), always takes `--reason`, and is a dry run unless `--apply`: the dry run prints the agent's policy entry before and
   after and the version it would be, and writes nothing. `--apply` saves a new version of the site's policy document (who, when and why on the version; every older version stays) in
   the site's media bucket at `tenants/<tenant>/site/agents/<version>.json`, through the same site store the runner reads, so the next wake runs under it. It refuses a rung that is not on the

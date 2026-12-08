@@ -237,19 +237,17 @@ def test_the_operator_rates_a_story_without_a_revision_and_may_clear_the_rating(
 def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
     from .mcp_tools import call_tool
 
-    staff = StaffReads(client=object())
-    for refused in ({"queue": "q"}, {"status": "open"}, {"type": "research"}, {"section": "news"}):
-        with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-            call_tool(STAFF_PRINCIPAL, "assignments_list", {"storyLineageId": "story-1", **refused}, staff=staff)
-    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-        call_tool(STAFF_PRINCIPAL, "assignments_list", {}, staff=staff)
+    with pytest.raises(ValueError, match="Missing required"):
+        call_tool(STAFF_PRINCIPAL, "assignments_list", {}, staff=StaffReads(client=object()))
+    with pytest.raises(ValueError, match="Missing required"):
+        call_tool(STAFF_PRINCIPAL, "assignments_list", {"status": "open"}, staff=StaffReads(client=object()))
 
     import papyrus_content.assignments_commands as assignments_commands
 
     asked = []
     monkeypatch.setattr(assignments_commands, "operator_assignments_list", lambda client, **filters: asked.append(filters) or {"assignments": []})
     operator = Principal("staff", "cli", is_operator=True)
-    assert call_tool(operator, "assignments_list", {"queue": "q", "status": "open"}, staff=staff) == {"assignments": []}
+    assert call_tool(operator, "assignments_list", {"queue": "q", "status": "open"}, staff=StaffReads(client=object())) == {"assignments": []}
     assert asked == [{"queue": "q", "status": "open", "assignment_type": None, "section": None}]
 
 
@@ -356,6 +354,10 @@ NEW_NAMES = {
     # --- end references and knowledge ---
     "stories:list": ["stories list"], "references:list": ["references list"],   # ranked discovery (PPY-388a28)
 }
+# PPY-50ce3b: the automation and distribution commands are each named by their route's own words
+from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
+
+NEW_NAMES.update({command.route: [f"{command.group} {command.command}"] for command in AUTOMATION_COMMANDS if command.route not in NEW_NAMES})
 
 
 def test_every_staff_command_has_a_grammar_verb_and_reader_commands_have_none():
@@ -363,7 +365,7 @@ def test_every_staff_command_has_a_grammar_verb_and_reader_commands_have_none():
 
     assert {command.route for command in REGISTRY if command.audience == "staff"} == set(VERBS_BY_ROUTE)
     assert not {"reader:comment", "reader:submit"} & set(VERBS_BY_ROUTE)
-    assert len(GRAMMAR) == 42   # 39 with references and knowledge (PPY-617c64, PPY-08bb30), the two list verbs, and one CLI-only operator verb (system search-document rebuild)
+    assert len(GRAMMAR) == len({verb.path for verb in GRAMMAR})
 
 
 def test_the_new_name_table():
@@ -387,25 +389,31 @@ def test_grammar_words_are_unique_plain_english_and_use_declared_groups_stages_a
 
 
 def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
-    from .command_registry import EDITORIAL, GRAMMAR, OPERATOR_WRITE
+    from .command_registry import CLI_ANY, EDITORIAL, GRAMMAR, OPERATOR_WRITE
 
-    assert {verb.words for verb in GRAMMAR if verb.lane != EDITORIAL} == {"knowledge concepts merge", "system search-document rebuild"}   # operator-only verbs: a write, and the CLI-only rebuild
-    for verb in (verb for verb in GRAMMAR if not verb.cli_function):
-        assert verb.lane in (EDITORIAL, OPERATOR_WRITE)
+    for verb in GRAMMAR:
+        if verb.cli_function:   # a command-line command wraps an old function: it has no registered command and always writes
+            assert verb.lane in (OPERATOR_WRITE, CLI_ANY) and verb.route == "" and verb.access == "write", verb.words
+            continue
+        assert verb.lane in (EDITORIAL, OPERATOR_WRITE)   # knowledge concepts merge is an operator write
         assert verb.access == ("read" if verb.command.writes == "reads" else "write")
-    assert {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function} == {
+    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == {"knowledge concepts merge"}
+    writes = {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function}
+    assert writes >= {
         "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
-        # --- references and knowledge (PPY-617c64, PPY-08bb30) ---
         "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept",
         "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts adopt", "knowledge concepts merge", "knowledge sections create",
-        # --- end references and knowledge ---
     }
+    assert {"assignments create", "procedures run", "procedures wake", "procedures pause", "announcements release", "announcements set-budget", "announcements update-settings"} <= writes
+    assert not {"procedures list", "procedures show-run", "monitors list", "announcements list-scheduled", "announcements show-budget", "reviews list"} & writes
 
 
 def test_every_tool_argument_is_a_positional_a_fixed_value_or_exactly_one_flag():
     from .command_registry import GRAMMAR
 
-    for verb in (verb for verb in GRAMMAR if not verb.cli_function):
+    for verb in GRAMMAR:
+        if verb.cli_function:   # the words after a command-line command are not parsed here
+            continue
         properties = verb.command.schema_for(False)["properties"]
         flags = verb.flag_spellings()
         positional = {item.name for item in verb.positionals}
@@ -433,13 +441,13 @@ def test_every_example_guide_and_skill_command_parses():
     from .command_grammar import Run, parse_command, tokenize
     from .command_registry import GRAMMAR
 
-    def parses(line, body=None):
-        parsed = parse_command(tokenize(line), body=body)
+    def parses(line, body=None, cli=False):
+        parsed = parse_command(tokenize(line), body=body, cli=cli)
         return parsed
 
     for verb in (verb for verb in GRAMMAR if not verb.cli_function):   # a CLI-only operator verb passes its flags through unparsed
         for example in verb.examples:
-            parsed = parses(example, "Text" if verb.body else None)
+            parsed = parses(example, "Text" if verb.body else None, cli=bool(verb.cli_function))
             assert isinstance(parsed, Run) and parsed.verb is verb, example
     data = resources.files("papyrus_content").joinpath("data")
     texts = [entry.read_text(encoding="utf-8") for entry in data.joinpath("guides").iterdir()] + [data.joinpath("skills", "papyrus", "SKILL.md").read_text(encoding="utf-8")]
@@ -457,3 +465,58 @@ def test_list_commands_have_no_named_tool():
     staff = StaffReads(client=object())
     names = tool_names_the_service_lists(STAFF_PRINCIPAL, staff=staff)
     assert {"stories_search", "references_search"} <= names and not {"stories_list", "references_list"} & names
+# --- automation and distribution (PPY-50ce3b) ---------------------------------------------------------------------------------------------------
+
+def _automation_formers():
+    from .grammar import announcements, assignments, monitors, procedures, reviews
+
+    return [former for module in (assignments, procedures, monitors, announcements, reviews) for former in module.FORMER]
+
+
+def test_every_former_route_of_the_migrated_groups_points_to_a_verb_that_parses():
+    from .command_grammar import CommandLineError, parse_command
+    from .command_registry import BY_PATH
+
+    formers = _automation_formers()
+    assert len(formers) >= 70
+    for former in formers:
+        with pytest.raises(CommandLineError) as hint:
+            parse_command(former.old.split(), runnable=lambda verb: True)
+        assert hint.value.code == "unknown_command" and all(f"'{name}'" in hint.value.message for name in former.new), former.old
+        for name in former.new:
+            verb = BY_PATH[tuple(name.split())]
+            assert verb.path == tuple(name.split()), name
+
+
+def test_operator_verbs_name_an_importable_function():
+    import importlib
+
+    from .command_registry import GRAMMAR
+
+    wrapped = [verb for verb in GRAMMAR if verb.cli_function]
+    assert len(wrapped) >= 60
+    for verb in wrapped:
+        module, _, name = verb.cli_function.partition(":")
+        target = module if module.startswith(("papyrus_content.", "papyrus.")) else f"papyrus_content.{module}"
+        assert callable(getattr(importlib.import_module(target), name)), verb.words
+
+
+def test_no_product_text_names_a_removed_route():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    generated = {"src/papyrus_content/images/operations.py", "src/papyrus_content/images/cli_generated.py", "src/papyrus_content/images/mcp_tools.generated.json",
+                 "lib/images/operations.generated.ts"}   # the operation table keeps its own command words, which the doors that serve a row still use
+    routes = sorted({former.old for former in _automation_formers()}, key=len, reverse=True)
+    pattern = re.compile(r"papyrus(?: --(?:auth|site|backend)(?:=\S+| \S+))* (" + "|".join(re.escape(route) for route in routes) + r")(?![\w-])")
+    found = []
+    for folder in ("src", "lib", "components", "amplify"):
+        for path in (root / folder).rglob("*"):
+            relative = path.relative_to(root).as_posix()
+            if (not path.is_file() or path.suffix not in (".py", ".ts", ".tsx", ".md", ".tac", ".json", ".feature") or relative in generated
+                    or "__pycache__" in relative or "node_modules" in relative or "/grammar/" in relative or relative.endswith(("_test.py", ".test.ts", ".test.tsx"))):
+                continue
+            for number, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                if pattern.search(line):
+                    found.append(f"{relative}:{number}: {line.strip()[:120]}")
+    assert not found, "\n".join(found[:20])

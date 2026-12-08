@@ -198,7 +198,8 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
     operation = getattr(staff, command.handler, None)
     if name not in getattr(staff, "available_tools", ()) or not callable(operation):
         raise RuntimeError("Site operation is unavailable.")
-    return operation(principal, **arguments)
+    # PPY-50ce3b: a command that runs a row of the operation table is handed the row's name and the arguments
+    return operation(principal, command.operation, arguments) if command.operation else operation(principal, **arguments)
 
 
 from .mcp_story_writes import StaffStoryWrites
@@ -206,6 +207,7 @@ from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 s
 from .mcp_reference_curation import StaffReferenceCuration   # references and knowledge (PPY-617c64, PPY-08bb30)
 from .mcp_knowledge import StaffKnowledge
 from .mcp_discovery import StaffDiscovery   # PPY-388a28: stories list/search, references list/search
+from .mcp_automation_commands import StaffAutomationCommands   # PPY-50ce3b: procedures, monitors, announcements, assignments create
 
 
 class StaffReads(
@@ -214,6 +216,7 @@ class StaffReads(
     StaffReferenceCuration,
     StaffKnowledge,
     StaffDiscovery,   # ranked list and search from the search document (PPY-388a28)
+    StaffAutomationCommands,
 ):
     """Read through the same scoped GraphQL client used by the operator library."""
 
@@ -503,20 +506,23 @@ class StaffReads(
             return operator_assignments_list(self.client, queue=queue, status=status, assignment_type=type, section=section)
         if storyLineageId is None:
             raise InvalidArgument("Missing required argument: storyLineageId.", field="storyLineageId")
-        for name, value in (("queue", queue), ("status", status), ("type", type), ("section", section)):
-            if value is not None:
-                raise InvalidArgument(f"Invalid argument: {name}. It is only available on the command line.", field=name)
         self._story_current(principal, lineageId=storyLineageId)
         if getattr(self.client, "tenant_id", None):
             raise ToolForbidden("Assignment indexes lack a tenant ownership key.")
         operation = """query StoryAssignments($itemLineageId: ID!, $limit: Int!, $nextToken: String) {
           listAssignmentsByItemLineageAndCreatedAt(itemLineageId: $itemLineageId, limit: $limit, nextToken: $nextToken) {
-            items { id itemLineageId title status assignmentTypeKey priority summary createdAt updatedAt }
+            items { id itemLineageId title status assignmentTypeKey priority summary createdAt updatedAt queueKey sectionKey sectionId }
             nextToken
           }
         }"""
+        from .assignments_workflow import assignment_section_key
+
         page = (self.client.graphql(operation, {"itemLineageId": storyLineageId, "limit": limit, "nextToken": nextToken}).get("listAssignmentsByItemLineageAndCreatedAt") or {})
-        return {"assignments": [self._assignment(row) for row in page.get("items", []) if row and row.get("itemLineageId") == storyLineageId], "nextToken": page.get("nextToken")}
+        # status, type, queue and section narrow the Story's page in memory: a Story has few Assignments, and no index serves these.
+        rows = [row for row in page.get("items", []) if row and row.get("itemLineageId") == storyLineageId
+                and (status is None or row.get("status") == status) and (type is None or row.get("assignmentTypeKey") == type)
+                and (queue is None or row.get("queueKey") == queue) and (section is None or assignment_section_key(row) == section)]
+        return {"assignments": [self._assignment(row) for row in rows], "nextToken": page.get("nextToken")}
 
     def concept_get(self, principal: Principal, *, id: str) -> dict:
         self._reference_scope()  # SemanticNode, like Reference, has no tenant key.
@@ -578,7 +584,7 @@ class StaffReads(
         if principal.is_operator:
             from .review_requests import operator_review_answer
 
-            return operator_review_answer(self.client, id, decision=decision, feedback=feedback, steer=steer)
+            return operator_review_answer(self.client, id, decision=decision, feedback=feedback, steer=steer, by=principal.subject if principal.subject not in ("operator", "cli") else None)
         if expectedRevision is None:
             raise InvalidArgument("Missing required argument: expectedRevision.", field="expectedRevision")
         if getattr(self.client, "tenant_id", None):
@@ -614,18 +620,30 @@ class StaffReads(
         from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
         if row.get("raisedBy") == PUBLISH_GATE_RAISER:
             raise ToolForbidden("Publish approval requires a person.")
-        result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}", feedback=feedback, steer=steer, roles=["editor"])
+        result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, feedback=feedback, steer=steer, roles=["editor"])
         return {"review": {key: result[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 
     def reviews_list(self, principal: Principal, *, subjectType: str | None = None, subjectId: str | None = None, state: str | None = None, mode: str | None = None,
-                     limit: int = 20, nextToken: str | None = None, raisedBy: str | None = None) -> dict:
+                     kind: str | None = None, limit: int = 20, nextToken: str | None = None, raisedBy: str | None = None) -> dict:
+        from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
+
+        if kind is not None and mode is not None:
+            raise InvalidArgument("Give kind or mode, not both: kind is flag, soft-review, hard-gate, publish-approval or handoff.", field="kind")
+        if kind == "handoff":
+            return self._handoffs_as_reviews(principal, subjectType=subjectType, subjectId=subjectId)
+        if kind in KIND_MODES:
+            mode = KIND_MODES[kind]
         if principal.is_operator:
             from .review_requests import operator_reviews_list
 
-            return operator_reviews_list(self.client, state=state, mode=mode, raised_by=raisedBy, subject_type=subjectType, subject_id=subjectId)
-        for name, missing in (("subjectType", subjectType is None), ("subjectId", subjectId is None)):
-            if missing:
-                raise InvalidArgument(f"Missing required argument: {name}.", field=name)
+            found = operator_reviews_list(self.client, state=state, mode=mode, raised_by=raisedBy, subject_type=subjectType, subject_id=subjectId)
+            if kind == "publish-approval":
+                found = {"reviews": [row for row in found["reviews"] if row.get("raisedBy") == PUBLISH_GATE_RAISER]}
+            return found
+        if kind != "publish-approval":
+            for name, missing in (("subjectType", subjectType is None), ("subjectId", subjectId is None)):
+                if missing:
+                    raise InvalidArgument(f"Missing required argument: {name}.", field=name)
         if raisedBy is not None:
             raise InvalidArgument("Invalid argument: raisedBy. It is only available on the command line.", field="raisedBy")
         if getattr(self.client, "tenant_id", None):
@@ -636,8 +654,13 @@ class StaffReads(
         # Read from the state index, each state's partition when none is named; nextToken is how many matching rows were already returned.
         offset = int(nextToken) if nextToken and nextToken.isdigit() else 0
         def about_the_subject(row: dict) -> bool:
+            if kind == "publish-approval":
+                return row.get("raisedBy") == PUBLISH_GATE_RAISER and (subjectType is None or about(row, subjectType, subjectId))
+            return about(row, subjectType, subjectId)
+
+        def about(row: dict, wanted_type: str | None, wanted_id: str | None) -> bool:
             subject = read_review(row).get("subject")
-            return isinstance(subject, dict) and subject.get("type") == subjectType and subject.get("id") == subjectId
+            return isinstance(subject, dict) and subject.get("type") == wanted_type and (wanted_id is None or subject.get("id") == wanted_id)
 
         matching = [row for named in ((state,) if state else STATES) for row in rows_in_state(self.client, named)
                     if (mode is None or row.get("mode") == mode) and about_the_subject(row)]
@@ -645,6 +668,24 @@ class StaffReads(
         page = matching[offset:offset + limit]
         following = str(offset + limit) if offset + limit < len(matching) else None
         return {"reviews": [self._scope_review(principal, row) for row in page], "nextToken": following}
+
+    def _handoffs_as_reviews(self, principal: Principal, *, subjectType: str | None, subjectId: str | None) -> dict:
+        """``reviews list --kind handoff``: the handoffs (Assignments asking an agent for work) in place of review requests, which a handoff is not."""
+        from .handoff_records import responsibility_of
+
+        if principal.is_operator:
+            from . import agent_assignments
+            from .assignments_commands import operator_assignments_list
+
+            return {"reviews": [], "handoffs": operator_assignments_list(self.client, queue=agent_assignments.QUEUE_KEY)["assignments"]}
+        if subjectType != "story" or not subjectId:
+            raise InvalidArgument("Give --subject-type story and --subject-id for the Story whose handoffs to list.", field="subjectType")
+        listed = self.assignments_list(principal, storyLineageId=subjectId)
+        return {"reviews": [], "handoffs": [{**row, "responsibility": responsibility_of(row)} for row in listed["assignments"] if responsibility_of(row)]}
+
+
+#: reviews list --kind: the three that are a review request's mode; publish-approval and handoff are read from who raised it and from the Assignments.
+KIND_MODES = {"flag": "flag", "soft-review": "soft_review", "hard-gate": "hard_gate"}
 
 
 class ReaderSteeringInvoke:

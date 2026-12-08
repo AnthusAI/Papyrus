@@ -11,8 +11,8 @@ Run from the normal `papyrus` CLI using an explicitly selected existing worker
 profile. This creates no credentials or access grants:
 
 ```sh
-AWS_PROFILE=<existing-worker-profile> papyrus monitors run --config monitor.json --auth iam
-papyrus monitors status --config monitor.json
+AWS_PROFILE=<existing-worker-profile> papyrus monitors run-worker --config monitor.json --auth iam
+papyrus monitors show-checkpoint --config monitor.json
 ```
 
 Example configuration (use verified publication values):

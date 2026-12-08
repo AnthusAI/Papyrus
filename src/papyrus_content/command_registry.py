@@ -62,6 +62,9 @@ class RegisteredCommand:
     # --- CLI front end (PPY-6326a5 slice) ---
     # False: the command is reached only through the papyrus grammar (the papyrus and papyrus_write tools and the CLI), never as a named MCP tool.
     named_tool: bool = True
+    # --- automation and distribution (PPY-50ce3b) ---
+    # The row of the operation table (images/operations.py) this command runs; its handler is "run_operation".
+    operation: str = ""
 
     @property
     def route(self) -> str:
@@ -100,8 +103,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "versions", STAFF, "story_versions", "List a Story's saved versions: who saved each, when, why and where it stood, without the text (read a version's text with stories_show and version).", LINEAGE, cli_flag_aliases=STORY_FLAG),
     _command("stories", "evidence", STAFF, "story_evidence", "Read the evidence linked to a Story.", LINEAGE, PAGE),
     _command("stories", "next", STAFF, "story_next", "Read where a Story stands in the procedure and the next step, briefly. Pass verbose for each step's role and status.", LINEAGE, {"verbose": {"type": "boolean"}}, cli_flag_aliases=STORY_FLAG),
-    _command("assignments", "list", STAFF, "assignments_list", "List Assignments.", {"storyLineageId": STRING}, PAGE, operator_optional=("storyLineageId",),
-             operator_extra={"queue": STRING, "status": STRING, "type": STRING, "section": STRING}),
+    # PPY-50ce3b: the Story is optional here and required of anyone who is not an operator (the handler says so); queue, status, type and section narrow one Story's list.
+    _command("assignments", "list", STAFF, "assignments_list", "List Assignments.", {}, {"storyLineageId": STRING, "queue": STRING, "status": STRING, "type": STRING, "section": STRING, **PAGE}),
     _command("assignments", "show", STAFF, "assignment_get", "Read an Assignment.", {"id": STRING}, cli_flag_aliases={"id": "assignment"}),
     _command("stories", "save-draft", STAFF, "story_save_draft", "Save a new immutable Story draft.",
              {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}}, writes="writes"),
@@ -112,8 +115,10 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "set-stars", STAFF, "story_star", "Rate a Story with stars.", {**REVISION, "stars": STARS}, cli_flag_aliases=STORY_FLAG,
              writes="dry-run", operator_extra={"dryRun": {"type": "boolean"}, "agent": STRING}, operator_optional=("expectedCurrentVersionId", "expectedRevision"),
              operator_rules={"stars": {"type": "integer", "minimum": 0, "maximum": 5}}),
-    _command("reviews", "list", STAFF, "reviews_list", "List review requests.", {"subjectType": STRING, "subjectId": STRING},
-             {"state": STRING, "mode": STRING, **PAGE}, operator_optional=("subjectType", "subjectId"), operator_extra={"raisedBy": STRING}),
+    # PPY-50ce3b: the subject is optional here and required of anyone who is not an operator, except for publish approvals (the handler says so); kind narrows by what raised the review.
+    _command("reviews", "list", STAFF, "reviews_list", "List review requests.", {},
+             {"subjectType": STRING, "subjectId": STRING, "state": STRING, "mode": STRING, "kind": {"type": "string", "enum": ["flag", "soft-review", "hard-gate", "publish-approval", "handoff"]}, **PAGE},
+             operator_extra={"raisedBy": STRING}),
     _command("reviews", "show", STAFF, "review_get", "Read a review request.", {"id": STRING}),
     _command("reviews", "answer", STAFF, "review_answer", "Answer a review request.",
              {"id": STRING, "expectedRevision": STRING, "decision": STRING}, {"feedback": STRING, "steer": STRING}, writes="writes",
@@ -170,6 +175,12 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"url": STRING, "title": STRING}, {"kind": STRING, "note": STRING}, cli_available=False, writes="writes"),
 )
 
+# --- PPY-50ce3b automation and distribution commands ---
+from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
+
+REGISTRY = REGISTRY + AUTOMATION_COMMANDS
+# --- end PPY-50ce3b ---
+
 BY_TOOL_NAME = {command.tool_name: command for command in REGISTRY}
 BY_ROUTE = {command.route: command for command in REGISTRY}
 
@@ -196,6 +207,9 @@ def argument_name(option: str) -> str:
 # registered command; the named tools and the CLI routes above are unchanged, and a verb is offered only where its named tool is.
 
 EDITORIAL, SYSTEM_READ, OPERATOR_WRITE = "editorial", "system-read", "operator-write"
+# --- PPY-50ce3b: a CLI-only verb that wraps a CLI function which already ran on either lane (signed in with papyrus login, or AWS credentials with --auth iam) ---
+CLI_ANY = "cli"
+# --- end PPY-50ce3b ---
 JOBS = ("Daily & Discovery", "Editorial & Visuals", "Automation", "Knowledge & Distribution", "System & Navigation")
 
 
@@ -297,6 +311,9 @@ from .grammar import (  # noqa: E402
     today as _today, references as _references, reviews as _reviews, stories as _stories, assignments as _assignments, knowledge as _knowledge,
     sites as _sites, search_verbs as _search_verbs,
     system as _system,
+    procedures as _procedures,
+    monitors as _monitors,
+    announcements as _announcements,
 )
 
 # today leads Daily & Discovery; sites sits under System & Navigation, ahead of help and guide.
@@ -306,7 +323,10 @@ _GROUP_MODULES = (
     _reviews,
     _stories,
     _assignments,
+    _procedures,
+    _monitors,
     _knowledge,
+    _announcements,
     _sites,
     _system,
     _search_verbs,   # verbs only (no GROUP): stories list/search, references list/search (PPY-388a28)

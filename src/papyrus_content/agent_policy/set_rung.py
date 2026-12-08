@@ -1,4 +1,4 @@
-"""Set an agent's rung on a site (PPY-e6f31e, slice H3): the check, the preview and the write behind ``papyrus agents set-rung``.
+"""Set an agent's rung on a site (PPY-e6f31e, slice H3): the check, the preview and the write behind ``papyrus procedures set-rung``.
 
 A rung is Ryan's decision and a person's alone: only an admin who is a person sets one, with a reason, and every change is a new version of the
 site's policy document (``AgentPolicyStore``), so the history stays. Before anything is written the request is checked here:

@@ -1313,6 +1313,17 @@ def cli_judge(claim, cited, info=None):
     return {"verdict": "supported", "quotes": [" ".join(cited.values()).split("\n")[0]], "explanation": "", "attribution_lost": False, "claim_is_only_about_source_limits": False}
 
 
+def old_words(words):
+    """The old command words behind the new ones a scenario types: the library the command line wraps still runs them (``update-settings`` is the old ``settings set``)."""
+    from papyrus_content.grammar.announcements import FORMER
+
+    table = {tuple(former.new[0].split()[1:]): former.old.split()[1:] for former in FORMER}
+    for size in (2, 1):
+        if tuple(words[:size]) in table:
+            return [*table[tuple(words[:size])], *words[size:]]
+    return list(words)
+
+
 def run_cli(context, line, *, agent=False, guidelines="Voice: plain and kind.", stdin=None, env=None, terminal=None, preflight=None):
     words = shlex.split(line)
     assert words[:2] == ["papyrus", "announcements"], line
@@ -1320,7 +1331,7 @@ def run_cli(context, line, *, agent=False, guidelines="Voice: plain and kind.", 
                                   guidelines_text=guidelines, files=context.files, functions=context.functions, now=lambda: NOW)
     out = io.StringIO()
     environ = {**({"PAPYRUS_ACTOR_KIND": "agent"} if agent else {}), **(env or {})}
-    status = announcements_cli.command(words[2:], handlers=handlers, environ=environ, stdout=out, stdin=terminal or io.StringIO(stdin if stdin is not None else ""), preflight=preflight)
+    status = announcements_cli.command(old_words(words[2:]), handlers=handlers, environ=environ, stdout=out, stdin=terminal or io.StringIO(stdin if stdin is not None else ""), preflight=preflight)
     context.cli_status, context.cli_answer = status, json.loads(out.getvalue())
     return context.cli_answer
 
@@ -1428,7 +1439,7 @@ def _save_cli(context, stars, amount):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "prices.json"
         path.write_text(json.dumps({"prices": PRICES}))
-        run_cli(context, f"papyrus announcements settings set --mode dry_run --add-rule types=article min-stars={stars} --budget {amount} "
+        run_cli(context, f"papyrus announcements update-settings --mode dry_run --add-rule types=article min-stars={stars} --budget {amount} "
                          f"--billing-cycle-day 1 --label-confirmed --input-file {path}")
 
 

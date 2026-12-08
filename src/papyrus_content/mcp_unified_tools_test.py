@@ -19,8 +19,8 @@ class Recorder(StaffReads):
 
 
 def _handler(name):
-    def record(self, principal, **arguments):
-        self.calls.append((name, arguments))
+    def record(self, principal, *operation, **arguments):   # a command that runs a row of the operation table is handed (principal, the operation's name, the arguments)
+        self.calls.append((name, operation[1] if operation else arguments))
         return {"handled": name}
     return record
 
@@ -92,7 +92,7 @@ def _example_run(verb):
     return parse_command(tokenize(verb.examples[0]), body="Story text" if verb.body else None)
 
 
-@pytest.mark.parametrize("verb", [verb for verb in GRAMMAR if not verb.cli_function], ids=lambda verb: verb.words)   # a CLI-only operator verb has no handler
+@pytest.mark.parametrize("verb", [verb for verb in GRAMMAR if verb.route], ids=lambda verb: verb.words)   # a command-line command wraps a function and is never a hosted command
 def test_each_verb_calls_the_same_handler_with_the_same_arguments_as_its_named_tool(verb):
     if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb runs on the command line only
         pytest.skip("an operator verb is not offered over MCP")

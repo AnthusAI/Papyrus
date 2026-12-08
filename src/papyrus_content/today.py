@@ -305,7 +305,7 @@ def render(overview: dict[str, Any]) -> list[str]:
                 mark, words = OUTCOME_SHOWN[outcome]
                 lines.append(f"    {mark} {words}: {reasons_text(group['reasons'][outcome])}")
         for target in group["automationIds"]:
-            lines.append(f"    runs: papyrus automations runs --id {target}")
+            lines.append(f"    runs: papyrus procedures list-runs --id {target}")
     if overview["sends"]:
         lines.append(f"SENDS · {len(overview['sends'])} email send{'' if len(overview['sends']) == 1 else 's'}")
         lines.extend(f"  {send_text(send)}" for send in overview["sends"])

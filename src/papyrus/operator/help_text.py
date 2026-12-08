@@ -12,16 +12,9 @@ Agents: run `papyrus guide` (or `papyrus guide --list`) for task-first recipes w
 Operator groups:
   guide         Print the agent CLI guide (papyrus guide --list; papyrus guide TASK)
   references    Show references (local pod or cloud GraphQL) and curate them; list and search them with `references list` and `references search` (signed in)
-  monitors      Monitoring state (overview, page; signed in, read-only) and Hacker News worker checkpoints
-  assignments   List newsroom assignments (cloud) or pod stories (local)
   knowledge     Knowledge query and steering utilities
-  reporting     Reporting assignment workflow
-  research      Research assignment workflow
   sections      Newsroom section maintenance
   editions      Edition planning
-  procedures    Tactus and policy commands
-  automations   Automation records: list, show, runs, run (now), create, update, attention, acknowledge
-  reviews       Human review points: list, show, raise, answer, withdraw, wait, steering, recipients
   analysis      Analysis and reindex tooling
   ops           Content, corpora, categories, messages, and site copy
   videos        Video pipeline commands
@@ -31,10 +24,7 @@ Operator groups:
   items         Stories as a whole (items link-references)
   home-page     Public data of the home page (home-page snapshot)
   images        Pictures for Stories: stock search, generation, review, apply and undo (images <command>)
-  agents        Agent definition files, one per always-on agent (agents validate offline; agents apply and agents schedules to a site; agents set-rung sets an agent's rung; agents set-budget sets the AI budget and releases waiting wakes; agents pause|resume|pauses|wake are the poke-in operations)
   guidelines    Writing, image and video guidelines for the site or a section (guidelines show|resolve|diff|save|history|check)
-  announcements Announce Stories on the publication's X account: one Announcement and one Delivery for each channel, dry runs, withdraw, budget and pause (announcements where|recent|explain|dry-run|pause|resume|withdraw|settings|account)
-  handoffs      Ask another responsibility for work on a Story: an Assignment that names who asked and why (handoffs request)
   ratings       Rate a Story: a person gives 1 to 5 stars; an agent suggests and a person confirms (ratings set, suggest, confirm)
   figures       Diagrams, charts and illustrations: render a figure to a light and a dark picture and check it (figures render|directive|rules|primitives|localize|variant)
   pod           A folder of Markdown notes as a pod: start one, mint ids, check it (pod init|id|check; files only, no sign-in)
@@ -85,19 +75,6 @@ def build_references_parser() -> argparse.ArgumentParser:
   register_parser.add_argument("--corpus-key", default="")
   register_parser.add_argument("--id", default="", help="Optional stable reference id")
   register_parser.add_argument("--backend", choices=["local", "cloud"], default="local")
-
-  return parser
-
-
-def build_assignments_parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(prog="papyrus assignments", add_help=False)
-  subparsers = parser.add_subparsers(dest="command")
-
-  list_parser = subparsers.add_parser("list", help="List cloud Assignments or local pod stories")
-  list_parser.add_argument("--limit", type=int, default=25)
-  list_parser.add_argument("--status", default="")
-  list_parser.add_argument("--type", default="")
-  list_parser.add_argument("--backend", choices=["local", "cloud"], default="")
 
   return parser
 
@@ -188,10 +165,6 @@ def print_group_help(group: str) -> None:
     print(TOP_LEVEL_HELP)
     return
   print(group_text([group], node))
-  if group == "assignments":
-    print("\nCloud rows are GraphQL Assignment work records (kind: newsroom-assignment).")
-    print("Local rows are Kanbus pod stories (kind: pod-story).")
-    print("Use kbs for board columns, transitions, and workflow state.")
   if group == "references":
     print("\nFiling and linking References as an agent: `papyrus guide find`, `papyrus guide file-reference`, `papyrus guide tag-and-link`.")
     print("`register` is for the local pod only; it does not file a Reference on a site.")

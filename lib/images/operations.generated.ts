@@ -45,6 +45,7 @@ export type ImageOperationName =
   | "announcements_hashtags"
   | "announcements_blocked"
   | "announcements_retry"
+  | "announcements_scheduled"
   | "announcements_review_show"
   | "announcements_review_set"
   | "announcements_delivery_review_set"
@@ -1401,6 +1402,22 @@ export type AnnouncementsRetryResult = {
   state: string;
 };
 
+/** The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words. */
+export type AnnouncementsScheduledInput = {
+  /** The size of a page, 1 to 100; 25 when left out. */
+  limit?: number;
+  /** Only Deliveries due before this time. */
+  before?: string;
+  /** Only Deliveries due after this time: pass the `next` of the last page to continue. */
+  after?: string;
+};
+
+export type AnnouncementsScheduledResult = {
+  scheduled: Record<string, unknown>[];
+  /** Pass as after for the next page; null on the last page. */
+  next?: string | null;
+};
+
 /** Show the publication's announcement review and each override, and what a channel and kind would get. */
 export type AnnouncementsReviewShowInput = {
   /** Narrow to one channel, such as linkedin. */
@@ -2304,6 +2321,7 @@ export interface ImageOperations {
   announcements_hashtags: { input: AnnouncementsHashtagsInput; result: AnnouncementsHashtagsResult };
   announcements_blocked: { input: AnnouncementsBlockedInput; result: AnnouncementsBlockedResult };
   announcements_retry: { input: AnnouncementsRetryInput; result: AnnouncementsRetryResult };
+  announcements_scheduled: { input: AnnouncementsScheduledInput; result: AnnouncementsScheduledResult };
   announcements_review_show: { input: AnnouncementsReviewShowInput; result: AnnouncementsReviewShowResult };
   announcements_review_set: { input: AnnouncementsReviewSetInput; result: AnnouncementsReviewSetResult };
   announcements_delivery_review_set: { input: AnnouncementsDeliveryReviewSetInput; result: AnnouncementsDeliveryReviewSetResult };
@@ -2382,6 +2400,7 @@ export const IMAGE_OPERATIONS = {
   announcements_hashtags: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements hashtags" },
   announcements_blocked: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements blocked" },
   announcements_retry: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements retry" },
+  announcements_scheduled: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements list-scheduled" },
   announcements_review_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements review show" },
   announcements_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements review set" },
   announcements_delivery_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements delivery review" },

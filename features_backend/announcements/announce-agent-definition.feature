@@ -40,7 +40,7 @@ Feature: The announce agent is a core agent definition that listens for the Item
     When the engine's core definitions are validated
     Then the definition "announce" names no rung, pause, budget or model
 
-  Scenario: papyrus agents validate accepts the engine's core definitions
-    When papyrus agents validate is run on the engine's core definitions with the network closed
+  Scenario: papyrus procedures validate-definitions accepts the engine's core definitions
+    When papyrus procedures validate-definitions is run on the engine's core definitions with the network closed
     Then the command exits with status 0
     And the answer lists "announce" among the definitions using the operation "announcements_explain"

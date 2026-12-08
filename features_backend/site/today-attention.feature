@@ -118,7 +118,7 @@ Feature: Today puts first what only a person can move, then what is due today in
     When an editor runs "papyrus today"
     Then the printed Today shows Waiting for you, then Needs attention, then Due today, then what ran
     And the printed Today has a line with "? Hard gate: nothing proceeds without an answer: Publish 'Agents that lie'? (story agents-that-lie)" and "[Answer: papyrus reviews answer"
-    And the printed Today has a line with "! Outcome unknown (interrupted): Translate" and "[Settle: papyrus automations acknowledge --run"
+    And the printed Today has a line with "! Outcome unknown (interrupted): Translate" and "[Settle: papyrus procedures acknowledge-run --run"
 
   Scenario: Today's top is read by index
     Given an open hard gate "Publish 'Agents that lie'?" about the story "agents-that-lie"

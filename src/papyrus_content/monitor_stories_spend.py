@@ -7,7 +7,7 @@ runner's, not a copy of them:
   queued step asks it again before it drafts. Halted, the work does not start. At the site's budget it does not start either and waits: the stop names the
   next cycle start, and the cycle's one flag (``spend_stop.raise_cycle_flag``, the same flag the runner's waiting wakes raise) tells the admins. Nothing is
   lost: a candidate that was not drafted is not marked drafted or rejected, so the first daily plan under the budget (the next cycle, or the next morning
-  after a person raises the budget with ``papyrus agents set-budget``) plans it again. A ledger or a policy that cannot be read starts nothing.
+  after a person raises the budget with ``papyrus procedures set-budget``) plans it again. A ledger or a policy that cannot be read starts nothing.
 * **The ledger after paid work** (``spend_ledger.record_run`` through ``unusual_cost.watch_run``). Each run's model calls and cost are added to the site's
   ``ai`` scope, which is what the budget limits, and to the agent's scope, once (a redelivered step adds nothing).
 * **The unusual-cost flag** (``unusual_cost.watch_run``). A run whose every call was priced joins its agent's cost history and is judged against it; an unusual

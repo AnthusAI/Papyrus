@@ -6,7 +6,7 @@
 -- says that a Story changed: the run fills the coming issue of each periodic list whose working document is the Delivery from every Story that qualified since the list's last
 -- sent issue, as the records are now. It never approves, locks, releases or sends an issue. At the rung observe it writes nothing but its run record.
 --
--- It runs only on an agent's wake adopted as the responsibility "newsletter": `papyrus automations adopt --id assembler --responsibility newsletter`.
+-- It runs only on an agent's wake adopted as the responsibility "newsletter": `papyrus procedures adopt --id assembler --responsibility newsletter`.
 -- Specs: features_backend/announcements/newsletter-assembler-agent.feature, features_backend/announcements/newsletter-assembly.feature
 
 Toolset "papyrus_assemble_issue" {

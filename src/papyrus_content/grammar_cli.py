@@ -159,6 +159,10 @@ def _site_for(verb: Verb, site: str | None):
         os.environ["PAPYRUS_SITE"] = match.domain
     if verb.route == "sites:list":
         return None
+    # --- PPY-50ce3b: a command-line command that wraps an old function settles its own site, lazily, as it always did (validate-definitions needs none) ---
+    if verb.cli_function:
+        return None
+    # --- end PPY-50ce3b ---
     try:
         return site_selection.choose()
     except SiteRequired as error:
@@ -199,6 +203,11 @@ def _staff(client, verb: Verb):
 
 def _call_function(verb: Verb, argv: list[str]) -> int:
     """Run the CLI function a ``cli_function`` verb wraps with the words after the verb, unparsed. It returns an exit code or None."""
+    # --- PPY-50ce3b: the site's .env is read as the old dispatch did ---
+    from .env import load_dotenv
+
+    load_dotenv()
+    # --- end PPY-50ce3b ---
     module, _, name = verb.cli_function.partition(":")
     target = module if module.startswith(("papyrus_content.", "papyrus.")) else f"{__package__}.{module}"
     result = getattr(importlib.import_module(target), name)(argv)
@@ -211,6 +220,13 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     from .operator_errors import GraphQLRequestError
 
     verb = parsed.verb
+    # --- PPY-50ce3b: --help never reaches a wrapped function (mutations write by default and most of them do not read --help), and it answers before sign-in and the root guard ---
+    from .command_help import wants_help
+
+    if verb.cli_function and wants_help(parsed.arguments["argv"]):
+        print(render_help(verb.path, cli_runnable, surface="cli"), file=out)
+        return 0
+    # --- end PPY-50ce3b ---
     if enforce_root_guard is not None:
         enforce_root_guard(args)
     choice = None if client is not None else _site_for(verb, parsed.site)
@@ -260,6 +276,12 @@ def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | No
     as_json = "--json" in args[:args.index("--") if "--" in args else len(args)]
     try:
         tokens, as_json, body_path = _strip_cli_flags(list(args))
+        # --- PPY-50ce3b: a command-line command that wraps an old function takes every word unchanged, --json and --body-file included (they are the function's own flags) ---
+        from .command_registry import BY_PATH
+
+        if any(tuple(args[:size]) in BY_PATH and BY_PATH[tuple(args[:size])].cli_function for size in (3, 2, 1) if len(args) >= size):
+            tokens, as_json, body_path = list(args), False, None
+        # --- end PPY-50ce3b ---
         legacy = _legacy_help_words(tokens)
         if legacy is not None:
             from papyrus.operator.help_dispatch import answer_help

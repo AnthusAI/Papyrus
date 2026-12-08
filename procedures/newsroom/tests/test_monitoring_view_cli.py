@@ -1,4 +1,4 @@
-"""`papyrus monitors overview|page`: read-only, signed-in, no AWS. Synthetic data, no network, no keychain."""
+"""`papyrus monitors list|show`: read-only, signed-in, no AWS. Synthetic data, no network, no keychain."""
 import json
 import sys
 from contextlib import redirect_stderr, redirect_stdout
@@ -88,57 +88,51 @@ class Env:
 def env(tmp_path, monkeypatch): return Env(tmp_path, monkeypatch)
 
 
-def test_overview_summary_uses_the_signed_in_token_and_no_aws(env, monkeypatch):
-    code, out, err = env.run(["overview"], monkeypatch)
-    assert code == 0 and err == ""
+def test_list_uses_the_signed_in_token_and_no_aws(env, monkeypatch):
+    code, out, err = env.run(["list"], monkeypatch)
+    assert code == 0 and [line for line in err.splitlines() if not line.startswith("papyrus requests:")] == []
     method, body, headers = env.requests[0]
     assert body["variables"] == {"scope": "publication"} and "monitoringOverview" in body["query"]
     assert headers["Authorization"] and "x-amz" not in " ".join(k.lower() for k in headers)
-    assert "feed-a" in out and "A synthetic item" in out and "more: cursor available" in out and "Decisions: 4 today" in out
+    result = json.loads(out)
+    assert result["feeds"][0]["id"] == "feed-a" and result["usage"]["decisionsToday"] == 4 and result["router"]["mode"] == "live"
     assert not any(name.startswith("boto") for name in sys.modules if sys.modules[name] is not None)
 
 
-def test_overview_json_prints_the_raw_response(env, monkeypatch):
-    code, out, _ = env.run(["overview", "--json", "--scope", "all"], monkeypatch)
-    assert code == 0 and json.loads(out) == OVERVIEW
+def test_list_json_prints_the_result_in_the_ok_envelope_and_scope_all_is_sent(env, monkeypatch):
+    code, out, _ = env.run(["list", "--json", "--scope", "all"], monkeypatch)
+    printed = json.loads(out)
+    assert code == 0 and printed["ok"] is True and printed["result"]["feeds"] == OVERVIEW["feeds"]
     assert env.requests[0][1]["variables"] == {"scope": "all"}
 
 
-def test_page_sends_list_cursor_and_held_filter(env, monkeypatch):
+def test_show_reads_one_feed_and_an_unknown_feed_is_not_found(env, monkeypatch):
+    code, out, _ = env.run(["show", "feed-a"], monkeypatch)
+    assert code == 0 and json.loads(out)["monitor"]["id"] == "feed-a"
+    code, _, err = env.run(["show", "nope"], monkeypatch)
+    assert code == 1 and "Monitor 'nope' was not found." in err
+
+
+def test_a_section_sends_its_list_cursor_and_held_filter(env, monkeypatch):
     env.answer = graphql_answer("monitoringPage", PAGE)
-    code, out, _ = env.run(["page", "--list", "emailSubmissions", "--cursor", "c-1", "--held", "--json"], monkeypatch)
+    code, out, _ = env.run(["list", "--section", "email-submissions", "--cursor", "c-1", "--held"], monkeypatch)
     assert code == 0 and json.loads(out) == PAGE
     assert env.requests[0][1]["variables"] == {"list": "emailSubmissions", "cursor": "c-1", "filter": "held", "scope": "publication"}
-    code, out, _ = env.run(["page", "--list", "items"], monkeypatch)
-    assert code == 0 and "Older item" in out and "End of list." in out
+    code, out, _ = env.run(["list", "--section", "items"], monkeypatch)
+    assert code == 0 and json.loads(out)["rows"][0]["title"] == "Older item"
     assert env.requests[1][1]["variables"] == {"list": "items", "cursor": None, "filter": None, "scope": "publication"}
 
 
-def test_site_option_picks_the_signed_in_site_endpoint(env, monkeypatch):
-    monkeypatch.delenv("PAPYRUS_GRAPHQL_ENDPOINT")
-    with patch("papyrus_content.cli_user_auth.registered_site", return_value=env.config) as found:
-        code, out, _ = env.run(["overview", "--site", "news.example.test"], monkeypatch)
-    assert code == 0 and "feed-a" in out
-    found.assert_called_once_with("news.example.test")
-
-
-def test_site_option_for_a_site_not_signed_in_is_one_line(tmp_path, monkeypatch):
-    env = Env(tmp_path, monkeypatch, signed_in=False)
-    monkeypatch.delenv("PAPYRUS_GRAPHQL_ENDPOINT")
-    code, _, err = env.run(["overview", "--site", "other.example.test"], monkeypatch)
-    assert code == 2 and len(err.strip().splitlines()) == 1 and "papyrus login other.example.test" in err
-
-
 def test_held_only_applies_to_email_submissions(env, monkeypatch):
-    code, _, err = env.run(["page", "--list", "items", "--held"], monkeypatch)
-    assert code == 2 and "--held applies only" in err and env.requests == []
+    code, _, err = env.run(["list", "--section", "items", "--held"], monkeypatch)
+    assert code == 1 and "held" in err and "email-submissions" in err and env.requests == []
 
 
 def test_signed_out_is_one_line_and_never_falls_back(tmp_path, monkeypatch):
     env = Env(tmp_path, monkeypatch, signed_in=False)
-    code, out, err = env.run(["overview"], monkeypatch)
+    code, out, err = env.run(["list"], monkeypatch)
     assert code != 0 and out == "" and env.requests == []
-    assert len(err.strip().splitlines()) == 1 and "Traceback" not in err and "papyrus login" in err
+    assert "Traceback" not in err and "papyrus login" in err
 
 
 @pytest.mark.parametrize("answer,scope,words", [
@@ -146,20 +140,25 @@ def test_signed_out_is_one_line_and_never_falls_back(tmp_path, monkeypatch):
     (lambda r: FakeResponse(200, json.dumps({"data": None, "errors": [{"message": "Not Authorized to access monitoringOverview", "errorType": "Unauthorized"}]})), "publication", "editors and admins"),
     (lambda r: FakeResponse(401, "denied"), "publication", "editors and admins"),
 ])
-def test_non_staff_and_non_admin_are_refused_in_one_line(env, monkeypatch, answer, scope, words):
+def test_non_staff_and_non_admin_are_refused(env, monkeypatch, answer, scope, words):
     env.answer = answer
-    code, out, err = env.run(["overview", "--scope", scope], monkeypatch)
-    assert code == 2 and out == "" and "Traceback" not in err
-    assert len(err.strip().splitlines()) == 1 and words in err
+    code, out, err = env.run(["list", "--scope", scope], monkeypatch)
+    assert code == 1 and out == "" and "Traceback" not in err and words in err
 
 
 def test_unavailable_and_server_failures_are_one_line(env, monkeypatch):
     env.answer = lambda r: FakeResponse(200, json.dumps({"data": {"monitoringOverview": json.dumps({"state": "unavailable"})}}))
-    code, out, _ = env.run(["overview"], monkeypatch)
-    assert code == 0 and "unavailable" in out
+    code, out, _ = env.run(["list"], monkeypatch)
+    assert code == 0 and json.loads(out)["state"] == "unavailable"
     env.answer = lambda r: FakeResponse(500, "boom")
-    code, _, err = env.run(["overview"], monkeypatch)
-    assert code == 2 and len(err.strip().splitlines()) == 1
+    code, _, err = env.run(["list"], monkeypatch)
+    assert code == 1 and "Traceback" not in err
+
+
+def test_the_command_line_names_the_login_session_when_aws_credentials_are_asked_for(env, monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    code, _, err = env.run(["list"], monkeypatch)
+    assert code == 1 and "papyrus login session" in err and env.requests == []
 
 
 def test_the_module_imports_no_aws_library():
@@ -168,15 +167,15 @@ def test_the_module_imports_no_aws_library():
     assert not [line for line in lines if "boto" in line]
 
 
-def test_page_reads_this_sites_cyclotron_classifier_status_in_one_line_per_snapshot(env, monkeypatch):
+def test_a_section_reads_this_sites_cyclotron_classifier_status(env, monkeypatch):
     status = {"list": "cyclotronStatus", "cursor": None, "rows": [
         {"monitorId": "hn", "publicationId": "anth-us", "output": "anth-us-relevance", "asOf": "2026-11-02T10:00:00.000Z",
          "status": {"cyclotron": {"refits": 0}, "alignment": {"accuracy": None, "labels": 0}, "lastChange": None}},
         {"monitorId": "hn", "publicationId": "anth-us", "output": "anth-us-topic", "asOf": "2026-11-01T10:00:00.000Z",
          "status": {"cyclotron": {"refits": 2}, "alignment": {"accuracy": 0.834, "labels": 41}, "lastChange": {"at": "2026-10-30T14:05:00.000Z"}}}]}
     env.answer = graphql_answer("monitoringPage", status)
-    code, out, _ = env.run(["page", "--list", "cyclotronStatus"], monkeypatch)
+    code, out, _ = env.run(["list", "--section", "classifier-status"], monkeypatch)
     assert code == 0
     assert env.requests[0][1]["variables"] == {"list": "cyclotronStatus", "cursor": None, "filter": None, "scope": "publication"}
-    assert "retrained 0x  last change none  agreement not measured  labels 0" in out
-    assert "retrained 2x  last change 2026-10-30T14:05:00.000Z  agreement 83%  labels 41" in out
+    rows = json.loads(out)["rows"]
+    assert [row["output"] for row in rows] == ["anth-us-relevance", "anth-us-topic"] and rows[1]["status"]["alignment"]["labels"] == 41

@@ -1070,7 +1070,7 @@ def stories_create(flags: list[str]) -> None:
             parts.append(f"assignment NOT created: {failure}")
         print("stories\tcreate\tsummary\t" + ", ".join(parts), file=sys.stderr)
         if failure is not None:
-            print(f"stories\tcreate\tretry\tpapyrus assignments create-reporting --title {json.dumps(title)} --content-item {lineage_id}"
+            print(f"stories\tcreate\tretry\tpapyrus assignments create {lineage_id} --kind reporting --title {json.dumps(title)}"
                   + (f" --section {section_key}" if section_key else ""), file=sys.stderr)
         if unattached:
             print(f"stories\tcreate\tretry\tpapyrus stories link-reference --story {lineage_id} --reference <id>", file=sys.stderr)

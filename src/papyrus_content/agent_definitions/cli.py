@@ -25,15 +25,15 @@ from . import definition, release, schedules
 
 GROUP = "agents"
 PREVIEWS = {"agents_undo": "agents_run_writes"}   # `--dry-run` of an undo lists what the run wrote instead of changing anything
-VALIDATE_USAGE = ("Usage: papyrus agents validate --dir DIR [--core DIR]\n"
+VALIDATE_USAGE = ("Usage: papyrus procedures validate-definitions --dir DIR [--core DIR]\n"
                   "  Check the agent definition files in DIR (one <id>.yaml each) with no network and no model. A site's files may extend the engine's core\n"
                   "  definitions (or those in --core) with instructions and must-never rules; nothing else may change and no rule may be removed.\n"
                   "  Exits 0 when every definition is valid and 2 when any is refused, naming each problem by definition and line.")
 
 
-APPLY_USAGE = ("Usage: papyrus agents apply [--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]\n"
+APPLY_USAGE = ("Usage: papyrus procedures apply-definitions [--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]\n"
                "  Apply the agent definitions to the site as its deploy does, after the procedures are registered. It first checks every definition as\n"
-               "  `papyrus agents validate` does and that each names a registered procedure, and stops with a plain error before any write when one does not.\n"
+               "  `papyrus procedures validate-definitions` does and that each names a registered procedure, and stops with a plain error before any write when one does not.\n"
                "  Each definition becomes the registered copy on an automation named for it (created disabled when the site has none; the same digest writes\n"
                "  nothing, a changed one writes the next version); a definition gone from Git is retired, disabled and given no schedule, its history kept.\n"
                "  It never writes the agent policy document and never adopts an automation: a new agent arrives at the rung off.\n"
@@ -44,40 +44,40 @@ APPLY_USAGE = ("Usage: papyrus agents apply [--dir DIR] [--core DIR] [--root DIR
 
 UNTENANTED_LISTENERS = ("The site has no tenant, so no change feed reads a listener index and none is written: "
                         "agents that listen for changes run on a tenanted site (PAPYRUS_TENANT_ID).")
-LISTENERS_USAGE = ("Usage: papyrus agents listeners [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]\n"
+LISTENERS_USAGE = ("Usage: papyrus procedures write-listeners [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]\n"
                    "  Write the site's listener index: one small document, derived from the agent definitions in Git, that says which agents listen for which\n"
                    "  change (slice B2, PPY-8a374e). The Item change feed reads it to put a wake on the queue for each agent that listens, so it never lists the\n"
-                   "  Automation table or any other. It is run by the deploy right after `papyrus agents schedules`; the same definitions write nothing, a changed set\n"
-                   "  writes the next version. It holds no rung, pause or budget (those are the agent policy). --dir, --core and --root are as for `papyrus agents apply`.\n"
+                   "  Automation table or any other. It is run by the deploy right after `papyrus procedures sync-schedules`; the same definitions write nothing, a changed set\n"
+                   "  writes the next version. It holds no rung, pause or budget (those are the agent policy). --dir, --core and --root are as for `papyrus procedures apply-definitions`.\n"
                    "  --dry-run reads and says what would change; --check also exits 2 when the index differs. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
 #: The admin group reads the site documents and writes none of them (PPY-1ea28b), so a signed-in session is refused before anything is read or written.
 LISTENERS_WRITTEN_BY_THE_DEPLOY = ("A signed-in session reads the listener index but cannot write it: the admin group holds no write on the site documents. "
-                                   "The deploy writes it as its own role (PAPYRUS_GRAPHQL_AUTH=iam papyrus agents listeners); --dry-run and --check read it here.")
+                                   "The deploy writes it as its own role (PAPYRUS_GRAPHQL_AUTH=iam papyrus procedures write-listeners); --dry-run and --check read it here.")
 
 
-SCHEDULES_USAGE = ("Usage: papyrus agents schedules --site SITE [--dry-run | --check]\n"
+SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--dry-run | --check]\n"
                    "  Make the site's EventBridge Scheduler group (papyrus-<site>-agent-schedules) agree with the agents' registered definitions, as the deploy does\n"
-                   "  right after `papyrus agents apply`. Each agent that names a schedule, is not retired and is switched on gets one entry named agent-<id>: the\n"
+                   "  right after `papyrus procedures apply-definitions`. Each agent that names a schedule, is not retired and is switched on gets one entry named agent-<id>: the\n"
                    "  definition's cron expression in its time zone, with the site's wake queue as its only target. An entry that no agent names is deleted. A timer\n"
                    "  only raises a wake; the run that follows re-checks the policy and the pause. Entries whose names do not start agent- are never touched.\n"
-                   "  --site is the site's brand id (the name the wake queue is built from). The agent must name its router publication\n"
-                   "  (papyrus automations update <id> --monitor M --publication P). --dry-run reads and says what would change; --check also exits 2 when anything\n"
+                   "  --brand is the site's brand id (the name the wake queue is built from; --site names a signed-in site, so it is not used here). The agent must name its router publication\n"
+                   "  (papyrus procedures update-automation <id> --monitor M --publication P). --dry-run reads and says what would change; --check also exits 2 when anything\n"
                    "  differs. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
 
 
-SET_RUNG_USAGE = ("Usage: papyrus --site SITE agents set-rung --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]\n"
+SET_RUNG_USAGE = ("Usage: papyrus --site SITE procedures set-rung --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]\n"
                   "  [--on-instruction-of PERSON --quote WORDS --agent NAME]  (an agent, on the instruction of the person whose admin session it runs in, up to rung prepare; recorded as theirs, entered by the agent)\n"
                   "  Set how far one agent may go on this site: write its rung into the agent policy document as a new version that records who, when and why.\n"
                   "  Admin only, and only a person: sign in with `papyrus login` as an admin. A dry run unless --apply: it prints the agent's policy entry before and after and\n"
                   "  the version it would be, and writes nothing. --apply saves it; the old version stays in the history. Raising and lowering are the same command.\n"
-                  f"  RUNG is one of: {', '.join(RUNGS)}. AGENT is the id of an agent definition (`papyrus agents validate --dir DIR` lists them). It is refused when the rung is above\n"
+                  f"  RUNG is one of: {', '.join(RUNGS)}. AGENT is the id of an agent definition (`papyrus procedures validate-definitions --dir DIR` lists them). It is refused when the rung is above\n"
                   "  the highest rung the definition's operations need, when it is publish_auto while a hard floor forbids it, and when the reason is missing.\n"
                   "  --scope narrows the change to the override for one scope (list, channel, kind, storyType or section), for example --scope channel=linkedin; repeat it to name more than one.\n"
-                  "  --dir and --core name the definition folders as `papyrus agents apply` does (default ./papyrus-site-agents when it exists, then the core definitions).\n"
+                  "  --dir and --core name the definition folders as `papyrus procedures apply-definitions` does (default ./papyrus-site-agents when it exists, then the core definitions).\n"
                   "  The policy body is written to tenants/<tenant>/site/agents/ in the site's media bucket, which the signed-in role must be allowed to write.")
 
 
-EVIDENCE_USAGE = ("Usage: papyrus --site SITE agents evidence --id AGENT [--target SHARE] [--all-rungs] [--dir DIR] [--core DIR]\n"
+EVIDENCE_USAGE = ("Usage: papyrus --site SITE procedures show-evidence --id AGENT [--target SHARE] [--all-rungs] [--dir DIR] [--core DIR]\n"
                   "  What a person sees before raising an agent's rung (slice E6, PPY-994ff6): from the decisions people recorded on what the agent proposed, how many were\n"
                   "  accepted, changed or rejected, the agreement with its 95% interval, and whether it is ready to promote. Reads only; it never changes a rung.\n"
                   "  Counted: a person's answer to a review the agent raised (approve or acknowledge accepted, feedback changed, reject rejected; a timeout is nobody's decision),\n"
@@ -85,10 +85,10 @@ EVIDENCE_USAGE = ("Usage: papyrus --site SITE agents evidence --id AGENT [--targ
                   "  changes, shown by direction and by section with their own intervals (slice L4, PPY-89f253). Suggestions nobody has rated yet are reported as pending.\n"
                   "  By default only decisions on what the agent proposed since its current rung began (--all-rungs counts them all). 'Ready to promote' means the lower bound of\n"
                   "  agreement meets the target (default: the site's automatic-acceptance precision, 90%); a wide interval from few decisions says 'too little evidence'.\n"
-                  "  A demotion is `papyrus agents set-rung`, and the runner reads the policy at the agent's next wake.")
+                  "  A demotion is `papyrus procedures set-rung`, and the runner reads the policy at the agent's next wake.")
 
 
-SET_BUDGET_USAGE = ("Usage: papyrus --site SITE agents set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
+SET_BUDGET_USAGE = ("Usage: papyrus --site SITE procedures set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
                     "  Set the site's AI budget: what paid agent work may spend in each cycle (a day, a week from Monday, or a month, in UTC). At the budget a paid wake\n"
                     "  does not run: its run record waits for the next cycle and one flag a cycle tells the admins; free checks, reading, editing and serving continue.\n"
                     "  Admin only, and only a person. A person sets the site's budget in the newsroom console (Administration, Automation, AI budget): a CLI login is not a person's\n"
@@ -96,7 +96,7 @@ SET_BUDGET_USAGE = ("Usage: papyrus --site SITE agents set-budget --amount USD -
                     "  the budget before and after, the version it would be and the wakes that wait now, and writes nothing. --apply saves it as a new version of the\n"
                     "  agent policy (who, when and why; signed in, the site's agent-policy function saves it, and refuses a token that is not a person's) and then puts every waiting wake back on the site's queue, oldest first; each re-checks the new budget when it\n"
                     "  arrives, so a budget still too small leaves it waiting. Releasing the wakes needs the operator's AWS credentials for the site's wake queue.\n"
-                    "Usage: papyrus --site SITE agents set-budget --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]\n"
+                    "Usage: papyrus --site SITE procedures set-budget --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]\n"
                     "  Set one agent's budget for a single run (RESPONSIBILITY is the agent's key in the agent policy, as the spend ledger names it). A run over it is never\n"
                     "  stopped: it raises one flag with the figures, as a run far above the agent's own cost history does. Admin who is a person only; a dry run unless --apply.")
 
@@ -229,14 +229,14 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
             dry_run = True
         elif word == "--check":
             check = True
-        elif word == "--site" and rest:
+        elif word in ("--brand", "--site") and rest:   # --brand is the word on the command line: --site there names a signed-in site (PPY-50ce3b)
             site = rest.pop(0)
         else:
-            return refuse(f"{word} is not a flag of agents schedules, or has no value.", path=word)
+            return refuse(f"{word} is not a flag of procedures sync-schedules, or has no value.", path=word)
     if dry_run and check:
         return refuse("agents schedules takes --check or --dry-run, not both: both read only, --check also fails on a difference.")
     if not site:
-        return refuse("Give --site with the site's brand id.", path="--site")
+        return refuse("Give --brand with the site's brand id.", path="--brand")
     try:
         from papyrus_content.automations import monitoring_reader_from_environment
         from papyrus_content.graphql_authoring import AUTOMATION_FIELDS
@@ -254,7 +254,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
     if check and changed:
         return refuse("The schedule group differs from the definitions: "
                       + "; ".join(f"{name} {word}" for word, names in (("is missing", result["created"]), ("differs", result["updated"]), ("is not named by any definition", result["deleted"])) for name in names)
-                      + ". The deploy reconciles them (papyrus agents schedules).", "constraint_conflict")
+                      + ". The deploy reconciles them (papyrus procedures sync-schedules).", "constraint_conflict")
     warnings = [] if result["groupDeployed"] else [f"The schedule group {result['group']} is not deployed yet, and no agent needs one."]
     return finish({"ok": True, "op": "agents_schedules", "result": {"action": action, **result}, "warnings": warnings}, 0)
 
@@ -310,7 +310,7 @@ def listeners_command(argv: list[str], stdout: TextIO | None = None, client_fact
     except ValueError as error:
         return refuse(str(error))
     if check and result["action"] != "unchanged":
-        return refuse(f"The listener index differs from the definitions in Git ({result['action']}). The deploy writes it (papyrus agents listeners).", "constraint_conflict")
+        return refuse(f"The listener index differs from the definitions in Git ({result['action']}). The deploy writes it (papyrus procedures write-listeners).", "constraint_conflict")
     return finish({"ok": True, "op": "agents_listeners", "result": {"action": "check" if check else "dry-run" if dry_run else "apply", "index": result}, "warnings": []}, 0)
 
 

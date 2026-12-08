@@ -1,5 +1,5 @@
 Feature: Every automation carries its site's tenant, and rows written without one are stamped once
-  The site lists its automations through the Automation `tenantId` index: `papyrus agents apply` and `agents schedules` read it to find each
+  The site lists its automations through the Automation `tenantId` index: `papyrus procedures apply-definitions` and `agents schedules` read it to find each
   agent's automation, and the Today page reads it to show them. The index is sparse, so it holds only rows that carry a `tenantId`. A write by a
   client that has the site's tenant always stamps it, on a create and on an update, with no setting a deploy must turn on first. The writes made
   before that (on Machines on Machines the `rate` and `story-localize` automations, and in fact every row of the other tenant-owned models) carry

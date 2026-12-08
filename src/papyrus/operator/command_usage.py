@@ -68,12 +68,6 @@ def _e(path: str, summary: str, usage: str, lane: str, writes: str, guide: str =
 
 _ENTRIES = dict([
   # ---- references: find -------------------------------------------------------------------------------------------
-  _e("automations adopt", "Name the standing responsibility an automation fills, so the runner enforces the agent policy for it (admin who is a person; sets no rung).",
-     "--id AUTOMATION_ID --responsibility KEY [--dry-run] [--json]", "both", _DRY, ""),
-  _e("automations attention", "List the runs that need a person: failed or outcome unknown, not yet acknowledged, oldest first (one indexed read).",
-     "[--json]", "both", "reads", ""),
-  _e("automations acknowledge", "Take one run off the attention list (clears its attention key; the run stays as history).",
-     "--run RUN_ID [--dry-run] [--json]", "both", _DRY, ""),
   _e("references register", "Register a Reference in the local pod only (a developer's Kanbus pod; it does not touch a site).",
      "[--url URL] [--title TEXT] [--status pending] [--why TEXT] [--story ID] [--corpus-key KEY] [--id ID] [--backend local|cloud]", "operator", "writes", ""),
   # ---- references: file from URLs ---------------------------------------------------------------------------------
@@ -181,8 +175,6 @@ _ENTRIES = dict([
      "[--dry-run] [--rate N]  (--rate is writes a second, default 5)", "both", _DRY, ""),
   _e("stories decks", "Bring every Item's and published row's deck column to the dek its front matter holds. Writes only the derived column.",
      "[--dry-run] [--rate N]  (--rate is writes a second, default 5)", "both", _DRY, ""),
-  _e("reviews index-backfill", "Write the review state key on every review request stored before the state index existed, once, after the deploy that adds it. A dry run unless --apply.",
-     "[--apply]", "operator", "apply"),
   _e("stories backfill-published-dates", "Give published Stories their first publication time and the served version's publish time, from what their versions recorded. A dry run unless --apply.",
      "[--apply] [--dry-run] [--rate N]  (a dry run unless --apply; --rate is writes a second, default 5)", "both", "apply", ""),
   _e("stories repair-image-paths", "Repair image paths in a Story's versions. Read only unless you pass --write.", "--story LINEAGE [--write] [--bucket B] [--identity-pool-id ID]", "operator", "reads", ""),
@@ -269,38 +261,6 @@ _ENTRIES = dict([
      "[--definition PATH]", "account", "reads"),
   _e("account render", "Write infra/stacks.json, the deployer's config for the stacks the CloudFormation service role applies, from the account definition; --check compares without writing and exits 4 when the file is stale. No AWS call.",
      "[--definition PATH] [--check]", "account", "local"),
-  # ---- agents (definition files; src/papyrus_content/agent_definitions/) -----------------------------------------------------------------
-  _e("agents validate", "Check a folder of agent definition files (one <id>.yaml each) with no network and no model: every line of the 11-point template filled, known operations and responsibilities, and a site that only adds to a core definition. Exits 2 when any is refused, naming each by definition and line.",
-     "--dir DIR [--core DIR]", "files", "reads"),
-  _e("agents apply", "Apply the agent definitions to the site as its deploy does, after the procedures are registered: validate them, then make each the registered copy on its automation (created disabled; the same digest writes nothing) and retire any gone from Git. Never writes the agent policy document and never adopts an automation: a new agent arrives at the rung off. --check exits 2 on any difference from Git.",
-     "[--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]", "operator", "dry-run"),
-  _e("agents schedules", "Make the site's schedule group agree with the applied definitions, as the deploy does right after agents apply: one EventBridge Scheduler entry for each switched-on, not-retired agent that names a schedule (its cron expression in its time zone, the site's wake queue as the only target), and no entry that no agent names. A timer only raises a wake; the run re-checks the policy and the pause. Never touches an entry whose name does not start agent-. --check exits 2 on any difference.",
-     "--site SITE [--dry-run | --check]", "operator", "dry-run"),
-  _e("agents listeners", "Write the site's listener index as the deploy does right after agents schedules: one small document, derived from the agent definitions in Git, that says which agents listen for which change, so the Item change feed finds them without listing the Automation table. The same definitions write nothing; a changed set writes the next version. It holds no rung, pause or budget. --check exits 2 when the index differs.",
-     "[--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]", "operator", "dry-run"),
-  _e("agents set-rung", "Set how far one agent may go on this site (off, observe, propose, draft, prepare, publish_soft, publish_auto): writes its rung into the agent policy document as a new version with who, when and why. Admin who is a person only. A dry run that prints the policy entry before and after unless --apply. Refuses an unknown rung, a rung above what the agent's definition needs, and publish_auto while a hard floor forbids it.",
-     "--id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE]... [--dir DIR] [--core DIR] [--apply]", "editor", "apply", ""),
-  _e("agents evidence", "What a person sees before raising an agent's rung: from the decisions people recorded on what it proposed (review answers; for the rating agent, Stories a person rated that it had suggested stars for), how many were accepted, changed or rejected, the agreement with its 95% interval, and whether it is ready to promote (the lower bound meets the target). For the rating agent it breaks the changes down by direction (raised, lowered) and by section. By default only decisions since the agent's current rung began. Reads indexes only; it never changes a rung.",
-     "--id AGENT [--target SHARE] [--all-rungs] [--dir DIR] [--core DIR]", "editor", "reads", ""),
-  _e("agents set-budget", "Set the site's AI budget for paid agent work (an amount in US dollars for each day, week or month): a new version of the agent policy with who, when and why. Admin who is a person only. At the budget paid wakes wait for the next cycle and one flag a cycle is raised; --apply also puts the waiting wakes back on the queue, oldest first, and each re-checks the new budget. A dry run that prints the budget before and after and the waiting wakes unless --apply. With --agent and --per-run it sets one agent's budget for a single run instead, which never stops a run: a run over it raises one flag with the figures, as a run far above the agent's own cost history does.",
-     "--amount USD --period day|week|month --reason TEXT [--apply] | --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]", "editor", "apply", ""),
-  # ---- agents poke-in (the operation table is the source of the flags; a test keeps these in step) -------------------------------------------
-  _e("agents pause", "Pause one agent (--agent, its name in the agent policy) or every agent on the site, with a reason: a new version of the agent policy with who, when and why. The runner reads the policy at the start of every run, so the next run starts nothing and its record says paused. Admin who is a person only.",
-     "[--agent RESPONSIBILITY] --reason TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
-  _e("agents resume", "Resume one agent or the site, with a reason, and send once each change wake the pause stopped (one per subject, found through the run index from when the pause began); a timer's skipped ticks stay skipped. Admin who is a person only.",
-     "[--agent RESPONSIBILITY] --reason TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
-  _e("agents pauses", "Show what is paused on the site: the site and each agent the agent policy names, with who paused it, when and why. An admin reads the policy document.",
-     "[--input-file PATH]", "editor", "reads", ""),
-  _e("agents wake", "Wake one agent now for one subject: its latest wake for that subject goes on the site's wake queue again and runs once, re-reading the subject. Editor or admin who is a person.",
-     "--agent AGENT --subject SUBJECT --reason TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
-  _e("agents redirect", "Redirect one agent for one subject: its latest wake for that subject goes on the site's wake queue again with your instruction (--say), and the run is given the instruction as steering, as written, and re-reads the subject. A paused agent starts nothing. Editor or admin who is a person.",
-     "--agent AGENT --subject SUBJECT --say TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
-  _e("agents writes", "List what one run wrote, in the order it wrote it and in words: the records it changed, from the run's own record (names and ids, never text). Changes nothing. A run that did not complete, or whose agent does not list its writes, has none to show.",
-     "--run RUN_ID [--input-file PATH]", "editor", "reads", ""),
-  _e("agents undo", "Undo one run: take back what it wrote where the records still stand as the run left them (a rating suggestion taken off the Story, a Story taken out of the day's review, a Delivery that had not gone withdrawn), leave alone what somebody changed since, and list what cannot be taken back (a sent email, a post, anything the run record does not describe) without touching it. Safe to run again. Who and why are kept on the run record. --dry-run lists the run's writes instead. Editor or admin who is a person.",
-     "--run RUN_ID --reason TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
-  _e("agents wake-overdue", "Wake now one Overdue record that a follow-up timer wakes (a Delivery, or a soft review's deadline; Today lists them): its timer's wake goes on the site's wake queue again, with the same key, and runs once. Refused, sending nothing, when the record is not Overdue. Editor or admin who is a person.",
-     "--record Delivery|ReviewRequest --id ID --reason TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
   # ---- guidelines (the operation table, src/papyrus_content/images/operations.py, is the source of the flags; a test keeps these in step) -------------
   _e("guidelines show", "Read a kind of guidelines (writing, image, video) for the site or one section: the stored document, its version, and the version id to pass to save.",
      "--kind KIND [--section KEY] [--language TAG] [--version N] [--input-file PATH]", "editor", "reads", "guidelines"),
@@ -319,55 +279,6 @@ _ENTRIES = dict([
      "[--apply] [--section KEY]... [--language TAG]...", "editor", "apply", "guidelines"),
   _e("guidelines history", "List the versions of a kind of guidelines, newest first, with who changed it and why.",
      "--kind KIND [--section KEY] [--language TAG] [--channel NAME] [--input-file PATH]", "editor", "reads", "guidelines"),
-  # ---- announcements (the operation table is the source of the flags; a test keeps these in step) ------------------------------------------
-  _e("announcements where", "Where a Story was announced: each Announcement that announces it, one line for each live Delivery, with its review, what it waits for and what needs a person (Overdue, Outcome unknown).",
-     "STORY_LINEAGE [--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements recent", "The Announcements list: Announcements newest first, one line for each live Delivery, and every Delivery that is overdue. A page is a size; --before takes the last page's next value.",
-     "[--limit N] [--before TEXT] [--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements explain", "Why a Story was or was not announced, for each channel, naming the rule; or what a Delivery's draft read (--delivery). Reads the rules and writes nothing.", "(--story STORY_LINEAGE | --delivery DELIVERY_ID) [--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements dry-run", "Build the exact post a Story would get (text, UTM link, weight, every check) without sending or recording anything. One model call.",
-     "STORY_LINEAGE [--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements pause", "Pause announcements: nothing posts, eligible Stories wait as Blocked: paused.", "[--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements resume", "Resume announcements and announce the Stories that waited.", "[--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements settings show", "Show mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause.", "[--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements settings set", "Change announcement settings (a person only; admins save). Add, change and remove rules by number; every rule is checked and every problem listed; --dry-run shows the settings as they would be.",
-     "[--mode off|dry_run|on] [--remove-rule N ...] [--require-reviewed-source | --no-require-reviewed-source] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | --no-label-confirmed] "
-     "[--rules-file PATH] [--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements settings check", "Check a settings change and show the settings as they would be, saving nothing: what `settings set --dry-run` runs.",
-     "[--mode off|dry_run|on] [--remove-rule N ...] [--require-reviewed-source | --no-require-reviewed-source] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | --no-label-confirmed] "
-     "[--rules-file PATH] [--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements account status", "Show mode, pause, the cycle's spend against the budget and the connected account.", "[--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements account connect", "Print the newsroom page where the X account is connected. Connecting is a browser step; nothing is connected from here.", "[--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements account set-app", "Save the X app's client ID and secret together (a person only; admins save). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_X_CLIENT_SECRET or standard input, never a flag.",
-     "[--client-id ID] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements hashtags", "List the hashtags a Story's announcement may use: its accepted tagged concepts, most-used first.", "STORY [--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements blocked", "List the Stories that qualified for X and are waiting, each with its reason.", "[--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements retry", "Try a failed Delivery again: back to ready, and the next try is the next attempt. A person only.", "DELIVERY_ID [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements review show", "Show the publication's announcement review and each override, and what a channel and kind would get.", "[--channel TEXT] [--kind TEXT] [--list TEXT] [--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements review set", "Set the announcement review for the publication, or for one channel, kind or list. Applies to Announcements made afterwards.", "--approval none|soft|hard|inherit [--channel TEXT] [--kind TEXT] [--list TEXT] --reason TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements delivery review", "Change the review of one Delivery that has not gone. The publication's policy and the other Deliveries do not change.", "DELIVERY_ID --approval none|soft|hard [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements draft", "Save a Delivery's words as the next version, or keep a text or picture beside the draft as a candidate.",
-     "DELIVERY_ID [--replaces N] [--text TEXT] [--image-key TEXT] [--candidate | --no-candidate] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements candidate choose", "Choose one candidate as the Delivery's words: a new version. The other candidates are kept.",
-     "DELIVERY_ID CANDIDATE --replaces N [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements versions", "List a Delivery's versions and candidates: who saved each, when, what it replaced and which blocks are pinned. With a version or a candidate, its words.",
-     "DELIVERY_ID [--version N] [--candidate TEXT] [--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements preview", "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.",
-     "DELIVERY_ID [--version N] [--text TEXT] [--language TEXT] [--input-file PATH]", "editor", "reads", "announcements"),
-  _e("announcements pinned", "Change or unpin a block a person pinned, as the next version.",
-     "DELIVERY_ID --replaces N --block N [--text TEXT] [--unpin | --no-unpin] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements release", "Release a Delivery: hand it to its channel now.", "DELIVERY_ID [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements unlock", "Unlock a Delivery after its lock time, so it can be edited again.",
-     "DELIVERY_ID [--lock-at TEXT] [--release-at TEXT] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements example", "Say how far what a person changed in an announcement should reach, so later drafts can follow it. With no scope the edit stays a candidate that changes nothing. A person only.",
-     "DELIVERY_ID [--scope this_one|channel|kind|publication] [--reason TEXT] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements preferred", "Save how a Delivery that went out should have read, as a preferred version that is never sent. It teaches and changes no public text. A person only.",
-     "DELIVERY_ID --replaces N --text TEXT [--scope this_one|channel|kind|publication] [--reason TEXT] [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements correct", "Correct a Delivery that went with a new public text: the next generation, which supersedes the one that went. The text is checked like a new Delivery's.",
-     "DELIVERY_ID --text TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements record-manual", "Record the address of a post a person made by hand for a manual Delivery: the Delivery becomes sent and its attempt names the signed-in person. A person only.",
-     "DELIVERY_ID --url URL [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
-  _e("announcements withdraw", "Withdraw a Delivery: stop one that has not gone, or take back one that went where the channel can (a post on X is deleted).", "DELIVERY_ID [--input-file PATH] [--dry-run]", "editor", _DRY, "announcements"),
   # ---- ratings (the operation table is the source of the flags; a test keeps these in step) -----------------------------------------------
   _e("ratings set", "Give a Story a star rating, 1 to 5, as the editor's value. Only a person rates; an agent suggests with ratings suggest.",
      "STORY_LINEAGE --stars N [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
@@ -377,9 +288,6 @@ _ENTRIES = dict([
      "STORY_LINEAGE [--stars N] [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
   _e("ratings suggestions-review", "Raise the day's one review of suggested ratings, or add Stories to it while it is open.",
      "--day TEXT --suggestions JSON [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
-  # ---- handoffs (the operation table is the source of the flags; a test keeps these in step) ----------------------------------------------
-  _e("handoffs request", "Ask another responsibility for one piece of work on a Story: an Assignment that says who asked and why, and wakes the responsible agent once.",
-     "STORY_LINEAGE --responsibility TEXT --why TEXT [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
   # ---- figures (render reads the site's design system and writes local files only) -------------------------------------
   _e("figures render", "Check a figure and render its light and dark pictures (always both) with the site's design system. Needs Playwright and Chromium or Chrome.",
      "FOLDER... [--design-system DIR | --neutral-default] [--out DIR] [--check-only] [--json]  "
@@ -474,7 +382,6 @@ GROUP_ORDER = {
               "check-links", "lens-check", "measure", "next", "step", "versions", "note", "agent-note"],
   "pod": ["init", "id", "check", "build", "load"],
   "account": ["plan", "up", "render"],
-  "agents": ["validate", "apply", "schedules", "listeners", "set-rung", "set-budget", "evidence"],
   "knowledge": ["concepts", "entities", "query"],
   "knowledge concepts": ["import-types", "backfill", "labels", "localize"],
   "knowledge entities": ["link"],
@@ -502,12 +409,9 @@ GROUP_SUMMARIES = {
 }
 GROUP_SUMMARIES["account"] = "A customer's AWS account as one checked-in definition: plan and up read the live account and report no changes or the drift; render writes the deployer's config from it."
 GROUP_SUMMARIES["pod"] = "A folder of Markdown notes as a pod: init, id, check, build and load. Only load signs in to a site."
-GROUP_SUMMARIES["agents"] = "Agent definition files, one per always-on agent: validate a folder of them offline, apply them to a site as its deploy does, keep the site's schedule group and listener index in step with them, and set an agent's rung in the site's policy."
 GROUP_SUMMARIES["guidelines"] = "Writing, image and video guidelines for the site or a section: read, resolve, diff, save and history, and check files against guideline files offline."
 GROUP_SUMMARIES["design-system"] = "The site's design system for figures (tokens, fonts, mapping, worked examples, figure settings), kept in the backend: show, pull, push."
-GROUP_SUMMARIES["announcements"] = "Announce Stories on the publication's X account once, automatically: dry runs, audit trail, budget and pause. Posting goes through Caducus."
 GROUP_SUMMARIES["ratings"] = "Rate a Story: a person gives 1 to 5 stars; an agent only suggests stars beside the rating, and a person confirms, changes or ignores them."
-GROUP_SUMMARIES["handoffs"] = "Ask another responsibility for work on a Story: an Assignment that names who asked and why, and wakes the responsible agent once."
 GROUP_SUMMARIES["figures"] = "Diagrams, charts and illustrations: render a figure to a light and a dark picture and check it."
 
 

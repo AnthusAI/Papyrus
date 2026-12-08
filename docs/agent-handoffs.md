@@ -7,7 +7,7 @@ between agents and no Message is written: Messages come only from people.
 ## Asking
 
 ```
-papyrus handoffs request STORY_LINEAGE --responsibility research --why "Claim 3 cites no source. Find one."
+papyrus assignments create <story> --kind handoff STORY_LINEAGE --responsibility research --why "Claim 3 cites no source. Find one."
 ```
 
 An agent makes the same call as the operation `handoffs_request`, through the one gate: it needs the rung `propose` for its own responsibility. The responsible agent's own

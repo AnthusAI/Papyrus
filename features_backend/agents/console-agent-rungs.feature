@@ -1,5 +1,5 @@
 Feature: An admin sets an agent's rung in the newsroom, with no command line
-  Raising an agent one step is a person's decision, and until now only `papyrus agents set-rung` made it, so a person needed the command line and the
+  Raising an agent one step is a person's decision, and until now only `papyrus procedures set-rung` made it, so a person needed the command line and the
   right credentials to let the rating agent write suggestions. The newsroom's Automation page shows every agent's rung and lets an admin change it. The
   console sends the request to the site's agent-policy function, behind the same checks as pause and resume: an admin whose token the console's own
   app client issued. The change runs the same checks as the command line: the rung is one the agent's definition uses, never above it, never

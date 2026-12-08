@@ -285,7 +285,7 @@ def editorial_languages(flags: list[str]) -> None:
                              "TAG:SEGMENT= returns it to the English segment.")
     parser.add_argument("--auto", choices=("on", "off"), default=None,
                         help="Translate every Story into every enabled language when it is published or republished (docs/story-translation-procedure.md). Off by default.")
-    parser.add_argument("--auto-automation", default=None, metavar="ID", help="The Automation that runs the registered translation procedure (papyrus automations list); needed to turn --auto on.")
+    parser.add_argument("--auto-automation", default=None, metavar="ID", help="The Automation that runs the registered translation procedure (papyrus procedures list); needed to turn --auto on.")
     parser.add_argument("--auto-publish", choices=("on", "off"), default=None,
                         help="Publish the translations a run saved cleanly (default on). A held translation is never published until a person answers its review request.")
     parser.add_argument("--dry-run", action="store_true", help="Show what would change; write nothing.")

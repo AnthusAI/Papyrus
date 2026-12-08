@@ -210,6 +210,18 @@ class Deliveries:
 
         return [dict(row) for row in self.client.list_by_index(INDEX_BY_DUE, due_key(), sort_condition={"le": utc(now)})]
 
+    def upcoming(self, now: str, *, after: str | None = None, before: str | None = None) -> list[dict[str, Any]]:
+        """The Deliveries whose earliest pending time is after ``now`` (and after ``after`` when that is later), soonest first, from the sparse due index; ``before`` leaves out
+        the ones due at or after it. The bounds are a key condition, so only those rows are read."""
+        from .records import due_key
+
+        low = utc(max(str(utc(now)), str(utc(after))) if after else now)
+        if before and utc(before) <= low:
+            return []
+        condition = {"between": [low, utc(before)]} if before else {"gt": low}
+        rows = [dict(row) for row in self.client.list_by_index(INDEX_BY_DUE, due_key(), sort_condition=condition)]
+        return sorted((row for row in rows if str(row.get("dueAt") or "") > low and (not before or str(row["dueAt"]) < utc(before))), key=lambda row: (str(row["dueAt"]), str(row["id"])))
+
     def text(self, row: Mapping[str, Any]) -> str | None:
         """The words of the Delivery's newest version, read from S3."""
         return self.text_of(row, delivery_text.head_entry(row))

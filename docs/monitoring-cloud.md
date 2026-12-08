@@ -143,7 +143,7 @@ to Tavily only. A written answer is not requested by monitors.
 
 **Queries are records** (`MONITOR#web-<id>` / `QUERY#<id>`): `text`, `rationale`, `origin` (`drafted` or `editor`), `createdBy`,
 `createdAt`, `approvedBy`/`approvedAt`, `status` (`active`, `paused`, `retired`), `highWater` and an append-only `history`. Only an
-approved, active query is searched. `papyrus monitors web-queries` drafts them and `seed_web_monitors.py` stores them.
+approved, active query is searched. `papyrus monitors draft-web-queries` drafts them and `seed_web_monitors.py` stores them.
 
 **Recency is each query's high-water mark.** `highWater` is the start time of the last pass that read that query to its end
 without an error. A pass searches from the day before it to today, so Tavily's date bounds can never lose the boundary day (the
@@ -184,7 +184,7 @@ sets `holdDecisions: true` and `mode: "live"`: enrichment runs, no decide reques
 shared monitors), and releasing. Cyclotron items from a web monitor carry `values.source: "web-search"`; the Cyclotron must accept that source.
 
 **Queries (drafting).** One query per enabled newsroom section plus one for the site (see [search monitors](search-monitors.md#queries-per-section)).
-`papyrus monitors web-queries --publication <id>` (or `--all`) reads each enabled section (mission, policy, guidance, kill criteria)
+`papyrus monitors draft-web-queries --publication <id>` (or `--all`) reads each enabled section (mission, policy, guidance, kill criteria)
 and the publication's mission and policy from its backend (IAM, read-only), drafts the missing queries with gpt-6-luna and prints,
 per site, the old queries to retire and the new ones to add; `--out FILE` also saves JSON. Nothing is written without `--execute`;
 `--execute --approved-by NAME` retires the old ones (status `retired`, history kept, never deleted), stores the new ones as `QUERY#`
@@ -280,7 +280,7 @@ Promotion is a person's choice. For any monitor's items (not only Hub models) `p
 
 ### Backfill: loading history
 
-`papyrus monitors backfill --monitor huggingface --since 2025-10-25T00:00:00Z` loads the models created since then that
+`papyrus monitors backfill-history --monitor huggingface --since 2025-10-25T00:00:00Z` loads the models created since then that
 the monitor's `CONFIG` would accept, through the same `ITEM#` dedupe as the live collector (so it is idempotent and can
 run beside the schedule). It is a **dry run** (reads the Hub, counts what it would add, writes nothing) unless `--apply`.
 Because the Hub cannot filter by date, it pages each author and search query newest first until `--since`, and each
@@ -324,8 +324,8 @@ Nothing here has been deployed. In account 712236451410 with `AWS_PROFILE=papyru
    (`wouldDeliver`), then set `mode` to `live` in the monitor's router config file (`infra/monitoring/router-config/huggingface.json`) and release.
 5. Load history, dry run first, then apply (repeat the apply until it reports `complete`):
    ```sh
-   papyrus monitors backfill --monitor huggingface --since 2025-10-25T00:00:00Z
-   papyrus monitors backfill --monitor huggingface --since 2025-10-25T00:00:00Z --apply
+   papyrus monitors backfill-history --monitor huggingface --since 2025-10-25T00:00:00Z
+   papyrus monitors backfill-history --monitor huggingface --since 2025-10-25T00:00:00Z --apply
    ```
 
 Recommended `shipped-huggingface-config.json` (the pipeline tags are Shipped's three seeds; add `image-text-to-text` for multimodal
@@ -1057,7 +1057,7 @@ evaluation number and what that number was measured on, and counts such as the r
   Nothing is written to any site's backend, so this needs no IAM grant and no data-model change.
 * **Who sees what.** The Monitoring view serves it as `monitoringPage(list: "cyclotronStatus")` (publication scope only). A monitor contributes only the row of the publication
   whose `appsyncEndpoint` is the signed-in site's own, so a shared Cyclotron run never shows another site's classifier. The CLI reads it with
-  `papyrus monitors page --list cyclotronStatus` on the signed-in lane.
+  `papyrus monitors list --section classifier-status` on the signed-in lane.
 * **Freshness.** A snapshot is only as fresh as the binding's last completed decision, so votes made after it are not in it; the page shows the snapshot's `asOf` and says so.
   Votes do not train hosted runs today, so expect zero refits and possibly zero labels, which the page says plainly.
 * **The report.** The same task also calls the Cyclotron's read-only `report` operation (body `{"contractVersion", "operation":"report", "payload":{}}`, never a `requestId`; the lab

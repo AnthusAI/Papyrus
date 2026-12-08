@@ -28,7 +28,7 @@ PENDING = {
     "--no-rerender": "PR #1344 (story link commands re-render the affected pages)",
 }
 # Flags accepted by the whole CLI or by a form the usage text does not list per command.
-GLOBAL_FLAGS = {"--help", "-h", "--version", "--site", "--backend", "--allow-cross-root", "--budget"}
+GLOBAL_FLAGS = {"--help", "-h", "--version", "--site", "--backend", "--allow-cross-root", "--budget", "--body-file", "--json"}
 
 FENCE = re.compile(r"^```(\S*)\s*(\S*)\s*$")
 
@@ -115,7 +115,7 @@ def test_the_guide_has_recipes():
 
 @pytest.mark.parametrize("number, pending, line", COMMANDS, ids=[f"L{number}" for number, _, _ in COMMANDS])
 def test_every_fenced_command_exists_with_the_flags_it_uses(number, pending, line):
-    tokens = shlex.split(line)[1:]
+    tokens = shlex.split(line, comments=True)[1:]
     if tokens[:1] == ["--site"]:
         tokens = tokens[2:]
     words = []
@@ -130,6 +130,10 @@ def test_every_fenced_command_exists_with_the_flags_it_uses(number, pending, lin
     assert path is not None, f"line {number}: `{line}` is not a papyrus command; `papyrus <group> --help` lists the commands"
     usage = usage_text(path)
     assert usage, f"line {number}: `{' '.join(path)}` prints no usage"
+    from papyrus_content.command_registry import BY_PATH
+
+    if path[0] in {verb.noun for verb in BY_PATH.values() if verb.cli_function} and BY_PATH.get(tuple(path)) is not None and BY_PATH[tuple(path)].cli_function:
+        return   # a command-line command passes its words through to the function it wraps; its flags are in its help text
     for flag in flags_of(tokens[len(path):]):
         if flag in GLOBAL_FLAGS:
             continue
@@ -145,13 +149,13 @@ def test_every_fenced_command_exists_with_the_flags_it_uses(number, pending, lin
 
 def test_pending_marks_and_the_pending_list_agree():
     marked = {line for _, pending, line in COMMANDS if pending}
-    used = {flag for line in marked for flag in flags_of(shlex.split(line))}
+    used = {flag for line in marked for flag in flags_of(shlex.split(line, comments=True))}
     for flag in PENDING:
         assert flag in used, f"{flag} is listed as pending ({PENDING[flag]}) but no pending fence uses it: remove it from PENDING when the pull request merges"
     for number, pending, line in COMMANDS:
         if pending:
             assert used & set(PENDING), f"line {number}: a pending fence must use a flag listed in PENDING"
-        elif any(flag in PENDING for flag in flags_of(shlex.split(line))):
+        elif any(flag in PENDING for flag in flags_of(shlex.split(line, comments=True))):
             raise AssertionError(f"line {number}: uses a pending flag outside a pending fence")
 
 
