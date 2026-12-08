@@ -3,7 +3,7 @@
   "title": "MCP stories_search is flooded by translated duplicates (--zh-Hans, --es-419) with no language filter",
   "description": "## User impact\nDuring live acceptance testing of `stories_search(query=\"agent\", limit=5)` on `papyrus-mom`:\n- Page 1 returned 2/5 translated stories (`--zh-Hans`, `--es-419`).\n- Page 2 returned **5/5 translated stories** (zero English originals!).\n\nAn editor asking their agent about recent articles on a topic gets mostly translated copies of the same few stories instead of distinct original stories.\n\n## Expected behavior (Product / User acceptance)\n1. Default `stories_search` (and future `stories list`) to the site's primary language (e.g., `en` / non-translation originals) unless the caller explicitly requests another language or all languages.\n2. Add an optional `language` filter (e.g., `language: \"es-419\"` or `\"all\"`).",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -26,11 +26,18 @@
       "text": "Released 2026-12-08 in Papyrus 5.174.6 (#2189), live on MoM (Amplify job 198, 03:14 UTC). Awaiting live verification.",
       "created_at": "2026-12-08T03:15:01.356690Z",
       "comment_type": "default"
+    },
+    {
+      "id": "43c519b4-cf90-468b-81b9-5ede08342e7c",
+      "author": "ryan",
+      "text": "Verified live on papyrus-mom (Papyrus 5.174.6, 2026-12-07 22:34 EST): stories_search(query='agent', limit=5) returned 5/5 English originals (language='en', zero translations), and stories_search(query='agent', limit=3, language='es-419') returned 3/3 Spanish translations. Closing.",
+      "created_at": "2026-12-08T03:35:33.257841Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T01:54:48.923591Z",
-  "updated_at": "2026-12-08T03:15:01.356959Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T03:35:33.398857Z",
+  "closed_at": "2026-12-08T03:35:33.398797Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
