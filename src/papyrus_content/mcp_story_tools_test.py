@@ -208,3 +208,156 @@ def test_a_long_or_multiline_argument_is_shortened_in_the_message():
     with pytest.raises(NotFound) as missing:
         call_tool(EDITOR, "stories_show", {"lineageId": "a\n" + "b" * 500}, staff=StaffReads(Site()))
     assert "\n" not in missing.value.message and len(missing.value.message) < 150
+
+
+# PPY-cda09c: a search stops at its time budget instead of timing out
+
+class Ticks:
+    """A clock that moves one second each time it is read."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        self.now += 1.0
+        return self.now
+
+
+def test_search_with_no_match_on_a_fully_read_index_returns_empty_cleanly():
+    result = search(Site([story(n) for n in range(1, 30)]), "no-such-phrase")
+    assert result == {"stories": [], "nextToken": None}
+
+
+def test_search_that_runs_out_of_budget_returns_partial_with_a_token_and_the_next_call_continues():
+    rows = [story(n) for n in range(1, 61)]
+    rows[-1]["title"] = "oldest needle"
+    rows[0]["title"] = "newest needle"
+    reader = StaffReads(Site(rows))
+    reader.clock, reader.scan_budget = Ticks(), 10.0
+    first = call_tool(EDITOR, "stories_search", {"query": "needle", "limit": 5}, staff=reader)
+    assert first["partial"] is True and "nextToken" in first["note"] and [s["lineageId"] for s in first["stories"]] == ["s1"]
+    # The token is the change time of the last row read: the follow-up starts just below it and finds what is older.
+    seen, token = list(first["stories"]), first["nextToken"]
+    for _ in range(20):
+        reader.clock = Ticks()
+        page = call_tool(EDITOR, "stories_search", {"query": "needle", "limit": 5, "nextToken": token}, staff=reader)
+        seen += page["stories"]
+        token = page["nextToken"]
+        if not token:
+            assert "partial" not in page
+            break
+    assert [s["lineageId"] for s in seen] == ["s1", "s60"]
+
+
+def test_a_full_page_still_peeks_one_match_beyond_it_within_budget():
+    result = search(Site([story(n) for n in range(1, 6)]), "story", limit=2)
+    assert [s["lineageId"] for s in result["stories"]] == ["s1", "s2"] and result["nextToken"] == story(2)["updatedAt"] and "partial" not in result
+
+
+# PPY-54a87e: translations are hidden unless a language is asked for
+
+def translated_site():
+    return Site([story(1, title="Original", language="en"),
+                 story(2, title="Original es", language="es-419", sourceLineageId="s1"),
+                 story(3, title="Original zh", language="zh-Hans", sourceLineageId="s1")])
+
+
+def test_search_returns_only_originals_by_default():
+    assert [s["lineageId"] for s in search(translated_site(), "original")["stories"]] == ["s1"]
+
+
+def test_search_by_language_code_returns_only_that_language_and_names_it():
+    hits = search(translated_site(), "original", language="es-419")["stories"]
+    assert [(s["lineageId"], s["language"]) for s in hits] == [("s2", "es-419")]
+    assert [s["lineageId"] for s in search(translated_site(), "original", language="en")["stories"]] == ["s1"]
+
+
+def test_search_with_all_returns_originals_and_translations():
+    assert [s["lineageId"] for s in search(translated_site(), "original", language="all")["stories"]] == ["s1", "s2", "s3"]
+
+
+def test_search_refuses_a_blank_language():
+    with pytest.raises(InvalidArgument):
+        search(translated_site(), "original", language=" ")
+
+
+# PPY-f02343: Reference reads carry what the write tools need
+
+def reference(n, **fields):
+    return {"id": f"r{n}-v2", "lineageId": f"r{n}", "versionNumber": 2, "versionState": "current", "title": f"Reference {n}", "sourceUri": f"https://Example.org/{n}",
+            "curationStatus": "pending", "starRating": 3, "updatedAt": f"2026-12-01T00:{n:02d}:00.000Z", "predictedAcceptProbability": 0.7,
+            "predictionDecidedAt": "2026-12-01T00:00:00.000Z", "tenantId": "account", **fields}
+
+
+class ReferenceTable:
+    """listReferences as the data API serves it: pages that may hold no match."""
+
+    tenant_id = "account"
+
+    def __init__(self, rows, page_size=2):
+        self.rows, self.page_size, self.queries = rows, page_size, []
+
+    def graphql(self, query, variables):
+        self.queries.append(query)
+        if "CurrentReference" in query:
+            return {"listReferencesByLineageAndVersion": {"items": [r for r in self.rows if r["lineageId"] == variables["lineageId"]], "nextToken": None}}
+        assert variables["filter"] == {"versionState": {"eq": "current"}}
+        start = int(variables["nextToken"] or 0)
+        end = start + self.page_size
+        return {"listReferences": {"items": self.rows[start:end], "nextToken": str(end) if end < len(self.rows) else None}}
+
+
+def references(table, **arguments):
+    return call_tool(EDITOR, "references_search", {"query": "x", **arguments}, staff=StaffReads(table, single_publication=True))
+
+
+def test_reference_get_and_search_carry_ids_revision_and_prediction():
+    table = ReferenceTable([reference(1)])
+    reader = StaffReads(table, single_publication=True)
+    shown = call_tool(EDITOR, "references_show", {"lineageId": "r1"}, staff=reader)["reference"]
+    hit = call_tool(EDITOR, "references_search", {"query": "reference"}, staff=reader)["references"][0]
+    for card in (shown, hit):
+        assert (card["id"], card["updatedAt"], card["revision"]) == ("r1-v2", "2026-12-01T00:01:00.000Z", "2026-12-01T00:01:00.000Z")
+        assert (card["starRating"], card["curationStatus"], card["predictedAcceptProbability"]) == (3, "pending", 0.7)
+    assert all("predictedAcceptProbability" in query and "sourceUri" in query for query in table.queries)
+
+
+def test_reference_search_pages_past_empty_pages_matches_any_case_in_title_and_address():
+    rows = [reference(n, title=f"Other {n}") for n in range(1, 9)]
+    rows[6]["title"] = "The ZEBRA Report"
+    rows[7]["sourceUri"] = "https://zebra.example/x"
+    result = references(ReferenceTable(rows), query="zebra")
+    assert [r["lineageId"] for r in result["references"]] == ["r7", "r8"] and result["nextToken"] is None
+
+
+def test_reference_search_pages_with_a_token_that_resumes_inside_a_page():
+    rows = [reference(n, title=f"Match {n}") for n in range(1, 6)]
+    table = ReferenceTable(rows, page_size=3)
+    first = references(table, query="match", limit=2)
+    second = references(table, query="match", limit=2, nextToken=first["nextToken"])
+    third = references(table, query="match", limit=2, nextToken=second["nextToken"])
+    assert [r["lineageId"] for r in first["references"] + second["references"] + third["references"]] == ["r1", "r2", "r3", "r4", "r5"]
+    assert third["nextToken"] is None
+
+
+def test_reference_search_budget_returns_partial_and_a_token():
+    table = ReferenceTable([reference(n, title="Other") for n in range(1, 20)])
+    reader = StaffReads(table, single_publication=True)
+    reader.clock, reader.scan_budget = Ticks(), 3.0
+    result = call_tool(EDITOR, "references_search", {"query": "zebra"}, staff=reader)
+    assert result["partial"] is True and result["references"] == [] and result["nextToken"] and "nextToken" in result["note"]
+    reader.clock, reader.scan_budget = Ticks(), 1000.0
+    assert call_tool(EDITOR, "references_search", {"query": "zebra", "nextToken": result["nextToken"]}, staff=reader) == {"references": [], "nextToken": None}
+
+
+def test_reference_search_leaves_out_rows_stamped_for_another_tenant_and_refuses_a_shared_backend():
+    rows = [reference(1, title="Zebra"), reference(2, title="Zebra", tenantId="other")]
+    assert [r["lineageId"] for r in references(ReferenceTable(rows), query="zebra")["references"]] == ["r1"]
+    with pytest.raises(ToolForbidden):
+        call_tool(EDITOR, "references_search", {"query": "zebra"}, staff=StaffReads(ReferenceTable(rows)))
+
+
+def test_reference_tool_descriptions_name_the_write_arguments():
+    from .command_registry import BY_TOOL_NAME
+    for name in ("references_show", "references_search"):
+        assert "expectedCurrentVersionId" in BY_TOOL_NAME[name].description and "expectedRevision" in BY_TOOL_NAME[name].description

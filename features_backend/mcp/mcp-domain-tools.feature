@@ -49,15 +49,26 @@ Feature: Site tools act with the authority of the person behind them
     When the agent accepts the Reference shown on the card
     Then the Reference decision is refused
 
+  Scenario: A Reference read gives an agent everything the write tools need
+    Given an editor connected to a tenant-scoped site that declares one publication with a current Reference
+    When the editor searches References for the title in another letter case
+    Then the Reference hit carries its version, revision, rating, curation status, source address and prediction
+    And a Reference stamped for another publication is not in the results
+
+  Scenario: A Reference search that runs past its time budget returns a continuation token
+    Given an editor connected to a tenant-scoped site that declares one publication with many References and no time left
+    When the editor searches References for a phrase none contains
+    Then the search is partial with a continuation token
+
   Scenario: A Reference stamped for another publication is never decided
     Given an editor connected to a tenant-scoped site that declares one publication with a Reference stamped for another tenant
     When the agent accepts the Reference shown on the card
     Then the Reference decision is refused
 
-  Scenario: A tenant-scoped backend offers only the Reference decision among the Reference tools
+  Scenario: A tenant-scoped backend that declares one publication offers Reference reads with the decision and rating
     Given a staff identity connected to the private site-tools service of a tenant-scoped site that declares one publication
     When the editor lists the site's tools
-    Then the Reference decision and rating are offered and no other Reference tool is
+    Then the Reference read, decision and rating tools are offered and no assignment, review, evidence or Concept tool is
 
   Scenario: A tenant-scoped backend without the declaration offers no Reference tool
     Given a staff identity connected to the private site-tools service of a tenant-scoped site without the declaration
@@ -198,3 +209,25 @@ Feature: Site tools act with the authority of the person behind them
     Given an editor connected to a site with a publish request operation
     When the agent requests publication for the current Story
     Then the tool reports a pending human approval request
+
+  Scenario: A Story search with no match returns an empty result cleanly
+    Given an editor connected to a site with a searchable Story
+    When the editor searches for a phrase no Story contains
+    Then the result holds no Stories and no continuation token
+
+  Scenario: A Story search that runs past its time budget returns what it found and a way to continue
+    Given an editor connected to a site of many Stories whose search budget is spent after one page
+    When the editor searches for a phrase that only the oldest Stories contain
+    Then the result is partial with a continuation token and a note
+    When the editor searches again with that continuation token until it is done
+    Then the oldest Stories are found
+
+  Scenario: A Story search hides translations unless a language is asked for
+    Given an editor connected to a site with an original Story and a Spanish and a Chinese translation of it
+    When the editor searches for the Story
+    Then only the original is listed
+    When the editor searches for the Story in the language "es-419"
+    Then only the Spanish translation is listed and its summary names the language
+    When the editor searches for the Story in the language "all"
+    Then all three Stories are listed
+

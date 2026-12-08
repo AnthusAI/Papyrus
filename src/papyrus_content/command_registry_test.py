@@ -299,11 +299,11 @@ def test_references_search_gives_the_operator_word_and_meaning_search_and_an_ext
         def _reference_scope(self):
             return None
 
-    staff = TitleMatchOnlyStaff(client=type("Client", (), {"graphql": lambda self, operation, variables: {"listReferences": {"items": [{"id": "r1"}], "nextToken": None}}})())
+    staff = TitleMatchOnlyStaff(client=type("Client", (), {"graphql": lambda self, operation, variables: {"listReferences": {"items": [{"id": "r1", "title": "Memory"}], "nextToken": None}}})())
     operator = Principal("staff", "cli", is_operator=True)
     call_tool(operator, "references_search", {"query": "memory", "show": "rated", "cursor": "c-1"}, staff=staff)
     assert operator_calls == [{"query": "memory", "show": "rated", "limit": None, "cursor": "c-1"}]
-    assert call_tool(STAFF_PRINCIPAL, "references_search", {"query": "memory"}, staff=staff) == {"references": [{"id": "r1"}], "nextToken": None}
+    assert call_tool(STAFF_PRINCIPAL, "references_search", {"query": "memory"}, staff=staff) == {"references": [{"id": "r1", "title": "Memory"}], "nextToken": None}
     for operator_only in ({"show": "rated"}, {"cursor": "c-1"}):
         with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
             call_tool(STAFF_PRINCIPAL, "references_search", {"query": "memory", **operator_only}, staff=staff)

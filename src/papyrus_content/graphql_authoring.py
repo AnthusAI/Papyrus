@@ -520,7 +520,7 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "itemDeckFieldsByVersionState": {"field": "listItemsByVersionStateAndUpdatedAt", "partitionKey": "versionState", "fields": ITEM_DECK_ROW_FIELDS},
     # Every current Story row, newest change first, with the text `stories search` reads (src/papyrus_content/mcp_tools.py): a key-condition query on the existing version-state index, never a table scan.
     "itemSearchFieldsByVersionState": {"field": "listItemsByVersionStateAndUpdatedAt", "partitionKey": "versionState", "sortKey": "updatedAt",
-                                       "fields": "id tenantId lineageId versionNumber versionState type stage status section slug title headline deck bodyMarkus metadata updatedAt publishedAt starRating starRevision"},
+                                       "fields": "id tenantId lineageId versionNumber versionState type stage status section slug title headline deck bodyMarkus metadata updatedAt publishedAt starRating starRevision language sourceLineageId"},
     "itemsBySectionStatus": {"field": "listItemsBySectionStatusAndPublishedAt", "partitionKey": "sectionStatus", "fields": STORY_SECTION_LINK_FIELDS},
     "messageThreadsByAnchor": {"field": "listMessageThreadsByAnchorAndUpdatedAt", "partitionKey": "primaryAnchorKey", "fields": MESSAGE_THREAD_FIELDS},
     "publishedItemsBySectionStatus": {"field": "listPublishedItemsBySectionStatusAndPublishedAt", "partitionKey": "sectionStatus", "fields": PUBLISHED_STORY_LIST_FIELDS},
