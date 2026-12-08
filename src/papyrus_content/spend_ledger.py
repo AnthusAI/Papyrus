@@ -191,15 +191,21 @@ def last_post_key(tenant_id: str, scope: str) -> str:
 
 def last_post(table: Any, *, tenant_id: str, scope: str) -> str | None:
     """When the scope's account last posted, or may have, as recorded when its latest attempt opened. None: nothing is recorded yet. An empty string: recorded, and there is no post."""
-    item = table.get_item(Key={"pk": last_post_key(tenant_id, scope), "sk": LAST_POST_SORT_KEY}, ConsistentRead=True).get("Item")
+    item = last_post_slot(table, tenant_id=tenant_id, scope=scope)
     return None if item is None else str(item.get("lastPostAt") or "")
 
 
-def claim_post(table: Any, *, tenant_id: str, scope: str, seen: str | None, previous: str, at: str, event_id: str, moment: datetime) -> bool:
+def last_post_slot(table: Any, *, tenant_id: str, scope: str) -> dict | None:
+    return table.get_item(Key={"pk": last_post_key(tenant_id, scope), "sk": LAST_POST_SORT_KEY}, ConsistentRead=True).get("Item")
+
+
+def claim_post(table: Any, *, tenant_id: str, scope: str, seen: str | None, previous: str, at: str, event_id: str, moment: datetime, pacing: dict | None = None) -> bool:
     """Record a post at ``at`` for the attempt ``event_id``, only if the record still says what the caller read (``seen``; None: no record yet). One conditional write, so two runners
     can never both take the same slot: the one that loses reads again. ``previous`` is what the record said before, kept so ``release_post`` can give it back."""
     item = {"pk": last_post_key(tenant_id, scope), "sk": LAST_POST_SORT_KEY, "lastPostAt": at, "previousPostAt": previous, "eventId": event_id,
             "updatedAt": moment.astimezone(timezone.utc).isoformat()}
+    if pacing is not None:
+        item["pacing"] = pacing
     condition: dict[str, Any] = ({"ConditionExpression": "attribute_not_exists(pk)"} if seen is None
                                  else {"ConditionExpression": "lastPostAt = :seen", "ExpressionAttributeValues": {":seen": seen}})
     try:
@@ -218,6 +224,8 @@ def release_post(table: Any, *, tenant_id: str, scope: str, event_id: str, momen
     if not item or item.get("eventId") != event_id:
         return False
     restored = {**key, "lastPostAt": str(item.get("previousPostAt") or ""), "previousPostAt": str(item.get("previousPostAt") or ""), "eventId": "", "updatedAt": moment.astimezone(timezone.utc).isoformat()}
+    if item.get("pacing"):
+        restored["pacing"] = {"groups": item["pacing"]["previousGroups"], "unclassifiedAt": item["pacing"]["unclassifiedAt"]}
     try:
         table.put_item(Item=restored, ConditionExpression="eventId = :event", ExpressionAttributeValues={":event": event_id})
     except Exception as error:

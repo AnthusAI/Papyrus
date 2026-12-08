@@ -123,3 +123,25 @@ Feature: Post spacing on one account
     And the runner sends what is due
     Then the Delivery of "story-published:tide-pools" for "x" "handle-1" is "sent"
     And exactly 3 posts were made
+
+  Scenario: A publication's featured group keeps its own clock without holding other announcements for 12 hours
+    Given the Story "slow-water" has distribution tier "featured"
+    And the Story "tide-pools" has distribution tier "routine"
+    And the decision "story-published:slow-water:second" of kind "story_published" is made for the Story "slow-water" with a release time "2026-11-17T09:02:00Z" and these Deliveries
+      | channel | account  | approval | text                 |
+      | x       | handle-1 | none     | Second feature words |
+    And one X runner serves the account "handle-1" with a 60-minute gap and a 720-minute featured group
+    When the X runner sends the Delivery of "story-published:slow-water" for "x" "handle-1"
+    And the clock reads "2026-11-17T09:59:59Z"
+    And the X runner sends the Delivery of "story-published:tide-pools" for "x" "handle-1"
+    Then the Delivery of "story-published:tide-pools" for "x" "handle-1" is waiting for "post spacing" until "2026-11-17T10:00:00Z"
+    When the clock reads "2026-11-17T10:00:00Z"
+    And the X runner sends the Delivery of "story-published:tide-pools" for "x" "handle-1"
+    Then the Delivery of "story-published:tide-pools" for "x" "handle-1" is "sent"
+    When the X runner sends the Delivery of "story-published:slow-water:second" for "x" "handle-1"
+    Then the Delivery of "story-published:slow-water:second" for "x" "handle-1" is waiting for "post spacing" until "2026-11-17T21:00:00Z"
+    And exactly 2 posts were made
+    When the clock reads "2026-11-17T21:00:00Z"
+    And the X runner sends the Delivery of "story-published:slow-water:second" for "x" "handle-1"
+    Then the Delivery of "story-published:slow-water:second" for "x" "handle-1" is "sent"
+    And exactly 3 posts were made

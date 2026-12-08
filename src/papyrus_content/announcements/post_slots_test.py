@@ -179,3 +179,43 @@ def test_the_ledger_record_is_taken_by_one_writer_and_given_back_only_by_the_att
     assert ledger.release_post(ACCOUNT, "e3")
     assert ledger.last_post(ACCOUNT) == T0
     assert not ledger.release_post(ACCOUNT, "e3"), "a slot is given back once"
+
+
+def test_refused_group_claim_restores_the_previous_group_and_account_slots():
+    _, deliveries, ledger = make()
+    first, second = delivery(deliveries, "a-1"), delivery(deliveries, "a-2")
+    attempts = Attempts(deliveries, ledger)
+    attempts.open(first, by="worker", now=T0, spacing_minutes=60, pacing_groups={"feature-slot": 720})
+    attempts.close(first, 1, "refused", by="worker", now=T0, code="duplicate content")
+    attempts.open(second, by="worker", now=T0, spacing_minutes=60, pacing_groups={"feature-slot": 720})
+
+
+def test_legacy_slot_remains_a_conservative_group_boundary_after_an_ungrouped_send():
+    _, deliveries, ledger = make()
+    rows = [delivery(deliveries, f"a-{i}") for i in range(3)]
+    attempts = Attempts(deliveries, ledger)
+    attempts.open(rows[0], by="worker", now=T0, spacing_minutes=720)
+    attempts.open(rows[1], by="worker", now="2026-11-17T10:00:00Z", spacing_minutes=60, pacing_groups={})
+    with pytest.raises(NotReleasable, match="until 2026-11-17T21:00:00Z"):
+        attempts.open(rows[2], by="worker", now="2026-11-17T11:00:00Z", spacing_minutes=60, pacing_groups={"feature-slot": 720})
+
+
+def test_a_competing_group_claim_retries_against_the_winning_group_clock():
+    class OtherRunnerFirst:
+        def __init__(self, inner):
+            self.inner, self.raced = inner, False
+
+        def __getattr__(self, name):
+            return getattr(self.inner, name)
+
+        def claim_post(self, account_id, **claim):
+            if not self.raced:
+                self.raced = True
+                assert self.inner.claim_post(account_id, **{**claim, "event_id": "delivery:other:a1"})
+            return self.inner.claim_post(account_id, **claim)
+
+    _, deliveries, ledger = make()
+    row_id = delivery(deliveries, "a-1")
+    with pytest.raises(NotReleasable, match="until 2026-11-17T21:00:00Z"):
+        Attempts(deliveries, OtherRunnerFirst(ledger)).open(row_id, by="worker", now=T0, spacing_minutes=60, pacing_groups={"feature-slot": 720})
+    assert deliveries.get(row_id).get("attempts") is None
