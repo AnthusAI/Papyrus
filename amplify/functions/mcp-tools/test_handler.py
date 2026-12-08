@@ -174,3 +174,87 @@ def test_an_unvetted_error_text_is_never_echoed(monkeypatch):
     assert leaked["code"] == "invalid_request"
     assert "arn:" not in leaked["message"] and "Traceback" not in leaked["message"]
     assert _failure_of(monkeypatch, RuntimeError("token=abc"))["message"] == "The site could not complete the request."
+
+
+# --- the papyrus and papyrus_write tools (PPY-b46a52) -------------------------------------------------------------------------------------------------
+
+STAFF_EVENT = {"kind": "staff", "subject": "editor", "idToken": "token"}
+
+
+def unified_call(name, **arguments):
+    return module.handler({"operation": "call", "principal": STAFF_EVENT, "name": name, "arguments": arguments}, None)
+
+
+def listed(monkeypatch=None):
+    return [tool["name"] for tool in module.handler({"operation": "list", "principal": STAFF_EVENT}, None)["tools"]]
+
+
+def test_unified_tools_follow_the_environment_flag(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.delenv("PAPYRUS_MCP_UNIFIED_TOOLS", raising=False)
+    assert "papyrus" not in listed()
+    off = unified_call("papyrus", command="help")
+    assert off["isError"] and off["structuredContent"]["ok"] is False and off["structuredContent"]["error"]["code"] == "forbidden"
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    assert listed()[-2:] == ["papyrus", "papyrus_write"]
+    on = unified_call("papyrus", command="help")
+    assert "isError" not in on and on["structuredContent"]["ok"] is True
+    assert on["structuredContent"]["result"]["text"].startswith("Papyrus: one command per call.")
+
+
+def test_unified_tools_obey_the_tenant_gating(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
+    monkeypatch.delenv("PAPYRUS_SINGLE_PUBLICATION_BACKEND", raising=False)
+    refused = unified_call("papyrus", command="references search budget")
+    assert refused["structuredContent"]["error"]["code"] == "unavailable"
+    layer_1 = unified_call("papyrus", command="help")["structuredContent"]["result"]["text"]
+    assert "stories" in layer_1 and "references" not in layer_1 and "assignments" not in layer_1
+
+
+def test_unified_runtime_errors_use_the_envelope_with_the_usage_line(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.setenv("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "true")
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+
+    def conflict(self, principal, **arguments):
+        raise module.GraphQLRequestError("stale_revision: changed")
+
+    monkeypatch.setattr(module.StaffReads, "reference_decide", conflict)
+    result = unified_call("papyrus_write", command="references approve r1 --version-id v1 --revision t1")
+    assert result["isError"]
+    error = result["structuredContent"]["error"]
+    assert error["code"] == "stale_revision"
+    assert error["usage"].startswith("papyrus references approve <id> --version-id VALUE --revision VALUE")
+    assert result["structuredContent"]["ok"] is False
+    named = module.handler({"operation": "call", "principal": STAFF_EVENT, "name": "references_decide", "arguments": {}}, None)
+    assert set(named["structuredContent"]) == {"code", "message"}
+
+
+def test_unified_generic_errors_point_at_help(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+
+    def broken(self, principal, **arguments):
+        raise ValueError("secret detail")
+
+    monkeypatch.setattr(module.StaffReads, "story_get", broken)
+    error = unified_call("papyrus", command="stories show s1")["structuredContent"]["error"]
+    assert error["code"] == "invalid_request" and error["message"] == "The request could not be accepted. Run the command with --help."
+    assert "secret" not in str(error) and error["usage"].startswith("papyrus stories show <id>")
+
+
+def test_site_names_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.setenv("PAPYRUS_SITE_HOST", "News.Example.")
+    monkeypatch.setenv("PAPYRUS_SITE_ID", "news-site")
+    assert unified_call("papyrus", command="help", site="news.example")["structuredContent"]["ok"] is True
+    assert unified_call("papyrus", command="help --site news-site")["structuredContent"]["ok"] is True
+    other = unified_call("papyrus", command="help", site="other.example")["structuredContent"]["error"]
+    assert other["code"] == "unknown_site"
+    monkeypatch.delenv("PAPYRUS_SITE_HOST")
+    monkeypatch.delenv("PAPYRUS_SITE_ID")
+    assert unified_call("papyrus", command="help", site="news.example")["structuredContent"]["error"]["message"] == "This server serves one site; omit --site."

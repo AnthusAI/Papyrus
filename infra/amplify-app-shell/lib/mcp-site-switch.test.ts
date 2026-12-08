@@ -24,7 +24,7 @@ const branchVariables = (template: any, branchName: string) => {
   const branch = resources(template, "AWS::Amplify::Branch").find((b) => b.Properties.BranchName === branchName);
   return Object.fromEntries(branch.Properties.EnvironmentVariables.map((v: any) => [v.Name, v.Value]));
 };
-const MCP_KEYS = ["PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_MCP_SPLIT_READER"];
+const MCP_KEYS = ["PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_MCP_UNIFIED_TOOLS", "PAPYRUS_MCP_SPLIT_READER"];
 
 test("enabled MCP sets the four variables and the invoker is the compute role", () => {
   const template = synth(withMcp({ enabled: true, oauthClients: CLIENTS }));
@@ -69,6 +69,16 @@ test("split-origin reader sign-in is off unless the site asks for it, and needs 
   assert.throws(() => parseSiteConfig(withMcp({ enabled: true, oauthClients: CLIENTS, splitReader: "yes" })), /cms\.mcp\.splitReader/);
   assert.throws(() => parseSiteConfig(site((c) => { delete c.cms.consoleOrigin; c.cms.mcp = { enabled: true, oauthClients: CLIENTS, splitReader: true }; })), /cms\.mcp\.splitReader/);
   assert.throws(() => parseSiteConfig(site((c) => { c.cms.environment = { ...(c.cms.environment ?? {}), PAPYRUS_MCP_SPLIT_READER: "true" }; })), /PAPYRUS_MCP_SPLIT_READER/);
+});
+
+test("the unified papyrus tools are off unless the site asks for them", () => {
+  assert.equal(branchVariables(synth(withMcp({ enabled: true, oauthClients: CLIENTS })), "main").PAPYRUS_MCP_UNIFIED_TOOLS, undefined, "default off");
+  assert.equal(branchVariables(synth(withMcp({ enabled: true, oauthClients: CLIENTS, unifiedTools: false })), "main").PAPYRUS_MCP_UNIFIED_TOOLS, undefined);
+  const on = synth(withMcp({ enabled: true, oauthClients: CLIENTS, unifiedTools: true }));
+  assert.equal(branchVariables(on, "main").PAPYRUS_MCP_UNIFIED_TOOLS, "true");
+  const others = resources(on, "AWS::Amplify::Branch").filter((branch) => branch.Properties.BranchName !== "main");
+  for (const branch of others) assert.ok(!branch.Properties.EnvironmentVariables.map((v: any) => v.Name).includes("PAPYRUS_MCP_UNIFIED_TOOLS"));
+  assert.throws(() => parseSiteConfig(withMcp({ enabled: true, oauthClients: CLIENTS, unifiedTools: "yes" })), /cms\.mcp\.unifiedTools/);
 });
 
 test("an invalid redirect is refused", () => {

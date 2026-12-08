@@ -26,7 +26,7 @@ export function mcpBrowserOptions(env: Record<string, string | undefined>) {
 }
 
 /** Only the site's compute role can hand a verified principal to this function. */
-export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; storyPublishRequests?: boolean; storyDrafts?: boolean }, bundledCode?: Code) {
+export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; unifiedTools?: boolean; siteId?: string; storyPublishRequests?: boolean; storyDrafts?: boolean }, bundledCode?: Code) {
   const code = bundledCode ?? pythonLambdaCode({ functionDir: 'mcp-tools', modules: ['papyrus_content'], checkoutExtras: outputDir => {
     const extra = (process.env.PAPYRUS_PIP_EXTRA_ARGS ?? '').trim().split(/\s+/).filter(Boolean);
     // Install the local project's declared runtime dependencies, preserving checkout source.
@@ -45,6 +45,8 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
       ...(options.reader && options.publication ? { PAPYRUS_READER_STEERING_FUNCTION: options.reader.functionName, PAPYRUS_PUBLICATION_ID: options.publication } : {}),
       // A tenant-scoped backend decides References only when it also declares that it serves one publication (docs/multi-tenancy.md).
       ...(options.referenceSingleTenant && (!options.tenant || options.singlePublication) ? { PAPYRUS_MCP_REFERENCE_SINGLE_TENANT: 'true' } : {}),
+      // The unified papyrus tools (docs/mcp.md): the flag, and the names `--site` may use (the site's host and its id).
+      ...(options.unifiedTools ? { PAPYRUS_MCP_UNIFIED_TOOLS: 'true', ...(options.publication ? { PAPYRUS_SITE_HOST: options.publication } : {}), ...(options.siteId ? { PAPYRUS_SITE_ID: options.siteId } : {}) } : {}),
       ...(options.tenant && options.singlePublication ? { PAPYRUS_SINGLE_PUBLICATION_BACKEND: 'true' } : {}),
       ...(options.storyPublishRequests && !options.tenant ? { PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED: 'true' } : {}),
       ...(options.storyDrafts ? { PAPYRUS_MCP_STORY_DRAFT_ENABLED: 'true' } : {}),

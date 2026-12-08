@@ -129,3 +129,95 @@ def argument_name(option: str) -> str:
 
 GENERATED_CLI_COMMANDS = tuple(command for command in REGISTRY if command.cli_available and not command.cli_native)
 GENERATED_CLI_ROUTES = frozenset(command.route for command in GENERATED_CLI_COMMANDS)
+
+
+# --- The papyrus grammar (PPY-b46a52) -------------------------------------------------------------------------------------------------------------
+# One grammar, ``<group> [<sub-noun>] <verb> [<id>] [--flag value]``, served by the hosted ``papyrus`` and ``papyrus_write`` tools. Each verb runs one
+# registered command; the named tools and the CLI routes above are unchanged, and a verb is offered only where its named tool is.
+
+EDITORIAL, SYSTEM_READ, OPERATOR_WRITE = "editorial", "system-read", "operator-write"
+JOBS = ("Daily & Discovery", "Editorial & Visuals", "Automation", "Knowledge & Distribution", "System & Navigation")
+
+
+@dataclass(frozen=True)
+class Group:
+    name: str
+    job: str
+    summary: str
+    stages: tuple[str, ...]
+    sub_nouns: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Positional:
+    name: str
+    label: str
+    variadic: bool = False
+
+
+@dataclass(frozen=True)
+class Verb:
+    route: str
+    noun: str
+    verb: str
+    stage: str
+    summary: str
+    help: str
+    examples: tuple[str, ...]
+    sub_noun: str = ""
+    lane: str = EDITORIAL
+    positionals: tuple[Positional, ...] = ()
+    flags: dict[str, str] = field(default_factory=dict)
+    fixed: dict[str, Any] = field(default_factory=dict)
+    required: tuple[str, ...] = ()
+    body: str = ""
+
+    @property
+    def path(self) -> tuple[str, ...]:
+        return tuple(word for word in (self.noun, self.sub_noun, self.verb) if word)
+
+    @property
+    def words(self) -> str:
+        return " ".join(self.path)
+
+    @property
+    def command(self) -> RegisteredCommand:
+        return BY_ROUTE[self.route]
+
+    @property
+    def access(self) -> str:
+        return "read" if self.command.writes == "reads" else "write"
+
+    def flag_name(self, argument: str) -> str:
+        """The flag spelling (without dashes) for a tool argument."""
+        return self.flags.get(argument, option_name(argument))
+
+    def flag_spellings(self) -> dict[str, str]:
+        """Every flag the verb accepts, spelled without dashes, mapped to the tool argument it fills: the schema's arguments minus the positionals and fixed
+        values, plus each positional's label (``--id``)."""
+        positional = {item.name for item in self.positionals}
+        result = {self.flag_name(name): name for name in self.command.schema_for(False)["properties"] if name not in positional and name not in self.fixed}
+        result.update({item.label: item.name for item in self.positionals})
+        return result
+
+
+REV_FLAGS = {"expectedCurrentVersionId": "version-id", "expectedRevision": "revision"}
+ID = Positional("lineageId", "id")
+RID = Positional("id", "id")
+QUERY = Positional("query", "query", variadic=True)
+
+PAGE_HELP = "--limit sets how many results to return (1 to 100); pass --next-token from the previous page to continue."
+STALE = "Quote the --version-id and --revision that show printed for it; a stale pair is refused as a stale revision, so read the record again and retry."
+
+# One module per group under papyrus_content/grammar; a new group is a new file and one line here. The order is the display order of Layer 1 within a job.
+from .grammar import references as _references, reviews as _reviews, stories as _stories, assignments as _assignments, knowledge as _knowledge  # noqa: E402
+
+_GROUP_MODULES = (_references, _reviews, _stories, _assignments, _knowledge)
+GROUPS: tuple[Group, ...] = tuple(module.GROUP for module in _GROUP_MODULES)
+GRAMMAR: tuple[Verb, ...] = tuple(verb for module in _GROUP_MODULES for verb in module.VERBS)
+
+GROUPS_BY_NAME = {group.name: group for group in GROUPS}
+BY_PATH = {verb.path: verb for verb in GRAMMAR}
+VERBS_BY_ROUTE: dict[str, tuple[Verb, ...]] = {}
+for _verb in GRAMMAR:
+    VERBS_BY_ROUTE[_verb.route] = (*VERBS_BY_ROUTE.get(_verb.route, ()), _verb)

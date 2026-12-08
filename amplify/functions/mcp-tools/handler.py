@@ -14,7 +14,7 @@ import urllib.request
 from typing import Any
 
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
-from papyrus_content.mcp_tools import Principal, ReaderSteeringInvoke, StaffReads, ToolError, ToolForbidden, call_tool, list_tools
+from papyrus_content.mcp_tools import UNIFIED_TOOLS, Principal, ReaderSteeringInvoke, StaffReads, ToolError, ToolForbidden, call_tool, list_tools
 from papyrus_content.operator_errors import GraphQLRequestError
 
 
@@ -54,12 +54,21 @@ class UserPoolClient(PapyrusGraphQLAuthoringClient):
         return result["data"]
 
 
-def _failure(code: str, message: str) -> dict:
+def _failure(code: str, message: str, *, unified: bool = False, usage: str = "") -> dict:
+    if unified:
+        envelope = {"ok": False, "error": {"code": code, "message": message, "usage": usage}}
+        return {"isError": True, "content": [{"type": "text", "text": json.dumps(envelope)}], "structuredContent": envelope}
     return {"isError": True, "content": [{"type": "text", "text": message}],
             "structuredContent": {"code": code, "message": message}}
 
 
+def usage(error: BaseException) -> str:
+    """The command's usage line, attached by call_unified_tool to a failure that came from the site."""
+    return getattr(error, "papyrus_usage", "")
+
+
 def handler(event: dict, context: Any) -> dict:
+    unified = isinstance(event, dict) and event.get("name") in UNIFIED_TOOLS
     try:
         if not isinstance(event, dict) or set(event) - {"operation", "principal", "name", "arguments"}:
             return _failure("invalid_request", "The request is malformed.")
@@ -94,6 +103,9 @@ def handler(event: dict, context: Any) -> dict:
             elif tenant:
                 available |= {"references_decide", "references_set-stars"}
             staff.available_tools = frozenset(available)
+            staff.unified_tools = os.environ.get("PAPYRUS_MCP_UNIFIED_TOOLS") == "true"
+            # --site may name the site's host or its id.
+            staff.site_names = frozenset(name.strip().lower().rstrip(".") for name in (os.environ.get("PAPYRUS_SITE_HOST", ""), os.environ.get("PAPYRUS_SITE_ID", "")) if name.strip())
         elif kind == "reader" and isinstance(raw.get("siteSubject"), str) and re.fullmatch(r"ss1_[A-Za-z0-9_-]{43}", raw["siteSubject"]):
             if set(raw) - {"kind", "siteSubject", "expiresAt"}:
                 return _failure("invalid_request", "The identity is malformed.")
@@ -114,20 +126,20 @@ def handler(event: dict, context: Any) -> dict:
             return {"isError": True, "content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result}
         return {"content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result}
     except ToolForbidden as error:
-        return _failure("forbidden", str(error))
-    except PermissionError:
-        return _failure("forbidden", "This identity cannot use that tool.")
+        return _failure("forbidden", str(error), unified=unified, usage=usage(error))
+    except PermissionError as error:
+        return _failure("forbidden", "This identity cannot use that tool.", unified=unified, usage=usage(error))
     except ToolError as error:
         # The message was written in mcp_tools for an agent to read (it names the field or the record), never taken from a library or the site API.
-        return _failure(error.code, error.message)
+        return _failure(error.code, error.message, unified=unified, usage=usage(error))
     except ValueError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
-            return _failure("stale_revision", "The record changed. Refresh the card and try again.")
+            return _failure("stale_revision", "The record changed. Refresh the card and try again.", unified=unified, usage=usage(error))
         # Any other ValueError comes from code that does not promise its text is safe to show, so it is not echoed.
-        return _failure("invalid_request", "The request could not be accepted. Check the tool's arguments against its input schema.")
+        return _failure("invalid_request", "The request could not be accepted. Run the command with --help." if unified else "The request could not be accepted. Check the tool's arguments against its input schema.", unified=unified, usage=usage(error))
     except GraphQLRequestError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
-            return _failure("stale_revision", "The record changed. Refresh the card and try again.")
-        return _failure("site_error", "The site could not complete the request.")
-    except Exception:
-        return _failure("site_error", "The site could not complete the request.")
+            return _failure("stale_revision", "The record changed. Refresh the card and try again.", unified=unified, usage=usage(error))
+        return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))
+    except Exception as error:
+        return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))
