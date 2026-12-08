@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import json
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -258,9 +259,14 @@ class PublishedContentSource:
             raise ProjectionSourceError(f"Item {item_id} is not published")
         return item
 
+    @cached_property
+    def _spime_coverage_from(self) -> str | None:
+        from ..spime_settings import spime_rollout_at
+        return spime_rollout_at(self._client)
+
     def load_spime(self, summary: ItemSummary):
         from .spime_source import load_public_spime
-        return load_public_spime(self, self._client, summary)
+        return load_public_spime(self, self._client, summary, rollout=self._spime_coverage_from)
 
     def site_index(self) -> SiteIndex:
         indexed: dict[str, tuple[ItemSummary, str | None]] = {}

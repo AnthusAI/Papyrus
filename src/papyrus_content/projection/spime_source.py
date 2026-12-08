@@ -3,7 +3,6 @@ import json
 import os
 
 from ..spime_query import TABLE_ENV, story_activity_page
-from ..spime_settings import spime_rollout_at
 from .spimes import build_public_spime, published_spime_version
 
 PAGE_QUERY = """
@@ -28,11 +27,8 @@ def _events(client, tenant, lineage):
             return
 
 
-def load_public_spime(source, client, summary):
-    if not summary.lineage_id or not summary.published_at:
-        return None
-    rollout = spime_rollout_at(client)
-    if not rollout:
+def load_public_spime(source, client, summary, *, rollout):
+    if not summary.lineage_id or not summary.published_at or not rollout:
         return None
     live = source.published_row(summary.item_id)
     tenant = client.tenant_id
