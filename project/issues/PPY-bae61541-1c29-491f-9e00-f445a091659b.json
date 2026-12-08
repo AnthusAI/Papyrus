@@ -3,7 +3,7 @@
   "title": "01 · Add the complete additive schema",
   "description": "First implementation. Specify old clients and legacy records in Gherkin first. Add optional provenance and only the event and disclosure storage required by the approved design. Match both schema definitions and input contracts, tenant authorization and backend grants. Prove previous clients can create/read during rollout, private data remains inaccessible to guests, history lookup is bounded, and no unneeded index ships.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -70,11 +70,18 @@
         "model": "gpt-6",
         "name": "spimes"
       }
+    },
+    {
+      "id": "aed81852-d77e-4289-aec8-aae3b2520a0d",
+      "author": "ryan",
+      "text": "Schema landed on develop at c82829d5b in https://github.com/AnthusAI/Papyrus/pull/2233, branch feature/PPY-bae615-spime-schema. All required CI checks passed. Synthesizing Machines on Machines verified unchanged 225 GSIs, a new composite-primary-key table, and zero breaking GraphQL changes. Stable release PR https://github.com/AnthusAI/Papyrus/pull/2236; production checks tracked by PPY-852c9e.",
+      "created_at": "2026-12-08T18:12:12.182180Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T17:22:38.420039Z",
-  "updated_at": "2026-12-08T17:56:04.780952Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T18:12:12.584883Z",
+  "closed_at": "2026-12-08T18:12:12.584483Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6",
