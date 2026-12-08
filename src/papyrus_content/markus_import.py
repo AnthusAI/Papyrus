@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .content_item_lifecycle import is_story_item_type
+from .story_provenance import media_change
 from .markus_renderer.build import slugify
 from .markus_renderer.content_markup import split_front_matter
 from .markus_renderer.derive import derive_body
@@ -622,7 +623,7 @@ def _apply_item(planned: PlannedItem, client) -> None:
     if planned.media_changed:
         wanted_ids = set()
         for entry in planned.media:
-            client.upsert("MediaAsset", entry.row)
+            client.upsert("MediaAsset", media_change(entry.row))
             wanted_ids.add(entry.row["id"])
         for row in client.list_by_index("mediaAssetsByItemAndSortKey", item_id):
             if row["id"] not in wanted_ids:

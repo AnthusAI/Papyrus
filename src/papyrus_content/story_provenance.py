@@ -78,3 +78,11 @@ def version_authorship() -> dict:
     from uuid import uuid4
     actor = current_provenance()
     return {"operationId": str(uuid4()), **({"provenance": actor} if actor is not None else {})}
+
+
+def media_change(row: dict) -> dict:
+    """The editor attaching or carrying an asset may differ from the editor of its previous version."""
+    fields = {key: value for key, value in row.items() if key not in {"provenance", "operationId"}}
+    if current_provenance() is not None:
+        fields.update(version_authorship())
+    return fields

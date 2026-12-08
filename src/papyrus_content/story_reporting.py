@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
+from .story_provenance import media_change
 from .content_item_lifecycle import CONTENT_ITEM_STAGES, head_stage_fields, require_content_item_stage
 from .machine_writes import apply_stamp
 from .ids import hash_short, safe_id
@@ -274,7 +275,7 @@ def save_story_version(
         client.create_record("Item", compact_dict(record))
     if not skip_media:
         for row in (media_rows(record_id) if media_rows else []):
-            client.upsert("MediaAsset", row)
+            client.upsert("MediaAsset", media_change(row))
         _carry_media_forward(client, record_id, envelope, fields.front_matter_yaml, versions)
     if atomic_persist is None:
         for row in versions:
@@ -342,7 +343,7 @@ def _carry_media_forward(client, new_item_id: str, envelope: dict[str, Any], fro
             row = {k: v for k, v in _without_server_fields(by_src[src]).items()}
             row["id"] = media_id_for(new_item_id, src)
             row["itemId"] = new_item_id
-            client.upsert("MediaAsset", row)
+            client.upsert("MediaAsset", media_change(row))
             pending.remove(src)
 
 
