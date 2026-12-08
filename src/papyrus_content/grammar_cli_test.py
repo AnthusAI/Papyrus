@@ -124,7 +124,6 @@ def test_json_prints_the_same_envelope_as_the_papyrus_tool():
     status, out, _ = run("today", "--json", client=Client())
     assert status == 0
     staff = mcp_tools.StaffReads(Client())
-    staff.unified_tools = True
     tool = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "today"}, staff=staff)
     assert json.loads(out) == tool == {"ok": True, "result": {**OVERVIEW, "rows": [{k: v for k, v in OVERVIEW["rows"][0].items() if k != "runs"}]}}
     status, out, _ = run("help", "--json")
@@ -244,7 +243,6 @@ def test_a_cli_function_verb_has_help_and_is_never_a_hosted_command(monkeypatch)
     parsed = parse_command(["sites", "tidy", "--help", "-x"], cli=True)
     assert isinstance(parsed, Run) and parsed.arguments == {"argv": ["--help", "-x"]}
     staff = mcp_tools.StaffReads(object())
-    staff.unified_tools = True
     assert not mcp_tools._runnable(verb, staff)
     answer = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus_write", {"command": "sites tidy"}, staff=staff)
     assert answer["ok"] is False and answer["error"]["code"] == "unavailable"
@@ -287,6 +285,7 @@ def test_an_optional_variadic_positional_is_bracketed_and_may_be_left_out(monkey
 def test_body_file_and_stdin_fill_the_body(monkeypatch, tmp_path):
     # A group that has moved offers no verb with a body yet, so a moved group's verb stands in for one.
     with_verb(monkeypatch, dataclasses.replace(BY_PATH[("stories", "save-revision")], noun="sites", sub_noun="", verb="save", examples=("papyrus sites save s1",)))
+    monkeypatch.setattr(mcp_tools.StaffReads, "available_commands", mcp_tools.StaffReads.available_commands | {"sites save"})   # the stand-in verb has its own words
     seen = []
     monkeypatch.setattr(mcp_tools.StaffReads, "story_save_draft", lambda self, principal, **arguments: seen.append(arguments) or {"saved": True})
     path = tmp_path / "story.md"
@@ -326,7 +325,6 @@ def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, 
     body_file.write_text("Text", encoding="utf-8")
     run(*shlex.split(verb.examples[0])[1:], "--json", *(["--body-file", str(body_file)] if verb.body else []), client=Client())
     staff = mcp_tools.StaffReads(Client())
-    staff.unified_tools = True
     staff.site_admin = True
     staff.site_names = frozenset({"x"})
     mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus" if verb.access == "read" else "papyrus_write",

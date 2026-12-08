@@ -1,7 +1,6 @@
 """The ``sites list`` and ``today`` commands of the papyrus grammar (PPY-ad528a, PPY-50ce3b).
 
-``StaffNavigation`` is mixed into ``mcp_tools.StaffReads``, so the hosted ``papyrus`` tool and the papyrus CLI run the same handlers. Neither command is a
-named MCP tool (``RegisteredCommand.named_tool`` is false): they are reached only through the grammar.
+``StaffNavigation`` is mixed into ``mcp_tools.StaffReads``, so the hosted ``papyrus`` tool and the papyrus CLI run the same handlers. Both are reached by their words, on the papyrus tools and the CLI.
 
 ``sites list`` answers from what the caller already holds and nothing on the server. A hosted server is bound to one site, so it lists that one. The
 CLI lists the sites the person has signed in to. The role shown is read from an already-trusted token: it describes the person's access and never

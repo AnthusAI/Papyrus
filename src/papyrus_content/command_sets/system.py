@@ -1,7 +1,7 @@
 """The registered commands of ``papyrus system``: what the site's infrastructure is doing, read by the site's admin group (PPY-7f1d9e).
 
 Four read commands. The operator commands of the group (rebuilds, projection, backfills, copies) have no registered command: they are CLI-only verbs that wrap
-an existing function (``Verb.cli_function``) and need ``--auth iam``. None is a named MCP tool.
+an existing function (``Verb.cli_function``) and need ``--auth iam``.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from ..command_registry import STAFF, STRING, RegisteredCommand
 
 
 def _command(command: str, handler: str, description: str, optional: dict | None = None) -> RegisteredCommand:
-    return RegisteredCommand("system", command, STAFF, handler, description, {}, optional or {}, named_tool=False)
+    return RegisteredCommand("system", command, STAFF, handler, description, {}, optional or {})
 
 
 COMMANDS: tuple[RegisteredCommand, ...] = (

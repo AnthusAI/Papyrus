@@ -11,7 +11,7 @@ from .images.generation import Generation
 from .images.handlers import Caller
 from .images.profile_fakes import FakeBackend
 from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolError, ToolForbidden
-from .staff_visuals import HOSTED_UNAVAILABLE_TOOLS, VISUAL_TOOLS, raise_refusal, split_list, target_of
+from .staff_visuals import HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS, raise_refusal, split_list, target_of
 
 AGENT = Principal("staff", "an-agent", is_agent=True)
 PERSON = Principal("staff", "Ada", is_agent=False)
@@ -169,12 +169,12 @@ def test_select_records_the_pick_and_refuses_a_closed_candidate():
 
 
 def test_generate_apply_and_local_figure_verbs_are_not_hosted():
-    assert {"images_generate", "images_apply", "images_upload-picture", "figures_render", "figures_localize", "guidelines_check-files", "guidelines_export-files",
-            "guidelines_run-editorial-checks", "guidelines_suggest-rewrite"} <= HOSTED_UNAVAILABLE_TOOLS
+    assert {"images generate", "images apply", "images upload-picture", "figures render", "figures localize", "guidelines check-files", "guidelines export-files",
+            "guidelines run-editorial-checks", "guidelines suggest-rewrite"} <= HOSTED_UNAVAILABLE_COMMANDS
     for words in ("images generate", "figures check", "guidelines show"):
-        assert BY_PATH[tuple(words.split())].command.tool_name in {"images_generate", "figures_check", "guidelines_show"}
-    assert "figures_check" not in HOSTED_UNAVAILABLE_TOOLS and "images_show-candidate" not in HOSTED_UNAVAILABLE_TOOLS
-    assert HOSTED_UNAVAILABLE_TOOLS <= VISUAL_TOOLS and "stories_show" not in VISUAL_TOOLS and "system_config-show" not in VISUAL_TOOLS
+        assert BY_PATH[tuple(words.split())].words in VISUAL_COMMANDS
+    assert "figures check" not in HOSTED_UNAVAILABLE_COMMANDS and "images show-candidate" not in HOSTED_UNAVAILABLE_COMMANDS
+    assert HOSTED_UNAVAILABLE_COMMANDS <= VISUAL_COMMANDS and "stories show" not in VISUAL_COMMANDS and "system config show" not in VISUAL_COMMANDS
 
 
 # --- figures --------------------------------------------------------------------------------------------------------------------------------

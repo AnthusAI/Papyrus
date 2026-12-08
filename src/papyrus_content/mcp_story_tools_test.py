@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden, call_tool
+from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden, call_tool, run_command
 from .search_document import store
 from .search_document.entries import reference_entry, story_entry
 from .search_document.fakes import FakeS3
@@ -53,7 +53,7 @@ def document_staff(site, references=()):
 
 
 def search(site, query, **arguments):
-    return call_tool(EDITOR, "stories_search", {"query": query, **arguments}, staff=document_staff(site))
+    return run_command(EDITOR, "stories search", {"query": query, **arguments}, staff=document_staff(site))
 
 
 # PPY-7653f5
@@ -116,7 +116,7 @@ def current(**fields):
 
 
 def test_show_returns_the_editorial_metadata_an_editor_needs():
-    card = call_tool(EDITOR, "stories_show", {"lineageId": "x"}, staff=StaffReads(Site(versions=[current()])))["story"]
+    card = run_command(EDITOR, "stories show", {"lineageId": "x"}, staff=StaffReads(Site(versions=[current()])))["story"]
     assert (card["slug"], card["urlPath"], card["section"]) == ("roblox-tests", "/gaming/roblox-tests", "gaming")
     assert (card["subtitle"], card["blurb"], card["dek"]) == ("The subtitle", "The blurb", "The dek")
     assert card["authors"] == ["Ana Ortiz", "Bot Two"] and card["publishedAt"] == "2026-12-02T10:00:00.000Z"
@@ -129,7 +129,7 @@ def test_show_lists_linked_references_and_concepts():
                 relations=[{"id": "1", "predicate": "uses_evidence", "objectKind": "reference", "objectLineageId": "ref-1", "metadata": '{"role":"cited","citationKey":"paper"}'},
                            {"id": "2", "predicate": "tagged_with", "objectKind": "semanticNode", "objectLineageId": "con-1", "metadata": "{}"},
                            {"id": "3", "predicate": "uses_evidence", "objectKind": "reference", "objectLineageId": "gone", "metadata": "{}"}])
-    links = call_tool(EDITOR, "stories_show", {"lineageId": "x"}, staff=StaffReads(site))["story"]["links"]
+    links = run_command(EDITOR, "stories show", {"lineageId": "x"}, staff=StaffReads(site))["story"]["links"]
     assert links["references"] == [{"referenceLineageId": "ref-1", "title": "The paper", "role": "cited", "citationKey": "paper"},
                                    {"referenceLineageId": "gone", "title": None, "role": "consulted", "citationKey": None}]
     assert links["concepts"] == [{"conceptLineageId": "con-1", "name": "Roblox", "kind": "organization", "relation": "tagged_with"}]
@@ -138,7 +138,7 @@ def test_show_lists_linked_references_and_concepts():
 def test_show_says_so_when_the_backend_cannot_scope_links():
     site = Site(versions=[current(tenantId="mine")])
     site.tenant_id = "mine"
-    story_card = call_tool(EDITOR, "stories_show", {"lineageId": "x"}, staff=StaffReads(site))["story"]
+    story_card = run_command(EDITOR, "stories show", {"lineageId": "x"}, staff=StaffReads(site))["story"]
     assert story_card["links"] is None and "shared" in story_card["linksNote"]
 
 
@@ -148,21 +148,21 @@ def test_versions_are_metadata_only_and_one_versions_text_is_read_on_demand():
     old = current(id="x-v1", versionNumber=1, versionState="superseded", bodyMarkus="Old body.", changeReason="first", versionCreatedBy="ana", versionCreatedAt="2026-12-01")
     site = Site(versions=[old, current()])
     staff = StaffReads(site)
-    listing = call_tool(EDITOR, "stories_versions", {"lineageId": "x"}, staff=staff)["versions"]
+    listing = run_command(EDITOR, "stories list-versions", {"lineageId": "x"}, staff=staff)["versions"]
     assert [v["versionNumber"] for v in listing] == [3, 1]
     assert listing[1]["changeReason"] == "first" and listing[1]["revision"] and listing[1]["starRating"] == 3
     for version in listing:
         assert not {"bodyMarkus", "metadata", "frontMatter"} & set(version)
-    assert call_tool(EDITOR, "stories_show", {"lineageId": "x", "version": 1}, staff=staff)["story"]["bodyMarkus"] == "Old body."
+    assert run_command(EDITOR, "stories show", {"lineageId": "x", "version": 1}, staff=staff)["story"]["bodyMarkus"] == "Old body."
     with pytest.raises(NotFound, match="Version 9"):
-        call_tool(EDITOR, "stories_show", {"lineageId": "x", "version": 9}, staff=staff)
+        run_command(EDITOR, "stories show", {"lineageId": "x", "version": 9}, staff=staff)
 
 
 # PPY-3d5a7e
 
 def test_next_is_compact_runnable_here_and_knows_the_story_is_rated():
     staff = StaffReads(Site(versions=[current(stage="copywriting", status="draft")]))
-    procedure = call_tool(EDITOR, "stories_next", {"lineageId": "x"}, staff=staff)["procedure"]
+    procedure = run_command(EDITOR, "stories next-steps", {"lineageId": "x"}, staff=staff)["procedure"]
     text = json.dumps(procedure)
     assert len(text) < 4000
     for unrunnable in ("papyrus ", ".agents/", "docs/", "SKILL.md", "--story"):
@@ -172,12 +172,28 @@ def test_next_is_compact_runnable_here_and_knows_the_story_is_rated():
     assert steps["draft"]["command"] == "stories save-revision" and steps["fact_check"]["command"] is None
     assert procedure["next"]["key"] == next(step["key"] for step in procedure["steps"] if step["state"] not in ("done", "skipped", "not_applicable"))
     assert "role" not in procedure["next"]
-    verbose = call_tool(EDITOR, "stories_next", {"lineageId": "x", "verbose": True}, staff=staff)["procedure"]
+    verbose = run_command(EDITOR, "stories next-steps", {"lineageId": "x", "verbose": True}, staff=staff)["procedure"]
     assert verbose["steps"][0]["role"] and "papyrus " not in json.dumps(verbose)
 
 
+def test_next_names_only_commands_the_site_runs():
+    from .story_next_commands import suggestion_words
+
+    staff = StaffReads(Site(versions=[current(stage="copywriting", status="draft", starRating=None, starRatedBy=None)]))
+    full = run_command(EDITOR, "stories next-steps", {"lineageId": "x"}, staff=staff)
+    assert full["suggest"] and any(line["command"].startswith("papyrus stories set-rating") for line in full["suggest"])
+    staff.available_commands = frozenset(staff.available_commands - {"stories save-revision", "stories set-rating"})
+    trimmed = run_command(EDITOR, "stories next-steps", {"lineageId": "x"}, staff=staff)
+    assert not [line for line in trimmed["suggest"] if " stories save-revision " in line["command"] or " stories set-rating " in line["command"]]
+    assert {step["key"]: step["command"] for step in trimmed["procedure"]["steps"]}["draft"] is None
+    assert {step["key"]: step["command"] for step in full["procedure"]["steps"]}["draft"] == "stories save-revision"
+    assert all(suggestion_words(line["command"]) in staff.available_commands for line in trimmed["suggest"])
+    for step in trimmed["procedure"]["steps"]:
+        assert step["command"] is None or step["command"] in staff.available_commands
+
+
 def test_next_reports_an_unrated_story_as_not_rated():
-    steps = call_tool(EDITOR, "stories_next", {"lineageId": "x"}, staff=StaffReads(Site(versions=[current(starRating=None, starRatedBy=None)])))["procedure"]["steps"]
+    steps = run_command(EDITOR, "stories next-steps", {"lineageId": "x"}, staff=StaffReads(Site(versions=[current(starRating=None, starRatedBy=None)])))["procedure"]["steps"]
     assert {step["key"]: step["state"] for step in steps}["rated"] == "not_done"
 
 
@@ -186,33 +202,33 @@ def test_next_reports_an_unrated_story_as_not_rated():
 def test_tools_raise_distinct_errors_that_name_the_record_or_the_field():
     staff = StaffReads(Site())
     with pytest.raises(NotFound) as missing:
-        call_tool(EDITOR, "stories_show", {"lineageId": "does-not-exist-123"}, staff=staff)
+        run_command(EDITOR, "stories show", {"lineageId": "does-not-exist-123"}, staff=staff)
     assert missing.value.code == "not_found" and "'does-not-exist-123' was not found" in missing.value.message
-    for name in ("stories_versions", "stories_next"):
+    for words in ("stories list-versions", "stories next-steps"):
         with pytest.raises(NotFound):
-            call_tool(EDITOR, name, {"lineageId": "gone"}, staff=staff)
+            run_command(EDITOR, words, {"lineageId": "gone"}, staff=staff)
     with pytest.raises(InvalidArgument) as bad:
-        call_tool(EDITOR, "stories_search", {"query": "x", "limit": 500}, staff=staff)
+        run_command(EDITOR, "stories search", {"query": "x", "limit": 500}, staff=staff)
     assert bad.value.field == "limit" and "limit" in bad.value.message and "1 to 100" in bad.value.message
     with pytest.raises(InvalidArgument) as unknown:
-        call_tool(EDITOR, "stories_show", {"lineageId": "x", "slug": "y"}, staff=staff)
+        run_command(EDITOR, "stories show", {"lineageId": "x", "slug": "y"}, staff=staff)
     assert unknown.value.field == "slug"
     with pytest.raises(InvalidArgument) as absent:
-        call_tool(EDITOR, "stories_show", {}, staff=staff)
+        run_command(EDITOR, "stories show", {}, staff=staff)
     assert absent.value.field == "lineageId"
     with pytest.raises(StaleRevision, match="stale_revision"):
-        call_tool(EDITOR, "stories_set-stars", {"lineageId": "x", "stars": 4, "expectedCurrentVersionId": "old", "expectedRevision": '["a",null]'},
+        run_command(EDITOR, "stories set-rating", {"lineageId": "x", "stars": 4, "expectedCurrentVersionId": "old", "expectedRevision": '["a",null]'},
                   staff=StaffReads(Site(versions=[current()])))
     with pytest.raises(InvalidArgument) as revision:
-        call_tool(EDITOR, "stories_set-stars", {"lineageId": "x", "stars": 4, "expectedCurrentVersionId": "x-v3", "expectedRevision": "not json"}, staff=StaffReads(Site(versions=[current()])))
+        run_command(EDITOR, "stories set-rating", {"lineageId": "x", "stars": 4, "expectedCurrentVersionId": "x-v3", "expectedRevision": "not json"}, staff=StaffReads(Site(versions=[current()])))
     assert revision.value.field == "expectedRevision"
     with pytest.raises(ToolForbidden):
-        call_tool(Principal("reader", "r", site_subject="s"), "stories_show", {"lineageId": "x"}, staff=staff)
+        call_tool(Principal("reader", "r", site_subject="s"), "papyrus", {"argv": ["stories", "show", "x"]}, staff=staff)
 
 
 def test_a_long_or_multiline_argument_is_shortened_in_the_message():
     with pytest.raises(NotFound) as missing:
-        call_tool(EDITOR, "stories_show", {"lineageId": "a\n" + "b" * 500}, staff=StaffReads(Site()))
+        run_command(EDITOR, "stories show", {"lineageId": "a\n" + "b" * 500}, staff=StaffReads(Site()))
     assert "\n" not in missing.value.message and len(missing.value.message) < 150
 
 
@@ -286,12 +302,12 @@ def references_staff(table, rows):
 
 
 def references(table, **arguments):
-    return call_tool(EDITOR, "references_search", {"query": "x", **arguments}, staff=references_staff(table, table.rows))
+    return run_command(EDITOR, "references search", {"query": "x", **arguments}, staff=references_staff(table, table.rows))
 
 
 def test_reference_get_and_search_carry_ids_revision_and_prediction():
     table = ReferenceTable([reference(1)])
-    shown = call_tool(EDITOR, "references_show", {"lineageId": "r1"}, staff=StaffReads(table, single_publication=True))["reference"]
+    shown = run_command(EDITOR, "references show", {"lineageId": "r1"}, staff=StaffReads(table, single_publication=True))["reference"]
     hit = references(table, query="reference")["references"][0]
     assert (shown["id"], shown["updatedAt"], shown["revision"]) == ("r1-v2", "2026-12-01T00:01:00.000Z", "2026-12-01T00:01:00.000Z")
     assert (shown["starRating"], shown["curationStatus"], shown["predictedAcceptProbability"]) == (3, "pending", 0.7)
@@ -322,13 +338,13 @@ def test_reference_search_refuses_a_shared_backend():
     staff = references_staff(ReferenceTable(rows), rows)
     staff.single_publication = False
     with pytest.raises(ToolForbidden):
-        call_tool(EDITOR, "references_search", {"query": "zebra"}, staff=staff)
+        run_command(EDITOR, "references search", {"query": "zebra"}, staff=staff)
 
 
 def test_reference_tool_descriptions_name_the_write_arguments():
-    from .command_registry import BY_TOOL_NAME
-    for name in ("references_show", "references_search"):
-        assert "expectedCurrentVersionId" in BY_TOOL_NAME[name].description and "expectedRevision" in BY_TOOL_NAME[name].description
+    from .command_registry import BY_ROUTE
+    for route in ("references:show", "references:search"):
+        assert "expectedCurrentVersionId" in BY_ROUTE[route].description and "expectedRevision" in BY_ROUTE[route].description
 
 
 @pytest.fixture(autouse=True)

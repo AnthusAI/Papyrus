@@ -2,8 +2,8 @@
 
 They read the site's infrastructure: build jobs (Amplify), the AI spend ledger (the shared monitoring table), corpus catalog files (S3) and the deployed
 configuration. They are for the site's admin group: over the hosted tools ``call_unified_tool`` refuses anyone else and the help never lists them, and each
-handler checks again. The tools function gets only the narrow read grants ``amplify/mcp-tools/system-read-access.ts`` names, and only when the site turns
-the unified tools on. A command whose source is not configured on the site is removed from ``available_tools`` (``configured_system_commands``).
+handler checks again. The tools function gets only the narrow read grants ``amplify/mcp-tools/system-read-access.ts`` names, on every site with MCP.
+A command whose source is not configured on the site is removed from its available commands (``configured_system_commands``).
 """
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
-SYSTEM_TOOLS = frozenset({"system_deployments-status", "system_costs-summary", "system_corpora-status", "system_config-show"})
+from .command_registry import verb_words
+
+SYSTEM_READ_COMMANDS = verb_words("system deployments status", "system costs summary", "system corpora status", "system config show")
 CMS_APP_ENV, CMS_BRANCH_ENV, STAGING_BRANCH_ENV = "PAPYRUS_CMS_AMPLIFY_APP_ID", "PAPYRUS_CMS_BRANCH", "PAPYRUS_STAGING_BRANCH"
 READER_APP_ENV = "PAPYRUS_READER_AMPLIFY_APP_ID"
 TENANT_ENV, MONITORING_PARAMETER_ENV, SITE_BUCKET_ENV, SITE_CONFIG_ENV = "PAPYRUS_TENANT_ID", "PAPYRUS_MONITORING_TABLE_PARAMETER", "PAPYRUS_SITE_BUCKET", "PAPYRUS_SITE_CONFIG"
@@ -24,11 +26,11 @@ COMMIT_MESSAGE_LENGTH = 120
 def configured_system_commands(environment: Mapping[str, str]) -> frozenset[str]:
     """The system commands whose source the site configured: config and corpora always, deployments with an Amplify app, costs with a tenant and a ledger table."""
     present = {key for key, value in environment.items() if str(value).strip()}
-    tools = {"system_config-show", "system_corpora-status"}
+    tools = {"system config show", "system corpora status"}
     if CMS_APP_ENV in present or READER_APP_ENV in present:
-        tools.add("system_deployments-status")
+        tools.add("system deployments status")
     if TENANT_ENV in present and MONITORING_PARAMETER_ENV in present:
-        tools.add("system_costs-summary")
+        tools.add("system costs summary")
     return frozenset(tools)
 
 

@@ -4,8 +4,8 @@ An images command runs one operation of the image operation table (``images/oper
 agent gate and the answer are the ones the old command and the image service already had. The handlers are bound to the staff client: in the tools
 function that is the person's own user-pool client, so the site applies their rights to every read and write.
 
-Nothing here declares a schema (the registered commands in ``command_sets`` do). The tool names in ``HOSTED_UNAVAILABLE_TOOLS`` cannot run in the hosted tools
-function (they spend with the provider key, call models, write the media bucket or need a browser and local folders) and are removed from ``available_tools`` there.
+Nothing here declares a schema (the registered commands in ``command_sets`` do). The commands in ``HOSTED_UNAVAILABLE_COMMANDS`` (grammar words) cannot run in the hosted tools
+function (they spend with the provider key, call models, write the media bucket or need a browser and local folders) and are removed from the site's available commands there.
 """
 from __future__ import annotations
 
@@ -14,16 +14,16 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .command_registry import REGISTRY
+from .command_registry import GRAMMAR, verb_words
 
-HOSTED_UNAVAILABLE_TOOLS = frozenset({
-    "images_generate", "images_apply", "images_upload-picture",
-    "figures_render", "figures_show-directive", "figures_localize", "figures_save-variant",
-    "guidelines_check-files", "guidelines_diff-files", "guidelines_save-files", "guidelines_export-files",
-    "guidelines_run-editorial-checks", "guidelines_suggest-rewrite",   # they may call models: the tools function holds no model credentials and times out at 25 seconds
-})
+HOSTED_UNAVAILABLE_COMMANDS = verb_words(
+    "images generate", "images apply", "images upload-picture",
+    "figures render", "figures show-directive", "figures localize", "figures save-variant",
+    "guidelines check-files", "guidelines diff-files", "guidelines save-files", "guidelines export-files",
+    "guidelines run-editorial-checks", "guidelines suggest-rewrite",   # they may call models: the tools function holds no model credentials and times out at 25 seconds
+)
 #: Guideline and candidate rows live in a one-publication backend; a tenant backend that serves several publications offers none of them (PPY-9ee137).
-VISUAL_TOOLS = frozenset(command.tool_name for command in REGISTRY if command.group in ("images", "figures", "guidelines"))
+VISUAL_COMMANDS = frozenset(verb.words for verb in GRAMMAR if verb.route and verb.noun in ("images", "figures", "guidelines"))
 
 
 def _errors():

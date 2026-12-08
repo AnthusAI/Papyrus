@@ -64,6 +64,17 @@ def next_stage_after(stage: str | None) -> str | None:
     return ordered[ordered.index(stage) + 1] if stage in ordered and ordered.index(stage) + 1 < len(ordered) else None
 
 
+def suggestion_words(command: str) -> str:
+    """The grammar words of a suggested ``papyrus <words> <id> ...`` line, as ``available_commands`` lists them: ``stories save-revision``."""
+    from .command_registry import BY_PATH
+
+    tokens = shlex.split(command)[1:]
+    for size in (3, 2):
+        if tuple(tokens[:size]) in BY_PATH:
+            return " ".join(tokens[:size])
+    return " ".join(tokens[:2])
+
+
 def _line(words: str, lineage_id: str, **flags: str) -> str:
     return " ".join(["papyrus", words, shlex.quote(lineage_id), *(f"{name} {shlex.quote(value)}" for name, value in flags.items())])
 

@@ -6,10 +6,12 @@ import pytest
 from . import cli
 from .command_registry import (
     BY_ROUTE,
-    BY_TOOL_NAME,
+    GRAMMAR,
     COMMANDS_THAT_ARE_NOT_OPERATOR_COMMANDS,
     GENERATED_CLI_ROUTES,
+    READER_TOOLS,
     REGISTRY,
+    STAFF_COMMAND_WORDS,
     argument_name,
     option_name,
 )
@@ -24,16 +26,16 @@ def tool_names_the_service_lists(principal, **adapters):
     return {tool["name"] for tool in list_tools(principal, **adapters)}
 
 
-def test_the_tool_list_is_exactly_the_registry_for_each_audience():
+def test_the_tool_list_is_the_two_papyrus_tools_for_staff_and_the_reader_tools_for_readers():
     staff = StaffReads(client=object())
-    assert tool_names_the_service_lists(STAFF_PRINCIPAL, staff=staff) == {command.tool_name for command in REGISTRY if command.audience == "staff" and command.named_tool}
-    assert tool_names_the_service_lists(READER_PRINCIPAL, reader=lambda event: {}) == {command.tool_name for command in REGISTRY if command.audience == "reader"}
+    assert [tool["name"] for tool in list_tools(STAFF_PRINCIPAL, staff=staff)] == ["papyrus", "papyrus_write"]
+    assert tool_names_the_service_lists(READER_PRINCIPAL, reader=lambda event: {}) == set(READER_TOOLS) == {"reader_comment", "reader_submit"}
+    assert tool_names_the_service_lists(READER_PRINCIPAL) == set()
 
 
-def test_each_tool_carries_the_registry_description_and_schema():
-    staff = StaffReads(client=object())
-    for tool in list_tools(STAFF_PRINCIPAL, staff=staff):
-        command = BY_TOOL_NAME[tool["name"]]
+def test_each_reader_tool_carries_the_registry_description_and_schema():
+    for tool in list_tools(READER_PRINCIPAL, reader=lambda event: {}):
+        command = READER_TOOLS[tool["name"]]
         assert tool["description"] == command.description
         assert tool["inputSchema"] == command.input_schema
 
@@ -49,15 +51,38 @@ def test_every_handler_method_on_the_staff_adapter_is_a_registered_command():
 
 
 def test_every_registered_staff_command_is_offered_by_the_adapter():
-    assert {command.tool_name for command in REGISTRY if command.audience == "staff"} == set(StaffReads.available_tools)
+    assert STAFF_COMMAND_WORDS == StaffReads.available_commands
+    assert {verb.route for verb in GRAMMAR if verb.route and verb.command.audience == "staff"} == {command.route for command in REGISTRY if command.audience == "staff"}
 
 
-def test_tool_names_are_valid_unique_and_spell_the_cli_route():
-    assert len({command.tool_name for command in REGISTRY}) == len(REGISTRY)
+def test_routes_are_unique_and_reader_tool_names_are_valid():
+    assert len({command.route for command in REGISTRY}) == len(REGISTRY)
+    for name in READER_TOOLS:
+        assert re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", name), name
     for command in REGISTRY:
-        assert re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", command.tool_name), command.tool_name
-        assert command.tool_name == command.route.replace(":", "_", 1)
         assert BY_ROUTE[command.route] is command
+
+
+def test_no_staff_command_is_a_named_tool():
+    import dataclasses
+
+    assert not {"named_tool", "tool_name"} & {field.name for field in dataclasses.fields(REGISTRY[0])} and not hasattr(REGISTRY[0], "tool_name")
+    names = tool_names_the_service_lists(STAFF_PRINCIPAL, staff=StaffReads(client=object()))
+    assert names == {"papyrus", "papyrus_write"} and not any(f"{command.group}_{command.command}" in names for command in REGISTRY)
+
+
+def test_every_gating_word_is_a_grammar_verb():
+    from . import hosted_commands as hosted
+    from .command_registry import BY_PATH
+    from .mcp_tools import CARD_COMMANDS
+
+    words = {verb.words for verb in GRAMMAR}
+    sets = {f"hosted_commands.{name}": value for name, value in vars(hosted).items() if name.isupper() and isinstance(value, frozenset)}
+    sets.update({"StaffReads._STEP_COMMANDS": set(StaffReads._STEP_COMMANDS.values()), "CARD_COMMANDS": set(CARD_COMMANDS), "STAFF_COMMAND_WORDS": STAFF_COMMAND_WORDS})
+    assert sets["hosted_commands.HOSTED_UNAVAILABLE_COMMANDS"] and sets["hosted_commands.VISUAL_COMMANDS"] and sets["hosted_commands.SYSTEM_READ_COMMANDS"]
+    for name, found in sets.items():
+        assert found <= words, (name, sorted(found - words))
+    assert all(tuple(phrase.split()) in BY_PATH for found in hosted.ALL_SETS for phrase in found)
 
 
 def test_every_registered_operator_command_is_a_cli_command():
@@ -120,7 +145,7 @@ def test_running_a_registered_command_calls_the_tool_the_mcp_service_calls(monke
     calls = []
 
     class RecordingStaff:
-        available_tools = frozenset({"stories_evidence"})
+        available_commands = frozenset({"stories list-evidence"})
 
         def __init__(self, client):
             pass
@@ -166,7 +191,7 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
     seen = []
 
     class RecordingStaff:
-        available_tools = frozenset({"stories_versions"})
+        available_commands = frozenset({"stories list-versions"})
 
         def __init__(self, client):
             pass
@@ -186,18 +211,18 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
 
 
 def test_set_stars_always_needs_the_version_and_revision_and_a_rating_from_1_to_5():
-    from .mcp_tools import call_tool
+    from .mcp_tools import call_tool, run_command
 
     staff = StaffReads(client=object())
     for principal in (STAFF_PRINCIPAL, Principal("staff", "cli", is_operator=True)):
         with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-            call_tool(principal, "stories_set-stars", {"lineageId": "story-1", "stars": 3}, staff=staff)
+            run_command(principal, "stories set-rating", {"lineageId": "story-1", "stars": 3}, staff=staff)
         with pytest.raises(ValueError, match="0 to 5|1 to 5|Invalid argument"):
-            call_tool(principal, "stories_set-stars", {"lineageId": "story-1", "stars": 0, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": "[]"}, staff=staff)
+            run_command(principal, "stories set-rating", {"lineageId": "story-1", "stars": 0, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": "[]"}, staff=staff)
 
 
 def test_a_rating_dry_run_checks_the_revision_and_sends_nothing():
-    from .mcp_tools import StaleRevision, call_tool
+    from .mcp_tools import StaleRevision, call_tool, run_command
 
     class Site(StaffReads):
         def _story_current(self, principal, *, lineageId):
@@ -205,52 +230,52 @@ def test_a_rating_dry_run_checks_the_revision_and_sends_nothing():
 
     sent = []
     staff = Site(client=type("Client", (), {"graphql": lambda self, *a, **k: sent.append(a) or {}})())
-    answer = call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 4, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": '["t",null]', "dryRun": True}, staff=staff)
+    answer = run_command(STAFF_PRINCIPAL, "stories set-rating", {"lineageId": "story-1", "stars": 4, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": '["t",null]', "dryRun": True}, staff=staff)
     assert answer == {"lineageId": "story-1", "previous": 2, "stars": 4, "applied": False} and not sent
     with pytest.raises(StaleRevision):
-        call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 4, "expectedCurrentVersionId": "story-1-v2", "expectedRevision": '["t",null]', "dryRun": True}, staff=staff)
+        run_command(STAFF_PRINCIPAL, "stories set-rating", {"lineageId": "story-1", "stars": 4, "expectedCurrentVersionId": "story-1-v2", "expectedRevision": '["t",null]', "dryRun": True}, staff=staff)
 
 
 def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
-    from .mcp_tools import call_tool
+    from .mcp_tools import call_tool, run_command
 
     with pytest.raises(ValueError, match="Missing required"):
-        call_tool(STAFF_PRINCIPAL, "assignments_list", {}, staff=StaffReads(client=object()))
+        run_command(STAFF_PRINCIPAL, "assignments list", {}, staff=StaffReads(client=object()))
     with pytest.raises(ValueError, match="Missing required"):
-        call_tool(STAFF_PRINCIPAL, "assignments_list", {"status": "open"}, staff=StaffReads(client=object()))
+        run_command(STAFF_PRINCIPAL, "assignments list", {"status": "open"}, staff=StaffReads(client=object()))
 
     import papyrus_content.assignments_commands as assignments_commands
 
     asked = []
     monkeypatch.setattr(assignments_commands, "operator_assignments_list", lambda client, **filters: asked.append(filters) or {"assignments": []})
     operator = Principal("staff", "cli", is_operator=True)
-    assert call_tool(operator, "assignments_list", {"queue": "q", "status": "open"}, staff=StaffReads(client=object())) == {"assignments": []}
+    assert run_command(operator, "assignments list", {"queue": "q", "status": "open"}, staff=StaffReads(client=object())) == {"assignments": []}
     assert asked == [{"queue": "q", "status": "open", "assignment_type": None, "section": None}]
 
 
 def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
-    from .mcp_tools import call_tool
+    from .mcp_tools import call_tool, run_command
 
     staff = StaffReads(client=object())
     with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-        call_tool(STAFF_PRINCIPAL, "reviews_list", {}, staff=staff)
+        run_command(STAFF_PRINCIPAL, "reviews list", {}, staff=staff)
     with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-        call_tool(STAFF_PRINCIPAL, "reviews_list", {"subjectType": "story", "subjectId": "s", "raisedBy": "someone"}, staff=staff)
+        run_command(STAFF_PRINCIPAL, "reviews list", {"subjectType": "story", "subjectId": "s", "raisedBy": "someone"}, staff=staff)
     with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-        call_tool(STAFF_PRINCIPAL, "reviews_answer", {"id": "r", "decision": "approve"}, staff=staff)
+        run_command(STAFF_PRINCIPAL, "reviews answer", {"id": "r", "decision": "approve"}, staff=staff)
 
     import papyrus_content.review_requests as review_requests
 
     asked = []
     monkeypatch.setattr(review_requests, "operator_reviews_list", lambda client, **filters: asked.append(filters) or {"reviews": []})
     operator = Principal("staff", "cli", is_operator=True)
-    assert call_tool(operator, "reviews_list", {"raisedBy": "idea-pipeline", "state": "open"}, staff=staff) == {"reviews": []}
+    assert run_command(operator, "reviews list", {"raisedBy": "idea-pipeline", "state": "open"}, staff=staff) == {"reviews": []}
     assert asked == [{"state": "open", "mode": None, "raised_by": "idea-pipeline", "subject_type": None, "subject_id": None}]
 
 
 def test_story_show_gives_every_principal_the_card_with_signals_and_schedule_and_the_operator_the_newsroom_rows(monkeypatch):
     import papyrus_content.story_commands as story_commands
-    from .mcp_tools import call_tool
+    from .mcp_tools import call_tool, run_command
 
     monkeypatch.setattr(story_commands, "operator_story_show", lambda client, lineage_id, bucket: {"lineageId": lineage_id, "bucket": bucket})
 
@@ -266,8 +291,8 @@ def test_story_show_gives_every_principal_the_card_with_signals_and_schedule_and
 
     staff = CurrentVersionOnlyStaff(client=object())
     operator = Principal("staff", "cli", is_operator=True)
-    assert call_tool(operator, "stories_show", {"lineageId": "story-1", "bucket": "week"}, staff=staff)["newsroom"] == {"lineageId": "story-1", "bucket": "week"}
-    card = call_tool(STAFF_PRINCIPAL, "stories_show", {"lineageId": "story-1", "bucket": "week"}, staff=staff)
+    assert run_command(operator, "stories show", {"lineageId": "story-1", "bucket": "week"}, staff=staff)["newsroom"] == {"lineageId": "story-1", "bucket": "week"}
+    card = run_command(STAFF_PRINCIPAL, "stories show", {"lineageId": "story-1", "bucket": "week"}, staff=staff)
     assert card["story"]["id"] == "story-1-v1" and card["signals"]["bucket"] == "undated" and card["schedule"] == [] and "newsroom" not in card
 
 
@@ -473,13 +498,6 @@ def test_every_example_guide_and_skill_command_parses():
         assert isinstance(parsed, Run) or parsed is not None, line
 
 
-def test_list_commands_have_no_named_tool():
-    """stories list and references list are reached only through the grammar; stories search and references search keep their named tools until step (d)."""
-    assert not BY_ROUTE["stories:list"].named_tool and not BY_ROUTE["references:list"].named_tool
-    assert BY_ROUTE["stories:search"].named_tool and BY_ROUTE["references:search"].named_tool
-    staff = StaffReads(client=object())
-    names = tool_names_the_service_lists(STAFF_PRINCIPAL, staff=staff)
-    assert {"stories_search", "references_search"} <= names and not {"stories_list", "references_list"} & names
 # --- automation and distribution (PPY-50ce3b) ---------------------------------------------------------------------------------------------------
 
 def _automation_formers():
@@ -547,13 +565,9 @@ def test_no_product_text_names_a_removed_route():
     assert not found, "\n".join(found[:20])
 # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) -------------------------------------------------------------------------------
 
-def test_step_b_commands_are_not_named_tools():
+def test_the_images_figures_guidelines_and_system_groups_are_in_the_grammar():
     from .command_registry import GRAMMAR
 
-    step_b = [command for command in REGISTRY if command.group in ("images", "figures", "guidelines", "system")]
-    assert step_b and all(command.named_tool is False for command in step_b)
-    listed = {tool["name"] for tool in list_tools(STAFF_PRINCIPAL, staff=StaffReads(client=object()))}
-    assert not listed & {command.tool_name for command in step_b}
     assert {verb.noun for verb in GRAMMAR} >= {"images", "figures", "guidelines", "system"}
 
 
@@ -619,7 +633,7 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
 
     reads = [verb for verb in GRAMMAR if verb.lane == SYSTEM_READ]
     assert {verb.words for verb in reads} == {"system deployments status", "system costs summary", "system corpora status", "system config show"}
-    assert all(verb.access == "read" and verb.command.writes == "reads" and verb.command.named_tool is False for verb in reads)
+    assert all(verb.access == "read" and verb.command.writes == "reads" for verb in reads)
     operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
     assert len(operators) == 27 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
     assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", *ANALYSIS_WRITES}
@@ -650,16 +664,12 @@ def test_every_remaining_editorial_former_points_to_a_verb():
 
 # --- the stories group (PPY-617c64, PPY-802c06) ------------------------------------------------------------------------------------------------------
 
-OLD_STORY_TOOLS = {"stories_search", "stories_show", "stories_versions", "stories_evidence", "stories_next", "stories_save-draft", "stories_set-stars", "stories_request-publish"}
+OLD_STORY_ROUTES = {"stories:search", "stories:show", "stories:versions", "stories:evidence", "stories:next", "stories:save-draft", "stories:set-stars", "stories:request-publish"}
 
 
-def test_new_story_commands_are_not_named_tools():
-    staff = StaffReads(client=object())
-    named = {tool["name"] for tool in list_tools(STAFF_PRINCIPAL, staff=staff) if tool["name"].startswith("stories_")}
-    assert named == OLD_STORY_TOOLS
+def test_new_story_commands_are_signed_in_writes_or_operation_rows():
     for command in REGISTRY:
-        if command.group == "stories" and command.tool_name not in OLD_STORY_TOOLS and command.command != "list":   # list is the search slice's
-            assert command.named_tool is False, command.route
+        if command.group == "stories" and command.route not in OLD_STORY_ROUTES and command.command != "list":   # list is the search slice's
             if command.operation:
                 # Operation-table commands (suggest-rating, confirm-rating) take their caller rules from the operation table, which
                 # lets an agent suggest and refuses an agent's confirmation; they are not limited to a signed-in person.
@@ -668,11 +678,11 @@ def test_new_story_commands_are_not_named_tools():
                 assert command.signed_in_only, command.route
 
 
-def test_the_new_story_commands_run_only_through_the_grammar():
+def test_a_story_command_cannot_be_called_by_its_old_tool_name():
     from .mcp_tools import ToolForbidden, call_tool
 
     staff = StaffReads(client=object())
-    with pytest.raises(ToolForbidden):
+    with pytest.raises(ToolForbidden, match="papyrus and papyrus_write"):
         call_tool(STAFF_PRINCIPAL, "stories_create", {"title": "x"}, staff=staff)
 
 
@@ -688,7 +698,6 @@ def test_operator_write_stories_verbs_are_cli_only():
     from .mcp_tools import _runnable
 
     staff = StaffReads(client=object())
-    staff.unified_tools = True
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
     assert [verb.words for verb in operator_only] == ["stories save-revision-from-files", "stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
                                                       "stories assign-research", "stories repair-versions", "stories repair-image-paths", "stories backfill-reference-links"]

@@ -1,8 +1,8 @@
 import pytest
 
 from .command_grammar import parse_command, tokenize
-from .command_registry import BY_TOOL_NAME, GRAMMAR, REGISTRY, STAFF
-from .mcp_tools import Principal, StaffReads, ToolForbidden, call_tool, list_tools
+from .command_registry import GRAMMAR, REGISTRY, STAFF
+from .mcp_tools import Principal, StaffReads, ToolForbidden, call_tool, list_tools, run_command
 
 PRINCIPAL = Principal("staff", "someone", is_agent=True)
 READER = Principal("reader", "someone", site_subject="reader-1")
@@ -11,10 +11,9 @@ READER = Principal("reader", "someone", site_subject="reader-1")
 class Recorder(StaffReads):
     """A staff adapter whose handlers only record the call they receive."""
 
-    def __init__(self, unified=True):
+    def __init__(self):
         super().__init__(client=object())
         self.calls = []
-        self.unified_tools = unified
         self.site_names = frozenset({"news.example", "news-site"})
         self.site_admin = True
 
@@ -39,12 +38,8 @@ def names(staff):
     return [tool["name"] for tool in list_tools(PRINCIPAL, staff=staff)]
 
 
-def test_unified_tools_are_listed_only_when_the_flag_is_on():
-    assert "papyrus" not in names(Recorder(unified=False))
-    assert names(Recorder())[-2:] == ["papyrus", "papyrus_write"]
-    assert names(Recorder(unified=False)) == [command.tool_name for command in REGISTRY if command.audience == STAFF and command.named_tool]
-    with pytest.raises(ToolForbidden):
-        run(Recorder(unified=False), "papyrus", command="help")
+def test_staff_get_only_papyrus_and_papyrus_write():
+    assert names(Recorder()) == ["papyrus", "papyrus_write"]
     with pytest.raises(ToolForbidden):
         call_tool(READER, "papyrus", {"command": "help"}, staff=None, reader=lambda event: {})
     assert "papyrus" not in [tool["name"] for tool in list_tools(READER, reader=lambda event: {})]
@@ -60,8 +55,8 @@ def test_papyrus_is_read_only_annotated_and_papyrus_write_is_not():
 
 def test_papyrus_write_is_not_listed_when_no_write_command_is_available():
     staff = Recorder()
-    staff.available_tools = frozenset(command.tool_name for command in REGISTRY if command.audience == STAFF and command.writes == "reads")
-    assert names(staff)[-1] == "papyrus"
+    staff.available_commands = frozenset(verb.words for verb in GRAMMAR if verb.route and verb.access == "read" and verb.command.audience == STAFF)
+    assert names(staff) == ["papyrus"]
     assert "papyrus_write" not in names(staff)
 
 
@@ -94,7 +89,7 @@ def _example_run(verb):
 
 
 @pytest.mark.parametrize("verb", [verb for verb in GRAMMAR if verb.route and not verb.cli_function], ids=lambda verb: verb.words)   # a command-line command wraps a function (or has no registered command) and is never a hosted command
-def test_each_verb_calls_the_same_handler_with_the_same_arguments_as_its_named_tool(verb):
+def test_each_verb_calls_the_same_handler_with_the_same_arguments_through_the_tool_and_run_command(verb):
     if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb runs on the command line only
         pytest.skip("an operator verb is not offered over MCP")
     arguments = _example_run(verb).arguments
@@ -102,12 +97,12 @@ def test_each_verb_calls_the_same_handler_with_the_same_arguments_as_its_named_t
         refused = run(Recorder(), "papyrus_write", command=verb.examples[0], **({"body": "Story text"} if verb.body else {}))
         assert refused["ok"] is False and refused["error"]["code"] == "unavailable"
         return
-    unified, named = Recorder(), Recorder()
+    unified, direct = Recorder(), Recorder()
     tool = "papyrus" if verb.access == "read" else "papyrus_write"
     answer = run(unified, tool, command=verb.examples[0], **({"body": "Story text"} if verb.body else {}))
-    call_tool(PRINCIPAL, verb.command.tool_name, arguments, staff=named, via_grammar=True)
+    run_command(PRINCIPAL, verb, arguments, staff=direct)
     assert answer == {"ok": True, "result": {"handled": verb.command.handler}}
-    assert unified.calls == named.calls == [(verb.command.handler, arguments)]
+    assert unified.calls == direct.calls == [(verb.command.handler, arguments)]
 
 
 def test_approve_and_reject_send_accept_and_reject_to_the_decide_handler():
@@ -117,9 +112,9 @@ def test_approve_and_reject_send_accept_and_reject_to_the_decide_handler():
     assert [(name, arguments["decision"]) for name, arguments in staff.calls] == [("reference_decide", "accept"), ("reference_decide", "reject")]
 
 
-def test_a_command_not_offered_as_a_named_tool_is_not_runnable_through_either_tool():
+def test_a_command_not_in_available_commands_is_unavailable():
     staff = Recorder()
-    staff.available_tools = frozenset(staff.available_tools - {"stories_save-draft", "references_search"})
+    staff.available_commands = frozenset(staff.available_commands - {"stories save-revision", "references search"})
     answer = run(staff, "papyrus_write", command="stories save-revision s1 --version-id v --reason r", body="x")
     assert (answer["error"]["code"], answer["error"]["message"]) == ("unavailable", "papyrus stories save-revision is not available on this site.")
     assert run(staff, "papyrus", command="references search x")["error"]["code"] == "unavailable"
@@ -191,9 +186,8 @@ def test_today_runs_through_the_read_tool():
     assert run(staff, "papyrus_write", command="today")["error"]["code"] == "wrong_tool"
 
 
-def test_new_commands_are_not_listed_as_named_tools():
-    listed = names(Recorder())
-    assert "sites_list" not in listed and "today_show" not in listed
+def test_new_commands_are_listed_in_help_and_have_no_tool_of_their_own():
+    assert names(Recorder()) == ["papyrus", "papyrus_write"]
     text = run(Recorder(), "papyrus", command="help")["result"]["text"]
     assert "  today " in text and "  sites " in text
 
@@ -238,10 +232,10 @@ def test_operator_verbs_are_cli_only():
 
 
 def test_hosted_unavailable_verbs_are_unavailable():
-    from .staff_visuals import HOSTED_UNAVAILABLE_TOOLS
+    from .staff_visuals import HOSTED_UNAVAILABLE_COMMANDS
 
     staff = Recorder()
-    staff.available_tools = frozenset(staff.available_tools - HOSTED_UNAVAILABLE_TOOLS)
+    staff.available_commands = frozenset(staff.available_commands - HOSTED_UNAVAILABLE_COMMANDS)
     assert run(staff, "papyrus_write", command="images generate --use cover --brief x")["error"]["code"] == "unavailable"
     assert run(staff, "papyrus", command="figures render ./folder")["error"]["code"] == "unavailable"
     text = run(staff, "papyrus", command="images --help")["result"]["text"]
@@ -251,7 +245,7 @@ def test_hosted_unavailable_verbs_are_unavailable():
     assert staff.calls == []
 
 
-def test_unnamed_commands_run_only_via_grammar():
+def test_a_story_command_has_no_tool_name_and_runs_by_its_words():
     from .mcp_tools import ToolForbidden
 
     staff = Recorder()
@@ -260,3 +254,37 @@ def test_unnamed_commands_run_only_via_grammar():
     assert staff.calls == []
     assert run(staff, "papyrus_write", command='stories create --title "x"')["ok"] is True
     assert staff.calls == [("story_create", {"title": "x"})]
+
+
+# --- the card's commands and the removed named tools (step d) --------------------------------------------------------------------------------------
+
+def test_a_staff_call_to_a_removed_named_tool_is_forbidden_and_names_the_two_tools():
+    with pytest.raises(ToolForbidden, match="papyrus and papyrus_write"):
+        call_tool(PRINCIPAL, "stories_show", {"lineageId": "s1"}, staff=Recorder())
+
+
+def test_meta_carries_the_runnable_card_commands_for_stories_show_and_references_show_only():
+    from .mcp_tools import CARD_COMMANDS
+
+    staff = Recorder()
+    for command in ("stories show s1", "references show r1"):
+        meta = {}
+        assert call_tool(PRINCIPAL, "papyrus", {"command": command}, staff=staff, meta=meta)["ok"] is True
+        assert meta == {"papyrus": {"availableCommands": list(CARD_COMMANDS)}}
+    for command in ("stories list-evidence s1", "stories list-versions s1", "help"):
+        meta = {}
+        call_tool(PRINCIPAL, "papyrus", {"command": command}, staff=staff, meta=meta)
+        assert meta == {}, command
+    meta = {}
+    call_tool(PRINCIPAL, "papyrus", {"command": "stories show"}, staff=staff, meta=meta)   # a refused command adds nothing
+    assert meta == {}
+
+
+def test_the_card_commands_list_only_what_the_site_runs():
+    staff = Recorder()
+    staff.available_commands = frozenset(staff.available_commands - {"references approve", "reviews answer", "stories list-evidence"})
+    meta = {}
+    call_tool(PRINCIPAL, "papyrus", {"command": "stories show s1"}, staff=staff, meta=meta)
+    offered = meta["papyrus"]["availableCommands"]
+    assert "references approve" not in offered and "reviews answer" not in offered and "stories list-evidence" not in offered
+    assert {"stories show", "references reject", "stories set-rating"} <= set(offered)
