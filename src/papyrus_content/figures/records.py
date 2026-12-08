@@ -292,11 +292,12 @@ def site_requires_dark_figures(client) -> bool:
     return bool(DesignSystemRecords(client).settings().get("requireDarkFigures"))
 
 
-def open_records() -> DesignSystemRecords:
-    """The records of the site the CLI is signed in to (or the backend the IAM lane points at)."""
-    from papyrus_content.graphql_authoring import create_authoring_client
+def open_records(client=None) -> DesignSystemRecords:
+    """The records of the site ``client`` reads, or of the site the CLI is signed in to (or the backend the IAM lane points at)."""
+    if client is None:
+        from papyrus_content.graphql_authoring import create_authoring_client
 
-    client, _ = create_authoring_client()
+        client, _ = create_authoring_client()
     return DesignSystemRecords(client)
 
 

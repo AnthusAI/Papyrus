@@ -264,7 +264,7 @@ A Reference's bucket rolls the same way (Ryan, 2026-11-05; see [Home page](home-
 **Time moves Stories between buckets with no write.** The order depends on the UTC day (never the time of day), so a listing can change at most once a day. There is
 no schedule and no pass over a corpus for it. A page holds the order of its last render and is corrected whenever something that already re-renders it runs: a publish
 (it rewrites the listings the new Story appears in, computed as of that day, which are the pages most likely to be stale), a rating (`story-stars` runs the whole
-stale-listings pass), the post-release render, or `papyrus ops content project --reconcile`. A page nothing touches can lag by days; that cannot be closed
+stale-listings pass), the post-release render, or `papyrus system pages project --reconcile`. A page nothing touches can lag by days; that cannot be closed
 without a scheduled pass, which Ryan's rule forbids, so it is the stated limit. The home-page snapshot run only rewrites pages that read the snapshot, so it corrects those and no others.
 
 **What happens to older Stories.** Nothing is dropped. A Story from an earlier bucket follows every Story of the newer buckets and is ranked inside its own, so

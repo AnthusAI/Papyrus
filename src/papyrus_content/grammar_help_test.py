@@ -65,7 +65,9 @@ def test_help_forms_are_equivalent():
 
 def test_guide_lists_topics_serves_a_topic_and_suggests_for_an_unknown_one():
     names = [topic["name"] for topic in guide_topics()]
-    assert names == sorted(names) == ["answer-reviews", "curate-knowledge", "curate-references", "getting-started", "revise-story"]
+    assert names == sorted(names)
+    assert {"answer-reviews", "curate-knowledge", "curate-references", "getting-started", "revise-story", "make-a-cover-image", "check-a-figure", "check-a-draft",
+            "inspect-the-system"} <= set(names)
     assert all(topic["title"] and topic["summary"] for topic in guide_topics())
     served = guide_topic("getting-started")
     assert served["topic"] == "getting-started" and served["text"].startswith("# ")
@@ -77,7 +79,7 @@ def test_guide_lists_topics_serves_a_topic_and_suggests_for_an_unknown_one():
 
 def test_guides_and_skill_are_package_data():
     root = resources.files("papyrus_content").joinpath("data")
-    assert len(list(root.joinpath("guides").iterdir())) == 5
+    assert len(list(root.joinpath("guides").iterdir())) >= 9
     skill = root.joinpath("skills", "papyrus", "SKILL.md").read_text(encoding="utf-8")
     assert skill.startswith("---\nname: papyrus\n")
     assert len(skill.splitlines()) <= 60

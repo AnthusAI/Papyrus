@@ -547,7 +547,7 @@ and `page.showcase` (the sorted `ShowcaseSite` records) and can use `showcase.lo
 A site whose Markdown lives in its repository and is built by CI projects the same way, with no CMS:
 
 ```
-papyrus ops content project --all --from-dir content --static-dir web --out dist
+papyrus system pages project --all --from-dir content --static-dir web --out dist
 ```
 
 Every `.md` under `content/` is a published item (the first directory is its section; front matter `type` defaults to
@@ -631,7 +631,7 @@ a manual job has already built the same commit, so starting a build by hand righ
 
 ## Reconcile and plugin pages
 
-`papyrus ops content project --reconcile` deletes the pages the projector owns and nothing expects. A plugin's pages (the
+`papyrus system pages project --reconcile` deletes the pages the projector owns and nothing expects. A plugin's pages (the
 newsletter plugin's `newsletter/<name>/index.html`) are planned only when the projector is told the plugin is enabled, so a run
 that is not told would see them as orphans. Three rules prevent that:
 
@@ -791,7 +791,7 @@ uses the text display.
 6. Move editorial values (descriptions, dates, tags, authors, aliases, cover images) into item front matter in the
    CMS.
 7. Remove `publication.projector` from `papyrus.config.ts`; keep `staticDir`.
-8. Project the old and the new site from the same published data (`papyrus ops content project --all --out DIR`)
+8. Project the old and the new site from the same published data (`papyrus system pages project --all --out DIR`)
    and compare every URL: status, normalised DOM, head metadata, sitemap URL set, redirects, feed items. Allow-list
    intentional differences with reasons (Atom added, `lastmod` added).
 9. Deploy the edge change (it re-reads `projection.json`) together with the first projection.

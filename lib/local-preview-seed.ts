@@ -71,7 +71,7 @@ export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; 
   { key: "outline", title: "Write the outline after the research", command: "papyrus stories outline --story {story}", required: true },
   { key: "draft", title: "Write the draft", command: "papyrus stories draft --story {story}", required: true },
   { key: "fact_check", title: "Fact-check the draft", command: "papyrus stories fact-check --story {story}", required: true },
-  { key: "copy_edit", title: "Copy-edit the draft", command: "papyrus editorial check-version --item <current version id>", required: true },
+  { key: "copy_edit", title: "Copy-edit the draft", command: "papyrus guidelines check-version <current version id>", required: true },
   { key: "review_people", title: "Reviewed for readers", command: "papyrus stories step --story {story} --step review_people --state done --note <findings>", required: true },
   { key: "review_reader_agents", title: "Reviewed for AI reader agents", command: "papyrus stories step --story {story} --step review_reader_agents --state done --note <findings>", required: true },
   { key: "review_search", title: "Reviewed for search", command: "papyrus stories step --story {story} --step review_search --state done --note <findings>", required: true },
@@ -80,7 +80,7 @@ export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; 
   { key: "related_content", title: "Add related associations", command: "papyrus stories suggest-links --story {story}", required: true },
   { key: "illustration", title: "Illustrate", command: "papyrus stories save-version --story {story} --body-file draft.md --images ./pictures", required: true },
   { key: "rated", title: "Rate the Story", command: "papyrus stories set-stars --story {story} --stars <1-5>", required: true },
-  { key: "publish", title: "Publish the Story", command: "papyrus ops content publish --id <item id>", required: false },
+  { key: "publish", title: "Publish the Story", command: "papyrus stories publish --id <item id>", required: false },
 ];
 /** Mirrors TEMPLATE_VERSION in src/papyrus_content/newsroom_process.py; scripts/test-story-checklist.ts checks the two agree. */
 export const PREVIEW_CHECKLIST_TEMPLATE_VERSION = 7;

@@ -32,7 +32,7 @@ class Recorder:
     def __call__(self, client, lineage, **_kw):
         self.asked.append(lineage)
         if lineage in self.raises:   # the request to start the re-render got no answer: the command reports it as unknown
-            return {"ok": None, "operation": "site_rerender_pages", "status": "unknown", "error": "The read operation timed out", "check": "papyrus ops content rerender --story item-big --no-invalidate --status"}
+            return {"ok": None, "operation": "site_rerender_pages", "status": "unknown", "error": "The read operation timed out", "check": "papyrus system pages rerender --story item-big --no-invalidate --status"}
         if lineage in self.fail:
             return {"ok": False, "operation": "site_rerender_pages", "rendered": {"ok": False, "errors": ["render failed"]}}
         return {"ok": True, "operation": "site_rerender_pages", "invalidate": False, "rendered": {"ok": True}}
@@ -91,7 +91,7 @@ class LinkStoryRerenderTests(WithRecorder):
         self.assertIsNone(failure)
         self.assertEqual(len(client.tables["SemanticRelation"]), 1)
         self.assertIn("rerender\titem-post-1\tno purge\tfailed", out)
-        self.assertIn("papyrus ops content rerender --story item-post-1 --no-invalidate", err)
+        self.assertIn("papyrus system pages rerender --story item-post-1 --no-invalidate", err)
 
     def test_an_unanswered_request_is_reported_as_unknown_not_failed_and_does_not_fail_the_command(self):
         self.recorder.raises = {"item-big"}
@@ -117,7 +117,7 @@ class CapTests(unittest.TestCase):
         done = story_rerender.rerender_after_write(client, [f"s{n}" for n in range(25)], request=recorder)
         self.assertEqual(len(recorder.asked), 20)
         self.assertEqual(done["notRun"], [f"s{n}" for n in range(20, 25)])
-        self.assertIn("papyrus ops content rerender --story s24 --no-invalidate", done["warnings"][0])
+        self.assertIn("papyrus system pages rerender --story s24 --no-invalidate", done["warnings"][0])
 
     def test_duplicates_are_asked_once(self):
         client = SignedInSite({"PublishedItem": [{"id": "published-a"}]}, groups=["editor"], label="Grace Editor")

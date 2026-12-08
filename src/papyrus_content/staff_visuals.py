@@ -1,0 +1,307 @@
+"""The handlers of ``papyrus images`` and ``papyrus figures`` (PPY-9ee137), mixed into ``mcp_tools.StaffReads``.
+
+An images command runs one operation of the image operation table (``images/operations.py``) through ``images.handlers.execute``, so the checks, the
+agent gate and the answer are the ones the old command and the image service already had. The handlers are bound to the staff client: in the tools
+function that is the person's own user-pool client, so the site applies their rights to every read and write.
+
+Nothing here declares a schema (the registered commands in ``command_sets`` do). The tool names in ``HOSTED_UNAVAILABLE_TOOLS`` cannot run in the hosted tools
+function (they spend with the provider key, write the media bucket or need a browser and local folders) and are removed from ``available_tools`` there.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from .command_registry import REGISTRY
+
+HOSTED_UNAVAILABLE_TOOLS = frozenset({
+    "images_generate", "images_apply", "images_upload-picture",
+    "figures_render", "figures_show-directive", "figures_localize", "figures_save-variant",
+    "guidelines_check-files", "guidelines_diff-files", "guidelines_save-files", "guidelines_export-files",
+})
+#: Guideline and candidate rows live in a one-publication backend; a tenant backend that serves several publications offers none of them (PPY-9ee137).
+VISUAL_TOOLS = frozenset(command.tool_name for command in REGISTRY if command.group in ("images", "figures", "guidelines"))
+
+
+def _errors():
+    from . import mcp_tools
+
+    return mcp_tools
+
+
+def _with_details(message: str, details: dict) -> str:
+    """The message with what the operation put in ``details`` that a caller acts on (the version to pass for a first save, the image types to choose from), kept short."""
+    import json
+
+    shown = {key: value for key, value in (details or {}).items() if key not in ("path", "problems", "gate")}
+    text = json.dumps(shown, sort_keys=True, ensure_ascii=False, default=str) if shown else ""
+    problems = "; ".join(f"{item.get('guideline') or item.get('path') or '?'} ({item.get('code') or '?'})" for item in (details or {}).get("problems") or [] if isinstance(item, dict))
+    return message + (f" Details: {text[:400]}" if text else "") + (f" Problems: {problems[:600]}." if problems else "")
+
+
+def raise_refusal(envelope: dict) -> None:
+    """Turn an operation's error envelope into the tool error with the same meaning. The message is the operation's own, written for a person, with its details."""
+    tools = _errors()
+    error = envelope["error"]
+    code, details = error["code"], error.get("details") or {}
+    message = _with_details(error["message"], details)
+    field = details.get("path")
+    if code == "stale_version":
+        raise tools.StaleRevision(error["message"])
+    if code == "not_found":
+        raise tools.NotFound(message, field=field)
+    if code == "invalid_input":
+        raise tools.InvalidArgument(message, field=field)
+    if code in ("not_authorized", "human_required", "blocked"):
+        raise tools.ToolForbidden(error["message"])
+    refusal = tools.ToolError(message, field)
+    refusal.code = code
+    raise refusal
+
+
+def split_list(value: str | None) -> list[str] | None:
+    """A comma list from a flag: ``a,b`` is ``["a", "b"]``; an empty or missing value is None."""
+    parts = [part.strip() for part in (value or "").split(",") if part.strip()]
+    return parts or None
+
+
+def target_of(story: str | None, reference: str | None, *, required: bool = False) -> dict | None:
+    if story and reference:
+        raise _errors().InvalidArgument("Give --story or --reference, not both.", field="story")
+    if story or reference:
+        return {"kind": "story" if story else "reference", "lineageId": story or reference}
+    if required:
+        raise _errors().InvalidArgument("Give --story or --reference.", field="story")
+    return None
+
+
+def exactly_one(first: tuple[str, Any], second: tuple[str, Any]) -> None:
+    if (first[1] is None) == (second[1] is None):
+        raise _errors().InvalidArgument(f"Give --{first[0]} or --{second[0]}, one of them.", field=first[0])
+
+
+class _Operations:
+    """Runs image and guideline operations bound to the staff client."""
+
+    document_files = None   # where guideline and candidate files live; None means ModelAttachments read and written through the staff client (tests hand in fakes)
+
+    def _caller(self, principal):
+        from .actor_identity import actor_kind
+        from .images.mcp import caller_from_principal
+
+        caller = caller_from_principal(principal)
+        if actor_kind() == "agent":   # an agent's shell on the command line says so in its environment (PAPYRUS_ACTOR_KIND); the hosted tools know it from the principal
+            caller = replace(caller, kind="agent")
+        return replace(caller, is_admin=bool(getattr(self, "site_admin", False)) or bool(getattr(principal, "is_operator", False)))
+
+    def _bound(self) -> dict:
+        from .guidelines.handlers import with_client as guideline_handlers
+        from .images.generation_binding import signed_in_generation_handlers
+        from .images.profile_handlers import SECTION_STYLE_FIELD, with_client
+
+        return {**with_client(self.client, section_fields=SECTION_STYLE_FIELD), **signed_in_generation_handlers(client_factory=lambda: self.client),
+                **guideline_handlers(self.client, self.document_files)}
+
+    def _run(self, principal, operation: str, arguments: dict) -> dict:
+        from .images.handlers import execute
+
+        envelope = execute(operation, {key: value for key, value in arguments.items() if value is not None}, self._caller(principal), self._bound())
+        if not envelope["ok"]:
+            raise_refusal(envelope)
+        return {**envelope["result"], **({"warnings": envelope["warnings"]} if envelope.get("warnings") else {})}
+
+
+class StaffImageCommands(_Operations):
+    def image_show_capabilities(self, principal) -> dict:
+        return self._run(principal, "image_capabilities", {})
+
+    def _generation_input(self, story, reference, sectionId, use, brief, imageType, count, spread, imageTypes, model, acceptFallback, references, speed) -> dict:
+        return {"target": target_of(story, reference), "sectionId": sectionId, "use": use, "brief": brief, "imageType": imageType, "count": count, "spread": spread,
+                "imageTypes": split_list(imageTypes), "model": model, "acceptFallback": acceptFallback, "references": split_list(references), "speed": speed}
+
+    def image_preview_prompt(self, principal, *, use: str, brief: str, story: str | None = None, reference: str | None = None, sectionId: str | None = None,
+                             imageType: str | None = None, count: int | None = None, spread: str | None = None, imageTypes: str | None = None,
+                             model: str | None = None, acceptFallback: str | None = None, references: str | None = None, speed: str | None = None) -> dict:
+        return self._run(principal, "image_prompt_preview", self._generation_input(story, reference, sectionId, use, brief, imageType, count, spread, imageTypes, model,
+                                                                                  acceptFallback, references, speed))
+
+    def image_generate(self, principal, *, use: str, brief: str, story: str | None = None, reference: str | None = None, sectionId: str | None = None,
+                       imageType: str | None = None, count: int | None = None, spread: str | None = None, imageTypes: str | None = None,
+                       model: str | None = None, acceptFallback: str | None = None, references: str | None = None, speed: str | None = None) -> dict:
+        return self._run(principal, "image_generate", self._generation_input(story, reference, sectionId, use, brief, imageType, count, spread, imageTypes, model,
+                                                                            acceptFallback, references, speed))
+
+    def image_list_candidates(self, principal, *, roundId: str) -> dict:
+        return self._run(principal, "image_round_get", {"roundId": roundId})
+
+    def image_show_candidate(self, principal, *, candidateId: str) -> dict:
+        return self._run(principal, "image_candidate_get", {"candidateId": candidateId})
+
+    def image_select(self, principal, *, candidateId: str, reason: str) -> dict:
+        return self._run(principal, "image_select", {"candidateId": candidateId, "reason": reason})
+
+    def image_apply(self, principal, *, candidateId: str, use: str, alt: str, expectedCurrentVersionId: str, story: str | None = None, reference: str | None = None,
+                    imageType: str | None = None, caption: str | None = None, reviewed: bool | None = None, save: bool | None = None) -> dict:
+        return self._run(principal, "image_apply", {"candidateId": candidateId, "target": target_of(story, reference, required=True), "use": use, "alt": alt,
+                                                    "expectedCurrentVersionId": expectedCurrentVersionId, "imageType": imageType, "caption": caption,
+                                                    "reviewed": reviewed, "save": save})
+
+    def image_discard(self, principal, *, reason: str, candidateId: str | None = None, roundId: str | None = None) -> dict:
+        exactly_one(("candidate", candidateId), ("round", roundId))
+        return self._run(principal, "image_discard", {"candidateId": candidateId, "roundId": roundId, "reason": reason})
+
+    def image_resolve_style(self, principal, *, use: str, story: str | None = None, reference: str | None = None, sectionId: str | None = None,
+                            imageType: str | None = None) -> dict:
+        return self._run(principal, "image_profile_resolve", {"target": target_of(story, reference), "sectionId": sectionId, "use": use, "imageType": imageType})
+
+    def image_draft_style(self, principal) -> dict:
+        return self._run(principal, "image_profile_init", {})
+
+    def image_add_style_example(self, principal, *, attachmentId: str, kind: str, imageType: str, note: str, reason: str, expectedCurrentVersionId: str,
+                                sendToProvider: bool | None = None) -> dict:
+        return self._run(principal, "image_profile_example_add", {"attachmentId": attachmentId, "kind": kind, "imageType": imageType, "note": note, "reason": reason,
+                                                                  "expectedCurrentVersionId": expectedCurrentVersionId, "sendToProvider": sendToProvider})
+
+    def image_remove_style_example(self, principal, *, attachmentId: str, reason: str, expectedCurrentVersionId: str, imageType: str | None = None) -> dict:
+        return self._run(principal, "image_profile_example_remove", {"attachmentId": attachmentId, "imageType": imageType, "reason": reason,
+                                                                     "expectedCurrentVersionId": expectedCurrentVersionId})
+
+    def image_upload_picture(self, principal, *, path: str, kind: str) -> dict:
+        from .images.upload import PictureError, upload_picture
+
+        try:
+            return {"attachmentId": upload_picture(self.client, path, kind)}
+        except PictureError as error:
+            raise _errors().InvalidArgument(str(error), field="path") from error
+
+
+_ROLE = re.compile(r"\{([a-z-]+)\}")
+
+
+class StaffFigureCommands:
+    """``papyrus figures``: check a figure's text against the site's design system and rules, and the commands that draw or localize one on this machine."""
+
+    def _site_client(self):
+        """The staff client; for a command that runs on this machine with no site selected (``Verb.local``), the signed-in site's own client, made when the command needs one."""
+        if self.client is not None:
+            return self.client
+        from .graphql_authoring import create_authoring_client
+
+        return create_authoring_client()[0]
+
+    def _design_system(self, neutral: bool):
+        from .figures.cli import stored_design_system
+        from .figures.design_system import DesignSystemError
+        from .figures.neutral import neutral_design_system
+
+        if neutral:
+            return neutral_design_system()
+        try:
+            return stored_design_system(self.client)
+        except DesignSystemError as error:
+            raise _errors().InvalidArgument(str(error)) from error
+        except ValueError as error:   # the site stores none, or could not be read: the message says what to do, and that no brand is invented
+            raise _errors().NotFound(str(error)) from error
+
+    def figure_check(self, principal, *, body: str, metadata: dict, neutralDefault: bool | None = None) -> dict:
+        from .figures.checks import image_directive, source_problems
+        from .figures.design_system import THEME_IDS
+        from .figures.renderer import packaged_text
+        from .guidelines.figure_rules import figure_rules
+
+        design_system = self._design_system(bool(neutralDefault))
+        problems = source_problems(body, metadata, design_system)
+        for theme in THEME_IDS:
+            colors = design_system.role_colors(theme)
+            missing = sorted({role for role in _ROLE.findall(body) if role not in colors})
+            if missing:
+                problems.append(f"figure.svg uses {', '.join('{' + role + '}' for role in missing)}, which the {design_system.name} design system does not define for the {theme} theme")
+        rules = figure_rules(self.client, packaged_text("rules.md"))
+        result: dict = {"ok": not problems, "problems": problems, "warnings": [], "designSystem": design_system.name,
+                        "rules": {"source": rules["source"], "version": (rules["reference"] or {}).get("versionNumber")}}
+        if all(metadata.get(key) for key in ("slug", "layout", "alt", "caption")):
+            result["directive"] = image_directive(metadata)
+        if not design_system.embeds_fonts:
+            result["warnings"].append("this design system names a generic font and embeds none, so the pictures use the drawing machine's own font")
+        return result
+
+    def figure_show_rules(self, principal, *, packaged: bool | None = None) -> dict:
+        from .figures.renderer import packaged_text
+        from .guidelines.figure_rules import figure_rules
+
+        text = packaged_text("rules.md")
+        if packaged:
+            return {"source": "packaged", "version": None, "text": text}
+        found = figure_rules(self._site_client(), text)
+        return {"source": found["source"], "version": (found["reference"] or {}).get("versionNumber"), "text": found["text"]}
+
+    def figure_show_primitives(self, principal) -> dict:
+        from .figures.renderer import packaged_text
+
+        return {"text": packaged_text("primitives.svg")}
+
+    def figure_render(self, principal, *, folders: str, designSystem: str | None = None, neutralDefault: bool | None = None, out: str | None = None,
+                      checkOnly: bool | None = None) -> dict:
+        from .figures.cli import render_folders
+        from .figures.design_system import DesignSystemError
+        from .figures.renderer import RendererUnavailable
+
+        paths = folders.split()
+        if designSystem and neutralDefault:
+            raise _errors().InvalidArgument("Give --design-system or --neutral-default, not both.", field="designSystem")
+        if out and len(paths) > 1:
+            raise _errors().InvalidArgument("--out takes one figure folder; render several figures without --out and each writes next to its source.", field="out")
+        try:
+            design_system, results = render_folders(paths, design_system_dir=designSystem, neutral=bool(neutralDefault), out=out, check_only=bool(checkOnly),
+                                                    design_system_loader=lambda: self._design_system(False))
+        except _errors().ToolError:
+            raise
+        except (DesignSystemError, RendererUnavailable, ValueError) as error:
+            raise _errors().InvalidArgument(str(error)) from error
+        return {"ok": all(item.ok for item in results), "designSystem": design_system.name, "figures": [item.as_dict() for item in results]}
+
+    def figure_show_directive(self, principal, *, folder: str) -> dict:
+        from .figures.cli import directive_for
+
+        try:
+            return {"directive": directive_for(Path(folder))}
+        except ValueError as error:
+            raise _errors().InvalidArgument(str(error), field="folder") from error
+
+    def figure_localize(self, principal, *, folder: str, story: str, language: str, designSystem: str | None = None, neutralDefault: bool | None = None,
+                        out: str | None = None, checkOnly: bool | None = None, save: bool | None = None, reason: str | None = None, original: str | None = None,
+                        authorLabel: str | None = None, dryRun: bool | None = None) -> dict:
+        from .figures.localize_cli import figures_localize
+
+        tokens = [folder, "--story", story, "--language", language]
+        for flag, value in (("--design-system", designSystem), ("--out", out), ("--reason", reason), ("--original", original), ("--author-label", authorLabel)):
+            if value:
+                tokens += [flag, value]
+        tokens += [flag for flag, on in (("--neutral-default", neutralDefault), ("--check-only", checkOnly), ("--save", save), ("--dry-run", dryRun)) if on]
+        return _captured(figures_localize, tokens)
+
+    def figure_save_variant(self, principal, *, story: str, language: str, original: str, light: str, reason: str, dark: str | None = None, alt: str | None = None,
+                            caption: str | None = None, authorLabel: str | None = None, dryRun: bool | None = None) -> dict:
+        from .figures.localize_cli import figures_variant
+
+        tokens = ["--story", story, "--language", language, "--original", original, "--light", light, "--reason", reason]
+        for flag, value in (("--dark", dark), ("--alt", alt), ("--caption", caption), ("--author-label", authorLabel)):
+            if value:
+                tokens += [flag, value]
+        return _captured(figures_variant, tokens + (["--dry-run"] if dryRun else []))
+
+
+def _captured(command, tokens: list[str]) -> dict:
+    """Run a figure command that prints its progress and give back what it printed, with whether it passed."""
+    import contextlib
+    import io
+
+    buffer = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buffer):
+            status = command(tokens)
+    except ValueError as error:
+        raise _errors().InvalidArgument(str(error)) from error
+    return {"ok": status == 0, "output": buffer.getvalue().splitlines()}

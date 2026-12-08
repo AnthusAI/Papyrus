@@ -12,7 +12,7 @@ One definition of how a Story moves through the newsroom. The command line reads
 | outline | reporting | Editor agent | `papyrus stories outline --story LINEAGE` | live |
 | draft | copywriting | Copywriter | `papyrus stories draft --story LINEAGE` | live |
 | fact_check | copywriting | Fact-check agent | `papyrus stories fact-check --story LINEAGE` (the worklist), then `--record answers.yaml` | live, by evidence, required |
-| copy_edit | copywriting | Copywriter with Humanus | `papyrus editorial check-version --item VERSION_ID` | live |
+| copy_edit | copywriting | Copywriter with Humanus | `papyrus guidelines check-version --item VERSION_ID` | live |
 | editor_review | copywriting | Editor agent | none (needs the `editor_review.tac` procedure, which no site has on) | off |
 | review_people | copywriting | A person, or an agent on a person's instruction | `papyrus stories step --story LINEAGE --step review_people --state done --note FINDINGS` | live, by hand |
 | review_reader_agents | copywriting | Editor or reviewing agent | the same, with `--step review_reader_agents` | live, by hand |
@@ -23,7 +23,7 @@ One definition of how a Story moves through the newsroom. The command line reads
 | illustration | illustration | Editor, or an agent following the [figures skill](../.agents/skills/figures/SKILL.md) | `papyrus stories save-version --story LINEAGE --body-file draft.md --images ./pictures` (a cover); or a person records an exception with `papyrus stories step --story LINEAGE --step illustration --state skipped --reason WHY` | live, by evidence, required for the Story types that need a cover |
 | rated | illustration | An editor | `papyrus stories set-stars --story LINEAGE --stars N` | live, by evidence, required only for a site that turns on `publishRequiresRating` |
 | typesetting | typesetting | Editor | none yet | not built, optional |
-| publish | published | A person | `papyrus ops content publish --id ITEM_ID` | live |
+| publish | published | A person | `papyrus stories publish --id ITEM_ID` | live |
 
 The `concepts` and `related_content` steps come after the four review lenses and before publishing (template version 4). Both are required like the reviews: done with a findings note (the Concepts added and those left out; what was linked and what was left out and why), skipped with a reason, or not applicable with a reason. No Story command creates a Concept: make a missing one from a Reference (`references link --reference ID --concept NAME --create`) or in the newsroom.
 
@@ -170,7 +170,7 @@ Every pack also says where the Story is in this procedure, so an agent knows wha
 
 ## A site's own procedure
 
-The list above is the default. A site saves its own with `papyrus guidelines save --kind procedure --file procedure.yml --reason "..." --expected-current-version-id none` (or `item-editorial-doctrine-procedure-v1` to replace a saved one). The document is `schemaVersion: 1` and `steps`, the whole ordered list, which must end with `publish`:
+The list above is the default. A site saves its own with `papyrus guidelines save-version --kind procedure --body-file procedure.yml --reason "..." --version-id none` (or `item-editorial-doctrine-procedure-v1` to replace a saved one). The document is `schemaVersion: 1` and `steps`, the whole ordered list, which must end with `publish`:
 
 ```yaml
 schemaVersion: 1

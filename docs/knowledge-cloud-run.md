@@ -27,7 +27,7 @@ Each stage is one ECS Fargate task (ARM64, CPU, 4 vCPU and 16 GB to start) from 
 | `snapshot` | `knowledge snapshot` to the site bucket, no `--reproject` (step 12) |
 | `archive` | `knowledge archive` for the week, never `--replace` (step 13). A week that already has an entry keeps it (entries are immutable), so a second run in the same week skips this step |
 | `wiki-sync` | A dry run (`wiki sync --vocabulary config/vocabulary.yml --run-id ... --json`), which the [preview gate](#the-preview-gate-bulk-writes-wait-for-a-person) judges; if it proceeds, `wiki sync ... --apply`, then `wiki publish --all-drafts --actor ai --no-trigger` (step 14). Only the vocabulary's kinds get pages, and only concepts whose [page answer](knowledge-snapshot.md#page-answer) is not no; a page that already exists is never retired by the run: pages of other kinds, or of a concept whose answer turned no, are warned about and left as they are ([public wiki](public-wiki.md#public-kinds)). A publication that belongs to a tenant must carry `PAPYRUS_TENANT_ID` in its `knowledgeRun` `environment` (`infra/site.json`); every command of the run then writes the tenant's stamp, and a run without it refuses to write into a backend whose Items belong to a tenant ([multi-tenancy](multi-tenancy.md)) |
-| `projection` | `ops content project --all` under the projection lease and the deletion guard, never `--allow-deletions` |
+| `projection` | `system pages project --all` under the projection lease and the deletion guard, never `--allow-deletions` |
 
 Two differences from the runbook order: the AI review comes after the import, because it reviews what the import created, and `wiki publish` is told not to project, because `projection` does that once, last.
 
@@ -168,7 +168,7 @@ Every Item a run writes records the run in `Item.metadata.machineWrite` (PPY-5b5
 ```bash
 papyrus knowledge run undo --run-id knowledge-<publication>-<execution name>                # dry run: what it would retire, by type and section
 papyrus knowledge run undo --run-id ... --apply --live-out live.json                       # retire and unpublish; never deletes
-papyrus ops content project --unpublished-items live.json --static-dir ... --bucket ...    # then take the pages off the site (a human, under the lease)
+papyrus system pages project --unpublished-items live.json --static-dir ... --bucket ...    # then take the pages off the site (a human, under the lease)
 papyrus knowledge run restore --run-id ... [--apply]                                       # put the Items back (a page that was live returns as a draft)
 ```
 

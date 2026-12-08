@@ -1,4 +1,4 @@
-"""AWS adapters for ``papyrus ops content copy-backend`` (PPY-26f158).
+"""AWS adapters for ``papyrus system content copy-backend`` (PPY-26f158).
 
 ``GraphQLRowBackend`` discovers models, keys and writable fields from AppSync
 introspection, so the same copy works for any Papyrus data schema. Reads and

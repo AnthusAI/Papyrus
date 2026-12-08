@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -44,14 +43,10 @@ from .editions_commands import (
     editions_purge,
 )
 from .editorial_commands import (
-    editorial_check,
     editorial_check_drafts,
-    editorial_check_version,
     editorial_import,
-    editorial_languages,
     editorial_pack,
     editorial_policies,
-    editorial_suggest,
 )
 from .categories_commands import (
     categories_draft_add_topic,
@@ -439,15 +434,11 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "videos:render",
         "videos:seed",
         "videos:attach",
-        "editorial:check",
-        "editorial:suggest",
         "editorial:pack",
         "editorial:import",
         "editorial:policies",
-        "editorial:check-version",
         "editorial:copy-edit",
         "editorial:check-drafts",
-        "editorial:languages",
         "renderers:markus-build",
     }
 )
@@ -1068,16 +1059,10 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         from papyrus_content.videoml.commands import videos_attach
 
         videos_attach(flags)
-    elif route == "editorial:check":
-        editorial_check(flags)
-    elif route == "editorial:suggest":
-        editorial_suggest(flags)
     elif route == "editorial:pack":
         editorial_pack(flags)
     elif route == "editorial:policies":
         editorial_policies(flags)
-    elif route == "editorial:check-version":
-        editorial_check_version(flags)
     elif route == "editorial:copy-edit":
         from .copy_edit import run_command as copy_edit_command
         copy_edit_command(flags)
@@ -1085,8 +1070,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         editorial_check_drafts(flags)
     elif route == "editorial:import":
         editorial_import(flags)
-    elif route == "editorial:languages":
-        editorial_languages(flags)
     elif route == "renderers:markus-build":
         markus_build(flags)
     else:
@@ -1152,7 +1135,7 @@ def corpora_worker_bootstrap(flags: list[str]) -> None:
 
 def corpora_sync(flags: list[str], *, direction: str) -> None:
     options = parse_options(flags)
-    resolve_mutation_apply(options, f"ops corpora sync-{direction}")
+    resolve_mutation_apply(options, f"system corpora sync-{direction}")
     if not options.get("corpus-key"):
         raise ValueError(f"corpora sync-{direction.replace('_', '-')} requires --corpus-key <key>.")
     steering_config = require_steering_config(options.get("config"))

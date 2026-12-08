@@ -181,6 +181,36 @@ class Generation:
                                        "filePath": None})
         return Outcome({"discarded": [row["id"] for row in chosen]}, publication)
 
+    def candidate_get(self, arguments: dict, caller: Caller) -> Outcome:
+        """One picture's record (without the private file path) and, while its file exists, a short-lived preview address (PPY-9ee137)."""
+        publication = _publication(self.client)
+        candidate = self.store.get_candidate(arguments["candidateId"])
+        if candidate is None:
+            raise ImageOperationError("not_found", f"No picture {arguments['candidateId']} in this publication.")
+        result: dict = {"candidate": {key: value for key, value in candidate.items() if key != "filePath"}}
+        attachment = getattr(self.store, "picture_attachment", lambda path: None)(candidate["filePath"]) if candidate.get("filePath") else None
+        if attachment:
+            result["previewUrl"] = self.client.create_model_attachment_download(attachment["id"])["downloadUrl"]
+        return Outcome(result, publication)
+
+    def select(self, arguments: dict, caller: Caller) -> Outcome:
+        """Record a picture as the pick. It changes no Story and is not approval (PPY-9ee137)."""
+        publication = _publication(self.client)
+        if arguments.get("candidateRef"):
+            raise ImageOperationError("source_not_allowed", "Stock pictures are chosen from the newsroom's picker for now; this selects generated pictures by candidateId.",
+                                      details={"allowed": ["generated"]})
+        candidate = self.store.get_candidate(arguments["candidateId"])
+        if candidate is None:
+            raise ImageOperationError("not_found", f"No picture {arguments['candidateId']} in this publication.")
+        if candidate["status"] in CLOSED:
+            raise ImageOperationError("candidate_closed", f"Picture {candidate['id']} is already {candidate['status']}.")
+        if candidate["status"] != "ready":
+            raise ImageOperationError("candidate_not_ready", f"Picture {candidate['id']} is {candidate['status']}.")
+        selection = {"by": caller.subject, "byKind": "agent" if caller.kind == "agent" else "human", **({"delegatedBy": caller.delegated_by} if caller.delegated_by else {}),
+                     "at": self.now(), "reason": arguments["reason"]}
+        self.store.save_candidate({**candidate, "selection": selection})
+        return Outcome({"candidateId": candidate["id"], "selection": selection}, publication)
+
     def apply(self, arguments: dict, caller: Caller) -> Outcome:
         publication = _publication(self.client)
         if arguments.get("candidateRef"):
@@ -244,4 +274,4 @@ class Generation:
 def generation_handlers(client: Any, store: CandidateStore, providers: dict[str, ImageProvider], **options: Any) -> dict[str, Handler]:
     service = Generation(client, store, providers, **options)
     return {"image_capabilities": service.capabilities, "image_generate": service.generate, "image_round_get": service.round_get,
-            "image_discard": service.discard, "image_apply": service.apply}
+            "image_discard": service.discard, "image_apply": service.apply, "image_candidate_get": service.candidate_get, "image_select": service.select}

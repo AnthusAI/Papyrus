@@ -114,7 +114,7 @@ Feature: The scheduled cloud knowledge run
     Given the pinned release lacks the projection lease
     When the stage "projection" runs
     Then the stage failed
-    And no command was given "ops content project"
+    And no command was given "system pages project"
 
   Scenario: Every stage is recorded in the ledger by publication, week and execution
     When the stage "snapshot" runs
@@ -187,7 +187,7 @@ Feature: The scheduled cloud knowledge run
     Given the deployed site enables the plugins "reader-steering" only
     When the stage "projection" runs
     Then the stage failed
-    And no command was given "ops content project"
+    And no command was given "system pages project"
     And the ledger error names "newsletter"
 
   Scenario: Every site-writing stage checks the plugins first

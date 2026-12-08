@@ -1,4 +1,4 @@
-"""Unit tests for ``papyrus ops site copy`` against moto. No network."""
+"""Unit tests for ``papyrus system site copy`` against moto. No network."""
 
 from __future__ import annotations
 

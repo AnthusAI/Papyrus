@@ -1,4 +1,4 @@
-"""`papyrus editorial languages` and the describeEditorialLanguages query (features_backend/translation/editorial-languages-setting.feature). In-memory store; no network."""
+"""`papyrus guidelines list-languages` and the describeEditorialLanguages query (features_backend/translation/editorial-languages-setting.feature). In-memory store; no network."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ class SettingsStore:
     def get_settings(self):
         return self.row
 
-    def put_settings(self, values, *, exists):
+    def put_settings(self, values, *, exists, expected_updated_at=None):
         assert exists
         self.writes += 1
         self.row = {"id": "settings", "settings": json.dumps(values)}
@@ -72,21 +72,24 @@ def step_stored_public(context, tags):
 
 @when('the editor runs the languages command "{command}"')
 def step_run(context, command):
+    from papyrus_content import grammar_cli
+
     words = shlex.split(command)
-    assert words[:3] == ["papyrus", "editorial", "languages"], command
+    assert words[:2] in (["papyrus", "guidelines"],) and words[2] in ("list-languages", "set-languages"), command
+    if words[2] == "set-languages" and "--revision" not in words:
+        words += ["--revision", str(context.store.row.get("updatedAt", "none")) if context.store.row else "none"]   # the revision list-languages printed for this store
     out, err = io.StringIO(), io.StringIO()
     context.refusal = None
     counts = getattr(context, "translations", {})
     context.count_calls = []
-    with (mock.patch.object(editorial_commands, "GraphQLEditorialStore", lambda: context.store),
-          mock.patch.object(editorial_commands, "translation_counts", lambda tags: context.count_calls.append(list(tags)) or {tag: counts.get(tag, 0) for tag in tags}),
-          contextlib.redirect_stdout(out), contextlib.redirect_stderr(err)):
-        try:
-            editorial_commands.editorial_languages(words[3:])
-        except ValueError as error:
-            context.refusal = str(error)
+    with (mock.patch.object(editorial, "GraphQLEditorialStore", lambda **kwargs: context.store),
+          mock.patch.object(editorial_commands, "translation_counts", lambda tags, client=None: context.count_calls.append(list(tags)) or {tag: counts.get(tag, 0) for tag in tags}),
+          mock.patch("papyrus_content.actor_identity.terminal_is_interactive", lambda: True)):
+        status = grammar_cli.run(words[1:], client=type("Client", (), {"graphql": None, "tenant_id": None})(), out=out, err=err)
     context.stdout = out.getvalue()
     context.output = out.getvalue() + err.getvalue()
+    if status != 0:
+        context.refusal = err.getvalue().split("\nUsage:")[0]
 
 
 def _row(context, tag: str) -> str:
@@ -313,7 +316,7 @@ def step_output_says(context, text):
 
 @then('the JSON output lists "{tag}" as enabled and as not public')
 def step_json_enabled(context, tag):
-    document = json.loads(context.stdout)
+    document = json.loads(context.stdout)["result"]
     assert document["enabled"] == [tag] and tag in document["languages"]["enabled"], document
     row = next(row for row in document["serving"]["languages"] if row["tag"] == tag)
     assert row["public"] is False and document["written"] is True, document
@@ -321,12 +324,12 @@ def step_json_enabled(context, tag):
 
 @then('the JSON output lists the starter pack "{name}" as not applied before')
 def step_json_pack(context, name):
-    assert json.loads(context.stdout)["starterPacks"][name]["alreadyApplied"] is False, context.stdout
+    assert json.loads(context.stdout)["result"]["starterPacks"][name]["alreadyApplied"] is False, context.stdout
 
 
 @then('the JSON output has next commands naming "{tag}"')
 def step_json_next(context, tag):
-    assert any(f"--language {tag}" in line for line in json.loads(context.stdout)["next"]), context.stdout
+    assert any(f"--language {tag}" in line for line in json.loads(context.stdout)["result"]["next"]), context.stdout
 
 
 @then("no translation count was asked for")

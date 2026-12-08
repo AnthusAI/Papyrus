@@ -1,4 +1,4 @@
-"""CLI entry for ``papyrus ops content copy-backend`` (PPY-26f158)."""
+"""CLI entry for ``papyrus system content copy-backend`` (PPY-26f158)."""
 
 from __future__ import annotations
 

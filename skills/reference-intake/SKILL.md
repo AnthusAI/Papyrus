@@ -290,7 +290,7 @@ The post-acceptance completion sequence is:
 
 Use this standard curation sequence for recent references:
 
-1. `poetry run papyrus ops content inspect`
+1. `poetry run papyrus system config check-access`
 2. `poetry run papyrus references curate-recent --corpus-key <key> --since-hours 48 --max-count 25 --dry-run --json`
 3. rerun without `--dry-run` after reviewing dry-run diagnostics.
 
@@ -332,7 +332,7 @@ poetry run papyrus references create-from-catalog \
    caught before the AWS command runs:
 
    ```bash
-   poetry run papyrus ops corpora sync-to-cloud \
+   poetry run papyrus system corpora sync-to-cloud \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --dryrun
@@ -342,7 +342,7 @@ poetry run papyrus references create-from-catalog \
    Biblicus:
 
    ```bash
-   poetry run papyrus ops corpora sync-from-cloud \
+   poetry run papyrus system corpora sync-from-cloud \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --dryrun
@@ -352,11 +352,11 @@ poetry run papyrus references create-from-catalog \
 4. Papyrus imports Biblicus artifacts through the IAM authoring role:
 
    ```bash
-   poetry run papyrus ops categories import-steering \
+   poetry run papyrus knowledge topics import-steering \
      --config corpora/papyrus-steering.yml \
      --corpus-key <corpus-key>
 
-   poetry run papyrus ops categories import-projection \
+   poetry run papyrus knowledge topics import-projection \
      --config corpora/papyrus-steering.yml \
      --target-corpus-key <source-corpus-key> \
      --authority-corpus-key <canonical-corpus-key> \
@@ -375,7 +375,7 @@ after new corpus work:
 
 ```bash
 export BIBLICUS_WORKDIR="<path-to-directory-holding-corpora>"
-poetry run papyrus ops categories run-curation-cycle --config corpora/papyrus-steering.yml
+poetry run papyrus knowledge topics run-curation-cycle --config corpora/papyrus-steering.yml
 ```
 
 Use `skills/category-steering/SKILL.md` for the full cycle and auth setup. The
@@ -397,11 +397,11 @@ After import, verify from the editor/private side:
 CLI checks:
 
 ```bash
-poetry run papyrus ops content inspect
-poetry run papyrus ops categories run-curation-cycle --config corpora/papyrus-steering.yml
+poetry run papyrus system config check-access
+poetry run papyrus knowledge topics run-curation-cycle --config corpora/papyrus-steering.yml
 ```
 
-`poetry run papyrus ops content inspect` is the hard auth preflight before any live
+`poetry run papyrus system config check-access` is the hard auth preflight before any live
 CLI smoke run. If it fails, stop and fix the AWS profile or role before running additional
 reference commands.
 

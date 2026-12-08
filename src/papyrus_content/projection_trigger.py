@@ -17,7 +17,7 @@ PROJECTION_TIMEOUT_ENV = "PAPYRUS_PROJECTION_TIMEOUT_SECONDS"
 # The page-building function runs up to about 75 s on a large site; the ordinary 30 s GraphQL timeout gave up while it was still writing (PPY-4611d5).
 DEFAULT_PROJECTION_TIMEOUT_SECONDS = 120.0
 SERVER_TIMEOUT = re.compile(r"execution timed out|task timed out|timed out after|Lambda:ExecutionTimeout", re.IGNORECASE)
-PROJECT_ALL_COMMAND = "papyrus ops content project --all"
+PROJECT_ALL_COMMAND = "papyrus system pages project --all"
 SKIP_LINE = f"projection skipped (--no-trigger); run `{PROJECT_ALL_COMMAND}` later to project the published pages"
 
 
@@ -127,7 +127,7 @@ def trigger_projection(task: dict[str, Any]) -> dict[str, Any]:
 
 def retry_command(item_id: str, *, unpublished: bool) -> str:
     """The command that repeats an item's publish (or unpublish) and so its projection; it changes nothing that is already done."""
-    return f"papyrus ops content {'unpublish' if unpublished else 'publish'} --id {item_id}"
+    return f"papyrus stories {'unpublish' if unpublished else 'publish'} --id {item_id}"
 
 
 def projection_timeout_seconds(environment: Any = None) -> float:

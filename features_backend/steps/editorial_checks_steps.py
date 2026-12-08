@@ -355,7 +355,7 @@ def step_pack_file(context, key, phrase):
     context.pack_path = handle.name
 
 
-@when('an operator runs papyrus editorial check on a draft saying "{text}"')
+@when('an operator runs papyrus guidelines run-editorial-checks on a draft saying "{text}"')
 def step_cli_check(context, text):
     import contextlib
     import io
@@ -837,17 +837,17 @@ def _run_draft_check(context, body, story=None):
     context.cli_result = json.loads(output.getvalue())
 
 
-@when("an operator runs papyrus editorial check on a draft that ends with the standard closing")
+@when("an operator runs papyrus guidelines run-editorial-checks on a draft that ends with the standard closing")
 def step_cli_draft_closing(context):
     _run_draft_check(context, f"A different opening for the draft appears here.\n\n{CLOSING}.")
 
 
-@when('an operator runs papyrus editorial check on a draft that ends with the standard closing and revises "{slug}"')
+@when('an operator runs papyrus guidelines run-editorial-checks on a draft that ends with the standard closing and revises "{slug}"')
 def step_cli_draft_closing_revises(context, slug):
     _run_draft_check(context, f"A different opening for the draft appears here.\n\n{CLOSING}.", story=slug)
 
 
-@when('an operator runs papyrus editorial check on a draft that revises "{slug}"')
+@when('an operator runs papyrus guidelines run-editorial-checks on a draft that revises "{slug}"')
 def step_cli_draft_revises(context, slug):
     _run_draft_check(context, f"A short draft.\n\n{CLOSING}.", story=slug)
 
@@ -918,12 +918,12 @@ def _run_check_version(context, flags):
     context.printed = output.getvalue()
 
 
-@when("an operator runs papyrus editorial check-version on version 1")
+@when("an operator runs papyrus guidelines check-version on version 1")
 def step_check_version_cli(context):
     _run_check_version(context, [])
 
 
-@when("an operator runs papyrus editorial check-version on version 1 with --json")
+@when("an operator runs papyrus guidelines check-version on version 1 with --json")
 def step_check_version_json(context):
     _run_check_version(context, ["--json"])
 

@@ -30,7 +30,7 @@ Feature: The CLI publish commands say honestly whether a page went live
     Then the published records are written
     And the command exits with an error
     And the output says the data is published but the page is not
-    And the output names the command "papyrus ops content publish --id" to retry
+    And the output names the command "papyrus stories publish --id" to retry
 
   Scenario: A projection refused by the newsroom is reported the same way
     Given a site that projects its pages
@@ -74,13 +74,13 @@ Feature: The CLI publish commands say honestly whether a page went live
   Scenario: Moving a story to the published stage warns that no page is published
     Given a story on the board
     When the operator moves the story to the "published" stage
-    Then the warning says no page is published and names "papyrus ops content publish"
+    Then the warning says no page is published and names "papyrus stories publish"
     And the story's stage is "published"
 
   Scenario: The warning also appears in a dry run, which writes nothing
     Given a story on the board
     When the operator previews moving the story to the "published" stage
-    Then the warning says no page is published and names "papyrus ops content publish"
+    Then the warning says no page is published and names "papyrus stories publish"
     And the story's stage is unchanged
 
   Scenario: Moving a story to another stage prints no such warning

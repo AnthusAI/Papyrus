@@ -159,7 +159,7 @@ def test_a_site_with_no_items_and_no_records_succeeds_every_stage_with_nothing_t
     assert not commands(shell, ["papyrus", "knowledge", "extract-entities"])
     assert not commands(shell, ["papyrus", "knowledge", "publish-run"])
     assert not commands(shell, ["papyrus", "knowledge", "snapshot"])
-    assert not commands(shell, ["papyrus", "ops", "content", "project"]), "nothing is projected for a run that found nothing"
+    assert not commands(shell, ["papyrus", "system", "pages", "project"]), "nothing is projected for a run that found nothing"
     for stage in STAGES:
         row = details(run, stage)
         assert row["status"] == "succeeded", stage
@@ -196,7 +196,7 @@ def test_monitor_records_without_items_are_still_imported_and_counted_but_not_mo
     imports = commands(shell, ["papyrus", "knowledge", "publish-run"])
     assert imports and all("--identity" not in call and "--entities" not in call for call in imports)
     assert all("--monitor-records" in call for call in imports)
-    assert commands(shell, ["papyrus", "knowledge", "snapshot"]) and commands(shell, ["papyrus", "ops", "content", "project"])
+    assert commands(shell, ["papyrus", "knowledge", "snapshot"]) and commands(shell, ["papyrus", "system", "pages", "project"])
     assert not (run.corpus / "knowledge-run.json").exists(), "no topic run was imported, so there is no previous run to carry"
     assert details(run, "topic-model")["details"]["status"] == "nothing to do"
 

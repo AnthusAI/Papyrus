@@ -27,6 +27,13 @@ PACKAGED = REPO / "src" / "papyrus_content" / "data" / "agent-cli-guide.md"
 PENDING = {
     "--no-rerender": "PR #1344 (story link commands re-render the affected pages)",
 }
+# Commands that another slice of the unified grammar moves into the papyrus stories group (PPY-6326a5: `ops content publish|unpublish|refresh` became
+# `stories publish|unpublish|refresh-page`). A recipe that uses one sits in a ```sh pending fence until that slice merges; then the mark comes off.
+PENDING_COMMANDS = {
+    ("stories", "publish"): "the stories slice of PPY-6326a5",
+    ("stories", "unpublish"): "the stories slice of PPY-6326a5",
+    ("stories", "refresh-page"): "the stories slice of PPY-6326a5",
+}
 # Flags accepted by the whole CLI or by a form the usage text does not list per command.
 GLOBAL_FLAGS = {"--help", "-h", "--version", "--site", "--backend", "--allow-cross-root", "--budget", "--body-file", "--json"}
 
@@ -88,12 +95,8 @@ def usage_text(path: list[str]) -> str:
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if ((path[0] in CLI_GROUPS and not is_legacy_route(path)) or tuple(path[:2]) in CLI_VERB_PATHS) and tuple(path) in BY_PATH:
+    if ((path[0] in CLI_GROUPS and not is_legacy_route(path)) or tuple(path[:2]) in CLI_VERB_PATHS) and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
         return usage_line(BY_PATH[tuple(path)], True)
-    if path[0] == "images":
-        from papyrus_content.images.cli import usage_for
-
-        return usage_for(path[1:]) or ""
     entry = usage_for_path(path)
     return entry.render() if entry is not None else ""
 
@@ -127,6 +130,8 @@ def test_every_fenced_command_exists_with_the_flags_it_uses(number, pending, lin
         assert set(flags_of(tokens)) <= GLOBAL_FLAGS, f"line {number}: `{line}` names no command"
         return
     path = resolve(words)
+    if path is None and pending and any(tuple(words[:len(command)]) == command for command in PENDING_COMMANDS):
+        return   # a command another slice adds; the recipe sits in a pending fence until it merges
     assert path is not None, f"line {number}: `{line}` is not a papyrus command; `papyrus <group> --help` lists the commands"
     usage = usage_text(path)
     assert usage, f"line {number}: `{' '.join(path)}` prints no usage"
@@ -199,9 +204,11 @@ def test_every_route_prints_real_help(route):
 
 
 def test_the_usage_table_names_only_real_routes():
+    from papyrus_content.command_registry import BY_PATH
+
     leaves = {" ".join(route) for route in ROUTES}
     for path in _ENTRIES:
-        assert path in leaves or path in {"guide"}, f"command_usage.py describes `papyrus {path}`, which is not a route"
+        assert path in leaves or path in {"guide"} or tuple(path.split()) in BY_PATH, f"command_usage.py describes `papyrus {path}`, which is not a route"
 
 
 def test_the_priority_commands_document_their_real_flags():
@@ -215,10 +222,8 @@ def test_the_priority_commands_document_their_real_flags():
         "stories save-version": ["--story", "--body-file", "--reason", "--front-matter-file", "--dry-run"],
         "stories link-story": ["--to", "--reference", "--note", "--dry-run"],
         "stories link-reference": ["--role", "--citation-key", "--dry-run"],
-        "knowledge concepts search": ["--limit", "--list"],
-        "ops content publish": ["--id", "--slug", "--verify", "--dry-run"],
-        "ops content rerender": ["--story", "--no-invalidate", "--dry-run"],
-        "ops content refresh": ["--path", "--run", "--force-paths", "--dry-run"],
+        "knowledge concepts search": ["--limit", "--list", "--json"],
+        "system pages rerender": ["--story", "--no-invalidate", "--dry-run"],
     }
     for path, flags in required.items():
         text = usage_text(path.split())
@@ -227,7 +232,7 @@ def test_the_priority_commands_document_their_real_flags():
 
 
 def test_a_command_with_no_dry_run_says_it_writes_immediately():
-    for path in ("ops relations import-types", "ops content rebuild", "knowledge concepts import-types"):
+    for path in ("knowledge concepts import-types", "system deployments start-rebuild"):
         text = usage_text(path.split())
         assert "NO --dry-run" in text, path
     assert "NO --dry-run" not in usage_text(["stories", "create"])

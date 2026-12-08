@@ -4,7 +4,7 @@
 ``retired`` stage. It is a dry run unless ``--apply`` is passed: unlike most mutation commands of this CLI, it writes nothing by default.
 Nothing is deleted. ``restore --run-id ID`` puts the Items back in the stage they had (a page that was live comes back as a draft).
 
-``--live-out FILE`` (with ``--apply``) writes the ids of the Item rows whose pages were live, the list ``papyrus ops content project
+``--live-out FILE`` (with ``--apply``) writes the ids of the Item rows whose pages were live, the list ``papyrus system pages project
 --unpublished-items FILE`` needs to remove those pages from the site: a bulk projection never deletes the pages of an unpublished Item.
 """
 
@@ -63,7 +63,7 @@ def knowledge_run_undo(flags: list[str]) -> None:
     else:
         print(f"knowledge\trun-undo\tdone\tretired {done['retired']}\tunpublished {done['unpublished']}")
         if plan.live and not live_out:
-            print("knowledge\trun-undo\tnote\tpass --live-out FILE, then `papyrus ops content project --unpublished-items FILE`, to remove the pages from the site")
+            print("knowledge\trun-undo\tnote\tpass --live-out FILE, then `papyrus system pages project --unpublished-items FILE`, to remove the pages from the site")
 
 
 def knowledge_run_restore(flags: list[str]) -> None:

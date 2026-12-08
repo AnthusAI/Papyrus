@@ -209,7 +209,7 @@ Rejected proposals must influence future category steering. Before a new taxonom
 ontology, or graph proposal cycle, export the Papyrus review memory:
 
 ```bash
-poetry run papyrus ops categories export-steering-feedback \
+poetry run papyrus knowledge topics export-steering-feedback \
   --category-set <category-set-id> \
   --output /tmp/papyrus-steering-feedback.json
 ```
@@ -231,7 +231,7 @@ such as citation/header noise. Defaults live in
 cycle with:
 
 ```bash
-poetry run papyrus ops categories export-lexical-steering \
+poetry run papyrus knowledge topics export-lexical-steering \
   --output /tmp/papyrus-lexical-steering.json
 ```
 

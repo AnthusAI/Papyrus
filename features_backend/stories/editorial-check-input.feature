@@ -1,5 +1,5 @@
 Feature: The editorial check reads a saved version's language, and asks for the editorial context only with arguments the backend declares
-  Every save path checks the version it saved (`papyrus editorial check-version`, the check built into `stories save-version`). The check reads the saved
+  Every save path checks the version it saved (`papyrus guidelines check-version`, the check built into `stories save-version`). The check reads the saved
   version's row through its own narrow query, so that query must ask for the version's language: a row that has its language is never refused as having
   none because the check did not ask for it.
 

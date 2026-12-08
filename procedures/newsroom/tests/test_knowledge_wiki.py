@@ -795,11 +795,11 @@ def test_the_wiki_publish_command_reports_a_projection_that_failed(client, capsy
     describe(client, ACME, "Acme Loom makes small looms.")
     sync(client, "--apply")
     page_id = pages(client)[ACME_SLUG]["id"]
-    failed = {"projection": {"ok": False, "error": "ValueError: boom", "retry": f"papyrus ops content publish --id {page_id}"}}
+    failed = {"projection": {"ok": False, "error": "ValueError: boom", "retry": f"papyrus stories publish --id {page_id}"}}
     monkeypatch.setattr(wiki_commands, "run_site_triggers", lambda *args, **kwargs: failed)
     capsys.readouterr()
     with pytest.raises(SystemExit):
         run(wiki_commands.knowledge_wiki_publish, page_id, "--actor", "ai", "--apply", "--on", DAY)
     out = capsys.readouterr().out
-    assert f"item {page_id} is published but its page was not projected: ValueError: boom" in out and f"retry: papyrus ops content publish --id {page_id}" in out
+    assert f"item {page_id} is published but its page was not projected: ValueError: boom" in out and f"retry: papyrus stories publish --id {page_id}" in out
     assert client.get_record("PublishedItem", published_item_id_for(pages(client)[ACME_SLUG]["lineageId"])) is not None

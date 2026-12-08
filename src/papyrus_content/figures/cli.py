@@ -1,11 +1,5 @@
-"""``papyrus figures ...``: render, check and describe figures. ``render`` and ``rules`` read the signed-in site's design system and figure rules; nothing is written to a site.
-
-    papyrus figures render FOLDER... [--design-system DIR | --neutral-default] [--out DIR] [--check-only] [--json]
-    papyrus figures directive FOLDER
-    papyrus figures rules [--packaged]
-    papyrus figures primitives
-    papyrus figures localize FOLDER --story STORY --language LANGUAGE [--save --reason TEXT]   (optional: a language variant of a figure; see localize_cli)
-    papyrus figures variant --story STORY --language LANGUAGE --original PATH --light FILE [--dark FILE] --reason TEXT   (the manual path, rasters included)
+"""The figure library behind ``papyrus figures`` (the commands are in ``staff_visuals.StaffFigureCommands``, PPY-9ee137): rendering folders, the ``::image``
+line, the site's stored design system. Nothing here writes to a site.
 
 With neither ``--design-system`` nor ``--neutral-default``, ``render`` uses the design system the signed-in site stores (``papyrus design-system show``); a folder
 given with ``--design-system`` overrides it. With none stored there is no default: it stops and says to use the neutral default or ask.
@@ -14,20 +8,14 @@ Exit status: 0 when every figure passed, 1 when any had a problem. A usage error
 """
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
 from .checks import image_directive
 from .design_system import DesignSystem, DesignSystemError, DirectorySource, load_design_system
 from .neutral import neutral_design_system
-from .renderer import FigureResult, RendererUnavailable, load_metadata, open_browser, packaged_text, render_figure
+from .renderer import FigureResult, load_metadata, open_browser, packaged_text, render_figure
 
-COMMANDS = ("render", "directive", "rules", "primitives", "localize", "variant")
-
-
-def route_tree() -> dict:
-    return {name: {} for name in COMMANDS}
 
 
 def _split(tokens: list[str], value_flags: tuple[str, ...], switch_flags: tuple[str, ...]) -> tuple[list[str], dict[str, str | bool]]:
@@ -61,12 +49,12 @@ def no_design_system(reason: str = "") -> str:
     )
 
 
-def stored_design_system() -> DesignSystem:
-    """The design system the signed-in site stores. Raises ``ValueError`` saying what to do when it cannot be read or the site has none."""
+def stored_design_system(client=None) -> DesignSystem:
+    """The design system the signed-in site (or ``client``'s site) stores. Raises ``ValueError`` saying what to do when it cannot be read or the site has none."""
     from . import records
 
     try:
-        stored = records.open_records().read()
+        stored = records.open_records(client).read()
     except DesignSystemError as error:
         raise ValueError(str(error)) from error
     except Exception as error:  # noqa: BLE001 - not signed in, no endpoint, offline: the reason is shown, and nothing is guessed
@@ -110,72 +98,33 @@ def resolve_design_system(options: dict[str, str | bool]) -> DesignSystem:
     return stored_design_system()
 
 
-def _print_result(result: FigureResult) -> None:
-    for warning in result.warnings:
-        print(f"{result.slug}: note: {warning}")
-    for problem in result.problems:
-        print(f"{result.slug}: PROBLEM: {problem}")
-    print(f"{result.slug}: {'ok' if result.ok else 'FAILED'}")
-
-
-def figures_render(tokens: list[str]) -> int:
-    folders, options = _split(tokens, ("--design-system", "--out"), ("--neutral-default", "--check-only", "--json"))
-    if not folders:
-        raise ValueError("figures render needs at least one figure folder (a folder holding figure.svg and figure.json).")
-    out_dir = Path(str(options["--out"])) if options.get("--out") else None
-    if out_dir is not None and len(folders) > 1:
-        raise ValueError("--out takes one figure folder; render several figures without --out and each writes next to its source.")
-    try:
-        design_system = resolve_design_system(options)
-        results: list[FigureResult] = []
-        with open_browser() as browser:
-            for folder in folders:
-                try:
-                    results.append(render_figure(browser, Path(folder), design_system, out_dir, write_pictures=not options.get("--check-only")))
-                except ValueError as error:
-                    results.append(FigureResult(Path(folder).name, problems=[str(error)]))
-    except (DesignSystemError, RendererUnavailable) as error:
-        raise ValueError(str(error)) from error
-    if options.get("--json"):
-        print(json.dumps({"design_system": design_system.name, "figures": [result.as_dict() for result in results]}, indent=2))
+def render_folders(folders: list[str], *, design_system_dir: str | None = None, neutral: bool = False, out: str | None = None, check_only: bool = False,
+                   design_system_loader=None) -> tuple[DesignSystem, list[FigureResult]]:
+    """Check each figure folder and, unless ``check_only``, write its light and dark pictures. ``design_system_loader`` reads the site's stored design system
+    when neither a folder nor ``neutral`` names one (the default is the signed-in site's). Raises ``DesignSystemError`` or ``RendererUnavailable``."""
+    if design_system_dir and neutral:
+        raise ValueError("Pass --design-system DIR or --neutral-default, not both.")
+    if design_system_dir:
+        design_system = load_design_system(DirectorySource(str(design_system_dir)))
+    elif neutral:
+        design_system = neutral_design_system()
     else:
-        for result in results:
-            _print_result(result)
-    return 0 if all(result.ok for result in results) else 1
+        design_system = (design_system_loader or stored_design_system)()
+    results: list[FigureResult] = []
+    out_dir = Path(out) if out else None
+    with open_browser() as browser:
+        for folder in folders:
+            try:
+                results.append(render_figure(browser, Path(folder), design_system, out_dir, write_pictures=not check_only))
+            except ValueError as error:
+                results.append(FigureResult(Path(folder).name, problems=[str(error)]))
+    return design_system, results
 
 
-def figures_directive(tokens: list[str]) -> int:
-    folders, _ = _split(tokens, (), ())
-    if len(folders) != 1:
-        raise ValueError("figures directive takes one figure folder.")
-    metadata = load_metadata(Path(folders[0]))
+def directive_for(folder: Path) -> str:
+    """The ``::image{}`` line for a figure folder's Story, from its figure.json."""
+    metadata = load_metadata(folder)
     missing = [key for key in ("slug", "layout", "alt", "caption") if not metadata.get(key)]
     if missing:
         raise ValueError(f"figure.json is missing {', '.join(missing)}.")
-    print(image_directive(metadata))
-    return 0
-
-
-def command(args: list[str]) -> int:
-    name, rest = (args[0] if args else ""), args[1:]
-    if name == "render":
-        return figures_render(rest)
-    if name == "directive":
-        return figures_directive(rest)
-    if name == "rules":
-        _, options = _split(rest, (), ("--packaged",))
-        print(rules_text(packaged_only=bool(options.get("--packaged"))), end="")
-        return 0
-    if name == "localize":
-        from .localize_cli import figures_localize
-
-        return figures_localize(rest)
-    if name == "variant":
-        from .localize_cli import figures_variant
-
-        return figures_variant(rest)
-    if name == "primitives":
-        _split(rest, (), ())
-        print(packaged_text("primitives.svg"), end="")
-        return 0
-    raise ValueError(f"Unsupported papyrus command: figures {name}".rstrip() + f"; the commands are {', '.join(COMMANDS)}.")
+    return image_directive(metadata)

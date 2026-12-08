@@ -150,7 +150,7 @@ def plan_retire(client, story: str, redirect_to: str | None, *, undo: bool = Fal
         else:
             plan.note = (
                 f"{lineage_id} has a newer working version than the one that was live, so nothing is republished. "
-                f"The redirects go; publish when ready: papyrus ops content publish --id {head['id']}"
+                f"The redirects go; publish when ready: papyrus stories publish --id {head['id']}"
             )
             plan.changes.append(("keep", "the story unpublished (a newer working version exists)"))
         return plan

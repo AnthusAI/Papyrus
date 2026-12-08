@@ -183,7 +183,7 @@ def no_image_opened(context) -> None:
 @then('the projection reports an error naming "{source}" and the renditions command')
 def projection_reports_missing_renditions(context, source: str) -> None:
     message = context.error or ""
-    assert source in message and "papyrus ops content renditions --source" in message, message
+    assert source in message and "papyrus system pages create-renditions --source" in message, message
 
 
 def prepare_function(context) -> None:

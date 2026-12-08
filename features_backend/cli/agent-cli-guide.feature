@@ -26,7 +26,7 @@ Feature: An agent can use the Papyrus CLI without guessing
     And the printed text contains "Writes: yes, by default"
 
   Scenario: A command that cannot preview says so
-    When an agent runs "papyrus ops relations import-types --help"
+    When an agent runs "papyrus knowledge concepts import-types --help"
     Then the printed text contains "NO --dry-run"
 
   Scenario: A group lists its commands with a description each

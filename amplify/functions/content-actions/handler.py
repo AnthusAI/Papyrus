@@ -190,7 +190,7 @@ def schedule_projection_task(task: dict, error: str) -> bool:
     """Run a projection task later, in this same function, as an asynchronous invocation.
 
     The function has an on-failure destination (the dead letter queue), so a task
-    that keeps failing ends up there for ``papyrus ops content project --reconcile``.
+    that keeps failing ends up there for ``papyrus system pages project --reconcile``.
     """
     task = stamped_with_tenant(task)
     function_name = (os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or "").strip()

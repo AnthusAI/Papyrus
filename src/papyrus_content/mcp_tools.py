@@ -23,7 +23,7 @@ class Principal:
 
 
 from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, tokenize, usage_line
-from .command_registry import BY_TOOL_NAME, EDITORIAL, GRAMMAR, GROUPS, REGISTRY, STAFF, Verb
+from .command_registry import BY_TOOL_NAME, EDITORIAL, GRAMMAR, GROUPS, OPERATOR_WRITE, REGISTRY, STAFF, SYSTEM_READ, Verb
 from .grammar_help import guide_topic, guide_topics, render_help
 
 
@@ -210,6 +210,11 @@ from .mcp_discovery import StaffDiscovery   # PPY-388a28: stories list/search, r
 from .mcp_automation_commands import StaffAutomationCommands   # PPY-50ce3b: procedures, monitors, announcements, assignments create
 
 
+from .staff_visuals import StaffFigureCommands, StaffImageCommands   # PPY-9ee137: images and figures
+from .staff_guidelines import StaffGuidelineCommands   # PPY-9ee137: guidelines
+from .staff_system import StaffSystemReads   # PPY-7f1d9e: system
+
+
 class StaffReads(
     StaffStoryWrites,
     StaffNavigation,
@@ -217,6 +222,10 @@ class StaffReads(
     StaffKnowledge,
     StaffDiscovery,   # ranked list and search from the search document (PPY-388a28)
     StaffAutomationCommands,
+    StaffImageCommands,
+    StaffFigureCommands,
+    StaffGuidelineCommands,
+    StaffSystemReads,
 ):
     """Read through the same scoped GraphQL client used by the operator library."""
 
@@ -224,6 +233,8 @@ class StaffReads(
     # The papyrus and papyrus_write tools are offered only when the site turns them on (PAPYRUS_MCP_UNIFIED_TOOLS); site_names are the names --site may use.
     unified_tools = False
     site_names: frozenset[str] = frozenset()
+    # Whether the verified identity is in the site's admin group (the hosted handler sets it from the ID token; the CLI from the signed-in token). The system reads need it.
+    site_admin = False
 
     def __init__(self, client: Any, *, single_publication: bool = False):
         self.client = client
@@ -736,16 +747,22 @@ PAPYRUS_WRITE_DESCRIPTION = (
 
 
 def _runnable(verb: Verb, staff: Any) -> bool:
-    """A verb is offered where its named tool is: not available as a named tool means not runnable, listed or shown in help."""
-    if verb.lane != EDITORIAL or verb.cli_function:
+    """A verb is offered where its named tool is: not available as a named tool means not runnable, listed or shown in help. A system read parses for anyone and
+    is refused to a person outside the site's admin group."""
+    if verb.lane not in (EDITORIAL, SYSTEM_READ) or verb.cli_function:
         return False
     command = verb.command
-    return (verb.lane == EDITORIAL and command.audience == STAFF and command.tool_name in getattr(staff, "available_tools", ())
+    return (command.audience == STAFF and command.tool_name in getattr(staff, "available_tools", ())
             and callable(getattr(staff, command.handler, None)))
 
 
+def _listed(verb: Verb, staff: Any) -> bool:
+    """Shown in help and in the tool description: a system read only to the site's admin group."""
+    return _runnable(verb, staff) and (verb.lane == EDITORIAL or bool(getattr(staff, "site_admin", False)))
+
+
 def _unified_definitions(staff: Any) -> list[dict]:
-    runnable = [verb for verb in GRAMMAR if _runnable(verb, staff)]
+    runnable = [verb for verb in GRAMMAR if _listed(verb, staff)]
     groups = ", ".join(f"{group.name} ({group.summary.rstrip('.')})" for group in GROUPS if any(verb.noun == group.name for verb in runnable))
     tools = [{"name": "papyrus", "title": "Papyrus (read)", "description": PAPYRUS_DESCRIPTION.format(groups=groups or "none"), "inputSchema": UNIFIED_SCHEMA,
               "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}}]
@@ -787,12 +804,14 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
             names = sorted(staff.site_names)
             raise CommandLineError("unknown_site", f"This server serves {names[0]} only; omit --site." if names else "This server serves one site; omit --site.", "papyrus help")
         if isinstance(parsed, Help):
-            return {"ok": True, "result": {"text": render_help(parsed.path, lambda verb: _runnable(verb, staff))}}
+            return {"ok": True, "result": {"text": render_help(parsed.path, lambda verb: _listed(verb, staff))}}
         if isinstance(parsed, Guide):
             return {"ok": True, "result": {"topics": guide_topics()} if parsed.topic is None else guide_topic(parsed.topic)}
         verb = parsed.verb
-        if verb.lane != EDITORIAL:
+        if verb.lane == OPERATOR_WRITE:
             raise CommandLineError("forbidden", "CLI-only command.", usage_line(verb))
+        if verb.lane == SYSTEM_READ and not getattr(staff, "site_admin", False):
+            raise CommandLineError("forbidden", f"papyrus {verb.words} is for the site's admin group (admin). Ask an admin, or run it on the command line with operator credentials.", usage_line(verb))
         if (name == "papyrus") != (verb.access == "read"):
             other = "papyrus_write" if verb.access == "write" else "papyrus"
             raise CommandLineError("wrong_tool", f"papyrus {verb.words} {'writes' if verb.access == 'write' else 'reads'}. Run it with {other}.", usage_line(verb))

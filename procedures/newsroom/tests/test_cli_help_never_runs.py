@@ -93,8 +93,7 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references register", "knowledge entities rename", "ops content list", "ops content publish", "stories create",
-            "analysis test", "site google-secrets", "editorial check"} <= routes
+    assert {"references register", "knowledge entities rename", "stories create", "analysis test", "site google-secrets", "editorial check"} <= routes
 
 
 @pytest.mark.parametrize("flag", HELP_FLAGS)
@@ -120,8 +119,8 @@ def test_every_route_answers_help_with_usage_and_touches_nothing(forbidden_world
 @pytest.mark.parametrize("flag", HELP_FLAGS)
 def test_help_after_other_arguments_is_still_help(forbidden_world, flag):
     for args in (
-        ["ops", "content", "list", "articles", flag],
-        ["ops", "content", "list", "articles", "--limit", "5", flag],
+        ["system", "content", "list", "articles", flag],
+        ["system", "content", "list", "articles", "--limit", "5", flag],
         ["references", "backfill-feed-keys", "--site", "a.anth.us", flag],
         ["references", "show", "--backend", "cloud", flag],
         ["--site", "a.anth.us", "stories", "move", "--story", "x", "--stage", "idea", flag],
@@ -133,9 +132,9 @@ def test_help_after_other_arguments_is_still_help(forbidden_world, flag):
 
 
 def test_the_reported_cases(forbidden_world):
-    status, out, _ = run(cli.main, ["ops", "content", "list", "articles", "--help"])
-    assert status == 0 and out.startswith("Usage: papyrus ops content list")
-    status, out, _ = run(cli.main, ["ops", "content", "--help"])
+    status, out, _ = run(cli.main, ["system", "content", "list", "articles", "--help"])
+    assert status == 0 and out.startswith("Usage: papyrus system content list-published")
+    status, out, _ = run(cli.main, ["system", "content", "--help"])
     assert status == 0 and "Commands:" in out and "list" in out and "publish" in out
     assert forbidden_world == []
 
@@ -161,7 +160,7 @@ def test_help_needs_no_checkout_root(forbidden_world):
     assert status == 0 and out.startswith("papyrus stories list")
 
 
-@pytest.mark.parametrize("args", [["analysis", "bogus", "--help"], ["ops", "content", "bogus", "-h"], ["nonsense", "--help"],
+@pytest.mark.parametrize("args", [["analysis", "bogus", "--help"], ["system", "content", "bogus", "-h"], ["nonsense", "--help"],
                                   ["ops", "nonsense", "--help"]])
 def test_unknown_commands_still_say_so_with_the_group_usage(forbidden_world, args):
     status, out, err = run(cli.main, args)

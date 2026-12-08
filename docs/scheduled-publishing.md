@@ -66,7 +66,7 @@ If the publish is refused (an open checklist, a page the site cannot render), th
 * `publishItem` removes the schedules of the published version and of every older version of the Story (a schedule on a newer version stays). The answer carries `schedule.removed`. If removing fails the publish still happens and the answer says so (`schedule.error`); the leftover timer then finds its version already published and does nothing.
 * `unpublishItem` removes every schedule of the Story.
 * `papyrus stories retire` removes the Story's schedules first (through the same mutation) and stops before changing anything if it cannot. A dry run lists the `unschedule` step.
-* A publish made by the operator lane's local `ops content publish` (no content-actions function) cannot delete the timer; the version's fields remain until the timer fires, when the version is found published and the schedule is cleared.
+* A publish made by the operator lane's local `stories publish` (no content-actions function) cannot delete the timer; the version's fields remain until the timer fires, when the version is found published and the schedule is cleared.
 
 ## One operation table
 

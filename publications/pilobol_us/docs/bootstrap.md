@@ -104,7 +104,7 @@ PAPYRUS_GRAPHQL_ENDPOINT=<from amplify_outputs.json>
 Run the CLI with AWS credentials for the authoring role (no token to mint):
 
 ```bash
-AWS_PROFILE=<profile> PYTHONPATH=src python -m papyrus.cli ops content inspect
+AWS_PROFILE=<profile> PYTHONPATH=src python -m papyrus.cli system config check-access
 ```
 
 ## 4. Materialize newsroom config
@@ -132,7 +132,7 @@ corpora/pilobol-us/
 Sync accession to the CMS bucket:
 
 ```bash
-PYTHONPATH=src python -m papyrus.cli ops corpora sync-to-cloud \
+PYTHONPATH=src python -m papyrus.cli system corpora sync-to-cloud \
   --config "$STEERING" \
   --corpus-key pilobol-us
 ```

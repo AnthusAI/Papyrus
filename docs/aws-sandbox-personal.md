@@ -131,7 +131,7 @@ Uses `.env` seed defaults (`PAPYRUS_SEED_USERNAME`, `PAPYRUS_SEED_PASSWORD`,
 Verify (requires `poetry` / `papyrus` CLI if installed):
 
 ```bash
-poetry run papyrus ops content list articles
+poetry run papyrus system content list-published articles
 ```
 
 ## Build (requires live AppSync)
@@ -201,5 +201,5 @@ The CLI signs AppSync requests with SigV4 from your AWS credentials; your
 sandbox profile already holds `appsync:GraphQL`:
 
 ```bash
-AWS_PROFILE=<sandbox-profile> poetry run papyrus ops content inspect
+AWS_PROFILE=<sandbox-profile> poetry run papyrus system config check-access
 ```

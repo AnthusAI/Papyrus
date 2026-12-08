@@ -166,7 +166,7 @@ def step_snapshot_no_beats(context):
 
 @then("a snapshot was written and the site was projected")
 def step_snapshot_projected(context):
-    assert called(context, "papyrus", "knowledge", "snapshot") and called(context, "papyrus", "ops", "content", "project")
+    assert called(context, "papyrus", "knowledge", "snapshot") and called(context, "papyrus", "system", "pages", "project")
 
 
 @then('the state in S3 holds nothing under "{prefix}"')
@@ -195,7 +195,7 @@ def step_all_idle(context):
 @then("no command modelled, extracted, imported, snapshotted or projected anything")
 def step_nothing_ran(context):
     for prefix in (("biblicus", "analyze"), ("papyrus", "knowledge", "extract-entities"), ("papyrus", "knowledge", "publish-run"), ("papyrus", "knowledge", "snapshot"),
-                   ("papyrus", "knowledge", "archive"), ("papyrus", "ops", "content", "project")):
+                   ("papyrus", "knowledge", "archive"), ("papyrus", "system", "pages", "project")):
         assert not called(context, *prefix), prefix
 
 

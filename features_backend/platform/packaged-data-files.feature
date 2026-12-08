@@ -41,7 +41,7 @@ Feature: The PyPI wheel carries the data files the commands read at run time
 
   Scenario: A plain install can save and repair pictures
     The picture commands are for an ordinary editor install: stories save-version
-    with --images, stories repair-image-paths and ops content renditions. They reach
+    with --images, stories repair-image-paths and system pages create-renditions. They reach
     the site's media bucket through boto3 and read image sizes with Pillow. Release
     5.86.0 printed the repair plan and then failed with No module named boto3 on a
     plain install, because both were only in the markus extra. Both are base

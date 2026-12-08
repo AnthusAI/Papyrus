@@ -9,7 +9,7 @@ keeps every kind the same way. The permission rules live here:
 * a write repeated with the same request id by the same person gives the first answer, not a stale-version refusal.
 
 The ``image`` kind keeps its own document and resolver (``images/visual_style.py``): for the publication's document, get, diff, save and history are the
-``image_profile_*`` handlers, which stay as the operations' aliases; resolve points at ``papyrus images profile resolve``, which also lays a section's image
+``image_profile_*`` handlers, which stay as the operations' aliases; resolve points at ``papyrus images resolve-style``, which also lays a section's image
 document over the profile. A section's image document is stored, read, diffed and saved by the generic path like any other kind's.
 """
 from __future__ import annotations
@@ -121,8 +121,8 @@ def resolve_guidelines_for(client, arguments: dict, caller: Caller, files: Docum
         raise ImageOperationError("invalid_input", str(error)) from error
     except GuidelineError as error:
         if error.code == "resolver_not_available" and kind == IMAGE_KIND:
-            raise ImageOperationError("resolver_not_available", "Image guidelines are resolved for a Story and a use: run papyrus images profile resolve.",
-                                      details={"use": "papyrus images profile resolve"}) from error
+            raise ImageOperationError("resolver_not_available", "Image guidelines are resolved for a Story and a use: run papyrus images resolve-style.",
+                                      details={"use": "papyrus images resolve-style"}) from error
         raise _refused(error) from error
     result = {key: value for key, value in answer.items() if not (key == "section" and value is None)}
     return Outcome(result, publication, tuple(answer["warnings"]))

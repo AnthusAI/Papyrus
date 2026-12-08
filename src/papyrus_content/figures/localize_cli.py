@@ -1,8 +1,8 @@
-"""``papyrus figures localize`` and ``papyrus figures variant``: a language variant of a figure, optional and never required.
+"""``papyrus figures localize`` and ``papyrus figures save-variant``: a language variant of a figure, optional and never required.
 
     papyrus figures localize FOLDER --story STORY --language LANGUAGE [--design-system DIR | --neutral-default] [--out DIR] [--check-only] [--json]
                              [--save --reason TEXT [--original STORED_PATH] [--author-label NAME] [--dry-run]]
-    papyrus figures variant --story STORY --language LANGUAGE --original STORED_PATH --light FILE [--dark FILE] [--alt TEXT] [--caption TEXT]
+    papyrus figures save-variant --story STORY --language LANGUAGE --original STORED_PATH --light FILE [--dark FILE] [--alt TEXT] [--caption TEXT]
                              --reason TEXT [--author-label NAME] [--dry-run]
 
 ``localize`` takes a figure's folder (``figure.svg`` and ``figure.json``, as ``figures render`` does), translates only its ``<text>`` content, its alt text and
@@ -102,7 +102,7 @@ def figures_localize(tokens: list[str]) -> int:
     light, dark = pictures / f"{result.slug}.png", pictures / f"{result.slug}.dark.png"
     original = options.get("--original") or _original_path(client, str(story), _source_slug(metadata, folder), language)
     if not options.get("--save"):
-        print(f"{result.slug}: pictures are in {pictures}. Save them as the {language} variant with: papyrus figures variant --story {story} --language {language} "
+        print(f"{result.slug}: pictures are in {pictures}. Save them as the {language} variant with: papyrus figures save-variant --story {story} --language {language} "
               f"--original {original} --light {light} --dark {dark} --alt \"{words['alt']}\" --caption \"{words['caption']}\" --reason \"...\"")
         return 0
     return _save(client, options, story=str(story), language=language, original=str(original), light=light, dark=dark,

@@ -1,10 +1,11 @@
 import { Duration, Stack } from 'aws-cdk-lib';
-import { ArnPrincipal } from 'aws-cdk-lib/aws-iam';
+import { ArnPrincipal, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Architecture, Code, Function as LambdaFunction, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { execFileSync } from 'node:child_process';
 import { packageRoot, pythonLambdaCode } from '../functions/shared/python-bundle';
 import type { McpOAuthPlan } from '../mcp-oauth/resource';
 import { siteApiEnvironment } from '../site-api-access';
+import { systemReadSettings, type SystemReadInput } from './system-read-access';
 
 /** Reader actions use the public site's host, not the CMS origin. */
 export function readerPublication(origin: string | undefined): string {
@@ -26,7 +27,7 @@ export function mcpBrowserOptions(env: Record<string, string | undefined>) {
 }
 
 /** Only the site's compute role can hand a verified principal to this function. */
-export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; unifiedTools?: boolean; siteId?: string; publicationName?: string; storyPublishRequests?: boolean; storyDrafts?: boolean }, bundledCode?: Code) {
+export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; unifiedTools?: boolean; siteId?: string; publicationName?: string; storyPublishRequests?: boolean; storyDrafts?: boolean; systemReads?: SystemReadInput }, bundledCode?: Code) {
   const code = bundledCode ?? pythonLambdaCode({ functionDir: 'mcp-tools', modules: ['papyrus_content'], checkoutExtras: outputDir => {
     const extra = (process.env.PAPYRUS_PIP_EXTRA_ARGS ?? '').trim().split(/\s+/).filter(Boolean);
     // Install the local project's declared runtime dependencies, preserving checkout source.
@@ -52,6 +53,12 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
       ...(options.storyDrafts ? { PAPYRUS_MCP_STORY_DRAFT_ENABLED: 'true' } : {}),
     },
   });
+  // The papyrus system reads (PPY-7f1d9e): the narrow read grants and their environment, only on a site that turned the unified tools on.
+  if (options.unifiedTools && options.systemReads) {
+    const reads = systemReadSettings({ ...options.systemReads, region: Stack.of(stack).region, account: Stack.of(stack).account });
+    for (const [name, value] of Object.entries(reads.environment)) fn.addEnvironment(name, value);
+    for (const statement of reads.statements) fn.addToRolePolicy(new PolicyStatement({ actions: statement.actions, resources: statement.resources, conditions: statement.conditions }));
+  }
   fn.addPermission('SiteComputeInvoke', { principal: new ArnPrincipal(plan.invokerRoleArn), action: 'lambda:InvokeFunction' });
   if (options.reader && options.publication) options.reader.grantInvoke(fn);
   return { functionArn: fn.functionArn, fn };

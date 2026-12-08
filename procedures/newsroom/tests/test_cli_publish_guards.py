@@ -129,7 +129,7 @@ class SignedInProjectionTests(unittest.TestCase):
             _out, err, code, _invoke = run(content_publish, client, ["--id", ITEM], USER_LANE)
         self.assertEqual(code, 4)
         self.assertIn("bucket denied", err)
-        self.assertIn(f"papyrus ops content publish --id {ITEM}", err)
+        self.assertIn(f"papyrus stories publish --id {ITEM}", err)
 
     def test_unpublish_asks_the_unpublish_mutation(self) -> None:
         client = saved(MutationClient())
@@ -152,7 +152,7 @@ class SignedInProjectionTests(unittest.TestCase):
         self.assertEqual(code, 4)
         self.assertIn("data is published but the page is not live", err)
         self.assertIn("bucket denied", err)
-        self.assertIn(f"papyrus ops content publish --id {ITEM}", err)
+        self.assertIn(f"papyrus stories publish --id {ITEM}", err)
 
     def test_a_refusal_or_transport_error_is_a_failure_with_a_retry(self) -> None:
         for client in (
@@ -161,7 +161,7 @@ class SignedInProjectionTests(unittest.TestCase):
         ):
             outcome = trigger_projection_as_user(client, {"task": "item", "itemId": ITEM, "unpublished": False})
             self.assertFalse(outcome["ok"])
-            self.assertEqual(outcome["retry"], f"papyrus ops content publish --id {ITEM}")
+            self.assertEqual(outcome["retry"], f"papyrus stories publish --id {ITEM}")
 
     def test_a_server_without_projection_configured_is_not_a_failure(self) -> None:
         client = saved(MutationClient({"ok": True, "changed": False}))
@@ -181,19 +181,19 @@ class FailedProjectionTests(unittest.TestCase):
         self.assertEqual(code, 4)
         self.assertIn("changed", out)
         self.assertIn("the data is published but the page is not live", err)
-        self.assertIn(f"Retry with: papyrus ops content publish --id {ITEM}", err)
+        self.assertIn(f"Retry with: papyrus stories publish --id {ITEM}", err)
 
     def test_json_output_carries_the_same_facts(self) -> None:
         _client, out, _err, code = self.failing(["--id", ITEM, "--json"])
         self.assertEqual(code, 4)
         payload = json.loads(out)
         self.assertEqual((payload["ok"], payload["dataPublished"], payload["pagePublished"]), (False, True, False))
-        self.assertEqual(payload["retry"], f"papyrus ops content publish --id {ITEM}")
+        self.assertEqual(payload["retry"], f"papyrus stories publish --id {ITEM}")
 
     def test_unpublish_failure_names_the_unpublish_retry(self) -> None:
         _client, _out, err, code = self.failing(["--id", ITEM], content_unpublish)
         self.assertEqual(code, 4)
-        self.assertIn(f"papyrus ops content unpublish --id {ITEM}", err)
+        self.assertIn(f"papyrus stories unpublish --id {ITEM}", err)
 
     def test_no_trigger_is_still_a_success(self) -> None:
         client = saved(FakeAuthoringClient())
@@ -248,14 +248,14 @@ class StoriesMoveWarningTests(unittest.TestCase):
     def test_real_run_warns_on_stderr_and_keeps_stdout_format(self) -> None:
         client, out, err = self.move("published")
         self.assertIn("No page is published", err)
-        self.assertIn("papyrus ops content publish", err)
+        self.assertIn("papyrus stories publish", err)
         self.assertNotIn("warning", out)
         self.assertTrue(all(line.startswith(("stories\tmove\t", "next\t", "skipped\t")) for line in out.splitlines()))
         self.assertEqual(client.get_record("Item", ITEM)["stage"], "published")
 
     def test_dry_run_warns_and_writes_nothing(self) -> None:
         client, out, err = self.move("published", "--dry-run")
-        self.assertIn("papyrus ops content publish", err)
+        self.assertIn("papyrus stories publish", err)
         self.assertIn("dry run", out)
         self.assertNotEqual(client.get_record("Item", ITEM)["stage"], "published")
 

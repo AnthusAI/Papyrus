@@ -14,7 +14,7 @@
     "build": "next build",
     "start": "next start",
     "favicon:generate": "node scripts/favicon/generate-favicon.mjs",
-    "content": "poetry run papyrus ops",
+    "content": "poetry run papyrus",
     "content:register-catalog-bulk": "poetry run papyrus batch register-catalog",
     "content:enrich-references-bulk": "poetry run papyrus batch enrich-references",
     "lint": "eslint .",

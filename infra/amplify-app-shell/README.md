@@ -134,7 +134,7 @@ account with STS before it writes, and `papyrus-infra deploy` checks it against 
 does not depend on it, apart from the account it deploys to. The stack sets `PAPYRUS_AMPLIFY_APP_ID` and
 `PAPYRUS_COMPUTE_ROLE_ARN` on its CMS branches for builds to read.
 
-The generated reader build runs `papyrus ops content export-published --auth guest`
+The generated reader build runs `papyrus system content export-published --auth guest`
 (Cognito identity pool guest, no credentials, no SSM token; boto3 comes with the
 `markus` extra), so the reader role has no SSM access. Put
 `PAPYRUS_GRAPHQL_ENDPOINT`, `PAPYRUS_IDENTITY_POOL_ID`, `PAPYRUS_MEDIA_BUCKET` and

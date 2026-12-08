@@ -264,7 +264,7 @@ def step_publish_failing(context):
     import contextlib
     import io
 
-    failing = {"projection": {"ok": False, "error": "the site could not render the page", "retry": "papyrus ops content publish --id ITEM"}}
+    failing = {"projection": {"ok": False, "error": "the site could not render the page", "retry": "papyrus stories publish --id ITEM"}}
     buffer = io.StringIO()
     with mock.patch.object(wiki_commands, "run_site_triggers", lambda *args, **kwargs: failing), contextlib.redirect_stdout(buffer):
         try:
@@ -294,7 +294,7 @@ def step_check_refuses(context, title):
 @then("the publish report names the unprojected page and gives the retry command")
 def step_report_unprojected(context):
     out = _scene(context)["out"]
-    assert "is published but its page was not projected" in out and "retry: papyrus ops content publish --id" in out, out
+    assert "is published but its page was not projected" in out and "retry: papyrus stories publish --id" in out, out
 
 
 @then('the page "{title}" is live')
