@@ -22,13 +22,14 @@ class Dynamo:
 
 
 def draft():
-    return {"id": "story-v2", "lineageId": "story", "versionCreatedAt": "2026-01-01T00:00:00Z", "versionState": "current", "bodyIr": json.dumps({"papyrus": {"images": {}}}), "rating": 1.5}
+    return {"id": "story-v2", "lineageId": "story", "versionCreatedAt": "2026-01-01T00:00:00Z", "versionState": "current", "operationId": "edit-17", "bodyIr": json.dumps({"papyrus": {"images": {}}}), "rating": 1.5}
 
 
 def test_atomic_request_binds_current_lineage_revision_tenant_and_new_id():
     dynamo = Dynamo()
-    persist_agent_story_version(Client(), "table", dynamo, "story", "story-v1", "old-revision", draft())
-    update, put = dynamo.calls[0]["TransactItems"]
+    persist_agent_story_version(Client(), "table", dynamo, "story", "story-v1", "old-revision", draft(), activity_table="Activity")
+    update, put, activity = dynamo.calls[0]["TransactItems"]
+    assert activity["Put"]["TableName"] == "Activity" and activity["Put"]["Item"]["kind"] == {"S": "revision_saved"}
     assert update["Update"]["Key"] == {"id": {"S": "story-v1"}}
     assert "#state = :current" in update["Update"]["ConditionExpression"]
     assert "#lineage = :lineage" in update["Update"]["ConditionExpression"]
@@ -43,14 +44,14 @@ def test_atomic_request_binds_current_lineage_revision_tenant_and_new_id():
 def test_transaction_collision_is_reported_as_stale():
     failure = ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "cancelled"}, "CancellationReasons": [{"Code": "ConditionalCheckFailed"}]}, "TransactWriteItems")
     with pytest.raises(ValueError, match="stale_version"):
-        persist_agent_story_version(Client(), "table", Dynamo(failure), "story", "story-v1", "rev", draft())
+        persist_agent_story_version(Client(), "table", Dynamo(failure), "story", "story-v1", "rev", draft(), activity_table="Activity")
 
 
 def test_images_are_refused_before_transaction():
     item = draft(); item["bodyIr"] = json.dumps({"papyrus": {"images": {"one": {"src": "image.png"}}}})
     dynamo = Dynamo()
     with pytest.raises(ValueError, match="images"):
-        persist_agent_story_version(Client(), "table", dynamo, "story", "story-v1", "rev", item)
+        persist_agent_story_version(Client(), "table", dynamo, "story", "story-v1", "rev", item, activity_table="Activity")
     assert not dynamo.calls
 
 
@@ -74,6 +75,7 @@ def test_handler_verifies_staff_and_reports_committed_draft_when_check_fails(mon
     handler = importlib.util.module_from_spec(spec); spec.loader.exec_module(handler)
     monkeypatch.setenv("PAPYRUS_USER_POOL_ISSUER", "https://issuer.test")
     monkeypatch.setenv("PAPYRUS_ITEM_TABLE", "table")
+    monkeypatch.setenv("PAPYRUS_STORY_ACTIVITY_TABLE", "Activity")
     module = types.ModuleType("papyrus_content.editorial_commands")
     def failure(_): raise RuntimeError("offline")
     module.check_saved_version_best_effort = failure
@@ -83,7 +85,7 @@ def test_handler_verifies_staff_and_reports_committed_draft_when_check_fails(mon
         def get_record(self, model, item_id):
             return {"id": "story-v1", "lineageId": "story", "versionNumber": 1, "versionState": "current", "type": "article", "slug": "story", "status": "draft", "stage": "reporting", "title": "Story", "aliases": [], "metadata": "{}", "updatedAt": "old-revision"}
         def list_by_index(self, index, key): return [self.get_record("Item", "story-v1")]
-    args = {"lineageId": "story", "expectedCurrentVersionId": "story-v1", "body": "Draft.", "reason": "Edit"}
+    args = {"lineageId": "story", "expectedCurrentVersionId": "story-v1", "body": "Draft.", "reason": "Edit", "provenance": {"actorKind": "agent", "executionMode": "interactive", "agentVendor": "Example", "agentProduct": "Test", "modelName": "Test", "modelVersionStatus": "unavailable"}}
     dynamo = Dynamo()
     with pytest.raises(PermissionError): handler.agent_save_story_draft_action(args, {"issuer": "https://issuer.test", "sub": "user", "claims": {"cognito:groups": ["reader"]}}, client=StoryClient(), dynamodb=dynamo)
     assert not dynamo.calls

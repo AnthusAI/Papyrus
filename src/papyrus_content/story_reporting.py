@@ -256,6 +256,14 @@ def save_story_version(
         "versionPublishedBy": None,
         "type": fields.type,
     }
+    from .story_provenance import current_provenance
+    from uuid import uuid4
+
+    # A version can copy text and metadata from its predecessor; authorship belongs to this save.
+    record.pop("provenance", None)
+    record["operationId"] = str(uuid4())
+    if current_provenance() is not None:
+        record["provenance"] = current_provenance()
     if stage:
         record["stage"] = require_content_item_stage(stage)
     record.update(head_stage_fields(record))   # the new version is the head; the rows superseded below leave the head stage index

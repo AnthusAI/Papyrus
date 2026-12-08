@@ -43,8 +43,15 @@ class FakeDynamo:
         self.requests.append(copy.deepcopy(TransactItems))
         table = self.client.tables["Item"]
         staged = copy.deepcopy(table)
+        events = dict(self.client.tables.get("StoryActivity", {}))
         for item in TransactItems:
             kind, body = next(iter(item.items()))
+            if body["TableName"] == "StoryActivity":
+                event = {key: _decode(value) for key, value in body["Item"].items()}
+                event_key = (event["storyKey"], event["eventKey"])
+                assert event_key not in events
+                events[event_key] = event
+                continue
             values = {name: _decode(value) for name, value in (body.get("ExpressionAttributeValues") or {}).items()}
             names = body.get("ExpressionAttributeNames") or {}
             key = _decode(body["Key"]["id"]) if "Key" in body else None
@@ -77,6 +84,7 @@ class FakeDynamo:
                 removes = re.search(r"REMOVE (.*)$", expression)
                 for name in (removes.group(1).split(", ") if removes else []):
                     row.pop(names[name], None)
+        self.client.tables["StoryActivity"] = events
         table.clear()
         table.update(staged)
 
@@ -126,7 +134,7 @@ class World:
         self.recorder = Recorder()
         self.s3 = FakeS3()
         self.dynamo = FakeDynamo(self.client)
-        self.services = Services(publish=self.recorder.publish, unpublish=self.recorder.unpublish, dynamodb=self.dynamo, item_table="Item", media_bucket="media", s3=self.s3,
+        self.services = Services(publish=self.recorder.publish, unpublish=self.recorder.unpublish, dynamodb=self.dynamo, item_table="Item", activity_table="StoryActivity", media_bucket="media", s3=self.s3,
                                  project=lambda client, item_id: {"projected": True, "item": item_id}, clock=lambda: NOW, **services)
 
     @property
@@ -153,7 +161,8 @@ def test_update_saves_a_conditional_version_with_merged_front_matter():
     new = world.current
     assert new["id"] == answer["versionId"] != old["id"] and yaml.safe_load(json.loads(new["metadata"])["frontMatterYaml"]) == {"title": "A better title", "subtitle": "Sub"}
     assert world.client.tables["Item"][old["id"]]["versionState"] == "superseded" and new["versionCreatedBy"] == "Sam via cli" and new["changeReason"] == "Rename"
-    update, put = world.dynamo.requests[0]
+    update, put, activity = world.dynamo.requests[0]
+    assert activity["Put"]["TableName"] == "StoryActivity"
     assert "#updated = :updated" in update["Update"]["ConditionExpression"] and put["Put"]["ConditionExpression"] == "attribute_not_exists(id)"
     stale = world.run("update", lineageId=LINEAGE, expectedCurrentVersionId=old["id"], expectedRevision=_revision(old), title="Again")
     assert error_code(stale) == "stale_version"
@@ -452,7 +461,7 @@ def test_a_conditional_update_removes_fields_set_to_none_and_needs_a_revision():
     world = World()
     row = world.current
     services = world.services
-    story_operations.conditional_update_current(services, row, {"id": row["id"], "stage": "idea", "scheduledPublishAt": None})
+    story_operations.conditional_update_current(services, row, {"id": row["id"], "stage": "idea", "scheduledPublishAt": None, "updatedAt": "2026-12-03T17:01:00Z"})
     expression = world.dynamo.requests[0][0]["Update"]["UpdateExpression"]
     assert expression.startswith("SET #f0 = :f0") and "REMOVE #f1" in expression
     with pytest.raises(ValueError, match="revision"):

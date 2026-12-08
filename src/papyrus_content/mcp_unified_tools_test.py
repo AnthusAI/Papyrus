@@ -31,6 +31,9 @@ for _command in REGISTRY:
 
 
 def run(staff, tool, **arguments):
+    if tool == "papyrus_write":
+        arguments.setdefault("provenance", {"actorKind": "agent", "executionMode": "interactive", "agentVendor": "Test",
+                                           "agentProduct": "Test client", "modelName": "Test model", "modelVersionStatus": "unavailable"})
     return call_tool(PRINCIPAL, tool, arguments, staff=staff)
 
 

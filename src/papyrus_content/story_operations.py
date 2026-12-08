@@ -76,6 +76,7 @@ class Services:
     projector: Callable[[Any], Any] | None = None
     dynamodb: Any = None
     item_table: str = ""
+    activity_table: str = ""
     media_bucket: str | None = None
     s3: Any = None
     rerender: Callable[[Any, list[str]], Any] | None = None
@@ -104,7 +105,11 @@ STORY_COMMAND_MUTATION = "mutation StoryCommand($input: AWSJSON!) { storyCommand
 
 def call_story_operation(client: Any, name: str, arguments: dict) -> dict:
     """Ask the site's ``storyCommand`` mutation to run one operation. The answer is the operation's: ``{"ok": True, ...}`` or ``{"ok": False, "errors": [...]}``."""
-    data = client.graphql(STORY_COMMAND_MUTATION, {"input": json.dumps({"operation": name, "arguments": arguments})})
+    from .story_provenance import current_provenance
+    payload = {"operation": name, "arguments": arguments}
+    if current_provenance() is not None:
+        payload["provenance"] = current_provenance()
+    data = client.graphql(STORY_COMMAND_MUTATION, {"input": json.dumps(payload)})
     response = data.get("storyCommand")
     response = json.loads(response) if isinstance(response, str) else response
     if not isinstance(response, dict):
@@ -254,11 +259,18 @@ def conditional_update_current(services: Services, row: dict, fields: dict) -> N
         values[":tenant"] = services.tenant_id
         tenant = "#tenant = :tenant"
     expression = " ".join(part for part in (f"SET {', '.join(sets)}" if sets else "", f"REMOVE {', '.join(removes)}" if removes else "") if part)
+    from .spime_events import event_put, make_event
+    from .story_provenance import current_provenance
+    from uuid import uuid4
+
+    event = make_event(tenant_id=services.tenant_id, lineage_id=row["lineageId"], operation_id=str(uuid4()), at=fields["updatedAt"],
+                       kind="stage_changed", source_kind="Item", source_id=row["id"], version_id=row["id"], provenance=current_provenance(),
+                       before={"stage": row.get("stage")}, after={"stage": fields["stage"]})
     try:
         services.dynamodb.transact_write_items(TransactItems=[{"Update": {
             "TableName": services.item_table, "Key": _encode({"id": row["id"]}), "UpdateExpression": expression,
             "ConditionExpression": f"(#state = :current OR #state = :draft) AND #updated = :expected AND {tenant}",
-            "ExpressionAttributeNames": names, "ExpressionAttributeValues": _encode(values)}}])
+            "ExpressionAttributeNames": names, "ExpressionAttributeValues": _encode(values)}}, event_put(services.activity_table, event)])
     except Exception as error:   # noqa: BLE001
         _stale_if_condition_failed(error)
         raise
@@ -396,7 +408,8 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
 
     def persist(lineage_id: str, current_id: str, record: dict) -> None:
         try:
-            persist_agent_story_version(client, services.item_table, services.dynamodb, lineage_id, current_id, updated_at, record)
+            persist_agent_story_version(client, services.item_table, services.dynamodb, lineage_id, current_id, updated_at, record,
+                                       activity_table=services.activity_table)
         except ValueError as error:
             if str(error).startswith(STALE_VERSION):
                 raise Refused(STALE_VERSION, "The Story changed since you read it. Read it again and retry with the new version-id and revision.") from error

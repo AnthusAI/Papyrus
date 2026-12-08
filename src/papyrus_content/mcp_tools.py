@@ -803,7 +803,14 @@ UNIFIED_TOOLS = ("papyrus", "papyrus_write")
 
 UNIFIED_SCHEMA = {"type": "object",
                   "properties": {"command": {"type": "string", "maxLength": 4000}, "argv": {"type": "array", "items": {"type": "string"}, "maxItems": 64},
-                                 "body": {"type": "string"}, "site": {"type": "string", "minLength": 1}},
+                                 "body": {"type": "string"}, "site": {"type": "string", "minLength": 1},
+                                 "provenance": {"type": "object", "description": "Editorial actor declaration for this call.",
+                                                "properties": {"actorKind": {"enum": ["agent", "person"]},
+                                                               "executionMode": {"enum": ["interactive", "autonomous"]},
+                                                               "agentVendor": {"type": "string"}, "agentProduct": {"type": "string"},
+                                                               "modelName": {"type": "string"}, "modelVersion": {"type": "string"},
+                                                               "modelVersionStatus": {"enum": ["reported", "unavailable"]}},
+                                                "required": ["actorKind"], "additionalProperties": False}},
                   "additionalProperties": False}
 
 PAPYRUS_DESCRIPTION = (
@@ -817,6 +824,9 @@ PAPYRUS_DESCRIPTION = (
 PAPYRUS_WRITE_DESCRIPTION = (
     "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (approve, reject, set-rating, save-revision, request-publish, answer). "
     "Read first with papyrus: `show` returns the `--version-id` and `--revision` every write must quote, and a stale one is refused with `stale_revision`. "
+    "Provide provenance when editing stories. AI must declare actorKind agent, executionMode interactive or autonomous, agentVendor, agentProduct, "
+    "modelName and modelVersionStatus. Send modelVersion for a reported version. Use unavailable if the provider withholds it. "
+    "An AI acting for a person still declares itself an agent. "
     "Pass `command` or `argv`; put Story Markdown in `body`, never in the command line. Run `<group> <verb> --help` on papyrus for flags. "
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`.")
 
@@ -905,7 +915,15 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
     except CommandLineError as error:
         return error.envelope()
     try:
-        result = run_command(principal, verb, parsed.arguments, staff=staff)
+        from .story_provenance import declaration, editing_as
+        actor = None
+        if "provenance" in arguments or (verb.noun == "stories" and verb.access == "write"):
+            try:
+                actor = declaration(arguments.get("provenance"), agent_only=principal.is_agent)
+            except ValueError as error:
+                return CommandLineError("invalid_provenance", str(error), usage_line(verb)).envelope()
+        with editing_as(actor):
+            result = run_command(principal, verb, parsed.arguments, staff=staff)
     except Exception as error:
         try:
             error.papyrus_usage = usage_line(verb)

@@ -115,7 +115,8 @@ def _signing_in_notes() -> list[str]:
 
 
 def _top_help() -> str:
-    return "\n".join([render_help((), cli_runnable, surface="cli"), *_signing_in_notes()])
+    return "\n".join([render_help((), cli_runnable, surface="cli"), *_signing_in_notes(),
+                      "", "Story editing: set PAPYRUS_PROVENANCE once per shell session. See papyrus guide provenance."])
 
 
 def _guide_text(topic: str | None, as_json: bool) -> tuple[Any, str]:
@@ -283,11 +284,23 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     choice = None if (client is not None or verb.local or verb.before_site_checks) else _site_for(verb, parsed.site)
     # --- end PPY-7f1d9e ---
     principal = _principal(verb, choice, parsed.arguments)
+    from .story_provenance import cli_declaration, editing_as
+    actor = None
+    if verb.noun == "stories" and verb.access == "write":
+        try:
+            from dataclasses import replace
+
+            actor = cli_declaration()
+            if actor["actorKind"] == "agent":
+                principal = replace(principal, is_agent=True)
+        except ValueError as error:
+            raise _failure("invalid_provenance", str(error), verb) from error
     if verb.cli_function:
-        return _call_function(verb, parsed.arguments["argv"])
+        with editing_as(actor):
+            return _call_function(verb, parsed.arguments["argv"])
     client = client or (None if verb.local else graphql_authoring.create_authoring_client()[0])   # a local verb runs with no site and no sign-in
     try:
-        with request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
+        with editing_as(actor), request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
             result = run_command(principal, verb, parsed.arguments, staff=_staff(client, verb))
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None

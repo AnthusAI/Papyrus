@@ -1169,8 +1169,13 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
         import boto3
         dynamodb = boto3.client("dynamodb")
     def persist(lineage_id, current_id, record):
-        persist_agent_story_version(client, os.environ.get("PAPYRUS_ITEM_TABLE", ""), dynamodb, lineage_id, current_id, current["updatedAt"], record)
-    record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor=story_command_caller(identity, client).draft_actor, change_reason=reason,
+        persist_agent_story_version(client, os.environ.get("PAPYRUS_ITEM_TABLE", ""), dynamodb, lineage_id, current_id, current["updatedAt"], record,
+                                    activity_table=os.environ.get("PAPYRUS_STORY_ACTIVITY_TABLE", ""))
+    from papyrus_content.story_provenance import editing_as, verified_declaration
+    who = story_command_caller(identity, client)
+    actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
+    with editing_as(actor):
+        record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor=who.draft_actor, change_reason=reason,
                                 expected_current_id=expected, atomic_persist=persist, skip_media=True)
     # A successful transaction must always be reported as saved even if the subsequent check fails.
     try:
@@ -1218,6 +1223,7 @@ def story_command_services(client) -> "Services":
     return Services(
         publish=publish_item_action, unpublish=unpublish_item_action, project=lambda c, item_id: project_item_action(c, item_id, unpublished=True),
         schedule=schedule_service, projector=lambda c: load_projector(os.environ), dynamodb=boto3.client("dynamodb"), item_table=os.environ.get("PAPYRUS_ITEM_TABLE", ""),
+        activity_table=os.environ.get("PAPYRUS_STORY_ACTIVITY_TABLE", ""),
         media_bucket=(os.environ.get("PAPYRUS_MEDIA_BUCKET_NAME") or "").strip() or None, s3=boto3.client("s3"), rerender=rerender,
         tenant_id=current_tenant_context().tenant_id,
     )
@@ -1232,8 +1238,17 @@ def story_command_action(arguments: dict, event: dict, *, client=None, services=
     _require_agent_staff(identity)
     client = client or authoring_client()
     who = story_command_caller(identity, client)
-    return run_story_operation(str(arguments.get("operation") or ""), arguments.get("arguments") or {}, client, Caller(who.actor, who.person, who.lane),
-                               services or story_command_services(client))
+    from papyrus_content.story_operations import OPERATIONS
+    from papyrus_content.story_provenance import editing_as, verified_declaration
+
+    name = str(arguments.get("operation") or "")
+    operation = OPERATIONS.get(name)
+    provenance = None
+    if operation and operation.writes:
+        provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
+    with editing_as(provenance):
+        return run_story_operation(name, arguments.get("arguments") or {}, client, Caller(who.actor, who.person if (provenance or {}).get("actorKind") == "person" else None, who.lane),
+                                   services or story_command_services(client))
 # --- end stories group ----------------------------------------------------------------------------------------------------------------------
 
 

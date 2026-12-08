@@ -10,6 +10,9 @@ class StaffStoryWrites:
           agentSaveStoryDraft(input: $input)
         }"""
         payload = {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId, "body": body, "reason": reason}
+        from .story_provenance import current_provenance
+        if current_provenance() is not None:
+            payload["provenance"] = current_provenance()
         if frontMatter is not None:
             payload["frontMatter"] = frontMatter
         result = self.client.graphql(query, {"input": json.dumps(payload)})["agentSaveStoryDraft"]
