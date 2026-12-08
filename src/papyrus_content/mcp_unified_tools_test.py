@@ -70,6 +70,15 @@ def test_papyrus_refuses_a_write_and_names_papyrus_write():
     assert staff.calls == []
 
 
+def test_the_wrong_tool_is_named_before_missing_flags_are():
+    staff = Recorder()
+    answer = run(staff, "papyrus", command="stories set-rating story-1 --stars 3")
+    assert answer["error"]["code"] == "wrong_tool" and "Run it with papyrus_write." in answer["error"]["message"]
+    assert run(staff, "papyrus_write", command="stories show")["error"]["code"] == "wrong_tool"
+    assert run(staff, "papyrus", command="stories set-rating story-1")["error"]["code"] == "wrong_tool"
+    assert staff.calls == []
+
+
 def test_papyrus_write_refuses_a_read_and_names_papyrus():
     answer = run(Recorder(), "papyrus_write", command="stories show s1")
     assert (answer["error"]["code"], answer["error"]["message"]) == ("wrong_tool", "papyrus stories show reads. Run it with papyrus.")

@@ -886,7 +886,7 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
     try:
         command, argv, body, site = _unified_input(arguments)
         tokens = argv if argv is not None else tokenize(command or "")
-        parsed = parse_command(tokens, body=body, site=site, runnable=lambda verb: _runnable(verb, staff))
+        parsed = parse_command(tokens, body=body, site=site, runnable=lambda verb: _runnable(verb, staff), tool=name)
         if parsed.site is not None and _normal_site(parsed.site) not in staff.site_names:
             names = sorted(staff.site_names)
             raise CommandLineError("unknown_site", f"This server serves {names[0]} only; omit --site." if names else "This server serves one site; omit --site.", "papyrus help")
@@ -899,9 +899,6 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
             raise CommandLineError("forbidden", "CLI-only command.", usage_line(verb))
         if verb.lane == SYSTEM_READ and not getattr(staff, "site_admin", False):
             raise CommandLineError("forbidden", f"papyrus {verb.words} is for the site's admin group (admin). Ask an admin, or run it on the command line with operator credentials.", usage_line(verb))
-        if (name == "papyrus") != (verb.access == "read"):
-            other = "papyrus_write" if verb.access == "write" else "papyrus"
-            raise CommandLineError("wrong_tool", f"papyrus {verb.words} {'writes' if verb.access == 'write' else 'reads'}. Run it with {other}.", usage_line(verb))
     except CommandLineError as error:
         return error.envelope()
     try:

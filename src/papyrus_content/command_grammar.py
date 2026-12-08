@@ -281,8 +281,16 @@ def _guide(tokens: list[str], site: str | None) -> Guide:
     raise CommandLineError("invalid_argument", "guide takes --list or one topic name.", GUIDE_USAGE)
 
 
+def _require_tool(verb: Verb, tool: str | None) -> None:
+    if tool is not None and (tool == "papyrus") != (verb.access == "read"):
+        other = "papyrus_write" if verb.access == "write" else "papyrus"
+        raise CommandLineError("wrong_tool", f"papyrus {verb.words} {'writes' if verb.access == 'write' else 'reads'}. Run it with {other}.", usage_line(verb))
+
+
 def parse_command(tokens: list[str], *, body: str | None = None, site: str | None = None,
-                  runnable: Callable[[Verb], bool] = _always, cli: bool = False) -> Run | Help | Guide:
+                  runnable: Callable[[Verb], bool] = _always, cli: bool = False, tool: str | None = None) -> Run | Help | Guide:
+    """``tool`` names the hosted tool that runs the command (``papyrus`` reads, ``papyrus_write`` writes). A verb for the other tool is refused with ``wrong_tool``
+    as soon as it is resolved, before its flags are checked, so a caller is told to switch tools before it is told what else is missing."""
     tokens = list(tokens)
     if tokens and tokens[0] == "papyrus":
         tokens = tokens[1:]
@@ -320,11 +328,13 @@ def parse_command(tokens: list[str], *, body: str | None = None, site: str | Non
     if top is not None:
         if not runnable(top):
             raise CommandLineError("unavailable", f"papyrus {top.words} is not available on this site.", usage_line(top, cli))
+        _require_tool(top, tool)
         return Run(top, _arguments(top, tokens[1:], body, cli), site)
     # --- end CLI front end ---
     group, sub, verb = _resolve(tokens[:3], runnable, partial=True)
     if verb is None:
         return Help(tuple(word for word in (group, sub) if word), site)
+    _require_tool(verb, tool)
     return Run(verb, _arguments(verb, tokens[len(verb.path):], body, cli), site)
 
 
