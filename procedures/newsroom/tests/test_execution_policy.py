@@ -832,3 +832,18 @@ def test_names_cdk_and_amplify_generate_without_a_newsroom_stem_are_allowed():
     assert any(r.endswith(":role/*-NONE") for r in as_list(create["Resource"])) and "iam:PermissionsBoundary" in json.dumps(create["Condition"])
     (passes,) = [st for st in resolved if st.get("Sid") == "IamPassNewsroomRolesToServices"]
     assert any(r.endswith(":role/*-NONE") for r in as_list(passes["Resource"])) and "iam:PassedToService" in json.dumps(passes["Condition"])
+
+
+def test_event_source_mappings_are_tagged_by_the_amplify_app_tag_not_by_function_arn():
+    # lambda:TagResource, UntagResource and ListTags on an event source mapping carry no lambda:FunctionArn, so a statement conditioned on it never
+    # allows them; the first dedicated build (2026-12-08) failed creating the reference word stream's tagged mapping.
+    by_sid = {st.get("Sid"): st for st in statements("AllowDataAndCompute", "AllowEdgeIdentityAndIam")}
+    function_keyed = by_sid["LambdaEventSourceMappingsOfNewsroomFunctions"]
+    assert not {"lambda:TagResource", "lambda:UntagResource", "lambda:ListTags"} & set(as_list(function_keyed["Action"]))
+    on_create, upkeep = by_sid["LambdaEventSourceMappingTagsOnCreate"], by_sid["LambdaEventSourceMappingTagUpkeep"]
+    assert as_list(on_create["Action"]) == ["lambda:TagResource"]
+    assert on_create["Condition"] == {"StringLike": {"aws:RequestTag/amplify:app-id": PARAMS["AmplifyAppId"]}}
+    assert set(as_list(upkeep["Action"])) == {"lambda:TagResource", "lambda:UntagResource", "lambda:ListTags"}
+    assert upkeep["Condition"] == {"StringLike": {"aws:ResourceTag/amplify:app-id": PARAMS["AmplifyAppId"]}}
+    for st in (on_create, upkeep):
+        assert st["Resource"] == f"arn:aws:lambda:*:{ACCOUNT}:event-source-mapping:*"
