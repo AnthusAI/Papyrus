@@ -334,6 +334,17 @@ class Verb:
     # True: the verb runs before the checkout root guard and before any --site check (login, logout, whoami, doctor and links always did).
     before_site_checks: bool = False
     # --- end operator and session groups ---
+    # An operator verb that can also run entirely on this machine: given this flag (and none of ``cloud_with``), it reads and writes only local files, so it needs no
+    # AWS credentials (system pages project --from-dir DIR --out DIR).
+    local_with: str = ""
+    cloud_with: tuple[str, ...] = ()
+
+    def runs_locally(self, argv) -> bool:
+        """True when this run touches nothing but local files: a local verb, or ``local_with`` given without any of ``cloud_with``."""
+        if self.local:
+            return True
+        flags = {str(word).split("=", 1)[0] for word in (argv or ()) if str(word).startswith("--")}
+        return bool(self.local_with) and self.local_with in flags and not flags & set(self.cloud_with)
 
     @property
     def path(self) -> tuple[str, ...]:

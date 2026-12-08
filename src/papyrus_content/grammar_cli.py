@@ -181,7 +181,7 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
     # --- PPY-7f1d9e: a wrapped command that is given its own --auth (system content export-published --auth guest) chooses its own lane ---
     own_lane = bool(verb.cli_function) and "--auth" in (arguments.get("argv") or ())
     # --- end PPY-7f1d9e ---
-    if verb.lane == OPERATOR_WRITE and not operator and not own_lane:
+    if verb.lane == OPERATOR_WRITE and not operator and not own_lane and not verb.runs_locally(arguments.get("argv")):
         raise _failure("forbidden", f"papyrus {verb.words} is an operator command. Run it with AWS credentials: papyrus --auth iam {verb.words} …", verb)
     subject = "operator" if operator else None
     if subject is None and choice is not None:
