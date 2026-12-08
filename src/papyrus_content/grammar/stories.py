@@ -25,8 +25,9 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:create", "stories", "create", "Write & Edit", "Create a Story at the idea, assignment or reporting stage.",
          "Create a new Story and its checklist; it always makes a new one, so search first. --type sets the Story type (article, post); without it the site's default applies. "
          "--section names the section by id, slug or name. --stage is idea (the default), assignment or reporting. --summary is one line about the Story. "
-         "--reference is the id of the Reference the Story is based on; it is linked as based_on. Prints the new Story's id, version-id and revision.",
-         ('papyrus stories create --title "School board votes on budget" --section news --reference ref-1',)),
+         "--reference is the id of the Reference the Story is based on; it is linked as based_on. --with-assignment also opens a reporting assignment for it; if that fails the Story and its reference stay and the answer says so. "
+         "--type is checked against the site's types where the site's projection.json can be read (run from the site checkout or set PAPYRUS_SITE_STATIC_DIR). Prints the new Story's id, version-id and revision, then the next step.",
+         ('papyrus stories create --title "School board votes on budget" --section news --reference ref-1', 'papyrus stories create --title "Council vote" --with-assignment')),
     Verb("stories:save-draft", "stories", "save-revision", "Write & Edit", "Save a new version of a Story's text.",
          "Save a new immutable version of a Story. --version-id is the current version-id that stories show printed; if the Story has changed since, the save is refused as a stale revision, so read the Story again and retry. --reason says why the text changed. Give the Markdown in the tool's body field rather than the command line. --front-matter replaces the YAML front matter. A Story whose text has pictures cannot be revised this way.",
          ('papyrus stories save-revision story-1 --version-id v-3 --reason "Tighten the opening"',), positionals=(ID,), flags=REV_FLAGS, body="body"),
@@ -152,17 +153,57 @@ def _console_rows(command: str, lineage: str, version_id: str, note: str) -> lis
     return console_row_lines("stories", command, lambda base: story_links(base, lineage, version_id, note))
 
 
+def _type_note(command: str, arguments: dict) -> list[str]:
+    """A ``--type`` that could not be checked says so (a site's list is read from its checkout), so a person is not told it was validated."""
+    from ..story_types import offered_story_types
+
+    name = arguments.get("type")
+    if not name or offered_story_types():
+        return []
+    return [f"stories\t{command}\tnote\t{name} was not checked against the site's list of types (run from the site checkout or set PAPYRUS_SITE_STATIC_DIR)"]
+
+
+def _follow_up_lines(result: dict) -> list[str]:
+    from ..story_next_commands import follow_up_lines
+
+    return follow_up_lines(result)
+
+
 def _create_lines(result: dict, arguments: dict) -> list[str]:
     lineage, version = result["lineageId"], result["versionId"]
-    return ["\t".join(["stories", "create", "created", version]), "\t".join(["stories", "create", "lineage", lineage]),
-            *_console_rows("create", lineage, version, "editor page of the first version")]
+    lines = [*_type_note("create", arguments), "\t".join(["stories", "create", "created", version]), "\t".join(["stories", "create", "lineage", lineage]),
+             *_console_rows("create", lineage, version, "editor page of the first version")]
+    reference = result.get("reference")
+    if reference and reference.get("error"):
+        lines.append(f"stories\tcreate\tnot attached\t{arguments.get('reference')}\t{reference['error']}")
+    elif reference:
+        lines.append(f"stories\tcreate\tbased on\t{reference['referenceLineageId']}")
+    assignment = result.get("assignment")
+    if assignment and assignment.get("created"):
+        lines.append("\t".join(["stories", "create", "assignment", assignment["id"], assignment["assignmentTypeKey"]]))
+    elif assignment:
+        lines.append(f"stories\tcreate\tsummary\tStory created (lineage {lineage}); assignment NOT created: {assignment['error']}")
+        lines.append(f"stories\tcreate\tretry\t{assignment['retry']}")
+    return [*lines, *_follow_up_lines(result)]
+
+
+def _update_lines(result: dict, arguments: dict) -> list[str]:
+    import json
+
+    return [*_type_note("update", arguments), json.dumps(result, indent=2, ensure_ascii=False, default=str)]
+
+
+def _move_stage_lines(result: dict, arguments: dict) -> list[str]:
+    lineage = result.get("lineageId") or arguments.get("lineageId", "")
+    return ["\t".join(["stories", "move-stage", lineage, str(result.get("stage")), "write"]),
+            "\t".join(["stories", "move-stage", "moved" if result.get("changed") else "unchanged", str(result.get("from")), str(result.get("stage"))]), *_follow_up_lines(result)]
 
 
 def _save_from_files_lines(result: dict, arguments: dict) -> list[str]:
     lineage = result["lineageId"]
     return ["\t".join(["stories", "save-revision-from-files", lineage, f"version {result['versionNumber']}", result["versionId"]]),
             *_console_rows("save-revision-from-files", lineage, result["versionId"], f"editor page of the version just saved (version {result['versionNumber']})"),
-            *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or [])]
+            *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or []), *_follow_up_lines(result)]
 
 
 def _show_lines(result: dict, arguments: dict) -> list[str]:
@@ -222,6 +263,8 @@ def _rating_lines(result: dict, arguments: dict) -> list[str]:
 
 TEXT_RENDERERS = {
     "stories create": _create_lines,
+    "stories update": _update_lines,
+    "stories move-stage": _move_stage_lines,
     "stories save-revision-from-files": _save_from_files_lines,
     "stories show": _show_lines,
     "stories list-versions": _versions_lines,

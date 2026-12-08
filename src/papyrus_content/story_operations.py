@@ -184,7 +184,9 @@ def _revision_of(row: dict) -> str | None:
 
 def require_current(client: Any, lineage: str, expected_id: str, expected_revision: str | None = None) -> dict:
     """The Story's one current version row, when it is the version (and, when given, the revision) the caller read; else ``stale_version``."""
-    current = [row for row in _versions(client, lineage) if row.get("versionState") == "current"]
+    from .story_reporting import working_rows
+
+    current = working_rows(_versions(client, lineage))   # a Story never saved has only its first version, written as a draft
     if len(current) != 1 or current[0]["id"] != expected_id or (expected_revision is not None and _revision_of(current[0]) != expected_revision):
         raise Refused(STALE_VERSION, "The Story changed since you read it. Read it again and retry with the new version-id and revision.")
     return current[0]
@@ -236,7 +238,7 @@ def conditional_update_current(services: Services, row: dict, fields: dict) -> N
     if not services.item_table or not row.get("updatedAt"):
         raise ValueError("A current version revision and Item table are required.")
     names = {"#state": "versionState", "#updated": "updatedAt", "#tenant": "tenantId"}
-    values: dict[str, Any] = {":current": "current", ":expected": row["updatedAt"]}
+    values: dict[str, Any] = {":current": "current", ":draft": "draft", ":expected": row["updatedAt"]}
     sets, removes = [], []
     for index, (key, value) in enumerate(item for item in fields.items() if item[0] != "id"):
         names[f"#f{index}"] = key
@@ -253,7 +255,7 @@ def conditional_update_current(services: Services, row: dict, fields: dict) -> N
     try:
         services.dynamodb.transact_write_items(TransactItems=[{"Update": {
             "TableName": services.item_table, "Key": _encode({"id": row["id"]}), "UpdateExpression": expression,
-            "ConditionExpression": f"#state = :current AND #updated = :expected AND {tenant}",
+            "ConditionExpression": f"(#state = :current OR #state = :draft) AND #updated = :expected AND {tenant}",
             "ExpressionAttributeNames": names, "ExpressionAttributeValues": _encode(values)}}])
     except Exception as error:   # noqa: BLE001
         _stale_if_condition_failed(error)
@@ -263,7 +265,7 @@ def conditional_update_current(services: Services, row: dict, fields: dict) -> N
 def _delete_current(services: Services, row: dict) -> None:
     """The commit point of a delete: the current row goes only while it is still current with the revision the caller read."""
     names = {"#state": "versionState", "#updated": "updatedAt", "#tenant": "tenantId"}
-    values: dict[str, Any] = {":current": "current", ":expected": row["updatedAt"]}
+    values: dict[str, Any] = {":current": "current", ":draft": "draft", ":expected": row["updatedAt"]}
     tenant = "attribute_not_exists(#tenant)"
     if services.tenant_id:
         values[":tenant"] = services.tenant_id
@@ -271,7 +273,7 @@ def _delete_current(services: Services, row: dict) -> None:
     try:
         services.dynamodb.transact_write_items(TransactItems=[{"Delete": {
             "TableName": services.item_table, "Key": _encode({"id": row["id"]}),
-            "ConditionExpression": f"#updated = :expected AND #state = :current AND {tenant}",
+            "ConditionExpression": f"#updated = :expected AND (#state = :current OR #state = :draft) AND {tenant}",
             "ExpressionAttributeNames": names, "ExpressionAttributeValues": _encode(values)}}])
     except Exception as error:   # noqa: BLE001
         _stale_if_condition_failed(error)
@@ -322,7 +324,17 @@ def _create(client: Any, arguments: dict, caller: Caller, services: Services) ->
         answer["triggers"] = deliver_from_environment(client, lineage)
     except Exception as error:   # noqa: BLE001 - a Story is never un-created by its triggers
         answer["triggers"] = {"error": f"{type(error).__name__}: {str(error)[:200]}"}
-    return answer
+    return {**answer, **_follow_up(client, lineage)}
+
+
+def _follow_up(client: Any, lineage: str) -> dict:
+    """The Story's checklist brought up to date and the next step, after a write that changes its stage or starts it (never a reason to refuse the write)."""
+    from .story_next_commands import follow_up
+
+    try:
+        return follow_up(client, lineage)
+    except Exception as error:   # noqa: BLE001 - the write has happened; the reminder is advice
+        return {"nextSteps": {"error": f"{type(error).__name__}: {str(error)[:200]}"}}
 
 
 def _front_matter_text(row: dict) -> str | None:
@@ -415,7 +427,7 @@ def _move(client: Any, lineage: str, arguments: dict, caller: Caller, services: 
             deliver_from_environment(client, lineage)
         except Exception as error:   # noqa: BLE001 - a stage change is never undone by its triggers
             answer["triggers"] = {"error": f"{type(error).__name__}: {str(error)[:200]}"}
-    return answer
+    return {**answer, **_follow_up(client, lineage)}
 
 
 def _move_stage(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:

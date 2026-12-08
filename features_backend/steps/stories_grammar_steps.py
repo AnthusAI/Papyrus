@@ -354,3 +354,187 @@ def changed_then_delete(context):
 @then("the delete is refused as stale and the Story is still there")
 def stale_delete(context):
     assert error_code(context.answer) == "stale_version" and LINEAGE in context.world.client.tables["Item"]
+
+
+# --- a Story that was only created, what a write leaves to say, create --with-assignment and the type check --------------------------------------
+CREATED = {"ok": True, "lineageId": "story-9", "versionId": "story-9-v1", "revision": '["2026-12-07T10:00:00Z",null]'}
+
+
+def _row_of(context):
+    return context.world.client.tables["Item"][context.created["versionId"]]
+
+
+@given("a Story that was created and never saved")
+def never_saved(context):
+    context.world = World()
+    context.created = context.world.run("create", title="Fresh idea", stage="idea")
+    assert context.created["ok"] is True and _row_of(context)["versionState"] == "draft", context.created
+
+
+@when("the editor reads it, moves it to the next stage and then retitles it")
+def read_move_retitle(context):
+    from papyrus_content.mcp_tools import StaffReads
+
+    class Reading(StaffReads):
+        def _story_versions(self, lineage_id):
+            return self.client.list_by_index("itemsByLineageAndVersion", lineage_id)
+
+    lineage, version = context.created["lineageId"], context.created["versionId"]
+    context.read = Reading(context.world.client)._story_current(Principal("staff", "cli"), lineageId=lineage)
+    context.moved = context.world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.created["revision"], stage="assignment")
+    context.retitled = context.world.run("update", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.moved["revision"], title="Fresh idea, retitled")
+
+
+@then("each answers with the version it quoted instead of a stale version")
+def not_stale(context):
+    version = context.created["versionId"]
+    assert context.read["story"]["id"] == version, context.read
+    assert context.moved["ok"] is True and context.moved["versionId"] == version, context.moved
+    assert context.retitled["ok"] is True and context.retitled["changed"] is True, context.retitled
+
+
+@then("the retitle is the Story's second version and the first is superseded")
+def second_version(context):
+    table = context.world.client.tables["Item"]
+    assert context.retitled["versionNumber"] == 2 and table[context.created["versionId"]]["versionState"] == "superseded"
+    assert table[context.retitled["versionId"]]["versionState"] == "current"
+
+
+@when("the editor moves it to the next stage and then saves a new version from files")
+def move_then_save(context):
+    from unittest import mock
+
+    from papyrus_content import story_checklist, story_commands
+
+    synced = []
+    original = story_checklist.sync_quietly
+
+    def recording(client, lineage, **kwargs):
+        synced.append(lineage)
+        return original(client, lineage, **kwargs)
+
+    lineage, version = context.created["lineageId"], context.created["versionId"]
+    client, create_record = context.world.client, context.world.client.create_record
+    client.create_record = lambda model, payload: create_record(model, {**payload, "updatedAt": payload.get("updatedAt") or NOW})   # the store stamps every row it writes
+    context.add_cleanup(lambda: setattr(client, "create_record", create_record))
+    with mock.patch.object(story_checklist, "sync_quietly", recording), \
+            mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"notChecked": "test"}), \
+            mock.patch("papyrus_content.story_triggers.deliver_from_environment"):
+        context.moved = context.world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.created["revision"], stage="assignment")
+        context.after_move = list(synced)
+        context.saved = story_commands.save_version(context.world.client, lineage, expected=version, body="A second version.\n", reason="Tighten")
+    context.synced = synced
+
+
+@then("the creation, the move and the save each answer with the next step as commands the grammar accepts")
+def next_step_commands(context):
+    import shlex
+
+    from papyrus_content.story_next_commands import SAMPLE_VALUES
+
+    for answer in (context.created, context.moved, context.saved):
+        steps = answer["nextSteps"]
+        assert steps["next"] and steps["suggest"], answer
+        for entry in steps["suggest"]:
+            line = " ".join([entry["command"], *(f"{flag} {shlex.quote(SAMPLE_VALUES[flag])}" for flag in entry["needs"])])
+            assert isinstance(parse_command(tokenize(line), body="x" if entry["body"] else None), Run), line
+
+
+@then("the checklist was brought up to date by the move and by the save")
+def checklist_synced(context):
+    lineage = context.created["lineageId"]
+    assert context.after_move and set(context.after_move) == {lineage}, context.after_move
+    assert len(context.synced) > len(context.after_move) and set(context.synced) == {lineage}, context.synced
+
+
+@then("the text output of each prints the next step")
+def prints_next(context):
+    from papyrus_content.grammar.stories import _create_lines, _move_stage_lines, _save_from_files_lines
+
+    for lines in (_create_lines(context.created, {}), _move_stage_lines(context.moved, {}), _save_from_files_lines(context.saved, {})):
+        assert any(line.startswith("next\t") for line in lines) and any(line.startswith("suggest\t") for line in lines), lines
+
+
+@when("the editor creates a Story with an assignment")
+def create_with_assignment(context):
+    from unittest import mock
+
+    context.site.answer = CREATED
+    context.options = []
+
+    def made(client, options):
+        context.options.append(options)
+        return {"assignmentId": "assignment-1", "assignmentTypeKey": "reporting.candidate", "queueKey": "reporting:news:exploratory", "status": "open"}
+
+    with mock.patch("papyrus_content.assignments_workflow.create_reporting_assignment", made):
+        context.answer = unified(context.staff, "papyrus_write", "stories create --title 'Council vote' --section news --type post --with-assignment")
+
+
+@then("the Story is created without the flag being sent to the site and the reporting assignment names it")
+def created_with_assignment(context):
+    assert context.answer["ok"] is True and context.answer["result"]["assignment"]["id"] == "assignment-1", context.answer
+    sent_to_site = [json.loads(variables["input"]) for query, variables in context.site.requests if "storyCommand(" in query]
+    assert sent_to_site[0]["arguments"] == {"title": "Council vote", "section": "news", "type": "post"}, sent_to_site
+    assert context.options[0]["content-item"] == "story-9" and context.options[0]["type"] == "reporting.candidate"
+
+
+@when("the editor creates a Story with an assignment that cannot be opened")
+def create_with_failing_assignment(context):
+    from unittest import mock
+
+    context.site.answer = CREATED
+
+    def refuse(client, options):
+        raise ValueError("Unknown NewsroomSection for --section news.")
+
+    with mock.patch("papyrus_content.assignments_workflow.create_reporting_assignment", refuse):
+        context.answer = unified(context.staff, "papyrus_write", "stories create --title 'Council vote' --section news --with-assignment")
+
+
+@then("the Story is created and the answer says the assignment was not created and how to retry")
+def assignment_failed(context):
+    result = context.answer["result"]
+    assert context.answer["ok"] is True and result["lineageId"] == "story-9" and result["assignment"]["created"] is False, context.answer
+    assert "Unknown NewsroomSection" in result["assignment"]["error"] and result["assignment"]["retry"].startswith("papyrus assignments create story-9 --kind reporting")
+
+
+@then("the text output says so")
+def text_says_so(context):
+    from papyrus_content.grammar.stories import _create_lines
+
+    lines = _create_lines(context.answer["result"], {})
+    assert any("assignment NOT created" in line for line in lines) and any(line.startswith("stories\tcreate\tretry\tpapyrus assignments create") for line in lines), lines
+
+
+@given('a checkout of a site that offers the types "{first}" and "{second}"')
+def checkout_with_types(context, first, second):
+    import tempfile
+    from pathlib import Path
+    from unittest import mock
+
+    folder = Path(tempfile.mkdtemp())
+    (folder / "projection.json").write_text(json.dumps({"storyTypes": {"default": first, "types": [first, second]}}))
+    patch = mock.patch.dict("os.environ", {"PAPYRUS_SITE_STATIC_DIR": str(folder)})
+    patch.start()
+    context.add_cleanup(patch.stop)
+    context.site = Site(CREATED)
+    context.staff = Staff(context.site)
+
+
+@when('the editor creates a Story of type "{name}" and updates a Story to type "{same}"')
+def create_and_update_with_type(context, name, same):
+    from papyrus_content.mcp_tools import InvalidArgument
+
+    context.refusals = []
+    for call in (lambda: context.staff.story_create(Principal("staff", "cli"), title="T", type=name),
+                 lambda: context.staff.story_update(Principal("staff", "cli"), lineageId="s", expectedCurrentVersionId="v", expectedRevision="r", type=same)):
+        try:
+            call()
+        except InvalidArgument as error:
+            context.refusals.append(error.message)
+
+
+@then("both are refused naming the types the site offers and nothing is sent to the site")
+def types_refused(context):
+    assert len(context.refusals) == 2 and all("not one of this site's Story types (article, post)" in message for message in context.refusals), context.refusals
+    assert not [request for request in context.site.requests if "storyCommand(" in request[0]]

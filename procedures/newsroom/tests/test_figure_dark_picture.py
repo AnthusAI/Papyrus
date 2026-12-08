@@ -126,7 +126,7 @@ def save(tmp_path: Path, *, environment: dict | None = None, records=None):
 def test_a_save_warns_and_still_saves_by_default(tmp_path):
     make_figure(tmp_path / "pictures", dark=False)
     answer, failure, client = save(tmp_path)
-    assert failure is None and any("figure-light-only" in warning for warning in answer["warnings"]) and len(client.tables["Item"]) == 2
+    assert failure is None and any("figure-light-only" in warning for warning in answer["warnings"]) and len([row for row in client.tables["Item"].values() if row.get("lineageId") == LINEAGE]) == 2   # the Story's two versions; the save also writes its checklist rows
 
 
 def test_a_save_refuses_when_the_environment_asks_and_writes_nothing(tmp_path):

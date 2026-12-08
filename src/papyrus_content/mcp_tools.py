@@ -202,6 +202,7 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
     return operation(principal, command.operation, arguments) if command.operation else operation(principal, **arguments)
 
 
+from .story_reporting import working_rows
 from .mcp_story_writes import StaffStoryWrites
 from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
 from .mcp_reference_curation import StaffReferenceCuration   # references and knowledge (PPY-617c64, PPY-08bb30)
@@ -336,7 +337,7 @@ class StaffReads(
             if not rows:
                 raise NotFound(f"Version {version} of Story {_shown(lineageId)} was not found.")
             return {"story": _story_fields(rows[0])}
-        current = [row for row in self._story_versions(lineageId) if row.get("versionState") == "current"]
+        current = working_rows(self._story_versions(lineageId))
         if not current:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(current) != 1:
@@ -409,7 +410,7 @@ class StaffReads(
         return {"links": {"references": references, "concepts": concepts}}
 
     def _story_current(self, principal: Principal, *, lineageId: str) -> dict:
-        rows = [row for row in self._story_versions(lineageId) if row.get("versionState") == "current"]
+        rows = working_rows(self._story_versions(lineageId))
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(rows) != 1:
@@ -502,7 +503,7 @@ class StaffReads(
         from .item_stars import item_stars
         from .newsroom_process import _metadata_of, assess
         versions = self._story_versions(lineageId)
-        rows = [row for row in versions if row.get("versionState") == "current"]
+        rows = working_rows(versions)
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(rows) != 1:

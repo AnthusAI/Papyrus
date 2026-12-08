@@ -34,13 +34,49 @@ class StaffStoryCommands:
         return result
 
     # --- Write & Edit --------------------------------------------------------------------------------------------------------------------------
-    def story_create(self, principal, *, title, type=None, section=None, stage=None, summary=None, reference=None) -> dict:
-        return self._story_operation(principal, "create", {"title": title, "type": type, "section": section, "stage": stage, "summary": summary, "reference": reference})
+    def _checked_type(self, value):
+        """The ``--type`` of a command, checked against the site's own list of Story types where this process can read it (a checkout's ``projection.json``)."""
+        from .story_types import checked_story_type
+
+        if value is None:
+            return None
+        try:
+            return checked_story_type(value)
+        except ValueError as error:
+            raise _tools().InvalidArgument(str(error), field="type") from None
+
+    def story_create(self, principal, *, title, type=None, section=None, stage=None, summary=None, reference=None, withAssignment=False) -> dict:
+        type = self._checked_type(type)
+        result = self._story_operation(principal, "create", {"title": title, "type": type, "section": section, "stage": stage, "summary": summary, "reference": reference})
+        if withAssignment:
+            result["assignment"] = self._assignment_for_new_story(principal, result["lineageId"], title=title, section=section, summary=summary or title)
+        return result
+
+    def _assignment_for_new_story(self, principal, lineage: str, *, title: str, section, summary: str) -> dict:
+        """The reporting assignment ``stories create --with-assignment`` opens for the Story just made. The Story and its references already exist, so a refusal is an answer
+        that says so and names the command that retries it, never an error that hides the Story."""
+        import contextlib
+        import io
+
+        from .assignments_workflow import create_reporting_assignment
+
+        who = f"agent:{principal.subject}" if getattr(principal, "is_agent", False) else getattr(principal, "subject", None) or "papyrus-cli"
+        options = {"title": title, "type": "reporting.candidate", "content-item": lineage, "summary": summary, "actor-label": who}   # the Story's type is not the Assignment's
+        if section:
+            options["section"] = section
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                made = create_reporting_assignment(self.client, options)
+        except Exception as error:   # noqa: BLE001 - the Story exists; say so and say how to retry
+            retry = f"papyrus assignments create {lineage} --kind reporting --title {json.dumps(title)}" + (f" --section {section}" if section else "")
+            return {"created": False, "error": (str(error).splitlines() or [type(error).__name__])[0], "retry": retry}
+        return {"created": True, "id": made["assignmentId"], "assignmentTypeKey": made["assignmentTypeKey"], "queueKey": made["queueKey"], "status": made["status"]}
 
     def story_update(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, title=None, subtitle=None, blurb=None, slug=None, section=None,
                      type=None, reason=None) -> dict:
         if not any(value is not None for value in (title, subtitle, blurb, slug, section, type)):
             raise _tools().InvalidArgument("Give at least one of title, subtitle, blurb, slug, section or type to change.")
+        type = self._checked_type(type)
         return self._story_operation(principal, "update", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId, "expectedRevision": expectedRevision,
                                                            "title": title, "subtitle": subtitle, "blurb": blurb, "slug": slug, "section": section, "type": type, "reason": reason})
 

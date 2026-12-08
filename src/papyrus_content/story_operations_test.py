@@ -54,7 +54,7 @@ class FakeDynamo:
             if kind in ("Update", "Delete"):
                 ok = row is not None
                 if ok and "#state = :current" in condition:
-                    ok = row.get("versionState") == values[":current"]
+                    ok = row.get("versionState") in ((values[":current"], values[":draft"]) if "#state = :draft" in condition else (values[":current"],))
                 if ok and "#updated = :updated" in condition:
                     ok = row.get("updatedAt") == values[":updated"]
                 if ok and "#updated = :expected" in condition:
@@ -442,3 +442,90 @@ def test_a_conditional_update_removes_fields_set_to_none_and_needs_a_revision():
     assert expression.startswith("SET #f0 = :f0") and "REMOVE #f1" in expression
     with pytest.raises(ValueError, match="revision"):
         story_operations.conditional_update_current(services, {"id": "x"}, {"stage": "idea"})
+
+
+# --- a Story that was created and never saved, and what a write leaves to say ----------------------------------------------------------------------
+
+def never_saved(world):
+    """A Story as ``stories create`` leaves it: its one version is a draft, no save has made a current one."""
+    created = world.run("create", title="Fresh idea", stage="idea")
+    assert created["ok"] is True, created
+    row = world.client.tables["Item"][created["versionId"]]
+    assert row["versionState"] == "draft"
+    return created, row
+
+
+def test_a_story_never_saved_is_updated_and_moved_by_the_verbs_that_quote_it():
+    world = World()
+    created, row = never_saved(world)
+    quote = {"lineageId": created["lineageId"], "expectedCurrentVersionId": row["id"], "expectedRevision": created["revision"]}
+    moved = world.run("move_stage", **quote, stage="assignment")
+    assert moved["ok"] is True and moved["changed"] is True and world.client.tables["Item"][row["id"]]["stage"] == "assignment", moved
+    again = {**quote, "expectedRevision": moved["revision"]}
+    updated = world.run("update", **again, title="Fresh idea, retitled")
+    assert updated["ok"] is True and updated["changed"] is True and updated["versionNumber"] == 2, updated
+    assert world.client.tables["Item"][row["id"]]["versionState"] == "superseded" and world.client.tables["Item"][updated["versionId"]]["versionState"] == "current"
+    stale = world.run("update", **again, title="Third")   # the old draft is superseded: quoting it is stale, as for any superseded version
+    assert error_code(stale) == "stale_version"
+
+
+def test_a_story_never_saved_is_read_by_show_and_next_steps():
+    from .mcp_tools import Principal, StaffReads
+
+    world = World()
+    created, row = never_saved(world)
+    class Reading(StaffReads):
+        def _story_versions(self, lineage_id):
+            return self.client.list_by_index("itemsByLineageAndVersion", lineage_id)
+
+    staff = Reading(world.client)
+    principal = Principal("staff", "cli")
+    shown = staff._story_current(principal, lineageId=created["lineageId"])
+    assert shown["story"]["id"] == row["id"]
+    assert staff.story_next(principal, lineageId=created["lineageId"])["procedure"]["steps"]
+
+
+def test_a_draft_beside_a_current_version_is_never_the_working_record():
+    from .story_reporting import working_rows
+
+    rows = [{"id": "a", "versionState": "superseded"}, {"id": "b", "versionState": "current"}, {"id": "c", "versionState": "draft"}]
+    assert [row["id"] for row in working_rows(rows)] == ["b"]
+    assert [row["id"] for row in working_rows(rows[:1] + rows[2:])] == ["c"]
+    assert working_rows(rows[:1]) == []
+
+
+def test_create_and_move_stage_bring_the_checklist_up_to_date_and_name_the_next_step():
+    from .story_checklist import read_steps
+
+    world = World()
+    created, row = never_saved(world)
+    lineage = created["lineageId"]
+    assert read_steps(world.client, lineage), "create makes the Story's checklist"
+    steps = created["nextSteps"]
+    assert steps["stage"] == "idea" and steps["next"]["key"] and steps["suggest"], steps
+    assert all(suggestion["command"].startswith("papyrus ") for suggestion in steps["suggest"])
+    seen = []
+    from . import story_checklist
+
+    original = story_checklist.sync_quietly
+    story_checklist.sync_quietly = lambda *args, **kwargs: (seen.append(args[1]), original(*args, **kwargs))[1]
+    try:
+        moved = world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=row["id"], expectedRevision=created["revision"], stage="assignment")
+    finally:
+        story_checklist.sync_quietly = original
+    assert seen and set(seen) == {lineage}, "a move brings the stored checklist up to date"
+    assert moved["nextSteps"]["stage"] == "assignment" and any("stories move-stage" in suggestion["command"] for suggestion in moved["nextSteps"]["suggest"]), moved["nextSteps"]
+    quoted = [suggestion["command"] for suggestion in moved["nextSteps"]["suggest"] if "move-stage" in suggestion["command"]][0]
+    assert f"--version-id {row['id']}" in quoted
+
+
+def test_a_failing_reminder_never_fails_the_write(monkeypatch):
+    from . import story_next_commands
+
+    def broken(client, lineage):
+        raise RuntimeError("no procedure")
+
+    monkeypatch.setattr(story_next_commands, "follow_up", broken)
+    world = World()
+    created = world.run("create", title="Fresh idea")
+    assert created["ok"] is True and created["nextSteps"]["error"].startswith("RuntimeError")

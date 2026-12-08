@@ -60,10 +60,10 @@ def is_legacy_route(words: list[str]) -> bool:
 
 
 def resolve(words: list[str]) -> list[str] | None:
-    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS, CLI_VERB_PATHS
+    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS
 
     # A moved group's legacy routes are still in the old route tree.
-    if (words[0] in CLI_GROUPS and not is_legacy_route(words)) or tuple(words[:2]) in CLI_VERB_PATHS:   # the words before the first flag name the command; its required flags come after
+    if words[0] in CLI_GROUPS and not is_legacy_route(words):   # the words before the first flag name the command; its required flags come after
         for size in (3, 2, 1):
             if tuple(words[:size]) in BY_PATH:
                 return list(words[:size])
@@ -84,11 +84,11 @@ def resolve(words: list[str]) -> list[str] | None:
 
 def usage_text(path: list[str]) -> str:
     from papyrus_content.command_grammar import GUIDE_USAGE, usage_line
-    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS, CLI_VERB_PATHS
+    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if ((path[0] in CLI_GROUPS and not is_legacy_route(path)) or tuple(path[:2]) in CLI_VERB_PATHS) and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
+    if (path[0] in CLI_GROUPS and not is_legacy_route(path)) and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
         return usage_line(BY_PATH[tuple(path)], True)
     entry = usage_for_path(path)
     return entry.render() if entry is not None else ""

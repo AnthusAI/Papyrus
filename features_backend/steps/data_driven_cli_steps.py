@@ -293,6 +293,24 @@ def create_story(context, title, section, stage):
     assert ran.status == 0, ran.text
 
 
+@when('the operator creates a story titled "{title}" in section "{section}" at stage "{stage}" with an assignment')
+def create_story_with_assignment(context, title, section, stage):
+    from stories_bridge import SiteOverFake, run_stories
+
+    site = SiteOverFake(context.backend, lane="cli-session", actor="Operator via cli", person=None)
+    with patch("papyrus_content.story_triggers.deliver_from_environment", return_value={}), patch("papyrus_content.records.upload_attachment_body"), _hide_steering():
+        ran = run_stories(site, f"stories create --title {title!r} --section {section} --stage {stage} --with-assignment")
+    assert ran.status == 0, ran.text
+
+
+@then("one content item exists at stage \"{stage}\" and the assignment works on it")
+def item_with_assignment(context, stage):
+    items = list(context.backend.tables.get("Item", {}).values())
+    assert [item["stage"] for item in items] == [stage], items
+    assignments = list(context.backend.tables.get("Assignment", {}).values())
+    assert [a["itemLineageId"] for a in assignments] == [items[0]["lineageId"]]
+
+
 @then('one content item exists at stage "{stage}" and no assignment exists')
 def item_no_assignment(context, stage):
     items = list(context.backend.tables.get("Item", {}).values())

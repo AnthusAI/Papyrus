@@ -34,8 +34,7 @@ def step_site(context, first, second):
 
 @given('a story "{title}" with no type')
 def step_untyped_story(context, title):
-    context.lineage = _run(context, "create", title=title)["lineageId"]
-    context.client.tables["Item"][f"{context.lineage}-v1"]["versionState"] = "current"   # a story a person has saved once; update quotes the current version
+    context.lineage = _run(context, "create", title=title)["lineageId"]   # never saved: its one version is a draft, and update quotes it as it is
 
 
 @when('an editor creates a story "{title}" with type "{story_type}"')

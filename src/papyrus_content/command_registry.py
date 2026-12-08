@@ -137,7 +137,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("today", "show", STAFF, "today", "What needs a person today, what the agents did and what it cost.", {},
              {"day": STRING, "timeZone": STRING, "runs": {"type": "boolean"}}, named_tool=False),
     # --- stories group (PPY-617c64, PPY-802c06): grammar-only commands; the others of the group keep their names ---
-    _command("stories", "create", STAFF, "story_create", "Create a Story.", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING}, **_STORY_NEW),
+    _command("stories", "create", STAFF, "story_create", "Create a Story.", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "update", STAFF, "story_update", "Change a Story's title, subtitle, blurb, slug, section or type in a new version.", REVISION,
              {"title": STRING, "subtitle": STRING, "blurb": STRING, "slug": SLUG, "section": STRING, "type": STRING, "reason": REASON}, **_STORY_NEW),
     _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", "Save a new version of a Story from a body file and a folder of pictures.",
@@ -422,9 +422,7 @@ CLI_GROUPS = frozenset(group.name for group in GROUPS if group.cli_migrated)
 FORMER_BY_WORDS = {tuple(former.old.split()): former for module in _GROUP_MODULES for former in getattr(module, "FORMER", ())}
 FORMER_FIRST_WORDS = frozenset(words[0] for words in FORMER_BY_WORDS)
 TEXT_RENDERERS = {words: render for module in _GROUP_MODULES for words, render in getattr(module, "TEXT_RENDERERS", {}).items()}
-# Verbs the CLI runs through the grammar although their group has not moved yet: a module lists them in CLI_VERBS (the ranked list and search verbs).
-CLI_VERB_PATHS = frozenset(verb.path for module in _GROUP_MODULES for verb in getattr(module, "CLI_VERBS", ()))
-GRAMMAR_CLI_ROUTES = frozenset(verb.route for verb in GRAMMAR if verb.route and (GROUPS_BY_NAME[verb.noun].cli_migrated or verb.path in CLI_VERB_PATHS))
+GRAMMAR_CLI_ROUTES = frozenset(verb.route for verb in GRAMMAR if verb.route and GROUPS_BY_NAME[verb.noun].cli_migrated)
 # Second words a migrated group still serves through the old dispatch until they are migrated: {group: ("pull", "suggest-links")}.
 LEGACY_ROUTES: dict[str, tuple[str, ...]] = {module.GROUP.name: tuple(getattr(module, "LEGACY_ROUTES", ())) for module in _GROUP_MODULES
                                              if hasattr(module, "GROUP") and module.GROUP.cli_migrated and getattr(module, "LEGACY_ROUTES", ())}

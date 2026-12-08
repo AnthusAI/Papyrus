@@ -84,6 +84,11 @@ Feature: An operator runs a publication whose configuration lives in its backend
       | assignment |
       | reporting  |
 
+  Scenario: A story can open its reporting assignment in the same command
+    Given a backend with section "news" and canonical corpus "example-pub"
+    When the operator creates a story titled "Example story" in section "news" at stage "reporting" with an assignment
+    Then one content item exists at stage "reporting" and the assignment works on it
+
   Scenario: Reporting create resolves the corpus from the backend
     Given a backend with section "news" and canonical corpus "example-pub"
     When the operator creates a reporting assignment titled "Example" in section "news" with no corpus key

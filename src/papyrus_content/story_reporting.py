@@ -66,6 +66,13 @@ def story_versions(client, lineage_id: str) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda row: int(row.get("versionNumber") or 0), reverse=True)
 
 
+def working_rows(versions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The version rows a Story can be read and changed through: the one marked ``current``. A Story that was created and never saved has only its first version,
+    which ``create_story`` writes as ``draft``; that row is the working record until the first save makes a ``current`` one (the editor and ``current_story_version``
+    treat it the same way). A published Story's versions are all ``current`` or ``superseded``, so this never offers a draft beside a current version."""
+    return [row for row in versions if row.get("versionState") == "current"] or [row for row in versions if row.get("versionState") == "draft"]
+
+
 def _current_of(versions: list[dict[str, Any]]) -> dict[str, Any]:
     """The working record: the row marked current (the most recently touched one if a muddled lineage has several)."""
     pool = [row for row in versions if row.get("versionState") == "current"] or versions
@@ -199,7 +206,7 @@ def save_story_version(
     if (expected_current_id is None) != (atomic_persist is None):
         raise ValueError("Expected current version and atomic persistence must be supplied together.")
     if expected_current_id is not None:
-        current = [row for row in versions if row.get("versionState") == "current"]
+        current = working_rows(versions)
         if len(current) != 1 or current[0]["id"] != expected_current_id:
             raise ValueError("stale_version: The current Story changed; reload it before saving.")
     next_number = max(int(row.get("versionNumber") or 1) for row in versions) + 1

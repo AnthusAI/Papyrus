@@ -376,7 +376,6 @@ Tell the editor, for example: `Draft v3 is ready to review: <story link> (built 
 **Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus stories publish LINEAGE --version-id LINEAGE-v3 --dry-run
 papyrus stories publish LINEAGE --version-id LINEAGE-v3
 ```
 
@@ -421,7 +420,7 @@ A time without an offset is read in the publication's time zone and stored as a 
 papyrus system pages update-live --story LINEAGE --dry-run
 papyrus system pages update-live --story LINEAGE --run
 papyrus system pages rerender --story LINEAGE --no-invalidate
-papyrus stories refresh-page LINEAGE --dry-run
+papyrus stories refresh-page LINEAGE
 papyrus system pages inspect --story LINEAGE
 ```
 
@@ -572,7 +571,6 @@ papyrus guidelines set-languages --auto off
 
 ```sh
 papyrus stories list-versions LINEAGE--es-419
-papyrus stories publish LINEAGE--es-419 --version-id LINEAGE--es-419-v1 --dry-run
 papyrus stories publish LINEAGE--es-419 --version-id LINEAGE--es-419-v1
 ```
 

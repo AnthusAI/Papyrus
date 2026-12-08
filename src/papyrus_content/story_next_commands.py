@@ -23,6 +23,41 @@ NOT_A_MOVE = ("held", "spiked", "published", RETIRED_STAGE)
 SAMPLE_VALUES = {"--reason": "Tighten the opening", "--stars": "3", "--note": "What I found", "--on-instruction-of": "Pat Editor", "--quote": "Go ahead and close it"}
 
 
+def follow_up(client: Any, lineage_id: str) -> dict[str, Any]:
+    """What a write that changes a Story's text or stage leaves to say: its stored checklist brought up to date (a new template step opens, evidence marks a step done;
+    a problem never fails the write) and the next step with the commands that do it, as ``stories next-steps`` suggests them. ``{}`` when the facts cannot be read."""
+    from .newsroom_process import reminder_assessment
+    from .story_reporting import current_story_version
+
+    assessment = reminder_assessment(client, lineage_id, sync_checklist=True)
+    if assessment is None:
+        return {}
+    following = assessment["next"]
+    try:
+        suggest = suggestions(lineage_id, current_story_version(client, lineage_id), assessment["steps"], next_stage=next_stage_after(assessment["stage"]))
+    except Exception:   # noqa: BLE001 - the reminder is advice; the write it follows has happened
+        suggest = []
+    return {"nextSteps": {"stage": assessment["stage"], "next": {"key": following["key"], "title": following["title"]} if following else None,
+                          "skipped": [{"key": row["key"], "title": row["title"]} for row in assessment["skipped"]], "suggest": suggest}}
+
+
+def follow_up_lines(result: dict[str, Any]) -> list[str]:
+    """The tab-separated lines of a result's ``nextSteps`` (the ones ``stories next-steps`` prints), or none."""
+    steps = result.get("nextSteps")
+    if not steps:
+        return []
+    if steps.get("error"):
+        return [f"next\tnot computed\t{steps['error']}"]
+    following = steps.get("next")
+    lines = ["\t".join(["next", following["key"], " ".join(str(following["title"]).split())]) if following else "next\tnothing: every live step is closed"]
+    lines += ["\t".join(["skipped", row["key"], " ".join(str(row["title"]).split())]) for row in steps.get("skipped") or []]
+    for suggestion in steps.get("suggest") or []:
+        needs = "".join(f"\tadd {flag} ({words})" for flag, words in (suggestion.get("needs") or {}).items())
+        body = "\tgive the Markdown with --body-file" if suggestion.get("body") else ""
+        lines.append(f"suggest\t{suggestion.get('step') or 'stage'}\t{suggestion['command']}{needs}{body}")
+    return lines
+
+
 def next_stage_after(stage: str | None) -> str | None:
     """The board stage after ``stage`` that a Story moves to with ``stories move-stage``, or None."""
     ordered = [name for name in CONTENT_ITEM_STAGES if name not in NOT_A_MOVE]

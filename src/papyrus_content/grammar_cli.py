@@ -16,7 +16,7 @@ import sys
 from typing import Any, Callable, TextIO
 
 from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, usage_line
-from .command_registry import CLI_GROUPS, CLI_VERB_PATHS, EDITORIAL, FORMER_BY_WORDS, FORMER_FIRST_WORDS, LEGACY_ROUTE_WORDS, OPERATOR_WRITE, TEXT_RENDERERS, Verb
+from .command_registry import CLI_GROUPS, EDITORIAL, FORMER_BY_WORDS, FORMER_FIRST_WORDS, LEGACY_ROUTE_WORDS, OPERATOR_WRITE, TEXT_RENDERERS, Verb
 from .grammar_help import NOT_YET_MOVED, guide_topic, guide_topics, render_help
 
 CLI_ONLY_FLAGS = ("--json", "--body-file")
@@ -64,10 +64,6 @@ def claims(args: list[str]) -> bool:
         return True
     if (words[0], words[1] if len(words) > 1 else "") in LEGACY_ROUTE_WORDS or (len(words) > 2 and (words[0], f"{words[1]} {words[2]}") in LEGACY_ROUTE_WORDS):
         return False
-    # --- ranked discovery (PPY-388a28): a verb the grammar runs although its group has not moved (stories list, references search ...) ---
-    if words[0] not in CLI_GROUPS and tuple(words[:2]) in CLI_VERB_PATHS:
-        return True
-    # --- end ranked discovery ---
     # --- end references and knowledge ---
     # --- PPY-9ee137: a first word that only a Former names (editorial check) is claimed when the leading words are that Former; the group's other words still go to the old dispatch ---
     return words[0] in GUIDE_WORDS | CLI_GROUPS or (words[0] in FORMER_FIRST_WORDS and any(tuple(words[:size]) in FORMER_BY_WORDS for size in (1, 2, 3)))
@@ -75,7 +71,7 @@ def claims(args: list[str]) -> bool:
 
 
 def cli_runnable(verb: Verb) -> bool:
-    return verb.noun in CLI_GROUPS or verb.path in CLI_VERB_PATHS
+    return verb.noun in CLI_GROUPS
 
 
 def _wrapped_words(args: list[str]) -> bool:

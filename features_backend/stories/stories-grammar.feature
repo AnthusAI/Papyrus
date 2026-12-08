@@ -83,3 +83,32 @@ Feature: The stories group on the unified grammar
     Given an editor reads a Story on a site that schedules
     When the editor rates it 4 stars with the agent label "Claude"
     Then the site is asked to rate it with that label and the revision the editor read
+
+  Scenario: A Story that was only created can be read, updated and moved
+    Given a Story that was created and never saved
+    When the editor reads it, moves it to the next stage and then retitles it
+    Then each answers with the version it quoted instead of a stale version
+    And the retitle is the Story's second version and the first is superseded
+
+  Scenario: Creating, saving and moving a Story name the next step and keep its checklist current
+    Given a Story that was created and never saved
+    When the editor moves it to the next stage and then saves a new version from files
+    Then the creation, the move and the save each answer with the next step as commands the grammar accepts
+    And the checklist was brought up to date by the move and by the save
+    And the text output of each prints the next step
+
+  Scenario: Create can open a reporting assignment with the Story
+    Given an editor reads a Story on a site that schedules
+    When the editor creates a Story with an assignment
+    Then the Story is created without the flag being sent to the site and the reporting assignment names it
+
+  Scenario: A failed assignment keeps the Story and says how to retry
+    Given an editor reads a Story on a site that schedules
+    When the editor creates a Story with an assignment that cannot be opened
+    Then the Story is created and the answer says the assignment was not created and how to retry
+    And the text output says so
+
+  Scenario: Create and update refuse a type the site does not offer
+    Given a checkout of a site that offers the types "article" and "post"
+    When the editor creates a Story of type "essay" and updates a Story to type "essay"
+    Then both are refused naming the types the site offers and nothing is sent to the site

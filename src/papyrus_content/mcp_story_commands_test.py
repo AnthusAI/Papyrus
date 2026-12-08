@@ -205,3 +205,97 @@ def default_procedure(monkeypatch):
     from . import newsroom_process
 
     monkeypatch.setattr(newsroom_process, "procedure_of", lambda client: newsroom_process.DEFAULT_PROCEDURE)
+
+
+# --- create --with-assignment, the type check and the next step after a save ----------------------------------------------------------------------
+
+CREATED = {"ok": True, "lineageId": "story-9", "versionId": "story-9-v1", "revision": REVISION}
+
+
+def test_create_with_assignment_opens_a_reporting_assignment_for_the_new_story(monkeypatch):
+    from . import assignments_workflow
+
+    seen = []
+
+    def made(client, options):
+        seen.append(options)
+        return {"assignmentId": "assignment-1", "assignmentTypeKey": "reporting.candidate", "queueKey": "reporting:news:exploratory", "status": "open"}
+
+    monkeypatch.setattr(assignments_workflow, "create_reporting_assignment", made)
+    site = Site(CREATED)
+    answer = staff(site).story_create(CLI, title="Council vote", section="news", type="post", withAssignment=True)
+    assert answer["assignment"] == {"created": True, "id": "assignment-1", "assignmentTypeKey": "reporting.candidate", "queueKey": "reporting:news:exploratory", "status": "open"}
+    assert seen[0]["content-item"] == "story-9" and seen[0]["type"] == "reporting.candidate" and seen[0]["title"] == "Council vote" and seen[0]["section"] == "news"
+    assert sent(site)["arguments"] == {"title": "Council vote", "section": "news", "type": "post"}   # the flag never reaches the site's create operation
+
+
+def test_a_failed_assignment_keeps_the_story_and_says_so_with_the_command_to_retry(monkeypatch):
+    from . import assignments_workflow
+
+    def refuse(client, options):
+        raise ValueError("Unknown NewsroomSection for --section news.")
+
+    monkeypatch.setattr(assignments_workflow, "create_reporting_assignment", refuse)
+    answer = staff(Site(CREATED)).story_create(CLI, title="Council vote", section="news", withAssignment=True)
+    assert answer["lineageId"] == "story-9" and answer["assignment"]["created"] is False
+    assert "Unknown NewsroomSection" in answer["assignment"]["error"] and answer["assignment"]["retry"].startswith("papyrus assignments create story-9 --kind reporting")
+
+
+def test_no_assignment_is_opened_unless_asked(monkeypatch):
+    from . import assignments_workflow
+
+    monkeypatch.setattr(assignments_workflow, "create_reporting_assignment", lambda *_: pytest.fail("an assignment was opened"))
+    assert "assignment" not in staff(Site(CREATED)).story_create(CLI, title="Council vote")
+
+
+def site_with_types(tmp_path, monkeypatch, *names):
+    import json as _json
+
+    (tmp_path / "projection.json").write_text(_json.dumps({"storyTypes": {"default": names[0], "types": list(names)}}))
+    monkeypatch.setenv("PAPYRUS_SITE_STATIC_DIR", str(tmp_path))
+
+
+def test_create_and_update_check_the_type_against_the_types_the_site_offers(tmp_path, monkeypatch):
+    site_with_types(tmp_path, monkeypatch, "article", "post")
+    site = Site(CREATED)
+    with pytest.raises(InvalidArgument, match=r"'essay' is not one of this site's Story types \(article, post\)"):
+        staff(site).story_create(CLI, title="T", type="essay")
+    with pytest.raises(InvalidArgument, match="not one of this site's Story types"):
+        staff(site).story_update(CLI, lineageId="s", expectedCurrentVersionId="v", expectedRevision="r", type="essay")
+    assert not [request for request in site.requests if "storyCommand(" in request[0]], "nothing is sent for a type the site does not offer"
+    staff(site).story_create(CLI, title="T", type="post")
+    assert sent(site)["arguments"]["type"] == "post"
+
+
+def test_a_type_is_accepted_by_shape_when_the_sites_list_cannot_be_read(tmp_path, monkeypatch):
+    monkeypatch.delenv("PAPYRUS_SITE_STATIC_DIR", raising=False)
+    monkeypatch.chdir(tmp_path)
+    site = Site(CREATED)
+    staff(site).story_create(CLI, title="T", type="essay")
+    assert sent(site)["arguments"]["type"] == "essay"
+    with pytest.raises(InvalidArgument, match="lowercase name"):
+        staff(site).story_create(CLI, title="T", type="Not A Type")
+
+
+def test_save_revision_from_files_checks_the_checklist_and_names_the_next_step():
+    from procedures.newsroom.tests.schedule_support import LINEAGE, new_story
+    from procedures.newsroom.tests.fake_client import FakeAuthoringClient
+    from unittest import mock
+
+    from . import story_checklist, story_commands
+
+    client = FakeAuthoringClient()
+    new_story(client)
+    synced = []
+    original = story_checklist.sync_quietly
+    with mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"notChecked": "test"}), \
+            mock.patch("papyrus_content.story_triggers.deliver_from_environment"), \
+            mock.patch.object(story_checklist, "sync_quietly", lambda *args, **kwargs: (synced.append(args[1]), original(*args, **kwargs))[1]):
+        answer = story_commands.save_version(client, LINEAGE, expected=LINEAGE, body="Version two.\n", reason="r")
+    assert synced and set(synced) == {LINEAGE}
+    steps = answer["nextSteps"]
+    assert steps["stage"] and steps["suggest"] and all(suggestion["command"].startswith("papyrus ") for suggestion in steps["suggest"])
+    from .grammar.stories import _save_from_files_lines
+
+    lines = _save_from_files_lines(answer, {})
+    assert any(line.startswith("next\t") for line in lines) and any(line.startswith("suggest\t") for line in lines)

@@ -149,9 +149,10 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
 
         deliver_from_environment(client, lineage_id)
     from .editorial_commands import check_saved_version_best_effort
+    from .story_next_commands import follow_up
 
     return {"lineageId": lineage_id, "versionId": record["id"], "versionNumber": next_number, "stage": target_stage or latest.get("stage"), "images": uploaded,
-            "measurements": measurements, "check": check_saved_version_best_effort(record["id"]), "warnings": warnings}
+            "measurements": measurements, "check": check_saved_version_best_effort(record["id"]), "warnings": warnings, **follow_up(client, lineage_id)}
 
 
 def stories_measure(flags: list[str]) -> None:
