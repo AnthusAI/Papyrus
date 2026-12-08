@@ -849,6 +849,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | agentReviewReferenceCuration         | denied, or returns nothing of "beta" |
       | agentSaveStoryDraft                  | denied, or returns nothing of "beta" |
       | agentSetItemStars                    | denied, or returns nothing of "beta" |
+      | agentSetReferenceStars               | denied, or returns nothing of "beta" |
       | agentWake                            | denied, or returns nothing of "beta" |
       | announcementsPause                   | denied, or returns nothing of "beta" |
       | announcementsRead                    | denied, or returns nothing of "beta" |
@@ -943,6 +944,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | newsletterStopIssue                  | denied, or returns nothing of "beta" |
       | newsletterSubscribers                | denied, or returns nothing of "beta" |
       | newsletterTestSend                   | denied, or returns nothing of "beta" |
+      | opportunitiesRunHistory              | denied, or returns nothing of "beta" |
       | opportunitiesXSearch                 | denied, or returns nothing of "beta" |
       | postMessage                          | denied, or returns nothing of "beta" |
       | promoteCategorySetDraft              | denied, or returns nothing of "beta" |
@@ -977,6 +979,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | setStoryReferenceRole                | denied, or returns nothing of "beta" |
       | setStoryStep                         | denied, or returns nothing of "beta" |
       | startNewsroomProcedureRun            | denied, or returns nothing of "beta" |
+      | storyActivityPage                    | denied, or returns nothing of "beta" |
+      | storyCommand                         | denied, or returns nothing of "beta" |
       | submitSignup                         | denied, or returns nothing of "beta" |
       | suggestEditorialRewrite              | denied, or returns nothing of "beta" |
       | suggestReferenceLinks                | denied, or returns nothing of "beta" |
@@ -995,85 +999,89 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
     Then it is denied or returns nothing of "beta"
 
     Examples: generated from the schema
-      | function                   | call                             | outcome                            |
-      | agent-policy               | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | agent-policy               | iam-call-without-tenant          | refused before any read            |
-      | alexa/function             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | alexa/function             | iam-call-without-tenant          | refused before any read            |
-      | announcements              | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | announcements              | iam-call-without-tenant          | refused before any read            |
-      | assignment-action          | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | assignment-action          | iam-call-without-tenant          | refused before any read            |
-      | automation-view            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | automation-view            | iam-call-without-tenant          | refused before any read            |
-      | category-action            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | category-action            | iam-call-without-tenant          | refused before any read            |
-      | change-feed                | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | change-feed                | iam-call-without-tenant          | refused before any read            |
-      | cli-login-pages            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | cli-login-pages            | iam-call-without-tenant          | refused before any read            |
-      | console-chat-responder     | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | console-chat-responder     | iam-call-without-tenant          | refused before any read            |
-      | content-actions            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | content-actions            | iam-call-without-tenant          | refused before any read            |
-      | editorial-checks           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | editorial-checks           | iam-call-without-tenant          | refused before any read            |
-      | email-submission-processor | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | email-submission-processor | iam-call-without-tenant          | refused before any read            |
-      | entity-label-sync          | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | entity-label-sync          | iam-call-without-tenant          | refused before any read            |
-      | home-page/function         | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | home-page/function         | iam-call-without-tenant          | refused before any read            |
-      | image-service              | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | image-service              | iam-call-without-tenant          | refused before any read            |
-      | item-change-feed           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | item-change-feed           | iam-call-without-tenant          | refused before any read            |
-      | knowledge-query            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | knowledge-query            | iam-call-without-tenant          | refused before any read            |
-      | localization-dispatch      | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | localization-dispatch      | iam-call-without-tenant          | refused before any read            |
-      | manage-user-role           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | manage-user-role           | iam-call-without-tenant          | refused before any read            |
-      | mcp-oauth                  | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | mcp-oauth                  | iam-call-without-tenant          | refused before any read            |
-      | mcp-tools                  | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | mcp-tools                  | iam-call-without-tenant          | refused before any read            |
-      | model-attachment-upload    | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | model-attachment-upload    | iam-call-without-tenant          | refused before any read            |
-      | monitoring-view            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | monitoring-view            | iam-call-without-tenant          | refused before any read            |
-      | newsletter/function        | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | newsletter/function        | iam-call-without-tenant          | refused before any read            |
-      | newsletter/ops             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | newsletter/ops             | iam-call-without-tenant          | refused before any read            |
-      | newsroom-summary           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | newsroom-summary           | iam-call-without-tenant          | refused before any read            |
-      | notifications/function     | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | notifications/function     | iam-call-without-tenant          | refused before any read            |
-      | procedure-action           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | procedure-action           | iam-call-without-tenant          | refused before any read            |
-      | proposal-actions           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | proposal-actions           | iam-call-without-tenant          | refused before any read            |
-      | public-forms               | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | public-forms               | iam-call-without-tenant          | refused before any read            |
-      | reader-settings            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | reader-settings            | iam-call-without-tenant          | refused before any read            |
-      | reader-steering/function   | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | reader-steering/function   | iam-call-without-tenant          | refused before any read            |
-      | reference-word-index       | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | reference-word-index       | iam-call-without-tenant          | refused before any read            |
-      | renditions                 | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | renditions                 | iam-call-without-tenant          | refused before any read            |
-      | ses-inbound-receive        | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | ses-inbound-receive        | iam-call-without-tenant          | refused before any read            |
-      | signup/function            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | signup/function            | iam-call-without-tenant          | refused before any read            |
-      | slack-delivery             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | slack-delivery             | iam-call-without-tenant          | refused before any read            |
-      | slack-events               | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | slack-events               | iam-call-without-tenant          | refused before any read            |
-      | tenant-claims              | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
-      | tenant-claims              | iam-call-without-tenant          | refused before any read            |
+      | function                    | call                             | outcome                            |
+      | agent-policy                | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | agent-policy                | iam-call-without-tenant          | refused before any read            |
+      | alexa/function              | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | alexa/function              | iam-call-without-tenant          | refused before any read            |
+      | announcements               | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | announcements               | iam-call-without-tenant          | refused before any read            |
+      | assignment-action           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | assignment-action           | iam-call-without-tenant          | refused before any read            |
+      | automation-view             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | automation-view             | iam-call-without-tenant          | refused before any read            |
+      | category-action             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | category-action             | iam-call-without-tenant          | refused before any read            |
+      | change-feed                 | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | change-feed                 | iam-call-without-tenant          | refused before any read            |
+      | cli-login-pages             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | cli-login-pages             | iam-call-without-tenant          | refused before any read            |
+      | console-chat-responder      | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | console-chat-responder      | iam-call-without-tenant          | refused before any read            |
+      | content-actions             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | content-actions             | iam-call-without-tenant          | refused before any read            |
+      | editorial-checks            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | editorial-checks            | iam-call-without-tenant          | refused before any read            |
+      | email-submission-processor  | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | email-submission-processor  | iam-call-without-tenant          | refused before any read            |
+      | entity-label-sync           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | entity-label-sync           | iam-call-without-tenant          | refused before any read            |
+      | home-page/function          | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | home-page/function          | iam-call-without-tenant          | refused before any read            |
+      | image-service               | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | image-service               | iam-call-without-tenant          | refused before any read            |
+      | item-change-feed            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | item-change-feed            | iam-call-without-tenant          | refused before any read            |
+      | knowledge-query             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | knowledge-query             | iam-call-without-tenant          | refused before any read            |
+      | linked-reference-acceptance | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | linked-reference-acceptance | iam-call-without-tenant          | refused before any read            |
+      | localization-dispatch       | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | localization-dispatch       | iam-call-without-tenant          | refused before any read            |
+      | manage-user-role            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | manage-user-role            | iam-call-without-tenant          | refused before any read            |
+      | mcp-oauth                   | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | mcp-oauth                   | iam-call-without-tenant          | refused before any read            |
+      | mcp-tools                   | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | mcp-tools                   | iam-call-without-tenant          | refused before any read            |
+      | model-attachment-upload     | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | model-attachment-upload     | iam-call-without-tenant          | refused before any read            |
+      | monitoring-view             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | monitoring-view             | iam-call-without-tenant          | refused before any read            |
+      | newsletter/function         | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | newsletter/function         | iam-call-without-tenant          | refused before any read            |
+      | newsletter/ops              | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | newsletter/ops              | iam-call-without-tenant          | refused before any read            |
+      | newsroom-summary            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | newsroom-summary            | iam-call-without-tenant          | refused before any read            |
+      | notifications/function      | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | notifications/function      | iam-call-without-tenant          | refused before any read            |
+      | procedure-action            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | procedure-action            | iam-call-without-tenant          | refused before any read            |
+      | proposal-actions            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | proposal-actions            | iam-call-without-tenant          | refused before any read            |
+      | public-forms                | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | public-forms                | iam-call-without-tenant          | refused before any read            |
+      | reader-settings             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | reader-settings             | iam-call-without-tenant          | refused before any read            |
+      | reader-steering/function    | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | reader-steering/function    | iam-call-without-tenant          | refused before any read            |
+      | reference-word-index        | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | reference-word-index        | iam-call-without-tenant          | refused before any read            |
+      | renditions                  | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | renditions                  | iam-call-without-tenant          | refused before any read            |
+      | search-document             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | search-document             | iam-call-without-tenant          | refused before any read            |
+      | ses-inbound-receive         | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | ses-inbound-receive         | iam-call-without-tenant          | refused before any read            |
+      | signup/function             | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | signup/function             | iam-call-without-tenant          | refused before any read            |
+      | slack-delivery              | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | slack-delivery              | iam-call-without-tenant          | refused before any read            |
+      | slack-events                | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | slack-events                | iam-call-without-tenant          | refused before any read            |
+      | tenant-claims               | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | tenant-claims               | iam-call-without-tenant          | refused before any read            |
 
   @isolation-pending
   Scenario Outline: Tenant A cannot reach tenant B outside the data API

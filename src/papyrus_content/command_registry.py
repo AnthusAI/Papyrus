@@ -1,9 +1,9 @@
 """The one definition of the commands a person or an agent can run on a site, shared by the CLI and the hosted MCP server.
 
-Each command is named by its CLI route, ``papyrus <group> <command>``. The MCP tool carries the same name with an underscore between group and
-command (``stories next`` is the tool ``stories_next``), and takes the same arguments: the CLI flag ``--lineage-id`` is the tool argument
-``lineageId``. The CLI runs every registered command through ``run_registered_command`` and the MCP service through ``call_tool``; both end in the
-same handler on ``StaffReads``, so a command has one implementation, one argument schema and one description.
+A command is reached by its grammar words, ``papyrus <group> <verb>``, on the hosted ``papyrus`` and ``papyrus_write`` tools and on the CLI; there is no
+per-command MCP tool. Its arguments are the same on both: the CLI flag ``--lineage-id`` is the argument ``lineageId``. The CLI and the hosted tools both
+end in the same handler on ``StaffReads`` (``mcp_tools.run_command``), so a command has one implementation, one argument schema and one description.
+Only the two reader commands are named tools (``READER_TOOLS``), and only for a reader principal.
 
 A command whose CLI route predates the registry keeps its own CLI implementation (``cli_native``); ``CLI_NATIVE_ROUTES_OUTSIDE_THE_REGISTRY_SCHEMA``
 lists them so the drift test fails for any new command that is added to one surface only.
@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .reference_policy import REFERENCE_REJECTION_REASON_CODES
+
 STRING = {"type": "string", "minLength": 1}
 LIMIT = {"type": "integer", "minimum": 1, "maximum": 100}
 STARS = {"type": "integer", "minimum": 1, "maximum": 5}
@@ -20,8 +22,21 @@ LINEAGE = {"lineageId": STRING}
 VERSION = {**LINEAGE, "expectedCurrentVersionId": STRING}
 REVISION = {**VERSION, "expectedRevision": STRING}
 PAGE = {"limit": LIMIT, "nextToken": STRING}
+# --- ranked discovery (PPY-388a28) ---
+from .content_item_lifecycle import CONTENT_ITEM_STAGES, RETIRED_STAGE  # noqa: E402
+
+STAGE = {"type": "string", "enum": [*CONTENT_ITEM_STAGES, RETIRED_STAGE]}
+STORY_DISCOVERY = {"stage": STAGE, "status": STRING, "type": {"type": "string", "enum": ["article", "post"]}, "section": STRING, "minStars": STARS,
+                   "since": STRING, "includeArchived": {"type": "boolean"}, "language": STRING,
+                   "sort": {"type": "string", "enum": ["quality", "recent", "stars"]}, **PAGE}
+REFERENCE_DISCOVERY = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "section": STRING, "minStars": STARS,
+                       "minPrediction": {"type": "number", "minimum": 0, "maximum": 1}, "since": STRING,
+                       "sort": {"type": "string", "enum": ["quality", "recent", "stars", "prediction"]}, **PAGE}
+# --- end ranked discovery ---
 
 STORY_FLAG = {"lineageId": "story"}
+PROPOSAL_ID = {"id": STRING}
+ACTOR = {"actor": {"type": "string", "enum": ["ai", "human"]}}
 
 STAFF = "staff"
 READER = "reader"
@@ -44,14 +59,13 @@ class RegisteredCommand:
     operator_optional: tuple[str, ...] = ()
     operator_rules: dict[str, dict] = field(default_factory=dict)
     signed_in_only: bool = False
+    # --- automation and distribution (PPY-50ce3b) ---
+    # The row of the operation table (images/operations.py) this command runs; its handler is "run_operation".
+    operation: str = ""
 
     @property
     def route(self) -> str:
         return f"{self.group}:{self.command}"
-
-    @property
-    def tool_name(self) -> str:
-        return f"{self.group}_{self.command}"
 
     def schema_for(self, is_operator: bool) -> dict[str, Any]:
         properties = {**self.required, **self.optional}
@@ -71,42 +85,161 @@ def _command(group: str, command: str, audience: str, handler: str, description:
     return RegisteredCommand(group, command, audience, handler, description, required or {}, optional or {}, **flags)
 
 
+# --- stories group (PPY-617c64, PPY-802c06) ---
+STAGE3 = {"type": "string", "enum": ["idea", "assignment", "reporting"]}
+ROLE = {"type": "string", "enum": ["consulted", "cited", "based_on"]}
+STEP_STATE = {"type": "string", "enum": ["done", "skipped", "not_applicable"]}
+SLUG = {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}
+REASON = {"type": "string", "minLength": 1, "maxLength": 1000}
+_STORY_NEW = {"writes": "writes", "signed_in_only": True}   # every new stories command: a write, reached only through the grammar
+# --- end stories group ---
+
 REGISTRY: tuple[RegisteredCommand, ...] = (
-    _command("references", "search", STAFF, "reference_search", "Find References matching a phrase.", {"query": STRING}, PAGE,
-             signed_in_only=True, operator_extra={"show": {"type": "string", "enum": ["unrated", "rated", "accepted", "rejected", "all"]}, "cursor": STRING}),
-    _command("references", "show", STAFF, "reference_get", "Read a current Reference.", LINEAGE, cli_native=True),
-    _command("references", "concept-search", STAFF, "concept_search", "Find concepts matching a phrase.", {"query": STRING}, PAGE),
+    _command("references", "search", STAFF, "reference_search", "Find References by the words in their title, authors, address, summary or captured text, best first. Every word must appear; each hit says whether it matched in the title or the text. By default human star ratings, the Cyclotron's predicted accept probability and freshness count together; sort picks one order. Each hit carries lineageId, id (the expectedCurrentVersionId for references approve, references reject and references set-rating), updatedAt (the expectedRevision), starRating, status, sourceUri, title and the prediction. Served from the site's search document.", {"query": STRING}, REFERENCE_DISCOVERY),
+    _command("references", "show", STAFF, "reference_get", "Read a current Reference: lineageId, id (the expectedCurrentVersionId for references approve, references reject and references set-rating), updatedAt (also revision: the expectedRevision), starRating, curationStatus, sourceUri, title and the Cyclotron prediction (predictedAcceptProbability, predictionDecidedAt).", LINEAGE),
+    _command("references", "concept-search", STAFF, "concept_search", "Find concepts matching a phrase, or list them all.", {}, {"query": STRING, "list": {"type": "boolean"}, **PAGE}),
     _command("references", "concept-get", STAFF, "concept_get", "Read a concept.", {"id": STRING}),
-    _command("stories", "search", STAFF, "story_search", "Find Stories matching a phrase.", {"query": STRING}, PAGE),
-    _command("stories", "show", STAFF, "story_get", "Read the current version of a Story.", LINEAGE, cli_flag_aliases=STORY_FLAG,
-             operator_extra={"bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
-    _command("stories", "versions", STAFF, "story_versions", "List a Story's saved versions.", LINEAGE, cli_flag_aliases=STORY_FLAG),
+    _command("stories", "search", STAFF, "story_search", "Find Stories by the words in their title, headline, dek, subtitle, blurb, address or text, best first. Every word must appear; each hit says whether it matched in the title or the text. By default human star ratings and freshness count together; sort picks one order. Spiked and retired Stories are left out unless includeArchived is true. Translations are left out unless language names their language (for example es-419) or is all. Served from the site's search document.", {"query": STRING}, STORY_DISCOVERY),
+    _command("stories", "show", STAFF, "story_get", "Read the current version of a Story with its editorial metadata, linked References and Concepts. Pass version to read one saved version's text instead.", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
+    _command("stories", "versions", STAFF, "story_versions", "List a Story's saved versions: who saved each, when, why and where it stood, without the text (read a version's text with stories show and --version).", LINEAGE),
     _command("stories", "evidence", STAFF, "story_evidence", "Read the evidence linked to a Story.", LINEAGE, PAGE),
-    _command("stories", "next", STAFF, "story_next", "Read the next steps in the Story procedure.", LINEAGE, cli_flag_aliases=STORY_FLAG),
-    _command("assignments", "list", STAFF, "assignments_list", "List Assignments.", {"storyLineageId": STRING}, PAGE, operator_optional=("storyLineageId",),
-             operator_extra={"queue": STRING, "status": STRING, "type": STRING, "section": STRING}),
+    _command("stories", "next", STAFF, "story_next", "Read where a Story stands in the procedure and the next step, briefly. Pass verbose for each step's role and status.", LINEAGE, {"verbose": {"type": "boolean"}}),
+    # PPY-50ce3b: the Story is optional here and required of anyone who is not an operator (the handler says so); queue, status, type and section narrow one Story's list.
+    _command("assignments", "list", STAFF, "assignments_list", "List Assignments.", {}, {"storyLineageId": STRING, "queue": STRING, "status": STRING, "type": STRING, "section": STRING, **PAGE},
+             operator_extra={"backend": STRING}),
     _command("assignments", "show", STAFF, "assignment_get", "Read an Assignment.", {"id": STRING}, cli_flag_aliases={"id": "assignment"}),
     _command("stories", "save-draft", STAFF, "story_save_draft", "Save a new immutable Story draft.",
              {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}}, writes="writes"),
     _command("references", "decide", STAFF, "reference_decide", "Accept or reject a Reference.",
-             {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}}, {"note": STRING}, writes="writes"),
-    _command("stories", "set-stars", STAFF, "story_star", "Rate a Story with stars.", {**REVISION, "stars": STARS}, cli_flag_aliases=STORY_FLAG,
-             writes="dry-run", operator_extra={"dryRun": {"type": "boolean"}, "agent": STRING}, operator_optional=("expectedCurrentVersionId", "expectedRevision"),
-             operator_rules={"stars": {"type": "integer", "minimum": 0, "maximum": 5}}),
-    _command("reviews", "list", STAFF, "reviews_list", "List review requests.", {"subjectType": STRING, "subjectId": STRING},
-             {"state": STRING, "mode": STRING, **PAGE}, operator_optional=("subjectType", "subjectId"), operator_extra={"raisedBy": STRING}),
+             {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
+             {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}}, writes="writes"),
+    _command("references", "set-stars", STAFF, "reference_star", "Rate a Reference with stars.", {**REVISION, "stars": STARS}, writes="writes"),
+    _command("stories", "set-stars", STAFF, "story_star", "Rate a Story with stars.", {**REVISION, "stars": STARS}, {"dryRun": {"type": "boolean"}, "agentLabel": STRING},
+             writes="writes"),
+    # PPY-50ce3b: the subject is optional here and required of anyone who is not an operator, except for publish approvals (the handler says so); kind narrows by what raised the review.
+    _command("reviews", "list", STAFF, "reviews_list", "List review requests.", {},
+             {"subjectType": STRING, "subjectId": STRING, "state": STRING, "mode": STRING, "kind": {"type": "string", "enum": ["flag", "soft-review", "hard-gate", "publish-approval", "handoff"]}, **PAGE},
+             operator_extra={"raisedBy": STRING}),
     _command("reviews", "show", STAFF, "review_get", "Read a review request.", {"id": STRING}),
     _command("reviews", "answer", STAFF, "review_answer", "Answer a review request.",
              {"id": STRING, "expectedRevision": STRING, "decision": STRING}, {"feedback": STRING, "steer": STRING}, writes="writes",
              operator_optional=("expectedRevision",)),
     _command("stories", "request-publish", STAFF, "story_request_publish", "Request a person's approval to publish a Story.", VERSION, writes="writes"),
+    # --- CLI front end (PPY-6326a5 slice): reached by their words ---
+    _command("sites", "list", STAFF, "sites_list", "List the sites you can work on, with your role on each."),
+    _command("today", "show", STAFF, "today", "What needs a person today, what the agents did and what it cost.", {},
+             {"day": STRING, "timeZone": STRING, "runs": {"type": "boolean"}}),
+    # --- stories group (PPY-617c64, PPY-802c06): grammar-only commands; the others of the group keep their names ---
+    _command("stories", "create", STAFF, "story_create", "Create a Story.", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "update", STAFF, "story_update", "Change a Story's title, subtitle, blurb, slug, section or type in a new version.", REVISION,
+             {"title": STRING, "subtitle": STRING, "blurb": STRING, "slug": SLUG, "section": STRING, "type": STRING, "reason": REASON}, **_STORY_NEW),
+    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", "Save a new version of a Story from a body file and a folder of pictures.",
+             {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING}, **_STORY_NEW),
+    _command("stories", "move-stage", STAFF, "story_move_stage", "Move a Story to another board stage.", {**REVISION, "stage": STRING}, {"reason": REASON}, **_STORY_NEW),
+    _command("stories", "complete-step", STAFF, "story_complete_step", "Mark one step of a Story's checklist.", {**LINEAGE, "step": STRING},
+             {"state": STEP_STATE, "reason": STRING, "note": STRING, "evidence": STRING, "onInstructionOf": STRING, "quote": STRING}, **_STORY_NEW),
+    _command("stories", "localize", STAFF, "story_localize", "Ask for a translation of a published Story.", {**LINEAGE, "language": STRING}, **_STORY_NEW),
+    _command("stories", "list-localizations", STAFF, "story_localizations", "List a Story's translations in every enabled language.", LINEAGE,
+             **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "link-reference", STAFF, "story_link_reference", "Link a Reference to a Story.", {**LINEAGE, "reference": STRING, "role": ROLE},
+             {"note": STRING, "citationKey": STRING}, **_STORY_NEW),
+    _command("stories", "unlink-reference", STAFF, "story_unlink_reference", "Take a Reference link back from a Story.", {**LINEAGE, "reference": STRING}, **_STORY_NEW),
+    _command("stories", "link-concept", STAFF, "story_link_concept", "Tag a Story with an accepted Concept.", {**LINEAGE, "concept": STRING}, {"note": STRING}, **_STORY_NEW),
+    _command("stories", "unlink-concept", STAFF, "story_unlink_concept", "Take a Concept tag back from a Story.", {**LINEAGE, "concept": STRING}, **_STORY_NEW),
+    _command("stories", "link-story", STAFF, "story_link_story", "Link a Story to another Story (see also).", {**LINEAGE, "to": STRING}, {"note": STRING}, **_STORY_NEW),
+    _command("stories", "unlink-story", STAFF, "story_unlink_story", "Take a see-also link between two Stories back.", {**LINEAGE, "to": STRING}, **_STORY_NEW),
+    _command("stories", "schedule-publish", STAFF, "story_schedule_publish", "Schedule a Story's version to publish at a time.", {**VERSION, "at": STRING}, **_STORY_NEW),
+    _command("stories", "cancel-schedule", STAFF, "story_cancel_schedule", "Remove a Story's schedule.", LINEAGE, **_STORY_NEW),
+    _command("stories", "publish", STAFF, "story_publish", "Publish a Story's current version (a person must have approved it).", VERSION, **_STORY_NEW),
+    _command("stories", "unpublish", STAFF, "story_unpublish", "Take a published Story's page down.", {**VERSION, "reason": REASON}, **_STORY_NEW),
+    _command("stories", "refresh-page", STAFF, "story_refresh_page", "Make a Story's page show its latest text now.", LINEAGE, {"confirm": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "spike", STAFF, "story_spike", "Spike a Story that is not published.", {**REVISION, "reason": REASON}, **_STORY_NEW),
+    _command("stories", "retire", STAFF, "story_retire", "Take a published Story down and redirect its address to another Story.", {**REVISION, "redirectTo": STRING},
+             {"reason": REASON, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "delete", STAFF, "story_delete", "Delete a Story that is not published, with its versions and records.", {**REVISION, "reason": REASON}, **_STORY_NEW),
+    _command("stories", "clear-rating", STAFF, "story_clear_rating", "Remove a Story's star rating.", REVISION, **_STORY_NEW),
+    # --- stories operator commands that moved to the grammar: add-note replaces note and agent-note; the caller decides the kind ---
+    _command("stories", "add-note", STAFF, "story_add_note", "Add a note to a Story: an agent's note when it names the agent, otherwise a person's note.", {**LINEAGE, "body": STRING},
+             {"summary": STRING, "kind": {"type": "string", "enum": ["note", "research_packet", "reporting_context_packet", "draft_note", "editor_note"]}, "reference": STRING,
+              "version": {"type": "integer", "minimum": 1}, "agent": STRING, "authorLabel": STRING, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "suggest-links", STAFF, "story_suggest_links", "Rank related articles, posts and References for a Story, with the command that links each.", LINEAGE,
+             {"kinds": STRING, "limit": LIMIT, "minScore": {"type": "number", "minimum": 0}, "includeLinked": {"type": "boolean"}}, **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "list-scheduled", STAFF, "story_list_scheduled", "List scheduled, overdue and blocked versions soonest first.", {},
+             {"storyLineageId": STRING, "from": STRING, "to": STRING, "states": STRING}, **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "suggest-publish-time", STAFF, "story_suggest_publish_time", "Suggest the next time to schedule a Story, from the publication's own history.", {},
+             {"storyLineageId": STRING}, **{**_STORY_NEW, "writes": "reads"}),
+    # --- end stories group ---
+    # --- end CLI front end ---
+    # --- references and knowledge (PPY-617c64, PPY-08bb30): reached by their words ---
+    _command("references", "read-text", STAFF, "reference_read_text", "Read a slice of a Reference's captured text.", LINEAGE,
+             {"offset": {"type": "integer", "minimum": 0}, "length": {"type": "integer", "minimum": 1, "maximum": 50000}}),
+    _command("references", "add", STAFF, "reference_add", "Add a source by its address; it is approved at once.",
+             {"url": {**STRING, "maxLength": 4096}, "title": {**STRING, "maxLength": 1000}, "rationale": {**STRING, "maxLength": 4000}},
+             {"rating": STARS}, writes="writes"),
+    _command("references", "clear-stars", STAFF, "reference_clear_stars", "Clear a Reference's star rating.", REVISION, writes="writes"),
+    _command("references", "set-section", STAFF, "reference_set_section", "Set or clear an accepted Reference's section.", REVISION,
+             {"section": STRING, "clear": {"type": "boolean"}}, writes="writes"),
+    _command("references", "link-concept", STAFF, "reference_link_concept", "Tag a Reference with an accepted Concept.",
+             {**LINEAGE, "concept": STRING}, {"note": STRING}, writes="writes"),
+    _command("references", "unlink-concept", STAFF, "reference_unlink_concept", "Remove a Concept tag from a Reference.",
+             {**LINEAGE, "concept": STRING}, {"note": STRING}, writes="writes"),
+    # --- references operator commands (legacy-routes slice): reached by their words ---
+    _command("references", "link-reference", STAFF, "reference_link_reference", "Link a Reference to another Reference.", {**LINEAGE, "toReference": STRING},
+             {"predicate": {"type": "string", "enum": ["related_to", "cites", "supports", "contradicts"]}, "note": STRING}, writes="writes"),
+    # --- end references operator commands ---
+    _command("knowledge", "proposals-list", STAFF, "knowledge_proposals_list", "List proposed Concepts, topic clusters or relations.", {},
+             {"kind": {"type": "string", "enum": ["concept", "relation", "cluster"]}, "status": {"type": "string", "enum": ["proposed", "accepted", "rejected", "all"]},
+              "concept": STRING, "importRun": STRING, **PAGE}, operator_extra={"all": {"type": "boolean"}}),
+    _command("knowledge", "proposals-show", STAFF, "knowledge_proposal_get", "Read one proposal with its evidence.", PROPOSAL_ID),
+    _command("knowledge", "proposals-approve", STAFF, "knowledge_proposal_approve", "Approve a proposal.", {**PROPOSAL_ID, "expectedRevision": STRING},
+             {"name": STRING, **ACTOR}, writes="writes"),
+    _command("knowledge", "proposals-reject", STAFF, "knowledge_proposal_reject", "Reject a proposal.", {**PROPOSAL_ID, "expectedRevision": STRING},
+             {"reason": {**STRING, "maxLength": 500}, **ACTOR}, writes="writes"),
+    _command("knowledge", "concepts-related", STAFF, "knowledge_concept_related", "Find the Concepts near one Concept.", {"concept": STRING},
+             {"limit": LIMIT}),
+    _command("knowledge", "concepts-adopt", STAFF, "knowledge_concept_adopt", "Adopt a proposed Concept.", {"concept": STRING, "expectedRevision": STRING}, ACTOR,
+             writes="writes"),
+    _command("knowledge", "concepts-merge", STAFF, "knowledge_concept_merge", "Merge a duplicate Concept into another.",
+             {"duplicate": STRING, "into": STRING, "expectedRevision": STRING}, {"dryRun": {"type": "boolean"}}, writes="writes"),
+    _command("knowledge", "sections-list", STAFF, "knowledge_sections_list", "List the site's sections.", {}, {"includeDisabled": {"type": "boolean"}}),
+    _command("knowledge", "sections-show", STAFF, "knowledge_section_get", "Read one section.", {"section": STRING}),
+    _command("knowledge", "sections-create", STAFF, "knowledge_section_create", "Create a section (disabled until enabled).",
+             {"id": {**STRING, "maxLength": 64}, "title": {**STRING, "maxLength": 200}, "editorialMission": {**STRING, "maxLength": 4000}, "editorialPolicy": {**STRING, "maxLength": 4000}},
+             {"shortTitle": {**STRING, "maxLength": 80}, "type": {"type": "string", "enum": ["canonical", "floating"]}, "sortOrder": {"type": "integer", "minimum": 1, "maximum": 1000},
+              "enabled": {"type": "boolean"}}, writes="writes"),
+    _command("knowledge", "relations-list", STAFF, "knowledge_relations_list", "List relations between Concepts.", {},
+             {"state": {"type": "string", "enum": ["proposed", "accepted", "rejected", "all"]}, "concept": STRING, **PAGE}, operator_extra={"all": {"type": "boolean"}}),
+    # --- end references and knowledge ---
+    # --- ranked discovery (PPY-388a28): reached only through the grammar ---
+    _command("stories", "list", STAFF, "story_list", "List Stories best first, from the site's search document.", None, STORY_DISCOVERY),
+    _command("references", "list", STAFF, "reference_list", "List References best first, from the site's search document.", None, REFERENCE_DISCOVERY,
+             operator_extra={"backend": STRING}),   # command line only: --backend local lists the local pod (legacy-routes slice)
+    # --- end ranked discovery ---
     _command("reader", "comment", READER, "reader_comment", "Comment on a subject under the site's reader policy.",
              {"subject": STRING, "body": STRING}, {"parent": STRING, "ratingContext": {"type": "object"}}, cli_available=False, writes="writes"),
     _command("reader", "submit", READER, "reader_submit", "Submit a link under the site's reader policy.",
              {"url": STRING, "title": STRING}, {"kind": STRING, "note": STRING}, cli_available=False, writes="writes"),
 )
 
-BY_TOOL_NAME = {command.tool_name: command for command in REGISTRY}
+# --- PPY-50ce3b automation and distribution commands ---
+from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
+
+REGISTRY = REGISTRY + AUTOMATION_COMMANDS
+# --- end PPY-50ce3b ---
+# --- images, figures, guidelines and system command sets (PPY-9ee137, PPY-7f1d9e) ---
+from .command_sets import images as _cs_images  # noqa: E402
+from .command_sets import figures as _cs_figures  # noqa: E402
+from .command_sets import guidelines as _cs_guidelines  # noqa: E402
+from .command_sets import system as _cs_system  # noqa: E402
+
+REGISTRY = REGISTRY + _cs_images.COMMANDS + _cs_figures.COMMANDS + _cs_guidelines.COMMANDS + _cs_system.COMMANDS
+# --- end images, figures, guidelines and system command sets ---
+# --- remaining editorial groups (PPY-e509d3): the two rating commands that run rows of the operation table ---
+from .registry_automation import operation_command  # noqa: E402
+
+REGISTRY = REGISTRY + (operation_command("stories", "suggest-rating", "ratings_suggest"), operation_command("stories", "confirm-rating", "ratings_confirm"))
+# --- end remaining editorial groups ---
+
 BY_ROUTE = {command.route: command for command in REGISTRY}
 
 CLI_NATIVE_ROUTES_OUTSIDE_THE_REGISTRY_SCHEMA = frozenset(command.route for command in REGISTRY if command.cli_native)
@@ -126,5 +259,218 @@ def argument_name(option: str) -> str:
     return head + "".join(word.capitalize() for word in rest)
 
 
-GENERATED_CLI_COMMANDS = tuple(command for command in REGISTRY if command.cli_available and not command.cli_native)
+
+# --- The papyrus grammar (PPY-b46a52) -------------------------------------------------------------------------------------------------------------
+# One grammar, ``<group> [<sub-noun>] <verb> [<id>] [--flag value]``, served by the hosted ``papyrus`` and ``papyrus_write`` tools. Each verb runs one
+# registered command; a verb is offered where the site's available commands include its words.
+
+EDITORIAL, SYSTEM_READ, OPERATOR_WRITE = "editorial", "system-read", "operator-write"
+# --- PPY-50ce3b: a CLI-only verb that wraps a CLI function which already ran on either lane (signed in with papyrus login, or AWS credentials with --auth iam) ---
+CLI_ANY = "cli"
+# --- end PPY-50ce3b ---
+JOBS = ("Daily & Discovery", "Editorial & Visuals", "Automation", "Knowledge & Distribution", "System & Navigation")
+
+
+@dataclass(frozen=True)
+class Group:
+    name: str
+    job: str
+    summary: str
+    stages: tuple[str, ...]
+    sub_nouns: dict[str, str] = field(default_factory=dict)
+    # --- CLI front end (PPY-6326a5 slice) ---
+    # True: the papyrus CLI runs this whole group through the grammar. Set only in the group's own grammar/<group>.py.
+    cli_migrated: bool = False
+
+
+# --- CLI front end (PPY-6326a5 slice) -------------------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Former:
+    """A CLI route a migrated group removed, and where it went. It is a hint in the error for the old words and is never run."""
+    old: str                       # "stories move"
+    new: tuple[str, ...] = ()      # ("stories move-stage",); empty means the note says what happened
+    note: str = ""                 # "was removed; ..."
+# --- end CLI front end ---
+
+
+@dataclass(frozen=True)
+class Positional:
+    name: str
+    label: str
+    variadic: bool = False
+
+
+@dataclass(frozen=True)
+class Verb:
+    route: str
+    noun: str
+    verb: str
+    stage: str
+    summary: str
+    help: str
+    examples: tuple[str, ...]
+    sub_noun: str = ""
+    lane: str = EDITORIAL
+    positionals: tuple[Positional, ...] = ()
+    flags: dict[str, str] = field(default_factory=dict)
+    fixed: dict[str, Any] = field(default_factory=dict)
+    required: tuple[str, ...] = ()
+    body: str = ""
+    # --- CLI front end (PPY-6326a5 slice) ---
+    # Operator-only arguments (JSON name -> CLI spelling without dashes) that the papyrus CLI accepts and passes through. The hosted tools never accept them.
+    cli_flags: dict[str, str] = field(default_factory=dict)
+    # An operator CLI-only verb that wraps an existing CLI function, "package.module:function" (relative to papyrus_content, or absolute). It has route="" (no
+    # registered command) and lane OPERATOR_WRITE. The CLI passes the words after the verb, unparsed, to the function as a list; it returns an int or None.
+    cli_function: str = ""
+    # A wrapped (cli_function) verb states whether it can change the site: the Writes line of its entry in papyrus.operator.command_usage (grammar/_wrapped.py requires it).
+    # None, only for a verb built by hand in a test, is treated as a write.
+    writes: bool | None = None
+    # --- PPY-9ee137 (added to the CLI front end; named in the PR) ---
+    # True: the verb runs on this machine and needs no site and no sign-in (figures render, guidelines check-files). The CLI runs it with no client; a handler that reads the
+    # site makes its own client when it needs one, so the old offline commands keep working with no site selected.
+    local: bool = False
+    # --- end PPY-9ee137 ---
+    # --- operator and session groups (PPY-6326a5) ---
+    # True: the verb runs before the checkout root guard and before any --site check (login, logout, whoami, doctor and links always did).
+    before_site_checks: bool = False
+    # --- end operator and session groups ---
+    # An operator verb that can also run entirely on this machine: given this flag (and none of ``cloud_with``), it reads and writes only local files, so it needs no
+    # AWS credentials (system pages project --from-dir DIR --out DIR).
+    local_with: str = ""
+    cloud_with: tuple[str, ...] = ()
+
+    def runs_locally(self, argv) -> bool:
+        """True when this run touches nothing but local files: a local verb, or ``local_with`` given without any of ``cloud_with``."""
+        if self.local:
+            return True
+        flags = {str(word).split("=", 1)[0] for word in (argv or ()) if str(word).startswith("--")}
+        return bool(self.local_with) and self.local_with in flags and not flags & set(self.cloud_with)
+
+    @property
+    def path(self) -> tuple[str, ...]:
+        return tuple(word for word in (self.noun, self.sub_noun, self.verb) if word)
+
+    @property
+    def words(self) -> str:
+        return " ".join(self.path)
+
+    @property
+    def command(self) -> RegisteredCommand:
+        return BY_ROUTE[self.route]
+
+    @property
+    def access(self) -> str:
+        if self.cli_function:
+            return "read" if self.writes is False else "write"
+        return "read" if self.command.writes == "reads" else "write"
+
+    def flag_name(self, argument: str) -> str:
+        """The flag spelling (without dashes) for a tool argument."""
+        return self.flags.get(argument, option_name(argument))
+
+    def flag_spellings(self, cli: bool = False) -> dict[str, str]:
+        """Every flag the verb accepts, spelled without dashes, mapped to the tool argument it fills: the schema's arguments minus the positionals and fixed
+        values, plus each positional's label (``--id``)."""
+        positional = {item.name for item in self.positionals}
+        result = {self.flag_name(name): name for name in self.command.schema_for(False)["properties"] if name not in positional and name not in self.fixed}
+        result.update({item.label: item.name for item in self.positionals})
+        if cli:
+            result.update({spelling: name for name, spelling in self.cli_flags.items()})
+        return result
+
+
+REV_FLAGS = {"expectedCurrentVersionId": "version-id", "expectedRevision": "revision"}
+ID = Positional("lineageId", "id")
+RID = Positional("id", "id")
+QUERY = Positional("query", "query", variadic=True)
+
+PAGE_HELP = "--limit sets how many results to return (1 to 100); pass --next-token from the previous page to continue."
+STALE = "Quote the --version-id and --revision that show printed for it; a stale pair is refused as a stale revision, so read the record again and retry."
+
+# One module per group under papyrus_content/grammar; a new group is a new file and one line here. The order is the display order of Layer 1 within a job.
+from .grammar import (  # noqa: E402
+    today as _today, references as _references, reviews as _reviews, stories as _stories, assignments as _assignments, knowledge as _knowledge,
+    sites as _sites, search_verbs as _search_verbs,
+    system as _system,
+    procedures as _procedures,
+    monitors as _monitors,
+    announcements as _announcements,
+    session as _session,
+    pods as _pods,
+)
+from .grammar import images as _images, figures as _figures, guidelines as _guidelines  # noqa: E402
+# --- remaining editorial groups (PPY-e509d3) ---
+from .grammar import ideas as _ideas  # noqa: E402
+from .grammar import editions as _editions  # noqa: E402
+from .grammar import videos as _videos  # noqa: E402
+from .grammar import readers as _readers  # noqa: E402
+from .grammar import stories_extra as _stories_extra  # noqa: E402
+# --- end remaining editorial groups ---
+
+# today leads Daily & Discovery; sites sits under System & Navigation, ahead of help and guide.
+_GROUP_MODULES = (
+    _today,
+    _references,
+    _reviews,
+    _stories,
+    _assignments,
+    _procedures,
+    _monitors,
+    _knowledge,
+    _announcements,
+    _pods,
+    _images,
+    _figures,
+    _guidelines,
+    _sites,
+    _session,
+    _system,
+    _search_verbs,   # verbs only (no GROUP): stories list/search, references list/search (PPY-388a28)
+    _stories_extra,  # verbs only (no GROUP): stories suggest-rating, confirm-rating, raise-rating-review, backfill-reference-links (PPY-e509d3)
+    _ideas,
+    _editions,
+    _videos,
+    _readers,
+)
+# --- operator and session groups (PPY-6326a5): a module may export GROUPS (the session module has five) instead of one GROUP ---
+def _module_groups(module) -> tuple[Group, ...]:
+    return (*getattr(module, "GROUPS", ()), *((module.GROUP,) if hasattr(module, "GROUP") else ()))
+
+
+GROUPS: tuple[Group, ...] = tuple(group for module in _GROUP_MODULES for group in _module_groups(module))   # a verbs-only module has no GROUP
+# --- end operator and session groups ---
+GRAMMAR: tuple[Verb, ...] = tuple(verb for module in _GROUP_MODULES for verb in module.VERBS)
+
+GROUPS_BY_NAME = {group.name: group for group in GROUPS}
+BY_PATH = {verb.path: verb for verb in GRAMMAR}
+#: The two reader commands are the only named MCP tools, for a reader principal (a site subject verified through Reader Steering). Staff reach every command by its words.
+READER_TOOLS = {f"{command.group}_{command.command}": command for command in REGISTRY if command.audience == READER}
+#: The words of every staff verb that runs a registered command: what a site could offer. ``StaffReads.available_commands`` starts from this and a site removes what it cannot serve.
+STAFF_COMMAND_WORDS = frozenset(verb.words for verb in GRAMMAR if verb.route and verb.command.audience == STAFF)
+
+
+def verb_words(*phrases: str) -> frozenset[str]:
+    """The words of grammar verbs, checked: a phrase that is not a verb (a typo, a renamed command) fails when the module that names it is imported."""
+    unknown = [phrase for phrase in phrases if tuple(phrase.split()) not in BY_PATH]
+    if unknown:
+        raise ValueError(f"Not grammar words: {unknown}")
+    return frozenset(phrases)
+VERBS_BY_ROUTE: dict[str, tuple[Verb, ...]] = {}
+for _verb in GRAMMAR:
+    if not _verb.route:   # a cli_function verb has no registered command
+        continue
+    VERBS_BY_ROUTE[_verb.route] = (*VERBS_BY_ROUTE.get(_verb.route, ()), _verb)
+
+
+# --- CLI front end (PPY-6326a5 slice) -------------------------------------------------------------------------------------------------------------
+# A group marks itself migrated in its own grammar/<group>.py (``GROUP = Group(..., cli_migrated=True)``), lists every CLI route it removed in
+# ``FORMER``, and may add ``TEXT_RENDERERS``.
+CLI_GROUPS = frozenset(group.name for group in GROUPS if group.cli_migrated)
+FORMER_BY_WORDS = {tuple(former.old.split()): former for module in _GROUP_MODULES for former in getattr(module, "FORMER", ())}
+FORMER_FIRST_WORDS = frozenset(words[0] for words in FORMER_BY_WORDS)
+TEXT_RENDERERS = {words: render for module in _GROUP_MODULES for words, render in getattr(module, "TEXT_RENDERERS", {}).items()}
+GRAMMAR_CLI_ROUTES = frozenset(verb.route for verb in GRAMMAR if verb.route and GROUPS_BY_NAME[verb.noun].cli_migrated)
+
+GENERATED_CLI_COMMANDS = tuple(command for command in REGISTRY if command.cli_available and not command.cli_native and command.route not in GRAMMAR_CLI_ROUTES)
 GENERATED_CLI_ROUTES = frozenset(command.route for command in GENERATED_CLI_COMMANDS)
+# --- end CLI front end ---

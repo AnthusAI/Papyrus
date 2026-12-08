@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "e7dbc13f-50e9-4a23-b9e4-ebc9d3bd7572",
+  "issue_id": "PPY-c4ff2036-fd3c-468f-957f-61cd2b643fc9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-05T12:29:25.742Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Concept pages show no stories tagged with the concept",
+    "description": "The knowledge snapshot (loaders.links_and_relations) only counted 'mentions' edges as item links, so tagged_with / related_to concept tags written by stories link-concept and references link-concept never reached an entity file. An editor concept tagged on stories but never extracted had no entities/<key>.json, and its wiki page showed an empty Related coverage (e.g. Machines on Machines /wiki/cognitive-debt/). Fix: count a current concept tag from an item or a reference as a confirmed link.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

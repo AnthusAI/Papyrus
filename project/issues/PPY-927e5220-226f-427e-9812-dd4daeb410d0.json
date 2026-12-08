@@ -3,7 +3,7 @@
   "title": "Papyrus Opportunities: Find conversations worth contributing to",
   "description": "## Goal\nHelp a Papyrus publication contribute a specific, sourced answer to a public conversation. Start with Machines on Machines (@0nmachines); the toolchain should work for any opted-in Papyrus site.\n\n## Read-only pilot\n- Verify Recent Search on the existing X app. Run on demand with narrow queries (Flock/ALPR accountability, newsroom corrections and provenance, algorithmic trading halts), a separate configurable read budget, per-query checkpoints and a cost receipt. Fetch thread context only for promising hits.\n- Search the site's curated References. Bring back up to five candidates; zero is fine. For each, show the target and context, what we can add, the supporting passage and source, and an editable short draft. The draft should be useful without our link. Record would-reply, skip and reason, and cost per useful candidate. No scheduling until the pilot is reviewed.\n\n## Reusable workflow\n- Reuse Monitoring's configuration, checkpoints and dedupe, Reference search, and the X connection/spend/pause controls where applicable. Keep opportunities separate from reference intake and the Announcements sender. Configure queries, watched sources, corpus and budgets per site. Suppress repeated suggestions and flag overlap between Papyrus publications so one editor can choose.\n- Prefer a primary-source link unless a public Papyrus note adds real context. Design an opt-in stable Reference Note with a short human-approved explanation and a prominent original source link. Never expose internal summaries, captures or drafts automatically.\n- Read-only collection, editor edit/dismiss and Open on X. The editor posts manually. No auto-replies, likes, DMs or new send capability. Honor X's automation and data rules; treat thread text as untrusted. See https://help.x.com/en/rules-and-policies/x-automation and https://docs.x.com/x-api/posts/search/introduction.\n\n## Acceptance\nBehavior specs cover a useful match, abstention, direct-source fallback, stale/deleted target, query replay, duplicate thread across sites, tenant isolation, exhausted budget, and zero outbound write requests. Verify a second site can configure the same workflow without a code change. No spend change, deployment, or X posting in this filing.",
   "type": "epic",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,65 @@
       "text": "Pilot in feature/PPY-927e52-opportunities-pilot, PR https://github.com/AnthusAI/Papyrus/pull/1859. Command Gherkin: 4 scenarios, 9 steps; offline CLI replay gives 2 fixture candidates. Live X entitlement, authenticated reads, cross-run checkpoints, and editorial usefulness not verified; keep epic in progress. No posting, merge or release.",
       "created_at": "2026-11-22T22:49:34.198549Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3215fb56-2554-4e91-9c81-fdefbac707e8",
+      "author": "ryan",
+      "text": "Implementation sequence: first persist tenant-scoped search run receipts (including no results, refusals and provider failures) without raw X responses; next add a candidate inbox using curated References and editor decisions; then reuse that service through authorized site-scoped CLI and MCP. Prepare public p.apyr.us documentation with accurate rollout status. Test offline first, then use a separately scoped live acceptance run. No posting, scheduling, credential rotation or production deployment in the implementation branch.",
+      "created_at": "2026-11-30T04:56:00.267224Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "934ef3b2-5b13-4351-8515-b366276f67f9",
+      "author": "ryan",
+      "text": "Follow-up on #1943: test an allowance reservation accepted immediately before a receipt write fails; verify no provider request and record the reservation in the recovery write. Add partial reply coverage to the inbox acceptance plan.",
+      "created_at": "2026-11-30T12:57:31.615886Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "af2b6e0e-0b52-4611-9b8f-c0349f741fea",
+      "author": "ryan",
+      "text": "Ryan approved the next Opportunities slice. Add tenant-scoped newsroom receipt history and keep the product-site guide aligned; use local fake-provider acceptance tests before a live search.",
+      "created_at": "2026-11-30T18:51:52.206149Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "fa57d65d-aaea-471a-b278-afb4a946fd06",
+      "author": "ryan",
+      "text": "Cover the $0.45 pilot sequence in receipt tests. Keep read-only history available with paid search off, retain the last successful result after a failure, and show abandoned runs after a short timeout grace.",
+      "created_at": "2026-11-30T18:56:51.861129Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "afa379cf-2773-42fa-a6db-30bd9ea943ff",
+      "author": "home",
+      "text": "Dec 6 MVP readback: #1943 and #1977 shipped bounded editor-initiated X search, tenant-scoped run receipts/history and editable manual X composer handoff; MoM #399 deployed the newer 5.167.0 pin (exact commit Amplify job https://github.com/AnthusAI/Machines-on-Machines/actions/runs/47590999940/job/145898156517). The recorded offline fixture returns two candidates; this does not establish current live provider entitlement, usefulness or second-site acceptance. Keep the epic in progress. Close the editor MVP after PPY-f5ee46 flows through the newsroom and a signed-in reporter verifies one real, sourced, saved/dismissed result, receipt and manual handoff without JSON export or an X write. The original epic also calls for second-site reuse; make any scope deferral explicit rather than silently dropping it. CLI/MCP admission, broader coordination and production changes stay separate. Public guide https://github.com/AnthusAI/p.apyr.us/pull/120 remains draft.",
+      "created_at": "2026-12-06T15:56:28.884869Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "1ec11add-0fb9-41bb-aae3-5caa792b9d8d",
+      "author": "home",
+      "text": "Editorial pilot passed: Ryan confirmed posting a manual reply to Thomas Bloom (https://x.com/thomasfbloom/status/2129542777356644834) based on a same-day four-star Reference. Separately, the deployed MoM newsroom ran a source-led live X query in Safari on Dec 6 at 17:53 UTC: run 20261206T175336375660Z-90881430-a77c-48c1-9a68-f90347f0590c, 10 public posts, $0.12 estimated / $0.15 reserved. Receipt survived history refresh; manual X intent carried exact target and draft without posting. This proves provider access, not the unreleased ranked inbox. Keep MVP open until ranked inbox acceptance and rollout. Scoped agent CLI/MCP remains PPY-676294.",
+      "created_at": "2026-12-06T17:54:31.348106Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2",
+        "name": "the dot"
+      }
+    },
+    {
+      "id": "d32da206-697a-4903-b88e-d5a4d5e7da85",
+      "author": "home",
+      "text": "Ryan approved editor MVP closeout after posting the sourced answer manually. First-site acceptance: live ranked search and durable editor save/receipt; local dismissal replay; manual handoff; public https://p.apyr.us/opportunities.html. Implementation https://github.com/AnthusAI/Papyrus/pull/2087. Open follow-ups: PPY-676294 for site-scoped CLI/MCP access and PPY-dad008 for the second site; neither is claimed complete. No X posting by Papyrus Opportunities, no schema changes, and no extra site deploy. Board branch board/opportunities-mvp-closeout.",
+      "created_at": "2026-12-06T22:20:35.644724Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-22T22:38:38.176199Z",
-  "updated_at": "2026-11-22T22:49:34.199807Z",
-  "closed_at": null,
+  "updated_at": "2026-12-06T22:20:35.762627Z",
+  "closed_at": "2026-12-06T22:20:35.762582Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

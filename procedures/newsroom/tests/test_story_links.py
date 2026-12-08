@@ -31,119 +31,7 @@ def site() -> SignedInSite:
     }, groups=["editor"], label="Grace Editor")
 
 
-def link(client, *flags, signed_in=True, label="Grace Editor"):
-    return run(story_commands.stories_link_story, client, *flags, signed_in=signed_in, label=label)
-
-
 class LinkStoryTests(unittest.TestCase):
-    def test_one_command_links_several_stories_and_prints_title_type_stage(self):
-        client = site()
-        out, err, failure = link(client, "--story", "item-big", "--to", "item-post-1", "--to", "post-2", "--note", "goes with")
-        self.assertIsNone(failure, err)
-        lines = [line.split("\t") for line in out.splitlines()]
-        self.assertEqual(lines[0], ["stories", "link-story", "item-big", "item-post-1", "see_also", "First post", "type post", "stage published", "write"])
-        self.assertEqual(lines[1][3:], ["item-post-2", "see_also", "Second post", "type post", "stage draft", "write"])
-        self.assertIn("Second post is not published yet", err)
-        self.assertNotIn("First post is not", err)
-        rows = list(client.tables["SemanticRelation"].values())
-        self.assertEqual(len(rows), 2)
-        meta = json.loads(rows[0]["metadata"])
-        self.assertEqual((meta["addedBy"], meta["note"], rows[0]["predicate"]), ("Grace Editor", "goes with", "see_also"))
-
-    def test_either_direction_is_the_same_link_and_a_repeat_writes_nothing(self):
-        client = site()
-        self.assertEqual(story_link_relation_id("a", "b"), story_link_relation_id("b", "a"))
-        link(client, "--story", "item-big", "--to", "item-post-1")
-        for flags in (["--story", "item-big", "--to", "item-post-1"], ["--story", "item-post-1", "--to", "item-big"]):
-            before = len(client.calls)
-            out, _err, failure = link(client, *flags)
-            self.assertIsNone(failure)
-            self.assertTrue(out.rstrip().endswith("\texists"), out)
-            self.assertNotIn("write", out)
-            self.assertFalse([call for call in client.calls[before:] if call[0] == "upsert"])
-        self.assertEqual(len(client.tables["SemanticRelation"]), 1)
-
-    def test_self_link_unknown_story_and_non_story_are_refused_before_any_write(self):
-        client = site()
-        for target, message in (("item-big", "itself"), ("big", "itself"), ("nope", "No story found"), ("item-page", "not a story")):
-            _out, _err, failure = link(client, "--story", "item-big", "--to", "item-post-1", "--to", target)
-            self.assertIn(message, str(failure))
-        self.assertEqual(client.tables.get("SemanticRelation", {}), {})
-
-    def test_dry_run_prints_dry_run_and_writes_nothing(self):
-        client = site()
-        out, _err, failure = link(client, "--story", "item-big", "--to", "item-post-1", "--dry-run")
-        self.assertIsNone(failure)
-        self.assertTrue(out.rstrip().endswith("\tdry run"), out)
-        self.assertEqual(client.tables.get("SemanticRelation", {}), {})
-
-    def test_no_write_line_when_the_save_fails(self):
-        client = site()
-        client.groups = ["viewer"]
-        out, _err, failure = link(client, "--story", "item-big", "--to", "item-post-1")
-        self.assertIn("Not Authorized", str(failure))
-        self.assertNotIn("write", out)
-
-    def test_author_is_the_signed_in_person_and_the_iam_lane_needs_a_label(self):
-        client = site()
-        link(client, "--story", "item-big", "--to", "item-post-1", "--author-label", "Someone Else")
-        self.assertEqual(json.loads(next(iter(client.tables["SemanticRelation"].values()))["metadata"])["addedBy"], "Grace Editor")
-        _out, _err, failure = link(client, "--story", "item-big", "--to", "item-post-1", signed_in=False, label=None)
-        self.assertIn("--author-label is required", str(failure))
-
-    def test_no_relation_name_can_be_chosen(self):
-        client = site()
-        _out, _err, failure = link(client, "--story", "item-big", "--to", "item-post-1", "--relation", "expands_on")
-        self.assertIn("Allowed values: see_also", str(failure))
-        self.assertEqual(client.tables.get("SemanticRelation", {}), {})
-        _out, _err, failure = link(client, "--story", "item-big", "--to", "item-post-1", "--relation", STORY_LINK_RELATION)
-        self.assertIsNone(failure)
-
-    def test_the_written_row_uses_the_one_official_name_everywhere(self):
-        client = site()
-        link(client, "--story", "item-big", "--to", "item-post-1")
-        row = next(iter(client.tables["SemanticRelation"].values()))
-        self.assertEqual((row["predicate"], row["relationTypeKey"], row["relationTypeId"]), (STORY_LINK_RELATION, STORY_LINK_RELATION, "semantic-relation-type-see-also"))
-        self.assertTrue(row["predicateObjectStateKey"].startswith(STORY_LINK_RELATION + "#"))
-
-    def test_a_rejected_link_is_never_flipped_back_and_says_so(self):
-        client = site()
-        link(client, "--story", "item-big", "--to", "item-post-1")
-        row = next(iter(client.tables["SemanticRelation"].values()))
-        row.update({"relationState": "rejected", "subjectStateKey": "item#item-big#rejected", "objectStateKey": "item#item-post-1#rejected"})
-        row["metadata"] = json.dumps({**json.loads(row["metadata"]), "decidedBy": "Ada", "decidedAt": "2026-11-01T00:00:00Z", "decision": "rejected"})
-        before = json.dumps(client.tables["SemanticRelation"], sort_keys=True)
-        out, err, failure = link(client, "--story", "item-post-1", "--to", "item-big")
-        self.assertIsNone(failure)
-        self.assertTrue(out.rstrip().endswith("\trejected"), out)
-        self.assertIn("rejected this link on 2026-11-01", err)
-        self.assertEqual(json.dumps(client.tables["SemanticRelation"], sort_keys=True), before)
-
-    def test_the_row_is_the_reference_links_shape(self):
-        client = site()
-        link(client, "--story", "item-post-1", "--to", "item-big")
-        row = next(iter(client.tables["SemanticRelation"].values()))
-        self.assertEqual(row["id"], story_link_relation_id("item-big", "item-post-1"))
-        self.assertEqual((row["subjectLineageId"], json.loads(row["metadata"])["kind"], json.loads(row["metadata"])["provenance"]), ("item-big", "item.link", "human"))
-
-    def test_a_hand_written_link_under_another_name_is_listed_not_shown(self):
-        client = site()
-        link(client, "--story", "item-big", "--to", "item-post-1")
-        good = next(iter(client.tables["SemanticRelation"].values()))
-        for relation_id, predicate in (("hand-1", "relatedto"), ("hand-2", "supersedes")):
-            client.tables["SemanticRelation"][relation_id] = {**good, "id": relation_id, "predicate": predicate, "objectLineageId": "item-post-2",
-                                                              "objectStateKey": "item#item-post-2#current"}
-        out, _err, failure = run(story_commands.stories_show, client, "--story", "item-big")
-        self.assertIsNone(failure)
-        self.assertEqual(len([line for line in out.splitlines() if line.startswith("stories\tshow\trelated\t")]), 1)
-        odd = {line.split("\t")[4]: line.split("\t")[6] for line in out.splitlines() if line.startswith("stories\tshow\tunofficial-relation")}
-        self.assertEqual(odd["relatedto"], "unknown name")
-        self.assertIn("supersedes", odd)
-        out, _err, _failure = run(story_commands.stories_show, client, "--story", "item-post-2", "--json")
-        payload = json.loads(out)
-        self.assertEqual(payload["related"], [])
-        self.assertEqual(sorted(entry["predicate"] for entry in payload["unofficialRelations"]), ["relatedto", "supersedes"])
-
     def test_the_agent_tools_have_no_relation_field(self):
         from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_tools
 
@@ -174,24 +62,62 @@ class LinkStoryTests(unittest.TestCase):
         self.assertEqual(again["links"][0]["outcome"], "exists")
         self.assertNotIn("relation", inspect.signature(tactus_tools.papyrus_link_stories).parameters)
 
-    def test_json_output(self):
-        out, _err, failure = link(site(), "--story", "item-big", "--to", "item-post-2", "--json")
-        self.assertIsNone(failure)
-        payload = json.loads(out)
-        self.assertEqual((payload["dryRun"], payload["links"][0]["outcome"], payload["links"][0]["published"]), (False, "write", False))
+    def link(self, client, story_lineage, other, note=None):
+        from papyrus_content.story_links import link_story_set, resolve_link_targets
 
-    def test_show_lists_related_stories_from_both_ends(self):
+        story_row, others = resolve_link_targets(client, story_lineage, [other])
+        return link_story_set(client, story_row, others, actor="Grace Editor", note=note)
+
+    def operator_rows(self, client, lineage, as_json=False):
+        from papyrus_content.story_commands import operator_story_show, story_show_rows
+
+        result = operator_story_show(client, lineage)
+        return result if as_json else [line.split("\t") for line in story_show_rows(result)]
+
+    def test_the_operator_show_lists_related_stories_from_both_ends(self):
         client = site()
-        link(client, "--story", "item-big", "--to", "item-post-2", "--note", "goes deeper")
+        self.link(client, "item-big", "item-post-2", note="goes deeper")
         for lineage, other in (("item-big", "Second post"), ("item-post-2", "A big story")):
-            out, _err, failure = run(story_commands.stories_show, client, "--story", lineage)
-            self.assertIsNone(failure)
-            related = [line.split("\t") for line in out.splitlines() if line.startswith("stories\tshow\trelated")]
-            self.assertEqual(len(related), 1, out)
+            related = [line for line in self.operator_rows(client, lineage) if line[:3] == ["stories", "show", "related"]]
+            self.assertEqual(len(related), 1)
             self.assertEqual(related[0][4], other)
         self.assertEqual(related[0][-1], "goes deeper")
         self.assertEqual(len(links_of_story(client, "item-big")), 1)
 
+    def test_a_hand_written_link_under_another_name_is_listed_not_shown(self):
+        client = site()
+        self.link(client, "item-big", "item-post-1")
+        good = next(iter(client.tables["SemanticRelation"].values()))
+        for relation_id, predicate in (("hand-1", "relatedto"), ("hand-2", "supersedes")):
+            client.tables["SemanticRelation"][relation_id] = {**good, "id": relation_id, "predicate": predicate, "objectLineageId": "item-post-2",
+                                                              "objectStateKey": "item#item-post-2#current"}
+        rows = self.operator_rows(client, "item-big")
+        self.assertEqual(len([line for line in rows if line[:3] == ["stories", "show", "related"]]), 1)
+        odd = {line[4]: line[6] for line in rows if line[:3] == ["stories", "show", "unofficial-relation"]}
+        self.assertEqual(odd["relatedto"], "unknown name")
+        self.assertIn("supersedes", odd)
+        result = self.operator_rows(client, "item-post-2", as_json=True)
+        self.assertEqual(result["related"], [])
+        self.assertEqual(sorted(entry["predicate"] for entry in result["unofficialRelations"]), ["relatedto", "supersedes"])
+
+    def test_the_operator_show_lists_the_see_also_references(self):
+        from papyrus_content.reference_links import link_item_reference_see_also
+
+        client = site()
+        client.tables.setdefault("Reference", {})["ref-a"] = {"id": "ref-a", "lineageId": "lin-ref-a", "versionNumber": 1, "versionState": "current", "curationStatus": "accepted",
+                                                            "title": "Title ref-a", "sourceUri": "https://www.example.org/ref-a"}
+        link_item_reference_see_also(client, "item-big", "ref-a", "human", actor="Grace Editor", note="primary filing")
+        lines = [line for line in self.operator_rows(client, "item-big") if line[:3] == ["stories", "show", "see-also-reference"]]
+        self.assertEqual(lines, [["stories", "show", "see-also-reference", "ref-a", "Title ref-a", "host example.org", "status accepted", "primary filing"]])
+        result = self.operator_rows(client, "item-big", as_json=True)
+        self.assertEqual([entry["referenceId"] for entry in result["relatedReferences"]], ["ref-a"])
+        self.assertEqual(result["related"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# Helpers the step definitions import; they drive commands that moved to the site (story_operations) and are no longer run here.
+def link(client, *flags, signed_in=True, label="Grace Editor"):
+    return run(story_commands.stories_link_story, client, *flags, signed_in=signed_in, label=label)

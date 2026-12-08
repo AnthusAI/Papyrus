@@ -46,23 +46,6 @@ class SignedInRoleChangeTests(unittest.TestCase):
         self.assertEqual(result["outcome"], "created")
         self.assertEqual((site.refused, site.route_calls), ([], []))
 
-    def test_the_cli_command_marks_the_source_cited_end_to_end(self):
-        site = SignedInSite(RECORDS, groups=["editor"])
-        link_reference_to_story(site, LINEAGE, REFERENCE, role="consulted", actor="Grace Editor")
-        out, _err, failure = run(story_commands.stories_link_reference, site, "--story", LINEAGE, "--reference", REFERENCE, "--role", "cited", "--citation-key", "smith2026", signed_in=True, label="Grace Editor")
-        self.assertIsNone(failure, failure)
-        self.assertIn(f"stories\tlink-reference\tupdated\t{RELATION}", out)
-        self.assertEqual(metadata(site)["role"], "cited")
-
-    def test_a_viewer_is_refused_and_nothing_changes(self):
-        site = SignedInSite(RECORDS, groups=["editor"])
-        link_reference_to_story(site, LINEAGE, REFERENCE, role="consulted", actor="Grace Editor")
-        site.groups = ["viewer"]
-        out, _err, failure = run(story_commands.stories_link_reference, site, "--story", LINEAGE, "--reference", REFERENCE, "--role", "cited", signed_in=True, label="Val Viewer")
-        self.assertIn("Not Authorized to access setStoryReferenceRole", str(failure))
-        self.assertNotIn("write", out)
-        self.assertEqual(metadata(site)["role"], "consulted")
-
     def test_a_site_without_the_route_says_what_to_do_instead(self):
         site = SignedInSite(RECORDS, groups=["editor"], has_route=False)
         link_reference_to_story(site, LINEAGE, REFERENCE, role="consulted", actor="Grace Editor")

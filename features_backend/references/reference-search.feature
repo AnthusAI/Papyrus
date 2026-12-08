@@ -130,7 +130,7 @@ Feature: The References page search finds a Reference again by its words and by 
     And the deployed schema allows only the editor and admin groups to ask, and no guest or identity-pool access
 
   Scenario: The command line search writes nothing
-    Given a signed-in editor with no AWS credentials and no AWS library, who can search References
-    When the editor searches References from the command line with "papyrus references search agent memory --show rated"
+    Given a signed-in editor, who can search References in the site's search document
+    When the editor searches References from the command line with "papyrus references search agent memory"
     Then the command succeeds and lists each Reference with how it matched
-    And every request sent was a query, never a mutation, and carried the editor's sign-in token and no AWS signature
+    And nothing was written: no request but reads of the search document, and no AWS signature

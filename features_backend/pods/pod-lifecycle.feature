@@ -6,22 +6,22 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
 
   `stage` is one of idea, assignment, reporting, copywriting, illustration, typesetting, published, held, spiked or retired. There is one switch, said
   once: a note with a `stage` is built into a site only at `published`; a note with no `stage` is built unless it says `draft: true`; and a note
-  may not carry both, so `pod check` refuses it. (Building a site from a pod is a later change; this feature is what the check accepts and refuses.)
+  may not carry both, so `pods check` refuses it. (Building a site from a pod is a later change; this feature is what the check accepts and refuses.)
 
   `rating` is a whole number from 1 to 4. A 5 is refused: a pod never grants five stars, and the note is a five-star candidate that a person confirms
   in the newsroom.
 
   `reviewedBy`, `reviewedOn` and `reviewedHash` are three flat keys, and they are claims. `reviewedHash` is the hash of the body that was reviewed,
-  written `sha256:` and 64 hex digits, taken over the text after the closing `---` with line ends read as plain newlines. `pod check` reports "review
+  written `sha256:` and 64 hex digits, taken over the text after the closing `---` with line ends read as plain newlines. `pods check` reports "review
   is stale" when the body no longer matches it, and says what the body hashes to now. A review stamp in a pod can be typed by anyone: it never
-  satisfies a gate, a required step, publishRequiresRating or a five-star rule, and `pod check` says so in one plain line.
+  satisfies a gate, a required step, publishRequiresRating or a five-star rule, and `pods check` says so in one plain line.
 
   Scenario Outline: Every stage the newsroom has is a stage in a pod
     Given a started pod with an Article "story.md" carrying these keys:
       """
       stage: <stage>
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
     And the pod report says "ok: no problems"
 
@@ -43,7 +43,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       """
       stage: pubished
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "key 'stage' is 'pubished'; a stage is one of idea, assignment, reporting, copywriting, illustration, typesetting, published, held, spiked, retired; did you mean 'published'?" for the note "story.md"
 
@@ -52,7 +52,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       """
       stage: [idea, published]
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "key 'stage' takes one value, not a list" for the note "story.md"
 
@@ -62,7 +62,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       stage: published
       draft: <draft>
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "carries both stage and draft" for the note "story.md"
 
@@ -85,7 +85,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       ---
       Words.
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
     And the pod report says "ok: no problems"
 
@@ -103,7 +103,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       ---
       The water desk.
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
 
   Scenario Outline: A rating from one to four is accepted
@@ -111,7 +111,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       """
       rating: <rating>
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
 
     Examples:
@@ -126,7 +126,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       """
       rating: 5
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "key 'rating' is 5, which a pod never grants; this note is a five-star candidate, and a person confirms five stars in the newsroom. Use 4 here" for the note "story.md"
 
@@ -135,7 +135,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       """
       rating: <rating>
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "key 'rating' takes a whole number from 1 to 4" for the note "story.md"
 
@@ -164,7 +164,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       ---
       Words.
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
 
   Scenario: A reason that is not text is refused
@@ -173,7 +173,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       stage: held
       heldReason: 7
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "key 'heldReason' takes text" for the note "story.md"
 
@@ -185,7 +185,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       reviewedOn: 2026-11-14
       """
     And the pod note "story.md" is stamped with the hash of its body
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
     And the pod report says "ok: no problems"
 
@@ -198,7 +198,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       """
     And the pod note "story.md" is stamped with the hash of its body
     And the pod file "story.md" has "Words." replaced by "Other words."
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "review is stale: the body no longer matches reviewedHash; it now hashes to " for the note "story.md"
     And the pod report gives the current hash of the body of "story.md"
@@ -211,7 +211,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       """
     And the pod note "story.md" is stamped with the hash of its body
     And the pod note "story.md" is rewritten with Windows line endings
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
 
   Scenario Outline: A hash that is not a hash is refused
@@ -221,7 +221,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       reviewedOn: 2026-11-14
       reviewedHash: <hash>
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "key 'reviewedHash' is sha256: and 64 hex digits" for the note "story.md"
 
@@ -237,7 +237,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       reviewedBy: Ada Example
       reviewedOn: 2026-11-14
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "has reviewedBy or reviewedOn and no reviewedHash, so the review cannot be checked against the body" for the note "story.md"
 
@@ -246,26 +246,26 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       """
       reviewedOn: yesterday
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "key 'reviewedOn' takes a day written 2026-11-13" for the note "story.md"
 
   Scenario: A pod says in one plain line that its review keys are claims
     Given a copy of the fixture pod
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
     And the pod report says "review: review keys in a pod are claims, not newsroom review; nothing in a pod satisfies a gate, a required step, publishRequiresRating or a five-star rule"
     And the pod report says that line once
 
   Scenario: A pile of plain notes has no review line
     Given a folder of plain notes with no front matter
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod report does not say "review keys in a pod are claims"
 
   Scenario: The fixture pod carries every lifecycle key and passes
     Given a copy of the fixture pod
     Then the pod note "articles/slow-water.md" carries the keys "stage", "rating", "reviewedBy", "reviewedOn" and "reviewedHash"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
 
   Scenario: Lifecycle keys on an untyped note are the note's own
@@ -281,5 +281,5 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       ---
       A working note.
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0

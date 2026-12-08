@@ -135,7 +135,8 @@ def _add(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
     info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
     info.external_attr = 0o644 << 16
     info.compress_type = zipfile.ZIP_DEFLATED
-    archive.writestr(info, data)
+    # Keep the deterministic deployment bundle within its size budget.
+    archive.writestr(info, data, compresslevel=9)
 
 
 def _canonical(name: str) -> str:
@@ -226,6 +227,7 @@ def build_package(out: Path, roots, wheels: str | None = None, with_knowledge_qu
         entries[relative] = (ROOT / relative).read_bytes()
     if with_router_config:
         entries |= {f"router-config/{path.name}": path.read_bytes() for path in sorted(ROUTER_CONFIG.glob("*.json"))}
+        entries["router-config/monitors.txt"] = (ROUTER_CONFIG / "monitors.txt").read_bytes()   # the roster of monitors that can hold a router config (the doorbell and the held collect read it)
     for name in VENDORED:
         root = Path(importlib.import_module(name).__file__).parent
         for path in root.rglob("*"):

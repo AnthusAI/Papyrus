@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import copy
+import json
 import re
 from typing import Any
 
 from papyrus_content.graphql_authoring import INDEX_DEFINITIONS
+from papyrus_content import run_bodies
 from papyrus_content.item_language import with_item_language
+from papyrus_content.run_bodies_fakes import MemoryRunBodies
 
 INDEX_MODELS = {
     "userIdentitiesByCognitoSub": "UserIdentity",
@@ -78,7 +81,7 @@ def head_stage_key_violations(client: "FakeAuthoringClient") -> list[str]:
     return problems
 
 
-class FakeAuthoringClient:
+class FakeAuthoringClient(MemoryRunBodies):
     tenant_id: str | None = None   # the real client always has one; None is a backend with no tenant
     primary: str = "en"   # the fake site writes English; an Item written without a language gets it, as the real client does (item_language)
 
@@ -98,13 +101,19 @@ class FakeAuthoringClient:
         attachments: dict[str, list[dict[str, Any]]] | None = None,
     ) -> None:
         INSTANCES.append(self)
+        self.keep_run_bodies()
         self.updates: list[tuple[str, dict[str, Any]]] = []
         self.tables: dict[str, dict[str, dict[str, Any]]] = {}
         self.calls: list[tuple[str, str, Any]] = []
         self.fail_after: tuple[str, str] | None = None
         for model, rows in (records or {}).items():
-            for row in rows:   # a seeded backend is one after `papyrus stories languages`: every Item row has its language
+            for row in rows:   # a seeded backend is one after `papyrus stories backfill-languages`: every Item row has its language
                 self.tables.setdefault(model, {})[row["id"]] = copy.deepcopy(with_item_language(row, None, self.primary_language()) if model == "Item" else row)
+        for run in self.tables.get("ProcedureRun", {}).values():   # a run's input, output and error are its stored body, not fields of its row
+            held = {name: run.pop(name) for name in run_bodies.BODY_FIELDS if run.get(name) is not None}
+            for name in run_bodies.BODY_FIELDS:
+                run.pop(name, None)
+            self.keep_run_body(run["id"], {name: json.loads(value) if isinstance(value, str) else value for name, value in held.items()})
         for owner_id, rows in (attachments or {}).items():
             for row in rows:
                 self.tables.setdefault("ModelAttachment", {})[row["id"]] = {**copy.deepcopy(row), "ownerId": owner_id}
@@ -152,6 +161,8 @@ class FakeAuthoringClient:
 
     def list_by_index(self, index_name: str, key_value: str, *, sort_eq: str | None = None, **_kwargs: Any) -> list[dict[str, Any]]:
         self.calls.append(("list_by_index", index_name, key_value))
+        if index_name == run_bodies.ATTACHMENTS_BY_OWNER_INDEX and any(row["ownerId"] == key_value for row in self.run_body_attachments):
+            return MemoryRunBodies.list_by_index(self, index_name, key_value)
         partition_key = INDEX_DEFINITIONS[index_name]["partitionKey"]
         sort_key = INDEX_DEFINITIONS[index_name].get("sortKey") if sort_eq is not None else None
         model_name = INDEX_MODELS[index_name]

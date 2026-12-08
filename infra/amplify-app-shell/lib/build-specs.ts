@@ -1,4 +1,4 @@
-import { AmplifyAppShellSiteConfig, hasCmsApp, hasReceiptGate, resolveGithubRepository, resolveGithubStatusTokenParameterName, resolveStoragePreviewPrefix } from "./site-config";
+import { AmplifyAppShellSiteConfig, hasCmsApp, hasReceiptGate, resolveCiReceiptSource, resolveCiReceiptsPath, resolveGithubRepository, resolveGithubStatusTokenParameterName, resolveStoragePreviewPrefix } from "./site-config";
 
 export type BuildSpecAppName = "cms-production" | "cms-staging" | "reader";
 
@@ -84,25 +84,42 @@ const PROCEDURE_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus p
 
 // Right after the procedures are registered (an agent definition names a procedure, and a definition naming one that is not registered stops the step):
 // apply the agent definitions, the core ones from the Papyrus wheel and the site's own from papyrus-site-agents at the checkout root (when it has one).
-// It checks every definition first (`papyrus agents validate`'s rules), makes each the registered copy on its automation, retires one gone from Git, and
+// It checks every definition first (`papyrus procedures validate-definitions`'s rules), makes each the registered copy on its automation, retires one gone from Git, and
 // never writes the agent policy document or adopts an automation, so a deploy cannot move a rung or a pause and a new agent arrives at `off`. Like the
 // procedure sync it is never allowed to fail quietly (features/agent-sync.feature).
-const AGENT_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus agents apply`;
+const AGENT_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures apply-definitions`;
 
 // Right after the definitions are applied: make the site's schedule group agree with them (slice C1, PPY-2a53cd). Each switched-on agent that names a
 // schedule gets one EventBridge Scheduler entry whose only target is the site's wake queue, and an entry no agent names is removed. It names the site by its
 // brand id, the name the wake queue and the group are built from. Never allowed to fail quietly either (features/agent-sync.feature).
 function scheduleSync(config: AmplifyAppShellSiteConfig): string {
-  return `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus agents schedules --site ${config.brand.toLowerCase()}`;
+  return `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures sync-schedules --brand ${config.brand.toLowerCase()}`;
 }
 
 // Right after the schedule group: write the site's listener index (slice B2, PPY-8a374e), the one small document the Item change feed reads to find the agents
 // that listen for a change, so a change never lists the Automation table. It is derived from the same definitions, writes nothing when they have not changed,
 // and holds no rung or pause. Never allowed to fail quietly either (features/agent-sync.feature).
-const LISTENER_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus agents listeners`;
+const LISTENER_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures write-listeners`;
+
+/** What the build log says when the bootstrap stage skips a registration step. */
+export const BOOTSTRAP_STAGE_SKIP_MESSAGE =
+  "Bootstrap stage (PAPYRUS_BOOTSTRAP_STAGE=1): the procedure and agent models are deferred to the second deploy, which runs this step";
+
+/**
+ * A registration step that runs only outside the bootstrap stage. The first deploy of a new site (PAPYRUS_BOOTSTRAP_STAGE=1,
+ * docs/site-hosting.md) leaves the optional model groups out of the data API, the procedure models among them, so registering
+ * procedures and agents then fails with an undefined GraphQL field. The second deploy, without the variable, runs the step.
+ * Outside the bootstrap stage the line's exit status is the step's own, so a failing registration still fails the build.
+ */
+export function outsideBootstrapStage(command: string): string {
+  return `if [ "\${PAPYRUS_BOOTSTRAP_STAGE:-}" = "1" ]; then echo "${BOOTSTRAP_STAGE_SKIP_MESSAGE}"; else ${command}; fi`;
+}
 
 function procedureSyncCommands(config: AmplifyAppShellSiteConfig): string[] {
-  return [...pythonProvisioningCommands(config), PROCEDURE_SYNC, AGENT_SYNC, scheduleSync(config), LISTENER_SYNC];
+  return [
+    ...pythonProvisioningCommands(config),
+    ...[PROCEDURE_SYNC, AGENT_SYNC, scheduleSync(config), LISTENER_SYNC].map(outsideBootstrapStage),
+  ];
 }
 
 const GATE_FAILURE_MESSAGE_PREFIX = "No LeftBlock CI receipt for";
@@ -112,8 +129,26 @@ const GATE_FAILURE_MESSAGE_PREFIX = "No LeftBlock CI receipt for";
  * the app-shell stack created, ask GitHub for the combined status of $AWS_COMMIT_ID and stop before `npm ci` unless the
  * configured context is `success`. Empty for a site without `ci.gate: leftblock-receipt`, so its spec is unchanged.
  */
+/**
+ * `ci.receipt: "aws-ssm"`: `leftblock ci` stored the receipt of the commit as the String parameter `<receipts path>/<sha>`
+ * (compact JSON with `sha` and `result`). The build reads it with its own role, so no GitHub token exists, and passes only
+ * when the result is `success` for exactly $AWS_COMMIT_ID. A missing or unreadable parameter fails the same way.
+ */
+function ssmReceiptGateCommands(config: AmplifyAppShellSiteConfig): string[] {
+  const region = config.aws?.region ?? "${AWS_REGION:-us-east-1}";
+  const failureCommand = `{ echo "${GATE_FAILURE_MESSAGE_PREFIX} $AWS_COMMIT_ID: run \\\`leftblock ci\\\` and push again"; exit 1; }`;
+  const check = `import json,sys; r=json.load(sys.stdin); sys.exit(0 if r.get("result")=="success" and r.get("sha")==sys.argv[1] else 1)`;
+  return [
+    `[ -n "\${AWS_COMMIT_ID:-}" ] || ${failureCommand}`,
+    `GATE_RECEIPT=$(aws ssm get-parameter --name ${resolveCiReceiptsPath(config)}/$AWS_COMMIT_ID --query Parameter.Value --output text --region ${region} 2>/dev/null) || GATE_RECEIPT=""`,
+    `printf '%s' "$GATE_RECEIPT" | python3 -c '${check}' "$AWS_COMMIT_ID" 2>/dev/null || ${failureCommand}`,
+    "unset GATE_RECEIPT",
+  ];
+}
+
 export function ciReceiptGateCommands(config: AmplifyAppShellSiteConfig): string[] {
   if (!hasReceiptGate(config)) return [];
+  if (resolveCiReceiptSource(config) === "aws-ssm") return ssmReceiptGateCommands(config);
   const { owner, repo } = resolveGithubRepository(config);
   const context = config.ci.statusContext;
   const region = config.aws?.region ?? "${AWS_REGION:-us-east-1}";
@@ -127,6 +162,11 @@ export function ciReceiptGateCommands(config: AmplifyAppShellSiteConfig): string
     "unset GATE_TOKEN GATE_BODY GATE_STATE",
   ];
 }
+
+// The pip trees the backend's Python functions are bundled from (amplify/functions/shared/python-bundle.ts). Every build installs the same pinned
+// Papyrus wheel for 30-odd functions; with this directory kept in the build cache the installs run once per Papyrus version, not once per function per build.
+export const BUNDLE_CACHE_DIRECTORY = ".papyrus-bundle-cache";
+const BUNDLE_CACHE_EXPORT = `export PAPYRUS_BUNDLE_CACHE_DIR="$PWD/${BUNDLE_CACHE_DIRECTORY}"`;
 
 const DEPLOY_STACK_IN_BUILD = "npx papyrus-infra deploy --site infra/site.json --only-branch main";
 
@@ -143,6 +183,7 @@ export function cmsProductionBuildSpec(config: AmplifyAppShellSiteConfig): strin
         ...ciReceiptGateCommands(config),
         NPM_CLEAN_INSTALL,
         ...deployStackCommands,
+        BUNDLE_CACHE_EXPORT,
         // One pass per cost tag wave until the tags are complete (amplify/cost-tag-waves.ts); one pass after that.
         "npx papyrus-infra backend-deploy",
         ...procedureSyncCommands(config),
@@ -158,7 +199,7 @@ export function cmsProductionBuildSpec(config: AmplifyAppShellSiteConfig): strin
         ...(config.frontend === "pretext" ? [RUNTIME_OUTPUTS_COPY] : []),
       ],
       ".next",
-      [".next/cache/**/*", ".npm/**/*"],
+      [".next/cache/**/*", ".npm/**/*", `${BUNDLE_CACHE_DIRECTORY}/**/*`],
     ),
   ].join("\n") + "\n";
 }
@@ -170,9 +211,9 @@ export function cmsStagingBuildSpec(config: AmplifyAppShellSiteConfig): string {
   if (preview !== undefined) {
     preBuild.push(
       ...pythonProvisioningCommands(config),
-      `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus ops content export-published --drafts --out content-export --clean`,
+      `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus system content export-published --drafts --out content-export --clean`,
       preview.buildCommand,
-      `${CHECKOUT_AS_PAPYRUS_ROOT} papyrus ops content upload-preview --dir ${preview.baseDirectory} --prefix ${resolveStoragePreviewPrefix(config)}`,
+      `${CHECKOUT_AS_PAPYRUS_ROOT} papyrus system deployments upload-preview --dir ${preview.baseDirectory} --prefix ${resolveStoragePreviewPrefix(config)}`,
     );
     cachePaths.push(".uv-cache/**/*");
   }
@@ -200,7 +241,7 @@ export function readerBuildSpec(config: AmplifyAppShellSiteConfig): string {
         ...ciReceiptGateCommands(config),
         ...pythonProvisioningCommands(config),
         ...(readerConfig.preBuildCommands ?? []),
-        ...(readerConfig.skipContentExport ? [] : ["papyrus ops content export-published --auth guest --out content-export --clean"]),
+        ...(readerConfig.skipContentExport ? [] : ["papyrus system content export-published --auth guest --out content-export --clean"]),
       ],
       [readerConfig.buildCommand],
       readerConfig.baseDirectory,

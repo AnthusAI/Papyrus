@@ -1,4 +1,4 @@
-"""Credential-free steps for the signed-in `papyrus automations` and `papyrus knowledge query`, through the real CLI dispatcher."""
+"""Credential-free steps for the signed-in `papyrus procedures` and `papyrus knowledge corpus query`, through the real CLI dispatcher."""
 import json
 import shlex
 import sys
@@ -61,10 +61,10 @@ def run(context, command):
     words = shlex.split(command)
     env = context.signed_in_env
     if words[0] == "knowledge":
-        code, out, err, seen = knowledge(env, context.monkeypatch, *words[2:])
+        code, out, err, seen = knowledge(env, context.monkeypatch, *words[3:])
         context.result, context.knowledge_requests = (code, out, err), seen
         return
-    context.result = env.run(words[1:], context.monkeypatch, group=("automations",))
+    context.result = env.run(words[1:], context.monkeypatch, group=("procedures",))
 
 
 @when("the job asks for a remote knowledge query")
@@ -86,22 +86,27 @@ def job_asks(context):
     context.job_authorization = captured["authorization"]
 
 
+def _quiet(err):
+    return "\n".join(line for line in err.splitlines() if not line.startswith("papyrus requests:"))
+
+
 @then("the command succeeds and prints the automation")
 def prints_automation(context):
     code, out, err = context.result
-    assert code == 0 and err == "" and "distinctive.ttab" in out
+    assert code == 0 and _quiet(err) == "" and json.loads(out)["procedures"][0]["id"] == "distinctive.ttab"
 
 
 @then("the command succeeds and prints the automation's runs and their cost line")
 def prints_runs(context):
     code, out, err = context.result
-    assert code == 0 and "run-1" in out and "cost\t" in out
+    runs = json.loads(out)["runs"]
+    assert code == 0 and runs and "costNote" in runs[0]
 
 
 @then("the command succeeds and says the run started")
 def says_started(context):
     code, out, err = context.result
-    assert code == 0 and "started" in out and "MANUAL#synthetic" in out
+    assert code == 0 and json.loads(out)["state"] == "started" and "MANUAL#synthetic" in out
 
 
 @then('the site was asked to run "{automation_id}" with that input')
@@ -111,22 +116,22 @@ def asked(context, automation_id):
     assert body["variables"] == {"automationId": automation_id, "input": '{"proceeding": "1"}'}
 
 
-@then("the command fails with a single line saying a dry run is not available when signed in")
+@then("the command fails saying a dry run is for the operator lane")
 def no_dry_run(context):
     code, out, err = context.result
-    assert code == 2 and out == "" and len(err.strip().splitlines()) == 1 and "--dry-run is not available" in err
+    assert code == 1 and out == "" and "dry run is for the operator" in _quiet(err)
 
 
-@then("the command fails with a single line saying that history length is not available when signed in")
+@then("the command fails saying the history is at most ten runs")
 def no_long_history(context):
     code, out, err = context.result
-    assert code == 2 and len(err.strip().splitlines()) == 1 and "--limit above" in err
+    assert code == 2 and "--limit must be a whole number from 1 to 10" in _quiet(err)
 
 
-@then("the command fails with a single line saying automations are for editors and admins")
+@then("the command fails saying procedures are for editors and admins")
 def staff_only(context):
     code, out, err = context.result
-    assert code == 2 and out == "" and len(err.strip().splitlines()) == 1 and "editors and admins" in err
+    assert code == 1 and out == "" and "editors and admins" in _quiet(err)
 
 
 @then("the command succeeds and prints the context the site returned")

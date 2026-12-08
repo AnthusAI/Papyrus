@@ -1,4 +1,4 @@
-"""The input of ``papyrus knowledge publish-run``: the JSON files Biblicus writes on the workstation.
+"""The input of ``papyrus knowledge runs publish``: the JSON files Biblicus writes on the workstation.
 
 Each file is passed by name (``--identity``, ``--trends``, ``--entities``); none is found by walking a directory. The
 pydantic models below hold only what Papyrus reads; every other field is ignored.

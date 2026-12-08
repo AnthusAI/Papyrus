@@ -24,7 +24,7 @@ Accepted topics are a versioned tree: a `CategorySet` with parent and child `Cat
 
 - `SemanticNode` rows are typed entities and concepts.
 - `SemanticRelation` rows are explicit, versioned relations between them, with relation types seeded as `SemanticRelationType` records.
-- Graph artifacts are imported and published with the `papyrus analysis` commands (`src/papyrus_content/analysis_graph.py`).
+- Graph artifacts are imported and published with the `papyrus system analysis` commands (`src/papyrus_content/analysis_graph.py`).
 - **Automated writers never change a concept that exists.** A knowledge run, a graph import or any other machine gets or creates the concept: a missing one is created (create-only), an existing one is left alone, and the associations are written to it either way. A person's edits to a name, description or aliases survive every run. Matching is by kind and a case and white-space insensitive name or alias, and a rejected concept is never revived or linked. The only machine update of an existing concept is a partial update of the numbers derived from the graph (`authorityScore`, `authorityRank`, `acceptedReferenceMentionCount`, `distinctSourceKindCount`, `relationCount`) and the extractor's page answer (`pageAnswer`; an editor's own decision lives in `changeReason` and wins, see [page answer](knowledge-snapshot.md#page-answer)). Three exceptions: a `generated` concept becomes `accepted` when a published Story's front matter names it or when a monitor record names it (never from `rejected`), and the front-matter path records the acceptance mark on a concept it created. The rule lives in `src/papyrus_content/semantic_node_writes.py` and a test fails when another module writes a concept without create-only. Specified in `features_backend/knowledge/knowledge-run-concepts.feature`.
 - Ontology enrichment (`src/papyrus_content/ontology_enrichment.py`) is run with the `papyrus ontology` commands: `preflight`, `rank`, `status`, `explain`, `profile`, `associate`, `dedupe`, `recompute-authority` and `doctor`.
 
@@ -34,7 +34,7 @@ Accepted topics are a versioned tree: a `CategorySet` with parent and child `Cat
 
 ## Concept tags are `tagged_with`
 
-A story or a Reference is tagged with a concept by a `tagged_with` relation (renamed from `related_to` on 2026-11-09; `related_to` stays for two References and for two concepts). Concept statistics, the concept pages, "Linked by editors", the knowledge query, the context packs and the wiki read both names until `papyrus relations migrate-concept-tags` has moved the stored rows (the old rows become `superseded`, not deleted). See [Tagging with concepts](story-reporting.md#tagging-with-concepts).
+A story or a Reference is tagged with a concept by a `tagged_with` relation (renamed from `related_to` on 2026-11-09; `related_to` stays for two References and for two concepts). Concept statistics, the concept pages, "Linked by editors", the knowledge query, the context packs and the wiki read both names until `papyrus knowledge concepts migrate-tags` has moved the stored rows (the old rows become `superseded`, not deleted). See [Tagging with concepts](story-reporting.md#tagging-with-concepts).
 
 ## Trending concepts report (Beta)
 
@@ -45,13 +45,13 @@ A report ranks concepts by popularity, by trend over a time window, or by PageRa
 papyrus signals concept-report --corpus-key <corpus key> --report-type trending --json
 ```
 
-The command only prints. It has no `--apply`: Messages come only from people, so a report is never saved as a Message. `papyrus knowledge signals trend-report` behaves the same way.
+The command only prints. It has no `--apply`: Messages come only from people, so a report is never saved as a Message. `papyrus knowledge signals report-trends` behaves the same way.
 
 Options: `--report-type all|popularity|trending|pagerank` (default `all`), `--trend-window-days` (default 30), `--limit` (default 25), `--node-kinds` (default `entity`), `--max-nodes-per-reference`, `--run-id` and `--input` (a fixture file). The report creates no article and no edition item. The command is in `src/papyrus_newsroom/cli.py` and is reached through `papyrus signals`.
 
 ## Knowledge snapshot (Beta)
 
-`papyrus knowledge snapshot` writes the public, read-only entities, weekly trends and named topic clusters of a site as JSON under `_data/knowledge/`, from the published items, the accepted entities and the clusters a workstation run produced. See [knowledge-snapshot.md](knowledge-snapshot.md).
+`papyrus knowledge snapshot write` writes the public, read-only entities, weekly trends and named topic clusters of a site as JSON under `_data/knowledge/`, from the published items, the accepted entities and the clusters a workstation run produced. See [knowledge-snapshot.md](knowledge-snapshot.md).
 
 ## Biblicus (Live)
 

@@ -11,7 +11,7 @@ Feature: A skipped step keeps the version it was skipped for, and a later text e
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     And the Story is saved as version 2 with only its picture changed
-    When I run "stories step" with "--story story-1 --step review_search --state skipped --reason 'Only the picture changed' --actor-label Ryan"
+    When I run "stories complete-step" with "story-1 --step review_search --state skipped --reason 'Only the picture changed'"
     Then the procedure command succeeded
     And the checklist item "review_search" was skipped on version 2 as "picture_only"
 
@@ -19,7 +19,7 @@ Feature: A skipped step keeps the version it was skipped for, and a later text e
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     And the Story is saved as version 2 with nothing changed
-    When I run "stories step" with "--story story-1 --step review_people --state skipped --reason 'Republished with no change' --actor-label Ryan"
+    When I run "stories complete-step" with "story-1 --step review_people --state skipped --reason 'Republished with no change'"
     Then the checklist item "review_people" was skipped on version 2 as "text_unchanged"
 
   Scenario: A skip carried onto a later version is shown with the version it was made for
@@ -29,7 +29,7 @@ Feature: A skipped step keeps the version it was skipped for, and a later text e
     And the checklist item "review_people" is marked "skipped" by the person "Ryan" with the reason "This edit only removes an AI-drafted disclaimer"
     And the Story is saved as version 3 with only its picture changed
     When the checklist is brought up to date after a change
-    And I run "stories next" with "--story story-1"
+    And the full procedure view of the Story is read
     Then the procedure output mentions "skipped on v2 (text unchanged): This edit only removes an AI-drafted disclaimer"
     And the procedure output mentions "carried: skipped on v2"
 
@@ -37,7 +37,7 @@ Feature: A skipped step keeps the version it was skipped for, and a later text e
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     And the checklist item "review_people" is marked "skipped" by the person "Ryan" with the reason "Short notice"
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output mentions "Short notice"
     And the procedure output does not mention "skipped on v1"
 
@@ -75,7 +75,7 @@ Feature: A skipped step keeps the version it was skipped for, and a later text e
 
   Scenario: A translation's skipped review is reopened when a correction edits its text
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
     And the English Story is served by a site that publishes Spanish under "es"
     And the translation run for "es-419" has finished

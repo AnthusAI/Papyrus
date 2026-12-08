@@ -1,0 +1,20 @@
+{
+  "id": "PPY-3a265bfc-12b1-454a-bebe-43315a0c3bec",
+  "title": "Announce Articles on X as illustrated threads",
+  "description": "## Editorial behavior\n- Keep the existing single X announcement for the Papyrus Post type.\n- Announce an Article as a thread: lead with the idea, not a link; give each distinct published editorial illustration its own post with alt text and one point it helps explain. Deduplicate light/dark versions of the same illustration. Insert text-only section summaries where they advance the story, not to hit a fixed count. End with one link to the published canonical Article URL.\n- Example: Andreas Kirsch's author thread pairs individual diagrams with separate claims and supplies the essay link later. https://x.com/blackhc/status/2125213611215962241\n\n## Delivery and rollout\n- Reuse the existing announcement schedule, eligibility, approval, pause, and send records. Preview the complete ordered thread and estimated total cost before it can go out. No separate scheduler or announcement route.\n- Prove locally: one Post still yields one announcement; an Article with three illustrations yields three distinct media entries, optional text-only entries, and one canonical link at the end. Confirm available media/alt text, character lengths, and the order of replies. A retry after a confirmed prefix must resume without duplicating it. If X's response is ambiguous, stop and require reconciliation instead of reposting blindly.\n- Pilot in dry run first, with a real Machines On Machines Article. No live X posting or budget change is authorized by this issue.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T04:10:33.320394Z",
+  "updated_at": "2026-12-07T23:50:20.239490Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

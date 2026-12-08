@@ -1,7 +1,7 @@
 Feature: Writing guidelines are stored in the cloud as the same guideline files a person keeps in a folder
   A site's writing guidelines for the publication, a section or a language are a set of guideline files: one folder for each guideline, each with a GUIDELINE.md. The
-  cloud stores the files themselves, with the catalog row holding only the version, who saved it, when, why and one hash over the whole set. papyrus guidelines save
-  --kind writing --dir DIR stores a folder as the next version and refuses it as stale when the version it names is no longer current; papyrus guidelines export
+  cloud stores the files themselves, with the catalog row holding only the version, who saved it, when, why and one hash over the whole set. papyrus guidelines save-version
+  --kind writing --dir DIR stores a folder as the next version and refuses it as stale when the version it names is no longer current; papyrus guidelines export-files
   --dir DIR writes the files back byte for byte, so a guideline written on a laptop, checked there and saved to a site is the same bytes at every step. The
   structured fields (voice, audience, tone, lexicon, glossary, headline, binding rules and the rest) are guideline files with fixed names, the kebab-case name of
   the field; the console still saves those fields, and the server turns them into those files and keeps every rule file already in the set. A set is valid or

@@ -1,4 +1,4 @@
-"""`papyrus stories link-concept`, `papyrus references link-concept` and the two `check-links` audits (docs/story-reporting.md, "Tagging with concepts")."""
+"""`papyrus stories link-concept` and the two `check-links` audits (docs/story-reporting.md, "Tagging with concepts")."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def _link_concept(flags: list[str], group: str, target_kind: str, target_flag: s
         page = "public page" if row["publicPage"] else "no public page"
         print("\t".join([group, "link-concept", row["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]))
         if row.get("legacy"):
-            print(f"{group}\tlink-concept\twarning\t{row['name']} is already tagged with the legacy related_to; nothing was written (`papyrus relations migrate-concept-tags` moves it to tagged_with).", file=sys.stderr)
+            print(f"{group}\tlink-concept\twarning\t{row['name']} is already tagged with the legacy related_to; nothing was written (`papyrus knowledge concepts migrate-tags` moves it to tagged_with).", file=sys.stderr)
         if row.get("warning"):
             print(f"{group}\tlink-concept\twarning\t{row['warning']}", file=sys.stderr)
 
@@ -73,25 +73,6 @@ def _link_concept(flags: list[str], group: str, target_kind: str, target_flag: s
         print(json.dumps({"ok": True, **result, **({"rerendered": done["rerendered"]} if done else {})}, indent=2))
     if done:
         announce(done, quiet=as_json)
-
-
-def stories_link_concept(flags: list[str]) -> None:
-    """papyrus stories link-concept --story <lineage|slug> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--author-label NAME] [--dry-run] [--json]
-
-    Tags a story (article or post) with existing accepted concepts. A concept is found by exact node key, exact hashtag or exact name or alias (case-insensitive),
-    never created, never fuzzy: an unknown name lists the closest accepted concepts, an ambiguous one lists its node keys, a non-accepted one is refused. The edge is
-    always `tagged_with` (no predicate, relation, state or create option exists). A tag that exists in any accepted form (tagged_with, the legacy related_to, mentions)
-    is reported and nothing is written; a tag a person rejected stays rejected. Each concept line says whether it has a public wiki page, and warns when it has none.
-    Signed in, the tag records the person who signed in (provenance human); on the IAM lane --author-label is required (provenance derived)."""
-    _link_concept(flags, "stories", "story", "story")
-
-
-def references_link_concept(flags: list[str]) -> None:
-    """papyrus references link-concept --reference <id|lineage> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--author-label NAME] [--dry-run] [--json]
-
-    The same rules as `stories link-concept` for a Reference. `references link --concept` is the editors' older route (it can create a concept and writes the legacy
-    related_to); an agent uses this one."""
-    _link_concept(flags, "references", "reference", "reference")
 
 
 def _print_findings(group: str, checked: int, findings: list[dict], as_json: bool, label: str, *, legacy_only: bool = False) -> None:
@@ -110,11 +91,11 @@ def _print_findings(group: str, checked: int, findings: list[dict], as_json: boo
 
 
 def stories_check_links(flags: list[str]) -> None:
-    """papyrus stories check-links [--story <lineage|slug>] [--legacy-only] [--json]
+    """papyrus stories list-link-problems [--story <lineage|slug>] [--legacy-only] [--json]
 
     Read only. Lists, for the published stories (or one story), every story-to-story and story-to-concept relation that is not the official shape: a wrong predicate or
     kind, a state that is not current, a concept that is missing, not accepted or has no public page, a story target that is not published, a legacy related_to tag
-    ("legacy: migrate"; a row `papyrus relations migrate-concept-tags` has retired is `superseded` and is not read), and duplicate pairs. `--legacy-only` lists only the
+    ("legacy: migrate"; a row `papyrus knowledge concepts migrate-tags` has retired is `superseded` and is not read), and duplicate pairs. `--legacy-only` lists only the
     legacy tags and ends with their count. Fixing is out of scope. Cost: one read of the published-story summaries, then three index reads per story (25 keys to a request)
     and one batched read of the concepts they name."""
     options = parse_options(flags)
@@ -131,7 +112,7 @@ def stories_check_links(flags: list[str]) -> None:
 
 
 def references_check_links(flags: list[str]) -> None:
-    """papyrus references check-links (--reference <id|lineage> | --corpus-id ID) [--legacy-only] [--json]
+    """papyrus references list-link-problems (--reference <id|lineage> | --corpus-id ID) [--legacy-only] [--json]
 
     Read only. The same audit for Reference-to-concept relations. With --corpus-id it checks the corpus's accepted References, read through the
     referencesByCurationStatusKey index; the relations come from the subject-state index (three keys per Reference, 25 keys to a request), the concepts from one batched
@@ -151,5 +132,5 @@ def references_check_links(flags: list[str]) -> None:
         lineages = sorted({str(row.get("lineageId") or row["id"]) for row in client.list_by_index(REFERENCE_BY_CURATION_STATUS, f"{corpus}#accepted")
                            if row.get("versionState", "current") == "current"})
     else:
-        raise ValueError("references check-links needs --reference ID or --corpus-id ID.")
+        raise ValueError("references list-link-problems needs --reference ID or --corpus-id ID.")
     _print_findings("references", len(lineages), audit_reference_links(client, lineages), bool(options.get("json")), "References", legacy_only=bool(options.get("legacy-only")))

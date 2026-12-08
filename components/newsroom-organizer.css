@@ -604,6 +604,13 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
 .story-checklist-note-item{display:grid;gap:2px;padding:6px 10px;border-radius:8px;background:var(--card-muted,var(--muted))}
 .story-checklist-note-text{font:13px/1.4 var(--kb-theme-ui-font);white-space:pre-wrap;overflow-wrap:anywhere}
 .story-checklist-fold{justify-self:start}
+.story-claims{display:grid;gap:6px;padding:4px 0 0}
+.story-claim-list{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.story-claim{display:grid;gap:2px;padding:6px 10px;border-radius:8px;background:var(--card-muted,var(--muted))}
+.story-claim-status{display:inline-flex;align-items:center;gap:4px;font:600 11px/1.2 var(--kb-theme-ui-font);color:var(--org-muted)}
+.story-claim-text{font:13px/1.4 var(--kb-theme-ui-font);overflow-wrap:anywhere}
+.story-claim-source{display:grid;gap:1px;font:11px/1.4 var(--kb-theme-ui-font);color:var(--org-muted);overflow-wrap:anywhere}
+.story-claim-source q{font-style:italic}
 
 /* Administration > Policies > Visual style: flat fills and rounded shapes, no outlines or hairlines (the Anthus design rule). The organizer's square, outlined controls are
    undone inside this panel only; shapes use the vs-* classes (not Tailwind's rounded-*, which the organizer zeroes) and every state keeps its icon and its word. */
@@ -643,9 +650,17 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
 .announcements__notice{display:flex;align-items:flex-start;gap:8px;padding:12px 16px;border-radius:var(--ann-radius);background:var(--ann-tone-strong);font:600 14px/1.45 var(--kb-theme-ui-font)}
 .announcements__notice svg,.announcements__status svg,.announcements__saved svg{flex:none;margin-top:1px}
 .announcements__button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:6px 14px;border:0;border-radius:8px;background:var(--ann-tone-strong);color:var(--administration-strong);font:600 13px/1.2 var(--kb-theme-ui-font);cursor:pointer}
+.announcements__button--icon{min-height:36px;margin-left:auto}
+.announcements__rules{display:grid;gap:12px;list-style:none;padding:0}
+.announcements__rule{display:grid;gap:12px;padding:14px;border-radius:8px;background:var(--ann-tone-strong);min-width:0}
+.announcements__rulehead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.announcements__rulehead h4{font:700 15px/1.3 var(--kb-theme-ui-font)}
+.announcements__effective{display:flex;align-items:center;gap:6px}
+.announcements__rule .announcements__choice{background:var(--ann-tone)}
+.announcements__rule .announcements__choice[data-selected=true]{background:var(--ann-tone);box-shadow:inset 4px 0 0 var(--administration-strong)}
 .announcements__button--primary{background:var(--administration-strong);color:var(--kb-theme-paper,#fff)}
 .announcements__button:disabled,.announcements__choice:disabled,.announcements__toggle:disabled{opacity:.55;cursor:default}
-.announcements__button:focus-visible,.announcements__choice:focus-visible,.announcements__toggle:focus-visible,.announcements__field input:focus-visible,.announcements__prices input:focus-visible{outline:2px solid var(--administration-strong);outline-offset:2px}
+.announcements__button:focus-visible,.announcements__choice:focus-visible,.announcements__toggle:focus-visible,.announcements__field :is(input,textarea):focus-visible,.announcements__prices input:focus-visible{outline:2px solid var(--administration-strong);outline-offset:2px}
 .announcements__fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:start}
 .announcements__field{display:grid;gap:6px;min-width:0}
 .announcements__field--narrow{max-width:320px}
@@ -691,3 +706,7 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
 .announcements-callback p{display:flex;gap:8px;align-items:center}
 @container (max-width:640px){.announcements__pause{grid-template-columns:auto minmax(0,1fr)}.announcements__pause .announcements__button{grid-column:1/-1}}
 @media (max-width:640px){.announcements__pause{grid-template-columns:auto minmax(0,1fr)}.announcements__pause .announcements__button{grid-column:1/-1}.announcements__card{padding:16px}.announcements__toggle em{margin-left:0}}
+
+.announcements__reply-draft{display:grid;gap:12px;margin-block:12px;padding:12px;border-radius:8px;background:var(--ann-tone-soft,var(--kb-theme-paper,#fff))}
+.announcements__reply-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.announcements__reply-draft textarea{box-sizing:border-box;width:100%;padding:8px 12px;border:0;border-radius:8px;background:var(--ann-tone-strong);color:var(--administration-strong);font:400 14px/1.4 var(--kb-theme-ui-font);resize:vertical}

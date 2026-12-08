@@ -4,7 +4,7 @@ Feature: The editorial checklist of a Story
   who did them, and why any were skipped. Following Kanbus, each live step of the procedure is a sub-task of the Story:
   an Item of type sub-task whose parent is the Story, in the same Item table as the Story, with a state: open, done,
   skipped or not applicable. Every change is a new version of that Item, so versions are the history. A skipped or not-applicable item needs a reason, a review item needs a findings note to be done,
-  and only a person reopens an item. Evidence marks items done through the same logic that "papyrus stories next" uses,
+  and only a person reopens an item. Evidence marks items done through the same logic that "papyrus stories next-steps" uses,
   once, after a write. A template that gains a step gives an unpublished Story that step as open the next time the Story
   changes. Publishing refuses while a required item is open. The board reads a small summary kept on the Story, never
   the items, until a Story panel opens.
@@ -38,42 +38,42 @@ Feature: The editorial checklist of a Story
   Scenario: Skipping a step without a reason is refused
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step outline --state skipped"
+    When I run "stories complete-step" with "story-1 --step outline --state skipped"
     Then the procedure command was refused saying "needs a reason"
     And the checklist item "outline" is "open"
 
   Scenario: Skipping a step with a reason records who and when
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step outline --state skipped --reason 'The editor wrote it by hand' --actor-label Ryan"
+    When I run "stories complete-step" with "story-1 --step outline --state skipped --reason 'The editor wrote it by hand'"
     Then the procedure command succeeded
     And the checklist item "outline" is "skipped"
     And the checklist item "outline" has the reason "The editor wrote it by hand"
-    And the checklist item "outline" was changed by the person "Ryan"
+    And the checklist item "outline" was changed by the person "Editor"
     And the checklist item "outline" records a change time
 
   Scenario: Not applicable also needs a reason
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step direction --state not_applicable"
+    When I run "stories complete-step" with "story-1 --step direction --state not_applicable"
     Then the procedure command was refused saying "needs a reason"
-    When I run "stories step" with "--story story-1 --step direction --state not_applicable --reason 'Started from a Reference'"
+    When I run "stories complete-step" with "story-1 --step direction --state not_applicable --reason 'Started from a Reference'"
     Then the checklist item "direction" is "not_applicable"
 
   Scenario: A review step needs a findings note to be done
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step review_search --state done"
+    When I run "stories complete-step" with "story-1 --step review_search --state done"
     Then the procedure command was refused saying "findings note"
-    When I run "stories step" with "--story story-1 --step review_search --state done --note 'Title and description read well in results' --agent AI"
+    When the editor's agent runs "stories complete-step story-1 --step review_search --state done --note 'Title and description read well in results'"
     Then the checklist item "review_search" is "done"
     And the checklist item "review_search" has the note "Title and description read well in results"
-    And the checklist item "review_search" was changed by the agent "AI"
+    And the checklist item "review_search" was changed by the agent "AI agent"
 
   Scenario: An unknown step is refused
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step proofread --state done"
+    When I run "stories complete-step" with "story-1 --step proofread --state done"
     Then the procedure command was refused saying "Unknown step"
 
   Scenario: Only a person reopens a step, and the history keeps every change
@@ -83,15 +83,9 @@ Feature: The editorial checklist of a Story
     When an agent tries to reopen the step "outline"
     Then the procedure command was refused saying "Only a person reopens"
     And the checklist item "outline" is "skipped"
-    When I run "stories step" with "--story story-1 --step outline --state open --actor-label Ryan"
+    When a person reopens the step "outline"
     Then the checklist item "outline" is "open"
     And the checklist item "outline" has 3 history entries
-
-  Scenario: A dry run changes nothing
-    Given a Story at the "reporting" stage
-    And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step outline --state skipped --reason Later --dry-run"
-    Then the procedure command wrote no records
 
   Scenario: A research packet marks the research step done with evidence
     Given a Story at the "reporting" stage
@@ -107,10 +101,10 @@ Feature: The editorial checklist of a Story
   Scenario: Saving the outline and then the draft marks those steps done
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories save-version" with "--story story-1 --body Outline --reason outline --author-label AI --no-check --outline"
+    When the text "Outline" is saved as the outline with save-revision-from-files
     Then the checklist item "outline" is "done"
     And the checklist item "draft" is "open"
-    When I run "stories save-version" with "--story story-1 --body Draft --reason draft --author-label AI --no-check"
+    When the text "Draft" is saved as a new version with save-revision-from-files
     Then the checklist item "draft" is "done"
     And the checklist item "draft" has evidence naming "story-1-v3"
 
@@ -154,7 +148,8 @@ Feature: The editorial checklist of a Story
     Given a Story at the "reporting" stage
     And the Story's checklist was made before the step "review_social" existed
     Then the checklist has no item for "review_social"
-    When I run "stories move" with "--story story-1 --stage copywriting"
+    When I run "stories move-stage" with "story-1 --version-id story-1-v1 --revision '[\"2026-11-03T09:00:00.000000Z\",null]' --stage copywriting"
+    And the checklist is brought up to date after a change
     Then the checklist item "review_social" is "open"
 
   Scenario: A published Story is not given steps the template gains later
@@ -166,8 +161,8 @@ Feature: The editorial checklist of a Story
   Scenario: The Story carries a summary the board card reads
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step outline --state skipped --reason 'Written by hand'"
-    And I run "stories step" with "--story story-1 --step direction --state not_applicable --reason 'From a Reference'"
+    When I run "stories complete-step" with "story-1 --step outline --state skipped --reason 'Written by hand'"
+    And I run "stories complete-step" with "story-1 --step direction --state not_applicable --reason 'From a Reference'"
     Then the Story card progress reads "2/15 · 1 skipped"
     And the Story summary lists "research" among the required steps still open
 
@@ -176,7 +171,7 @@ Feature: The editorial checklist of a Story
     When the Story is published by an editor
     Then publishing was refused saying "Publishing is blocked"
     And publishing was refused saying "Reviewed for readers"
-    And publishing was refused saying "papyrus stories step --story story-1"
+    And publishing was refused saying "papyrus stories complete-step story-1"
 
   Scenario: Publishing works once every required step is done, skipped with a reason or not applicable with a reason
     Given a Story at the "copywriting" stage
@@ -204,23 +199,23 @@ Feature: The editorial checklist of a Story
     When the Story is published by an editor
     Then the Story has 0 checklist items
 
-  Scenario: Stories next prints the stored checklist and its progress
+  Scenario: The full view prints the stored checklist and its progress
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has an "item" line for "choose" showing "done"
     And the procedure output has an "item" line for "outline" showing "open"
     And the procedure output mentions "1/15"
 
-  Scenario: Stories next says so when a Story has no checklist yet and writes nothing
+  Scenario: The full view says so when a Story has no checklist yet and writes nothing
     Given a Story at the "reporting" stage
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output mentions "no checklist yet"
-    And the procedure command wrote no records
+    And the full view wrote no records
 
   Scenario: The backfill with a dry run writes nothing and prints counts
     Given a Story at the "copywriting" stage
-    When I run "stories checklist-backfill" with "--dry-run"
+    When I run "stories backfill-checklists" with "--dry-run"
     Then the procedure command wrote no records
     And the procedure output mentions "stories 1"
     And the procedure output mentions "dry run"
@@ -228,7 +223,7 @@ Feature: The editorial checklist of a Story
   Scenario: The backfill gives an existing Story a checklist, marking steps done where evidence exists
     Given a Story at the "published" stage
     And a finished check of the current version with no violation
-    When I run "stories checklist-backfill" with "--page-size 25"
+    When I run "stories backfill-checklists" with "--page-size 25"
     Then the procedure command succeeded
     And the checklist item "choose" is "done"
     And the checklist item "publish" is "done"
@@ -238,17 +233,17 @@ Feature: The editorial checklist of a Story
 
   Scenario: Running the backfill again leaves finished checklists alone
     Given a Story at the "copywriting" stage
-    When I run "stories checklist-backfill" with "--page-size 25"
-    And I run "stories checklist-backfill" with "--page-size 25"
+    When I run "stories backfill-checklists" with "--page-size 25"
+    And I run "stories backfill-checklists" with "--page-size 25"
     Then the procedure output mentions "already_complete 1"
     And the procedure output mentions "created_items 0"
 
   Scenario: A step is a sub-task Item whose parent is its Story and whose versions are its history
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step outline --state skipped --reason 'Written by hand' --actor-label Ryan"
+    When I run "stories complete-step" with "story-1 --step outline --state skipped --reason 'Written by hand'"
     Then the checklist step "outline" is an Item of type "sub-task" with the parent "story-1"
-    And the checklist step "outline" has 2 versions, the newest by "Ryan"
+    And the checklist step "outline" has 2 versions, the newest by "Editor"
     And the sub-task Items have no stage, no section and no body
 
   Scenario: A sub-task is never published on its own and is never a Story
@@ -293,41 +288,38 @@ Feature: The editorial checklist of a Story
     Given a Story at the "reporting" stage
     And the Story's checklist exists
     And the checklist item "outline" is marked "skipped" by the person "Ryan" with the reason "Written by hand"
-    When I run "stories step" with "--story story-1 --step outline --note 'The editor wants a shorter outline next time' --actor-label Sierra"
-    Then the procedure command succeeded
-    And the checklist item "outline" is "skipped"
+    When the person "Sierra" adds the note "The editor wants a shorter outline next time" to the step "outline"
+    Then the checklist item "outline" is "skipped"
     And the checklist item "outline" has the reason "Written by hand"
     And the checklist item "outline" was changed by the person "Ryan"
     And the checklist item "outline" has 1 note, the newest by the person "Sierra" saying "The editor wants a shorter outline next time"
-    When I run "stories step" with "--story story-1 --step draft --note 'Check the second paragraph' --agent AI"
+    When the agent "AI" adds the note "Check the second paragraph" to the step "draft"
     Then the checklist item "draft" has 1 note, the newest by the agent "AI" saying "Check the second paragraph"
     And the checklist item "draft" is "open"
 
   Scenario: Notes accumulate, newest last, and survive a change of state
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step outline --note 'First thought' --actor-label Ryan"
-    And I run "stories step" with "--story story-1 --step outline --note 'A correction to the first thought' --actor-label Sierra"
-    And I run "stories step" with "--story story-1 --step outline --state skipped --reason 'Written by hand' --actor-label Ryan"
+    When the person "Ryan" adds the note "First thought" to the step "outline"
+    And the person "Sierra" adds the note "A correction to the first thought" to the step "outline"
+    And I run "stories complete-step" with "story-1 --step outline --state skipped --reason 'Written by hand'"
     Then the checklist item "outline" has 2 notes, the newest saying "A correction to the first thought"
     And the checklist item "outline" has the notes in order "First thought" then "A correction to the first thought"
     And the checklist item "outline" has 2 history entries
 
-  Scenario: A note needs text and an author
+  Scenario: A note needs text
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step outline --note ' ' --actor-label Ryan"
-    Then the procedure command was refused saying "--state is required"
     When an agent tries to add an empty note to the step "outline"
     Then the procedure command was refused saying "needs some text"
 
-  Scenario: Stories next shows the notes to people and agents
+  Scenario: The full view shows the notes to people and agents
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step outline --note 'Keep it short' --actor-label Ryan"
-    And I run "stories next" with "--story story-1"
+    When the person "Ryan" adds the note "Keep it short" to the step "outline"
+    And the full procedure view of the Story is read
     Then the procedure output has a "note" line for "outline" by "person:Ryan" saying "Keep it short"
-    When I run "stories next" with "--story story-1 --json"
+    When the full procedure view of the Story is read as JSON
     Then the JSON checklist step "outline" carries the note "Keep it short"
 
   Scenario: The agent's context pack carries the step notes

@@ -20,7 +20,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
         sys.path.insert(0, str(entry))
 
 from features_backend.steps.language_serving_steps import NOW, LanguageSite  # noqa: E402
-from papyrus_content import review_requests, story_checklist as checklist  # noqa: E402
+from papyrus_content import story_checklist as checklist  # noqa: E402
 from papyrus_content.newsletter.issues_test import rig_context  # noqa: E402
 from papyrus_content.newsletter.roundup import candidates  # noqa: E402
 from papyrus_content.publishing import PublishError, project_item_to_published, publish_item, published_item_id_for, unpublish_item  # noqa: E402
@@ -48,11 +48,6 @@ def _translation(context) -> dict:
     versions = sorted((row for row in context.client.tables["Item"].values() if row.get("lineageId") == LINEAGE), key=lambda row: row["versionNumber"])
     assert versions, "no translation was saved"
     return versions[-1]
-
-
-def _hold_request(context) -> str:
-    (request_id,) = [key for key in context.client.tables.get("ReviewRequest", {})]
-    return request_id
 
 
 def _publish_english(context) -> None:
@@ -85,11 +80,9 @@ def step_line(context, text):
     site.build()
 
 
-@given('the translation run for "{language}" has finished held')
-def step_finished_held(context, language):
-    from story_localize_steps import _run   # noqa: PLC0415 - the run of the localize feature, as it is
-    _run(context)
-    assert context.output and context.output["outcome"] == "held", (context.output, context.error)
+@then("no review request is about the translation")
+def step_no_review_translation(context):
+    assert not context.client.tables.get("ReviewRequest"), context.client.tables.get("ReviewRequest")
 
 
 @given("a person publishes the translation")
@@ -126,11 +119,6 @@ def step_unpublish(context):
     version = _translation(context)
     unpublish_item(context.client, version["id"], actor=PERSON)
     _site(context).project(version["id"], )
-
-
-@when('a person answers the review request with "{decision}"')
-def step_answer(context, decision):
-    review_requests.answer_review(context.client, _hold_request(context), decision=decision, by=PERSON)
 
 
 @given("the English Story is taken down")
@@ -203,12 +191,6 @@ def step_twin(context, language, kind):
     assert f"Language: {language}" in text and f"Translation: {kind}" in text and "Translated from: https://machines.example.test/articles/waymo-crashes-fall/" in text, text
 
 
-@then('publishing is refused as "{code}" naming the review request')
-def step_refused_held(context, code):
-    error = context.publish_error
-    assert error is not None and error.code == code and _hold_request(context) in error.message, error
-
-
 @then('publishing is refused as "{code}" naming "{lineage}"')
 def step_refused_original(context, code, lineage):
     error = context.publish_error
@@ -251,7 +233,7 @@ def step_english_published(context):
 @then("no review request is about the English Story")
 def step_no_review(context):
     subjects = [json.loads(row["subject"]) if isinstance(row["subject"], str) else row["subject"] for row in context.client.tables.get("ReviewRequest", {}).values()]
-    assert subjects and all(subject["id"] != STORY for subject in subjects), subjects
+    assert all(subject["id"] != STORY for subject in subjects), subjects
 
 
 @then("the translation's own record is still published")

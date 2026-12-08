@@ -215,3 +215,43 @@ def _returned(context):
 @then("Caducus waited about {seconds:d} seconds")
 def _waited(context, seconds):
     assert len(context.caducus_waits) == 1 and abs(context.caducus_waits[0] - seconds) < 2, context.caducus_waits
+
+
+@given('X says {total:d} posts used "{query}" in the last 7 days')
+def x_says_count(context, total, query):
+    context.fake_x.counts[query] = total
+
+
+@when('the site counts the recent posts of "{query}" through its X channel')
+def site_counts(context, query):
+    from papyrus_content.announcements.records import RecordError
+
+    context.counted = context.count_refusal = None
+    try:
+        context.counted = context.x.recent_count(account_id=X_USER_ID, query=query)
+    except RecordError as error:
+        context.count_refusal = str(error)
+
+
+def _count_requests(context):
+    return [request for request in context.fake_x.requests if "/counts/recent" in request["path"]]
+
+
+@then("the site is told {total:d}")
+def site_told(context, total):
+    assert context.counted == total, (context.counted, context.count_refusal)
+
+
+@then('the count is refused saying "{text}"')
+def count_refused(context, text):
+    assert context.counted is None and text in (context.count_refusal or ""), (context.counted, context.count_refusal)
+
+
+@then("the fake X server was asked to count once")
+def asked_to_count_once(context):
+    assert len(_count_requests(context)) == 1 and "query=%23NewsroomAI" in _count_requests(context)[0]["path"], context.fake_x.requests
+
+
+@then("the fake X server was not asked to count")
+def not_asked_to_count(context):
+    assert _count_requests(context) == [], context.fake_x.requests

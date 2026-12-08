@@ -3,7 +3,7 @@ Feature: The translation agent is a core agent definition, bound to the site's t
   Since the run gate starts nothing for an automation with no responsibility or a rung of off, and only an agent with a definition
   can be given a rung, translations ran nowhere until this definition existed. Its runs are started by the translation dispatcher, one for each
   LocalizationRequest that becomes wanted, so no change feed and no schedule wakes it and a request is never started twice. It writes an
-  unpublished translation version or a held one with a flag, so its ceiling is draft, and it never publishes. A site's translation automation
+  unpublished translation version, so its ceiling is draft, and it never publishes. No translation is ever held or failed: the agent revises it until it declares it done. A site's translation automation
   ran before the definitions existed and is named for the site (<site>.story-localize): once a person has adopted it as translate, the deploy
   registers the definition on that automation instead of creating a second one, so the Automation page shows the agent and its rung there.
 

@@ -2,8 +2,8 @@
 ``apply`` applies the definitions to a site as its deploy does (slice D2, PPY-df3e74, ``release.py``); ``schedules`` makes the site's schedule group
 agree with the applied definitions (slice C1, PPY-2a53cd, ``schedules.py``).
 
-``set-rung`` sets an agent's rung in the site's policy document (slice H3, PPY-e6f31e, ``agent_policy/set_rung.py``). ``set-budget`` sets the site's AI budget
-and releases the paid wakes that waited for it (slice G2, PPY-9376f8, ``spend_stop.py``). ``pause``, ``resume``, ``pauses`` and ``wake`` are rows of the one
+``evidence`` shows what a person sees before raising a rung (slice E6, PPY-994ff6, ``agent_evidence.py``; the rating agent's agreement, slice L4, ``rating_agreement.py``). ``set-rung`` sets an agent's rung in the site's policy document (slice H3, PPY-e6f31e, ``agent_policy/set_rung.py``). ``set-budget`` sets the site's AI budget
+and releases the paid wakes that waited for it (slice G2, PPY-9376f8, ``spend_stop.py``). ``pause``, ``resume``, ``pauses``, ``wake`` and ``redirect`` are rows of the one
 operation table (group ``agents``; ``agent_poke_in.py``), run by the table's adapter so the newsroom and the command line share their names and answers.
 Later slices add the other ``papyrus agents`` commands (redirect, undo, runbook, explain) to this group.
 """
@@ -24,15 +24,16 @@ from .. import agent_listeners as listeners
 from . import definition, release, schedules
 
 GROUP = "agents"
-VALIDATE_USAGE = ("Usage: papyrus agents validate --dir DIR [--core DIR]\n"
+PREVIEWS = {"agents_undo": "agents_run_writes"}   # `--dry-run` of an undo lists what the run wrote instead of changing anything
+VALIDATE_USAGE = ("Usage: papyrus procedures validate-definitions --dir DIR [--core DIR]\n"
                   "  Check the agent definition files in DIR (one <id>.yaml each) with no network and no model. A site's files may extend the engine's core\n"
                   "  definitions (or those in --core) with instructions and must-never rules; nothing else may change and no rule may be removed.\n"
                   "  Exits 0 when every definition is valid and 2 when any is refused, naming each problem by definition and line.")
 
 
-APPLY_USAGE = ("Usage: papyrus agents apply [--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]\n"
+APPLY_USAGE = ("Usage: papyrus procedures apply-definitions [--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]\n"
                "  Apply the agent definitions to the site as its deploy does, after the procedures are registered. It first checks every definition as\n"
-               "  `papyrus agents validate` does and that each names a registered procedure, and stops with a plain error before any write when one does not.\n"
+               "  `papyrus procedures validate-definitions` does and that each names a registered procedure, and stops with a plain error before any write when one does not.\n"
                "  Each definition becomes the registered copy on an automation named for it (created disabled when the site has none; the same digest writes\n"
                "  nothing, a changed one writes the next version); a definition gone from Git is retired, disabled and given no schedule, its history kept.\n"
                "  It never writes the agent policy document and never adopts an automation: a new agent arrives at the rung off.\n"
@@ -41,47 +42,61 @@ APPLY_USAGE = ("Usage: papyrus agents apply [--dir DIR] [--core DIR] [--root DIR
                "  would change; --check also exits 2 when anything differs from Git. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
 
 
-LISTENERS_USAGE = ("Usage: papyrus agents listeners [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]\n"
+UNTENANTED_LISTENERS = ("The site has no tenant, so no change feed reads a listener index and none is written: "
+                        "agents that listen for changes run on a tenanted site (PAPYRUS_TENANT_ID).")
+LISTENERS_USAGE = ("Usage: papyrus procedures write-listeners [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]\n"
                    "  Write the site's listener index: one small document, derived from the agent definitions in Git, that says which agents listen for which\n"
                    "  change (slice B2, PPY-8a374e). The Item change feed reads it to put a wake on the queue for each agent that listens, so it never lists the\n"
-                   "  Automation table or any other. It is run by the deploy right after `papyrus agents schedules`; the same definitions write nothing, a changed set\n"
-                   "  writes the next version. It holds no rung, pause or budget (those are the agent policy). --dir, --core and --root are as for `papyrus agents apply`.\n"
+                   "  Automation table or any other. It is run by the deploy right after `papyrus procedures sync-schedules`; the same definitions write nothing, a changed set\n"
+                   "  writes the next version. It holds no rung, pause or budget (those are the agent policy). --dir, --core and --root are as for `papyrus procedures apply-definitions`.\n"
                    "  --dry-run reads and says what would change; --check also exits 2 when the index differs. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
 #: The admin group reads the site documents and writes none of them (PPY-1ea28b), so a signed-in session is refused before anything is read or written.
 LISTENERS_WRITTEN_BY_THE_DEPLOY = ("A signed-in session reads the listener index but cannot write it: the admin group holds no write on the site documents. "
-                                   "The deploy writes it as its own role (PAPYRUS_GRAPHQL_AUTH=iam papyrus agents listeners); --dry-run and --check read it here.")
+                                   "The deploy writes it as its own role (PAPYRUS_GRAPHQL_AUTH=iam papyrus procedures write-listeners); --dry-run and --check read it here.")
 
 
-SCHEDULES_USAGE = ("Usage: papyrus agents schedules --site SITE [--dry-run | --check]\n"
+SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--dry-run | --check]\n"
                    "  Make the site's EventBridge Scheduler group (papyrus-<site>-agent-schedules) agree with the agents' registered definitions, as the deploy does\n"
-                   "  right after `papyrus agents apply`. Each agent that names a schedule, is not retired and is switched on gets one entry named agent-<id>: the\n"
+                   "  right after `papyrus procedures apply-definitions`. Each agent that names a schedule, is not retired and is switched on gets one entry named agent-<id>: the\n"
                    "  definition's cron expression in its time zone, with the site's wake queue as its only target. An entry that no agent names is deleted. A timer\n"
                    "  only raises a wake; the run that follows re-checks the policy and the pause. Entries whose names do not start agent- are never touched.\n"
-                   "  --site is the site's brand id (the name the wake queue is built from). The agent must name its router publication\n"
-                   "  (papyrus automations update <id> --monitor M --publication P). --dry-run reads and says what would change; --check also exits 2 when anything\n"
+                   "  --brand is the site's brand id (the name the wake queue is built from; --site names a signed-in site, so it is not used here). The agent must name its router publication\n"
+                   "  (papyrus procedures update-automation <id> --monitor M --publication P). --dry-run reads and says what would change; --check also exits 2 when anything\n"
                    "  differs. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
 
 
-SET_RUNG_USAGE = ("Usage: papyrus --site SITE agents set-rung --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]\n"
+SET_RUNG_USAGE = ("Usage: papyrus --site SITE procedures set-rung --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]\n"
                   "  [--on-instruction-of PERSON --quote WORDS --agent NAME]  (an agent, on the instruction of the person whose admin session it runs in, up to rung prepare; recorded as theirs, entered by the agent)\n"
                   "  Set how far one agent may go on this site: write its rung into the agent policy document as a new version that records who, when and why.\n"
                   "  Admin only, and only a person: sign in with `papyrus login` as an admin. A dry run unless --apply: it prints the agent's policy entry before and after and\n"
                   "  the version it would be, and writes nothing. --apply saves it; the old version stays in the history. Raising and lowering are the same command.\n"
-                  f"  RUNG is one of: {', '.join(RUNGS)}. AGENT is the id of an agent definition (`papyrus agents validate --dir DIR` lists them). It is refused when the rung is above\n"
+                  f"  RUNG is one of: {', '.join(RUNGS)}. AGENT is the id of an agent definition (`papyrus procedures validate-definitions --dir DIR` lists them). It is refused when the rung is above\n"
                   "  the highest rung the definition's operations need, when it is publish_auto while a hard floor forbids it, and when the reason is missing.\n"
                   "  --scope narrows the change to the override for one scope (list, channel, kind, storyType or section), for example --scope channel=linkedin; repeat it to name more than one.\n"
-                  "  --dir and --core name the definition folders as `papyrus agents apply` does (default ./papyrus-site-agents when it exists, then the core definitions).\n"
+                  "  --dir and --core name the definition folders as `papyrus procedures apply-definitions` does (default ./papyrus-site-agents when it exists, then the core definitions).\n"
                   "  The policy body is written to tenants/<tenant>/site/agents/ in the site's media bucket, which the signed-in role must be allowed to write.")
 
 
-SET_BUDGET_USAGE = ("Usage: papyrus --site SITE agents set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
+EVIDENCE_USAGE = ("Usage: papyrus --site SITE procedures show-evidence --id AGENT [--target SHARE] [--all-rungs] [--dir DIR] [--core DIR]\n"
+                  "  What a person sees before raising an agent's rung (slice E6, PPY-994ff6): from the decisions people recorded on what the agent proposed, how many were\n"
+                  "  accepted, changed or rejected, the agreement with its 95% interval, and whether it is ready to promote. Reads only; it never changes a rung.\n"
+                  "  Counted: a person's answer to a review the agent raised (approve or acknowledge accepted, feedback changed, reject rejected; a timeout is nobody's decision),\n"
+                  "  and for the rating agent each Story a person rated that it had suggested stars for: kept (or a candidate made a five) is agreement; raised and lowered are\n"
+                  "  changes, shown by direction and by section with their own intervals (slice L4, PPY-89f253). Suggestions nobody has rated yet are reported as pending.\n"
+                  "  By default only decisions on what the agent proposed since its current rung began (--all-rungs counts them all). 'Ready to promote' means the lower bound of\n"
+                  "  agreement meets the target (default: the site's automatic-acceptance precision, 90%); a wide interval from few decisions says 'too little evidence'.\n"
+                  "  A demotion is `papyrus procedures set-rung`, and the runner reads the policy at the agent's next wake.")
+
+
+SET_BUDGET_USAGE = ("Usage: papyrus --site SITE procedures set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
                     "  Set the site's AI budget: what paid agent work may spend in each cycle (a day, a week from Monday, or a month, in UTC). At the budget a paid wake\n"
                     "  does not run: its run record waits for the next cycle and one flag a cycle tells the admins; free checks, reading, editing and serving continue.\n"
-                    "  Admin only, and only a person: sign in with `papyrus login` as an admin; an agent may never change the budget. A dry run unless --apply: it prints\n"
+                    "  Admin only, and only a person. A person sets the site's budget in the newsroom console (Administration, Automation, AI budget): a CLI login is not a person's\n"
+                    "  console sign-in, so the agent-policy function refuses `--apply` from it (human_required) and a dry run only previews. A dry run unless --apply: it prints\n"
                     "  the budget before and after, the version it would be and the wakes that wait now, and writes nothing. --apply saves it as a new version of the\n"
                     "  agent policy (who, when and why; signed in, the site's agent-policy function saves it, and refuses a token that is not a person's) and then puts every waiting wake back on the site's queue, oldest first; each re-checks the new budget when it\n"
                     "  arrives, so a budget still too small leaves it waiting. Releasing the wakes needs the operator's AWS credentials for the site's wake queue.\n"
-                    "Usage: papyrus --site SITE agents set-budget --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]\n"
+                    "Usage: papyrus --site SITE procedures set-budget --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]\n"
                     "  Set one agent's budget for a single run (RESPONSIBILITY is the agent's key in the agent policy, as the spend ledger names it). A run over it is never\n"
                     "  stopped: it raises one flag with the figures, as a run far above the agent's own cost history does. Admin who is a person only; a dry run unless --apply.")
 
@@ -89,14 +104,14 @@ SET_BUDGET_USAGE = ("Usage: papyrus --site SITE agents set-budget --amount USD -
 def route_tree() -> dict:
     from papyrus_content.images import cli as images_cli
 
-    return {"validate": {}, "apply": {}, "schedules": {}, "listeners": {}, "set-rung": {}, "set-budget": {}, **images_cli.route_tree(GROUP)}
+    return {"validate": {}, "apply": {}, "schedules": {}, "listeners": {}, "set-rung": {}, "set-budget": {}, "evidence": {}, **images_cli.route_tree(GROUP)}
 
 
 def usage_for(words: list[str]) -> str | None:
     from papyrus_content.images import cli as images_cli
 
     return {"validate": VALIDATE_USAGE, "apply": APPLY_USAGE, "schedules": SCHEDULES_USAGE, "listeners": LISTENERS_USAGE, "set-rung": SET_RUNG_USAGE,
-            "set-budget": SET_BUDGET_USAGE}.get(" ".join(words)) or images_cli.usage_for(words, GROUP)
+            "set-budget": SET_BUDGET_USAGE, "evidence": EVIDENCE_USAGE}.get(" ".join(words)) or images_cli.usage_for(words, GROUP)
 
 
 def validate_command(argv: list[str], stdout: TextIO | None = None) -> int:
@@ -214,14 +229,14 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
             dry_run = True
         elif word == "--check":
             check = True
-        elif word == "--site" and rest:
+        elif word in ("--brand", "--site") and rest:   # --brand is the word on the command line: --site there names a signed-in site (PPY-50ce3b)
             site = rest.pop(0)
         else:
-            return refuse(f"{word} is not a flag of agents schedules, or has no value.", path=word)
+            return refuse(f"{word} is not a flag of procedures sync-schedules, or has no value.", path=word)
     if dry_run and check:
         return refuse("agents schedules takes --check or --dry-run, not both: both read only, --check also fails on a difference.")
     if not site:
-        return refuse("Give --site with the site's brand id.", path="--site")
+        return refuse("Give --brand with the site's brand id.", path="--brand")
     try:
         from papyrus_content.automations import monitoring_reader_from_environment
         from papyrus_content.graphql_authoring import AUTOMATION_FIELDS
@@ -239,7 +254,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
     if check and changed:
         return refuse("The schedule group differs from the definitions: "
                       + "; ".join(f"{name} {word}" for word, names in (("is missing", result["created"]), ("differs", result["updated"]), ("is not named by any definition", result["deleted"])) for name in names)
-                      + ". The deploy reconciles them (papyrus agents schedules).", "constraint_conflict")
+                      + ". The deploy reconciles them (papyrus procedures sync-schedules).", "constraint_conflict")
     warnings = [] if result["groupDeployed"] else [f"The schedule group {result['group']} is not deployed yet, and no agent needs one."]
     return finish({"ok": True, "op": "agents_schedules", "result": {"action": action, **result}, "warnings": warnings}, 0)
 
@@ -286,14 +301,16 @@ def listeners_command(argv: list[str], stdout: TextIO | None = None, client_fact
         client = (client_factory or _client)()
         tenant_id = getattr(client, "tenant_id", None)
         if not tenant_id:
-            return refuse("The site's tenant is not known, so its listener index cannot be written: sign in to the site (papyrus login), or run as the operator with the site's tenant set.", path="--site")
+            # An untenanted site (Shipped, Pilobol.us) has no change feed reading an index: the feed needs PAPYRUS_TENANT_ID to find who listens.
+            return finish({"ok": True, "op": "agents_listeners", "result": {"action": "skipped", "index": None},
+                           "warnings": [UNTENANTED_LISTENERS]}, 0)
         result = listeners.publish((site_store_factory or _site_store_for)(client), tenant_id, definitions, actor=release.ACTOR, apply=not (dry_run or check))
     except release.ReleaseError as error:
         return refuse(str(error))
     except ValueError as error:
         return refuse(str(error))
     if check and result["action"] != "unchanged":
-        return refuse(f"The listener index differs from the definitions in Git ({result['action']}). The deploy writes it (papyrus agents listeners).", "constraint_conflict")
+        return refuse(f"The listener index differs from the definitions in Git ({result['action']}). The deploy writes it (papyrus procedures write-listeners).", "constraint_conflict")
     return finish({"ok": True, "op": "agents_listeners", "result": {"action": "check" if check else "dry-run" if dry_run else "apply", "index": result}, "warnings": []}, 0)
 
 
@@ -337,13 +354,15 @@ def _policy_store_for_site(client):
 
 
 def _lists_for_site(client, site_store_for=None) -> dict:
-    """The periodic lists of the site (``list_cadence.schedule.wanted``): each is a schedule entry the group must hold. A site that has never saved list settings has none."""
+    """The periodic lists of the site (``list_cadence.schedule.wanted``): each is a schedule entry the group must hold. A site that has never saved list settings has none.
+    List settings are stored per tenant (``tenants/<tenant>/site/lists/``), so an untenanted site (no tenant: Shipped, Pilobol.us; the client's
+    tenant comes from PAPYRUS_TENANT_ID or the tenant the site publishes, as in ``list_tenant_rows``) can hold none and has no list entries."""
     from papyrus_content.list_cadence import schedule as list_schedule
     from papyrus_content.list_cadence.store import ListSettingsStore
 
     tenant_id = getattr(client, "tenant_id", None)
     if not tenant_id:
-        raise ValueError("The site's tenant is not known, so its lists cannot be read and their schedule entries would be deleted: sign in to the site (papyrus login).")
+        return {}
     return list_schedule.wanted(ListSettingsStore((site_store_for or _site_store_for)(client)).read(tenant_id).document)
 
 
@@ -418,6 +437,60 @@ def set_rung_command(argv: list[str], stdout: TextIO | None = None, client_facto
     return finish({"ok": True, "op": "agents_set_rung", "result": {"action": "apply" if apply else "dry-run", **change.as_dict()}, "warnings": warnings}, 0)
 
 
+def evidence_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, policy_factory=None) -> int:
+    out = stdout or sys.stdout
+    if argv in (["--help"], ["-h"]):
+        out.write(EVIDENCE_USAGE + "\n")
+        return 0
+
+    def finish(envelope: dict, code: int) -> int:
+        out.write(json.dumps(envelope, indent=2) + "\n")
+        return code
+
+    def refuse(message: str, code: str = "invalid_input", **details) -> int:
+        return finish(error_envelope("agents_evidence", code, message, details=details), ERROR_EXIT_CODE)
+
+    values: dict[str, str] = {}
+    all_rungs = False
+    rest = list(argv)
+    while rest:
+        word = rest.pop(0)
+        if word == "--all-rungs":
+            all_rungs = True
+        elif word in ("--id", "--target", "--dir", "--core") and rest:
+            values[word] = rest.pop(0)
+        else:
+            return refuse(f"{word} is not a flag of agents evidence, or has no value.", path=word)
+    if not values.get("--id", "").strip():
+        return refuse("Give --id.", path="--id")
+    from papyrus_content import agent_evidence
+    from papyrus_content.auto_accept import DEFAULT_PRECISION
+
+    try:
+        target = float(values["--target"]) if "--target" in values else DEFAULT_PRECISION
+        if not 0 < target < 1:
+            return refuse("--target is a share between 0 and 1, for example 0.9.", path="--target")
+        site_folder = Path(values["--dir"]) if "--dir" in values else Path(release.SITE_FOLDER)
+        if "--dir" in values and not site_folder.is_dir():
+            return refuse(f"The folder of definitions {site_folder} is not there.", path="--dir")
+        core = Path(values["--core"]) if "--core" in values else definition.CORE_DIRECTORY
+        definitions = release.load(site_folder if site_folder.is_dir() else None, core)
+        found = next((item for item in definitions if item.id == values["--id"]), None)
+        if found is None:
+            return refuse(f"{values['--id']} is not an agent definition. Choose one of: {', '.join(sorted(item.id for item in definitions))}.", path="--id")
+        client = (client_factory or _client)()
+        tenant_id = getattr(client, "tenant_id", None)
+        if not tenant_id:
+            return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the policy of one site is read.", path="--site")
+        policy = (policy_factory or _policy_store_for_site)(client)
+        result = agent_evidence.evidence(client, policy, tenant_id, found.responsibility, target=target, all_rungs=all_rungs)
+    except release.ReleaseError as error:
+        return refuse(str(error))
+    except ValueError as error:
+        return refuse(str(error))
+    return finish({"ok": True, "op": "agents_evidence", "result": result.as_dict(), "warnings": []}, 0)
+
+
 def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, policy_factory=None, caller_factory=None,
                        sender_factory=None) -> int:
     out = stdout or sys.stdout
@@ -455,6 +528,7 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
     budget = {"amountUsd": int(amount) if amount.is_integer() else amount, "period": values["--period"]}
     from papyrus_content import spend_stop
     from papyrus_content.agent_policy import PolicyError
+    from papyrus_content.agent_policy.console_budget import change_budget
     from papyrus_content.images.handlers import Caller
     from papyrus_content.images.profile_handlers import identify
 
@@ -466,20 +540,11 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
             return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the budget of one site is changed.", path="--site")
         policy = (policy_factory or _policy_store_for_site)(client)
 
-        def edit(document: dict) -> None:
-            document["site"]["budget"] = budget
-
-        state, document = policy.prepare(tenant_id, caller, values["--reason"], edit)
-        before = state.document.get("site", {}).get("budget")
-        changed = document != state.document
-        waiting = spend_stop.waiting_runs(client, tenant_id)
-        result = {"action": "apply" if apply else "dry-run", "budget": {"before": before, "after": budget}, "changed": changed, "applied": False,
-                  "policyVersion": {"before": state.version, "after": state.version + 1 if changed else state.version},
-                  "waiting": [row.get("wakeKey") for row in waiting]}
+        result = change_budget(policy, tenant_id, caller, budget, values["--reason"], waiting=lambda: [row.get("wakeKey") for row in spend_stop.waiting_runs(client, tenant_id)],
+                               apply=apply)
+        changed = result["changed"]
         if not apply:
             return finish({"ok": True, "op": "agents_set_budget", "result": result, "warnings": [] if changed else ["The budget is already as asked; nothing would be written."]}, 0)
-        saved = policy.set_value(tenant_id, caller, "budget", budget, reason=values["--reason"]) if changed else state
-        result.update(applied=changed, policyVersion={"before": state.version, "after": saved.version})
     except PolicyError as error:
         return refuse(error.message, error.code)
     except ValueError as error:
@@ -548,11 +613,13 @@ def command(argv: list[str], stdout: TextIO | None = None) -> int:
     from papyrus_content.images import cli as images_cli
 
     if argv[:1] and argv[0] in images_cli.route_tree(GROUP):
-        return images_cli.command(argv, group=GROUP, stdout=stdout)
+        return images_cli.command(argv, group=GROUP, stdout=stdout, previews=PREVIEWS)
     if argv[:1] == ["set-budget"]:
         return set_budget_command(argv[1:], stdout)
     if argv[:1] == ["set-rung"]:
         return set_rung_command(argv[1:], stdout)
+    if argv[:1] == ["evidence"]:
+        return evidence_command(argv[1:], stdout)
     if argv[:1] == ["validate"]:
         return validate_command(argv[1:], stdout)
     if argv[:1] == ["apply"]:
@@ -562,5 +629,5 @@ def command(argv: list[str], stdout: TextIO | None = None) -> int:
     if argv[:1] == ["listeners"]:
         return listeners_command(argv[1:], stdout)
     out = stdout or sys.stdout
-    out.write(json.dumps(error_envelope("agents", "unknown_operation", f"{' '.join(argv) or '(nothing)'} is not an agents command; try: validate, apply, schedules, listeners, set-rung, set-budget, pause, resume, pauses, wake, wake-overdue.", details={"command": " ".join(argv)}), indent=2) + "\n")
+    out.write(json.dumps(error_envelope("agents", "unknown_operation", f"{' '.join(argv) or '(nothing)'} is not an agents command; try: validate, apply, schedules, listeners, set-rung, set-budget, evidence, pause, resume, pauses, wake, redirect, wake-overdue.", details={"command": " ".join(argv)}), indent=2) + "\n")
     return ERROR_EXIT_CODE

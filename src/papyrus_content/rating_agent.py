@@ -33,7 +33,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator, Mapping
 
-from papyrus_content import model_usage
+from papyrus_content import agent_run_writes, model_usage
 from papyrus_content.agent_gate import GateRun
 from papyrus_content.agent_gate.run_context import AgentRun, from_environment
 from papyrus_content.agent_definitions.definition import core_definition
@@ -161,7 +161,7 @@ def published_unrated(client: Any) -> Iterator[dict[str, Any]]:
                 yield row
     except Exception as error:
         raise RatingError(f"The published Stories could not be read from the head stage index ({type(error).__name__}: {error}). The site needs the deploy that adds the "
-                          "index and `papyrus stories head-index` run on it; the agent never scans a table instead.") from error
+                          "index and `papyrus stories backfill-head-index` run on it; the agent never scans a table instead.") from error
 
 
 def woken_stories(wake: RatingWake, services: Services, tally: Tally) -> Iterator[dict[str, Any]]:
@@ -373,7 +373,8 @@ def rate_items(environ: Mapping[str, str] | None = None, services: Services | No
     rung = next((answer.rung for answer in gate_run.answers if answer.rung), None)
     result = {"rung": rung, "wake": woken.kind, "story": woken.story, "reference": woken.reference, "skipped": tally.skipped, "looked_at": tally.looked_at, "proposed": len(tally.proposals), "candidates": len(tally.candidates), "written": len(tally.written), "review": tally.review,
               "proposals": tally.proposals, "five_star_candidates": tally.candidates, "unjudged": tally.unjudged, "failed": tally.failed,
-              "left_alone": tally.left_alone, "written_suggestions": tally.written, "stopped": tally.stopped, "gate_answers": compact_record(gate_run)}
+              "left_alone": tally.left_alone, "written_suggestions": tally.written, "stopped": tally.stopped, "gate_answers": compact_record(gate_run),
+              agent_run_writes.KEY: gate_run.writes}
     if tally.looked_at and not (tally.proposals or tally.candidates or tally.unjudged or tally.left_alone):
         raise RatingError(f"The model failed for every one of the {tally.looked_at} Stories it was asked about ({tally.failed[0]['reason']}), so nothing was rated.")
     if not tally.looked_at:

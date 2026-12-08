@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import sys
 import tempfile
 from pathlib import Path
@@ -67,9 +68,12 @@ def _pull_version(context, number, lineage):
 
 @when("the agent saves the pulled files unchanged as a new version")
 def _save(context):
-    out, err, failure = run(story_commands.stories_save_version, context.client, "--story", LINEAGE, "--body-file", str(context.body_file),
-                            "--front-matter-file", str(context.front_file), "--reason", "Round trip", "--author-label", "Ada Example", "--no-check")
-    assert failure is None, (failure, err)
+    from stories_bridge import SiteOverFake, current_version_id, run_stories
+
+    site = SiteOverFake(context.client)
+    ran = run_stories(site, f"stories save-revision-from-files {LINEAGE} --version-id {current_version_id(site, LINEAGE)} --reason 'Round trip' "
+                            f"--body-file {context.body_file} --front-matter {shlex.quote(context.front_file.read_text(encoding='utf-8'))}", operator=True)
+    assert ran.status == 0, ran.text
 
 
 @then("the pull succeeds and prints version {number:d}")

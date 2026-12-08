@@ -181,6 +181,60 @@ def add_charge(table: Any, *, tenant_id: str, scope: str, start: date, amount: A
     return Spent(int(item.get("microUsd", 0)), int(item.get("calls", 0)), int(item.get("unpricedCalls", 0)))
 
 
+LAST_POST_CYCLE = "last-post"
+LAST_POST_SORT_KEY = "LASTPOST"
+
+
+def last_post_key(tenant_id: str, scope: str) -> str:
+    return f"{KEY_PREFIX}{tenant_id}#{scope}#{LAST_POST_CYCLE}"
+
+
+def last_post(table: Any, *, tenant_id: str, scope: str) -> str | None:
+    """When the scope's account last posted, or may have, as recorded when its latest attempt opened. None: nothing is recorded yet. An empty string: recorded, and there is no post."""
+    item = last_post_slot(table, tenant_id=tenant_id, scope=scope)
+    return None if item is None else str(item.get("lastPostAt") or "")
+
+
+def last_post_slot(table: Any, *, tenant_id: str, scope: str) -> dict | None:
+    return table.get_item(Key={"pk": last_post_key(tenant_id, scope), "sk": LAST_POST_SORT_KEY}, ConsistentRead=True).get("Item")
+
+
+def claim_post(table: Any, *, tenant_id: str, scope: str, seen: str | None, previous: str, at: str, event_id: str, moment: datetime, pacing: dict | None = None) -> bool:
+    """Record a post at ``at`` for the attempt ``event_id``, only if the record still says what the caller read (``seen``; None: no record yet). One conditional write, so two runners
+    can never both take the same slot: the one that loses reads again. ``previous`` is what the record said before, kept so ``release_post`` can give it back."""
+    item = {"pk": last_post_key(tenant_id, scope), "sk": LAST_POST_SORT_KEY, "lastPostAt": at, "previousPostAt": previous, "eventId": event_id,
+            "updatedAt": moment.astimezone(timezone.utc).isoformat()}
+    if pacing is not None:
+        item["pacing"] = pacing
+    condition: dict[str, Any] = ({"ConditionExpression": "attribute_not_exists(pk)"} if seen is None
+                                 else {"ConditionExpression": "lastPostAt = :seen", "ExpressionAttributeValues": {":seen": seen}})
+    try:
+        table.put_item(Item=item, **condition)
+    except Exception as error:
+        if getattr(error, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False
+        raise SpendError(f"The account's last post could not be recorded: {error}") from error
+    return True
+
+
+def release_post(table: Any, *, tenant_id: str, scope: str, event_id: str, moment: datetime) -> bool:
+    """Give back the slot ``event_id`` took (its attempt was refused: no post was made), only while that attempt is still the record's latest."""
+    key = {"pk": last_post_key(tenant_id, scope), "sk": LAST_POST_SORT_KEY}
+    item = table.get_item(Key=key, ConsistentRead=True).get("Item")
+    if not item or item.get("eventId") != event_id:
+        return False
+    restored = {**key, "lastPostAt": str(item.get("previousPostAt") or ""), "previousPostAt": str(item.get("previousPostAt") or ""), "eventId": "", "updatedAt": moment.astimezone(timezone.utc).isoformat()}
+    if item.get("pacing"):
+        restored["pacing"] = {"groups": item["pacing"]["previousGroups"], "unclassifiedAt": item["pacing"]["unclassifiedAt"]}
+    try:
+        table.put_item(Item=restored, ConditionExpression="eventId = :event", ExpressionAttributeValues={":event": event_id})
+    except Exception as error:
+        if getattr(error, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False   # a later attempt took the slot since: it is the latest now
+        raise SpendError(f"The account's last post could not be restored: {error}") from error
+    return True
+
+
 HALT_PREFIX = f"{KEY_PREFIX}HALT#"
 HALT_SORT_KEY = "HALT"
 EVERY_SITE = "ALL"

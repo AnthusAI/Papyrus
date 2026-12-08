@@ -13,7 +13,8 @@ never wakes itself: its own new version wakes the other agents' free and paid st
 (``follow_up_timers``: one entry per record, named from the step and the Story), due when the subject has been quiet for the site's window: ``site.coalescing.
 windowSeconds`` after an agent's change, ``afterPersonSeconds`` after a person's (Ryan's ruling of 2026-11-06: 30 minutes to 24 hours, about 5 minutes after a
 person's own action; the starting values are the ruling's shortest). The timer's wake key leaves out the version (``<agent>|<Story>|<due time>|due``) and the request
-leaves it out too, so the run takes the version that is current when it fires. A free step is put on the queue at once, on every change. A window changed in the
+leaves it out too, so the run takes the version that is current when it fires. A free step is put on the queue at once, on every change.
+An agent whose run reads everything that changed, not the one change that woke it, says ``foldedBy: agent`` in its definition and has one timer for the whole agent. A window changed in the
 policy changes only the waits set after it: a timer already pending keeps its time until the next change moves it.
 
 Nothing here sweeps: the timer is the only thing that waits, and the counter is one point read and write on the Story.
@@ -30,6 +31,7 @@ DEFAULT_AFTER_PERSON_SECONDS = 5 * 60
 DEFAULT_LOOP_LIMIT = 5                # decision 8: today's default, as the starting owner setting
 COALESCE_RECORD_PREFIX = "quiet:"     # a timer's record kind: one entry per step (agent) and subject
 WAITING_FOR = "quiet window"
+FOLDED_BY_AGENT = "agent"   # a definition's ``foldedBy``: one timer for the agent, whatever the subject of each wake
 AGENT, PERSON = "agent", "person"
 CHAIN_KEY = "botChain"
 
@@ -158,10 +160,12 @@ class WakeGate:
         return outcome
 
     def _delay(self, request: dict[str, Any], trigger: Mapping[str, Any]) -> dict[str, Any]:
-        subject = trigger.get("story") or (trigger.get("subject") or {}).get("id")
+        wake = agent_wakes.wake_of(request)
+        # An agent whose run reads everything that changed (the newsletter assembler fills the whole coming issue) is folded on the agent itself: ten Stories that qualify in a
+        # minute, each its own subject, are still ONE timer and one run (``foldedBy: agent`` in its definition).
+        subject = wake["agent"] if trigger.get("foldedBy") == FOLDED_BY_AGENT else trigger.get("story") or (trigger.get("subject") or {}).get("id")
         if not subject:
             raise ValueError("a paid wake waits for quiet on a subject, and this one names none")
-        wake = agent_wakes.wake_of(request)
         now = self._clock()
         seconds = self.window_seconds(trigger.get("actorKind"))
         due = (_time_of(trigger.get("at"), now) + timedelta(seconds=seconds)).replace(microsecond=0)

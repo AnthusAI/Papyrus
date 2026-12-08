@@ -29,7 +29,12 @@ export type S3ProjectionDistributionConfig = {
   create: boolean;
   aliases?: string[];
   certificateArn?: string;
-  acm?: { hostedZoneId: string; hostedZoneName: string };
+  /**
+   * The hosted zone that validates the certificate and holds the alias records. `hostedZoneId` is optional and should be left out: a zone id is an AWS
+   * resource id, which does not belong in Git. Without it the synth reads PAPYRUS_ROUTE53_HOSTED_ZONE_ID (the app shell sets it on the Amplify branches
+   * from the deploy environment) and stops, naming that variable, when it is not set. `hostedZoneName` is the zone's domain, for example `cms.domainName`.
+   */
+  acm?: { hostedZoneId?: string; hostedZoneName: string };
   /**
    * Write an A and an AAAA alias record for every alias, in the `acm` hosted zone, pointing at this distribution. Needs `acm` and aliases.
    * An alias whose record already exists in the zone (an Amplify domain association still holds it) makes the deploy fail: release the host first.
@@ -134,7 +139,7 @@ export type PapyrusPublicationConfig = {
   retainBucketOnDelete?: boolean;
   /**
    * Re-project every published page after each backend deploy, so a theme or code change reaches the
-   * site without a manual `papyrus ops content project --all`. Default: true for the publication a
+   * site without a manual `papyrus system pages project --all`. Default: true for the publication a
    * Markus site gets when it sets none, false when `publication` is written out in the site config.
    */
   reprojectOnDeploy?: boolean;
@@ -233,8 +238,8 @@ export function validatePublicationConfig(publication: unknown): string[] {
     if (aliases.length > 0 && !distribution.certificateArn && !distribution.acm) {
       problems.push("publication.distribution.aliases require certificateArn or acm");
     }
-    if (distribution.acm !== undefined && (!distribution.acm.hostedZoneId || !distribution.acm.hostedZoneName)) {
-      problems.push("publication.distribution.acm requires hostedZoneId and hostedZoneName");
+    if (distribution.acm !== undefined && !distribution.acm.hostedZoneName) {
+      problems.push("publication.distribution.acm requires hostedZoneName (hostedZoneId is optional; leave it out and set PAPYRUS_ROUTE53_HOSTED_ZONE_ID)");
     }
     if (distribution.dnsRecords !== undefined && typeof distribution.dnsRecords !== "boolean") {
       problems.push("publication.distribution.dnsRecords must be a boolean");
@@ -382,6 +387,8 @@ export type PapyrusSiteBackendConfig = {
     cliRemoteLogin?: boolean;
     /** Opt in to the private MCP grant service. */
     mcp?: boolean;
+    /** Renewable staff MCP access: adds a distinct MCP agent app client to the site's user pool (docs/mcp.md). Needs `mcp`. Off unless true or PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF=true. */
+    mcpRenewableStaff?: boolean;
     /** The CLI signs in on the registered Prospectus federation client (docs/cli-login.md "Which client"). Off unless true or PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT=true. */
     cliOnFederationClient?: boolean;
   };

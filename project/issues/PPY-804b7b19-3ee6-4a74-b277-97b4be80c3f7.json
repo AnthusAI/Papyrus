@@ -3,7 +3,7 @@
   "title": "A site sets its own byline policy",
   "description": "Requested by Humorus (https://github.com/AnthusAI/Humorus), the satire publications that run a second, very different newsroom on Papyrus. Humorus issue: HUM-e7acbb.\n\nSatire uses pen names; today the rule is to attribute to AI and never invent an author. Make it a site policy with the honest rule as the default.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Merged in #1419. Decision: the byline policy is a site-rule guideline kind 'byline' (mode honest | pen-names, penNames, note); the honest rule is the default; it reaches the copywriter as a core 'byline' context-pack layer. No code enforces authorship beyond that guidance (none existed before).",
       "created_at": "2026-11-12T11:55:55.081454Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f059dda2-ca58-4f75-8574-e55cc806412a",
+      "author": "home",
+      "text": "Done on develop: fix: no fallbacks for the byline policy and the figure rules (PPY-804b7b, PPY-cbc0f3) (8069d005f).",
+      "created_at": "2026-12-08T21:24:35.440115Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-11T17:16:00.027861Z",
-  "updated_at": "2026-11-12T11:55:55.081698Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:24:35.559066Z",
+  "closed_at": "2026-12-08T21:24:35.559020Z",
   "agent": {
     "platform": "claude_code",
     "model": "Claude Fable 5.2",

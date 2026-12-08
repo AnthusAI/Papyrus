@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -22,146 +21,13 @@ from .accession import (
     require_corpus_config_by_id_or_key,
     reference_accession_assignment_id,
 )
-from .analysis_commands import (
-    analysis_create_reindex_assignment,
-    analysis_doctor_entity_graph,
-    analysis_entity_graph_preflight,
-    analysis_execute_assignment,
-    analysis_graph_artifacts,
-    analysis_import_graph_artifact,
-    analysis_publish_graph_snapshot,
-    analysis_reindex_plan,
-    analysis_run_now,
-)
-from .batch_commands import register_catalog_batches, run_post_ingestion_enrichment_batches
-from .analysis_profiles import analysis_profiles, validate_analysis_profiles
 from .assignments import apply_assignment_action
-from .story_commands import stories_link_reference, stories_link_story, stories_note, stories_save_version
-from .assignments_commands import (
-    assignments_apply_reporting_packet,
-    assignments_apply_research_packet,
-    assignments_backfill_content_items,
-    assignments_backfill_section_indexes,
-    assignments_demote_undrafted_content_items,
-    assignments_migrate_content_item_stages,
-    assignments_build_context,
-    assignments_cancel,
-    assignments_cleanup_automatic,
-    assignments_claim,
-    assignments_complete,
-    assignments_copywriting_output,
-    assignments_create_research,
-    assignments_create_reporting,
-    assignments_events,
-    assignments_for_object,
-    assignments_intake_proposals,
-    assignments_orphan_research_packets,
-    assignments_process_queue,
-    assignments_release,
-    assignments_reopen,
-    assignments_research_intake_now,
-    assignments_research_packets,
-    assignments_review_reporting_packet,
-    assignments_run_copywriting,
-    assignments_run_reporting,
-    assignments_run_research,
-    assignments_research_multi,
-    assignments_run_tavily_deep_research,
-    assignments_poll_tavily_deep_research,
-    assignments_run_story_cycle,
-    assignments_story_cycle_output,
-)
-from .editions_commands import (
-    editions_dispatch_reporting,
-    editions_dispatch_research,
-    editions_plan,
-    editions_purge,
-)
-from .editorial_commands import (
-    editorial_check,
-    editorial_check_drafts,
-    editorial_check_version,
-    editorial_import,
-    editorial_languages,
-    editorial_pack,
-    editorial_policies,
-    editorial_suggest,
-)
-from .categories_commands import (
-    categories_draft_add_topic,
-    categories_draft_archive_topic,
-    categories_draft_create,
-    categories_draft_promote,
-    categories_draft_update_topic,
-    categories_export_category_set,
-    categories_export_category_tree,
-    categories_export_classifier_seed_manifest,
-    categories_export_lexical_steering,
-    categories_export_steering_feedback,
-    categories_import_config,
-    categories_import_projection,
-    categories_import_steering,
-    categories_rebuild_roots,
-    categories_rebuild_roots_promote,
-    categories_review_proposal,
-    categories_reset,
-    categories_run_curation_cycle,
-    categories_sandbox_steering_config,
-)
 from .content_commands import content_inspect, content_list, content_schema_check
 from .item_content_commands import (
     content_backfill_item_body_attachments,
     content_scrub_item_inline_body,
 )
-from .dev_tests import run_category_mapper_tests, run_identifier_backfill_tests
-from .form_submissions_commands import messages_handle, messages_list
-from .ideas.commands import ideas_command
-from .proposals_commands import proposals_command
-from .reader_commands import reader_feedback
-from .messages_commands import (
-    messages_backfill_message_body,
-    messages_backfill_note_message_body,
-    messages_export_legacy_comments,
-    messages_import_legacy_comments,
-    messages_migrate_insights_to_notes,
-    messages_scrub_inline_content,
-)
-from .relations_commands import relations_backfill, relations_import_types
 from .reference_reads import attachments_for_references, reference_by_token
-from .references_commands import (
-    references_attach_extracted_text,
-    references_backfill_corpus_storage_paths,
-    references_backfill_feed_keys,
-    references_backfill_reviewed_feed_key,
-    references_create_doi_backfill_assignment,
-    references_duplicates,
-    references_create_identifier_backfill_assignment,
-    references_curate_recent,
-    references_discover_citation_led,
-    references_doi_backfill_now,
-    references_execute_doi_backfill,
-    references_execute_identifier_backfill,
-    references_export_analysis_manifest,
-    references_export_scope_training,
-    references_extract_text_now,
-    references_find_pdf_url_text_queue,
-    references_find_url_text,
-    references_fetch_pdf_url_text_queue,
-    references_recount_citation_counts,
-    references_process_dedupe_identifiers,
-    references_process_resolve_citation_stubs,
-    references_filter_extracted_text,
-    references_fetch_url_text,
-    references_generate_metadata_from_text,
-    references_identifier_backfill_now,
-    references_label,
-    references_labels,
-    references_promote,
-    references_list_predictions,
-    references_review_classification,
-    references_review_curation,
-    references_unlabel,
-)
 from .catalog import (
     assert_reference_catalog_plan_safety,
     build_prepared_reference_catalog,
@@ -182,22 +48,11 @@ from .cli_body_features import install as install_cli_body_features, uninstall a
 from .site_selection import install as install_site_selection, uninstall as uninstall_site_selection, unsupported_command
 from .graphql_authoring import create_authoring_client
 from .ids import knowledge_corpus_id
-from .newsroom_commands import (
-    newsroom_backfill_feed_fields,
-    newsroom_backfill_operational_indexes,
-    newsroom_import_doctrine,
-    newsroom_import_sections,
-    newsroom_prune_attachments,
-    newsroom_repair_message_status,
-    newsroom_recount_summary,
-    newsroom_seed_required_procedures,
-)
 from .newsroom_summary import (
     update_newsroom_summary_after_assignment_creates,
     update_newsroom_summary_after_reference_registration,
 )
 from .options import normalize_non_negative_integer, normalize_string, parse_boolean_option, parse_options, resolve_mutation_apply
-from .policy_checks import check_backend_node_scripts, check_reference_action_contract
 from .records import apply_record_changes, build_record_changes
 from .reference_policy import (
     normalize_reference_curation_status,
@@ -229,8 +84,6 @@ from .preview_upload_commands import content_upload_preview
 from .project_commands import content_project
 from .command_registry import GENERATED_CLI_ROUTES
 from .registered_commands import run_registered_command
-from .knowledge_snapshot.commands import KNOWLEDGE_COMMANDS
-from .knowledge_wiki.commands import WIKI_COMMANDS
 from .renditions_commands import content_renditions
 from .publish_commands import content_publish, content_rebuild, content_unpublish
 from .markus_renderer.commands import markus_build
@@ -261,294 +114,11 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "content:rerender",
         "content:update-live",
         "content:inspect-page",
-        *(f"knowledge:{name}" for name in (*KNOWLEDGE_COMMANDS, *WIKI_COMMANDS)),
         "content:renditions",
         "corpora:status",
         "corpora:worker-bootstrap",
         "corpora:sync-from-cloud",
         "corpora:sync-to-cloud",
-        "references:make-catalog",
-        "references:prepare-catalog",
-        "references:create-from-catalog",
-        "references:create-from-catalog-split",
-        "references:process-status",
-        "references:process-create-accession-assignments",
-        "references:process-accession-now",
-        "references:review-curation",
-        "references:approve",
-        "references:reject",
-        "references:request-delegation",
-        "references:link",
-        "references:link-concept",
-        "references:check-links",
-        "stories:link-concept",
-        "stories:check-links",
-        "references:set-stars",
-        "references:set-section",
-        "references:list-predictions",
-        "references:audit",
-        "references:auto-accept",
-        "references:suggest-links",
-        "references:retire-junk-suggestions",
-        "references:review-classification",
-        "references:label",
-        "references:unlabel",
-        "references:labels",
-        "references:promote",
-        "references:find-fetch-url-text",
-        "references:find-fetch-pdf-queue",
-        "references:find-discover-citation-led",
-        "references:curate-recent",
-        "references:process-extract-text-now",
-        "references:process-attach-extracted-text",
-        "references:process-fetch-url-text",
-        "references:process-fetch-pdf-queue",
-        "references:process-recount-citation-counts",
-        "references:process-dedupe-identifiers",
-        "references:find-resolve-citation-stubs",
-        "references:process-filter-text",
-        "references:process-generate-metadata",
-        "references:create-doi-backfill-assignment",
-        "references:doi-backfill-now",
-        "references:execute-doi-backfill",
-        "references:create-identifier-backfill-assignment",
-        "references:identifier-backfill-now",
-        "references:execute-identifier-backfill",
-        "references:export-analysis-manifest",
-        "references:export-scope-training",
-        "references:decide-relevance",
-        "references:enrich-images",
-        "references:curate",
-        "references:backfill-publication-dates",
-        "references:decide-site-sections",
-        "references:auto-section",
-        "references:export-relevance-recording",
-        "references:freeze-priming-held-out",
-        "references:prove-priming",
-        "references:freeze-priming-cross-validation",
-        "references:backfill-vote-details",
-        "references:prove-priming-cross-validated",
-        "references:prove-site-sections",
-        "references:backfill-reviewed-feed-key",
-        "references:duplicates",
-        "references:backfill-monitor-deliveries",
-        "references:backfill-feed-keys",
-        "references:backfill-medium",
-        "references:backfill-word-index",
-        "references:backfill-public-fields",
-        "references:queue-predictions",
-        "references:queue-enrichment",
-        "references:retire-citation-stubs",
-        "references:backfill-corpus-storage-paths",
-        "assignments:create-research",
-        "assignments:create-reporting",
-        "assignments:run-research",
-        "assignments:research-multi",
-        "assignments:context-pack",
-        "assignments:fact-check",
-        "assignments:run-tavily-deep-research",
-        "assignments:poll-tavily-deep-research",
-        "assignments:run-reporting",
-        "assignments:apply-research-packet",
-        "assignments:apply-reporting-packet",
-        "assignments:process-proposals",
-        "assignments:process-research-now",
-        "assignments:run-story-cycle",
-        "assignments:story-cycle-output",
-        "assignments:orphan-research-packets",
-        "assignments:backfill-section-indexes",
-        "items:link-references",
-        "stories:save-version",
-        "stories:pull",
-        "stories:link-reference",
-        "stories:link-story",
-        "stories:suggest-links",
-        "stories:suggest-associations",
-        "relations:related",
-        "relations:search",
-        "stories:note",
-        "stories:agent-note",
-        "stories:list",
-        "stories:step",
-        "stories:checklist-backfill",
-        "stories:lens-check",
-        "stories:fact-check",
-        "stories:measure",
-        "stories:outline",
-        "stories:draft",
-        "stories:create",
-        "stories:move",
-        "stories:withdraw",
-        "stories:restore",
-        "stories:fire-triggers",
-        "stories:assign-research",
-        "stories:repair-versions",
-        "stories:head-index",
-        "stories:languages",
-        "stories:decks",
-        "stories:localize",
-        "stories:correct-translation",
-        "stories:import-translation",
-        "stories:import-edition",
-        "stories:backfill-published-dates",
-        "stories:repair-image-paths",
-        "stories:set-slug",
-        "stories:retire",
-        "stories:schedule",
-        "stories:schedule-list",
-        "stories:schedule-suggest",
-        "stories:set-type",
-        "assignments:backfill-content-items",
-        "assignments:demote-undrafted-content-items",
-        "assignments:cleanup-automatic",
-        "assignments:migrate-content-item-stages",
-        "assignments:for-object",
-        "assignments:build-context",
-        "assignments:research-packets",
-        "assignments:review-reporting-packet",
-        "assignments:run-copywriting",
-        "assignments:copywriting-output",
-        "assignments:events",
-        "assignments:process-queue",
-        "assignments:claim",
-        "assignments:release",
-        "assignments:complete",
-        "assignments:cancel",
-        "assignments:reopen",
-        "editions:plan",
-        "editions:dispatch-research",
-        "editions:dispatch-reporting",
-        "editions:purge",
-        "analysis:profiles",
-        "analysis:validate-profiles",
-        "analysis:reindex-plan",
-        "analysis:preview-reindex",
-        "analysis:create-reindex-assignment",
-        "analysis:run-now",
-        "analysis:execute-assignment",
-        "analysis:entity-graph-preflight",
-        "analysis:graph-artifacts",
-        "analysis:publish-graph-snapshot",
-        "analysis:import-graph-artifact",
-        "analysis:doctor-entity-graph",
-        "newsroom:recount-summary",
-        "newsroom:repair-message-status",
-        "newsroom:prune-attachments",
-        "newsroom:backfill-feed-fields",
-        "newsroom:backfill-operational-indexes",
-        "newsroom:import-sections",
-        "newsroom:import-doctrine",
-        "newsroom:set-doctrine",
-        "newsroom:update-section",
-        "newsroom:section-concepts",
-        "newsroom:section-labels",
-        "newsroom:seed-required-procedures",
-        "newsroom:register-procedure",
-        "newsroom:check-wake-guard",
-        "automations:list",
-        "automations:show",
-        "automations:runs",
-        "automations:create",
-        "automations:update",
-        "automations:adopt",
-        "automations:attention",
-        "automations:acknowledge",
-        "automations:run",
-        "reviews:raise",
-        "reviews:withdraw",
-        "reviews:wait",
-        "reviews:steering",
-        "reviews:applied",
-        "reviews:recipients",
-        "reviews:index-backfill",
-        "relations:import-types",
-        "relations:backfill",
-        "relations:migrate-concept-tags",
-        "relations:label-backfill",
-        "relations:localize",
-        "relations:labels",
-        "ontology:preflight",
-        "ontology:rank",
-        "ontology:status",
-        "ontology:explain",
-        "ontology:profile",
-        "ontology:associate",
-        "ontology:dedupe",
-        "ontology:recompute-authority",
-        "ontology:doctor",
-        "reader:feedback",
-        "home-page:snapshot",
-        "cyclotron:export-priming",
-        "cyclotron:export-examples",
-        "cyclotron:evaluate-promotion",
-        "ideas:digest",
-        "ideas:synthesize",
-        "ideas:trends",
-        "ideas:monitor-stories",
-        "ideas:migrate-proposals",
-        "ideas:labels",
-        "ideas:select",
-        "proposals:create",
-        "proposals:list",
-        "proposals:show",
-        "proposals:transition",
-        "proposals:approve",
-        "proposals:decline",
-        "proposals:override",
-        "proposals:pin",
-        "proposals:unpin",
-        "proposals:hold",
-        "proposals:release",
-        "proposals:exclude-votes",
-        "proposals:undo-exclusion",
-        "proposals:needs-a-look",
-        "proposals:publish",
-        "messages:list",
-        "messages:handle",
-        "messages:export-legacy-comments",
-        "messages:import-legacy-comments",
-        "messages:backfill-message-body",
-        "messages:backfill-note-message-body",
-        "messages:migrate-insights-to-notes",
-        "messages:scrub-inline-content",
-        "categories:import-steering",
-        "categories:import-config",
-        "categories:sandbox-steering-config",
-        "categories:export-category-set",
-        "categories:export-category-tree",
-        "categories:export-steering-feedback",
-        "categories:export-lexical-steering",
-        "categories:export-classifier-seed-manifest",
-        "categories:import-projection",
-        "categories:draft-create",
-        "categories:draft-add-topic",
-        "categories:draft-update-topic",
-        "categories:draft-archive-topic",
-        "categories:draft-promote",
-        "categories:rebuild-roots",
-        "categories:rebuild-roots-promote",
-        "categories:review-proposal",
-        "categories:reset",
-        "categories:run-curation-cycle",
-        "batch:register-catalog",
-        "batch:enrich-references",
-        "test:category-mappers",
-        "test:doi-backfill",
-        "test:identifier-backfill",
-        "policy:check-backend-node-scripts",
-        "policy:check-reference-action-contract",
-        "videos:render",
-        "videos:seed",
-        "videos:attach",
-        "editorial:check",
-        "editorial:suggest",
-        "editorial:pack",
-        "editorial:import",
-        "editorial:policies",
-        "editorial:check-version",
-        "editorial:copy-edit",
-        "editorial:check-drafts",
-        "editorial:languages",
         "renderers:markus-build",
     }
 )
@@ -650,8 +220,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
     elif route == "content:rerender":
         from .page_refresh.cli import content_rerender
         content_rerender(flags)
-    elif group == "knowledge":
-        {**KNOWLEDGE_COMMANDS, **WIKI_COMMANDS}[command](flags)
     elif route == "content:renditions":
         content_renditions(flags)
     elif route == "corpora:status":
@@ -662,631 +230,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         corpora_sync(flags, direction="from-cloud")
     elif route == "corpora:sync-to-cloud":
         corpora_sync(flags, direction="to-cloud")
-    elif route == "references:make-catalog":
-        references_make_catalog(flags)
-    elif route == "references:prepare-catalog":
-        references_prepare_catalog(flags)
-    elif route == "references:create-from-catalog":
-        references_register_catalog(flags)
-    elif route == "references:create-from-catalog-split":
-        references_register_catalog_split(flags)
-    elif route == "references:process-status":
-        require_reference_process_runtime("references process-status")
-        references_source_status(flags)
-    elif route == "references:process-create-accession-assignments":
-        require_reference_process_runtime("references process-create-accession-assignments")
-        references_create_accession_assignments(flags)
-    elif route == "references:process-accession-now":
-        require_reference_process_runtime("references process-accession-now")
-        references_accession_now(flags)
-    elif route in ("references:approve", "references:reject"):
-        from .references_commands import references_record_on_behalf_of
-        references_record_on_behalf_of(flags, action=command)
-    elif route == "references:request-delegation":
-        from .references_commands import references_request_delegation
-        references_request_delegation(flags)
-    elif route == "references:link":
-        from .signed_in_concepts import references_link
-        references_link(flags)
-    elif route == "references:set-stars":
-        from .references_commands import references_set_stars_on_behalf_of
-        references_set_stars_on_behalf_of(flags)
-    elif route == "references:set-section":
-        from .references_commands import references_set_section
-        references_set_section(flags)
-    elif route == "references:review-curation":
-        references_review_curation(flags)
-    elif route == "references:list-predictions":
-        references_list_predictions(flags)
-    elif route == "references:audit":
-        from .relevance_audit import references_audit
-        references_audit(flags)
-    elif route == "references:auto-accept":
-        from .references_commands import references_auto_accept
-        references_auto_accept(flags)
-    elif route == "references:suggest-links":
-        from .references_commands import references_suggest_links
-        references_suggest_links(flags)
-    elif route == "references:retire-junk-suggestions":
-        from .references_commands import references_retire_junk_suggestions
-        references_retire_junk_suggestions(flags)
-    elif route == "references:review-classification":
-        references_review_classification(flags)
-    elif route == "references:label":
-        references_label(flags)
-    elif route == "references:unlabel":
-        references_unlabel(flags)
-    elif route == "references:labels":
-        references_labels(flags)
-    elif route == "references:promote":
-        references_promote(flags)
-    elif route == "references:find-fetch-url-text":
-        require_reference_process_runtime("references find-fetch-url-text")
-        references_find_url_text(flags)
-    elif route == "references:find-fetch-pdf-queue":
-        require_reference_process_runtime("references find-fetch-pdf-queue")
-        references_find_pdf_url_text_queue(flags)
-    elif route == "references:find-discover-citation-led":
-        references_discover_citation_led(flags)
-    elif route == "references:curate-recent":
-        references_curate_recent(flags)
-    elif route == "references:process-extract-text-now":
-        require_reference_process_runtime("references process-extract-text-now")
-        references_extract_text_now(flags)
-    elif route == "references:process-attach-extracted-text":
-        require_reference_process_runtime("references process-attach-extracted-text")
-        references_attach_extracted_text(flags)
-    elif route == "references:process-fetch-url-text":
-        require_reference_process_runtime("references process-fetch-url-text")
-        references_fetch_url_text(flags)
-    elif route == "references:process-fetch-pdf-queue":
-        require_reference_process_runtime("references process-fetch-pdf-queue")
-        references_fetch_pdf_url_text_queue(flags)
-    elif route == "references:process-recount-citation-counts":
-        require_reference_process_runtime("references process-recount-citation-counts")
-        references_recount_citation_counts(flags)
-    elif route == "references:process-dedupe-identifiers":
-        require_reference_process_runtime("references process-dedupe-identifiers")
-        references_process_dedupe_identifiers(flags)
-    elif route == "references:find-resolve-citation-stubs":
-        require_reference_process_runtime("references find-resolve-citation-stubs")
-        references_process_resolve_citation_stubs(flags)
-    elif route == "references:process-filter-text":
-        require_reference_process_runtime("references process-filter-text")
-        references_filter_extracted_text(flags)
-    elif route == "references:process-generate-metadata":
-        require_reference_process_runtime("references process-generate-metadata")
-        references_generate_metadata_from_text(flags)
-    elif route == "references:create-doi-backfill-assignment":
-        references_create_doi_backfill_assignment(flags)
-    elif route == "references:doi-backfill-now":
-        references_doi_backfill_now(flags)
-    elif route == "references:execute-doi-backfill":
-        references_execute_doi_backfill(flags)
-    elif route == "references:create-identifier-backfill-assignment":
-        references_create_identifier_backfill_assignment(flags)
-    elif route == "references:identifier-backfill-now":
-        references_identifier_backfill_now(flags)
-    elif route == "references:execute-identifier-backfill":
-        references_execute_identifier_backfill(flags)
-    elif route == "references:export-analysis-manifest":
-        references_export_analysis_manifest(flags)
-    elif route == "references:export-scope-training":
-        references_export_scope_training(flags)
-    elif route == "references:curate":
-        from .reference_curation import references_curate
-        references_curate(flags)
-    elif route == "references:backfill-publication-dates":
-        from .reference_curation import references_backfill_publication_dates
-        references_backfill_publication_dates(flags)
-    elif route == "references:enrich-images":
-        from .reference_images import references_enrich_images
-        references_enrich_images(flags)
-    elif route == "references:decide-relevance":
-        from .relevance_sweep import references_decide_relevance
-        references_decide_relevance(flags)
-    elif route == "references:decide-site-sections":
-        from .site_sweep import references_decide_site_sections
-        references_decide_site_sections(flags)
-    elif route == "references:auto-section":
-        from .site_auto_section import references_auto_section
-        references_auto_section(flags)
-    elif route == "references:export-relevance-recording":
-        from .relevance_recording import references_export_relevance_recording
-        references_export_relevance_recording(flags)
-    elif route == "references:freeze-priming-held-out":
-        from .priming_proof import references_freeze_priming_held_out
-        references_freeze_priming_held_out(flags)
-    elif route == "references:prove-priming":
-        from .priming_proof import references_prove_priming
-        references_prove_priming(flags)
-    elif route == "references:backfill-vote-details":
-        from .reference_vote_backfill import references_backfill_vote_details
-        references_backfill_vote_details(flags)
-    elif route == "references:freeze-priming-cross-validation":
-        from .priming_proof import references_freeze_priming_cross_validation
-        references_freeze_priming_cross_validation(flags)
-    elif route == "references:prove-priming-cross-validated":
-        from .priming_proof import references_prove_priming_cross_validated
-        references_prove_priming_cross_validated(flags)
-    elif route == "references:prove-site-sections":
-        from .section_proof import references_prove_site_sections
-        references_prove_site_sections(flags)
-    elif route == "references:backfill-monitor-deliveries":
-        from .monitor_delivery_backfill import references_backfill_monitor_deliveries
-        references_backfill_monitor_deliveries(flags)
-    elif route == "references:backfill-reviewed-feed-key":
-        references_backfill_reviewed_feed_key(flags)
-    elif route == "references:duplicates":
-        references_duplicates(flags)
-    elif route == "references:backfill-feed-keys":
-        references_backfill_feed_keys(flags)
-    elif route == "references:backfill-medium":
-        from .references_commands import references_backfill_medium
-        references_backfill_medium(flags)
-    elif route == "references:backfill-word-index":
-        from .references_commands import references_backfill_word_index
-        references_backfill_word_index(flags)
-    elif route == "references:backfill-public-fields":
-        from .references_commands import references_backfill_public_fields
-        references_backfill_public_fields(flags)
-    elif route == "references:queue-predictions":
-        from .references_commands import references_queue_predictions
-        references_queue_predictions(flags)
-    elif route == "references:queue-enrichment":
-        from .references_commands import references_queue_enrichment
-        references_queue_enrichment(flags)
-    elif route == "references:retire-citation-stubs":
-        from .references_commands import references_retire_citation_stubs
-        references_retire_citation_stubs(flags)
-    elif route == "references:backfill-corpus-storage-paths":
-        references_backfill_corpus_storage_paths(flags)
-    elif route == "assignments:create-research":
-        assignments_create_research(flags)
-    elif route == "assignments:create-reporting":
-        assignments_create_reporting(flags)
-    elif route == "assignments:run-research":
-        assignments_run_research(flags)
-    elif route == "assignments:research-multi":
-        assignments_research_multi(flags)
-    elif route == "assignments:fact-check":
-        from .multi_search_research import fact_check_command
-
-        fact_check_command(flags)
-    elif route == "assignments:context-pack":
-        from .newsroom_context_pack import context_pack_command
-
-        context_pack_command(flags)
-    elif route == "assignments:run-tavily-deep-research":
-        assignments_run_tavily_deep_research(flags)
-    elif route == "assignments:poll-tavily-deep-research":
-        assignments_poll_tavily_deep_research(flags)
-    elif route == "assignments:run-reporting":
-        assignments_run_reporting(flags)
-    elif route == "assignments:apply-research-packet":
-        assignments_apply_research_packet(flags)
-    elif route == "assignments:apply-reporting-packet":
-        assignments_apply_reporting_packet(flags)
-    elif route == "assignments:process-proposals":
-        assignments_intake_proposals(flags)
-    elif route == "assignments:process-research-now":
-        assignments_research_intake_now(flags)
-    elif route == "assignments:run-story-cycle":
-        assignments_run_story_cycle(flags)
-    elif route == "assignments:story-cycle-output":
-        assignments_story_cycle_output(flags)
-    elif route == "assignments:orphan-research-packets":
-        assignments_orphan_research_packets(flags)
-    elif route == "assignments:backfill-section-indexes":
-        assignments_backfill_section_indexes(flags)
-    elif route == "items:link-references":
-        from .items_commands import items_link_references
-
-        items_link_references(flags)
-    elif route == "stories:save-version":
-        stories_save_version(flags)
-    elif route == "stories:pull":
-        from .story_commands import stories_pull
-
-        stories_pull(flags)
-    elif route == "stories:link-reference":
-        stories_link_reference(flags)
-    elif route in ("stories:link-concept", "stories:check-links", "references:link-concept", "references:check-links"):
-        from . import concept_tags_commands
-
-        getattr(concept_tags_commands, route.replace(":", "_").replace("-", "_"))(flags)
-    elif route == "stories:link-story":
-        stories_link_story(flags)
-    elif route in ("stories:suggest-links", "stories:suggest-associations", "relations:related", "relations:search"):
-        from . import link_suggestions_commands
-
-        {"stories:suggest-links": link_suggestions_commands.stories_suggest_links, "stories:suggest-associations": link_suggestions_commands.stories_suggest_associations, "relations:related": link_suggestions_commands.relations_related,
-         "relations:search": link_suggestions_commands.relations_search}[route](flags)
-    elif route == "stories:note":
-        stories_note(flags)
-    elif route == "stories:agent-note":
-        from .story_commands import stories_agent_note
-
-        stories_agent_note(flags)
-    elif route == "stories:list":
-        from .story_commands import stories_list
-
-        stories_list(flags)
-    elif route == "stories:step":
-        from .story_commands import stories_step
-
-        stories_step(flags)
-    elif route == "stories:checklist-backfill":
-        from .story_commands import stories_checklist_backfill
-
-        stories_checklist_backfill(flags)
-    elif route == "stories:fact-check":
-        from .story_commands import stories_fact_check
-
-        stories_fact_check(flags)
-    elif route == "stories:lens-check":
-        from .story_commands import stories_lens_check
-
-        stories_lens_check(flags)
-    elif route == "stories:measure":
-        from .story_commands import stories_measure
-
-        stories_measure(flags)
-    elif route == "stories:outline":
-        from .story_writing import stories_outline
-
-        stories_outline(flags)
-    elif route == "stories:draft":
-        from .story_writing import stories_draft
-
-        stories_draft(flags)
-    elif route == "stories:retire":
-        from .story_retire import stories_retire
-
-        stories_retire(flags)
-    elif route in ("stories:schedule", "stories:schedule-list", "stories:schedule-suggest"):
-        from . import story_schedule_commands
-
-        {"stories:schedule": story_schedule_commands.stories_schedule, "stories:schedule-list": story_schedule_commands.stories_schedule_list,
-         "stories:schedule-suggest": story_schedule_commands.stories_schedule_suggest}[route](flags)
-    elif route == "stories:set-slug":
-        from .story_commands import stories_set_slug
-
-        stories_set_slug(flags)
-    elif route == "stories:repair-image-paths":
-        from .story_commands import stories_repair_image_paths
-
-        stories_repair_image_paths(flags)
-    elif route == "stories:repair-versions":
-        from .story_commands import stories_repair_versions
-
-        stories_repair_versions(flags)
-    elif route == "stories:head-index":
-        from .story_commands import stories_head_index
-
-        stories_head_index(flags)
-    elif route == "stories:import-edition":
-        from .story_commands import stories_import_edition
-        stories_import_edition(flags)
-    elif route == "stories:import-translation":
-        from .story_commands import stories_import_translation
-
-        stories_import_translation(flags)
-    elif route == "stories:correct-translation":
-        from .story_commands import stories_correct_translation
-
-        stories_correct_translation(flags)
-    elif route == "stories:localize":
-        from .story_commands import stories_localize
-
-        stories_localize(flags)
-    elif route == "stories:languages":
-        from .story_commands import stories_languages
-
-        stories_languages(flags)
-    elif route == "stories:decks":
-        from .story_commands import stories_decks
-
-        stories_decks(flags)
-    elif route == "stories:backfill-published-dates":
-        from .story_commands import stories_backfill_published_dates
-
-        stories_backfill_published_dates(flags)
-    elif route == "stories:move":
-        from .story_commands import stories_move
-
-        stories_move(flags)
-    elif route == "stories:withdraw":
-        from .story_commands import stories_withdraw
-
-        stories_withdraw(flags)
-    elif route == "stories:restore":
-        from .story_commands import stories_restore
-
-        stories_restore(flags)
-    elif route == "stories:fire-triggers":
-        from .story_commands import stories_fire_triggers
-
-        stories_fire_triggers(flags)
-    elif route == "stories:assign-research":
-        from .story_commands import stories_assign_research
-
-        stories_assign_research(flags)
-    elif route == "stories:set-type":
-        from .story_commands import stories_set_type
-
-        stories_set_type(flags)
-    elif route == "stories:create":
-        from .story_commands import stories_create
-
-        stories_create(flags)
-    elif route == "assignments:backfill-content-items":
-        assignments_backfill_content_items(flags)
-    elif route == "assignments:demote-undrafted-content-items":
-        assignments_demote_undrafted_content_items(flags)
-    elif route == "assignments:cleanup-automatic":
-        assignments_cleanup_automatic(flags)
-    elif route == "assignments:migrate-content-item-stages":
-        assignments_migrate_content_item_stages(flags)
-    elif route == "assignments:for-object":
-        assignments_for_object(flags)
-    elif route == "assignments:build-context":
-        assignments_build_context(flags)
-    elif route == "assignments:research-packets":
-        assignments_research_packets(flags)
-    elif route == "assignments:review-reporting-packet":
-        assignments_review_reporting_packet(flags)
-    elif route == "assignments:run-copywriting":
-        assignments_run_copywriting(flags)
-    elif route == "assignments:copywriting-output":
-        assignments_copywriting_output(flags)
-    elif route == "assignments:events":
-        assignments_events(flags)
-    elif route == "assignments:process-queue":
-        assignments_process_queue(flags)
-    elif route == "assignments:claim":
-        assignments_claim(flags)
-    elif route == "assignments:release":
-        assignments_release(flags)
-    elif route == "assignments:complete":
-        assignments_complete(flags)
-    elif route == "assignments:cancel":
-        assignments_cancel(flags)
-    elif route == "assignments:reopen":
-        assignments_reopen(flags)
-    elif route == "editions:plan":
-        editions_plan(flags)
-    elif route == "editions:dispatch-research":
-        editions_dispatch_research(flags)
-    elif route == "editions:dispatch-reporting":
-        editions_dispatch_reporting(flags)
-    elif route == "editions:purge":
-        editions_purge(flags)
-    elif route == "analysis:profiles":
-        analysis_profiles(flags)
-    elif route == "analysis:validate-profiles":
-        validate_analysis_profiles(flags)
-    elif route in {"analysis:reindex-plan", "analysis:preview-reindex"}:
-        analysis_reindex_plan(flags)
-    elif route == "analysis:create-reindex-assignment":
-        analysis_create_reindex_assignment(flags)
-    elif route == "analysis:run-now":
-        analysis_run_now(flags)
-    elif route == "analysis:execute-assignment":
-        analysis_execute_assignment(flags)
-    elif route == "analysis:entity-graph-preflight":
-        analysis_entity_graph_preflight(flags)
-    elif route == "analysis:graph-artifacts":
-        analysis_graph_artifacts(flags)
-    elif route == "analysis:publish-graph-snapshot":
-        analysis_publish_graph_snapshot(flags)
-    elif route == "analysis:import-graph-artifact":
-        analysis_import_graph_artifact(flags)
-    elif route == "analysis:doctor-entity-graph":
-        analysis_doctor_entity_graph(flags)
-    elif route == "newsroom:recount-summary":
-        newsroom_recount_summary(flags)
-    elif route == "newsroom:repair-message-status":
-        newsroom_repair_message_status(flags)
-    elif route == "newsroom:prune-attachments":
-        newsroom_prune_attachments(flags)
-    elif route == "newsroom:backfill-feed-fields":
-        newsroom_backfill_feed_fields(flags)
-    elif route == "newsroom:backfill-operational-indexes":
-        newsroom_backfill_operational_indexes(flags)
-    elif route == "newsroom:import-sections":
-        newsroom_import_sections(flags)
-    elif route == "newsroom:import-doctrine":
-        newsroom_import_doctrine(flags)
-    elif route == "newsroom:set-doctrine":
-        from .section_editing import sections_doctrine_set
-        sections_doctrine_set(flags)
-    elif route == "newsroom:update-section":
-        from .section_editing import sections_update
-        sections_update(flags)
-    elif route == "newsroom:section-labels":
-        from .section_labels import sections_labels
-
-        sections_labels(flags)
-    elif route == "newsroom:section-concepts":
-        from .section_concepts import sections_concepts
-        sections_concepts(flags)
-    elif route == "newsroom:seed-required-procedures":
-        newsroom_seed_required_procedures(flags)
-    elif route == "newsroom:check-wake-guard":
-        from .wake_guard_check import procedures_check_wake_guard
-        procedures_check_wake_guard(flags)
-    elif route == "newsroom:register-procedure":
-        from .site_procedures import procedures_register
-        procedures_register(flags)
-    elif group == "automations":
-        from .automations import run_command as automations_command
-        automations_command(command, flags)
-    elif group == "reviews":
-        from .review_requests import run_command as reviews_command
-        reviews_command(command, flags)
-    elif route == "relations:import-types":
-        relations_import_types(flags)
-    elif route == "relations:backfill":
-        relations_backfill(flags)
-    elif route == "relations:migrate-concept-tags":
-        from .relations_commands import relations_migrate_concept_tags
-
-        relations_migrate_concept_tags(flags)
-    elif route in ("relations:label-backfill", "relations:labels", "relations:localize"):
-        from . import entity_labels_commands
-
-        {"relations:label-backfill": entity_labels_commands.relations_label_backfill, "relations:labels": entity_labels_commands.relations_labels,
-         "relations:localize": entity_labels_commands.relations_localize}[route](flags)
-    elif route.startswith("ontology:"):
-        from .ontology_enrichment import (
-            ontology_associate,
-            ontology_dedupe,
-            ontology_doctor,
-            ontology_explain,
-            ontology_preflight,
-            ontology_profile,
-            ontology_rank,
-            ontology_recompute_authority,
-            ontology_status,
-        )
-
-        if route == "ontology:preflight":
-            ontology_preflight(flags)
-        elif route == "ontology:rank":
-            ontology_rank(flags)
-        elif route == "ontology:status":
-            ontology_status(flags)
-        elif route == "ontology:explain":
-            ontology_explain(flags)
-        elif route == "ontology:profile":
-            ontology_profile(flags)
-        elif route == "ontology:associate":
-            ontology_associate(flags)
-        elif route == "ontology:dedupe":
-            ontology_dedupe(flags)
-        elif route == "ontology:recompute-authority":
-            ontology_recompute_authority(flags)
-        elif route == "ontology:doctor":
-            ontology_doctor(flags)
-        else:
-            raise ValueError(f"Unsupported ontology command: {route}")
-    elif route == "reader:feedback":
-        reader_feedback(flags)
-    elif group == "home-page":
-        from .home_page.commands import HOME_PAGE_COMMANDS
-
-        HOME_PAGE_COMMANDS[command](flags)
-    elif route == "cyclotron:export-priming":
-        from .priming_export import cyclotron_export_priming
-        cyclotron_export_priming(flags)
-    elif route == "cyclotron:export-examples":
-        from .learning_classifiers_commands import cyclotron_export_examples
-        cyclotron_export_examples(flags)
-    elif route == "cyclotron:evaluate-promotion":
-        from .learning_classifiers_commands import cyclotron_evaluate_promotion
-        cyclotron_evaluate_promotion(flags)
-    elif route.startswith("ideas:"):
-        ideas_command(command, flags)
-    elif route.startswith("proposals:"):
-        proposals_command(command, flags)
-    elif route == "messages:list":
-        messages_list(flags)
-    elif route == "messages:handle":
-        messages_handle(flags)
-    elif route == "messages:export-legacy-comments":
-        messages_export_legacy_comments(flags)
-    elif route == "messages:import-legacy-comments":
-        messages_import_legacy_comments(flags)
-    elif route == "messages:backfill-message-body":
-        messages_backfill_message_body(flags)
-    elif route == "messages:backfill-note-message-body":
-        messages_backfill_note_message_body(flags)
-    elif route == "messages:migrate-insights-to-notes":
-        messages_migrate_insights_to_notes(flags)
-    elif route == "messages:scrub-inline-content":
-        messages_scrub_inline_content(flags)
-    elif route == "categories:import-steering":
-        categories_import_steering(flags)
-    elif route == "categories:import-config":
-        categories_import_config(flags)
-    elif route == "categories:sandbox-steering-config":
-        categories_sandbox_steering_config(flags)
-    elif route == "categories:export-category-set":
-        categories_export_category_set(flags)
-    elif route == "categories:export-category-tree":
-        categories_export_category_tree(flags)
-    elif route == "categories:export-steering-feedback":
-        categories_export_steering_feedback(flags)
-    elif route == "categories:export-lexical-steering":
-        categories_export_lexical_steering(flags)
-    elif route == "categories:export-classifier-seed-manifest":
-        categories_export_classifier_seed_manifest(flags)
-    elif route == "categories:import-projection":
-        categories_import_projection(flags)
-    elif route == "categories:draft-create":
-        categories_draft_create(flags)
-    elif route == "categories:draft-add-topic":
-        categories_draft_add_topic(flags)
-    elif route == "categories:draft-update-topic":
-        categories_draft_update_topic(flags)
-    elif route == "categories:draft-archive-topic":
-        categories_draft_archive_topic(flags)
-    elif route == "categories:draft-promote":
-        categories_draft_promote(flags)
-    elif route == "categories:rebuild-roots":
-        categories_rebuild_roots(flags)
-    elif route == "categories:rebuild-roots-promote":
-        categories_rebuild_roots_promote(flags)
-    elif route == "categories:review-proposal":
-        categories_review_proposal(flags)
-    elif route == "categories:reset":
-        categories_reset(flags)
-    elif route == "categories:run-curation-cycle":
-        categories_run_curation_cycle(flags)
-    elif route == "batch:register-catalog":
-        register_catalog_batches(flags)
-    elif route == "batch:enrich-references":
-        run_post_ingestion_enrichment_batches(flags)
-    elif route == "test:category-mappers":
-        run_category_mapper_tests(flags)
-    elif route in {"test:doi-backfill", "test:identifier-backfill"}:
-        run_identifier_backfill_tests(flags)
-    elif route == "policy:check-backend-node-scripts":
-        check_backend_node_scripts(flags)
-    elif route == "policy:check-reference-action-contract":
-        check_reference_action_contract(flags)
-    elif route == "videos:render":
-        from papyrus_content.videoml.commands import videos_render
-
-        videos_render(flags)
-    elif route == "videos:seed":
-        from papyrus_content.videoml.commands import videos_seed
-
-        videos_seed(flags)
-    elif route == "videos:attach":
-        from papyrus_content.videoml.commands import videos_attach
-
-        videos_attach(flags)
-    elif route == "editorial:check":
-        editorial_check(flags)
-    elif route == "editorial:suggest":
-        editorial_suggest(flags)
-    elif route == "editorial:pack":
-        editorial_pack(flags)
-    elif route == "editorial:policies":
-        editorial_policies(flags)
-    elif route == "editorial:check-version":
-        editorial_check_version(flags)
-    elif route == "editorial:copy-edit":
-        from .copy_edit import run_command as copy_edit_command
-        copy_edit_command(flags)
-    elif route == "editorial:check-drafts":
-        editorial_check_drafts(flags)
-    elif route == "editorial:import":
-        editorial_import(flags)
-    elif route == "editorial:languages":
-        editorial_languages(flags)
     elif route == "renderers:markus-build":
         markus_build(flags)
     else:
@@ -1352,7 +295,7 @@ def corpora_worker_bootstrap(flags: list[str]) -> None:
 
 def corpora_sync(flags: list[str], *, direction: str) -> None:
     options = parse_options(flags)
-    resolve_mutation_apply(options, f"ops corpora sync-{direction}")
+    resolve_mutation_apply(options, f"system corpora sync-{direction}")
     if not options.get("corpus-key"):
         raise ValueError(f"corpora sync-{direction.replace('_', '-')} requires --corpus-key <key>.")
     steering_config = require_steering_config(options.get("config"))
@@ -1503,7 +446,7 @@ def references_register_catalog_split(flags: list[str]) -> None:
 def references_source_status(flags: list[str]) -> None:
     options = parse_options(flags)
     if not options.get("corpus-key"):
-        raise ValueError("references process-status requires --corpus-key <key>.")
+        raise ValueError("references show-process-status requires --corpus-key <key>.")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_config = require_corpus_config(steering_config, options["corpus-key"], "--corpus-key")
     corpus_id = knowledge_corpus_id(corpus_config)
@@ -1568,16 +511,16 @@ def references_source_status(flags: list[str]) -> None:
 
 def references_create_accession_assignments(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "references process-create-accession-assignments")
+    apply = resolve_mutation_apply(options, "references create-accession-assignments")
     if not options.get("corpus-key"):
-        raise ValueError("references process-create-accession-assignments requires --corpus-key <key>.")
+        raise ValueError("references create-accession-assignments requires --corpus-key <key>.")
     steering_config = load_steering_config(options.get("config")) or require_steering_config()
     corpus_config = require_corpus_config(steering_config, options["corpus-key"], "--corpus-key")
     corpus_id = knowledge_corpus_id(corpus_config)
     status = normalize_source_status_filter(options.get("status") or "pending")
     if status == "all":
         raise ValueError(
-            "references process-create-accession-assignments requires --status pending|accepted|rejected|archived, not all."
+            "references create-accession-assignments requires --status pending|accepted|rejected|archived, not all."
         )
     client, _ = create_authoring_client()
     references = client.list_records("Reference")
@@ -1618,7 +561,7 @@ def references_create_accession_assignments(flags: list[str]) -> None:
 def references_accession_now(flags: list[str]) -> None:
     options = parse_options(flags)
     if not options.get("reference"):
-        raise ValueError("references process-accession-now requires --reference <reference-id>.")
+        raise ValueError("references run-accession-now requires --reference <reference-id>.")
     client, auth = create_authoring_client()
     reference = find_reference_for_source_accession(reference_by_token(client, options["reference"]), options["reference"])
     if not reference:
@@ -1832,7 +775,7 @@ def maybe_enrich_reference_catalog_title_subtitle(
     raise ValueError(
         "Pre-registration title/subtitle enrichment is disabled. "
         "Register references first, fetch extracted text, then run "
-        "`references process-generate-metadata`."
+        "`references generate-metadata-from-text`."
     )
 
 
@@ -1923,19 +866,13 @@ def print_usage() -> None:
     print("Usage: poetry run papyrus <group> <command> [options]")
     print("Python-native: content inspect, content schema-check, content list articles,")
     print("  corpora status/worker-bootstrap/sync-*, references create/process/curate/export commands,")
-    print("  assignments list, analysis profiles/validate-profiles/reindex-plan/preview-reindex/")
-    print("  create-reindex-assignment/run-now/execute-assignment (auto sync-from-cloud when local catalog is stale;")
-    print("  --skip-sync-from-cloud/--sync-from-cloud)/entity-graph-preflight/graph-artifacts/publish-graph-snapshot/import-graph-artifact/doctor-entity-graph,")
+    print("  assignments list,")
     print("  reviews list|show|raise|answer|withdraw|wait|steering|applied|recipients [--id ID] [--mode flag|soft_review|hard_gate] [--decision approve|acknowledge|reject|feedback] [--feedback T] [--steer adjust|not_this_kind] [--json],")
     print("  automations list|show|runs [--id ID] [--limit N] [--json] / run --id ID [--input JSON] [--dry-run] / create|update --id ID [--title T] [--kind monitor --monitor M --publication P | --on-stage S [--next-stage T] --monitor M --publication P [--max-hops N]] [--procedure KEY] [--input JSON] [--enabled true|false] [--dry-run],")
-    print("  newsroom recount-summary/repair-message-status/prune-attachments/backfill-feed-fields/")
-    print("  backfill-operational-indexes/import-sections,")
     print("  relations import-types/backfill, ontology preflight/rank/status/explain/profile/associate/dedupe/recompute-authority/doctor,")
-    print("  messages export/import-legacy-comments/migrate-insights-to-notes [--dry-run],")
     print("  categories import/export/draft/review/curation-cycle/rebuild-roots commands,")
     print("    note: rebuild-roots + taxonomy discovery run BERTopic clustering;")
     print("    semi-supervised classifier behavior lives in Biblicus topic-classifier train/project,")
-    print("  batch register-catalog/enrich-references,")
     print("  content convert-bodies [--models Item,PublishedItem] [--dry-run | --apply] [--json],")
     print("  content export-published --out DIR [--tenant ID] [--drafts] [--clean] [--allow-empty] [--bucket B] [--auth guest] [--json],")
     print("  content upload-preview --dir DIR [--bucket B] [--prefix preview/] [--json],")
@@ -1946,15 +883,9 @@ def print_usage() -> None:
     print("  content backfill-tenant-id --tenant ID [--models A,B] [--apply] [--json]  (dry run unless --apply; stamps tenantId on rows written without one, so the tenantId indexes list them),")
     print("  content import-markus --content-dir DIR [--article-dirs a,b] [--draft-dirs drafts=articles] [--aliases-file F] [--image-source-dir D] [--bucket B] [--tenant ID] [--no-publish] [--force] [--dry-run] [--rebuild-app-id ID] [--json],")
     print("  content publish-gate show | set --approval required|not_required [--dry-run] [--json]  (the site's publish approval setting; default not_required),")
-    print("  stories import-translation --story LINEAGE --language TAG --body-file FILE [--front-matter-file FILE] --written-by NAME [--drafting-by-ai] --reason TEXT [--dry-run] [--json]  (attaches finished copy written by a person or another agent as the translation of a published Story: an unpublished version whose every block is pinned to the writer, checked with the parity, glossary and language rules and no model; a copy that does not line up block for block, or changes a link, credit or figure, is refused; error findings hold it; docs/story-translation-procedure.md),")
-    print("  stories correct-translation --story LINEAGE --language TAG --edits-file FILE --edited-by PERSON --reason TEXT [--approved-by PERSON] [--publish [--verify]] [--dry-run] [--json]  (saves a person's correction of a translation as a new version whose edited blocks are pinned to the person; FILE is [{\"from\": \"old\", \"to\": \"new\"}]; the approver is metadata only; docs/story-translation-procedure.md),")
-    print("  stories measure [--story LINEAGE] [--body-file FILE] [--front-matter-file FILE] [--language TAG] [--json]  (read only; size, structure, sourcing and change from Humanus: guidance, never a limit; a draft with no --story needs --language; docs/editorial-checks.md),")
-    print("  content publish|unpublish (--id <item-id> | --slug <slug> [--section <s>]) [--dry-run] [--no-trigger] [--rebuild-app-id ID] [--rebuild-branch B] [--json]  (several --id, or --batch, publish them as one batch in the signed-in lane: every version is saved, each page build is queued without starting one, and the site builds the queue once under one hold of the projection lease, so a backfill never fights a deploy; s3-projection sites also project the pages; the kind and the content-actions function come from amplify_outputs.json, PAPYRUS_PUBLICATION_KIND and PAPYRUS_CONTENT_ACTIONS_FUNCTION override; with no function it runs locally; signed in with `papyrus login` it asks the newsroom's publishItem/unpublishItem mutation instead; each stage (saved, projected, cache invalidated, publicly verified) is reported on its own, --verify [--verify-seconds N] waits for the public page, and the exit code names the failed stage: 1 save, 3 checklist open (--json lists openSteps), 4 page not built, 5 page still building, 6 cache not purged, 7 public page stale (docs/site-hosting.md); publish refuses a placeholder draft-<section>-<hash> slug: run `stories set-slug` first; a translation (`<story>--<language>`) publishes only while its original is published, and a held one only after a person answers its review request: docs/story-translation-procedure.md),")
+    print("  stories import-translation --story LINEAGE --language TAG --body-file FILE [--front-matter-file FILE] --written-by NAME [--drafting-by-ai] --reason TEXT [--dry-run] [--json]  (attaches finished copy written by a person or another agent as the translation of a published Story: an unpublished version whose every block is pinned to the writer, checked with the parity, glossary and language rules and no model; a copy that does not line up block for block, or changes a link, credit or figure, is refused; an error finding leaves its checked-against-the-original step open; docs/story-translation-procedure.md),")
+    print("  stories correct-translation --story LINEAGE --language TAG --edits-file FILE --edited-by PERSON --reason TEXT [--author-kind person|agent] [--approved-by PERSON] [--publish [--verify]] [--dry-run] [--json]  (saves a correction of a translation as a new version whose edited blocks are pinned to the person (--author-kind agent leaves them the machine's); FILE is [{\"from\": \"old\", \"to\": \"new\"}]; the approver is metadata only; docs/story-translation-procedure.md),")
+    print("  stories measure-text [--story LINEAGE] [--body-file FILE] [--front-matter-file FILE] [--language TAG] [--json]  (read only; size, structure, sourcing and change from Humanus: guidance, never a limit; a draft with no --story needs --language; docs/editorial-checks.md),")
+    print("  content publish|unpublish (--id <item-id> | --slug <slug> [--section <s>]) [--dry-run] [--no-trigger] [--rebuild-app-id ID] [--rebuild-branch B] [--json]  (several --id, or --batch, publish them as one batch in the signed-in lane: every version is saved, each page build is queued without starting one, and the site builds the queue once under one hold of the projection lease, so a backfill never fights a deploy; s3-projection sites also project the pages; the kind and the content-actions function come from amplify_outputs.json, PAPYRUS_PUBLICATION_KIND and PAPYRUS_CONTENT_ACTIONS_FUNCTION override; with no function it runs locally; signed in with `papyrus login` it asks the newsroom's publishItem/unpublishItem mutation instead; each stage (saved, projected, cache invalidated, publicly verified) is reported on its own, --verify [--verify-seconds N] waits for the public page, and the exit code names the failed stage: 1 save, 3 checklist open (--json lists openSteps), 4 page not built, 5 page still building, 6 cache not purged, 7 public page stale (docs/site-hosting.md); publish refuses a placeholder draft-<section>-<hash> slug: run `stories update` first; a translation (`<story>--<language>`) publishes only while its original is published, and a held one only after a person answers its review request: docs/story-translation-procedure.md),")
     print("  content rebuild (--reader | --staging) [--app-id ID] [--branch B],")
-    print("  cyclotron export-priming --publication ID --corpus-key KEY [--include-unlabeled] [--out FILE]  (read-only: a publication's editor labels as JSON Lines for a Cyclotron's priming import),")
-    print("  cyclotron export-examples --classifier reference-link-fit|idea-pack-fit --corpus-id ID [--split train|held-out|all] [--held-out-share 0.3] [--out FILE]  (read-only: decisions people made as labeled examples, with their reasons, for the site Cyclotron's retraining round),")
-    print("  cyclotron evaluate-promotion --classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR  (compares the trained version's held-out probabilities with the statistical rule and records the promotion flag),")
-    print("  home-page snapshot [--site KEY] [--site-bucket B | --out DIR] [--static-dir DIR] [--auth user|iam] [--amplify-outputs FILE] [--dry-run] [--json]  (writes _data/home-page/references.json: the accepted and recommended References, public fields only; --dry-run prints counts, size and the exact keys it would write and rewrite; needs --static-dir with the site's projection.json),")
-    print("  reader feedback export [--since ISO_TIME] [--out FILE]  (reader comments and the ratings they explain, as JSON Lines for the Cyclotron loop),")
-    print("  renderers markus-build (--content web/content --out web/dist --theme hackerman),")
-    print("  and test category-mappers/doi-backfill/identifier-backfill")
+    print("  and renderers markus-build (--content web/content --out web/dist --theme hackerman)")

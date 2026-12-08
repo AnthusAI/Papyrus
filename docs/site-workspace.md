@@ -126,16 +126,16 @@ modeling, extraction, graph builds) and the results must land in the cloud CMS:
 1. **Pull corpus** from the CMS bucket into the local volume:
    ```bash
    cd <Site>/cms
-   PYTHONPATH=src python -m papyrus.cli ops corpora sync-from-cloud \
+   PYTHONPATH=src python -m papyrus.cli system corpora sync-from-cloud \
      --config <steering.yml> --corpus-key <corpus-key>
    ```
 2. **Run local analysis** (Biblicus) against `data/corpora/<key>/`. Output
    lands in `data/runs/`.
 3. **Post results back** to the cloud CMS:
-   - Corpus accession: `ops corpora sync-to-cloud` → CMS S3 bucket.
+   - Corpus accession: `system corpora sync-to-cloud` → CMS S3 bucket.
    - Taxonomy / graph / reference state: `ops categories import-config`,
-     `knowledge concepts import-types`, `references ...` → CMS AppSync.
-   - Analysis artifacts: `analysis execute-assignment` records the snapshot
+     `knowledge concepts import-relation-types`, `references ...` → CMS AppSync.
+   - Analysis artifacts: `system analysis run-assignment` records the snapshot
      path in GraphQL; the artifact stays in S3.
 
 The local volume is a scratchpad; the deployed CMS app (AppSync + its S3

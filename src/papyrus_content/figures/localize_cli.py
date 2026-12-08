@@ -1,8 +1,8 @@
-"""``papyrus figures localize`` and ``papyrus figures variant``: a language variant of a figure, optional and never required.
+"""``papyrus figures localize`` and ``papyrus figures save-variant``: a language variant of a figure, optional and never required.
 
     papyrus figures localize FOLDER --story STORY --language LANGUAGE [--design-system DIR | --neutral-default] [--out DIR] [--check-only] [--json]
                              [--save --reason TEXT [--original STORED_PATH] [--author-label NAME] [--dry-run]]
-    papyrus figures variant --story STORY --language LANGUAGE --original STORED_PATH --light FILE [--dark FILE] [--alt TEXT] [--caption TEXT]
+    papyrus figures save-variant --story STORY --language LANGUAGE --original STORED_PATH --light FILE [--dark FILE] [--alt TEXT] [--caption TEXT]
                              --reason TEXT [--author-label NAME] [--dry-run]
 
 ``localize`` takes a figure's folder (``figure.svg`` and ``figure.json``, as ``figures render`` does), translates only its ``<text>`` content, its alt text and
@@ -102,7 +102,7 @@ def figures_localize(tokens: list[str]) -> int:
     light, dark = pictures / f"{result.slug}.png", pictures / f"{result.slug}.dark.png"
     original = options.get("--original") or _original_path(client, str(story), _source_slug(metadata, folder), language)
     if not options.get("--save"):
-        print(f"{result.slug}: pictures are in {pictures}. Save them as the {language} variant with: papyrus figures variant --story {story} --language {language} "
+        print(f"{result.slug}: pictures are in {pictures}. Save them as the {language} variant with: papyrus figures save-variant --story {story} --language {language} "
               f"--original {original} --light {light} --dark {dark} --alt \"{words['alt']}\" --caption \"{words['caption']}\" --reason \"...\"")
         return 0
     return _save(client, options, story=str(story), language=language, original=str(original), light=light, dark=dark,
@@ -121,7 +121,7 @@ def _original_path(client, story: str, figure_slug: str, language: str) -> str:
         if re.fullmatch(rf"{re.escape(figure_slug)}(-\d+)?\.(png|jpe?g|webp|svg)", src.rsplit("/", 1)[-1], re.I):
             return src.lstrip("/")
     raise ValueError(f"the Story's body shows no picture named {figure_slug}; pass --original with the stored path of the picture this figure stands in for "
-                     f"(the src of its ::image line, see `papyrus stories pull`). The translation is {localization_lineage_id(story, language)}.")
+                     f"(the src of its ::image line, see `papyrus stories export-files`). The translation is {localization_lineage_id(story, language)}.")
 
 
 def _save(client, options: dict, *, story: str, language: str, original: str, light: Path, dark: Path | None, texts: dict[str, str]) -> int:

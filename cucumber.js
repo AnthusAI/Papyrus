@@ -22,6 +22,21 @@ module.exports = {
     require: ["features/step_definitions/mcp-oauth.steps.js"],
     format: ["summary"],
   },
+  mcpConnections: {
+    paths: ["features/mcp/connections.feature"],
+    require: ["features/step_definitions/mcp-connections.steps.js"],
+    format: ["summary"],
+  },
+  mcpSplitReader: {
+    paths: ["features/mcp/split-origin-reader.feature"],
+    require: ["features/step_definitions/mcp-split-reader.steps.js"],
+    format: ["summary"],
+  },
+  mcpOAuthDiagnostics: {
+    paths: ["features/mcp/oauth-diagnostics.feature"],
+    require: ["features/step_definitions/mcp-oauth-diagnostics.steps.js"],
+    format: ["summary"],
+  },
   mcpSiteIntegration: {
     paths: ["features/mcp/site-integration.feature"],
     require: ["features/step_definitions/mcp-site-integration.steps.js"],
@@ -195,9 +210,24 @@ module.exports = {
     require: ["features/step_definitions/newsroom-writing-guidelines-admin.steps.js"],
     format: ["summary"],
   },
+  opportunityReply: {
+    paths: ["features/newsroom-opportunity-reply.feature"],
+    require: ["features/step_definitions/opportunity-reply.steps.js"],
+    format: ["summary"],
+  },
   newsroomAnnouncements: {
     paths: ["features/newsroom-announcements.feature"],
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
+    format: ["summary"],
+  },
+  newsroomAnnouncementsPage: {
+    paths: ["features/newsroom-announcements-page.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
+    format: ["summary"],
+  },
+  newsroomDraftEditor: {
+    paths: ["features/newsroom-draft-editor.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js"],
     format: ["summary"],
   },
   coverImagePicker: {
@@ -229,6 +259,11 @@ module.exports = {
   referenceLinkResolvers: {
     paths: ["features/reference-link-resolvers.feature"],
     require: ["features/step_definitions/reference-link-resolvers.steps.js"],
+    format: ["summary"],
+  },
+  publicMachineFilesCors: {
+    paths: ["features/public-machine-files-cors.feature"],
+    require: ["features/step_definitions/public-machine-files-cors.steps.js"],
     format: ["summary"],
   },
   markdownTwinDisplay: {

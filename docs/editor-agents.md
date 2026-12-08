@@ -35,8 +35,8 @@ Details: [editorial-checks.md](editorial-checks.md). The mission, policy and sec
 Every time an agent changes an article it records a new version instead of overwriting the old one.
 
 ```bash
-papyrus stories save-version --story <lineage> --body-file draft.md --reason "added a corroborating source" [--author-label "<name>"]
-papyrus stories versions --story <lineage>
+papyrus stories save-revision <lineage --version-id <version-id>> --body-file draft.md --reason "added a corroborating source" [--author-label "<name>"]
+papyrus stories list-versions <lineage>
 ```
 
 After every save, show the editor the console link of the version you saved (the `console` row, or `papyrus links --story <lineage> --version N`) before asking for approval; see [console-links.md](console-links.md). Signed in, the version names you and `--author-label` is optional (an operator on AWS credentials must give it). Older versions are listed in the story's Reporting trail and open read-only. In the newsroom article editor, an older version cannot be saved or published; publishing publishes the latest version. Each stage move and note is also recorded in the trail. See [story-reporting.md](story-reporting.md) and [content-item-lifecycle.md](content-item-lifecycle.md).
@@ -57,7 +57,7 @@ Agents run newsroom operations through the same surfaces a person has.
 
 **What it reads.** The version (front matter and Markus body); its pipe tables, listed separately because the editorial check skips tables; the References linked to the story, with their source URL and publication date; the brief; the editorial context with its hash; and the editorial check run on that exact version (Humanus rules, plus the Jev lane over the publication's classifier policies). The brief is, in order: `metadata.editorBrief` on the version, the `assignment_brief` attachment (then the summary) of the newest copywriting Assignment whose `itemLineageId` is the story, or none. With none, the doctrine and policies in the editorial context are the brief, and the review says so.
 
-**What it decides.** Eight generic acceptance criteria, each pass, fail or not applicable, with a severity and a note: every outside claim attributed to its source and linked; every number about the publisher's own systems traceable to a record or public file; no present-tense claim about the publisher's operations that it cannot show; dates taken from dated sources; promises kept (a promised link is there); tables checked by hand; the brief met; the doctrine fitted. GPT-6 Luna writes the review; Jev contributes through the editorial check, which the review reads as evidence and never repeats. Asking Jev each criterion as its own yes/no question is not built: it needs the criteria as classifier policies in the site's editorial pack (`papyrus editorial policies add --file`), which is a content decision per publication.
+**What it decides.** Eight generic acceptance criteria, each pass, fail or not applicable, with a severity and a note: every outside claim attributed to its source and linked; every number about the publisher's own systems traceable to a record or public file; no present-tense claim about the publisher's operations that it cannot show; dates taken from dated sources; promises kept (a promised link is there); tables checked by hand; the brief met; the doctrine fitted. GPT-6 Luna writes the review; Jev contributes through the editorial check, which the review reads as evidence and never repeats. Asking Jev each criterion as its own yes/no question is not built: it needs the criteria as classifier policies in the site's editorial pack (`papyrus guidelines add-policies --file`), which is a content decision per publication.
 
 **What it writes.** `Item.metadata.editorReview` on the version it reviewed: `verdict` (`approve`, `revise` or `reframe`), `findings` (one per criterion), `revisionNotes`, `illustrationPlan`, `typesettingPlan`, `summary`, `editorialCheck` (status, counts, blocking rules), `model`, `contextHash`, `at`, `versionId`, `versionNumber`. A newer version inherits the earlier metadata, so compare `versionId` before trusting a review. Nothing else: no Message (Messages come from people), no new version, no stage move, no publishing.
 
@@ -70,7 +70,7 @@ Agents run newsroom operations through the same surfaces a person has.
 ```bash
 papyrus procedures register --file procedures/newsroom/editor_review.tac --key <site>.editor-review --dry-run --json   # validates, writes nothing
 papyrus procedures register --file procedures/newsroom/editor_review.tac --key <site>.editor-review
-papyrus automations create --id <site>.editor-review --title "Editor review of a draft" \
+papyrus procedures create-automation --id <site>.editor-review --title "Editor review of a draft" \
   --on-stage copywriting --next-stage typesetting --monitor <monitor> --publication <site> \
   --procedure <site>.editor-review --max-hops 5 --dry-run
 ```

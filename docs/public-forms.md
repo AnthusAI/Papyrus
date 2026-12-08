@@ -67,12 +67,12 @@ Editors see them in the newsroom Messages feed under the `form_submission` kind 
 ## Triage from the CLI
 
 ```bash
-papyrus messages list --kind form_submission                 # open submissions, newest first
-papyrus messages list --kind form_submission --status all --form contact --json
-papyrus messages handle --message-id form-<id> --note "answered by email"
+papyrus reviews list-submissions --kind form_submission                 # open submissions, newest first
+papyrus reviews list-submissions --kind form_submission --status all --form contact --json
+papyrus reviews mark-submission-handled --message-id form-<id> --note "answered by email"
 ```
 
-A submission is a message from a person, so "handled" is recorded on that same Message: `messages handle` sets its `status`
+A submission is a message from a person, so "handled" is recorded on that same Message: `reviews mark-submission-handled` sets its `status`
 to `handled` and keeps `handledAt`, `handledBy` and `handledNote` in its metadata. It writes no second Message (Messages come
 only from people). Updating a Message needs operator credentials, because the Message model is append-only for editor
 sessions. `list` hides handled submissions unless `--status handled|all`.

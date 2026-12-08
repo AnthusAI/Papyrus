@@ -17,11 +17,15 @@ FINDINGS = [
 
 
 def run(flags):
+    """``papyrus guidelines check-version s-v1`` through the grammar CLI with the check and the stored run faked."""
+    from papyrus_content import grammar_cli
+
     out = io.StringIO()
+    client = type("Client", (), {"graphql": None, "tenant_id": None})()
     with mock.patch.object(commands, "request_item_check", return_value={"itemId": "s-v1", "violations": 1, "reviews": 2}), \
             mock.patch.object(commands, "read_item_check_run", return_value={"findings": FINDINGS}), \
-            contextlib.redirect_stdout(out):
-        commands.editorial_check_version(["--item", "s-v1", *flags])
+            mock.patch.object(commands, "sync_checklist_of_version", lambda item_id, client=None: None):
+        grammar_cli.run(["guidelines", "check-version", "s-v1", *flags], client=client, out=out, err=io.StringIO())
     return out.getvalue()
 
 
@@ -33,7 +37,7 @@ def test_text_output_keeps_summary_and_orders_violations_first():
 
 
 def test_json_output_has_full_findings():
-    payload = json.loads(run(["--json"]))
+    payload = json.loads(run(["--json"]))["result"]
     assert payload["findings"] == FINDINGS and payload["summary"]["reviews"] == 2
 
 

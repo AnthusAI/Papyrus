@@ -169,14 +169,14 @@ def select_ideas(client: Any, section_id: str, *, llm: Llm, settings: SelectionS
 
 
 def select_command(flags: list[str]) -> None:
-    """papyrus ideas select (--section <id> | --all-sections) [--recent-section 30d|5s] [--recent-site 30d|5s] [--max-new-stories 1] [--per-days 1] [--again] [--dry-run] [--json]
+    """papyrus ideas choose-for-sections (--section <id> | --all-sections) [--recent-section 30d|5s] [--recent-site 30d|5s] [--max-new-stories 1] [--per-days 1] [--again] [--dry-run] [--json]
 
     The editor agent reads the section's ideas and picks only the best (docs/idea-selection.md). A pick starts research on the Story. --dry-run calls the model and writes nothing."""
     from .graphql_authoring import create_authoring_client
     from .model_defaults import DEFAULT_LLM_MODEL
     from .multi_search_research import openai_llm
 
-    parser = argparse.ArgumentParser(prog="papyrus ideas select")
+    parser = argparse.ArgumentParser(prog="papyrus ideas choose-for-sections")
     scope = parser.add_mutually_exclusive_group(required=True)
     scope.add_argument("--section")
     scope.add_argument("--all-sections", action="store_true")

@@ -118,6 +118,16 @@ def papyrus_announce_story(story: str = "", version: str = "", change: str = "",
     return announce_story(story, version, change, what, stage)
 
 
+def papyrus_assemble_issue(story: str = "", version: str = "", change: str = "", what: str = "", stage: str = "") -> dict:
+    """The newsletter assembler agent's run for one wake: a Story's page went live (stage_entered into published) or its rating changed (rated). Fills the coming issue of each
+    periodic list whose working document is the Delivery from every Story that qualified since the list's last sent issue, as the records are now. At the rung observe it writes
+    nothing. Never approves, locks, releases or sends. Returns what was added, left out and taken out for each list."""
+
+    from papyrus_content.list_cadence.assembler import assemble_issue
+
+    return assemble_issue(story, version, change, what, stage)
+
+
 def papyrus_create_story(title: str, section: str, author_label: str, stage: str = "reporting", summary: str = "", based_on_references: str = "") -> dict:
     """Create a story (a new item lineage) in a section at the idea, assignment or reporting stage.
     Pass the Reference ids the story is based on, comma separated, in based_on_references: each is linked to the story.
@@ -472,17 +482,21 @@ def papyrus_record_editor_review(story: str, version: str, review: dict, model: 
 
 
 def papyrus_localize_story(story: str, language: str, ceiling_usd: float = 0.0, source_version: int = 0, automation_id: str = "", procedure_key: str = "") -> dict:
-    """Translate the published version of a Story into one language (papyrus.story.localize): translate the changed blocks, check every block
-    against the source (parity rules and the bilingual judge) and with the language's copy-edit policies, repair until the findings stop
-    shrinking, and save the result as an unpublished version of the Story's localization (lineage <story>--<language>), author AI. Never
-    publishes. Returns {story, language, version, hold, reason, outcome, published, rounds, revertedBlocks, costUsd, sourceCharacters, findings,
-    runKey}; hold is true when a faithfulness error remains (a flag review request says which). ceiling_usd > 0 caps this run's spend;
+    """Translate the published version of a Story into one language (papyrus.story.localize): draft the changed blocks, then the translator agent revises
+    them against the checks' findings (the parity rules, the bilingual judge and the language's copy-edit policies; tools check, check_document, revise, dismiss and
+    done) until it declares the translation done, and save the result as an unpublished version of the Story's localization (lineage <story>--<language>),
+    author AI. Never publishes. Returns {story, language, version, reason, outcome, published, rounds, costUsd, sourceCharacters, findings, runKey}; outcome is
+    saved (reason is the agent's summary), waiting (the budget or the run's time window was reached: nothing saved, every turn stored; a time window puts the request back to wanted so the dispatcher starts the next wake), unchanged or stopped; no
+    translation is held or failed and no review request is raised. ceiling_usd > 0 is this run's budget;
     source_version names the source version the run was started for (0: the published one). automation_id (the automation that started the run) or procedure_key (the registered procedure) names where the earlier runs' cost is read for the prediction. A run with no translation request, or one
     for an older source than the request names, stops before any model call."""
 
+    import os
+
+    from papyrus_content.agent_gate.run_context import deadline_from_environment
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.localize.run import localize_story
 
     client, _ = create_authoring_client()
     return localize_story(client, story=story, language=language, ceiling_usd=ceiling_usd or None, source_version=source_version or None,
-                          automation_id=automation_id or None, procedure_key=procedure_key or None)
+                          automation_id=automation_id or None, procedure_key=procedure_key or None, deadline=deadline_from_environment(os.environ))

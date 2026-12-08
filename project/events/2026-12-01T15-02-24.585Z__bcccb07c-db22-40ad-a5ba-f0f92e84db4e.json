@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "bcccb07c-db22-40ad-a5ba-f0f92e84db4e",
+  "issue_id": "PPY-b9eb86b0-8a7e-4086-9648-5e739377cb1a",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-01T15:02:24.585Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "S7: Account seeds and the CDK bootstrap are stacks in the same engine",
+        "to": "S2: A fresh account: papyrus account up creates the seeds and the CDK bootstrap through the same engine"
+      },
+      "description": {
+        "from": "As the operator, I want the execution-policy stack, the account roles and the CDK bootstrap applied by the same plan, change set, approval and verify path as every other stack, so that there are not three mechanisms (M1: raw aws cloudformation deploy, raw npx aws-cdk bootstrap, and stack_deploy local-apply).\n\nPlan section 5, slice 7. The seeds are applied with the operator's own identity (no service role exists yet), in a seed group. The CDK bootstrap template is vendored per CDK version with its parameters explicit, so the CLI default FileAssetsBucketKmsKeyId=AWS_MANAGED_KEY is a choice in the config, not a surprise; CloudFormationExecutionPolicies come from the execution-policy stack output.\n\nFeature: Seeds and bootstrap use the one mechanism\n  Scenario: Every seed is a reviewed change set\n    Given a fresh account\n    Then the execution-policy, roles and CDKToolkit stacks each get a change set that is shown and approved before it runs\n  Scenario: The bootstrap parameters are explicit\n    Then the change set shows the qualifier, the execution policy arns from the execution-policy stack and the file-assets key choice, none left to a CLI default\n  Scenario: The vendored bootstrap equals the CDK's own\n    When the pinned CDK prints its bootstrap template\n    Then it equals the vendored file (a CI check, not an apply-time step)\n  Scenario: A bootstrap already in the account is adopted or refused, never replaced\n    Given a CDKToolkit stack already exists\n    Then the command shows its version and parameters against the pinned ones and stops on a difference\n\nAcceptance: a test with a fake cloud for the fresh and the existing account; the vendored template check in CI.",
+        "to": "As a customer with a new account, I want one command to create the account's seed stacks and the CDK bootstrap from the definition, so that no per-stack command, hand-made change set or raw cdk bootstrap is ever run (M1 used raw aws cloudformation deploy twice per stack and raw npx aws-cdk bootstrap).\n\nPlan sections 5.1 and 5.2. The seeds are applied with the operator's own identity in a seed stage. The vendored CDK bootstrap template for the pinned version is applied as the CDKToolkit stack with the parameters written in the definition; a CI check compares it with the pinned CDK's own --show-template.\n\nFeature: Seeds and bootstrap come from the definition\n  Scenario: A fresh account is created by one command\n    Given a fresh account and the definition\n    Then the execution-policy, account-roles and CDKToolkit stacks each get a change set that is shown and approved before it runs\n  Scenario: The bootstrap parameters are the written ones\n    Then the qualifier, the execution policy arns from the execution-policy stack and the file-assets key choice come from the definition, none from a CLI default\n  Scenario: The vendored bootstrap equals the CDK's own\n    When the pinned CDK prints its bootstrap template\n    Then it equals the vendored file (a CI check, never an apply-time step)\n  Scenario: Later stacks wait for the seeds\n    Then the account stacks are planned after the seed stage applies\n\nAcceptance: fake-cloud tests for a fresh account; the vendored template check in CI. Depends on S1."
+      }
+    }
+  }
+}

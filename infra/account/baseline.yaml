@@ -13,7 +13,10 @@ Description: >-
 Parameters:
   Prefix:
     Type: String
-    AllowedPattern: "^[a-z][a-z0-9]{1,15}$"
+    AllowedPattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    MinLength: 2
+    MaxLength: 40
+    ConstraintDescription: Lower-case letters and digits in parts joined by single hyphens, 2 to 40 characters (the longest role name, <Prefix>-cloudformation-roles, must fit IAM's 64).
     Description: >-
       Names this deployment. Roles are <Prefix>-github-deploy, -github-plan,
       -github-roles-apply, -github-watch, -cloudformation and -cloudformation-roles; the
@@ -68,10 +71,45 @@ Parameters:
   BudgetName:
     Type: String
     Description: The budget the pipeline looks up and manages.
+  ZoneId:
+    Type: String
+    Default: "*"
+    AllowedPattern: "^(\\*|Z[A-Z0-9]{5,32})$"
+    ConstraintDescription: "*, or a Route 53 hosted zone id such as Z0123456789ABCDEFGHIJ."
+    Description: >-
+      "*" (the default) keeps the service role's Route 53 rights on every zone, which a deployment that creates and
+      owns its own zone needs. A hosted zone id limits the Route 53 rights to that one zone, limits record changes to
+      RecordNamePatterns and grants neither CreateHostedZone nor UpdateHostedZoneComment: for an account shared with a
+      product that owns the zones.
+  RecordNamePatterns:
+    Type: String
+    Default: "*"
+    AllowedPattern: "^[A-Za-z0-9*?._-]+(,[A-Za-z0-9*?._-]+)*$"
+    Description: >-
+      Comma-separated record names (no spaces; "*" matches any characters) the service role may change when ZoneId is
+      a zone id, for example news.example.com,*.news.example.com. Ignored when ZoneId is "*".
+  AllowPlaceholderSite:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      "true" keeps the CloudFront rights the placeholder stack needs. "false" removes them: for a deployment that serves
+      its site some other way, in an account whose CloudFront distributions belong to a product.
+  SesIdentityDomains:
+    Type: String
+    Default: "*"
+    AllowedPattern: "^(\\*|[a-z0-9]([a-z0-9.-]*[a-z0-9])?)$"
+    Description: >-
+      "*" (the default) keeps the SES identity rights on every identity. A domain name limits them to that one sending
+      identity (one domain today).
 
 Conditions:
   CreateProvider: !Equals [!Ref CreateOidcProvider, "true"]
   CustomSubject: !Not [!Equals [!Ref GithubSubjectPrefix, ""]]
+  ZoneIsAny: !Equals [!Ref ZoneId, "*"]
+  SharedAccount: !Not [!Equals [!Ref ZoneId, "*"]]
+  WithPlaceholderSite: !Equals [!Ref AllowPlaceholderSite, "true"]
+  SesIdentitiesAny: !Equals [!Ref SesIdentityDomains, "*"]
 
 Resources:
   GithubOidcProvider:
@@ -214,6 +252,8 @@ Resources:
                 Effect: Allow
                 Action: budgets:ViewBudget
                 Resource: !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/${BudgetName}"
+              # LEGACY (PPY-f412bb): the budget alert address is now typed at apply time, so nothing reads this SSM parameter. Kept only for deployments
+              # that still pass the old SSM parameter name; removed one release after the known deployments (Humorus) migrate. See docs/account-pipeline.md.
               - Sid: ReadTheBudgetAlertAddress
                 Effect: Allow
                 Action: [ssm:GetParameter, ssm:GetParameters]
@@ -409,22 +449,60 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
-              - Sid: Route53Zones
-                Effect: Allow
-                Action:
-                  - route53:CreateHostedZone
-                  - route53:GetHostedZone
-                  - route53:ListHostedZones
-                  - route53:ListHostedZonesByName
-                  - route53:UpdateHostedZoneComment
-                  - route53:ChangeTagsForResource
-                  - route53:ListTagsForResource
-                  - route53:ChangeResourceRecordSets
-                  - route53:ListResourceRecordSets
-                  - route53:GetChange
-                  - route53:ListQueryLoggingConfigs
-                  - route53:GetQueryLoggingConfig
-                Resource: "*"
+              - !If
+                - ZoneIsAny
+                - Sid: Route53Zones
+                  Effect: Allow
+                  Action:
+                    - route53:CreateHostedZone
+                    - route53:GetHostedZone
+                    - route53:ListHostedZones
+                    - route53:ListHostedZonesByName
+                    - route53:UpdateHostedZoneComment
+                    - route53:ChangeTagsForResource
+                    - route53:ListTagsForResource
+                    - route53:ChangeResourceRecordSets
+                    - route53:ListResourceRecordSets
+                    - route53:GetChange
+                    - route53:ListQueryLoggingConfigs
+                    - route53:GetQueryLoggingConfig
+                  Resource: "*"
+                - !Ref AWS::NoValue
+              # With ZoneId set, the zone is the only Route 53 resource the role can write. ListHostedZones, ListHostedZonesByName
+              # and GetChange cannot be limited to a resource in IAM, so they stay read-only on every zone.
+              - !If
+                - ZoneIsAny
+                - !Ref AWS::NoValue
+                - Sid: Route53OneZone
+                  Effect: Allow
+                  Action:
+                    - route53:GetHostedZone
+                    - route53:ChangeTagsForResource
+                    - route53:ListTagsForResource
+                    - route53:ListResourceRecordSets
+                    - route53:ListQueryLoggingConfigs
+                    - route53:GetQueryLoggingConfig
+                  Resource: !Sub "arn:${AWS::Partition}:route53:::hostedzone/${ZoneId}"
+              - !If
+                - ZoneIsAny
+                - !Ref AWS::NoValue
+                - Sid: Route53RecordsOfTheNames
+                  Effect: Allow
+                  Action: route53:ChangeResourceRecordSets
+                  Resource: !Sub "arn:${AWS::Partition}:route53:::hostedzone/${ZoneId}"
+                  Condition:
+                    ForAllValues:StringLike:
+                      "route53:ChangeResourceRecordSetsNormalizedRecordNames": !Split [",", !Ref RecordNamePatterns]
+              - !If
+                - ZoneIsAny
+                - !Ref AWS::NoValue
+                - Sid: Route53ReadOnAnyZone
+                  Effect: Allow
+                  Action:
+                    - route53:ListHostedZones
+                    - route53:ListHostedZonesByName
+                    - route53:GetChange
+                  Resource: "*"
               - Sid: Budget
                 Effect: Allow
                 Action:
@@ -433,11 +511,19 @@ Resources:
                   - budgets:ListTagsForResource
                   - budgets:TagResource
                   - budgets:UntagResource
-                Resource: !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/*"
+                # In a shared account (ZoneId set) only budgets named <Prefix>-*; the default keeps every budget.
+                Resource: !If
+                  - SharedAccount
+                  - !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/${Prefix}-*"
+                  - !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/*"
+              # LEGACY (PPY-f412bb): the budget alert address is now typed at apply time, so nothing reads this SSM parameter. Kept only for deployments
+              # that still pass the old SSM parameter name; removed one release after the known deployments (Humorus) migrate. See docs/account-pipeline.md.
               - Sid: ReadTheBudgetAlertAddress
                 Effect: Allow
                 Action: [ssm:GetParameter, ssm:GetParameters]
                 Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${Prefix}/budget-alert-email"
+              # IAM cannot limit ACM to names: RequestCertificate has no resource and the other actions take a certificate id.
+              # Certificates stay on * in every mode.
               - Sid: Certificates
                 Effect: Allow
                 Action:
@@ -448,25 +534,30 @@ Resources:
                   - acm:RemoveTagsFromCertificate
                   - acm:ListTagsForCertificate
                 Resource: "*"
-              - Sid: CloudFrontPlaceholderSite
-                Effect: Allow
-                Action:
-                  - cloudfront:CreateDistribution
-                  - cloudfront:UpdateDistribution
-                  - cloudfront:DeleteDistribution
-                  - cloudfront:GetDistribution
-                  - cloudfront:GetDistributionConfig
-                  - cloudfront:ListTagsForResource
-                  - cloudfront:TagResource
-                  - cloudfront:UntagResource
-                  - cloudfront:CreateFunction
-                  - cloudfront:UpdateFunction
-                  - cloudfront:DeleteFunction
-                  - cloudfront:DescribeFunction
-                  - cloudfront:GetFunction
-                  - cloudfront:PublishFunction
-                  - cloudfront:ListFunctions
-                Resource: "*"
+              # A CloudFront distribution has no name in its ARN, so IAM cannot limit it to this deployment: with
+              # AllowPlaceholderSite=false the statement is left out, so the role cannot touch a product's distributions.
+              - !If
+                - WithPlaceholderSite
+                - Sid: CloudFrontPlaceholderSite
+                  Effect: Allow
+                  Action:
+                    - cloudfront:CreateDistribution
+                    - cloudfront:UpdateDistribution
+                    - cloudfront:DeleteDistribution
+                    - cloudfront:GetDistribution
+                    - cloudfront:GetDistributionConfig
+                    - cloudfront:ListTagsForResource
+                    - cloudfront:TagResource
+                    - cloudfront:UntagResource
+                    - cloudfront:CreateFunction
+                    - cloudfront:UpdateFunction
+                    - cloudfront:DeleteFunction
+                    - cloudfront:DescribeFunction
+                    - cloudfront:GetFunction
+                    - cloudfront:PublishFunction
+                    - cloudfront:ListFunctions
+                  Resource: "*"
+                - !Ref AWS::NoValue
               - Sid: SesIdentities
                 Effect: Allow
                 Action:
@@ -479,7 +570,10 @@ Resources:
                   - ses:TagResource
                   - ses:UntagResource
                   - ses:ListTagsForResource
-                Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*"
+                Resource: !If
+                  - SesIdentitiesAny
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*"
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesIdentityDomains}"
               - Sid: CloudTrailTrail
                 Effect: Allow
                 Action:

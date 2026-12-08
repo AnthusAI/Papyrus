@@ -78,13 +78,45 @@ Then("the page should list the blocker {string}", async function (words) {
   assert.ok((await page(this).locator("[data-announcements-blockers]").innerText()).includes(words));
 });
 Then("the minimum rating choices should be {string}", async function (list) {
-  const labels = await page(this).locator("[data-announcements-stars] strong").allInnerTexts();
+  const labels = await page(this).locator("[data-announcements-stars]").first().locator("strong").allInnerTexts();
   assert.equal(labels.join(", "), list);
 });
 Then("{string} should be selected with the word Selected", async function (label) {
-  const choice = page(this).locator("[data-announcements-stars] [role=radio][aria-checked=true]");
+  const choice = page(this).locator("[data-announcements-stars] [role=radio][aria-checked=true]").first();
   const found = await choice.innerText();
   assert.ok(found.includes(label) && found.includes("Selected"), found);
+});
+
+const ruleOf = (world, n) => page(world).locator(`[data-announcements-rule='${n}']`);
+Then("the page should show {int} rule(s)", async function (count) {
+  await page(this).waitForFunction((wanted) => document.querySelectorAll("[data-announcements-rule]").length === wanted, count, { timeout: 10_000 });
+});
+When("I add a rule", async function () {
+  await page(this).locator("[data-announcements-rule-add]").click();
+});
+When("I remove rule {int}", async function (n) {
+  await page(this).getByRole("button", { name: `Remove rule ${n}` }).click();
+});
+When("in rule {int} I choose Story types {string} only and {string}", async function (n, type, stars) {
+  const rule = ruleOf(this, n);
+  const types = rule.locator("[data-announcements-types] [aria-pressed]");
+  for (const button of await types.all()) {
+    const wanted = (await button.innerText()).includes(type);
+    if ((await button.getAttribute("aria-pressed")) !== String(wanted)) await button.click();
+  }
+  await rule.locator("[data-announcements-stars] [role=radio]").filter({ hasText: stars }).click();
+});
+When("in rule {int} I turn off the Story type {string}", async function (n, type) {
+  await ruleOf(this, n).locator("[data-announcements-types] [aria-pressed=true]").filter({ hasText: type }).click();
+});
+When("I save the settings", async function () {
+  await page(this).locator("[data-announcements-save]").click();
+});
+Then("rule {int} should read {string}", async function (n, words) {
+  assert.equal(await ruleOf(this, n).locator("[data-announcements-rule-words]").innerText(), words);
+});
+Then("rule {int} should say {string}", async function (n, words) {
+  await page(this).waitForFunction(([selector, wanted]) => document.querySelector(selector)?.innerText.includes(wanted), [`[data-announcements-rule='${n}'] [data-announcements-rule-effective]`, words], { timeout: 10_000 });
 });
 
 When("I choose Pause announcements", async function () {
@@ -213,4 +245,76 @@ Then("the timing fields should be visible", async function () {
     const width = await page(this).evaluate(() => document.documentElement.clientWidth);
     assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, `${selector} is inside the page: ${JSON.stringify(box)} of ${width}`);
   }
+});
+
+// --- the Announcements page (features/newsroom-announcements-page.feature) ---------------------------------------------------------------------------------------------------
+
+const ANNOUNCEMENTS_PAGE = "[data-announcements-page]";
+const entryOnPage = (world, kind) => page(world).locator(`${ANNOUNCEMENTS_PAGE} [data-announcement-entry]`).filter({ has: page(world).locator(".ann-entry__head strong", { hasText: new RegExp(`^${kind}$`) }) }).first();
+
+Given("I open the Announcements page at {int} by {int}", async function (width, height) {
+  await this.openPath("/newsroom/announcements?demo=1", width, height);
+  await page(this).waitForSelector(`${ANNOUNCEMENTS_PAGE} [data-announcements-list]`, { state: "visible", timeout: 30_000 });
+  await page(this).waitForSelector(`${ANNOUNCEMENTS_PAGE} [data-announcements-pause]`, { state: "visible", timeout: 30_000 });
+});
+
+Then("the navigation has the entry {string} and it is the current page", async function (label) {
+  const entry = page(this).locator(`nav[aria-label='Newsroom'] a[data-news-desk-tab='announcements']`).first();
+  await entry.waitFor({ state: "attached" });
+  assert.ok((await entry.innerText()).includes(label));
+  assert.equal(await entry.getAttribute("aria-current"), "page");
+});
+Then("the Announcements page lists the Announcement {string} with {int} rows, one for each Delivery", async function (kind, count) {
+  this.pageEntry = entryOnPage(this, kind);
+  assert.equal(await this.pageEntry.locator("[data-delivery-line]").count(), count);
+});
+Then("the list names the Story {string}", async function (title) {
+  assert.ok((await this.pageEntry.locator("[data-announcement-stories]").innerText()).includes(title));
+});
+Then("in the {string} Announcement the {string} row reads {string} with an icon", async function (kind, channel, words) {
+  const row = entryOnPage(this, kind).locator(`[data-delivery-line^='${channel.toLowerCase()}#'] [data-delivery-state-words]`).first();
+  assert.ok((await row.innerText()).includes(words), await row.innerText());
+  assert.equal(await row.locator("svg").count(), 1);
+});
+Then("the Announcements page shows an Overdue section before the Announcements", async function () {
+  const overdue = page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-announcements-overdue]`);
+  await overdue.waitFor({ state: "visible" });
+  const before = await page(this).evaluate((selector) => {
+    const root = document.querySelector(selector);
+    const first = root.querySelector("[data-announcements-overdue]");
+    const entry = root.querySelector("[data-announcement-entry]:not([data-announcements-overdue])");
+    return Boolean(first && entry && (first.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING));
+  }, ANNOUNCEMENTS_PAGE);
+  assert.ok(before, "Overdue comes before the first Announcement");
+});
+Then("the Overdue section has a row that says {string} with an icon", async function (words) {
+  const attention = page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-announcements-overdue] [data-attention='overdue']`).first();
+  assert.ok((await attention.innerText()).includes(words));
+  assert.equal(await attention.locator("svg").count(), 1);
+});
+Then("a row offers {string} and it goes to the Delivery's page under {string}", async function (words, prefix) {
+  const link = page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-delivery-edit] a`, { hasText: words }).first();
+  await link.waitFor({ state: "attached" });
+  assert.ok((await link.getAttribute("href")).includes(prefix), await link.getAttribute("href"));
+});
+When("I pause announcements on the Announcements page saying {string}", async function (reason) {
+  await page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-announcements-pause-reason]`).fill(reason);
+  await page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-announcements-pause-switch]`).click();
+  await page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-paused='true']`).waitFor({ state: "visible" });
+});
+When("I resume announcements on the Announcements page saying {string}", async function (reason) {
+  await page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-announcements-pause-reason]`).fill(reason);
+  await page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-announcements-pause-switch]`).click();
+  await page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-paused='false']`).waitFor({ state: "visible" });
+});
+Then("the Announcements page pause text says {string} and {string} is kept", async function (words, reason) {
+  const pause = page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-announcements-pause]`);
+  assert.ok((await pause.locator("[data-announcements-pause-text]").innerText()).includes(words));
+  assert.ok((await pause.innerText()).includes(reason) || (await pause.locator("[data-announcements-pause-text]").innerText()).includes("paused"));
+});
+Then("the Announcements page shows {string}", async function (words) {
+  await page(this).waitForFunction(([selector, wanted]) => document.querySelector(selector)?.innerText.includes(wanted), [`${ANNOUNCEMENTS_PAGE} [data-announcements-pause-text]`, words], { timeout: 10_000 });
+});
+Then("the Announcements page says {string}", async function (words) {
+  await page(this).waitForFunction(([selector, wanted]) => document.querySelector(selector)?.innerText.includes(wanted), [`${ANNOUNCEMENTS_PAGE} [data-announcements-pause]`, words], { timeout: 10_000 });
 });

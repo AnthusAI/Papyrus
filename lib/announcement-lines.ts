@@ -3,7 +3,7 @@
  * once, by the backend (`src/papyrus_content/announcements/lines.py`), so the console, `papyrus announcements` and the agents' tools show the same sentence. This module holds the
  * shapes of the answer, the door that asks for it, and the few plain labels the page adds (a channel's name, a kind's name).
  */
-import type { AnnouncementsAccountStatusResult, ImageEnvelope, ImageOperations } from "./images/operations.generated";
+import type { AnnouncementsAccountStatusResult, AnnouncementsPreviewResult, AnnouncementsVersionsResult, ImageEnvelope, ImageOperations } from "./images/operations.generated";
 
 export type Marked = { words: string; mark: string };
 
@@ -29,6 +29,14 @@ export type DeliveryLine = Marked & {
   waitingFor?: string | null;
   nextAttemptAt?: string | null;
   blockedReason?: string | null;
+  /** Which announcement rule matched, in plain words (for example "Matched the rule for posts: 4 stars or more."). */
+  rule?: string | null;
+  /** The edit window in words and a mark (`open` until `until`, `locked` once a version is locked to go, `closed` once the Delivery is no longer live). */
+  editing?: Marked & { state: "open" | "locked" | "closed"; until: string | null };
+  /** Who saved the newest version of the words, and when; null for a draft with no words yet. */
+  lastEditor?: { by: string; owner: "human" | "machine"; version: number; at?: string | null; words: string } | null;
+  /** Whether any person has changed the words, in words and a mark. */
+  humanTouched?: Marked & { touched: boolean };
   attempts: number;
   lastAttempt?: AttemptLine | null;
   resultUrl?: string | null;
@@ -55,10 +63,16 @@ export type AnnouncementEntry = {
 export type AnnouncementsWhere = { story: string; announcements: AnnouncementEntry[] };
 export type AnnouncementsRecent = { announcements: AnnouncementEntry[]; overdue: DeliveryLine[]; next: string | null };
 
-type DoorOperation = "announcements_where" | "announcements_recent" | "announcements_account_status";
-type DoorResult = { announcements_where: AnnouncementsWhere; announcements_recent: AnnouncementsRecent; announcements_account_status: AnnouncementsAccountStatusResult };
+type DoorOperation = "announcements_where" | "announcements_recent" | "announcements_account_status" | "announcements_versions" | "announcements_preview";
+type DoorResult = {
+  announcements_where: AnnouncementsWhere;
+  announcements_recent: AnnouncementsRecent;
+  announcements_account_status: AnnouncementsAccountStatusResult;
+  announcements_versions: AnnouncementsVersionsResult;
+  announcements_preview: AnnouncementsPreviewResult;
+};
 
-/** The announcements door: reads only. The console's own sends GraphQL (`lib/announcements-door-client.ts`); the demo answers from seeded data. */
+/** The announcements door: reads only (the list, a Story's lines, and the draft editor's versions and channel preview). The console's own sends GraphQL (`lib/announcements-door-client.ts`); the demo answers from seeded data. */
 export type AnnouncementsDoor = <Name extends DoorOperation>(op: Name, input: ImageOperations[Name]["input"]) => Promise<ImageEnvelope<DoorResult[Name]>>;
 
 /** The answer, or the plain sentence of why there is none. */

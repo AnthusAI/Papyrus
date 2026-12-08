@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from papyrus_content.agent_policy import PersonStart
-from papyrus_content import model_attachments, procedure_runner as pr, site_procedures as sp
+from papyrus_content import model_attachments, procedure_runner as pr, run_bodies, site_procedures as sp
+from papyrus_content.run_bodies_fakes import MemoryRunBodies
 from papyrus_content.monitoring_cloud import DynamoStore
 from papyrus_content.monitoring_router import Router, RouterStore, run_router, validate_router_config
 
@@ -127,8 +128,11 @@ def test_a_failed_start_is_recorded_and_never_fails_the_delivery():
 
 # --- the runner --------------------------------------------------------------------------------------
 
-class NewsroomClient:
+class NewsroomClient(MemoryRunBodies):
+    """The newsroom as the runner sees it. A run's output and error are its stored body (run_bodies_fakes.py): ``stored_body(run_id)`` reads it."""
+
     def __init__(self, *, status="published", source="attachment://code.tac", skills=()):
+        self.keep_run_bodies()
         self.version = {"id": "version-1", "status": status, "isCurrent": True, "versionNumber": 1, "tactusSource": source}
         self.attachments = [{"id": "a-code", "role": "code", "sortKey": "code", "status": "active", "body": PROCEDURE.encode()}]
         self.attachments = [{"id": f"a-{n}", "role": "code", "sortKey": f"skill:{path}", "status": "active", "body": body}
@@ -148,8 +152,13 @@ class NewsroomClient:
         raise AssertionError(query)
 
     def list_by_index(self, index, key, limit=100):
-        assert index == "modelAttachmentsByOwnerRoleAndSortKey" and key == "version-1"
+        assert index == "modelAttachmentsByOwnerRoleAndSortKey"
+        if key != "version-1":
+            return super().list_by_index(index, key, limit=limit)   # a run's stored body
         return self.attachments
+
+    def stored_body(self, run_id):
+        return run_bodies.read_run_body(self, run_id)
 
 
 @pytest.fixture(autouse=True)
@@ -179,7 +188,8 @@ def test_the_runner_materializes_skills_records_the_run_and_its_output(tmp_path)
                       "responsibility": None, "spend": None, "output": {"title": "Wemby"}}
     assert seen["skill"] == "# Example" and "Procedure {" in seen["source"] and seen["timeout"] == 840
     assert json.loads(client.started[0]["input"])["__papyrusExecutionMode"] == "external_cli"
-    assert client.updates[0]["runStatus"] == "completed" and json.loads(client.updates[0]["output"]) == {"title": "Wemby"}
+    assert client.updates[0]["runStatus"] == "completed" and client.stored_body("run-1")["output"] == {"title": "Wemby"}
+    assert not {"input", "normalizedInput", "output", "error"} & set(client.updates[0]), "the run's row holds no body"
     assert "title: Wemby" in client.updates[0]["resultSummary"]
     assert list(tmp_path.iterdir()) == []
 
@@ -514,3 +524,44 @@ def test_a_run_the_spend_brake_stops_is_recorded_as_nothing_and_never_executed(t
                                       workroot=tmp_path, spend_brake=Brake())
     assert result["skipped"] is True and result["outcome"] == "nothing" and result["outcomeReason"] == BUDGET_REACHED
     assert client.updates[0]["outcomeReason"] == BUDGET_REACHED
+
+
+def test_every_child_is_told_when_the_runner_will_stop_it_and_a_stopped_child_still_has_its_calls_counted(tmp_path):
+    import subprocess
+    import time
+    from unittest import mock
+
+    from papyrus_content import model_usage
+    from papyrus_content.agent_gate.run_context import DEADLINE_KEY, deadline_from_environment
+
+    seen = {}
+
+    def execute(workdir, source_path, inputs, *, timeout_seconds, environment):
+        seen.update(environment=environment, timeout=timeout_seconds)
+        return {"success": True, "output": {}, "seconds": 1}
+
+    before = time.time()
+    pr.run_procedure_request(REQUEST, policy=PersonStart(), client=NewsroomClient(), execute=execute, seconds_available=900, environment={}, workroot=tmp_path)
+    deadline = deadline_from_environment(seen["environment"])
+    assert before + seen["timeout"] <= deadline <= time.time() + seen["timeout"] and seen["environment"][DEADLINE_KEY]
+    assert deadline_from_environment({}) is None
+
+    # the child writes each model call to its log as it is made; the runner reads the log when the child is stopped and left no result
+    def stopped(command, *, env, **_):
+        with mock.patch.dict("os.environ", {model_usage.LOG_KEY: env[model_usage.LOG_KEY]}):
+            model_usage.record({"agent": "agent", "model": "gpt-6-luna", "provider": "openai", "promptTokens": 1000, "completionTokens": 100, "cachedTokens": 0})
+        raise subprocess.TimeoutExpired(command, 839, stderr="")
+
+    with mock.patch("subprocess.run", stopped):
+        outcome = pr.execute_in_child(tmp_path, tmp_path / "p.tac", {}, timeout_seconds=839, environment={})
+    assert outcome["success"] is False and "timed out after 839 s" in outcome["error"] and len(outcome["usage"]) == 1
+    usage, cost = pr.usage_record(outcome)
+    assert usage["calls"] == 1 and cost is not None and cost > 0   # a run that was cut off is never "cost unknown"
+
+
+def test_a_log_line_cut_off_mid_write_is_left_out(tmp_path):
+    from papyrus_content import model_usage
+
+    log = tmp_path / "usage.jsonl"
+    log.write_text('{"agent": "a"}\n{"agent": "b"', encoding="utf-8")
+    assert model_usage.read_log(str(log)) == [{"agent": "a"}] and model_usage.read_log(str(tmp_path / "none")) == []

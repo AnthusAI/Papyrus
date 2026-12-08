@@ -15,6 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.knowledge_snapshot import commands  # noqa: E402
+from papyrus_content.knowledge_snapshot import review_drivers_test as drivers  # noqa: E402
 
 
 def call(context, function, *flags):
@@ -59,17 +60,17 @@ def review(context, name, command, actor):
 
 @given('the AI review rejected the concept "{name}"')
 def step_ai_rejected(context, name):
-    review(context, name, commands.knowledge_entities_reject, "ai")
+    review(context, name, drivers.knowledge_entities_reject, "ai")
 
 
 @given('a person rejected the concept "{name}"')
 def step_person_rejected(context, name):
-    review(context, name, commands.knowledge_entities_reject, "human")
+    review(context, name, drivers.knowledge_entities_reject, "human")
 
 
 @given('a person accepted the concept "{name}"')
 def step_person_accepted(context, name):
-    review(context, name, commands.knowledge_entities_accept, "human")
+    review(context, name, drivers.knowledge_entities_accept, "human")
 
 
 @when('the extractor proposes the {kind} "{text}" in the item "{item}" and the run is imported')

@@ -15,6 +15,10 @@ export const storage = defineStorage({
     "preview/*": [
       allow.groups(["editor", "admin"]).to(["read"]),
     ],
+    // The search document (PPY-388a28): derived data the signed-in command line reads with its identity-pool credentials; only the stream consumer and the tools function write it.
+    "search/*": [
+      allow.groups(["editor", "admin"]).to(["read"]),
+    ],
     "newsroom/*": [
       allow.groups(["editor", "admin"]).to(["read", "write", "delete"]),
     ],

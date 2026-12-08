@@ -1,4 +1,4 @@
-import type { TodayAttentionEntry, TodayCounts, TodayDue, TodayOverdue, TodayOverview, TodayReview, TodayRow, TodayRun } from "./today-overview";
+import type { TodayAttentionEntry, TodayCounts, TodayDue, TodayGoingOut, TodayOverdue, TodayOverview, TodayReview, TodayRow, TodayRun } from "./today-overview";
 
 const none: TodayCounts = { acted: 0, nothing: 0, asked: 0, failed: 0, unknown: 0, notFinished: 0, beforeOutcomes: 0 };
 
@@ -70,18 +70,18 @@ const attention: TodayAttentionEntry[] = [
   {
     kind: "run", id: "run-t3", outcome: "unknown", mark: "!", words: "Outcome unknown", reason: "interrupted", title: "Translate", automationId: null, procedureKey: "translate_story",
     subject: { type: "story", id: "eternal-october" }, subjectWords: "story eternal-october", neededAt: "2026-11-16T14:30:00Z", neededLocal: "9:30 AM", error: null,
-    action: { kind: "settle", words: "Settle", runId: "run-t3", command: "papyrus automations acknowledge --run run-t3",
+    action: { kind: "settle", words: "Settle", runId: "run-t3", command: "papyrus procedures acknowledge-run --run run-t3",
               note: "Look at what it wrote, then settle it: the run leaves this list and stays in the history as Outcome unknown." },
   },
   {
     kind: "run", id: "run-t2", outcome: "failed", mark: "✗", words: "Failed", reason: "timed_out", title: "Translate", automationId: null, procedureKey: "translate_story",
     subject: null, subjectWords: null, neededAt: "2026-11-16T13:44:00Z", neededLocal: "8:44 AM", error: "timed out after 840 s",
-    action: { kind: "acknowledge", words: "Acknowledge", runId: "run-t2", command: "papyrus automations acknowledge --run run-t2", note: null },
+    action: { kind: "acknowledge", words: "Acknowledge", runId: "run-t2", command: "papyrus procedures acknowledge-run --run run-t2", note: null },
   },
   {
     ...overdueDelivery, kind: "overdue", record: "Delivery", dueLocal: "6:00 AM",
     action: { kind: "wake_now", words: "Wake now", available: true, note: "Wake now sends this record's own timer wake again, with the same key, so it runs once.",
-              command: "papyrus agents wake-overdue --record Delivery --id announcement-daily#email#site#g1 --reason TEXT" },
+              command: "papyrus procedures wake-overdue --record Delivery --id announcement-daily#email#site#g1 --reason TEXT" },
   },
 ];
 
@@ -93,11 +93,20 @@ const due: TodayDue[] = [
   { kind: "delivery", what: "releaseAt", words: "Goes out", at: "2026-11-16T21:00:00Z", local: "4:00 PM", title: "x machines", id: "announcement-1#x#machines#g1", detail: null },
 ];
 
+const goingOut: TodayGoingOut[] = [
+  {
+    kind: "going_out", id: "announcement-soft-1#x#machines#g1", announcementId: "announcement-soft-1", channel: "x", accountId: "machines",
+    story: { lineageId: "story-explainable-journalism", title: "Explainable Journalism" }, goesAt: "2026-11-16T17:01:00Z", goesLocal: "12:01 PM", lockAt: "2026-11-16T16:56:00Z", lockLocal: "11:56 AM",
+    mark: "hourglass", words: "X post for Explainable Journalism goes at 12:01 PM unless you stop it",
+    action: { kind: "stop", words: "Stop", deliveryId: "announcement-soft-1#x#machines#g1", command: "papyrus announcements withdraw announcement-soft-1#x#machines#g1" },
+  },
+];
+
 /** A realistic Today for tests and the `?demo=1` newsroom. */
 export const FIXTURE_TODAY: TodayOverview = {
   state: "ready", asOf: "2026-11-16T17:00:00.000Z", day: "2026-11-16", timeZone: "America/New_York", timeZoneSource: "site", timeZoneNote: null,
   start: "2026-11-16T05:00:00.000Z", end: "2026-11-17T05:00:00.000Z",
-  waiting, attention, due,
+  waiting, goingOut, attention, due,
   overdue: [overdueDelivery],
   rows: [announce, rate, translate],
   didNotRun: [

@@ -7,7 +7,7 @@ Feature: Announcement and Delivery notes in a pod
 
   The words are outside the graph and these two kinds of note are never built into a page. A pod records what happened, so a note's state is a final one (sent, failed,
   withdrawn or superseded), and a pod delivers in manual mode only: a person sent it. Automatic sending needs a connected account, a budget guard and Caducus, which a
-  newsroom has and a pod does not. The attempts are a log that only grows. Each is one line, and `papyrus pod check` fails when an earlier line differs from the last
+  newsroom has and a pod does not. The attempts are a log that only grows. Each is one line, and `papyrus pods check` fails when an earlier line differs from the last
   commit, the same way it guards an id.
 
   When a pod is loaded into a newsroom, these notes become the same records the newsroom writes, as history. A load never sends anything: it has no channel, the loaded
@@ -57,14 +57,14 @@ Feature: Announcement and Delivery notes in a pod
   # ---- the notes are valid notes ---------------------------------------------------------------------------------------------------
 
   Scenario: An Announcement note and its Delivery note are a valid pod
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
     And the pod report says "level: 1 (3 of 3 notes typed)"
     And the pod report says "ok: no problems"
 
   Scenario: The words are the body and are outside the graph
     Given the pod file "deliveries/slow-water-x.md" has "Slow water, new this week." replaced by "Slow water, new this week. See [[a note that does not exist]]."
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
     And the pod report says "ok: no problems"
 
@@ -81,25 +81,25 @@ Feature: Announcement and Delivery notes in a pod
       state: sent
       ---
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "has no words" for the note "deliveries/slow-water-x.md"
 
   Scenario: A Delivery that leaves out a field the record needs is refused
     Given the pod file "deliveries/slow-water-x.md" loses the text "channel: x\n"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "has no channel" for the note "deliveries/slow-water-x.md"
 
   Scenario: An Announcement that announces no Story is refused
     Given the pod file "announcements/slow-water-published.md" loses the text "announces: \"[[slow-water]]\"\n"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "announces no Story" for the note "announcements/slow-water-published.md"
 
   Scenario: A Delivery belongs to an Announcement note, not to any note
     Given the pod file "deliveries/slow-water-x.md" has "[[slow-water-published]]" replaced by "[[slow-water]]"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "key 'announcement' names articles/slow-water.md, which is not an Announcement note" for the note "deliveries/slow-water-x.md"
 
@@ -107,25 +107,25 @@ Feature: Announcement and Delivery notes in a pod
 
   Scenario: A pod delivers in manual mode only
     Given the pod file "deliveries/slow-water-x.md" has "mode: manual" replaced by "mode: automatic"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "a pod delivers in manual mode only" for the note "deliveries/slow-water-x.md"
 
   Scenario: A pod records what happened, so a Delivery that is still waiting to go is refused
     Given the pod file "deliveries/slow-water-x.md" has "state: sent" replaced by "state: ready"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "key 'state' is 'ready'; a state is one of sent, failed, withdrawn, superseded" for the note "deliveries/slow-water-x.md"
 
   Scenario: A sent Delivery says so in its last attempt
     Given the pod file "deliveries/slow-water-x.md" has "1 2026-11-16T14:01Z sent by ryan" replaced by "1 2026-11-16T14:01Z refused rate limit"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "is sent and its last attempt did not end sent" for the note "deliveries/slow-water-x.md"
 
   Scenario Outline: An attempt line that is not an attempt is refused
     Given the pod file "deliveries/slow-water-x.md" has "1 2026-11-16T14:01Z sent by ryan" replaced by "<line>"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "<problem>" for the note "deliveries/slow-water-x.md"
 
@@ -141,7 +141,7 @@ Feature: Announcement and Delivery notes in a pod
   Scenario: An earlier attempt line that changed since the last commit fails the check
     Given the pod is a git repository with everything committed
     And the pod file "deliveries/slow-water-x.md" has "1 2026-11-16T14:01Z sent by ryan" replaced by "1 2026-11-16T15:30Z sent by ryan"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "attempt line 1 changed since the last commit" for the note "deliveries/slow-water-x.md"
     And the pod report says "the attempt lines of Delivery notes"
@@ -149,7 +149,7 @@ Feature: Announcement and Delivery notes in a pod
   Scenario: An earlier attempt line that was removed fails the check
     Given the pod is a git repository with everything committed
     And the pod file "deliveries/slow-water-x.md" has "attempts:\n  - \"1 2026-11-16T14:01Z sent by ryan\"" replaced by "attempts: []"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "attempt line 1 changed since the last commit" for the note "deliveries/slow-water-x.md"
 
@@ -158,7 +158,7 @@ Feature: Announcement and Delivery notes in a pod
     And the pod file "deliveries/slow-water-x.md" has "1 2026-11-16T14:01Z sent by ryan" replaced by "1 2026-11-16T14:01Z refused rate limit"
     And the pod is a git repository with everything committed
     And the pod file "deliveries/slow-water-x.md" has "  - \"1 2026-11-16T14:01Z refused rate limit\"" replaced by "  - \"1 2026-11-16T14:01Z refused rate limit\"\n  - \"2 2026-11-16T15:00Z refused budget reached\""
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
     And the pod report says "ok: no problems"
 
@@ -179,21 +179,21 @@ Feature: Announcement and Delivery notes in a pod
       ---
       Slow water is the practice of keeping rain on the land a little longer.
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
 
   # ---- corrections ---------------------------------------------------------------------------------------------------------------------
 
   Scenario: A correction supersedes the Delivery it replaces
     Given a corrected Delivery note
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
     And the pod report says "ok: no problems"
 
   Scenario: A Delivery that was corrected says it was superseded
     Given a corrected Delivery note
     And the pod file "deliveries/slow-water-x.md" has "state: superseded" replaced by "state: sent"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "its state is not superseded" for the note "deliveries/slow-water-x.md"
 
@@ -213,20 +213,20 @@ Feature: Announcement and Delivery notes in a pod
       ---
       The same post, again.
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "one live Delivery for each Announcement, channel and account" for the note "deliveries/slow-water-x-again.md"
 
   Scenario: A correction is for the same channel and account
     Given a corrected Delivery note
     And the pod file "deliveries/slow-water-x-corrected.md" has "channel: x" replaced by "channel: linkedin"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "for another Announcement, channel or account" for the note "deliveries/slow-water-x-corrected.md"
 
   Scenario: Only a Delivery supersedes a Delivery
     Given the pod file "deliveries/slow-water-x.md" has "mode: manual" replaced by "mode: manual\nsupersedes: \"[[slow-water]]\""
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "'supersedes' cannot link a Delivery to an Article" for the note "deliveries/slow-water-x.md"
 
@@ -243,7 +243,7 @@ Feature: Announcement and Delivery notes in a pod
       ---
       The decision to say something about the report.
       """
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "'announces' cannot link an Announcement to a Reference" for the note "announcements/about-the-report.md"
 
@@ -258,7 +258,7 @@ Feature: Announcement and Delivery notes in a pod
     And the pod file "announcements/slow-water-published.md" has "state: released" replaced by "state: released\ndraft: false"
     When the pages of the pod are listed
     Then the pages are "articles/slow-water.md"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "a Delivery is never a page, so it has no 'stage'" for the note "deliveries/slow-water-x.md"
     And the pod report names the problem "an Announcement is never a page, so it has no 'draft'" for the note "announcements/slow-water-published.md"
@@ -268,14 +268,14 @@ Feature: Announcement and Delivery notes in a pod
   Scenario: A Story cites a source and names its author with plain keys
     Given a copy of the fixture pod
     And the pod file "articles/slow-water.md" has "see_also: [\"[[acme-report]]\"]" replaced by "cites: [\"[[acme-report]]\"]\nauthored_by: \"[[ada-example]]\""
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 0
     And the pod report says "ok: no problems"
 
   Scenario: A Story cannot cite a note that is not a source
     Given a copy of the fixture pod
     And the pod file "articles/slow-water.md" has "see_also: [\"[[acme-report]]\"]" replaced by "cites: [\"[[irrigation]]\"]"
-    When I run the pod command "papyrus pod check POD"
+    When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
     And the pod report names the problem "'cites' cannot link an Article to a Concept" for the note "articles/slow-water.md"
 
@@ -330,7 +330,7 @@ Feature: Announcement and Delivery notes in a pod
     Given the newsroom has the Story note "https://example.org/id/sample-0101" as the lineage "slow-water" at version 3
     And the pod file "deliveries/slow-water-x.md" has "mode: manual" replaced by "mode: automatic"
     When the pod's Announcement notes are loaded into an empty newsroom
-    Then the load is refused with "does not pass `papyrus pod check`"
+    Then the load is refused with "does not pass `papyrus pods check`"
     And the newsroom holds no record
 
   Scenario: A load refuses an Announcement about a Story the newsroom does not have yet

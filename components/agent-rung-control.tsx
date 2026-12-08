@@ -58,7 +58,7 @@ export function RungControl({ responsibility, handlers, initialMessage = null }:
         <Gauge aria-hidden="true" size={16} />
         {`${responsibility}: ${rungText(shown.rung)}. The most it can be set to is ${rungLabel(shown.ceiling)}.`}
       </p>
-      {shown.overrides ? <p className="news-desk-delegation-note" data-agent-rung-overrides>{`${shown.overrides} scoped ${shown.overrides === 1 ? "override keeps its" : "overrides keep their"} own rung; change those with papyrus agents set-rung --scope.`}</p> : null}
+      {shown.overrides ? <p className="news-desk-delegation-note" data-agent-rung-overrides>{`${shown.overrides} scoped ${shown.overrides === 1 ? "override keeps its" : "overrides keep their"} own rung; change those with papyrus procedures set-rung --scope.`}</p> : null}
       <label>
         How far it may go
         <select value={selected} onChange={(event) => setChoice(event.target.value)} data-agent-rung-choice>

@@ -21,6 +21,13 @@ export const DOCTRINE_FILES_ROLE = "doctrine_files";
 export const OCTET_STREAM_ROLES = new Set([DOCTRINE_ASSET_ROLE]);
 export const OCTET_STREAM_MEDIA_TYPE = "application/octet-stream";
 
+// An editor's PDF for a Reference, kept with the Reference figures and all; its text becomes the capture. The newsroom's Upload PDF
+// (components/reference-capture-client.ts) and correctReferenceCapture (src/papyrus_content/reference_curation_store.py) use this role,
+// and the byte ceiling matches the largest PDF correctReferenceCapture reads.
+export const EDITOR_PDF_ROLE = "curation-upload-pdf";
+export const PDF_MEDIA_TYPE = "application/pdf";
+export const MAX_EDITOR_PDF_BYTES = 8_000_000;
+
 export function isVisualRole(role: string): boolean {
   return VISUAL_ROLES.has(role);
 }
@@ -40,13 +47,25 @@ export function assertVisualUpload(input: VisualInput): void {
   if (input.filename !== expected) throw new Error(`An example picture's filename must be ${expected}.`);
 }
 
-/** The image media types are for the visual roles and generated candidate pictures only; no other role may start taking pictures. Guideline asset files take raw bytes only. */
+export type EditorPdfInput = { ownerKind: string; mediaType: string; byteSize: number };
+
+/** Throws a plain-words error when an editor's PDF upload breaks a rule: a PDF, owned by a Reference, no larger than the reader takes. */
+export function assertEditorPdfUpload(input: EditorPdfInput): void {
+  if (input.ownerKind !== "reference") throw new Error("An uploaded PDF belongs to a Reference.");
+  if (input.mediaType !== PDF_MEDIA_TYPE) throw new Error("The uploaded file must be a PDF.");
+  if (input.byteSize > MAX_EDITOR_PDF_BYTES) throw new Error(`That PDF is larger than we read (${MAX_EDITOR_PDF_BYTES / 1_000_000} MB). Paste the text instead.`);
+}
+
+/** The image media types are for the visual roles and generated candidate pictures only; no other role may start taking pictures. Guideline asset files take raw bytes only.
+ * PDFs are for the editor's PDF upload only. */
 export function mediaTypeAllowedForRole(role: string, mediaType: string, generalTypes: Set<string>): boolean {
   if (OCTET_STREAM_ROLES.has(role)) return mediaType === OCTET_STREAM_MEDIA_TYPE;
+  if (role === EDITOR_PDF_ROLE) return mediaType === PDF_MEDIA_TYPE;
   return isVisualRole(role) || role === CANDIDATE_PICTURE_ROLE ? mediaType in VISUAL_MEDIA_TYPES : generalTypes.has(mediaType);
 }
 
-/** Image file sizes have their own cap; every other role keeps the general one. */
+/** Image files and editor PDFs have their own caps; every other role keeps the general one. */
 export function byteLimitForRole(role: string, general: number): number {
+  if (role === EDITOR_PDF_ROLE) return MAX_EDITOR_PDF_BYTES;
   return isVisualRole(role) ? MAX_VISUAL_BYTES : general;
 }

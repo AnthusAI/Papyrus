@@ -121,7 +121,7 @@ Feature: A published Story is translated and published by the site's own runner
     Examples:
       | situation                                               | answer                                              |
       | was saved cleanly from this text                        | ready to publish                                    |
-      | was held                                                | not publishable, waiting for a person               |
+      | was saved by an older release as held                   | not publishable, it is translated again             |
       | was saved cleanly and is already live at this text      | already published                                   |
       | was saved cleanly but the site stopped writing in it    | not publishable, the site does not write in it      |
       | was saved cleanly but the Story was published again     | not publishable, the original has moved on          |

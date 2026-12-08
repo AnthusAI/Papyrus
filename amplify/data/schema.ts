@@ -1,3 +1,4 @@
+import { storyActorProvenance } from "./story-provenance";
 import { type ClientSchema, a } from "@aws-amplify/backend";
 import { assignmentAction } from "../functions/assignment-action/resource";
 import { categoryAction } from "../functions/category-action/resource";
@@ -432,6 +433,7 @@ const definitions = {
       expectedRevision: a.string().required(),
       action: a.string().required(),
       note: a.string(),
+      reasonCode: a.string(),
     })
     .returns(a.ref("ReferenceCurationActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -569,6 +571,8 @@ const definitions = {
       // calibration evidence. Recorded as actor kind `cyclotron`; refused quietly (changed false) when a person set or cleared the section.
       decisionRelationId: a.id(),
       machineReason: a.string(),
+      // The Reference's `updatedAt` as the caller read it: the change is refused as stale_revision when the Reference has moved since (papyrus references set-section).
+      expectedRevision: a.string(),
     })
     .returns(a.ref("ReferenceSectionActionResult"))
     .authorization((allow) => [
@@ -591,11 +595,24 @@ const definitions = {
     ])
     .handler(functionHandler("categoryAction", categoryAction)),
 
+  agentSetReferenceStars: a
+    .mutation()
+    .arguments({
+      referenceId: a.id().required(), lineageId: a.id().required(), expectedRevision: a.string().required(),
+      // 1 to 5 sets the rating; `clear: true` (with no stars) removes it (papyrus references clear-rating).
+      stars: a.integer(), clear: a.boolean(),
+    })
+    .returns(a.ref("ReferenceStarsActionResult"))
+    .authorization((allow) => [allow.groups(categoryWriteGroups)])
+    .handler(functionHandler("categoryAction", categoryAction)),
+
   agentSetItemStars: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       itemId: a.id().required(), lineageId: a.id().required(), stars: a.integer().required(),
-      expectedUpdatedAt: a.string().required(), expectedStarRevision: a.string(),
+      expectedUpdatedAt: a.string().required(), expectedStarRevision: a.string(), agentLabel: a.string(), clear: a.boolean(),
     })
     .returns(a.ref("ItemStarsActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -604,6 +621,8 @@ const definitions = {
   setItemStars: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       itemId: a.id().required(),
       stars: a.integer(),
       actorSub: a.string(),
@@ -850,6 +869,8 @@ const definitions = {
   createReferenceLink: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       subjectLineageId: a.id().required(),
       objectKind: a.string().required(),
       objectLineageId: a.id().required(),
@@ -892,6 +913,8 @@ const definitions = {
   createConceptLink: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       subjectLineageId: a.id().required(),
       objectLineageId: a.id().required(),
       note: a.string().required(),
@@ -916,6 +939,8 @@ const definitions = {
   decideReferenceLink: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       relationId: a.id().required(),
       decision: a.string().required(),
       reasonCode: a.string(),
@@ -937,6 +962,8 @@ const definitions = {
   setStoryReferenceRole: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       relationId: a.id().required(),
       role: a.string().required(),
       citationKey: a.string(),
@@ -961,6 +988,21 @@ const definitions = {
     .handler(functionHandler("contentActions", contentActions)),
 
   scheduleItem: a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .handler(functionHandler("contentActions", contentActions)),
+
+  StoryActorProvenance: storyActorProvenance,
+  storyActivityPage: a
+    .query()
+    .arguments({ lineageId: a.id().required(), limit: a.integer(), cursor: a.string() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .handler(functionHandler("contentActions", contentActions)),
+
+  storyCommand: a
     .mutation()
     .arguments({ input: a.json().required() })
     .returns(a.json())
@@ -1074,6 +1116,8 @@ const definitions = {
   completeModelAttachmentUpload: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       uploadId: a.string().required(),
       ownerKind: a.string().required(),
       ownerId: a.id().required(),
@@ -1460,6 +1504,8 @@ const definitions = {
     ]),
 
   AssignmentEvent: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       assignmentId: a.id().required(),
@@ -1562,12 +1608,8 @@ const definitions = {
       requestedAt: a.datetime().required(),
       startedAt: a.datetime(),
       finishedAt: a.datetime(),
-      input: a.json(),
-      normalizedInput: a.json(),
       resultSummary: a.string(),
       errorSummary: a.string(),
-      output: a.json(),
-      error: a.json(),
       attempt: a.integer(),
       newsroomFeedKey: a.string(),
       usage: a.json(),
@@ -1606,7 +1648,7 @@ const definitions = {
       enabled: a.boolean().required(),
       trigger: a.json().required(),
       procedureKey: a.string().required(),
-      /** The standing responsibility this automation fills (a key of the agent catalog). Set by `papyrus automations adopt`, never inferred. An automation with none starts no run (PPY-c8175e). */
+      /** The standing responsibility this automation fills (a key of the agent catalog). Set by `papyrus procedures adopt`, never inferred. An automation with none starts no run (PPY-c8175e). */
       responsibility: a.string(),
       /** The registered copy of the agent definition this automation runs (PPY-fba046): its id, the registered version (1, then one higher for each changed digest), the digest of the effective definition and the definition as registered. The runner and Today read this, not Git. Set only by registering a definition. */
       definitionId: a.string(),
@@ -1632,6 +1674,8 @@ const definitions = {
 
   /** A human review point raised by a step on any item (PPY-ab6a50). Review is not a story state. */
   ReviewRequest: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       subject: a.json().required(),
@@ -2299,6 +2343,8 @@ const definitions = {
     ]),
 
   Message: realtimeModel({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       messageKind: a.string().required(),
@@ -2397,6 +2443,8 @@ const definitions = {
     ]),
 
   ModelAttachment: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       ownerKind: a.string().required(),
@@ -2457,6 +2505,8 @@ const definitions = {
     ]),
 
   SemanticRelation: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       relationState: a.string().required(),
@@ -2509,6 +2559,8 @@ const definitions = {
     ]),
 
   Item: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       lineageId: a.id().required(),
       tenantId: a.string(),
@@ -2649,6 +2701,8 @@ const definitions = {
     ]),
 
   ItemTag: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       itemId: a.id().required(),
@@ -2670,6 +2724,8 @@ const definitions = {
     ]),
 
   MediaAsset: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       itemId: a.id().required(),
       tenantId: a.string(),

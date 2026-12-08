@@ -393,3 +393,82 @@ def synth_refused(context) -> None:
 @then("the backend refuses to synthesize and says what is missing")
 def plugin_behaviour_held(context) -> None:
     assert context.plugin_behaviours
+
+
+# --- the trigger as its Lambda package holds it ---
+
+PACKAGED_TRIGGER = r"""
+import importlib.util, json, os, sys
+package = sys.argv[1]
+sys.path.insert(0, package)
+importable = importlib.util.find_spec("papyrus_content") is not None
+
+
+class Table:
+    def put_item(self, **arguments): pass
+    def update_item(self, **arguments): return {"Attributes": {"ids": {"SS": ["reference-1-v1"]}}}
+    def delete_item(self, **arguments): pass
+
+
+class Scheduler:
+    calls = []
+    def create_schedule(self, **arguments): self.calls.append(arguments["Name"])
+
+
+import handler
+os.environ.update(json.loads(sys.argv[2]))
+answer = handler.handler({"Records": [json.loads(sys.argv[3])]}, None, dynamodb_client=Table(), scheduler_client=Scheduler(), now_seconds=1_800_000_000)
+print(json.dumps({"answer": answer, "schedules": Scheduler.calls, "papyrusContentImportable": importable}))
+"""
+
+
+def asset_excludes() -> list[str]:
+    """The exclude list the trigger's `Code.fromAsset` call names, read from resource.ts so the package here is the one the stack makes."""
+    import re
+
+    source = (HANDLER_PATH.parent / "resource.ts").read_text(encoding="utf-8")
+    listed = re.search(r"exclude:\s*\[([^\]]*)\]", source)
+    assert listed, "resource.ts no longer names an exclude list for the trigger's asset"
+    return re.findall(r'"([^"]+)"', listed.group(1))
+
+
+@given("the trigger function packaged the way its Lambda asset is made, with nothing beside it")
+def packaged_trigger(context) -> None:
+    import fnmatch
+    import shutil
+    import tempfile
+
+    excludes = asset_excludes()
+    context.package = Path(tempfile.mkdtemp(prefix="home-page-trigger-asset-"))
+    for entry in HANDLER_PATH.parent.iterdir():
+        if entry.is_file() and not any(fnmatch.fnmatch(entry.name, pattern) for pattern in excludes):
+            shutil.copy2(entry, context.package / entry.name)
+    context.add_cleanup(shutil.rmtree, context.package, True)
+
+
+@when("a Reference is accepted and the packaged trigger alone receives the change")
+def packaged_trigger_receives(context) -> None:
+    environment = Site(None, LockTable(), Scheduler(), "content-actions-a", 300).environment
+    # -I: no PYTHONPATH, no user site and not the current directory; -S: no site-packages (where an installed papyrus_content would be). Only the
+    # package and the interpreter's own library are importable; boto3, which the Lambda runtime has, is not needed with the stand-in clients.
+    context.packaged = subprocess.run(
+        [sys.executable, "-I", "-S", "-c", PACKAGED_TRIGGER, str(context.package), json.dumps(environment), json.dumps(ACCEPTED_RECORD)],
+        capture_output=True, text=True, cwd=context.package, timeout=60,
+    )
+
+
+@then("the packaged trigger answers without an error")
+def packaged_trigger_answers(context) -> None:
+    assert context.packaged.returncode == 0, context.packaged.stderr
+    context.packaged_answer = json.loads(context.packaged.stdout.strip().splitlines()[-1])
+
+
+@then("the packaged trigger schedules one home-page snapshot run")
+def packaged_trigger_schedules(context) -> None:
+    assert context.packaged_answer["answer"]["scheduled"] is True, context.packaged_answer
+    assert len(context.packaged_answer["schedules"]) == 1, context.packaged_answer
+
+
+@then("the packaged trigger could not have imported papyrus_content")
+def packaged_trigger_isolated(context) -> None:
+    assert context.packaged_answer["papyrusContentImportable"] is False, context.packaged_answer

@@ -1,0 +1,40 @@
+{
+  "id": "PPY-4e9f9798-f180-487b-bddc-300892044479",
+  "title": "X announcement send_due lets a later release take a held earlier one's place",
+  "description": "XRunner.send_due iterated the due index, which orders by due time only; Deliveries held by post spacing share one due time, so a later-released Delivery could post before an earlier one. Fix: send oldest release first (releaseAt, dueAt, id).",
+  "type": "bug",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4be4d712-e073-480e-a81e-7368b278dd2b",
+      "author": "home",
+      "text": "Done on develop: PR #2105 (d5bfa0b9b) sends due X posts oldest release first.",
+      "created_at": "2026-12-08T21:20:26.108407Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4f31d9cb-b61b-4c51-99c5-eb1e6b12afcf",
+      "author": "home",
+      "text": "Done on develop: PR #2105 (d5bfa0b9b) sends due X posts oldest release first.",
+      "created_at": "2026-12-08T21:20:45.604799Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-06T18:08:07.196534Z",
+  "updated_at": "2026-12-08T21:20:45.605075Z",
+  "closed_at": "2026-12-08T21:20:26.225822Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

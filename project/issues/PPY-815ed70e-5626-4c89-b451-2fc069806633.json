@@ -1,0 +1,78 @@
+{
+  "id": "PPY-815ed70e-5626-4c89-b451-2fc069806633",
+  "title": "Read both AWS accounts and settle the open facts (M0)",
+  "description": "As the engineer moving the newsroom, I want every unknown about the two accounts answered by read-only inspection, so that no later milestone builds on a guess.\n\nChecklist: docs/plans/dataparade-newsroom-account-move.md, \"Checks once DataParade SSO works\". Blocked until Ryan signs in (aws sso login --sso-session dataparade). Answers go on this issue as comments, with no account ids or emails.\n\nFeature: Facts about the target account are known before anything is built\n  Scenario: Every check in the plan is answered\n    Given Ryan has signed in to the dataparade SSO session\n    When the engineer runs the read-only checks in the plan\n    Then each check has a comment on this issue with its answer\n    And no comment contains an account id, resource id or email address\n  Scenario: The Reference count is explained\n    Given the source holds about 1,320 Reference rows and the brief says 181 imported References\n    When the engineer groups the rows by kind and import run\n    Then the board records which rows are the 181 and what the others are\n    And the migration plan carries all of them or states why not\n  Scenario: Nothing is changed\n    Given the checks are running\n    Then no create, update or delete call is made in either account",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m0"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "fa69a87e-dca0-47ad-a09c-5aba3c988981",
+      "author": "home",
+      "text": "Open question carried from PPY-82ad9d: does Prospectus entitlement papyrus-dataparade and the cost tagging continue unchanged after the move? Ask Ryan. Also M0 must read the names and tags of the product resources in dataparade-prod, for the narrowed bootstrap policy (PPY-5d24eb).",
+      "created_at": "2026-11-30T18:23:36.514451Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "57738515-11fd-4962-9ed4-3ff193c55e08",
+      "author": "home",
+      "text": "M0 results 2026-11-30 (read-only; full text in plan PR 1955, section M0 findings). 1 dataparade-prod holds the landing CloudFront. 2 Live dataparade-domain-edge-sam matches the repo; ArticlesOriginDomainName is the old host; no WAF, no function associations. 3 CDK is NOT bootstrapped in prod or dev: the first bootstrap can be the narrowed one. 4 The dataparade.io zone is in prod (same account); articles and newsroom are free. 5 Landing, app and docs distributions are in prod. 6 ACM certs cover apex/app/www and mcp only; the backend makes the articles cert. 7 SES: dataparade.io identity exists and production access is already ON (no request needed); news.dataparade.io needs its own MAIL FROM. 8 No budget, no CloudTrail trail (no org trail), no GuardDuty or Config in prod; Lambda concurrency 1000; AppSync has no API yet so expect 429 waves on first deploy. 9 No Amplify app in prod: the GitHub App connection is the first here. 10 AdministratorAccess is assigned to 2 principals; product deploy roles are dataparade-prod-cfn-deploy, -github-deploy, -iam-deploy; the OIDC provider is owned by the product stack. 11 No name clashes (one Cognito pool, no AppSync, one DynamoDB table, no Item- tables). 12 Anthus: PAPYRUS_AMPLIFY_APP_ID absent on the old branch; 1 user; deletion protection off; PITR on; the HN router entry also holds a vector index ARN, media bucket and OpenAI key parameter; other consumers of the old host: landing/next.config.ts rewrite, Papyrus newsletter-sending-identities.json, router-config hn.json, the site example json and docs.",
+      "created_at": "2026-11-30T19:45:11.085478Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    },
+    {
+      "id": "31414610-6022-49a1-b609-903175bf4672",
+      "author": "home",
+      "text": "References answered: 1,320 rows = 1,320 lineages, all v1 current, all in the data-parade corpus, no duplicates. 181 were created by the Papyrus content CLI on 2026-10-21 (the knowledge-base import: Ryan's 181); 1,096 by papyrus-monitoring-worker (HN monitor, 2026-10-26 to 2026-11-07, 8 accepted, 1,088 pending); 43 by an agent intake on 2026-10-30. The copy carries all 1,320. SURPRISE: the router has been delivering into this backend (AGENTS.md says it has not), so the freeze must also hold the router writer. Prospectus: cost import reads the Anthus org's Cost Explorer, so DataParade's AWS cost leaves the ledger after the move (different AWS organisation); the Prospectus accounts API, usage SQS queues and CLI login are Anthus-account services; Humorus (DataParade org) sets none of them. Recommendation: do not carry the coupling; the commercial question of an entitlement stays Ryan's. G6: product resources are untagged, so exclusion is by name and service; list in the plan.",
+      "created_at": "2026-11-30T19:45:11.207980Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    },
+    {
+      "id": "52f8b381-28be-4331-b36e-43d5557b433e",
+      "author": "home",
+      "text": "All 12 checks, the References question, the Prospectus question and the G6 inputs are answered; see the two results comments.",
+      "created_at": "2026-11-30T19:45:12.156035Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "01bacb44-aa1e-4937-a29e-9a4b770d7f11",
+      "author": "home",
+      "text": "Ryan decided 2026-11-30: DROP the Prospectus link. DataParade's moved newsroom runs standalone in its own account, like Humorus: no Prospectus entitlement, usage queues, accounts API or cost import, and no migration step for the entitlement or cost tags. Whether DataParade holds a Papyrus subscription is a separate commercial question, not part of this move.",
+      "created_at": "2026-11-30T21:40:00.114053Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
+    }
+  ],
+  "created_at": "2026-11-30T18:16:31.983312Z",
+  "updated_at": "2026-11-30T21:40:00.114959Z",
+  "closed_at": "2026-11-30T19:45:12.264228Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

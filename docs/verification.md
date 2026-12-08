@@ -17,7 +17,7 @@ Amplify checks when cloud content changes:
 ```bash
 npm run sandbox
 npm run seed:amplify
-poetry run papyrus ops content seed-edition
+poetry run papyrus system content seed-edition
 npm run build
 ```
 

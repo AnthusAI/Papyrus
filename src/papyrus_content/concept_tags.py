@@ -13,7 +13,7 @@ choose a predicate or a state, or match a name loosely:
   (the part after ``editor_concept--``, else the whole node key) as its ``entityKey``.
 
 ``audit_story_links`` and ``audit_reference_links`` are read only and use indexes (the relations by state key, SemanticNodes by id); no table is scanned except the
-published-story summaries ``stories check-links`` starts from.
+published-story summaries ``stories list-link-problems`` starts from.
 """
 
 from __future__ import annotations
@@ -199,6 +199,66 @@ def tag_with_concepts(client, target_kind: str, target: str, concepts: list[str]
 
         record_wanted_for_tagging(client, lineage, [node for node, row in zip(nodes, rows) if row["outcome"] == "write"], now=utc_now_iso())
     return {"target": lineage, "targetKind": target_kind, "dryRun": not apply, "concepts": rows, **({"translationOf": original} if target_kind == "story" and original else {})}
+
+
+def untag_concept(client, target_kind: str, target: str, concept: str, *, note: str | None = None) -> dict[str, Any]:
+    """Takes a concept tag off a story or a Reference: the edge is rejected through the site (``decideReferenceLink``), so who removed it and why is recorded and
+    the tag can be reinstated. Only an editor's own tag kinds (``item.concept``, ``reference.concept``) can be removed here; an edge the text extraction found is
+    rejected in the newsroom. Returns ``{target, nodeKey, outcome}``: ``removed`` (with ``relationId``) or ``absent`` (there was no live tag)."""
+    from .signed_in_concepts import DECIDE_REFERENCE_LINK_MUTATION, run_mutation
+
+    if target_kind not in TARGET_KINDS:
+        raise ValueError(f"target_kind must be one of {', '.join(TARGET_KINDS)}.")
+    if target_kind == "story":
+        story = resolve_story(client, target)
+        original = translation_original(story, getattr(client, "tenant_id", None))
+        if original:
+            story = resolve_story(client, original)
+        lineage, state_kind = story.get("lineageId") or story["id"], "item"
+    else:
+        reference = current_reference(client, target)
+        if reference is None:
+            raise ValueError(f"Reference not found: {target}")
+        lineage, state_kind = reference.get("lineageId") or reference["id"], "reference"
+    node = resolve_concept_exact(client, concept)
+    existing = _existing_tag(client, state_kind, lineage, node)
+    base = {"target": lineage, "nodeKey": node.get("nodeKey")}
+    if existing is None or existing.get("relationState") == "rejected":
+        return {**base, "outcome": "absent"}
+    if _metadata(existing).get("kind") not in (ITEM_CONCEPT_KIND, REFERENCE_CONCEPT_KIND):
+        raise ValueError("This tag came from text extraction; reject it in the newsroom.")
+    run_mutation(client, DECIDE_REFERENCE_LINK_MUTATION, {"relationId": existing["id"], "decision": "reject", "note": note}, "decideReferenceLink")
+    return {**base, "relationId": existing["id"], "outcome": "removed"}
+
+
+def retract_concept_tag(client, target_kind: str, target: str, concept: str, *, note: str | None = None, actor: str | None = None, now: str | None = None) -> dict[str, Any]:
+    """Takes a concept tag back from a story or a Reference (the one tag ``tag_with_concepts`` writes, under any predicate the readers accept). The concept is found
+    exactly, as when tagging. The edge becomes ``superseded`` and records who took it back and why (``note``); the row stays, so tagging again writes it again.
+    An edge that is not there is reported as ``absent`` and nothing is written (safe to repeat). A rejected edge is a person's decision and is left alone."""
+    from .reference_links import retract_relation
+
+    if target_kind not in TARGET_KINDS:
+        raise ValueError(f"target_kind must be one of {', '.join(TARGET_KINDS)}.")
+    if target_kind == "story":
+        story = resolve_story(client, target)
+        original = translation_original(story, getattr(client, "tenant_id", None))
+        if original:   # what a Story is about is written on its original
+            story = resolve_story(client, original)
+        lineage, state_kind = story.get("lineageId") or story["id"], "item"
+    else:
+        reference = current_reference(client, target)
+        if reference is None:
+            raise ValueError(f"Reference not found: {target}")
+        lineage, state_kind = reference.get("lineageId") or reference["id"], "reference"
+    node = resolve_concept_exact(client, concept)
+    node_lineage, node_id = _lineage(node), node["id"]
+    relation = next((row for row in client.list_by_index("semanticRelationsBySubjectState", f"{state_kind}#{lineage}#current")
+                     if row.get("objectKind") == "semanticNode" and row.get("predicate") in CONCEPT_TAG_PREDICATES
+                     and str(row.get("objectLineageId") or row.get("objectId")) in {node_lineage, node_id}), None)
+    if relation is not None and note:
+        relation = {**relation, "metadata": json.dumps({**_metadata(relation), "retractionNote": note}, sort_keys=True)}
+    done = retract_relation(client, relation, actor=actor or "papyrus", now=now)
+    return {"target": lineage, "targetKind": target_kind, "concept": {"nodeKey": node.get("nodeKey"), "name": concept_label(node), "outcome": done["outcome"]}}
 
 
 # ---- the audit -------------------------------------------------------------------------------------------------------------------------------------------------

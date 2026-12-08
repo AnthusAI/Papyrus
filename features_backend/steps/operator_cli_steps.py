@@ -104,6 +104,11 @@ def step_no_fixtures(context):
     context.fixture_root_active = False
 
 
+@given("a site's GraphQL endpoint is named with PAPYRUS_GRAPHQL_ENDPOINT")
+def step_endpoint_named(context):
+    os.environ["PAPYRUS_GRAPHQL_ENDPOINT"] = "https://127.0.0.1:9/graphql"   # nothing listens here; the command must stop at credentials first
+
+
 @given("the operator lane is named on purpose with PAPYRUS_GRAPHQL_AUTH=iam")
 def step_operator_lane_named(context):
     os.environ["PAPYRUS_GRAPHQL_AUTH"] = "iam"   # restored after the scenario (features_backend/environment.py)
@@ -183,7 +188,7 @@ def step_stderr_empty(context):
 
 @then('stderr should contain "{text}"')
 def step_stderr_contains(context, text):
-    assert text in (context.last_result.stderr or "")
+    assert text in (context.last_result.stderr or ""), context.last_result.stderr
 
 
 @then('stdout should mention `list` and `show`')
@@ -299,7 +304,8 @@ def step_stdout_mentions(context, item):
 def step_stdout_lists_subcommands(context, group):
     output = context.last_result.stdout or ""
     assert group in output
-    assert "usage:" in output.lower() or "Usage:" in output
+    # A group that moved to the grammar (references, knowledge) prints its own help, which starts with the group's name instead of a usage line.
+    assert "usage:" in output.lower() or "Usage:" in output or output.startswith(f"papyrus {group} ")
 
 
 @then("stdout should explain that backend selection comes from project config or `--backend`")

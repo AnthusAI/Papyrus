@@ -1,8 +1,10 @@
 """A person's correction of a translation (``papyrus stories correct-translation``, PPY-ef71cd).
 
 A correction is a new version of the translation lineage (``<story>--<language>``), saved like any person's save (``save_story_version``), whose edited
-blocks are the person's: in the version's alignment each is ``owner: human`` and ``pinned: true``, so a later translation run keeps it exactly
-(``engine.plan_slots``: a changed or deleted source block under a pinned block is a conflict, never an overwrite).
+blocks are the person's: in the version's alignment each is ``owner: human`` and ``pinned: true``, so a later translation run keeps it exactly while its
+English is unchanged. When the English changes the translator agent translates the new English and the person's replaced wording is recorded in the run's
+provenance (``engine.plan_slots``, PPY-ca4f1e). A correction made by an agent (``author_kind="agent"``, ``--author-kind agent``) does not pin: its blocks stay
+the machine's, and a later run may rewrite them when the English under them changes (Ryan, 2026-11-13: the machine may rewrite its own translation).
 
 What is recorded, and where. The version's author is the person (``--edited-by``). The provenance record of the new version is the previous one with the
 changed blocks' text, owner and pin updated, and a ``corrections`` entry appended: who edited, who applied the edit (the signed-in session), the reason,
@@ -93,13 +95,17 @@ def apply_edits(blocks: list[Block], edits: list[Edit]) -> dict[int, str]:
 
 
 def correct_translation(client, *, story: str, language: str, edits: list[Edit], edited_by: str, applied_by: str, reason: str,
-                        approved_by: str | None = None, apply: bool = True, now: str | None = None) -> Correction:
-    """Saves the edits as the next version of the translation, the changed blocks pinned to ``edited_by``. ``apply`` False only works out the blocks."""
+                        approved_by: str | None = None, author_kind: str = "person", apply: bool = True, now: str | None = None) -> Correction:
+    """Saves the edits as the next version of the translation. With ``author_kind`` ``person`` the changed blocks are pinned to ``edited_by``; with ``agent``
+    they stay machine-owned. A block the edit changes loses the dismissals the translator agent recorded for its earlier text (they are in the version's
+    ``corrections`` entry, so a check that is often overruled is visible). ``apply`` False only works out the blocks."""
     from ..model_attachments import build_json_model_payload_attachment, upload_attachment_body
     from ..story_reporting import current_story_version, save_story_version
 
     if not edited_by or not reason:
         raise ValueError("A correction names the person who edited (--edited-by) and the reason (--reason).")
+    if author_kind not in ("person", "agent"):
+        raise ValueError("--author-kind is person or agent: whose wording the correction is.")
     lineage = localization_lineage_id(story, language)
     try:
         current = current_story_version(client, lineage)
@@ -122,11 +128,15 @@ def correct_translation(client, *, story: str, language: str, edits: list[Edit],
         raise ValueError(f"{current['id']} has no front matter to carry a corrected title, dek or field; correct its body, or save a front matter first.")
     record = save_story_version(client, lineage, front_matter_yaml=front_matter if front_matter is not None else _metadata(current).get("frontMatterYaml"),
                                 body_markus=body, actor=edited_by, change_reason=f"correction by {edited_by}: {reason}", now=now)
-    alignment = [{**entry, "text": texts[i], **({"owner": "human", "pinned": True} if i in changed else {})} for i, entry in enumerate(provenance["alignment"])]
+    pinned = {"owner": "human", "pinned": True} if author_kind == "person" else {}
+    alignment = [{**{key: value for key, value in entry.items() if not (i in changed and key == "dismissed")}, "text": texts[i], **(pinned if i in changed else {})}
+                 for i, entry in enumerate(provenance["alignment"])]
+    voided = {i: provenance["alignment"][i].get("dismissed") for i in changed if provenance["alignment"][i].get("dismissed")}
     entry_of = {
-        "versionId": record["id"], "versionNumber": record["versionNumber"], "at": now, "editedBy": edited_by, "appliedBy": applied_by, "reason": reason,
-        **({"approvedBy": approved_by} if approved_by else {}),
-        "blocks": [{"block": item["block"], "kind": item["kind"], "before": item["before"], "after": item["after"]} for item in correction.changed],
+        "versionId": record["id"], "versionNumber": record["versionNumber"], "at": now, "editedBy": edited_by, "authorKind": author_kind, "appliedBy": applied_by,
+        "reason": reason, **({"approvedBy": approved_by} if approved_by else {}),
+        "blocks": [{"block": item["block"], "kind": item["kind"], "before": item["before"], "after": item["after"],
+                    **({"voidedDismissals": voided[item["block"] - 1]} if item["block"] - 1 in voided else {})} for item in correction.changed],
     }
     provenance = {**provenance, "alignment": alignment, "target": {**provenance.get("target", {}), "versionId": record["id"]},
                   "blocks": {**provenance.get("blocks", {}), "pinned": sum(1 for item in alignment if item.get("owner") == "human")},

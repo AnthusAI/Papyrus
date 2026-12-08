@@ -65,22 +65,22 @@ const PREVIEW_STORY_STARS: Readonly<Record<string, number>> = {
 
 /** The template, as the preview shows it: the live steps of the Story procedure (src/papyrus_content/newsroom_process.py), in order. */
 export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; command: string; required: boolean }[] = [
-  { key: "choose", title: "Choose the idea", command: "papyrus ideas select --section <section>", required: true },
+  { key: "choose", title: "Choose the idea", command: "papyrus ideas choose-for-sections --section <section>", required: true },
   { key: "direction", title: "Give the research direction", command: "papyrus stories assign-research --story {story} --direction-file direction.md", required: true },
   { key: "research", title: "Research the Story", command: "papyrus assignments research-multi <assignment id>", required: true },
-  { key: "outline", title: "Write the outline after the research", command: "papyrus stories outline --story {story}", required: true },
-  { key: "draft", title: "Write the draft", command: "papyrus stories draft --story {story}", required: true },
-  { key: "fact_check", title: "Fact-check the draft", command: "papyrus stories fact-check --story {story}", required: true },
-  { key: "copy_edit", title: "Copy-edit the draft", command: "papyrus editorial check-version --item <current version id>", required: true },
-  { key: "review_people", title: "Reviewed for readers", command: "papyrus stories step --story {story} --step review_people --state done --note <findings>", required: true },
-  { key: "review_reader_agents", title: "Reviewed for AI reader agents", command: "papyrus stories step --story {story} --step review_reader_agents --state done --note <findings>", required: true },
-  { key: "review_search", title: "Reviewed for search", command: "papyrus stories step --story {story} --step review_search --state done --note <findings>", required: true },
-  { key: "review_social", title: "Reviewed for social previews", command: "papyrus stories step --story {story} --step review_social --state done --note <findings>", required: true },
-  { key: "concepts", title: "Associate with relevant Concepts", command: "papyrus stories link-concept --story {story} --concept \"Name\" --note <why>", required: true },
-  { key: "related_content", title: "Add related associations", command: "papyrus stories suggest-links --story {story}", required: true },
-  { key: "illustration", title: "Illustrate", command: "papyrus stories save-version --story {story} --body-file draft.md --images ./pictures", required: true },
-  { key: "rated", title: "Rate the Story", command: "papyrus stories set-stars --story {story} --stars <1-5>", required: true },
-  { key: "publish", title: "Publish the Story", command: "papyrus ops content publish --id <item id>", required: false },
+  { key: "outline", title: "Write the outline after the research", command: "papyrus stories write-outline --story {story}", required: true },
+  { key: "draft", title: "Write the draft", command: "papyrus stories write-draft --story {story}", required: true },
+  { key: "fact_check", title: "Fact-check the draft", command: "papyrus stories check-facts --story {story}", required: true },
+  { key: "copy_edit", title: "Copy-edit the draft", command: "papyrus guidelines check-version <current version id>", required: true },
+  { key: "review_people", title: "Reviewed for readers", command: "papyrus stories complete-step {story} --step review_people --state done --note <findings>", required: true },
+  { key: "review_reader_agents", title: "Reviewed for AI reader agents", command: "papyrus stories complete-step {story} --step review_reader_agents --state done --note <findings>", required: true },
+  { key: "review_search", title: "Reviewed for search", command: "papyrus stories complete-step {story} --step review_search --state done --note <findings>", required: true },
+  { key: "review_social", title: "Reviewed for social previews", command: "papyrus stories complete-step {story} --step review_social --state done --note <findings>", required: true },
+  { key: "concepts", title: "Associate with relevant Concepts", command: "papyrus stories link-concept {story} --concept \"Name\" --note <why>", required: true },
+  { key: "related_content", title: "Add related associations", command: "papyrus stories suggest-links {story}", required: true },
+  { key: "illustration", title: "Illustrate", command: "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", required: true },
+  { key: "rated", title: "Rate the Story", command: "papyrus stories set-rating {story} --version-id <version-id> --revision <revision> --stars <1-5>", required: true },
+  { key: "publish", title: "Publish the Story", command: "papyrus stories publish --id <item id>", required: false },
 ];
 /** Mirrors TEMPLATE_VERSION in src/papyrus_content/newsroom_process.py; scripts/test-story-checklist.ts checks the two agree. */
 export const PREVIEW_CHECKLIST_TEMPLATE_VERSION = 7;

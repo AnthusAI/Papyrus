@@ -106,3 +106,55 @@ def test_a_chinese_quote_must_be_in_the_chinese_source():
 def test_a_short_chinese_quote_counts_where_the_same_length_in_an_alphabet_would_not():
     assert citation_check._long_enough_to_show_support("世界领先水平到二〇三〇")
     assert not citation_check._long_enough_to_show_support("world lead")
+
+
+LINKED_BODY = ("College Board [said](https://records.example/notice \"notice\") the attackers used AI tools. It saw no access to test scores.\n\n"
+               "The FBI [warned](https://records.example/flash) about the tool in November, and its [own page](https://records.example/notice) agreed. "
+               "See also [our earlier piece](/articles/earlier/). ![A door](https://images.example/door.png)\n")
+LINKED_SOURCES = {
+    "https://records.example/notice": SourceReading("read", 200, "https://records.example/notice", "The activity involved sophisticated AI tools. We agree with the FBI warning."),
+    "https://records.example/flash": SourceReading("read", 200, "https://records.example/flash", "The FBI is warning organizations about this framework this November."),
+}
+
+
+def test_an_inline_link_to_an_outside_address_cites_the_sentence_holding_it():
+    passages = citation_check.cited_passages(LINKED_BODY)
+    assert [(p.passage_id, p.text, p.citation_keys) for p in passages] == [
+        ("p1", "College Board said the attackers used AI tools.", ("inline-link-1",)),
+        ("p2", "The FBI warned about the tool in November, and its own page agreed.", ("inline-link-2", "inline-link-1")),
+    ]
+
+
+def test_each_outside_address_is_one_source_and_site_links_and_pictures_are_not_sources():
+    work = citation_check.worklist(lineage="s2", version_id="s2-v5", version_number=5, body=LINKED_BODY, entries={})
+    assert {key: (source["title"], source["address"]) for key, source in work["sources"].items()} == {
+        "inline-link-1": ("said", "https://records.example/notice"),
+        "inline-link-2": ("warned", "https://records.example/flash"),
+    }
+
+
+def linked_verify(answers):
+    return citation_check.verify_citation_check(answers, version_id="s2-v5", version_number=5, body=LINKED_BODY, entries={},
+                                                read_source=lambda address: LINKED_SOURCES.get(address, SourceReading("unreachable")), checked_by="agent", checked_at="now")
+
+
+def test_inline_links_are_checked_like_front_matter_citations():
+    answers = citation_check.worklist(lineage="s2", version_id="s2-v5", version_number=5, body=LINKED_BODY, entries={})
+    unanswered = linked_verify(answers)
+    assert not unanswered.passed
+    assert any("the link to https://records.example/notice" in finding["message"] for finding in unanswered.findings)
+    for source in answers["sources"].values():
+        source.update(exists="confirmed", sourceKind="organization's own report", primary=True)
+    answers["passages"][0]["support"]["inline-link-1"] = "The activity involved sophisticated AI tools"
+    answers["passages"][1]["support"]["inline-link-2"] = "The FBI is warning organizations about this framework"
+    answers["passages"][1]["support"]["inline-link-1"] = "We agree with the FBI warning"
+    outcome = linked_verify(answers)
+    assert outcome.passed, outcome.findings
+    assert outcome.record["counts"] == {"sources": 2, "passages": 2, "primarySources": 2}
+    assert "p1 <https://records.example/notice> \"The activity involved sophisticated AI tools\"" in citation_check.step_note(outcome.record)
+
+
+def test_a_story_with_markers_and_inline_links_checks_both():
+    body = "The order renames AI. [@order] The FBI [warned](https://records.example/flash) about it.\n"
+    passages = citation_check.cited_passages(body)
+    assert [(p.text, p.citation_keys) for p in passages] == [("The order renames AI.", ("order",)), ("The FBI warned about it.", ("inline-link-1",))]

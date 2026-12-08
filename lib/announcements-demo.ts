@@ -22,6 +22,9 @@ function line(announcementId: string, channel: string, accountId: string, fields
   };
 }
 
+/** Who saved the first version of a draft whose words the editor can open (`lib/delivery-editor-demo.ts` holds the words). */
+const MACHINE_DRAFT = (now: number) => ({ by: "announce", owner: "machine" as const, version: 1, at: at(-2, now), words: "Last drafted by the machine, version 1" });
+
 /** The two published Stories of the local preview (lib/local-preview-seed.ts), as the preview titles them. */
 const HARBOR = { lineageId: "preview-item-lineage-published-0", title: "Published: harbor safety review", versionLookedAt: 1 };
 const LIGHTHOUSE = { lineageId: "preview-item-lineage-published-1", title: "Published: the lighthouse keepers' archive", versionLookedAt: 1 };
@@ -35,7 +38,7 @@ export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[]
   return [
     {
       id: roundup, kind: "roundup", state: "planned", releaseAt: at(20, now), createdBy: "announce", trigger: "weekly roundup", versionLookedAt: null, reviewFlag: null, stories: [HARBOR, LIGHTHOUSE],
-      deliveries: [line(roundup, "email", "site-one", { state: "drafted", words: "Draft", mark: "pencil-line", approval: REVIEW.hard, releaseAt: at(20, now), lockAt: at(20, now), dueAt: at(20, now) })],
+      deliveries: [line(roundup, "email", "site-one", { state: "drafted", words: "Draft", mark: "pencil-line", approval: REVIEW.hard, releaseAt: at(20, now), lockAt: at(20, now), dueAt: at(20, now), lastEditor: MACHINE_DRAFT(now) })],
     },
     {
       id: unsure, kind: "correction", state: "released", releaseAt: at(-1, now), createdBy: "announce", trigger: "story corrected", versionLookedAt: 2, reviewFlag: null, stories: [HARBOR],
@@ -55,7 +58,7 @@ export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[]
           attention: [{ kind: "check_failed", words: "The checks on its words failed", mark: "shield-alert", since: at(-2.5, now) }],
         }),
         line(stuck, "x", "handle-demo", {
-          state: "ready", words: "Ready", mark: "calendar-check", approval: REVIEW.none, releaseAt: at(-3, now), lockAt: at(-3, now), dueAt: at(-3, now),
+          state: "ready", words: "Ready", mark: "calendar-check", approval: REVIEW.none, releaseAt: at(-3, now), lockAt: at(-3, now), dueAt: at(-3, now), lastEditor: MACHINE_DRAFT(now),
           attention: [{ kind: "overdue", words: "Overdue", mark: "clock-alert", since: at(-3, now) }],
         }),
       ],
@@ -64,7 +67,7 @@ export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[]
       id: posted, kind: "story_published", state: "released", releaseAt: at(-30, now), createdBy: "announce", trigger: "story published", versionLookedAt: 1, reviewFlag: null, stories: [HARBOR],
       deliveries: [
         line(posted, "email", "site-one", {
-          state: "sent", words: "Sent", mark: "circle-check", approval: REVIEW.person, releaseAt: at(-30, now), lockAt: at(-30, now), attempts: 1,
+          state: "sent", words: "Sent", mark: "circle-check", approval: REVIEW.person, rule: "Matched the rule for posts: 4 stars or more.", releaseAt: at(-30, now), lockAt: at(-30, now), attempts: 1,
           lastAttempt: { number: 1, at: at(-29.9, now), outcome: "sent", words: "Sent", mark: "✓" },
         }),
         line(posted, "x", "handle-demo", { state: "dry_run", words: "Dry run: not sent", mark: "flask-conical", releaseAt: at(-30, now), lockAt: at(-30, now) }),

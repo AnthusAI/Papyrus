@@ -1,0 +1,37 @@
+{
+  "id": "PPY-3d5a7e6d-c1a9-4083-b913-8bf042695dd3",
+  "title": "MCP stories_next returns 10.6KB of raw steps and tells agents to run unavailable CLI commands and local skill paths",
+  "description": "## User impact\nCalling `stories_next(lineageId=\"item-gaming-roblox-build-tests-playability\")` on an already-published story (`next: null`) returned **10,651 bytes** of JSON listing all 18 procedure steps with long prose notes.\n\nWorse, the response instructs the MCP agent to run CLI commands that do not exist in MCP (`papyrus stories outline`, `papyrus stories fact-check`, `papyrus stories lens-check`, `papyrus stories link-concept`, `papyrus stories suggest-links`, `papyrus ops content publish`) and points to local repository paths (`.agents/skills/citation-check/SKILL.md`, `docs/story-procedure.md`) that a remote MCP client does not have. Also, the `rated` step reported `\"state\": \"unknown\"` even though the story has `starRating: 3`.\n\n## Expected behavior (Product / User acceptance)\n1. Keep the default `stories_next` response compact: current stage, the immediate next actionable step(s), and concise status summaries (with an optional verbose/all-steps flag if full procedure details are needed).\n2. Only recommend commands/actions that are actually executable on the surface the agent is using (and once MCP mirrors the unified CLI, those commands become directly runnable).\n3. Fix step-state reporting (e.g. `rated` should reflect an existing editor `starRating`).",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4d6abb5d-7aee-4390-a0ed-518f6282690e",
+      "author": "home",
+      "text": "Fixed in branch fix/mcp-tool-acceptance-bugs. stories_next is compact (stage, next step, per-step key/title/state/tool; no notes, CLI commands or local skill paths); each step names the MCP tool that does it or none; optional verbose adds role/status. The rated step now reads the story's starRating and starRatedBy instead of unknown. Tests: mcp_story_tools_test.py next tests, feature scenario on next steps; the existing unknown-steps scenario still passes. Left in progress until verified live.",
+      "created_at": "2026-12-07T23:08:00.319575Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f13ad631-48b2-471c-87ca-768bcffed719",
+      "author": "ryan",
+      "text": "Verified live on papyrus-mom (2026-12-07 20:01 EST): stories_next shrunk from 10.6KB to ~1.9KB, lists real MCP tools (or null) with no CLI-only commands or local skill paths, and rated now accurately reports state='done' for a 3-star story. Closing.",
+      "created_at": "2026-12-08T01:02:34.223436Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T22:51:13.332172Z",
+  "updated_at": "2026-12-08T01:02:34.366855Z",
+  "closed_at": "2026-12-08T01:02:34.366803Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

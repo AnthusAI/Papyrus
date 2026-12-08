@@ -140,7 +140,7 @@ class PublishedContentSource:
         return getattr(self._client, "tenant_id", None)
 
     def _summary(self, row: dict, *, item_id: str | None = None) -> ItemSummary:
-        """A summary of a published row (or an Item row): every row a CMS source reads carries its language and group (``papyrus stories languages``
+        """A summary of a published row (or an Item row): every row a CMS source reads carries its language and group (``papyrus stories backfill-languages``
         writes them on rows older than the fields); a row without them is refused, never read as the primary language."""
         item_language(row), item_language_group(row)
         return summary_from_row(row, item_id=item_id, tenant_id=self._tenant_id)

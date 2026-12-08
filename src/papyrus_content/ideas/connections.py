@@ -262,6 +262,24 @@ class Knowledge:
         self._suggested: dict[str, list[tuple[str, float]]] | None = None
         self.neighbour_cut: float | None = None
 
+    @classmethod
+    def from_stored(cls, client: Any, *, summary_of: Callable[[str], str], reference_of: Callable[[str], Mapping[str, Any] | None], lineage_id: str,
+                    links: Mapping[str, Any], messages: list[dict[str, Any]], neighbour_cut: float | None) -> "Knowledge":
+        """The knowledge of ONE Reference, from what the plan stored for it (``links_of``, ``messages_of``) and the site's median ``neighbour_cut``: it reads
+        no feed and no Messages, only the neighbours the connections are built from (``reference_of``, ``summary_of``)."""
+        knowledge = cls(client, summary_of=summary_of, reference_of=reference_of)
+        knowledge._messages = {lineage_id: list(messages)}
+        knowledge._confirmed = {lineage_id: [(str(other), explanation) for other, explanation in links.get("confirmed") or []]}
+        knowledge._suggested = {lineage_id: [(str(other), float(similarity)) for other, similarity in links.get("suggested") or []]}
+        knowledge.neighbour_cut = neighbour_cut
+        return knowledge
+
+    def links_of(self, lineage_id: str) -> dict[str, Any]:
+        """The Reference's confirmed and suggested links as plain lists, for a plan to store with its step (read from the one feed read, ``load_links``)."""
+        self.load_links()
+        return {"confirmed": [[other, explanation] for other, explanation in self._confirmed.get(lineage_id, [])],
+                "suggested": [[other, similarity] for other, similarity in self._suggested.get(lineage_id, [])]}
+
     # Messages
 
     def messages_of(self, lineage_id: str) -> list[dict[str, Any]]:

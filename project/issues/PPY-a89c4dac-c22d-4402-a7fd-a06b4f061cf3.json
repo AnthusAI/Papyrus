@@ -3,17 +3,32 @@
   "title": "stories repair-image-paths needs boto3, which a plain install does not have",
   "description": "Found 2026-11-04 on 5.86.0: papyrus-newsroom without the markus extra crashes with No module named boto3 at the write step, after printing its plan. Signed-in --images and ops content renditions likely share this. The commands are meant for an ordinary install, so anything they import belongs in base dependencies, as in PPY-a4ae21. Also: references backfill-medium --write on the signed-in lane fails with Not Authorized to access updateReference; state that it is an operator command, or give it a signed-in path.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "9aee8b36-929b-48de-9deb-45a2b2bcb1a1",
+      "author": "home",
+      "text": "Done on develop: fec45e8ef and PR #1198 (5c834bc79) make a plain install carry what repair-image-paths needs.",
+      "created_at": "2026-12-08T21:20:33.014485Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "83286a83-cd95-43a1-be47-e9c616e8ad0d",
+      "author": "home",
+      "text": "Done on develop: fec45e8ef and PR #1198 (5c834bc79) make a plain install carry what repair-image-paths needs.",
+      "created_at": "2026-12-08T21:20:49.488510Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-04T20:56:18.636058Z",
-  "updated_at": "2026-11-04T20:56:18.636398Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:49.488744Z",
+  "closed_at": "2026-12-08T21:20:33.128482Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

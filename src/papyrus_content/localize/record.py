@@ -8,7 +8,6 @@
   stage (translations stay off the board and the English listings until the listing keys carry the language), the source version it came from,
   and its provenance as a ModelAttachment (role ``localization_provenance``). It never publishes and never writes the English Story, except the
   advice of :func:`report_back`.
-* :func:`hold` raises a flag review request naming why the translation is held.
 """
 from __future__ import annotations
 
@@ -21,11 +20,10 @@ from typing import Any
 
 from ..item_front_matter import DEK_KEYS
 from ..item_language import localization_lineage_id, translation_original
-from ..localization_publish import hold_request_id
 from ..publishing import utc_now_iso
 from ..record_helpers import compact_dict, to_aws_json
 from .blocks import FRONT_MATTER_FIELDS
-from .engine import AlignedBlock, LocalizeRequest, SourceVersion, stage_key
+from .engine import AlignedBlock, LocalizeRequest, SourceVersion, agent_reviewed, stage_key
 from .image_variants import carry_forward, images_with_text, normalize, read_variants, revert_body
 from .models import PROMPT_VERSION
 
@@ -33,7 +31,6 @@ ACTOR = "AI"
 STAGE_ROLE = "localize_stage"
 PROVENANCE_ROLE = "localization_provenance"
 ADVICE_KEY = "translationAdvice"
-RAISED_BY = "papyrus.story.localize"
 
 
 
@@ -121,14 +118,25 @@ def run_key(source: SourceVersion, language: str, *, procedure_version: str, che
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:32]
 
 
-def read_provenance(client, version: dict[str, Any]) -> dict[str, Any]:
-    """The provenance record of one localization version (its alignment included). Raises when the version has none."""
+def find_provenance(client, version: dict[str, Any]) -> dict[str, Any] | None:
+    """The provenance record of one localization version (its alignment included), or None when it has none: a version the pipeline made before provenance existed."""
     from ..model_attachments import download_attachment_buffer, model_attachment_id
 
     row = client.get_record("ModelAttachment", model_attachment_id("item", version["id"], PROVENANCE_ROLE, PROVENANCE_ROLE))
-    if row is None:
+    return None if row is None else json.loads(download_attachment_buffer(client, row))
+
+
+def read_provenance(client, version: dict[str, Any]) -> dict[str, Any]:
+    """The provenance record of one localization version (its alignment included). Raises when the version has none."""
+    provenance = find_provenance(client, version)
+    if provenance is None:
         raise ValueError(f"Localization version {version['id']} has no provenance record; its alignment cannot be read.")
-    return json.loads(download_attachment_buffer(client, row))
+    return provenance
+
+
+def _machine_made(version: dict[str, Any]) -> bool:
+    """Whether the version's text is the machine's: a person's imported or corrected copy says so in its own record."""
+    return (_metadata(version).get("localization") or {}).get("translation", "machine") == "machine"
 
 
 def previous_alignment(client, lineage: str) -> tuple[dict[str, Any] | None, list[AlignedBlock] | None]:
@@ -142,9 +150,26 @@ def previous_alignment(client, lineage: str) -> tuple[dict[str, Any] | None, lis
     from ..authored_editions import is_authored
     if is_authored(current):
         raise ValueError(f"{lineage} is independently authored; translation cannot replace it.")
-    provenance = read_provenance(client, current)
-    return current, [AlignedBlock(entry.get("sourceBlock"), entry["text"], entry.get("owner", "machine"), bool(entry.get("pinned")))
+    provenance = find_provenance(client, current) if _machine_made(current) else read_provenance(client, current)
+    if provenance is None:
+        return current, None   # made before provenance existed: there is no alignment to keep, so the run translates every block fresh
+    reviewed = agent_reviewed(provenance)   # the whole version's text was reviewed or not: its blocks keep that while their English is unchanged
+    return current, [AlignedBlock(entry.get("sourceBlock"), entry["text"], entry.get("owner", "machine"), bool(entry.get("pinned")),
+                                  tuple(entry.get("dismissed") or ()), reviewed)
                      for entry in provenance["alignment"]]
+
+
+def version_reviewed(client, version: dict[str, Any]) -> bool:
+    """Whether a machine translation's current version had an agent shown every finding of its text (``engine.agent_reviewed``), read from the version's own row:
+    ``metadata.localization.agentReviewed`` which every save records. A version saved before that was recorded says so in its provenance (the one read this
+    makes); a version with no provenance record was made before the agent loop existed, so no agent reviewed it. A person's copy is not the agent's work."""
+    if not _machine_made(version):
+        return True
+    localization = _metadata(version).get("localization") or {}
+    if "agentReviewed" in localization:
+        return bool(localization["agentReviewed"])
+    provenance = find_provenance(client, version)
+    return provenance is not None and agent_reviewed(provenance)
 
 
 def register_notes(writing: dict[str, Any]) -> list[str]:
@@ -287,7 +312,7 @@ def _front_matter(primary: dict[str, Any], title: str, deck: str, fields: dict[s
 
 def _first_slug(client, request: LocalizeRequest, primary: dict[str, Any], title: str) -> str:
     """The localization's own address, drafted once at its first version by the language's slug policy, unique among the Stories of its language in the
-    section. Every later version keeps it (the slug lock); ``papyrus stories set-slug`` changes it before the first publish."""
+    section. Every later version keeps it (the slug lock); ``papyrus stories update`` changes it before the first publish."""
     from ..language_serving import localized_slug, unique_slug
 
     def taken(slug: str) -> bool:
@@ -333,7 +358,8 @@ def save(client, request: LocalizeRequest, outcome: dict[str, Any], *, now: str 
     metadata = {"frontMatterYaml": front_matter,
                 "localization": {"runKey": request.run_key, "outcome": outcome["outcome"], "reason": outcome["reason"], "translation": "machine",
                                  "reviewed": False, "sourceContentHash": request.source.content_hash, "rounds": outcome["rounds"],
-                                 "revertedBlocks": outcome["revertedBlocks"], "costUsd": outcome["costUsd"],
+                                 "agentReviewed": agent_reviewed(outcome["provenance"]),
+                                 "costUsd": outcome["costUsd"],
                                  **({"imagesWithText": list(request.source.images_with_text)} if request.source.images_with_text else {}),
                                  **(localization or {})}}
     base = {name: value for name, value in _without_server_fields(primary).items()
@@ -363,10 +389,38 @@ def save(client, request: LocalizeRequest, outcome: dict[str, Any], *, now: str 
     for row in versions:
         if row.get("versionState") != "superseded":
             client.update_record("Item", superseding_update(row))
+    close_superseded_flags(client, versions, record, now=now)   # every version of the lineage, not only the ones this save supersedes
     from ..story_checklist import record_translation_steps
 
     record_translation_steps(client, record, provenance.get("checklist") or {}, now=now)   # the language's own checklist rows: translate, faithfulness, copy edit
     return record
+
+
+#: An older release held a translation and raised a flag review request for a person, whose id is this prefix and the first 24 characters of the run key
+#: (the key is in the held version's ``metadata.localization.runKey``). Nothing raises one any more (PPY-ca4f1e).
+LEGACY_HOLD_PREFIX = "localize-"
+
+
+def close_superseded_flags(client, versions: list[dict[str, Any]], record: dict[str, Any], *, now: str | None = None) -> list[str]:
+    """Closes, as superseded, every open flag review request an older release raised on this translation lineage: one for each version it ever saved as held (the
+    successive older runs of one Story each raised their own, up to six). Nobody can answer them and the new version is the translation the agent declared done.
+    ``versions`` are all the lineage's versions, read through the lineage index by the save; each id comes from its version's run key and is one point read, never
+    a list of the open requests. Returns the ids closed."""
+    from datetime import datetime
+
+    from ..review_requests import read_review, withdraw_review
+
+    closed = []
+    for row in versions:
+        run_key = str(_metadata(row).get("localization", {}).get("runKey") or "")
+        request_id = f"{LEGACY_HOLD_PREFIX}{run_key[:24]}"
+        existing = client.get_record("ReviewRequest", request_id) if run_key else None
+        if existing is None or read_review(existing)["state"] != "open":
+            continue
+        withdraw_review(client, request_id, by="papyrus.story.localize", now=datetime.fromisoformat(now.replace("Z", "+00:00")) if now else None,
+                        note=f"Superseded by version {record['versionNumber']} of the translation: the translator agent declared it done. No translation is held for a person any more.")
+        closed.append(request_id)
+    return closed
 
 
 def carry_provenance(client, previous: dict[str, Any], record: dict[str, Any]) -> None:
@@ -397,18 +451,9 @@ def report_back(client, request: LocalizeRequest, advice: list[dict[str, Any]]) 
     client.update_record("Item", {"id": row["id"], "metadata": to_aws_json(metadata), **({"updatedAt": row["updatedAt"]} if row.get("updatedAt") else {})})
 
 
-def hold(client, request: LocalizeRequest, reason: str, *, raised_by: str = RAISED_BY) -> dict[str, Any]:
-    """A flag review request on the localization, saying why it is held. Idempotent per run key."""
-    from ..review_requests import raise_review
-
-    return raise_review(client, subject={"type": "story", "id": request.localization_lineage}, mode="flag",
-                        reason=f"The {request.language} translation is held: {reason}"[:1900], raised_by=raised_by,
-                        request_id=hold_request_id(request.run_key))
-
-
 def stage_store_for(client, request: LocalizeRequest) -> AttachmentStageStore:
     return AttachmentStageStore(client, {"id": request.source.version_id, "lineageId": request.source.lineage_id,
                                          "versionNumber": request.source.version_number})
 
 
-__all__ = ["AttachmentStageStore", "NothingToDo", "carry_provenance", "collect", "hold", "report_back", "save", "stage_key", "stage_store_for"]
+__all__ = ["AttachmentStageStore", "NothingToDo", "carry_provenance", "close_superseded_flags", "collect", "report_back", "save", "stage_key", "stage_store_for"]

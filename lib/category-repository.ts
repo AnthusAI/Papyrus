@@ -199,12 +199,9 @@ export type ProcedureRunRecord = {
   requestedAt?: string | null;
   startedAt?: string | null;
   finishedAt?: string | null;
-  input?: unknown;
-  normalizedInput?: unknown;
+  /** A run's input, normalized input, output and error are its stored body in S3 (PPY-8b131e), not fields of the record. */
   resultSummary?: string | null;
   errorSummary?: string | null;
-  output?: unknown;
-  error?: unknown;
   attempt?: number | null;
   newsroomFeedKey?: string | null;
 };

@@ -81,7 +81,7 @@ PREFERRED_KINDS = frozenset({"maker", "model_family", "model", "concept", "techn
 
 @dataclass(frozen=True)
 class TrendConfig:
-    """Thresholds of trend selection. Every value has a default; ``from_mapping`` reads overrides (``--trend-config`` of ``ideas trends``)."""
+    """Thresholds of trend selection. Every value has a default; ``from_mapping`` reads overrides (``--trend-config`` of ``ideas generate-from-trends``)."""
 
     minimum_recent: int = 3  # mentions in the last four weeks an entity needs before it can be a signal at all
     minimum_score: float = 1.0  # kind-weighted Poisson z-score over the expected count; below it an entity is not trending

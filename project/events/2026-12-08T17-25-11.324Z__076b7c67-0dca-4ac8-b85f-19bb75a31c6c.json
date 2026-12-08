@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "076b7c67-0dca-4ac8-b85f-19bb75a31c6c",
+  "issue_id": "PPY-2087e478-4251-415a-8059-060bf399328c",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-08T17:25:11.324Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Feature: A publication enables Spines\nScenario: A designer includes detailed history in the standard template\nGiven a story with an eligible editorial change after first publication\nWhen the designer enables the Spine and update date in the template\nThen the reader can open the history, inspect a rendered text or image change and see the derived update date beside the original date\nAnd the comparison reads side by side on a wide screen and vertically on a narrow screen",
+        "to": "Feature: A publication enables Spimes\nScenario: A designer includes detailed history in the standard template\nGiven a story with an eligible editorial change after first publication\nWhen the designer enables the Spime and update date in the template\nThen the reader can open the history, inspect a rendered text or image change and see the derived update date beside the original date\nAnd the comparison reads side by side on a wide screen and vertically on a narrow screen\nScenario: Public date stays stable for private work\nGiven a story with private rating changes, private notes and a never-published draft after its publication\nWhen a reader opens its spime\nThen these events are absent and none advances Updated"
+      }
+    }
+  }
+}

@@ -182,7 +182,12 @@ export const newsletterPlugin: PapyrusPlugin<NewsletterConfig, { newsletterOps: 
         ].join(" && "),
       ],
     );
-    const environment = newsletterEnvironment(config, table.tableName, keyParameter.parameterName);
+    // The sending account of the Announcement and Delivery records is the site's tenant on this build (`PAPYRUS_TENANT_ID`, as for the announce agent); a site with no tenant sets nothing.
+    const sendingAccount = (process.env.PAPYRUS_TENANT_ID ?? "").trim();
+    const environment = {
+      ...newsletterEnvironment(config, table.tableName, keyParameter.parameterName),
+      ...(sendingAccount ? { NEWSLETTER_ACCOUNT_ID: sendingAccount } : {}),
+    };
     const lambda = new LambdaFunction(stack, "NewsletterFunction", {
       functionName: newsletterFunctionName(config.siteId),
       runtime: Runtime.PYTHON_3_12,

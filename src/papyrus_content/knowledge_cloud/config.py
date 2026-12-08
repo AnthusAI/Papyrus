@@ -23,8 +23,8 @@ STAGES = (
     "projection",
 )
 PROJECTION_STAGE = STAGES[-1]
-#: Steps that run after the projection as their own tasks (infra/knowledge-run/*.py), not as `papyrus knowledge cloud-run --stage`. They write
-#: a ledger row with their cost, which `papyrus knowledge runs` shows; the run total does not include them.
+#: Steps that run after the projection as their own tasks (infra/knowledge-run/*.py), not as `papyrus knowledge runs run-cloud-stage --stage`. They write
+#: a ledger row with their cost, which `papyrus knowledge runs list` shows; the run total does not include them.
 POST_RUN_STEPS = ("monitor-stories",)
 TEST_EXECUTION_PREFIX = "test-"
 
@@ -119,7 +119,7 @@ class CloudRunConfig:
 
     @property
     def run_id(self) -> str:
-        """The id every Item this execution writes records (``machine_writes.py``); ``papyrus knowledge run undo --run-id`` takes it back."""
+        """The id every Item this execution writes records (``machine_writes.py``); ``papyrus knowledge runs undo --run-id`` takes it back."""
         return knowledge_run_id(self.publication, self.execution_name)
 
     @property

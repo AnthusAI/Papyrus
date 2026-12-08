@@ -1,6 +1,6 @@
-"""``papyrus pod load``: put a pod's notes into the signed-in site's newsroom as private data, and ``papyrus pod build``'s refusal of a private pod.
+"""``papyrus pods load``: put a pod's notes into the signed-in site's newsroom as private data, and ``papyrus pods build``'s refusal of a private pod.
 
-One way, files to the newsroom. A load runs ``pod check`` first and refuses a pod with problems, except a rating of 5, which the check reports and the
+One way, files to the newsroom. A load runs ``pods check`` first and refuses a pod with problems, except a rating of 5, which the check reports and the
 load handles by its own rule: the rating is refused, the note still loads, and it is listed as a five-star candidate for a person to confirm.
 
 What a note becomes is the newsroom's content item. The note's ``type`` is the Item's ``type`` (``papyrus:Article`` is ``article``), its ``stage`` the Item's
@@ -63,8 +63,8 @@ def has_site(pod: Path) -> bool:
 
 
 def private_pod_message(pod: Path, command: str) -> str:
-    return (f"{pod} is a private pod: it has no {SITE_SETTINGS.as_posix()} to name a site, so papyrus pod {command} refuses it and nothing is built or published. "
-            f"A private pod is for `papyrus pod load`, which loads its notes as private newsroom data.")
+    return (f"{pod} is a private pod: it has no {SITE_SETTINGS.as_posix()} to name a site, so papyrus pods {command} refuses it and nothing is built or published. "
+            f"A private pod is for `papyrus pods load`, which loads its notes as private newsroom data.")
 
 
 def refuse_private(pod: Path, command: str) -> None:
@@ -110,7 +110,7 @@ def commit_of(pod: Path) -> str:
         try:
             return subprocess.run(["git", "-C", str(pod), *arguments], capture_output=True, text=True, timeout=GIT_TIMEOUT_SECONDS)
         except (OSError, subprocess.TimeoutExpired) as error:
-            raise OperatorError(f"papyrus pod load could not run git in {pod} ({error}); a load records the commit it came from. Nothing was loaded.") from error
+            raise OperatorError(f"papyrus pods load could not run git in {pod} ({error}); a load records the commit it came from. Nothing was loaded.") from error
 
     head = git("rev-parse", "HEAD")
     if head.returncode != 0:
@@ -160,7 +160,7 @@ def plan_load(pod: Path, commit: str, tenant_id: str | None, open_client) -> Pla
     report = check_pod(pod)
     plan.problems = [f"{'' if problem.path == POD_LEVEL else problem.path + ': '}{problem.message}" for problem in report.problems if problem.code != FIVE_STAR_CODE]
     if report.level == 0 and not plan.problems:
-        plan.problems.append(f"{pod} is a level 0 pile with no {profile.CONTEXT_FILE}: its notes have no permanent ids, so nothing can be loaded; run `papyrus pod init` and type the notes first")
+        plan.problems.append(f"{pod} is a level 0 pile with no {profile.CONTEXT_FILE}: its notes have no permanent ids, so nothing can be loaded; run `papyrus pods create` and type the notes first")
     if plan.problems:
         return plan
     client = plan.client = open_client()

@@ -1,4 +1,4 @@
-"""``papyrus proposals``: what each command sends, what it prints and how it fails."""
+"""``papyrus readers`` proposal commands: what each command sends, what it prints and how it fails."""
 
 from __future__ import annotations
 
@@ -32,11 +32,18 @@ class FakeClient:
         return self.answers.pop(0)
 
 
+# The words each command had as `papyrus proposals <old>`, and the `papyrus readers <new>` verb that runs the same function.
+READERS_VERBS = {"create": "file-proposal", "list": "list-proposals", "show": "show-proposal", "transition": "move-proposal", "approve": "approve-proposal",
+                 "decline": "decline-proposal", "override": "override-proposal", "pin": "pin-proposal", "unpin": "unpin-proposal", "hold": "hold-proposal",
+                 "release": "release-proposal", "exclude-votes": "exclude-votes", "undo-exclusion": "restore-votes", "needs-a-look": "list-vote-alerts",
+                 "publish": "publish-proposals"}
+
+
 def run(argv: list[str], client: FakeClient) -> tuple[int, str]:
     """The exit code and what was printed (an operator error goes to stderr and exits 2, with no traceback)."""
     out, err = io.StringIO(), io.StringIO()
-    with mock.patch.object(proposals_commands, "create_authoring_client", return_value=(client, {})), mock.patch("papyrus_content.cli.load_dotenv"), redirect_stdout(out), redirect_stderr(err):
-        code = papyrus_cli.main(["--allow-cross-root", "proposals", *argv])
+    with mock.patch.object(proposals_commands, "create_authoring_client", return_value=(client, {})), mock.patch("papyrus_content.env.load_dotenv"), redirect_stdout(out), redirect_stderr(err):
+        code = papyrus_cli.main(["--allow-cross-root", "readers", READERS_VERBS[argv[0]], *argv[1:]])
     return code, out.getvalue() + err.getvalue()
 
 

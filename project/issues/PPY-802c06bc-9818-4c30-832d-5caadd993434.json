@@ -1,0 +1,45 @@
+{
+  "id": "PPY-802c06bc-9818-4c30-832d-5caadd993434",
+  "title": "Publishing, scheduling, unpublishing, and automated announcements (including scheduled announcements list)",
+  "description": "## User story\nAs an editor working with an agent, I want to schedule, publish, unpublish, and refresh stories—and list, preview, audit, and control scheduled social announcements (especially seeing what announcements are scheduled, which the web console doesn't currently show)—all through the unified CLI and MCP grammar.\n\n## Requirements & acceptance criteria\n1. **Story publishing lifecycle**:\n   - `stories schedule-publish` (set/inspect/cancel a future publish time in the site's time zone)\n   - `stories request-publish` / `stories publish` (respecting existing publish gates and human approval rules)\n   - `stories unpublish` and `stories refresh` (re-render / refresh a page)\n2. **Automated announcements (X / social)**:\n   - `announcements list-scheduled` — list all upcoming scheduled announcements (story, scheduled time, text/preview, status) so editors and agents have full visibility.\n   - `announcements preview` (dry-run preview of what would be posted)\n   - `announcements history` (audit trail of posted/skipped/failed announcements)\n   - `announcements pause` / `announcements resume` / `announcements budget`",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "9df7dce2-2576-4478-b680-17248009a517",
+      "author": "home",
+      "text": "2026-12-08: automation and distribution groups on the unified grammar in PR #2208 (assignments, procedures, monitors read-only, announcements incl. list-scheduled, reviews incl. handoffs and publish approvals). Not done here: today/sites (in #2205), images/figures/guidelines (visuals slice), stories publishing (stories slice). Not released.",
+      "created_at": "2026-12-08T05:32:51.146950Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "26ab367d-d064-42d1-9aac-13d9d4136e0a",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2209: stories publish, unpublish, refresh-page, schedule-publish, cancel-schedule, delete. Not deployed.",
+      "created_at": "2026-12-08T05:41:39.091427Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "fdb2ed4f-42fe-44d1-8d2e-378968c39ea6",
+      "author": "home",
+      "text": "Verified live on Machines on Machines on 2026-12-08 in Ryan's acceptance run of the two-tool papyrus / papyrus_write MCP (5.176.1): progressive help (help, --help, guide), rename hints, sites list, announcements list-scheduled, procedures list, monitors list, system deployments status, system costs summary and positional stories show all work. The remaining defects from that run are tracked as PPY-df0e97, PPY-ae8c0a, PPY-e0e2aa and PPY-57d844 under PPY-6326a5.",
+      "created_at": "2026-12-08T20:58:16.179668Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-08T03:30:55.099331Z",
+  "updated_at": "2026-12-08T20:58:16.441696Z",
+  "closed_at": "2026-12-08T20:58:16.441656Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -62,9 +62,9 @@ def saved(context, story, language):
     put(context, language, "saved")
 
 
-@given('the translation of "{story}" into "{language}" is held with the reason "{reason}"')
-def held(context, story, language, reason):
-    put(context, language, "held", reason=reason)
+@given('the translation of "{story}" into "{language}" is waiting for budget with the reason "{reason}"')
+def waiting(context, story, language, reason):
+    put(context, language, "waiting", reason=reason)
 
 
 @given('the translation of "{story}" into "{language}" is published for source version {version:d}')
@@ -111,10 +111,10 @@ def exactly_one(context, count):
     assert len(context.states) == count and all(entry["state"] in lifecycle_state.STATES for entry in context.states.values()), context.states
 
 
-@then("the lifecycle says a held translation raises one flag and blocks only that translation")
+@then("the lifecycle has no stage for a held translation")
 def lifecycle_says(context):
-    held_stage = lifecycles.load("Translation").stage("held")
-    assert held_stage.nobody_acts == "flags" and "blocks only this translation" in (held_stage.why or ""), held_stage
+    stages = {stage.id for stage in lifecycles.load("Translation").stages}
+    assert "held" not in stages and stages == {"wanted", "translating", "ready", "published", "stale"}, stages
 
 
 @then("the site made exactly {count:d} point reads and listed no table")

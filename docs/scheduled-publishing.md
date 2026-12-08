@@ -66,11 +66,11 @@ If the publish is refused (an open checklist, a page the site cannot render), th
 * `publishItem` removes the schedules of the published version and of every older version of the Story (a schedule on a newer version stays). The answer carries `schedule.removed`. If removing fails the publish still happens and the answer says so (`schedule.error`); the leftover timer then finds its version already published and does nothing.
 * `unpublishItem` removes every schedule of the Story.
 * `papyrus stories retire` removes the Story's schedules first (through the same mutation) and stops before changing anything if it cannot. A dry run lists the `unschedule` step.
-* A publish made by the operator lane's local `ops content publish` (no content-actions function) cannot delete the timer; the version's fields remain until the timer fires, when the version is found published and the schedule is cleared.
+* A publish made by the operator lane's local `stories publish` (no content-actions function) cannot delete the timer; the version's fields remain until the timer fires, when the version is found published and the schedule is cleared.
 
 ## One operation table
 
-`story_schedule.OPERATIONS` has four operations. The `scheduleItem` mutation (content-actions, authorised like `publishItem`: editors and admins), `papyrus stories schedule` / `stories schedule-list` and the MCP tools `stories_schedule` / `stories_schedule_list` all run them, so they refuse in the same words.
+`story_schedule.OPERATIONS` has four operations. The `scheduleItem` mutation (content-actions, authorised like `publishItem`: editors and admins), `papyrus stories schedule-publish` / `stories list-scheduled` and the MCP tools `stories_schedule` / `stories_schedule_list` all run them, so they refuse in the same words.
 
 | Operation | Input | Answer |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ A refusal is `{ok: false, errors: [{code, message, ...}]}`. Codes: `not-allowed`
 
 ## Suggesting a time
 
-"Suggest a time" (the drawer button, `papyrus stories schedule-suggest`, the MCP tool `stories_schedule_suggest`, the `schedule_suggest` operation) learns from the publication's own rhythm. Code: `src/papyrus_content/publication_cadence.py`; specs: `features_backend/stories/scheduled-publishing-suggestion.feature`, `publication_cadence_test.py`.
+"Suggest a time" (the drawer button, `papyrus stories suggest-publish-time`, the MCP tool `stories_schedule_suggest`, the `schedule_suggest` operation) learns from the publication's own rhythm. Code: `src/papyrus_content/publication_cadence.py`; specs: `features_backend/stories/scheduled-publishing-suggestion.feature`, `publication_cadence_test.py`.
 
 * **Two small facts, each raised once per first publication.** When a Story is published for the first time (its Item row has no `publishedAt` yet: a new version of a Story that is already out, a translation and anything that is not a Story are not first publications) the `publishItem` action adds one to the counter of the hour of the week the publish fell in, in the publication's time zone (168 counters, Monday 00:00 is hour 0), and to the total, and sets the time of the first one once. It is one atomic `UpdateItem` on one item of the projection lock table (`publication-cadence#<store>#<zone>`), the small-state table the content-actions function already reads and updates, so it needs no new model, index or permission, and no Story is read. The key names the zone, so a zone change starts a new history in the new zone's hours. A site with no time zone or no lock table keeps none. If the write fails the publish still stands and the answer carries `cadence.error`.
 * **The suggestion.** The earliest whole hour after both now and the latest scheduled time plus the mean gap between first publications (the span from the first one to now, divided by the count), then the hour of the week with the most past publications among the 24 hours from there; the earliest of equals wins. A window with no past publication in any hour moves on a day at a time, so weekday-only publications skip a weekend. No fixed spacing and no fixed window: a publication that publishes hourly gets hourly slots, one that publishes twice a week gets that. The latest scheduled time is read from the schedule index (`scheduled` and `publishing` from now on); the Story named by `storyLineageId` is left out, because its own schedule is what the editor is about to move.

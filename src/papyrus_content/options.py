@@ -1,9 +1,13 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Mapping
 
 
-def parse_options(flags: list[str]) -> dict[str, Any]:
+def parse_options(flags: list[str], *, values: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """``--key value`` pairs and bare ``--key`` switches (a bare switch is ``True``). ``values`` names the flags of the command that take a value, each with what the
+    value is (``{"automation": "an automation ID"}``): one of them given bare is refused here, saying what it expects, instead of becoming ``True`` and travelling
+    on as the text "True"."""
+    values = values or {}
     options: dict[str, Any] = {}
     index = 0
     while index < len(flags):
@@ -13,6 +17,8 @@ def parse_options(flags: list[str]) -> dict[str, Any]:
         key = token[2:]
         next_value = flags[index + 1] if index + 1 < len(flags) else None
         if not next_value or next_value.startswith("--"):
+            if key in values:
+                raise ValueError(f"--{key} needs a value: {values[key]}.")
             options[key] = True
             index += 1
             continue

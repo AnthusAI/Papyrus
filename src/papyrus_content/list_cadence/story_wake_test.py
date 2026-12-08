@@ -135,3 +135,21 @@ def test_a_deliverys_approval_only_sends_what_is_due_and_reads_no_story():
     assert out["x_sent"] == ["announcement-1#x#handle#g1"] and (out["run_outcome"], out["run_outcome_reason"]) == ("acted", "sent")
     sent_rows.clear()
     assert (story_wake.send_only(SendOnly())["run_outcome"], story_wake.send_only(SendOnly())["run_outcome_reason"]) == ("nothing", "nothing_due")
+
+
+def test_a_wake_lists_what_it_wrote_for_undoing_the_run():
+    from papyrus_content.announcements.decisions import Outcome
+    from papyrus_content.list_cadence.announce import Result
+
+    both = [{"id": "d1", "channel": "email"}, {"id": "d2", "channel": "x"}]
+    made = Result(Outcome({"id": "a"}, both, True), "announced")
+    assert [(write["kind"], write["id"]) for write in worker.writes_of(made, [], "s")] == [("delivery_created", "d1"), ("delivery_created", "d2")]
+    added = Result(Outcome({"id": "a"}, both, False), "added", added=("x",))
+    assert [write["id"] for write in worker.writes_of(added, [], "s")] == ["d2"], "only the channel this wake added: the other Delivery is an earlier run's"
+    assert [(write["kind"], write["id"]) for write in worker.writes_of(made, [both[0]], "s")] == [("delivery_created", "d2"), ("delivery_sent", "d1")], "a Delivery that went is listed once, as sent"
+    cancelled = Result(None, "cancelled", cancelled=("issue-1",))
+    assert [(write["kind"], write["id"]) for write in worker.writes_of(cancelled, [], "s")] == [("not_reversible", "issue-1")]
+    redrafted = Result(None, "redrafted", worked=True)
+    assert [(write["kind"], write["id"]) for write in worker.writes_of(redrafted, [], "s")] == [("not_reversible", "s")]
+    assert worker.writes_of(Result(None, "nothing", code="no_list"), [], "s") == []
+    assert worker.writes_of(None, [{"id": "d9", "channel": "x"}]) == [{"kind": "delivery_sent", "id": "d9", "operation": "announce", "channel": "x"}]

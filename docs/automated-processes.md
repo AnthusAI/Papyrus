@@ -205,9 +205,9 @@ A definition never sets how far the agent may go. The rung, a pause, a budget an
 
 Core definitions ship in the engine (`src/papyrus_content/agent_definitions/core/`). A site adds its own complete definitions, or extends a core one with a file named for it that holds `extends`, `instructions` and further `mustNever` rules. A site can add and can do nothing else: it cannot change another field and it cannot remove a must-never rule.
 
-`papyrus agents validate --dir DIR [--core DIR]` checks a folder with no network, sign-in or model, and exits 2 with every problem named by definition and line. Specified in `agent-definition.feature`.
+`papyrus procedures validate-definitions --dir DIR [--core DIR]` checks a folder with no network, sign-in or model, and exits 2 with every problem named by definition and line. Specified in `agent-definition.feature`.
 
-A site's deploy applies the definitions (`papyrus agents apply`, slice D2): each becomes the registered copy on an automation named for it, created disabled, and one gone from Git is retired. It never writes the agent policy document, so a new agent arrives at `off`. See [Automations](automations.md#applying-the-definitions-the-deploy-does-it); specified in `agent-definitions-on-release.feature`.
+A site's deploy applies the definitions (`papyrus procedures apply-definitions`, slice D2): each becomes the registered copy on an automation named for it, created disabled, and one gone from Git is retired. It never writes the agent policy document, so a new agent arrives at `off`. See [Automations](automations.md#applying-the-definitions-the-deploy-does-it); specified in `agent-definitions-on-release.feature`.
 
 ## Restoring newsroom data
 
@@ -254,7 +254,7 @@ The same title is **not** identity. `title_candidate_key` exists only for the re
 
 ### The report
 
-`papyrus references duplicates [--format text|json] [--groups] [--skip-text-hashes]` is read-only. It lists the References, and the attachments unless `--skip-text-hashes` (captured-text hashes come from the `extracted_text` attachment of fully captured References), joins rows that share any key into groups, and prints: counts by key kind, groups across corpora, groups with differing curation statuses, groups holding an accepted row, rows with no key at all, and the same-title groups as **candidates**, with how many of those are not already one identity group. With `--groups` (text) or always (JSON) it lists the members. It writes nothing, and changes no relation, status or row. The reach of the text key is limited: most captured text lives in model attachments, not in `ReferenceAttachment`, so the text key sees only the older attachments.
+`papyrus references list-duplicates [--format text|json] [--groups] [--skip-text-hashes]` is read-only. It lists the References, and the attachments unless `--skip-text-hashes` (captured-text hashes come from the `extracted_text` attachment of fully captured References), joins rows that share any key into groups, and prints: counts by key kind, groups across corpora, groups with differing curation statuses, groups holding an accepted row, rows with no key at all, and the same-title groups as **candidates**, with how many of those are not already one identity group. With `--groups` (text) or always (JSON) it lists the members. It writes nothing, and changes no relation, status or row. The reach of the text key is limited: most captured text lives in model attachments, not in `ReferenceAttachment`, so the text key sees only the older attachments.
 
 ### Gaps this inventory found
 

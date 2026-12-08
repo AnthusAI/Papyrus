@@ -4,8 +4,8 @@
 made for a thing that did not happen. The rules are the ones the announce path runs, in the order it runs them, and each answer names its rule by a short code:
 
 1. ``announced``: the Story already has a live Delivery on the channel (the answer says its state and which Announcement).
-2. The channel's own rules (``CHANNEL_RULES``): for X, ``eligibility.verdict`` over the site's announcement settings (off, not a Story, retired, not published, type or
-   section not announced, below the bar).
+2. The channel's own rules (``CHANNEL_RULES``): for X, ``eligibility.verdict`` over the site's announcement rules, a list (off, not a Story, retired, not published, no rules, type or
+   section in no rule, below the bar of the rule that is for it, or came before that rule took effect). When a rule matches, the answer names it (``matchedRule``, its number, and ``ruleWords``); an announced Story's answer repeats the rule that announced it, as recorded with its Delivery.
 3. The floors under every policy (``intake.floor_refusal``): nothing under three stars, and a five only from a person.
 4. The source rule (``requireReviewedSource``): a person must have reviewed the Story on its current version.
 5. The review policy of the channel (``review_policy.choose``): a rung below ``prepare`` prepares no Delivery.
@@ -19,8 +19,8 @@ from typing import Any, Callable, Mapping
 
 from papyrus_content.agent_policy.resolve import PolicyState
 
-from .eligibility import StoryFacts, refusal
-from .intake import NOT_REVIEWED, ReviewStamps, floor_refusal
+from .eligibility import StoryFacts, refusal, verdict
+from .intake import NOT_REVIEWED, ReviewStamps, floor_refusal, with_review_time
 from .lines import STATE_SHOWN
 from .review_policy import choose
 
@@ -53,7 +53,12 @@ def explain(story: StoryFacts, settings: Mapping[str, Any], policy: PolicyState,
 def _answer(channel: str, story: StoryFacts, settings: Mapping[str, Any], policy: PolicyState, stamps: ReviewStamps, delivery: Mapping[str, Any] | None) -> dict[str, Any]:
     if delivery is not None:
         _, state = STATE_SHOWN.get(delivery["state"], ("", delivery["state"]))
-        return {"announced": True, "rule": ANNOUNCED, "words": f"Announced on {channel}: {state.lower()} (Announcement {delivery['announcement']}).", "delivery": delivery["id"]}
+        answer = {"announced": True, "rule": ANNOUNCED, "words": f"Announced on {channel}: {state.lower()} (Announcement {delivery['announcement']}).", "delivery": delivery["id"]}
+        if delivery.get("rule"):
+            answer.update({"ruleWords": delivery["rule"], "words": f"{answer['words']} {delivery['rule']}"})
+        return answer
+    if settings.get("requireReviewedSource"):
+        story = with_review_time(story, stamps)   # on a site that announces reviewed Stories only, the person's review is part of when the Story became announceable (PPY-ddbda4)
     rule = CHANNEL_RULES.get(channel)
     stopped = rule(story, settings) if rule else None
     if stopped:
@@ -67,20 +72,36 @@ def _answer(channel: str, story: StoryFacts, settings: Mapping[str, Any], policy
     choice = choose(policy, channel=channel, kind=STORY_PUBLISHED)
     if not choice.prepares:
         return {"announced": False, "rule": "no_delivery", "words": str(choice.reason)}
-    return {"announced": False, "rule": WOULD_ANNOUNCE, "words": f"Nothing stops it: it is announced on {channel} when the announce agent next runs ({choice.approval} review)."}
+    matched = verdict(story, settings) if channel == X else None
+    answer = {"announced": False, "rule": WOULD_ANNOUNCE, "words": f"Nothing stops it: it is announced on {channel} when the announce agent next runs ({choice.approval} review)."}
+    if matched is not None and matched.eligible:
+        answer.update({"matchedRule": matched.rule, "ruleWords": matched.words, "words": f"{matched.words} {answer['words']}"})
+    return answer
 
 
 def explain_delivery(row: Mapping[str, Any], examples: list[Mapping[str, Any]]) -> dict[str, Any]:
     """Why a draft reads the way it does: what it was written under, as the Delivery recorded it. The Story's version, the model, every guideline layer it read (scope, item, version and
     hash) and every example it read (the Delivery of each, with whether it is still on). A Delivery drafted before this was recorded says so instead of guessing. Reads nothing else."""
+    from .records import json_list
     from .x_announce import recorded_inputs
 
     inputs = recorded_inputs(row)
+    hashtags = next((check for check in json_list(row.get("checks")) if check.get("name") == "hashtags"), None)
     if inputs is None:
         return {"delivery": row["id"], "recorded": False, "words": f"{row['id']} was written before drafts recorded what they read, so there is nothing to list.",
-                "guidelineLayers": [], "examples": []}
+                "guidelineLayers": [], "examples": [], "hashtags": hashtags}
     by_id = {example["id"]: example for example in examples}
     read = [{"delivery": found, "state": by_id.get(found, {}).get("exampleState") or "gone", "scope": by_id.get(found, {}).get("exampleScope")} for found in inputs.get("examples") or []]
     layers = list(inputs.get("guidelineLayers") or [])
     return {"delivery": row["id"], "recorded": True, "storyVersion": inputs.get("storyVersion"), "model": inputs.get("model"), "guidelineLayers": layers, "examples": read,
-            "words": f"{row['id']} was drafted from version {inputs.get('storyVersion')} of the Story under {len(layers)} guideline layer{'s' if len(layers) != 1 else ''} and {len(read)} example{'s' if len(read) != 1 else ''}."}
+            "hashtags": hashtags,
+            "words": f"{row['id']} was drafted from version {inputs.get('storyVersion')} of the Story under {len(layers)} guideline layer{'s' if len(layers) != 1 else ''} and {len(read)} example{'s' if len(read) != 1 else ''}."
+                     + (" " + hashtag_words(hashtags) if hashtags else "")}
+
+
+def hashtag_words(record: Mapping[str, Any]) -> str:
+    """What the Delivery recorded about its hashtags (``hashtags.hashtag_check``), in a sentence: the candidates with their posts in the last 7 days, the bar and what was chosen."""
+    counted = ", ".join(f"{found['tag']} ({'not counted' if found.get('posts') is None else found['posts']})" for found in record.get("candidates") or [])
+    chosen = ", ".join(record.get("chosen") or []) or "none"
+    stopped = f" Counting stopped: {record['lookupError']}." if record.get("lookupError") else ""
+    return f"Hashtag candidates and their posts in the last 7 days: {counted}. A hashtag needs at least {record.get('threshold')}; chosen: {chosen}.{stopped}"

@@ -66,15 +66,22 @@ def story_versions(client, lineage_id: str) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda row: int(row.get("versionNumber") or 0), reverse=True)
 
 
+def working_rows(versions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The version rows a Story can be read and changed through: the one marked ``current``. A Story that was created and never saved has only its first version,
+    which ``create_story`` writes as ``draft``; that row is the working record until the first save makes a ``current`` one (the editor and ``current_story_version``
+    treat it the same way). A published Story's versions are all ``current`` or ``superseded``, so this never offers a draft beside a current version."""
+    return [row for row in versions if row.get("versionState") == "current"] or [row for row in versions if row.get("versionState") == "draft"]
+
+
 def _current_of(versions: list[dict[str, Any]]) -> dict[str, Any]:
     """The working record: the row marked current (the most recently touched one if a muddled lineage has several)."""
     pool = [row for row in versions if row.get("versionState") == "current"] or versions
     return max(pool, key=lambda row: (str(row.get("versionCreatedAt") or ""), int(row.get("versionNumber") or 0)))
 
 
-def current_story_version(client, lineage_id: str) -> dict[str, Any]:
-    """The working (latest draft) record of the story: the one marked current, not the highest version number."""
-    versions = story_versions(client, lineage_id)
+def current_story_version(client, lineage_id: str, versions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """The working (latest draft) record of the story: the one marked current, not the highest version number. ``versions`` is the story's versions when the caller has already read them."""
+    versions = story_versions(client, lineage_id) if versions is None else versions
     if not versions:
         raise ValueError(f"No story found for lineage {lineage_id}.")
     return _current_of(versions)
@@ -85,13 +92,13 @@ def latest_story_version(client, lineage_id: str) -> dict[str, Any]:
     return current_story_version(client, lineage_id)
 
 
-def published_story_version(client, lineage_id: str) -> dict[str, Any] | None:
-    """The record whose text is live (the source of the lineage's PublishedItem), or None when it is not published."""
+def published_story_version(client, lineage_id: str, versions: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+    """The record whose text is live (the source of the lineage's PublishedItem), or None when it is not published. ``versions`` is the story's versions when the caller has already read them."""
     published = client.get_record("PublishedItem", published_item_id_for(lineage_id))
     if published is None:
         return None
     source_id = published.get("sourceItemId")
-    return next((row for row in story_versions(client, lineage_id) if row["id"] == source_id), None)
+    return next((row for row in (story_versions(client, lineage_id) if versions is None else versions) if row["id"] == source_id), None)
 
 
 def plan_version_repair(client, lineage_id: str) -> list[dict[str, Any]]:
@@ -179,11 +186,11 @@ def save_story_version(
 ) -> dict[str, Any]:
     """Records the next draft version of a story and marks the previous latest version superseded.
 
-    ``media_rows`` maps the new version's id to the ``MediaAsset`` rows to store on it (``stories save-version --images``).
+    ``media_rows`` maps the new version's id to the ``MediaAsset`` rows to store on it (``stories save-revision --images``).
     ``item_type`` gives the new version another Story type (the type is a field of the version, not of the lineage); the published version keeps the
     type it was published with, so the live address does not move until the new version is published.
     ``measurements`` (``story_measure.story_measurements``) are kept in the new version's metadata; a version saved without them has none, never the previous version's.
-    ``overrides`` replaces columns of the new row (``papyrus pod load`` sets the section this way); ``metadata_updates`` replaces keys of the new version's metadata.
+    ``overrides`` replaces columns of the new row (``papyrus pods load`` sets the section this way); ``metadata_updates`` replaces keys of the new version's metadata.
 
     When supplied, ``expected_current_id`` requires ``atomic_persist``. The hook must
     atomically check the exact lineage and current state, require the new ID to be
@@ -199,7 +206,7 @@ def save_story_version(
     if (expected_current_id is None) != (atomic_persist is None):
         raise ValueError("Expected current version and atomic persistence must be supplied together.")
     if expected_current_id is not None:
-        current = [row for row in versions if row.get("versionState") == "current"]
+        current = working_rows(versions)
         if len(current) != 1 or current[0]["id"] != expected_current_id:
             raise ValueError("stale_version: The current Story changed; reload it before saving.")
     next_number = max(int(row.get("versionNumber") or 1) for row in versions) + 1
@@ -376,8 +383,12 @@ STAGE_MOVES_KEY = "stageMoves"
 MAX_STAGE_MOVES = 20
 
 
-def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason: str | None = None, now: str | None = None) -> dict[str, Any]:
-    """Moves a story to a board stage (the Item stage update a card move makes). The move is recorded on the Item version's metadata (``stageMoves``), never as a Message."""
+def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason: str | None = None, now: str | None = None,
+                     persist: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+    """Moves a story to a board stage (the Item stage update a card move makes). The move is recorded on the Item version's metadata (``stageMoves``), never as a Message.
+
+    ``persist`` receives the one update to write (the row's id and the changed fields) in place of ``client.update_record("Item", ...)``: the stories commands pass a
+    write that is conditional on the version and revision the caller read."""
     require_content_item_stage(stage)
     latest = latest_story_version(client, lineage_id)
     previous = latest.get("stage") or "idea"
@@ -389,7 +400,11 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
     moves = [move for move in metadata.get(STAGE_MOVES_KEY) or [] if isinstance(move, dict)]
     moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason})
     metadata[STAGE_MOVES_KEY] = moves[-MAX_STAGE_MOVES:]
-    client.update_record("Item", {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)})
+    update = {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)}
+    if persist is not None:
+        persist(update)
+    else:
+        client.update_record("Item", update)
     from .story_checklist import sync_quietly
 
     sync_quietly(client, lineage_id)   # a change: the checklist catches up with the template and the evidence

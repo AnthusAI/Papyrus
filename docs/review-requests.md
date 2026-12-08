@@ -44,7 +44,7 @@ An answer's note (and a draft's Why, kept on its link and in the answer's `draft
 
 Nothing is checked on read and nothing polls. Raising a soft review with a deadline sets one follow-up timer ([follow-up timers](follow-up-timers.md#soft-review-deadlines-ppy-9b8e59)); a soft review with a deadline is refused when the caller has no timers to set. At the deadline the timer's wake starts the engine procedure `review_deadline` with no adopted agent, which reads the request again and, only if it still waits for that deadline, records `timed_out` ("proceeded without review") in one write conditional on `state = open`. An answer or a withdrawal before the deadline clears `dueAt` (and the timer, when the caller holds the site's timers), so the wake does nothing. A deadline whose wake was lost is Overdue on Today and its wake is sent again with the same key.
 
-Every read goes to the index `reviewRequestsByState` (`listReviewRequestsByReviewStateKeyAndUpdatedAt`): `list_reviews` reads the partition of the state it is asked for (each state's partition when none is named), steering reads the answered partition, the curation flag the open one, and the Notification Center reads every open request and the decided ones most recently decided first. The publish gate reads its requests by id, and recipient rules are read by id (their ids are their scope and key). Nothing lists the table, except `papyrus reviews index-backfill`, run once per site when it takes the index ([releasing](releasing.md#review-request-deadlines-are-timers-the-state-index-ppy-9b8e59)).
+Every read goes to the index `reviewRequestsByState` (`listReviewRequestsByReviewStateKeyAndUpdatedAt`): `list_reviews` reads the partition of the state it is asked for (each state's partition when none is named), steering reads the answered partition, the curation flag the open one, and the Notification Center reads every open request and the decided ones most recently decided first. The publish gate reads its requests by id, and recipient rules are read by id (their ids are their scope and key). Nothing lists the table, except `papyrus reviews backfill-state-index`, run once per site when it takes the index ([releasing](releasing.md#review-request-deadlines-are-timers-the-state-index-ppy-9b8e59)).
 
 ## Python library (`papyrus_content.review_requests`)
 
@@ -102,11 +102,11 @@ papyrus reviews raise --subject-type T --subject-id ID --mode flag|soft_review|h
 papyrus reviews answer --id ID --decision approve|acknowledge|reject|feedback [--feedback TEXT] [--steer adjust|not_this_kind]
 papyrus reviews withdraw --id ID [--note TEXT]
 papyrus reviews wait --id ID [--poll-seconds N] [--max-wait-seconds N]
-papyrus reviews steering [--raised-by NAME] [--all]        # unapplied steering, for a step to read
-papyrus reviews applied --id ID --run RUN_ID
-papyrus reviews recipients [--mode M] [--automation A]     # who would be told
-papyrus reviews recipients --set --scope default|mode|automation [--key K] [--roles editor,admin] [--emails a@x,b@y]
-papyrus reviews index-backfill [--apply]                   # once per site, when it takes the state index
+papyrus reviews list-steering [--raised-by NAME] [--all]        # unapplied steering, for a step to read
+papyrus reviews mark-applied --id ID --run RUN_ID
+papyrus reviews show-recipients [--mode M] [--automation A]     # who would be told
+papyrus reviews show-recipients --set --scope default|mode|automation [--key K] [--roles editor,admin] [--emails a@x,b@y]
+papyrus reviews backfill-state-index [--apply]                   # once per site, when it takes the state index
 ```
 
 ## The publish gate
@@ -119,13 +119,13 @@ A site that sets its [publish approval](how-a-publish-flows.md#a-site-can-requir
 | `subject` | `{type: story, id: <lineage id>}`; the item record is a link. |
 | `mode`, `raisedBy` | `hard_gate`, `publish-gate`. |
 
-Approve it and the caller's next publish goes through (nothing publishes at the moment of approval). Reject it, or answer with feedback, and the version stays unpublished with the code `approval-rejected` until its text changes. A person\'s own publish settles an open request as approved, recorded as `approver: person`. Under `required` only a person\'s approval counts: an answer whose `by` starts with `agent:` is read as an agent\'s and does not open the gate. The setting is an enum that can grow (delegated approval, where an editor agent may approve after a person\'s first refusal lapses, is a separate task), and each approval records its approver kind. The code is `src/papyrus_content/publish_gate.py`; the setting is read and set with `papyrus ops content publish-gate show|set`.
+Approve it and the caller's next publish goes through (nothing publishes at the moment of approval). Reject it, or answer with feedback, and the version stays unpublished with the code `approval-rejected` until its text changes. A person\'s own publish settles an open request as approved, recorded as `approver: person`. Under `required` only a person\'s approval counts: an answer whose `by` starts with `agent:` is read as an agent\'s and does not open the gate. The setting is an enum that can grow (delegated approval, where an editor agent may approve after a person\'s first refusal lapses, is a separate task), and each approval records its approver kind. The code is `src/papyrus_content/publish_gate.py`; the setting is read and set with `papyrus system config show|set`.
 
 ## Recipients (site configuration, no code change)
 
 `ReviewRecipientRule` rows, resolved most specific first: the automation's rule, then the mode's, then the `default` rule, then the site
 owner (`PAPYRUS_SITE_OWNER_EMAIL`), and if that is not set, the site's admins. A rule lists roles (`editor`, `admin`, resolved to the active
-holders in the site's user list) and optional extra emails. Change them with `papyrus reviews recipients --set`. Addresses live in the
+holders in the site's user list) and optional extra emails. Change them with `papyrus reviews show-recipients --set`. Addresses live in the
 site's data, never in the repository.
 
 ## Email
@@ -136,6 +136,6 @@ sender. The recipient resolution above is ready for it.
 
 ## What a site must deploy or configure
 
-* Deploy the data API (the three new models). No other infrastructure. A site that takes the state index runs `papyrus reviews index-backfill --apply` once.
+* Deploy the data API (the three new models). No other infrastructure. A site that takes the state index runs `papyrus reviews backfill-state-index --apply` once.
 * Optionally set recipient rules and `PAPYRUS_SITE_OWNER_EMAIL` (only used when email is added).
 * Editors and admins already in the user list can answer; no new groups.

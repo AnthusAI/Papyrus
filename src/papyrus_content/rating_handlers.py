@@ -1,6 +1,6 @@
 """The rating operations on the signed-in lane (PPY-d85860 slice L1, PPY-e61642 slice L2).
 
-``ratings_set`` is a person's rating, the editor's value as ``papyrus stories set-stars`` sets it. A machine never writes a rating: an agent's call is
+``ratings_set`` is a person's rating, the editor's value as ``papyrus stories set-rating`` sets it. A machine never writes a rating: an agent's call is
 refused here at every rung, whatever the gate allows (the hard floor of architecture section 5.4). An agent *suggests* with ``ratings_suggest``: three or
 four stars, or five for a five-star candidate, beside the rating and never in it, and never on a Story somebody rated. ``ratings_confirm`` is a person
 deciding a suggestion: the suggested stars, or others, become that person's rating. ``ratings_suggestions_review`` raises the day's one grouped soft

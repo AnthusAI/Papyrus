@@ -11,10 +11,12 @@ from typing import TYPE_CHECKING, Any, Mapping
 
 from papyrus_content import console_links
 
-from . import budget as budget_module, link_reads
+from . import budget as budget_module
+from . import link_reads
+from .channel import native_image_upload_supported
 from .deliveries import Deliveries
 from .drafting import DraftRefused, draft_announcement
-from .eligibility import refusal
+from .eligibility import verdict
 from .post import tagged_link
 from .records import ATTEMPT_SENT, BLOCKED, attempt_log
 from .rules import OFF, SettingsIncomplete, money
@@ -42,15 +44,36 @@ def _release(services: Services, by: str) -> list[dict[str, Any]]:
     return resume_blocked(services.deliveries, services.control, by=by)
 
 
-def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) -> dict[str, Any]:
-    """Apply flat changes to the settings document, which checks every rule (``settings.AnnouncementSettings.save``) and raises ``AnnouncementError`` with a plain
-    sentence. Deliveries that waited on a guard are put back when the change lifts it (a bigger budget, a connected account, a billing cycle day)."""
+def edited_rules(current: list[dict[str, Any]], changes: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The rule list after the changes. ``rules`` replaces the whole list and is given alone; otherwise ``changeRules`` and ``removeRules`` name rules by their number in ``current``
+    (as ``settings show`` lists them), and are applied as changes, then removals, then ``addRules`` at the end. A number that is not a rule is refused in words, nothing is guessed."""
+    if "rules" in changes:
+        if any(name in changes for name in ("addRules", "changeRules", "removeRules")):
+            raise AnnouncementError("rules_invalid", "Give the whole list of rules on its own, or give changes to it (add, change, remove), not both.")
+        return list(changes["rules"] or [])
+    rules = [dict(rule) for rule in current]
+
+    def numbered(value: Any) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= len(current):
+            known = f"the rules are numbered 1 to {len(current)}" if current else "there are no rules yet"
+            raise AnnouncementError("rule_not_found", f"There is no rule {value!r}: {known}.")
+        return value
+
+    for change in changes.get("changeRules") or []:
+        number = numbered(change.get("rule"))
+        rules[number - 1] = {**rules[number - 1], **{name: value for name, value in change.items() if name != "rule"}}
+    removed = {numbered(number) for number in changes.get("removeRules") or []}
+    kept = [rule for number, rule in enumerate(rules, 1) if number not in removed]
+    return kept + [dict(rule) for rule in changes.get("addRules") or []]
+
+
+def proposed_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
+    """The whole settings document the changes ask for, not yet checked or saved."""
     document = services.control.settings.read()
-    proposed = {**document, "rules": dict(document["rules"])}
-    for name in ("minStars", "storyTypes", "sections", "requireReviewedSource"):
-        if name in changes:
-            proposed["rules"][name] = changes[name]
-    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows"):
+    proposed = dict(document)
+    if any(name in changes for name in ("rules", "addRules", "changeRules", "removeRules")):
+        proposed["rules"] = edited_rules(document["rules"], changes)
+    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource", "requireNativeImage"):
         if name in changes:
             proposed[name] = changes[name]
     if "spacing" in changes:
@@ -67,16 +90,42 @@ def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) 
         if amount is None:
             raise AnnouncementError("budget_invalid", "The budget is an amount of money, zero or more, per X billing cycle.")
         proposed["budget"] = float(amount)
+    return proposed
+
+
+def _check_native_image_connection(services: Services, proposed: Mapping[str, Any]) -> None:
+    """Do not enable native image delivery until the existing OAuth grant includes upload scope."""
+    if not proposed.get("requireNativeImage"):
+        return
+    if not native_image_upload_supported():
+        raise AnnouncementError("native_image_unsupported", "The installed Caducus release cannot attach required native cover images yet. No post was sent.")
+    scopes = set(services.control.connection().get("scopes") or ())
+    if "media.write" not in scopes:
+        raise AnnouncementError("media_scope_needed", "Reconnect the connected X account and grant media.write before requiring native cover images. No post was sent.")
+
+
+def check_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
+    """The settings the changes would make, every rule checked and each rule's ``effectiveFrom`` set as a save would set it; nothing is written (``settings check``, ``settings set --dry-run``)."""
+    proposed = proposed_settings(services, changes)
+    _check_native_image_connection(services, proposed)
+    return services.control.settings.checked(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
+
+
+def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) -> dict[str, Any]:
+    """Apply flat changes to the settings document, which checks every rule (``settings.AnnouncementSettings.save``) and raises ``AnnouncementError`` with a plain
+    sentence. Deliveries that waited on a guard are put back when the change lifts it (a bigger budget, a connected account, a billing cycle day)."""
+    proposed = proposed_settings(services, changes)
+    _check_native_image_connection(services, proposed)
     services.control.settings.save(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
     return {"settings": services.control.settings.read(), "released": _release(services, by)}
 
 
-def pause_announcements(services: Services, *, by: str) -> dict[str, Any]:
-    return services.control.settings.manual_pause(True, by)
+def pause_announcements(services: Services, *, by: str, reason: str | None = None) -> dict[str, Any]:
+    return services.control.settings.manual_pause(True, by, reason)
 
 
-def resume_announcements(services: Services, *, by: str) -> dict[str, Any]:
-    document = services.control.settings.manual_pause(False, by)
+def resume_announcements(services: Services, *, by: str, reason: str | None = None) -> dict[str, Any]:
+    document = services.control.settings.manual_pause(False, by, reason)
     return {"released": _release(services, by), "settings": document}
 
 
@@ -84,18 +133,19 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
     """The exact post a Story would get, from the same drafting and checks, writing nothing and sending nothing. Spends one model call."""
     settings = current(services)
     story = services.x.story(lineage_id)
-    stopped = refusal(story, {**settings, "mode": settings["mode"] if settings["mode"] != OFF else "dry_run"})
-    eligible, reason = (True, "eligible") if stopped is None else (False, stopped[0])
+    decision = verdict(story, {**settings, "mode": settings["mode"] if settings["mode"] != OFF else "dry_run"})
+    eligible, reason = decision.eligible, decision.reason
     link = tagged_link(services.x.site_origin().rstrip("/") + story.path)
     learned = services.x.learned() if services.x.learned is not None else None
     try:
         draft = draft_announcement(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=services.x.rule_lane,
                                    model=services.x.model, learned=learned.prompt if learned else "",
-                                   hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None)
+                                   hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None, activity=services.x.activity,
+                                   previous=services.x.said(story) if services.x.said else None)
     except DraftRefused as refused:
-        return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "text": "", "post": "", "link": link, "weight": 0, "checks": [], "passed": False,
+        return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": "", "post": "", "link": link, "weight": 0, "checks": [], "passed": False,
                 "failures": [str(refused)], "sent": False}
-    return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "text": draft.text, "post": draft.post, "link": link,
+    return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": draft.text, "post": draft.post, "link": link,
             "weight": draft.weight, "checks": draft.checks, "passed": draft.passed, "failures": draft.failures, "sent": False, "hashtags": draft.hashtags}
 
 

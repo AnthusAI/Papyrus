@@ -63,7 +63,7 @@ locally"). Nothing is stored in `.env`.
 Smoke-check the authoring credentials before mutating data:
 
 ```bash
-poetry run papyrus ops content inspect
+poetry run papyrus system config check-access
 ```
 
 ## Steering Config And S3 Corpus Rules
@@ -78,7 +78,7 @@ should be mirrored to S3 beside corpus data. CLI config resolution order is:
 Materialize configured corpora into GraphQL after changing config:
 
 ```bash
-poetry run papyrus ops categories import-config --config corpora/papyrus-steering.yml
+poetry run papyrus knowledge topics import-config --config corpora/papyrus-steering.yml
 ```
 
 The production Amplify Storage bucket owns private corpus prefixes:
@@ -98,11 +98,11 @@ Before a worker claims analysis work, verify that local corpus, S3 corpus, and
 GraphQL reference state agree:
 
 ```bash
-poetry run papyrus ops corpora worker-bootstrap \
+poetry run papyrus system corpora bootstrap-worker \
   --config <steering.yml> \
   --json
 
-poetry run papyrus ops corpora status \
+poetry run papyrus system corpora check-local \
   --config <steering.yml> \
   --corpus-key <corpus-key> \
   --json
@@ -131,7 +131,7 @@ can add more ignored terms from `/newsroom/topics`; export active rules before a
 new analysis cycle with:
 
 ```bash
-poetry run papyrus ops categories export-lexical-steering \
+poetry run papyrus knowledge topics export-lexical-steering \
   --output /tmp/papyrus-lexical-steering.json
 ```
 
@@ -149,17 +149,17 @@ created.
 Validate and inspect the YAML-backed profiles:
 
 ```bash
-poetry run papyrus analysis validate-profiles \
+poetry run papyrus system analysis validate-profiles \
   --profiles corpora/papyrus-analysis-profiles.yml
 
-poetry run papyrus analysis profiles \
+poetry run papyrus system analysis list-profiles \
   --profiles corpora/papyrus-analysis-profiles.yml
 ```
 
 Preview the exact Biblicus command plan before creating work:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profile canonical-topic-classifier \
   --corpus-key AI-ML-research \
   --override bertopic_analysis.parameters.nr_topics=14
@@ -168,7 +168,7 @@ poetry run papyrus analysis reindex-plan \
 Create live work only after the preview is acceptable:
 
 ```bash
-poetry run papyrus analysis create-reindex-assignment \
+poetry run papyrus --auth iam system analysis create-reindex-assignment \
   --profile canonical-topic-classifier \
   --corpus-key AI-ML-research \
 
@@ -177,14 +177,14 @@ poetry run papyrus analysis create-reindex-assignment \
 Execute claimed analysis work from assignment metadata (worker/operator path):
 
 ```bash
-poetry run papyrus analysis execute-assignment \
+poetry run papyrus --auth iam system analysis run-assignment \
   --assignment <analysis-assignment-id>
 ```
 
 Run immediate assignment-backed execution in one step:
 
 ```bash
-poetry run papyrus analysis run-now \
+poetry run papyrus --auth iam system analysis run-profile \
   --profile canonical-topic-classifier \
   --corpus-key AI-ML-research \
   --override bertopic_analysis.parameters.nr_topics=14
@@ -234,24 +234,24 @@ promotion supersedes the previous current version.
 Create and edit a draft:
 
 ```bash
-poetry run papyrus knowledge topics draft-create \
+poetry run papyrus knowledge topics create-draft \
   --from-category-set <current-category-set-id> \
   --title "Topic sculpting draft" \
 
 
-poetry run papyrus knowledge topics draft-add-topic \
+poetry run papyrus knowledge topics add-draft-topic \
   --category-set <draft-category-set-id> \
   --display-name "Agent Tooling" \
   --short-title "Tools" \
   --subtitle "Tool use" \
 
 
-poetry run papyrus knowledge topics draft-update-topic \
+poetry run papyrus knowledge topics update-draft-topic \
   --category <category-id-or-key> \
   --display-name "Clearer topic name" \
 
 
-poetry run papyrus knowledge topics draft-archive-topic \
+poetry run papyrus knowledge topics archive-draft-topic \
   --category <category-id-or-key> \
 
 ```
@@ -260,14 +260,14 @@ Manual reference labels are immediate authoritative labels. They are allowed
 only for current accepted `Reference` rows:
 
 ```bash
-poetry run papyrus references label \
+poetry run papyrus references add-label \
   --reference <reference-id-or-external-item-id> \
   --category <category-key-or-lineage-id> \
   --category-set <draft-or-current-category-set-id> \
   --note "Why this reference is a good seed example." \
 
 
-poetry run papyrus references labels --reference <reference-id-or-item-id>
+poetry run papyrus references list-labels --reference <reference-id-or-item-id>
 ```
 
 Export the strict Biblicus seed manifest from authoritative labels, then pass it
@@ -280,7 +280,7 @@ poetry run papyrus knowledge topics export-classifier-seed-manifest \
   --corpus-key <corpus-key> \
   --output .papyrus-runs/<run-id>/seed-manifest.json
 
-poetry run papyrus analysis preview-reindex \
+poetry run papyrus system analysis preview-reindex \
   --profile canonical-topic-classifier \
   --corpus-key <corpus-key> \
   --override seedManifestPath=.papyrus-runs/<run-id>/seed-manifest.json
@@ -289,7 +289,7 @@ poetry run papyrus analysis preview-reindex \
 Promote only when the draft is ready to become the accepted publication basis:
 
 ```bash
-poetry run papyrus knowledge topics draft-promote \
+poetry run papyrus knowledge topics promote-draft \
   --category-set <draft-category-set-id> \
 
 ```
@@ -300,7 +300,7 @@ Prefer the repeatable cycle command over hand-running every step:
 
 ```bash
 export BIBLICUS_WORKDIR="<path-to-directory-holding-corpora>"
-poetry run papyrus ops categories run-curation-cycle --config corpora/papyrus-steering.yml
+poetry run papyrus knowledge topics run-curation-cycle --config corpora/papyrus-steering.yml
 ```
 
 For a reference-ingest task, this cycle is the normal production GraphQL import
@@ -312,7 +312,7 @@ The cycle does not sync S3. If local corpus files or Biblicus artifacts changed,
 sync the configured corpus working copy to its private S3 prefix first, with
 `aws s3 sync --dryrun` reviewed before the real sync.
 
-`analysis run-now` and `analysis execute-assignment` pull from S3 automatically
+`system analysis run-profile` and `system analysis run-assignment` pull from S3 automatically
 when the local catalog is missing or stale (`corpora sync-from-cloud`
 semantics). Pass `--skip-sync-from-cloud` to skip or `--sync-from-cloud` to
 force a pull before Biblicus runs.
@@ -348,13 +348,13 @@ dependencies.
 Import the configured corpus records:
 
 ```bash
-poetry run papyrus ops categories import-config --config corpora/papyrus-steering.yml
+poetry run papyrus knowledge topics import-config --config corpora/papyrus-steering.yml
 ```
 
 Import steering artifacts for one configured corpus:
 
 ```bash
-poetry run papyrus ops categories import-steering \
+poetry run papyrus knowledge topics import-steering \
   --config corpora/papyrus-steering.yml \
   --corpus-key AI-ML-research
 ```
@@ -366,11 +366,11 @@ poetry run papyrus knowledge topics export-category-set \
   --category-set <category-set-id> \
   --output /tmp/accepted-category-set.json
 
-poetry run papyrus ops categories export-category-tree \
+poetry run papyrus knowledge topics export-category-tree \
   --category-set <category-set-id> \
   --output /tmp/accepted-category-tree.json
 
-poetry run papyrus ops categories export-steering-feedback \
+poetry run papyrus knowledge topics export-steering-feedback \
   --category-set <category-set-id> \
   --output /tmp/papyrus-steering-feedback.json
 ```
@@ -419,7 +419,7 @@ Import a projection with config-derived corpus ids:
 
 ```bash
 cd <papyrus-checkout>
-poetry run papyrus ops categories import-projection \
+poetry run papyrus knowledge topics import-projection \
   --config corpora/papyrus-steering.yml \
   --target-corpus-key AI-ML-history \
   --authority-corpus-key AI-ML-research \

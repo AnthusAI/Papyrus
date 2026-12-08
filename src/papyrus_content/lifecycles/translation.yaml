@@ -2,8 +2,9 @@ schemaVersion: 1
 record: Translation
 title: Translation
 summary: >-
-  A published Story in a site with other languages has one translation for each language, and each is in exactly one state: wanted, translating, held, ready, published or
-  stale. A source edit marks only the changed blocks stale; a block a person corrected is pinned and never overwritten; a hold flags once and blocks only that translation.
+  A published Story in a site with other languages has one translation for each language, and each is in exactly one state: wanted, translating, ready, published or
+  stale. A source edit marks only the changed blocks stale; a block a person corrected is pinned until its English changes; no translation is held or failed: the translator
+  agent revises against the checks until it judges the translation done, and a run that reaches its budget waits and resumes.
 stages:
   - id: wanted
     title: Wanted
@@ -19,22 +20,13 @@ stages:
     person: never
     nobodyActs:
       kind: moves_on
-      text: The run translates the changed blocks only and ends in held or ready; a run that dies is wanted again.
-  - id: held
-    title: Held
-    mover: translate
-    person: always
-    why: A quotation, a faithfulness error or a predicted cost above the ceiling needs a person; the hold raises one flag and blocks only this translation.
-    text: Every other language and every other Story goes on.
-    nobodyActs:
-      kind: flags
-      text: The hold raises one flag for the translation and waits for a person's answer. It never blocks the queue and a held translation is never run again by a machine.
+      text: The translator agent translates the changed blocks only, then revises against the checks' findings (dismissing, with a reason, any it judges wrong) until it declares the translation done, and the run ends in ready. A run that reaches its budget waits and resumes where it stopped; a run that dies is wanted again.
   - id: ready
     title: Ready
     mover: translate
     person: by_policy
     rung: publish_soft
-    text: The translation is saved and passed its checks. Below the rung publish_soft a person publishes it; at that rung it is published unless it is held.
+    text: The translation is saved, since the translator agent declared it done and every check that blocks was fixed or dismissed with a recorded reason. Below the rung publish_soft a person publishes it; at that rung it is published.
     nobodyActs:
       kind: stays
       counted: true

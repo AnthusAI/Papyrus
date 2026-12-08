@@ -1,10 +1,10 @@
 /**
- * The rating agent's daily review of suggested ratings (`rr-ratings-<day>`, raised by `ratings suggestions-review`), answered one Story at a time.
+ * The rating agent's daily review of suggested ratings (`rr-ratings-<day>`, raised by `stories raise-rating-review`), answered one Story at a time.
  *
  * Each Story is a row: its title, the suggested stars, whether it is a five-star candidate, and the agent's one-line reason, all kept on the
  * request's story link under `rating` (src/papyrus_content/rating_suggestions.py). A person answers a row by using the suggested stars, giving
  * other stars (1 to 5), or leaving it. Only a person rates: the stars are written by the editors' own `setItemStars`, the same path
- * `papyrus ratings confirm` takes, and the row only records what the person chose. The request is answered when every row is, or when the
+ * `papyrus stories confirm-rating` takes, and the row only records what the person chose. The request is answered when every row is, or when the
  * person dismisses it; the generic Accept and Reject are never offered for it. Pure functions only, so the page and its tests share them.
  */
 import { reviewStateKey, type ReviewRequest } from "./review-requests";

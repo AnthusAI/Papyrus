@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "17fb6e64-7a58-4d70-a2b9-53f48451eee4",
+  "issue_id": "PPY-3a2fea40-c04b-45b5-92a2-8933139a4642",
+  "event_type": "dependency_added",
+  "occurred_at": "2026-12-08T17:22:40.559Z",
+  "actor_id": "ryan",
+  "payload": {
+    "dependency_type": "blocked-by",
+    "target_id": "PPY-bae61541-1c29-491f-9e00-f445a091659b"
+  }
+}

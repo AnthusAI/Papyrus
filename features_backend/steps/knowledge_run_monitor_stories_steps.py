@@ -128,11 +128,11 @@ def row(context):
     return from_dynamo(item) if item else None
 
 
-@then('the command "papyrus ideas monitor-stories" runs once for "{site}" with the limit {limit:d} and the Proposals store')
+@then('the command "papyrus ideas generate-from-monitors" runs once for "{site}" with the limit {limit:d} and the Proposals store')
 def step_command(context, site, limit):
     assert len(context.calls) == 1
     args = context.calls[0][0]
-    assert args[:5] == ["papyrus", "ideas", "monitor-stories", "--site", site] and args[args.index("--limit") + 1] == str(limit) and args[args.index("--store") + 1] == "items", args
+    assert args[:5] == ["papyrus", "ideas", "generate-from-monitors", "--site", site] and args[args.index("--limit") + 1] == str(limit) and args[args.index("--store") + 1] == "items", args
 
 
 @then("the command runs with the limit {limit:d}")

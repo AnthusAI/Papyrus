@@ -1,0 +1,116 @@
+{
+  "id": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "title": "DataParade newsroom moves to DataParade's main AWS account",
+  "description": "Ryan decided on 2026-11-30: move the whole DataParade newsroom out of the Anthus Papyrus AWS account into DataParade main AWS account (profile dataparade-prod), then switch dataparade.io/articles over and retire the old stack. Everything moves: articles with version history, the References, editorial policies, mission and policy doctrine, newsroom users and groups.\n\nPlan: docs/plans/dataparade-newsroom-account-move.md (Papyrus PR on branch plan/dataparade-newsroom-account-move, a plan, not merged).\n\nShape: the account pipeline (PPY-9bd776) sets up the account with GitHub OIDC and no keys; the app shell and backend deploy on the current Papyrus release (not 5.92); content moves with papyrus ops content copy-backend plus four filed capability gaps; the cutover is one CloudFront origin parameter on the landing stack (ArticlesOriginDomainName), so dataparade.io DNS does not change; old stacks retire only after a rollback window and Ryan go-ahead.\n\nStanding rules: no hand-made cloud resources, no new accounts, no account ids or emails in Git or on the board, no workarounds or fallbacks, Gherkin on every behaviour story, Papyrus CLI over raw AWS CLI.\n\nRelated: PPY-9bd776 (account pipeline, closed), PPY-059573 (Humorus, the precedent for a DataParade-org deployment), PPY-d74fb4 (Data Parade hosted newsroom), PPY-25ffa3 and PPY-6a6357 (multi-tenant plan; this move keeps a dedicated stack, not a tenant), PPY-52dd36 (account and resource ids out of site repos), PPY-cad5f6 (HN routing and Cyclotron for Data Parade, blocked).\n\nDefinition of Done: dataparade.io/articles served from the new account with verified identical pages; every row and file copied and verified; editors signed in on the new console; old Anthus-account stacks removed after the rollback window.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-9bd776ab-8690-4a0a-8007-ad062adbefa8",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-05957342-0e6d-4775-82a6-82349f36b113",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-d74fb46b-8255-4e22-a923-d905765b1bd2",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [
+    {
+      "id": "7be49e06-95f8-4223-bdc6-795004273fc0",
+      "author": "home",
+      "text": "Plan filed 2026-11-30: docs/plans/dataparade-newsroom-account-move.md (Papyrus branch plan/dataparade-newsroom-account-move, plan PR not to be merged). Capability gaps filed as stories: PPY-5dc555 (write hold), PPY-2bc5e0 (timestamps), PPY-d940d7 (people and roles commands), PPY-2aadcc (authorship). First milestone: PPY-815ed7 (M0), blocked on Ryan's DataParade SSO sign-in.",
+      "created_at": "2026-11-30T18:18:11.062154Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "planning-session"
+      }
+    },
+    {
+      "id": "0ae32667-c31f-4c4b-a024-e0ca8261b056",
+      "author": "home",
+      "text": "2026-11-30 revision 2: Ryan's decisions folded into plan PR 1955 (commit 26f1937c2). New: PPY-9f3e36 (local-operator account pipeline, G5), PPY-5d24eb (narrowed execution policy, G6), PPY-f19db3 (local CI and merge receipt). Changed: M1 PPY-340662, M2 PPY-1f63e8, PPY-e8255e, PPY-69c596, PPY-71a472, PPY-5dc555.",
+      "created_at": "2026-11-30T18:23:36.875516Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ed94254a-0136-495d-9bc9-5cea9d0bb000",
+      "author": "home",
+      "text": "M0 done 2026-11-30: findings in plan PR 1955 (M0 findings) and on PPY-815ed7. G5 (PPY-9f3e36), G6 (PPY-5d24eb) and local CI (PPY-f19db3) are the prerequisites of M1; none is blocked by M0 any more.",
+      "created_at": "2026-11-30T19:45:12.046111Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    },
+    {
+      "id": "f1bf5d08-7a0b-4534-a864-7aa780fc37de",
+      "author": "home",
+      "text": "Correction: the ids were swapped in earlier comments. G5 (account pipeline from a local checkout) is PPY-f19db3; the local CI and merge receipt story is PPY-9f3e36; G6 (narrowed execution policy) is PPY-5d24eb. Dependencies fixed: M1 PPY-340662 is blocked by PPY-f19db3 and PPY-5d24eb; M2 PPY-1f63e8 is blocked by M1 and by PPY-9f3e36.",
+      "created_at": "2026-11-30T19:45:37.076411Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    },
+    {
+      "id": "f88a5788-aba8-4c1a-9af1-bd63b397e7d8",
+      "author": "home",
+      "text": "Ryan decided 2026-11-30: no Prospectus link after the move (see PPY-815ed7). Plan PR 1955 updated. G5 PPY-f19db3 merged (PR 1959, 8ab624e88) and G6 PPY-5d24eb merged (PR 1966, c436010ec); neither has run against any account.",
+      "created_at": "2026-11-30T21:40:00.738007Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
+    },
+    {
+      "id": "c6e94513-b1d9-4efe-a45d-d7e9aef9a36c",
+      "author": "home",
+      "text": "Decisions 2026-11-30 (Ryan, via coordinator): (1) local-apply keeps refusing unpushed commits: a deploy must match a pushed, receipted commit. (2) The CDK app-shell deploy is gated with the same typed confirmation (PPY-c22f15, built, PR 1970, da9ad1640). (3) Site id and execution-policy Prefix are both dataparade-news. Boundary on roles built (PPY-61e96f, PR 1971, 8b3b1ff7c).",
+      "created_at": "2026-11-30T22:24:28.525828Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
+    },
+    {
+      "id": "462d4581-7486-488a-a906-353fb66392f1",
+      "author": "home",
+      "text": "2026-12-01: Ryan found the M1 operator experience ad hoc (long typed change set names, a shell export block, three mechanisms, no record). Follow-up epic PPY-0758a1 (plan: docs/plans/account-operator-experience.md, Papyrus PR #1991) makes account setup one repeatable CLI path. It is additive: M1 continues on the 5.159.0 runbook, and DataParade moves onto the command afterwards (PPY-23608b). No status change here.",
+      "created_at": "2026-12-01T14:48:24.540712Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-30T18:16:22.325232Z",
+  "updated_at": "2026-12-01T14:48:38.162605Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

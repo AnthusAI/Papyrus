@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "366417d9-090b-4b91-8b68-d6ed697b8baa",
+  "issue_id": "PPY-852c9efe-2244-4e82-ba9a-bea719a434cc",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:38.688Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "02 · Release and verify the schema on Machines on Machines",
+    "description": "After schema review, identify exact engine release contents, site pins and target backend. Obtain release approval, run normal engine/site promotion, verify deployed fields, permissions and pre-feature client behavior with a controlled story. Record release SHA, site deployment and checks. This is production cycle one.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

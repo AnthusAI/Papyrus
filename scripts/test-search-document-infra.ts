@@ -1,0 +1,142 @@
+/**
+ * The search document's infrastructure (PPY-388a28): the stream consumer, its Item mapping and grants, the relay from the word index's consumer, the tools function's
+ * read grant and memory, and the storage rule that lets the signed-in command line read the document. Synthesized with a stand-in backend: a dependency cycle between
+ * the stacks fails the synth.
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { App, Stack } from "aws-cdk-lib";
+import { Match, Template } from "aws-cdk-lib/assertions";
+import { Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
+import * as s3 from "aws-cdk-lib/aws-s3";
+import { MAX_STREAM_READERS } from "../amplify/agents/stream-readers";
+import { addMcpTools, mcpToolsOutput } from "../amplify/mcp-tools/resource";
+import {
+  allowSearchDocumentRead,
+  allowSearchDocumentRelay,
+  ITEM_STREAM_READERS,
+  SEARCH_DOCUMENT_API_FIELDS,
+  SEARCH_DOCUMENT_BUCKET_ENV,
+  SEARCH_DOCUMENT_FUNCTION_ENV,
+  SEARCH_DOCUMENT_RELAY_STREAMS_ENV,
+  searchDocumentFunctionName,
+  SYSTEM_ITEM_TYPES,
+  wireSearchDocument,
+} from "../amplify/functions/search-document/wire";
+
+const env = { account: "123456789012", region: "us-east-1" };
+const app = new App();
+const dataStack = new Stack(app, "data", { env });
+const storageStack = new Stack(app, "storage", { env });
+const bucket = new s3.Bucket(storageStack, "Media");
+const inline = Code.fromInline("def handler(event, context): return {}");
+const wordIndexConsumer = new LambdaFunction(new Stack(app, "reference-word-stream", { env }), "Consumer", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: inline });
+const referenceStream = "arn:aws:dynamodb:us-east-1:123456789012:table/Reference-abc-NONE/stream/2026-12-07T00:00:00.000";
+const itemStream = "arn:aws:dynamodb:us-east-1:123456789012:table/Item-abc-NONE/stream/2026-12-07T00:00:00.000";
+const backend = { createStack: (name: string) => new Stack(app, name, { env }) };
+
+// The Item stream: this function and the Item change feed, two readers, the most there should be.
+assert.deepEqual([...ITEM_STREAM_READERS], ["item-change-feed", "search-document"]);
+assert.ok(ITEM_STREAM_READERS.length <= MAX_STREAM_READERS);
+
+// The function is named from the brand id, literally, so the word index's consumer names it without a reference into the other stack.
+assert.equal(searchDocumentFunctionName("Papyrus Test_Site"), "papyrus-papyrus-test-site-search-document");
+assert.throws(() => searchDocumentFunctionName("***"), /brand id/);
+
+const search = wireSearchDocument(backend, {
+  brandId: "test-site",
+  tenantId: "tenant-one",
+  bucketName: bucket.bucketName,
+  bucketArn: bucket.bucketArn,
+  itemStreamArn: itemStream,
+  apiId: "api123",
+  graphqlUrl: "https://graphql.example/graphql",
+  bundledCode: inline,
+});
+allowSearchDocumentRelay(wordIndexConsumer, "test-site", [referenceStream]);
+
+const toolsStack = new Stack(app, "McpTools", { env });
+const tools = addMcpTools(toolsStack, { origin: "https://cms.example", invokerRoleArn: "arn:aws:iam::123456789012:role/site-compute" }, { endpoint: "https://graphql.example/graphql", tenant: "tenant-one", publication: "", singlePublication: true }, inline);
+allowSearchDocumentRead(tools.fn, bucket, { removeStories: true });
+const assembly = app.synth(); // throws on a dependency cycle between stacks
+
+const stack = (name: string): Template => Template.fromJSON(assembly.getStackByName(name).template);
+const consumer = stack("search-document");
+
+// The function: arm64 Python, 60 seconds, 512 MB, named, with the tenant and bucket.
+consumer.hasResourceProperties("AWS::Lambda::Function", {
+  FunctionName: "papyrus-test-site-search-document",
+  MemorySize: 512,
+  Timeout: 60,
+  Architectures: ["arm64"],
+  Environment: { Variables: { PAPYRUS_TENANT_ID: "tenant-one", [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue(), PAPYRUS_GRAPHQL_AUTH: "iam" } },
+});
+assert.equal(search.functionName, "papyrus-test-site-search-document");
+
+// The Item mapping: batches of 100 with a 5 second window, partial failures reported, and the two filters (a Story's change; a Story's deletion).
+consumer.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
+  EventSourceArn: itemStream,
+  BatchSize: 100,
+  MaximumBatchingWindowInSeconds: 5,
+  MaximumRetryAttempts: 5,
+  FunctionResponseTypes: ["ReportBatchItemFailures"],
+  StartingPosition: "LATEST",
+});
+const mapping = Object.values(consumer.findResources("AWS::Lambda::EventSourceMapping"))[0] as { Properties: { FilterCriteria: { Filters: Array<{ Pattern: string }> } } };
+const patterns = mapping.Properties.FilterCriteria.Filters.map((filter) => JSON.parse(filter.Pattern));
+assert.equal(patterns.length, 2);
+assert.deepEqual(patterns[0].eventName, ["INSERT", "MODIFY"]);
+assert.deepEqual(patterns[1].eventName, ["REMOVE"]);
+assert.deepEqual(patterns[0].dynamodb.NewImage.type.S, [{ "anything-but": SYSTEM_ITEM_TYPES }]);
+assert.deepEqual(patterns[1].dynamodb.OldImage.type.S, [{ "anything-but": SYSTEM_ITEM_TYPES }]);
+assert.equal(Object.keys(consumer.findResources("AWS::Lambda::EventSourceMapping")).length, 1, "the Reference stream gets no mapping: its batches arrive through the word index's consumer");
+
+// S3: the consumer reads and writes only `search/v1/*`, lists only that prefix, and reads the captured texts.
+const consumerPolicy = JSON.stringify(consumer.findResources("AWS::IAM::Policy"));
+const statements = (Object.values(consumer.findResources("AWS::IAM::Policy")) as Array<{ Properties: { PolicyDocument: { Statement: Array<Record<string, unknown>> } } }>)
+  .flatMap((policy) => policy.Properties.PolicyDocument.Statement);
+const s3Statements = statements.filter((statement) => [statement.Action].flat().some((action) => String(action).startsWith("s3:")));
+for (const statement of s3Statements) {
+  const text = JSON.stringify(statement.Resource);
+  if (statement.Action === "s3:ListBucket") assert.ok(JSON.stringify(statement.Condition).includes("search/v1/*"), "listing is limited to the document's prefix");
+  else assert.ok(text.includes("/search/v1/*") || text.includes("/newsroom/payloads/*"), `an S3 grant outside the document and the captured texts: ${text}`);
+}
+assert.ok(s3Statements.some((statement) => JSON.stringify(statement.Action) === JSON.stringify(["s3:GetObject", "s3:PutObject"])));
+for (const forbidden of ["s3:*", "s3:DeleteObject", "dynamodb:Scan", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:*"]) assert.ok(!consumerPolicy.includes(forbidden), `the consumer must not hold ${forbidden}`);
+for (const field of SEARCH_DOCUMENT_API_FIELDS) assert.ok(consumerPolicy.includes(`apis/api123/types/${field}`), field);
+assert.ok(consumerPolicy.includes("dynamodb:GetRecords"));
+
+// The relay: the word index's consumer is told the function and the Reference stream, and may invoke that one function.
+const relay = stack("reference-word-stream");
+relay.hasResourceProperties("AWS::Lambda::Function", {
+  Environment: { Variables: { [SEARCH_DOCUMENT_FUNCTION_ENV]: "papyrus-test-site-search-document", [SEARCH_DOCUMENT_RELAY_STREAMS_ENV]: JSON.stringify([referenceStream]) } },
+});
+const relayStatements = (Object.values(relay.findResources("AWS::IAM::Policy")) as Array<{ Properties: { PolicyDocument: { Statement: Array<Record<string, unknown>> } } }>)
+  .flatMap((policy) => policy.Properties.PolicyDocument.Statement);
+const invokes = relayStatements.filter((statement) => statement.Action === "lambda:InvokeFunction");
+assert.equal(invokes.length, 1);
+assert.ok(JSON.stringify(invokes[0].Resource).includes("function:papyrus-test-site-search-document"), "the invoke grant names the one function, by its literal name");
+
+// The tools function: 1024 MB for the entries it holds, the bucket in its environment, read on `search/v1/*` and write on the Stories' shards only.
+const toolsTemplate = stack("McpTools");
+toolsTemplate.hasResourceProperties("AWS::Lambda::Function", { Handler: "handler.handler", MemorySize: 1024, Environment: { Variables: { [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
+const toolsStatements = (Object.values(toolsTemplate.findResources("AWS::IAM::Policy")) as Array<{ Properties: { PolicyDocument: { Statement: Array<Record<string, unknown>> } } }>)
+  .flatMap((policy) => policy.Properties.PolicyDocument.Statement);
+const toolsS3 = toolsStatements.filter((statement) => [statement.Action].flat().some((action) => String(action).startsWith("s3:")));
+assert.ok(toolsS3.some((statement) => statement.Action === "s3:GetObject" && JSON.stringify(statement.Resource).includes("/search/v1/*")));
+assert.ok(toolsS3.some((statement) => statement.Action === "s3:ListBucket" && JSON.stringify(statement.Condition).includes("search/v1/*")), "a missing shard must answer 404, not 403");
+const puts = toolsS3.filter((statement) => statement.Action === "s3:PutObject");
+assert.equal(puts.length, 1);
+assert.ok(JSON.stringify(puts[0].Resource).includes("/search/v1/stories/*") && !JSON.stringify(puts[0].Resource).includes("/search/v1/*\""), "the tools function writes only the Stories' shards");
+
+// The storage rule: editors and admins read `search/*` with their identity-pool credentials, which is how the signed-in command line reads the document.
+const storageSource = fs.readFileSync(new URL("../amplify/storage/resource.ts", import.meta.url), "utf8");
+assert.match(storageSource, /"search\/\*": \[\s*allow\.groups\(\["editor", "admin"\]\)\.to\(\["read"\]\),\s*\]/);
+
+// The tools function's entry in amplify_outputs.json holds plain values: the function construct in it made the deploy fail ("Converting circular structure to JSON").
+const toolsOutput = mcpToolsOutput(tools, {});
+assert.deepEqual(Object.keys(toolsOutput).sort(), ["allowedOrigins", "appsEnabled", "functionArn"]);
+assert.doesNotThrow(() => toolsStack.resolve(toolsOutput));
+assert.throws(() => toolsStack.resolve({ ...tools }), /circular/i, "the tools return value carries the function construct, so it must never be written out whole");
+
+console.log("search document infrastructure: ok");

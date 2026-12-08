@@ -107,7 +107,7 @@ EXTRACTION=$(python -c "import json;print(json.load(open('corpus/extracted/pipel
 
 ```bash
 PREVIOUS=$(python -c "import json;print(json.load(open('corpus/knowledge-run.json'))['previousRunId'])" 2>/dev/null)
-papyrus knowledge topic-config --out $RUN/topic-modeling.yml --stop-words ~/knowledge/shipped/stop-words.txt   # the settings below
+papyrus knowledge topics write-config --out $RUN/topic-modeling.yml --stop-words ~/knowledge/shipped/stop-words.txt   # the settings below
 biblicus analyze topics --corpus corpus --configuration $RUN/topic-modeling.yml \
   --extraction-snapshot pipeline:$EXTRACTION > $RUN/topics.json
 CURRENT=$(python -c "import json;print(json.load(open('$RUN/topics.json'))['snapshot']['snapshot_id'])")
@@ -188,18 +188,18 @@ The first run has no `--previous`. With `--previous`, clusters keep their `uid` 
 The entity step resolves a mention to an entity that is already accepted, so import the front-matter entities first. Always a dry run before `--apply`, and read the plan.
 
 ```bash
-papyrus knowledge publish-run --auth iam --amplify-outputs $OUT --corpus-key shipped --actor-name "Shipped research agent"
+papyrus knowledge runs publish --auth iam --amplify-outputs $OUT --corpus-key shipped --actor-name "Shipped research agent"
 aws sts get-caller-identity --profile papyrus-production --query Account --output text      # 712236451410
-papyrus knowledge publish-run --auth iam --amplify-outputs $OUT --corpus-key shipped --actor-name "Shipped research agent" --apply
+papyrus knowledge runs publish --auth iam --amplify-outputs $OUT --corpus-key shipped --actor-name "Shipped research agent" --apply
 ```
 
 Front-matter entities of published items are entered by an AI research agent, so they are recorded as accepted by `ai`; `--actor-name` names that agent. Then write the registry of accepted entities for the extractor:
 
 ```bash
-papyrus knowledge entities registry --auth iam --amplify-outputs $OUT --out $RUN/registry.json --vocabulary $RUN/vocabulary.yml
+papyrus knowledge concepts write-registry --auth iam --amplify-outputs $OUT --out $RUN/registry.json --vocabulary $RUN/vocabulary.yml
 ```
 
-Each entry is `{key, kind, aliases}`, and `aliases` holds the node's display name and every alias it has, so name variants such as `Mistral` and `Mistral AI` resolve to the same entity when the node holds both (a `rename` keeps the old name as an alias). An alias that belongs to two entities is refused by the extractor, so the command leaves it out of all of them and prints a warning on stderr; read the warnings, and fix the entities if one of them is a duplicate. `--vocabulary` (the file of step 8; write it before this step) makes each `kind` the vocabulary's own key and leaves out, with a warning, an entity whose kind the vocabulary lacks; without it the kind is the underscore form (`model_family`) of whatever the node stores. Nodes are not rewritten. When the extractor keeps proposing a name you rejected as a duplicate (`Mistral` next to `Mistral AI`), make it an alias of the accepted entity and rebuild the registry: `papyrus knowledge entities alias --auth iam --amplify-outputs $OUT --key maker--mistral-ai --add Mistral --actor ai`.
+Each entry is `{key, kind, aliases}`, and `aliases` holds the node's display name and every alias it has, so name variants such as `Mistral` and `Mistral AI` resolve to the same entity when the node holds both (a `rename` keeps the old name as an alias). An alias that belongs to two entities is refused by the extractor, so the command leaves it out of all of them and prints a warning on stderr; read the warnings, and fix the entities if one of them is a duplicate. `--vocabulary` (the file of step 8; write it before this step) makes each `kind` the vocabulary's own key and leaves out, with a warning, an entity whose kind the vocabulary lacks; without it the kind is the underscore form (`model_family`) of whatever the node stores. Nodes are not rewritten. When the extractor keeps proposing a name you rejected as a duplicate (`Mistral` next to `Mistral AI`), make it an alias of the accepted entity and rebuild the registry: `papyrus knowledge concepts edit-aliases --auth iam --amplify-outputs $OUT --key maker--mistral-ai --add Mistral --actor ai`.
 
 ### 8. Typed entities
 
@@ -231,7 +231,7 @@ relation_types:
 `model` and `model_family` are two kinds. A model is one specific named model or checkpoint (`CosyVoice2`, `CosyVoice 3`) and shows as "Model" on entity chips and wiki pages; a model family is the line above it (`CosyVoice`) and shows as "Model Family". Neither is folded into the other. `member_of` ties a model to its family and is seeded in `corpora/papyrus-semantic-relation-types.yml` (ontology, node to node, not transitive). A reviewer accepts it only when the text states the membership; a model whose family nothing established stays without the relation. `successor_of` between two models is a separate relation and is kept as it is.
 
 ```bash
-papyrus knowledge extract-entities --corpus corpus --vocabulary $RUN/vocabulary.yml --registry $RUN/registry.json \
+papyrus knowledge runs extract-concepts --corpus corpus --vocabulary $RUN/vocabulary.yml --registry $RUN/registry.json \
   --extraction-snapshot pipeline:$EXTRACTION --out $RUN/typed --usage-out $RUN/typed-usage.json
 ```
 
@@ -242,7 +242,7 @@ Jev proposes no relations, so `relations` is empty; relations come from the fron
 ### 9. Import the run
 
 ```bash
-papyrus knowledge publish-run --auth iam --amplify-outputs $OUT --corpus-key shipped --actor-name "Shipped research agent" \
+papyrus knowledge runs publish --auth iam --amplify-outputs $OUT --corpus-key shipped --actor-name "Shipped research agent" \
   --identity corpus/analysis/topic-identity/$CURRENT/output.json \
   --trends corpus/analysis/topic-governance/$TRENDS/output.json \
   --entities $RUN/typed/output.json                 # dry run: read the plan
@@ -261,25 +261,25 @@ Do this only after step 9 was applied.
 
 ### 11. Review as the AI editor
 
-An AI agent accepts entities, accepts and names clusters, and publishes the wiki pages for now; every command records who with `--actor ai` (people will use `--actor human --actor-name NAME` later; accepting again as a person replaces the AI record). Accept only what is clearly real, correctly typed and stated in the item text; reject junk spans; do not accept in bulk.
+An AI agent approves entities, approves and names clusters, and publishes the wiki pages for now; every decision records who (`--actor ai`; people will use `--actor human` later; approving again as a person replaces the AI record). A decision quotes the `--revision` that `proposals show` printed and is refused as stale when the row has moved. Accept only what is clearly real, correctly typed and stated in the item text; reject junk spans; do not accept in bulk.
 
 ```bash
-papyrus knowledge entities list --auth iam --amplify-outputs $OUT --status generated --counts --kind model --limit 200
-papyrus knowledge entities accept   --auth iam --amplify-outputs $OUT --key model--qwen3-tts --actor ai
-papyrus knowledge entities reject   --auth iam --amplify-outputs $OUT --key platform--card --actor ai
-papyrus knowledge entities rename   --auth iam --amplify-outputs $OUT --key model--qwen3-tts --name "Qwen3-TTS" --actor ai
-papyrus knowledge entities describe --auth iam --amplify-outputs $OUT --key model--qwen3-tts --text "..." --actor ai   # facts stated in the site's items only
-papyrus knowledge entities alias    --auth iam --amplify-outputs $OUT --key maker--mistral-ai --add "Mistral" --actor ai   # a rejected duplicate name becomes an alias; re-run step 7's registry
-papyrus knowledge entities retype   --auth iam --amplify-outputs $OUT --key platform--swe-bench --kind benchmark --actor ai   # wrong kind: add --dry-run first
+papyrus knowledge proposals list    --auth iam --amplify-outputs $OUT --limit 100
+papyrus knowledge proposals approve --auth iam --amplify-outputs $OUT concept:model--qwen3-tts --revision <revision> --actor ai
+papyrus knowledge proposals reject  --auth iam --amplify-outputs $OUT concept:platform--card --revision <revision> --actor ai --reason "Not a model"
+papyrus knowledge concepts rename   --auth iam --amplify-outputs $OUT --key model--qwen3-tts --name "Qwen3-TTS" --actor ai
+papyrus knowledge concepts describe --auth iam --amplify-outputs $OUT --key model--qwen3-tts --text "..." --actor ai   # facts stated in the site's items only
+papyrus knowledge concepts edit-aliases    --auth iam --amplify-outputs $OUT --key maker--mistral-ai --add "Mistral" --actor ai   # a rejected duplicate name becomes an alias; re-run step 7's registry
+papyrus knowledge concepts change-kind   --auth iam --amplify-outputs $OUT --key platform--swe-bench --kind benchmark --actor ai   # wrong kind: add --dry-run first
 
-papyrus knowledge clusters list     --auth iam --amplify-outputs $OUT --status all
-papyrus knowledge clusters accept   --auth iam --amplify-outputs $OUT --uid cl-... --name "Short plain name" --actor ai
-papyrus knowledge clusters name     --auth iam --amplify-outputs $OUT --uid cl-... --name "Better name" --actor ai
-papyrus knowledge clusters reject   --auth iam --amplify-outputs $OUT --uid cl-... --actor ai
+papyrus knowledge proposals list    --auth iam --amplify-outputs $OUT --kind cluster --status all
+papyrus knowledge proposals approve --auth iam --amplify-outputs $OUT cluster:<proposal id> --revision <revision> --name "Short plain name" --actor ai
+papyrus knowledge proposals name-cluster     --auth iam --amplify-outputs $OUT --uid cl-... --name "Better name" --actor ai
+papyrus knowledge proposals reject  --auth iam --amplify-outputs $OUT cluster:<proposal id> --revision <revision> --actor ai
 
-papyrus knowledge relations list    --auth iam --amplify-outputs $OUT --state proposed
-papyrus knowledge relations accept  --auth iam --amplify-outputs $OUT --id ... --actor ai
-papyrus knowledge relations reject  --auth iam --amplify-outputs $OUT --id ... --actor ai
+papyrus knowledge relations list    --auth iam --amplify-outputs $OUT --state proposed --all
+papyrus knowledge proposals approve --auth iam --amplify-outputs $OUT relation:<relation id> --revision <revision> --actor ai
+papyrus knowledge proposals reject  --auth iam --amplify-outputs $OUT relation:<relation id> --revision <revision> --actor ai
 ```
 
 Each command reads the whole entity table, so a long review is faster in one Python process that calls the same functions (`papyrus_content.knowledge_snapshot.entity_review`, `cluster_review`, `relation_review`, then `apply_record_changes`); it records the same fields.
@@ -293,7 +293,7 @@ Name a cluster from its top terms and the titles of its members, short and plain
 ```bash
 export PAPYRUS_EDGE_DISTRIBUTION_ID=EUQZ249T4OKXH
 MONDAY=$(python -c "import datetime as d;t=d.date.fromisoformat('$AS_OF');print(t-d.timedelta(days=t.weekday()))")
-papyrus knowledge snapshot --auth iam --amplify-outputs $OUT \
+papyrus knowledge snapshot write --auth iam --amplify-outputs $OUT \
   --site-bucket amplify-dkycd9pntgo6d-main-bran-sitebucket397a1860-072ufgwmonqo \
   --static-dir ~/Projects/Shipped-web/web --beats-config ~/Projects/Shipped-web/web/scoring.json \
   --entity-href '/wiki/{slug}/' --as-of $MONDAY \
@@ -308,7 +308,7 @@ curl -s https://shipped.anth.us/_data/knowledge/index.json | python -m json.tool
 Take this step on every run, after the snapshot. Cluster identity (which clusters are new, continued, merged or split against the last run) cannot be rebuilt later, so the week is archived while the run is current. Use the same destination and options as step 12, and the same `--as-of`.
 
 ```bash
-papyrus knowledge archive --auth iam --amplify-outputs $OUT \
+papyrus knowledge snapshot archive --auth iam --amplify-outputs $OUT \
   --site-bucket amplify-dkycd9pntgo6d-main-bran-sitebucket397a1860-072ufgwmonqo \
   --static-dir ~/Projects/Shipped-web/web --beats-config ~/Projects/Shipped-web/web/scoring.json \
   --entity-href '/wiki/{slug}/' --as-of $MONDAY \

@@ -118,12 +118,14 @@ def _request(context, story, language, state, *, text=None, automation=None, pub
     return row
 
 
-def _translation(context, story, language, outcome, *, text=None, published=False) -> dict:
+def _translation(context, story, language, outcome, *, text=None, published=False, **localization) -> dict:
+    """A saved version of the translation. ``localization`` overrides what the version records of its run (a value of None leaves the key out, as an older release did)."""
     text = text or _current_text(context, story)
     lineage = f"{story}--{language}"
     version = {"id": f"{lineage}-v1", "lineageId": lineage, "versionNumber": 1, "versionState": "current", "type": "article", "status": "draft", "language": language,
                "languageGroupId": _stored_group(story), "sourceLineageId": story, "sourceVersionNumber": text, "sourceContentHash": _hash(story, text),
-               "contentHash": f"hash-{lineage}", "metadata": json.dumps({"localization": {"outcome": outcome, "runKey": "run-key", "translation": "machine"}})}
+               "contentHash": f"hash-{lineage}", "metadata": json.dumps({"localization": {key: value for key, value in {
+                   "outcome": outcome, "runKey": "run-key", "translation": "machine", "agentReviewed": True, **localization}.items() if value is not None}})}
     context.client.tables.setdefault("Item", {})[version["id"]] = version
     if published:
         context.client.tables.setdefault("PublishedItem", {})[f"published-{lineage}"] = {
@@ -142,13 +144,58 @@ def step_saved_translation(context, story):
     context.client.tables["PublishedItem"].pop(f"published-{story}--es-419")   # saved but not live: the command may publish it
 
 
+def _saved_translation(context, story, **localization):
+    _request(context, story, "es-419", "saved")
+    _translation(context, story, "es-419", "saved", **localization)
+
+
+@given('"{story}" has a Spanish translation saved without an agent shown its findings')
+def step_saved_unreviewed(context, story):
+    _saved_translation(context, story, agentReviewed=False)
+
+
+def _provenance_for(context, story, **provenance):
+    """The provenance record a saved version has, as the site's attachment store would give it; a version with none is simply not listed."""
+    if not hasattr(context, "provenances"):
+        context.provenances = {}
+        patcher = mock.patch("papyrus_content.localize.record.find_provenance", lambda client, version: context.provenances.get(version["lineageId"]))
+        patcher.start()
+        context.add_cleanup(patcher.stop)
+    context.provenances[f"{story}--es-419"] = provenance
+
+
+@given('"{story}" has a Spanish translation saved before reviews were recorded, whose agent took {turns:d} turns')
+def step_saved_before_reviews(context, story, turns):
+    _saved_translation(context, story, agentReviewed=None)
+    _provenance_for(context, story, agent={"turns": turns}, rounds=[], remaining=[{"policy": "names-adapted"}])
+
+
+@given('"{story}" has a Spanish translation saved before reviews were recorded, with no agent turn and {findings} left')
+def step_saved_without_turn(context, story, findings):
+    _saved_translation(context, story, agentReviewed=None)
+    left = [{"category": "faithfulness", "policy": "names-adapted", "severity": "warn", "message": "A name may be missing."}] if findings == "a finding" else []
+    _provenance_for(context, story, agent={"turns": 0}, rounds=[], remaining=left)
+
+
+@given('"{story}" has a Spanish translation the old pipeline saved, with no provenance record')
+def step_saved_without_provenance(context, story):
+    _saved_translation(context, story, agentReviewed=None)
+    _provenance_for(context, story)
+    del context.provenances[f"{story}--es-419"]
+
+
+@given('"{story}" has a Spanish translation a person wrote')
+def step_person_copy(context, story):
+    _saved_translation(context, story, translation="human", agentReviewed=None)
+
+
 @given('"{story}" has a Spanish request for an older text')
 def step_old_request(context, story):
     _publish_story(context, story, 2)
     _request(context, story, "es-419", "saved", text=1)
 
 
-@given('"{story}" has a Spanish translation that is held')
+@given('"{story}" has a Spanish translation that an older release held')
 def step_held_translation(context, story):
     _request(context, story, "es-419", "held")
     _translation(context, story, "es-419", "held")
@@ -169,6 +216,12 @@ def step_held_but_wanted(context, story):
 @given('"{story}" has a Spanish translation that is held, though its request says its run failed after saving it')
 def step_held_but_failed(context, story):
     _request(context, story, "es-419", "failed", reason="URLError: <urlopen error [Errno 54] Connection reset by peer>")
+    _translation(context, story, "es-419", "held")
+
+
+@given('"{story}" has a Spanish translation that is held, and its request is in the state held')
+def step_held_state(context, story):
+    _request(context, story, "es-419", "held")   # a state no run writes any more: it is not in desired_state.STATES
     _translation(context, story, "es-419", "held")
 
 
@@ -209,17 +262,16 @@ def step_up_to_date(context, story):
     assert _job(context, story).status == backfill.UP_TO_DATE, _job(context, story)
 
 
-@then('"{story}" is up to date, held for a person')
-def step_up_to_date_held(context, story):
+@then('"{story}" is to do, because an older release held its translation')
+def step_todo_held(context, story):
     job = _job(context, story)
-    assert job.status == backfill.UP_TO_DATE and job.state == "held" and "person" in job.detail, job
+    assert job.status == backfill.PLANNED and "held" not in (job.state or ""), job
 
 
-@then('"{story}" is up to date, held for a person, and its request record is left as it was')
-def step_held_vouched(context, story):
+@then('"{story}" is to do, because no agent was shown its findings')
+def step_todo_unreviewed(context, story):
     job = _job(context, story)
-    assert job.status == backfill.UP_TO_DATE and job.state == "held" and "person" in job.detail and "request record says" in job.detail, job
-    assert not [call for call in context.client.calls if call[0] in ("create", "update", "upsert")], context.client.calls
+    assert job.status == backfill.PLANNED and job.state is None and "agent shown its findings" in job.detail, job
 
 
 @then('"{story}" is to do because nothing was ever requested')
@@ -260,7 +312,10 @@ def step_listings_once(context):
     listings = [call for call in context.client.calls if call[0] == "list"]
     assert [call[1] for call in listings] == ["PublishedItemSummary"], listings
     indexes = [call for call in context.client.calls if call[0] == "list_by_index"]
-    assert {call[1] for call in indexes} == {"localizationRequestsByState"} and len(indexes) == len(desired_state.STATES), indexes
+    assert {call[1] for call in indexes} - {"itemsByLineageAndVersion"} == {"localizationRequestsByState"}, indexes
+    assert len([call for call in indexes if call[1] == "localizationRequestsByState"]) == len(desired_state.STATES), indexes
+    lineages = [call[2] for call in indexes if call[1] == "itemsByLineageAndVersion"]   # a Story with a finished request: its translation's own lineage, one read each
+    assert len(lineages) == len(set(lineages)) and all(lineage.endswith("--es-419") for lineage in lineages), indexes
 
 
 @given("the stored language group of every published row is the tenant prefix and the Story's lineage")
@@ -292,8 +347,10 @@ def _scripted_run(context):
         outcome = context.outcomes.get(story, "saved")
         row = client.tables["LocalizationRequest"][f"{story}#{language}"]
         row.update(state=outcome, runKey="run-key")
-        _translation(context, story, language, outcome)
-        return {"runId": f"run-{story}", "runStatus": "completed", "costUsd": 0.02, "output": {"outcome": outcome, "reason": "" if outcome == "saved" else "a number is missing"}}
+        if outcome == "saved":
+            _translation(context, story, language, outcome)   # a run that waits for budget saves nothing
+        return {"runId": f"run-{story}", "runStatus": "completed", "costUsd": 0.02,
+                "output": {"outcome": outcome, "reason": "the translator's summary" if outcome == "saved" else "the run's cost reached its budget and it waits"}}
     return run
 
 
@@ -360,16 +417,21 @@ def step_failed_reason(context, story):
     assert job.status == backfill.FAILED and "could not be reached" in job.detail, job
 
 
-@then('"{first}" and "{second}" are not run')
-def step_not_run(context, first, second):
-    assert not {first, second} & {story for story, _ in context.runs}, context.runs
+@then('"{story}" is not run')
+def step_not_run(context, story):
+    assert story not in {name for name, _ in context.runs}, context.runs
+
+
+@then('"{story}", which an older release held, is run again and saved')
+def step_old_held_run(context, story):
+    assert (story, "es-419") in context.runs and _job(context, story).status == backfill.SAVED, (context.runs, _job(context, story))
 
 
 @then("the table has one row for each of the four Stories and a totals row")
 def step_table(context):
     rows = [line.split("\t") for line in context.lines]
     assert [row[1] for row in rows[:-1]] == ["story-a", "story-b", "story-c", "story-d"], rows
-    assert rows[-1][0] == "total" and "1 failed" in rows[-1][1] and "1 saved" in rows[-1][1], rows[-1]
+    assert rows[-1][0] == "total" and "1 failed" in rows[-1][1] and "2 saved" in rows[-1][1], rows[-1]
 
 
 @then('only "{story}" is run')
@@ -377,9 +439,9 @@ def step_only(context, story):
     assert context.runs == [(story, "es-419")], context.runs
 
 
-@given('the Spanish run of "{saved}" saves cleanly and the Spanish run of "{held}" is held')
-def step_outcomes(context, saved, held):
-    context.outcomes = {saved: "saved", held: "held"}
+@given('the Spanish run of "{saved}" saves and the Spanish run of "{waiting}" waits for budget')
+def step_outcomes(context, saved, waiting):
+    context.outcomes = {saved: "saved", waiting: "waiting"}
 
 
 @then('the Spanish translation of "{story}" is published through the ordinary publish path')
@@ -388,15 +450,20 @@ def step_published(context, story):
     assert _job(context, story).status == backfill.PUBLISHED, _job(context, story)
 
 
-@then('the Spanish translation of "{story}" is not published and its row says a person answers its review request')
-def step_held_not_published(context, story):
+@then('the Spanish translation of "{story}" is not published and its row says it waits for budget')
+def step_waiting_not_published(context, story):
     assert f"{story}--es-419-v1" not in context.publish_calls, context.publish_calls
-    assert _job(context, story).status == backfill.HELD and "review request" in _job(context, story).detail, _job(context, story)
+    assert _job(context, story).status == backfill.STOPPED and "budget" in _job(context, story).detail, _job(context, story)
 
 
-@then('the Spanish translation of "{story}", which was already held, is not published')
+@then('the Spanish translation of "{story}", which an older release held, was translated again and is published through the ordinary publish path')
 def step_old_held(context, story):
-    assert f"{story}--es-419-v1" not in context.publish_calls, context.publish_calls
+    assert f"{story}--es-419-v1" in context.publish_calls and _job(context, story).status == backfill.PUBLISHED, (context.publish_calls, _job(context, story))
+
+
+@then('"{story}" is run again')
+def step_run_again(context, story):
+    assert (story, "es-419") in context.runs, context.runs
 
 
 @then('the Spanish translation of "{story}" is not published')
@@ -456,10 +523,10 @@ def step_plan(context, language):
         _plan(context, language)
 
 
-@then('the plan lists "{first}" and "{second}" with a predicted cost each')
-def step_plan_lists(context, first, second):
-    assert _job(context, first).costUsd == 0.02 and _job(context, second).costUsd == 0.02, context.jobs
-    assert context.summary["predictedUsd"] == 0.04 and context.summary["withoutPrediction"] == 0, context.summary
+@then('the plan lists "{first}", "{second}" and "{third}" with a predicted cost each')
+def step_plan_lists(context, first, second, third):
+    assert all(_job(context, story).costUsd == 0.02 for story in (first, second, third)), context.jobs
+    assert context.summary["predictedUsd"] == 0.06 and context.summary["withoutPrediction"] == 0, context.summary
 
 
 @then('"{story}" has a predicted cost and no reason it cannot be planned')
@@ -483,14 +550,14 @@ def step_unmeasured(context):
 
 @when('the whole site is queued on the automation "{automation}" for "{language}" with --publish-clean')
 def step_queue(context, automation, language):
-    jobs = backfill.survey(context.client, context.settings, [language])
+    jobs = backfill.survey(context.client, context.settings, [language], automation_id=automation)
     backfill.queue_all(context.client, jobs, automation_id=automation, publish=True)
     context.jobs = jobs
 
 
-@then('the Spanish requests of "{first}" and "{second}" are wanted, name that automation and ask for a clean result to be published')
-def step_queued_rows(context, first, second):
-    for story in (first, second):
+@then('the Spanish requests of "{first}", "{second}" and "{third}" are wanted, name that automation and ask for a clean result to be published')
+def step_queued_rows(context, first, second, third):
+    for story in (first, second, third):
         row = context.client.tables["LocalizationRequest"][f"{story}#es-419"]
         assert row["state"] == "wanted" and row["automationId"] == AUTOMATION and row["publish"] is True and row["sourceContentHash"] == _hash(story, 2 if story == "story-c" else 1), row
 
@@ -791,7 +858,7 @@ def step_asked_nothing(context):
 @given('the "{language}" translation {situation}')
 def step_situation(context, language, situation):
     request = context.client.tables["LocalizationRequest"][f"story-a#{language}"]
-    if situation == "was held":
+    if situation == "was saved by an older release as held":
         _translation(context, "story-a", language, "held")
     else:
         _translation(context, "story-a", language, "saved", published=situation == "was saved cleanly and is already live at this text")
@@ -816,7 +883,7 @@ def step_answer(context, answer):
     found = context.answer
     expected = {
         "ready to publish": found.version is not None and not found.done,
-        "not publishable, waiting for a person": found.version is None and found.held,
+        "not publishable, it is translated again": found.version is None and "translate it again" in found.reason,
         "already published": found.done and found.version is not None,
         "not publishable, the site does not write in it": found.version is None and "does not write in" in found.reason,
         "not publishable, the original has moved on": found.version is None and "published again" in found.reason,
@@ -836,7 +903,7 @@ def _command(context, words, *, iam: bool):
     from papyrus_content import story_commands
 
     flags = shlex.split(words)[3:]
-    assert shlex.split(words)[:3] == ["papyrus", "stories", "localize"], words
+    assert shlex.split(words)[:3] == ["papyrus", "stories", "localize-all"], words
     context.failing = getattr(context, "failing", {})
     context.outcomes = getattr(context, "outcomes", {})
     context.client.endpoint = "https://mom.example.test/graphql"
@@ -864,7 +931,7 @@ def _command(context, words, *, iam: bool):
             mock.patch("papyrus_content.publishing.publish_item", _publish_stub(context)), \
             contextlib.redirect_stdout(out):
         try:
-            story_commands.stories_localize(flags)
+            story_commands.stories_localize_all_command(flags)
         except ValueError as error:
             context.refusal = str(error)
     context.output_lines = out.getvalue().splitlines()
@@ -909,6 +976,22 @@ def step_output_rows(context, saved, failed):
 @then("the command fails saying {count:d} of {total:d} translations failed and that running it again does only what remains")
 def step_command_failed(context, count, total):
     assert context.refusal and f"{count} of {total} translations failed" in context.refusal and "does only what remains" in context.refusal, context.refusal
+
+
+@then("it is refused because --{flag} needs a value: {what}")
+def step_refused_value(context, flag, what):
+    assert context.refusal and f"--{flag} needs a value" in context.refusal and what in context.refusal, context.refusal
+
+
+@given('the Spanish request for "{story}" is queued on the automation "{automation}"')
+def step_queued_elsewhere(context, story, automation):
+    _request(context, story, "es-419", "wanted", automation=automation, updated=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+
+
+@then('the Spanish request of "{story}" is wanted on the automation "{automation}"')
+def step_wanted_on(context, story, automation):
+    row = context.client.tables["LocalizationRequest"][f"{story}#es-419"]
+    assert row["state"] == "wanted" and row["automationId"] == automation, row
 
 
 @then("it is refused saying --all translates every Story")

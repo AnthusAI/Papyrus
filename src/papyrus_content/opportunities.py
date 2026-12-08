@@ -141,45 +141,60 @@ def cited_urls(row: Mapping) -> set[tuple]:
     return urls
 
 
-def find_opportunities(references, read_limit, candidate_limit, fetch, price=None):
-    groups = {}
-    for ref in references:
-        groups.setdefault(ref.query, []).append(ref)
-    if read_limit < 10 * len(groups):
-        raise PilotError("X requires at least 10 results per query; increase --max-reads or use fewer distinct queries")
-    per_query = min(100, read_limit // len(groups))
-    reads = 0
-    search_receipts = []
-    matches = {}
-    for query, refs in groups.items():
-        payload = fetch(query, per_query)
-        if not isinstance(payload, Mapping) or payload.get("errors"):
-            raise PilotError("search returned an error or unexpected JSON; no automatic retry")
-        rows = payload.get("data", [])
-        if not isinstance(rows, list) or len(rows) > per_query:
-            raise PilotError("search returned an invalid or over-budget post list")
-        reads += len(rows)
-        meta = payload.get("meta")
-        search_receipts.append({"query": query, "post_reads": len(rows),
-                                "more_available": bool(meta.get("next_token") or meta.get("more_available")) if isinstance(meta, Mapping) else False})
+def rank_captured_conversations(captures, *, candidate_limit: int, decided_conversations=()) -> list[dict]:
+    """Rank vetted briefs against the observed page, without fetching or implying complete coverage.
+
+    Each capture is (references vetted by the caller, rows for their query, more available).
+    A verbatim duplicate in any observed reply applies across captures, not only the best matching post.
+    Decisions are supplied by the caller for the current site; this function does not persist them.
+    """
+    observations = {}
+    for _, rows, more_available in captures:
         for row in rows:
             post = ids_and_text(row)
-            if post is None:
+            # Missing conversation_id does not establish that the post is a root.
+            if post is None or not row.get("conversation_id"):
                 continue
             post_id, thread_id, content = post
-            folded = content.casefold()
-            already_cited = cited_urls(row)
+            seen = observations.setdefault(thread_id, {"root_seen": False, "more_available": False,
+                                                       "cited": set(), "texts": set()})
+            seen["root_seen"] |= post_id == thread_id
+            seen["more_available"] |= more_available
+            seen["cited"].update(cited_urls(row))
+            seen["texts"].add(" ".join(content.casefold().split()))
+
+    decided = set(decided_conversations)
+    matches = {}
+    for refs, rows, _ in captures:
+        for row in rows:
+            post = ids_and_text(row)
+            if post is None or not row.get("conversation_id"):
+                continue
+            post_id, thread_id, content = post
+            if thread_id in decided:
+                continue
+            seen = observations[thread_id]
+            folded = " ".join(content.casefold().split())
             for ref in refs:
-                matched = [phrase for phrase in ref.keywords if re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", folded)]
-                if not matched or any(comparison_url(url) in already_cited or url.casefold() in folded
-                                      for url in (ref.url, ref.public_note_url) if url):
+                matched = [phrase for phrase in ref.keywords
+                           if re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", folded)]
+                if not matched:
                     continue
-                if ref.contribution.casefold() in folded:
+                urls = [url for url in (ref.url, ref.public_note_url) if url]
+                source_already_linked = any(comparison_url(url) in seen["cited"] or
+                                            any(url.casefold() in text for text in seen["texts"]) for url in urls)
+                contribution = " ".join(ref.contribution.casefold().split())
+                if any(contribution in text for text in seen["texts"]):
                     continue
-                rank = (len(matched), post_id == thread_id, int(post_id))
+                # A brief with supporting evidence beats a keyword-only match.
+                # Ties favor more specific matches, then the root, then the newer post.
+                rank = (bool(ref.evidence), len(matched), not source_already_linked, post_id == thread_id,
+                        int(post_id), ref.url, ref.title)
                 if thread_id in matches and rank <= matches[thread_id][0]:
                     continue
                 matches[thread_id] = rank, {
+                    "target_post_id": post_id,
+                    "conversation_id": thread_id,
                     "target_url": f"https://x.com/i/web/status/{post_id}",
                     "thread_url": f"https://x.com/i/web/status/{thread_id}",
                     "post_text": content,
@@ -189,16 +204,43 @@ def find_opportunities(references, read_limit, candidate_limit, fetch, price=Non
                     "share_url": ref.public_note_url or ref.url,
                     "contribution_to_review": ref.contribution,
                     "supporting_passage": ref.evidence,
+                    "source_already_linked": source_already_linked,
+                    "coverage": {"scope": "search_page_only", "root_seen": seen["root_seen"],
+                                 "more_available": seen["more_available"], "live_target_checked": False},
                 }
+    return [entry for _, entry in sorted(matches.values(), key=lambda pair: pair[0], reverse=True)[:candidate_limit]]
+
+
+def find_opportunities(references, read_limit, candidate_limit, fetch, price=None):
+    groups = {}
+    for ref in references:
+        groups.setdefault(ref.query, []).append(ref)
+    if read_limit < 10 * len(groups):
+        raise PilotError("X requires at least 10 results per query; increase --max-reads or use fewer distinct queries")
+    per_query = min(100, read_limit // len(groups))
+    reads = 0
+    search_receipts = []
+    captures = []
+    for query, refs in groups.items():
+        payload = fetch(query, per_query)
+        if not isinstance(payload, Mapping) or payload.get("errors"):
+            raise PilotError("search returned an error or unexpected JSON; no automatic retry")
+        rows = payload.get("data", [])
+        if not isinstance(rows, list) or len(rows) > per_query:
+            raise PilotError("search returned an invalid or over-budget post list")
+        reads += len(rows)
+        meta = payload.get("meta")
+        more = bool(meta.get("next_token") or meta.get("more_available")) if isinstance(meta, Mapping) else False
+        search_receipts.append({"query": query, "post_reads": len(rows), "more_available": more})
+        captures.append((refs, rows, more))
     return {
-        "review_required": "Open the thread and check its current context before deciding whether to post.",
+        "review_required": "Search pages are partial and paraphrases may be missed. Open the exact target and check its current context and replies before posting.",
         "post_reads": reads,
         "requested_post_limit": per_query * len(groups),
         "estimated_usd": str(price * reads) if price is not None else None,
         "searches": search_receipts,
-        "opportunities": [entry for _, entry in sorted(matches.values(), key=lambda pair: pair[0], reverse=True)[:candidate_limit]],
+        "opportunities": rank_captured_conversations(captures, candidate_limit=candidate_limit),
     }
-
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)

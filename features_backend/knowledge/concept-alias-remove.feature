@@ -1,6 +1,6 @@
 @backend
 Feature: An alias can be taken off a concept
-  An alias is another name a concept answers to. `knowledge entities alias --key K --remove NAME` takes one off the way `--add` puts one on: the same actors, the
+  An alias is another name a concept answers to. `knowledge concepts edit-aliases --key K --remove NAME` takes one off the way `--add` puts one on: the same actors, the
   same record of who changed it, one change to the concept. The concept's own name is not an alias, so it is refused, and a name the concept does not hold changes
   nothing. (The concept's name rows follow from the concept by themselves; docs/multilingual-labels.md.)
 

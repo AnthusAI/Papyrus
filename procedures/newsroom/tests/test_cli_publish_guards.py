@@ -17,7 +17,6 @@ from unittest import mock
 from papyrus_content.projection_trigger import trigger_projection_as_user
 from papyrus_content.publish_commands import content_publish, content_unpublish, is_placeholder_slug
 from papyrus_content.publishing import ItemFields, publish_item, save_item
-from papyrus_content.story_commands import stories_move, stories_set_slug
 from fake_client import FakeAuthoringClient  # noqa: E402
 
 NOW = "2026-10-05T12:00:00Z"
@@ -129,7 +128,7 @@ class SignedInProjectionTests(unittest.TestCase):
             _out, err, code, _invoke = run(content_publish, client, ["--id", ITEM], USER_LANE)
         self.assertEqual(code, 4)
         self.assertIn("bucket denied", err)
-        self.assertIn(f"papyrus ops content publish --id {ITEM}", err)
+        self.assertIn(f"papyrus stories publish --id {ITEM}", err)
 
     def test_unpublish_asks_the_unpublish_mutation(self) -> None:
         client = saved(MutationClient())
@@ -152,7 +151,7 @@ class SignedInProjectionTests(unittest.TestCase):
         self.assertEqual(code, 4)
         self.assertIn("data is published but the page is not live", err)
         self.assertIn("bucket denied", err)
-        self.assertIn(f"papyrus ops content publish --id {ITEM}", err)
+        self.assertIn(f"papyrus stories publish --id {ITEM}", err)
 
     def test_a_refusal_or_transport_error_is_a_failure_with_a_retry(self) -> None:
         for client in (
@@ -161,7 +160,7 @@ class SignedInProjectionTests(unittest.TestCase):
         ):
             outcome = trigger_projection_as_user(client, {"task": "item", "itemId": ITEM, "unpublished": False})
             self.assertFalse(outcome["ok"])
-            self.assertEqual(outcome["retry"], f"papyrus ops content publish --id {ITEM}")
+            self.assertEqual(outcome["retry"], f"papyrus stories publish --id {ITEM}")
 
     def test_a_server_without_projection_configured_is_not_a_failure(self) -> None:
         client = saved(MutationClient({"ok": True, "changed": False}))
@@ -181,19 +180,19 @@ class FailedProjectionTests(unittest.TestCase):
         self.assertEqual(code, 4)
         self.assertIn("changed", out)
         self.assertIn("the data is published but the page is not live", err)
-        self.assertIn(f"Retry with: papyrus ops content publish --id {ITEM}", err)
+        self.assertIn(f"Retry with: papyrus stories publish --id {ITEM}", err)
 
     def test_json_output_carries_the_same_facts(self) -> None:
         _client, out, _err, code = self.failing(["--id", ITEM, "--json"])
         self.assertEqual(code, 4)
         payload = json.loads(out)
         self.assertEqual((payload["ok"], payload["dataPublished"], payload["pagePublished"]), (False, True, False))
-        self.assertEqual(payload["retry"], f"papyrus ops content publish --id {ITEM}")
+        self.assertEqual(payload["retry"], f"papyrus stories publish --id {ITEM}")
 
     def test_unpublish_failure_names_the_unpublish_retry(self) -> None:
         _client, _out, err, code = self.failing(["--id", ITEM], content_unpublish)
         self.assertEqual(code, 4)
-        self.assertIn(f"papyrus ops content unpublish --id {ITEM}", err)
+        self.assertIn(f"papyrus stories unpublish --id {ITEM}", err)
 
     def test_no_trigger_is_still_a_success(self) -> None:
         client = saved(FakeAuthoringClient())
@@ -214,7 +213,8 @@ class PlaceholderSlugTests(unittest.TestCase):
         client.calls.clear()
         out, err, code, invoke = run(content_publish, client, ["--id", ITEM], USER_LANE)
         self.assertEqual(code, 1)
-        self.assertIn("stories set-slug", out)
+        self.assertIn("stories update", out)
+        self.assertIn("--slug", out)
         self.assertIn(PLACEHOLDER, out)
         self.assertEqual(client.write_calls(), [])
         self.assertEqual(client.mutations, [])
@@ -233,60 +233,6 @@ class PlaceholderSlugTests(unittest.TestCase):
         publish_item(client, ITEM, actor="t", now=NOW)
         _out, _err, code, _ = run(content_unpublish, client, ["--id", ITEM], IAM_LANE)
         self.assertEqual(code, 0)
-
-
-class StoriesMoveWarningTests(unittest.TestCase):
-    def move(self, stage: str, *extra: str):
-        client = saved(FakeAuthoringClient())
-        out, err = io.StringIO(), io.StringIO()
-        with mock.patch("papyrus_content.story_commands.create_authoring_client", return_value=(client, {})), \
-                mock.patch("papyrus_content.story_triggers.deliver_from_environment"), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            stories_move(["--story", ITEM, "--stage", stage, *extra])
-        return client, out.getvalue(), err.getvalue()
-
-    def test_real_run_warns_on_stderr_and_keeps_stdout_format(self) -> None:
-        client, out, err = self.move("published")
-        self.assertIn("No page is published", err)
-        self.assertIn("papyrus ops content publish", err)
-        self.assertNotIn("warning", out)
-        self.assertTrue(all(line.startswith(("stories\tmove\t", "next\t", "skipped\t")) for line in out.splitlines()))
-        self.assertEqual(client.get_record("Item", ITEM)["stage"], "published")
-
-    def test_dry_run_warns_and_writes_nothing(self) -> None:
-        client, out, err = self.move("published", "--dry-run")
-        self.assertIn("papyrus ops content publish", err)
-        self.assertIn("dry run", out)
-        self.assertNotEqual(client.get_record("Item", ITEM)["stage"], "published")
-
-    def test_other_stages_print_no_warning(self) -> None:
-        _client, _out, err = self.move("reporting")
-        self.assertEqual(err, "")
-
-
-class SetSlugProjectionTests(unittest.TestCase):
-    """A slug change republishes the page under its new path, a full build like a publish, so it uses the same background job and must not time out."""
-
-    def set_slug(self, client):
-        publish_item(client, ITEM, actor="t", now=NOW)
-        out = io.StringIO()
-        with mock.patch.dict("os.environ", USER_LANE), \
-                mock.patch("papyrus_content.story_commands.create_authoring_client", return_value=(client, {})), \
-                mock.patch("papyrus_content.projection_trigger._invoke_lambda") as invoke, \
-                mock.patch("time.sleep"), \
-                contextlib.redirect_stdout(out):
-            stories_set_slug(["--story", ITEM, "--slug", "real-slug", "--force"])
-        invoke.assert_not_called()
-        return client
-
-    def test_signed_in_set_slug_projects_through_the_mutation(self) -> None:
-        client = self.set_slug(saved(MutationClient(), slug=PLACEHOLDER))
-        self.assertEqual(client.mutations, [ASYNC_PUBLISH])
-
-    def test_set_slug_waits_for_the_background_build_like_a_publish(self) -> None:
-        client = self.set_slug(job_client(slug=PLACEHOLDER))
-        self.assertEqual(client.mutations, [ASYNC_PUBLISH, JOB_STATUS, JOB_STATUS])
-        self.assertEqual(client.job_states, [])
 
 
 if __name__ == "__main__":

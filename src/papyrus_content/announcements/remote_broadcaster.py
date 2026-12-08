@@ -44,11 +44,16 @@ class RemoteBroadcaster:
             raise refusal(answer)
         return answer
 
-    def submit(self, *, account_id: str, event_id: str, text: str, url: str) -> None:
-        self._call("submit", accountId=account_id, eventId=event_id, text=text, url=url)
+    def submit(self, *, account_id: str, event_id: str, text: str, url: str,
+               image: Mapping[str, Any] | None = None, image_required: bool = False) -> None:
+        self._call("submit", accountId=account_id, eventId=event_id, text=text, url=url,
+                   image=dict(image) if image is not None else None, shareImageRequired=image_required)
 
     def delivery(self, event_id: str) -> DeliveryView | None:
         return view_from(self._call("delivery", eventId=event_id).get("delivery"))
+
+    def recent_count(self, *, account_id: str, query: str) -> int:
+        return int(self._call("count", accountId=account_id, query=query)["count"])
 
     def withdraw(self, event_id: str, *, by: str) -> DeliveryView:
         view = view_from(self._call("withdraw", eventId=event_id, by=by).get("delivery"))
@@ -70,3 +75,30 @@ def lambda_invoker() -> Callable[[str, dict], dict]:
         return json.loads(body)
 
     return invoke
+
+
+def site_broadcaster(environ: Mapping[str, str]) -> Any:
+    """The site's Broadcaster for a process that is not the notifications function: its own Caducus wiring where the environment has the site's queues (``EMAIL_QUEUE_URL``), else the site's
+    broadcast function named by the shared runner. None where neither is there (X is not wired)."""
+    if environ.get("EMAIL_QUEUE_URL"):
+        from papyrus_content.notifications.runtime import build_runtime
+
+        return build_runtime(environ).broadcaster
+    name = (environ.get(ENVIRONMENT) or "").strip()
+    return RemoteBroadcaster(name) if name else None
+
+
+def site_activity(environ: Mapping[str, str], connection: Callable[[], Mapping[str, Any]]) -> Callable[[str], int] | None:
+    """``hashtag -> its posts on X in the last seven days`` through the site's Caducus ``x`` channel (the same pause, budget and token as a post), or None where X is not wired. The Broadcaster and
+    the connected account are looked up when the first hashtag is counted, so a site that never drafts reads neither. It raises when it cannot count (``hashtags.Activity`` turns that into no hashtag)."""
+    if not (environ.get("EMAIL_QUEUE_URL") or (environ.get(ENVIRONMENT) or "").strip()):
+        return None
+
+    def count(query: str) -> int:
+        account_id = connection().get("accountId")
+        broadcaster = site_broadcaster(environ)
+        if not account_id or broadcaster is None:
+            raise RecordError("No X account is connected to this site, so hashtag activity cannot be counted.")
+        return broadcaster.recent_count(account_id=str(account_id), query=query)
+
+    return count

@@ -184,7 +184,7 @@ def step_kept(context):
 
 @then("nothing was projected")
 def step_not_projected(context):
-    assert not [call for call in context.preview_shell.calls if call[:4] == ["papyrus", "ops", "content", "project"]]
+    assert not [call for call in context.preview_shell.calls if call[:4] == ["papyrus", "system", "pages", "project"]]
 
 
 @then("there is still only one request")

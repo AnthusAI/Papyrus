@@ -578,7 +578,7 @@ def start_tavily_deep_research(client: PapyrusGraphQLAuthoringClient, options: d
     if not is_tavily_deep_assignment(assignment, assignment_meta):
         raise ValueError(
             f"Assignment {assignment_id} is not {TAVILY_DEEP_ASSIGNMENT_TYPE}. "
-            f"Create one with: poetry run papyrus assignments create-research --type {TAVILY_DEEP_ASSIGNMENT_TYPE} ..."
+            f"Create one with: poetry run papyrus assignments create <story> --kind research --type {TAVILY_DEEP_ASSIGNMENT_TYPE} ..."
         )
 
     actor_label = normalize_string(options.get("actor-label")) or "Papyrus content CLI"

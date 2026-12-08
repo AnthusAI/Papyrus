@@ -190,31 +190,37 @@ class Deliveries:
         """The account's Deliveries, newest first, one page at a time. Stop reading and no further page is fetched."""
         yield from (dict(row) for row in self.client.iterate_newest_first(INDEX_BY_ACCOUNT, account_key(channel, account_id)))
 
-    def last_post_at(self, channel: str, account_id: str, *, besides: str | None = None) -> str | None:
-        """When the account last posted, or may have: the time of the latest attempt that was sent or has no answer yet (an unanswered attempt may have posted).
-
-        The account's Deliveries are read newest first (by when each was made), one page at a time, and reading stops at the first that has such an attempt;
-        ``besides`` leaves one Delivery out: the one being asked about. Nothing else is read."""
+    def latest_post_at(self, channel: str, account_id: str, *, besides: str | None = None) -> str | None:
+        """The latest time the account posted, or may have, read from its Deliveries: the greatest time of any attempt that was sent or has no answer yet (an unanswered attempt
+        may have posted). Every one of the account's Deliveries is read, so this is not how spacing is kept: it is the one read an account with no recorded last post gets, once
+        (``Attempts.open`` records the answer). Deliveries are listed by when each was made, which is not the order they posted in, so the greatest time is taken, never the first
+        found. ``besides`` leaves one Delivery out: the one being asked about."""
+        latest: str | None = None
         for row in self.for_account(channel, account_id):
             if row["id"] == besides:
                 continue
             times = [str(entry.get("closedAt") or entry["at"]) for entry in attempt_log(row) if entry.get("outcome") in (ATTEMPT_SENT, STARTED, UNKNOWN)]
-            if times:
-                return max(times)
-        return None
-
-    def spacing_until(self, row: Mapping[str, Any], minutes: int) -> str | None:
-        """The time the account's post spacing ends for this Delivery: the account's last post plus ``minutes``. None when the account has not posted."""
-        last = self.last_post_at(row["channel"], row["accountId"], besides=row["id"])
-        if last is None:
-            return None
-        return utc(datetime.fromisoformat(str(utc(last))[:-1] + "+00:00") + timedelta(minutes=int(minutes)))
+            if times and (latest is None or max(times) > latest):
+                latest = max(times)
+        return latest
 
     def due(self, now: str) -> list[dict[str, Any]]:
         """The Deliveries whose earliest pending time is at or before ``now``, from the sparse due index. A Delivery with nothing pending is not in it."""
         from .records import due_key
 
         return [dict(row) for row in self.client.list_by_index(INDEX_BY_DUE, due_key(), sort_condition={"le": utc(now)})]
+
+    def upcoming(self, now: str, *, after: str | None = None, before: str | None = None) -> list[dict[str, Any]]:
+        """The Deliveries whose earliest pending time is after ``now`` (and after ``after`` when that is later), soonest first, from the sparse due index; ``before`` leaves out
+        the ones due at or after it. The bounds are a key condition, so only those rows are read."""
+        from .records import due_key
+
+        low = utc(max(str(utc(now)), str(utc(after))) if after else now)
+        if before and utc(before) <= low:
+            return []
+        condition = {"between": [low, utc(before)]} if before else {"gt": low}
+        rows = [dict(row) for row in self.client.list_by_index(INDEX_BY_DUE, due_key(), sort_condition=condition)]
+        return sorted((row for row in rows if str(row.get("dueAt") or "") > low and (not before or str(row["dueAt"]) < utc(before))), key=lambda row: (str(row["dueAt"]), str(row["id"])))
 
     def text(self, row: Mapping[str, Any]) -> str | None:
         """The words of the Delivery's newest version, read from S3."""
@@ -380,6 +386,22 @@ class Deliveries:
             raise RecordError(f"{row['id']} is {row.get('state')}; only a live Delivery is approved.")
         return self._change(row, {"approvedVersion": int(version), "approvedBy": by, "approvedAt": now or now_iso()}, by=by, note=f"approved version {version}", now=now)
 
+    def retract_approval(self, row: Mapping[str, Any], *, by: str, now: str | None = None) -> dict[str, Any]:
+        """A person takes their approval back before the Delivery goes: no version is approved, so it waits for approval again. A Delivery that is already sending or final is
+        refused: a send in flight is stopped by closing its attempt, and a sent one cannot be recalled."""
+        if row.get("state") not in BEFORE_SEND_STATES:
+            raise RecordError(f"{row['id']} is {row.get('state')}; an approval is taken back only before the Delivery goes.")
+        if row.get("approvedVersion") is None:
+            return dict(row)
+        return self._change(row, {"approvedVersion": None, "approvedBy": None, "approvedAt": None, "lockedAt": None, "lockedVersion": None}, by=by,
+                            note=f"approval of version {row['approvedVersion']} taken back", now=now)
+
+    def record_result(self, row: Mapping[str, Any], url: str, *, by: str, now: str | None = None) -> dict[str, Any]:
+        """Where the Delivery ended up: the archive page of an issue, or the post. Written once; the same address again changes nothing."""
+        if row.get("resultUrl") == url:
+            return dict(row)
+        return self._change(row, {"resultUrl": url}, by=by, note="result address recorded", now=now)
+
     def change_approval(self, row: Mapping[str, Any], approval: str, *, by: str, now: str | None = None) -> dict[str, Any]:
         """An editor changes the review of this one Delivery, before it goes. The publication's policy and the Announcement's other Deliveries are not touched, and the row
         records that a person chose it (``approvalPolicy``).
@@ -512,6 +534,13 @@ class Deliveries:
         if row.get("state") not in (DRAFTED, READY):
             raise RecordError(f"{row['id']} is {row.get('state')}; only a draft or a ready Delivery is blocked for a failed check.")
         return self._change(row, {"state": BLOCKED, "blockedReason": CHECK_FAILED_CODE}, by=by, note=note, now=now)
+
+    def block(self, row: Mapping[str, Any], reason: str, *, by: str, now: str | None = None) -> dict[str, Any]:
+        """The channel cannot send this draft or ready Delivery yet, and says why (``postal address missing``, ``paused``): it is blocked before any attempt, with nothing pending, until
+        a person answers the reason (``resume``)."""
+        if row.get("state") not in (DRAFTED, READY):
+            raise RecordError(f"{row['id']} is {row.get('state')}; only a draft or a ready Delivery is blocked before an attempt.")
+        return self._change(row, {"state": BLOCKED, "blockedReason": reason, "nextAttemptAt": None, "waitingFor": None}, by=by, note=f"blocked: {reason}", now=now)
 
     def resume(self, row: Mapping[str, Any], *, by: str, now: str | None = None) -> dict[str, Any]:
         """A person lifted the pause (or answered the reason a Delivery was blocked): back to ready, with no wait left on the row. The next try is the next attempt."""

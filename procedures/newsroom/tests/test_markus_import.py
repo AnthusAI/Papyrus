@@ -161,7 +161,7 @@ class ImportTests(ImportTestCase):
         self.assertEqual(report.updated, 0)
         self.assertEqual(len(report.skipped_superseded), 1)
         self.assertIn("item-articles-hello-v2", report.skipped_superseded[0])
-        self.assertIn("stories save-version", report.skipped_superseded[0])
+        self.assertIn("stories save-revision", report.skipped_superseded[0])
         self.assertEqual(self.client.get_record("Item", "item-articles-hello")["bodyMarkus"], old["bodyMarkus"])
         self.assertEqual(self.client.get_record("Item", "item-articles-hello-v2")["bodyMarkus"], "Rewritten in the CMS.\n")
 

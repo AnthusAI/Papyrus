@@ -4,7 +4,10 @@ Feature: Private site builds verify the LeftBlock CI receipt before deploying
   A site that opts in with `ci.gate: leftblock-receipt` makes the first commands of its production build read
   that status for $AWS_COMMIT_ID from GitHub, so a commit without a successful receipt stops in well under a
   minute, before `npm ci`, instead of failing a twelve minute build. A site without `ci` is not changed at all.
-  The GitHub token is a SecureString at /papyrus/<siteId>/github-status-token created by the app-shell stack.
+  By default ("ci.receipt": "github-status") the GitHub token is a SecureString at /papyrus/<siteId>/github-status-token
+  created by the app-shell stack. A site that sets "ci.receipt": "aws-ssm" holds no long-lived key at all: `leftblock ci`
+  writes each receipt as an SSM String parameter /papyrus/<siteId>/ci-receipts/<sha> with the operator's short-lived
+  credentials, and the build reads it with its own role.
   Executable by scripts/test-infra-ci-gate.ts.
 
   Scenario: a site without a ci section keeps today's build spec and synthesizes nothing new
@@ -45,3 +48,30 @@ Feature: Private site builds verify the LeftBlock CI receipt before deploying
     When autoDeploy is true and the gate is "leftblock-receipt", or autoDeploy is false and the gate is "actions"
     Then the config is rejected
     And requireSignature true is rejected until signature verification exists
+
+  Scenario: an aws-ssm site gets the receipt read grant and no token parameter
+    Given a private site config with ci gate "leftblock-receipt" and ci receipt "aws-ssm"
+    When the app shell stack is synthesized
+    Then no github-status-token parameter exists and no SecureString parameter or its provider is created for the gate
+    And the build service role may only ssm:GetParameter "/papyrus/<siteId>/ci-receipts/*" in its own partition, region and account
+    And the reader app of the same site shares that grant
+    And no build spec calls GitHub
+
+  Scenario: an aws-ssm build spec reads the SSM receipt and checks the result and the sha before npm ci
+    Given a private site config with ci gate "leftblock-receipt" and ci receipt "aws-ssm"
+    When the generated gate commands run with the receipt of the build's commit
+    Then the gate reads "/papyrus/<siteId>/ci-receipts/$AWS_COMMIT_ID" and is the first backend command, ahead of "npm ci"
+    And it passes only when the receipt's result is "success" and its sha equals the build's commit id
+    And a failure result, a receipt for another sha, a missing parameter, an empty or unparsable value and an empty AWS_COMMIT_ID exit with status 1
+    And each failure prints "No LeftBlock CI receipt for" the commit id with the instruction to run `leftblock ci` and push again
+
+  Scenario: github-status remains the default
+    Given a private site config with ci gate "leftblock-receipt" and no ci receipt
+    When the app shell stack is synthesized
+    Then the github-status-token parameter, its read grant and the GitHub gate are created exactly as before
+    And naming ci receipt "github-status" gives the identical build spec and template
+
+  Scenario: an invalid receipt value or combination is rejected
+    Given a site config
+    When ci receipt is neither "github-status" nor "aws-ssm", or is set while ci gate is "actions", or ci statusContext is set with ci receipt "aws-ssm"
+    Then the config is rejected with an error naming the key

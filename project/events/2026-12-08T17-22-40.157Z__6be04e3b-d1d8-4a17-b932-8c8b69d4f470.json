@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "6be04e3b-d1d8-4a17-b932-8c8b69d4f470",
+  "issue_id": "PPY-a82df4d2-23d1-4213-8294-49b8fb9856eb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:40.157Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "07 · Preserve historical pictures and render Markus comparisons",
+    "description": "Compare the authorized previous and next snapshots with the regular Markus renderer. Cover changed headlines, paragraphs, headings, formatting, cover, inline media and captions. Prove replace/remove and same-name replacements resolve the correct historical bytes, permissions and takedowns apply to both sides, and unavailable historical assets render honestly. Test denied, external and deleted media.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

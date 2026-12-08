@@ -9,12 +9,13 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
   Publishing a translation checks the checklist of the lineage being published, at its current version, and refuses with `checklist-open` naming each open
   step and the command that closes it, the same refusal a Story gets. Nothing publishes a translation by itself while a required step is open, so an
   automatic translation stays a ready draft until a person has reviewed it. A translation that has no rows at all (one saved before language checklists)
-  is refused the same way. A held translation still needs a person to answer its review request, and the answer is the person's decision about the
-  faithfulness finding. Everything here is synthetic: the models are scripted and nothing reaches a network.
+  is refused the same way. No translation is held: a run ends only when the translator agent declared the translation done, so the faithfulness step is done
+  for every translation a run saved, whatever the agent had to fix or dismiss on the way (the dismissals and their reasons are in the provenance); finished copy a person
+  imported with an error finding left keeps that step open until the person fixes the copy or records the step skipped with a reason. Everything here is synthetic: the models are scripted and nothing reaches a network.
 
   Background:
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
-    And a scripted translator, judge and repairer for "es-419"
+    And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
     And the English Story is served by a site that publishes Spanish under "es"
 
@@ -32,7 +33,7 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
     Given the translation run for "es-419" has finished
     When a person publishes the translation
     Then publishing is refused as "checklist-open" naming "Reviewed by a person (human_review)"
-    And publishing is refused naming the command "papyrus stories step --story story-waymo--es-419"
+    And publishing is refused naming the command "papyrus stories complete-step story-waymo--es-419"
     And the translation is still a ready draft
     And no Spanish page is served
 
@@ -68,18 +69,16 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
     Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"
     And the translation's checklist item "human_review" is "open"
 
-  Scenario: A held translation records the open faithfulness step and still needs a person's answer and a person's review
+  Scenario: A translation the agent had to fix records every step of the run done and still needs a person's review
     Given the translator writes "varias ciudades" where the English says "12 cities"
-    And the repairer keeps the wrong wording
-    And the translation run for "es-419" has finished held
+    And the agent restores the number when the finding comes back
+    And the translation run for "es-419" has finished
     Then the translation's checklist item "translate" is "done"
-    And the translation's checklist item "faithfulness" is "open"
+    And the translation's checklist item "faithfulness" is "done"
+    And the translation's checklist item "copy_edit" is "done"
     When a person publishes the translation
-    Then publishing is refused as "translation-held" naming the review request
-    When a person answers the review request with "approve"
-    And a person publishes the translation
     Then publishing is refused as "checklist-open" naming "human_review"
-    When a person records the review of the translation with the note "The held wording was fixed by hand and checked"
+    When a person records the review of the translation with the note "The number was fixed by the agent and checked"
     And a person publishes the translation
     Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"
 
@@ -101,7 +100,7 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
     And finished Spanish copy for "story-waymo" written for the "es-419" edition
     And the copy has no picture, as the English page of this site has none
     When "Ana Writer" imports the copy as the "es-419" translation of "story-waymo" because "Beijing draft, reviewed by the Madrid editors"
-    Then the import is saved, not held
+    Then the import is saved
     And the translation's checklist item "translate" is "done"
     And the translation's checklist item "translate" has evidence naming "written by Ana Writer"
     And the translation's checklist item "copy_edit" is "done" for version 2
@@ -113,7 +112,7 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
     And the translation's checklist rows are removed, as for a translation saved before language checklists
     When a person publishes the translation
     Then publishing is refused as "checklist-open" naming "Translated (translate)"
-    And publishing is refused naming the command "papyrus stories step --story story-waymo--es-419"
+    And publishing is refused naming the command "papyrus stories complete-step story-waymo--es-419"
 
   Scenario: A person marks a step of the translation's own checklist from the command line
     Given the translation run for "es-419" has finished

@@ -3,17 +3,32 @@
   "title": "A person's Reference link fails: score is null on an index key",
   "description": "Machines on Machines, 2026-11-05: createReferenceLink fails with Type mismatch for Index Key score Expected N Actual NULL on semanticRelationsByObjectSubjectStateKeyAndScore. buildHumanEdgeRow and reference_links._write_edge wrote score null, though catalog.semantic_relation_record defaults it to 1. The fake stores in tests accepted null, so no test caught it. Fixed by writing 1, keeping the row in both score-sorted indexes that readers use.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c6dd0eed-cb22-4436-9aef-6431ce6b86f6",
+      "author": "home",
+      "text": "Done on develop: 1f36ffed2 writes a person's link with a score so its index keys are valid (released in v5.90.0).",
+      "created_at": "2026-12-08T21:20:30.429848Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4c19267c-e8a9-45d2-ac42-f4aaae4209d3",
+      "author": "home",
+      "text": "Done on develop: 1f36ffed2 writes a person's link with a score so its index keys are valid (released in v5.90.0).",
+      "created_at": "2026-12-08T21:20:47.945572Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-05T13:20:39.281216Z",
-  "updated_at": "2026-11-05T13:20:39.281285Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:47.945807Z",
+  "closed_at": "2026-12-08T21:20:30.544089Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

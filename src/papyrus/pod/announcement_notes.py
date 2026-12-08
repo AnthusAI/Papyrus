@@ -21,7 +21,7 @@ def read(pod: Path, stories: Mapping[str, StoryRef]) -> list[HistoricAnnouncemen
     """The pod's Announcement notes with their Delivery notes. ``stories`` gives the newsroom's reference to each Story note, by the note's permanent id."""
     report = check_pod(pod)
     if report.problems:
-        raise OperatorError(f"{pod} does not pass `papyrus pod check` ({len(report.problems)} problems, the first: {report.problems[0].path}: {report.problems[0].message}). Nothing was read.")
+        raise OperatorError(f"{pod} does not pass `papyrus pods check` ({len(report.problems)} problems, the first: {report.problems[0].path}: {report.problems[0].message}). Nothing was read.")
     notes = walk(pod)
     index = name_index(notes)
     announcements = [note for note in notes if (note.front or {}).get("type") == "papyrus:Announcement"]

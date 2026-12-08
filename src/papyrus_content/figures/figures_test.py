@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from papyrus_content.figures import checks
-from papyrus_content.figures.cli import command, resolve_design_system
+from papyrus_content.figures.cli import directive_for, render_folders, resolve_design_system
 from papyrus_content.figures.design_system import DesignSystemError, DirectorySource, load_design_system
 from papyrus_content.figures.neutral import MAPPING, neutral_design_system
 from papyrus_content.figures.renderer import figure_document, open_browser, packaged_text, render_figure, RendererUnavailable
@@ -21,7 +21,7 @@ def no_site(monkeypatch):
     """These tests never reach a site: with no flag the render command would read the signed-in site's design system, so it finds none here."""
     from papyrus_content.figures import records
 
-    def unavailable():
+    def unavailable(*arguments):
         raise RuntimeError("no site in this test")
 
     monkeypatch.setattr(records, "open_records", unavailable)
@@ -278,16 +278,20 @@ def test_an_approval_credit_on_a_figure_is_a_problem():
 
 # -- the commands ------------------------------------------------------------------------------------------------------
 
-def run(*args: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with redirect_stdout(out):
-        status = command(list(args))
-    return status, out.getvalue()
+def staff():
+    from papyrus_content.mcp_tools import StaffReads
+
+    return StaffReads(client=object())
+
+
+def principal():
+    from papyrus_content.mcp_tools import Principal
+
+    return Principal("staff", "someone", is_agent=True)
 
 
 def test_rules_state_outright_that_light_and_dark_are_both_mandatory():
-    status, text = run("rules", "--packaged")
-    assert status == 0
+    text = staff().figure_show_rules(principal(), packaged=True)["text"]
     assert "## 0. Light and dark are both mandatory" in text
     assert "Every figure ships in a light picture and a dark picture, always." in text
     assert "Never invent a brand" in text or "**Never invent a brand**" in text
@@ -296,27 +300,29 @@ def test_rules_state_outright_that_light_and_dark_are_both_mandatory():
 
 
 def test_primitives_are_the_shape_library():
-    _, text = run("primitives")
+    text = staff().figure_show_primitives(principal())["text"]
     assert 'id="machine"' in text and 'id="person"' in text and "arrow-head" in text and "hatch-pattern" in text
 
 
 def test_directive_prints_the_image_line(tmp_path):
     (tmp_path / "figure.json").write_text(json.dumps(METADATA))
-    _, text = run("directive", str(tmp_path))
+    text = directive_for(tmp_path)
     assert 'src="plain.png"' in text and 'alt="One tile"' in text
-    with pytest.raises(ValueError, match="takes one figure folder"):
-        run("directive")
+    assert staff().figure_show_directive(principal(), folder=str(tmp_path))["directive"] == text
+    (tmp_path / "figure.json").write_text(json.dumps({"slug": "plain"}))
+    with pytest.raises(ValueError, match="figure.json is missing layout, alt, caption"):
+        directive_for(tmp_path)
 
 
-def test_unknown_commands_and_flags_are_refused():
-    with pytest.raises(ValueError, match="Unsupported papyrus command: figures nope"):
-        run("nope")
-    with pytest.raises(ValueError, match="Unknown flag --light-only"):
-        run("render", "folder", "--neutral-default", "--light-only")
-    with pytest.raises(ValueError, match="needs at least one figure folder"):
-        run("render", "--neutral-default")
+def test_rendering_refuses_two_design_systems_and_a_site_with_none():
+    from papyrus_content.mcp_tools import InvalidArgument
+
+    with pytest.raises(InvalidArgument, match="not both"):
+        staff().figure_render(principal(), folders="folder", designSystem="dir", neutralDefault=True)
+    with pytest.raises(InvalidArgument, match="takes one figure folder"):
+        staff().figure_render(principal(), folders="one two", neutralDefault=True, out="out")
     with pytest.raises(ValueError, match="never invent a brand"):
-        run("render", "folder")
+        render_folders(["folder"])
 
 
 def test_packaged_rules_and_primitives_exist():

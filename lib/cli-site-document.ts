@@ -5,7 +5,7 @@ import { getPublicNewsroomBasePath } from "./newsroom-base-path";
 /**
  * What the CLI may know about a site besides how to sign in, served at `/.well-known/papyrus-site.json`: the site's tenant id
  * (only when it has one), the Papyrus version it runs, and the media bucket and Cognito identity pool a signed-in editor
- * uploads pictures with (`stories save-version --images`), read from the site's own amplify_outputs.json. It is a second file
+ * uploads pictures with (`stories save-revision-from-files --images`), read from the site's own amplify_outputs.json. It is a second file
  * on purpose. `papyrus-cli.json` is read strictly by every installed CLI and refuses unknown fields, so nothing may be added
  * there. A CLI that has never heard of this file simply never asks for it. All values are public and none is a credential: the
  * tenant scopes requests and authorizes nothing; the bucket is private and reached only through the identity pool's role,

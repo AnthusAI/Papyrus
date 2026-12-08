@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "d2769a75-b1b0-4749-bf88-a45f552d03d6",
+  "issue_id": "PPY-cda09cdc-2cd5-4376-807d-e5054db25a8a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T01:54:48.707Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "MCP stories_search crashes with Internal error (timeout) on zero-match or rare queries",
+    "description": "## User impact\nCalling `stories_search(query=\"zzzxxyyynonexistentphrase123\", limit=5)` on `papyrus-mom` timed out and crashed with:\n\n`calling \"tools/call\": Internal error`\n\nAny typo, uncommon term, or zero-match search crashes the MCP tool instead of returning an empty result.\n\n## Expected behavior (Product / User acceptance)\n1. Zero-match or rare queries return cleanly (never time out or crash with `Internal error`).\n2. Short-term: enforce a strict scan/time budget per call (e.g., stop well before the Lambda/HTTP timeout and return matches found so far plus a `nextToken` and `partial: true` note if more pages remain).\n3. Longer-term: back `stories_search` with a proper search index (aligned with PPY-388a28).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+    "labels": [
+      "mcp"
+    ]
+  }
+}

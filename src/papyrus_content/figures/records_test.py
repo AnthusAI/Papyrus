@@ -282,7 +282,7 @@ def test_the_context_entry_is_a_pointer_from_the_catalog_row_alone(tmp_path):
     push(store, write_folder(tmp_path / "ds"))
     backend.reads.clear()
     entry = design_system_entry(backend, store.store)
-    assert "design-system show" in entry["text"] and "version 1" in entry["text"] and "Never invent a brand" in entry["text"]
+    assert "figures show-design-system" in entry["text"] and "version 1" in entry["text"] and "Never invent a brand" in entry["text"]
     assert entry["row"]["id"] == backend.items[0]["id"]
     assert {index for index, _ in backend.reads} == {"itemBySlug"}       # one index query; nothing downloaded
 
@@ -320,15 +320,25 @@ def test_push_needs_a_folder_and_a_reason(tmp_path):
         run_command(design_system_cli.design_system_push, [str(tmp_path / "empty"), "--reason", "x"], store)
 
 
+def run_show(store, backend, *arguments):
+    """``papyrus figures show-design-system`` through the grammar, against the in-memory site."""
+    from papyrus_content import grammar_cli
+
+    out = io.StringIO()
+    with patch.object(records, "open_records", return_value=store):
+        status = grammar_cli.run(["figures", "show-design-system", *arguments], client=backend, out=out, err=io.StringIO())
+    return status, out.getvalue()
+
+
 def test_show_describes_the_stored_design_system_or_says_there_is_none(tmp_path):
     backend, store = make()
-    _, text = run_command(design_system_cli.design_system_show, [], store)
+    _, text = run_show(store, backend)
     assert "This site has no design system" in text and "--neutral-default" in text
     push(store, write_folder(tmp_path / "ds", settings={"requireDarkFigures": True}))
-    _, text = run_command(design_system_cli.design_system_show, [], store)
+    _, text = run_show(store, backend)
     assert "version 1" in text and "examples/one" in text and "requireDarkFigures = true" in text and "fonts/Display.ttf" in text
-    _, text = run_command(design_system_cli.design_system_show, ["--json"], store)
-    data = json.loads(text)
+    _, text = run_show(store, backend, "--json")
+    data = json.loads(text)["result"]["designSystem"]
     assert data["version"] == 1 and data["settings"] == {"requireDarkFigures": True} and "ground" in data["figureRoles"] and data["examples"] == ["examples/one"]
 
 
@@ -345,9 +355,12 @@ def test_pull_writes_a_new_folder_and_refuses_a_full_one(tmp_path):
         run_command(design_system_cli.design_system_pull, [], store)
 
 
-def test_unknown_design_system_commands_are_refused():
-    with pytest.raises(ValueError, match="Unsupported papyrus command: design-system nope"):
-        design_system_cli.command(["nope"])
+def test_the_old_design_system_commands_point_to_figures(capsys):
+    from papyrus_content import grammar_cli
+
+    assert grammar_cli.run(["design-system", "nope"], err=io.StringIO()) == 2
+    err = io.StringIO()
+    assert grammar_cli.run(["design-system"], err=err) == 2 and "moved to papyrus figures" in err.getvalue()
 
 
 # --- figures render uses the stored design system ---------------------------------------------------------------------------------------------------------
@@ -385,6 +398,7 @@ def test_render_says_why_the_site_could_not_be_read():
 def test_the_group_is_routed_by_the_cli(tmp_path):
     backend, store = make()
     out = io.StringIO()
-    with patch.object(records, "open_records", return_value=store), contextlib.redirect_stdout(out):
-        assert cli.main(["design-system", "show"]) == 0
+    with patch.object(records, "open_records", return_value=store), patch("papyrus_content.grammar_cli._site_for", return_value=None), \
+            patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(backend, {})), contextlib.redirect_stdout(out):
+        assert cli.main(["figures", "show-design-system"]) == 0
     assert "This site has no design system" in out.getvalue()

@@ -9,7 +9,7 @@ the site's own mutations, which check the caller is an editor and stamp where th
 * ``applyKnowledgeReview(patches)``: the review patches of ``papyrus knowledge entities`` (accept, reject, rename, alias, describe,
   accept-description), checked against what a review may change.
 
-``papyrus references link`` and ``papyrus knowledge entities link`` are the commands for the two links.
+``papyrus references create-concept`` and ``papyrus knowledge concepts link`` are the commands for the two links.
 """
 
 from __future__ import annotations
@@ -40,6 +40,10 @@ CREATE_REFERENCE_LINK_MUTATION = (
 CREATE_CONCEPT_LINK_MUTATION = (
     "mutation CreateConceptLink($subjectLineageId: ID!, $objectLineageId: ID!, $note: String!) "
     "{ createConceptLink(subjectLineageId: $subjectLineageId, objectLineageId: $objectLineageId, note: $note) { ok relationId relationState outcome decision } }"
+)
+DECIDE_REFERENCE_LINK_MUTATION = (
+    "mutation DecideReferenceLink($relationId: ID!, $decision: String!, $note: String) "
+    "{ decideReferenceLink(relationId: $relationId, decision: $decision, note: $note) { ok relationId relationState outcome decision } }"
 )
 APPLY_KNOWLEDGE_REVIEW_MUTATION = (
     "mutation ApplyKnowledgeReview($patches: AWSJSON!) { applyKnowledgeReview(patches: $patches) { ok applied origin } }"
@@ -128,16 +132,16 @@ def _flag(options: dict[str, Any], name: str) -> bool:
 
 
 REFERENCES_LINK_USAGE = (
-    "papyrus references link --reference REF (--to-reference REF | --concept NAME [--create [--display-name TEXT]]) [--predicate related_to|cites|supports|contradicts]\n"
-    "                        [--note TEXT] [--dry-run]\n"
-    "  Links a Reference to another Reference or to a concept, as the Related section does, with the words that say why. REF is a Reference id or lineage id.\n"
-    "  NAME is a concept's name, alias, #hashtag or node key; with --create an unknown name makes a concept (the capitals you type are kept). A concept is\n"
-    "  tagged with tagged_with (related_to is accepted for it and means the same). Writes unless --dry-run; the site records that the link was made from the CLI."
+    "papyrus references create-concept REF --concept NAME [--display-name TEXT] [--predicate tagged_with] [--note TEXT] [--dry-run]\n"
+    "  Tags a Reference with a concept, making the concept first when no concept has that name (the capitals you type are kept). REF is a Reference id or lineage id.\n"
+    "  NAME is a concept's name, alias, #hashtag or node key. A concept is tagged with tagged_with (related_to is accepted for it and means the same).\n"
+    "  Writes unless --dry-run; the site records that the link was made from the CLI. To tag with a concept that already exists use `references link-concept`;\n"
+    "  to link two References use `references link-reference`."
 )
 KNOWLEDGE_ENTITIES_LINK_USAGE = (
-    "papyrus knowledge entities link --key CONCEPT --to CONCEPT --note TEXT [--dry-run]\n"
+    "papyrus knowledge concepts link --key CONCEPT --to CONCEPT --note TEXT [--dry-run]\n"
     "  Links two concepts with a related_to link and the words that say how they relate (required: the explanation is the meaning). CONCEPT is a node key,\n"
-    "  node id or lineage id (see `knowledge entities list`). One link per pair; running it again replaces the words. Writes unless --dry-run; the site\n"
+    "  node id or lineage id (see `knowledge proposals list --status all`). One link per pair; running it again replaces the words. Writes unless --dry-run; the site\n"
     "  records that the link was made from the CLI."
 )
 
@@ -199,18 +203,31 @@ def references_link(flags: list[str], *, client: Any = None) -> None:
     print(f"references\tlink\t{answer.get('outcome')}\t{answer.get('relationId')}")
 
 
+# --- references operator commands (legacy-routes slice): the command that makes a Concept, now its own command line word ---
+def references_create_concept(argv: list[str], *, client: Any = None) -> None:
+    """``papyrus references create-concept REF --concept NAME [--display-name TEXT] [--note TEXT] [--dry-run]``: the old ``references link --concept NAME --create``."""
+    words = list(argv)
+    if not words or words[0].startswith("-"):
+        if any(word in ("--help", "-h") for word in words):
+            print(REFERENCES_LINK_USAGE)
+            return
+        raise ValueError("references create-concept requires the Reference id first: papyrus references create-concept REF --concept NAME.")
+    references_link(["--reference", words[0], *words[1:], "--create"], client=client)
+# --- end references operator commands ---
+
+
 def knowledge_entities_link(flags: list[str], *, client: Any = None) -> None:
     options = parse_options(flags)
     if _wants_help(options):
         print(KNOWLEDGE_ENTITIES_LINK_USAGE)
         return
-    apply = resolve_mutation_apply(options, "knowledge entities link")
+    apply = resolve_mutation_apply(options, "knowledge concepts link")
     first_text, second_text = normalize_string(options.get("key")), normalize_string(options.get("to"))
     if not first_text or first_text is True or not second_text or second_text is True:
-        raise ValueError("knowledge entities link requires --key CONCEPT and --to CONCEPT.")
+        raise ValueError("knowledge concepts link requires --key CONCEPT and --to CONCEPT.")
     note = normalize_string(options.get("note")) if options.get("note") is not True else None
     if not note:
-        raise ValueError("knowledge entities link requires --note: say how the two concepts relate.")
+        raise ValueError("knowledge concepts link requires --note: say how the two concepts relate.")
     if client is None:
         from .graphql_authoring import create_authoring_client
 

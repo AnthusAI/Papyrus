@@ -1,6 +1,5 @@
 import pytest
 
-from papyrus import cli
 import datetime as dt
 
 from .command import knowledge_cloud_run, latest_successful_commit
@@ -8,12 +7,18 @@ from .config import STAGES, CloudRunConfig, ConfigError
 
 
 def test_papyrus_knowledge_routes_archive_and_cloud_run(monkeypatch):
+    import io
+
+    from .. import grammar_cli
+    from ..knowledge_snapshot import commands
+
     seen = []
-    monkeypatch.setattr(cli, "_delegate_content", lambda group, command, flags: seen.append((group, command, flags)))
-    cli._map_knowledge("archive", ["--as-of", "2026-10-26"])
-    cli._map_knowledge("cloud-run", ["--stage", "snapshot"])
-    cli._map_knowledge("runs", ["--site", "shipped"])
-    assert seen == [("knowledge", "archive", ["--as-of", "2026-10-26"]), ("knowledge", "cloud-run", ["--stage", "snapshot"]), ("knowledge", "runs", ["--site", "shipped"])]
+    for name in ("knowledge_archive", "knowledge_cloud_run", "knowledge_runs"):
+        monkeypatch.setattr(commands, name, lambda flags, name=name: seen.append((name, flags)))
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    for line in (["knowledge", "snapshot", "archive", "--as-of", "2026-10-26"], ["knowledge", "runs", "run-cloud-stage", "--stage", "snapshot"], ["knowledge", "runs", "list", "--last", "3"]):
+        assert grammar_cli.run(line, out=io.StringIO(), err=io.StringIO()) == 0
+    assert seen == [("knowledge_archive", ["--as-of", "2026-10-26"]), ("knowledge_cloud_run", ["--stage", "snapshot"]), ("knowledge_runs", ["--last", "3"])]
 
 
 def test_an_unknown_stage_is_refused():

@@ -1,6 +1,6 @@
 """The home-page snapshot a site renders from: ``_data/home-page/references.json`` and ``_data/home-page/threads.json``.
 
-``papyrus home-page snapshot`` and the ``home-page-snapshot`` projection task write the file into the site store (or a local
+``papyrus system pages write-home-page-snapshot`` and the ``home-page-snapshot`` projection task write the file into the site store (or a local
 directory). A projector reads it through a :class:`HomePageSource`: the store's ``get`` for deployed builds, a local directory for
 local builds. An absent file reads as ``None`` and the components that need it render their empty state. The file is read at most
 once per projection run (the projector calls :meth:`HomePageSource.reset` when a new run starts).

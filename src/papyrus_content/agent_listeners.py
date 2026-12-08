@@ -1,7 +1,7 @@
 """The site's listener index: which agents listen for which change (PPY-8a374e, slice B2).
 
 A change feed turns each record change into one wake per agent that listens for it. Finding those agents must never read a table: today every delivery lists the
-Automation table. The registered definitions are the source, so the deploy that registers them (``papyrus agents apply``) also writes ONE small derived document,
+Automation table. The registered definitions are the source, so the deploy that registers them (``papyrus procedures apply-definitions``) also writes ONE small derived document,
 the listener index, to the site store (kind ``listeners``; its body is an S3 object at ``tenants/<tenant>/site/listeners/<version>.json``, text never goes in
 DynamoDB). It is keyed by what changed, so a feed reads the one entry for a change and nothing else::
 
@@ -35,6 +35,7 @@ def build(definitions: Iterable[Definition]) -> dict[str, Any]:
             changes.setdefault(change_name(listened["kind"], listened["change"]), []).append({
                 "agent": item.id, "responsibility": item.responsibility, "procedure": item.data["procedure"], "paid": bool(item.data["paid"]), "serialBy": item.data["serialBy"], "safeToRepeat": bool(item.data["safeToRepeat"]),
                 "filter": dict(listened.get("filter") or {}),
+                **({"foldedBy": item.data["foldedBy"]} if item.data.get("foldedBy") else {}),
             })
     return {"schemaVersion": SCHEMA_VERSION, "changes": changes}
 

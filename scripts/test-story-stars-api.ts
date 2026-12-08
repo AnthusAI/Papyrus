@@ -86,6 +86,7 @@ async function main() {
     }
   }
   const modules: Record<string, unknown> = {
+    "@aws-sdk/client-dynamodb": { DynamoDBClient: class { async send() { throw new Error("no network in this test"); } }, TransactWriteItemsCommand: class {} },
     "@aws-sdk/client-lambda": { LambdaClient: FakeLambdaClient, InvokeCommand: FakeInvokeCommand },
     "node:async_hooks": asyncHooks,
     "node:crypto": crypto,
@@ -96,7 +97,7 @@ async function main() {
   };
   const bundle = await build({
     absWorkingDir: root, entryPoints: ["amplify/functions/category-action/handler.ts"], bundle: true, write: false, platform: "node", format: "cjs", logLevel: "silent",
-    external: ["@aws-amplify/backend/function/runtime", "aws-amplify", "aws-amplify/data", "@aws-sdk/client-lambda"],
+    external: ["@aws-amplify/backend/function/runtime", "aws-amplify", "aws-amplify/data", "@aws-sdk/client-lambda", "@aws-sdk/client-dynamodb"],
     plugins: [{ name: "offline-payload-storage", setup(builder) { builder.onResolve({ filter: /\/shared\/model-payloads$/ }, () => ({ path: "fixture:model-payloads", external: true })); } }],
   });
   const fixtureModule = { exports: {} as { handler?: (event: Event) => Promise<Record<string, unknown>> } };
@@ -105,7 +106,11 @@ async function main() {
     require: (name: string) => { assert.ok(Object.hasOwn(modules, name), `no unmocked cloud or network dependency: ${name}`); return modules[name]; },
   });
   const handler = fixtureModule.exports.handler!;
-  const editor = { sub: "fixture-editor", claims: { sub: "fixture-editor", email: "fixture@example.test", "cognito:groups": ["editor"] } };
+  environment.env.CURATION_WEB_CLIENT_ID = "web-fixture-client";
+  environment.env.CURATION_MCP_CLIENT_ID = "mcp-fixture-client";
+  // A Cognito token always names its app client; the newsroom's web client is the session these checks are about.
+  const sessionOf = (client: string) => ({ sub: "fixture-editor", claims: { sub: "fixture-editor", aud: client, token_use: "id", email: "fixture@example.test", "cognito:groups": ["editor"] } });
+  const editor = sessionOf("web-fixture-client");
   const stars = (itemId: string, count: number | null) => handler({ info: { fieldName: "setItemStars" }, identity: editor, arguments: { itemId, stars: count } });
 
   rows.set("story-v1", { id: "story-v1", lineageId: "story", versionNumber: 1, versionState: "superseded", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "copywriting", updatedAt: "2026-11-01T09:00:00Z" });
@@ -116,8 +121,22 @@ async function main() {
     arguments: { itemId: "story-v2", lineageId: "story", stars: count, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision } });
   await assert.rejects(handler({ info: { fieldName: "agentSetItemStars" }, identity: {},
     arguments: { itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z" } }), /cannot rate Stories|neither a user pool identity nor an IAM identity/);
+  const asClient = (client: string, fieldName: string) => handler({ info: { fieldName }, identity: sessionOf(client), arguments: { itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z" } });
+  await assert.rejects(asClient("unconfigured-client", "agentSetItemStars"), /cannot rate Stories/, "a token from a client the site does not know cannot rate");
+  environment.env.CURATION_CLI_CLIENT_ID = "cli-fixture-client";
+  // A CLI session rates as the person it is signed in as, with a note on where it came from and which agent drove it; --agent is that note.
+  await asClient("cli-fixture-client", "agentSetItemStars");
+  assert.equal(rows.get("story-v2")!.starRatedBy, "fixture@example.test via cli", "a CLI session rates as the person via cli");
+  await handler({ info: { fieldName: "agentSetItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision: String(rows.get("story-v2")!.starRevision), agentLabel: "Claude" } });
+  assert.equal(rows.get("story-v2")!.starRatedBy, "fixture@example.test via cli (Claude)", "the agent label is recorded after via cli");
+  // clear removes the rating through the same conditional write.
+  await handler({ info: { fieldName: "agentSetItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { itemId: "story-v2", lineageId: "story", stars: 0, clear: true, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision: String(rows.get("story-v2")!.starRevision) } });
+  assert.deepEqual([rows.get("story-v2")!.starRating, rows.get("story-v2")!.starRatedBy], [null, null], "clear removes the rating, who and when");
+  rows.get("story-v2")!.starRevision = null;
+  delete environment.env.CURATION_CLI_CLIENT_ID;
+  await assert.rejects(asClient("unconfigured-client", "setItemStars"), /not recognized/);
   await agent(null);
-  assert.equal(rows.get("story-v2")!.starRatedBy, "agent:fixture-editor");
+  assert.equal(rows.get("story-v2")!.starRatedBy, "fixture@example.test via signed-in", "a signed-in session rates as the person, never as an agent");
   assert.ok(rows.get("story-v2")!.starRevision);
   conflict = true;
   await assert.rejects(agent(String(rows.get("story-v2")!.starRevision), 5), /stale_revision/);
@@ -170,7 +189,11 @@ async function main() {
   const base = { lineageId: "s", versionNumber: 1, stage: "copywriting", type: "article", status: "draft", slug: "s" };
   const board = projectContentItemBoard({ contentItemVersions: [{ ...base, id: "rated-v1", lineageId: "rated", starRating: 4 }, { ...base, id: "unrated-v1", lineageId: "unrated", starRating: null }, { ...base, id: "unknown-v1", lineageId: "unknown" }] });
   assert.deepEqual(board.map((issue) => [issue.nativeId, issue.starRating]), [["rated", 4], ["unrated", null], ["unknown", undefined]]);
-  console.log("story stars API: auth, privacy of the schema, rating rules, working-record choice and plain-update behaviour pass");
+    environment.env.CURATION_CLI_CLIENT_ID = "cli-fixture-client";
+  rows.set("cli-v1", { id: "cli-v1", lineageId: "cli-lineage", versionNumber: 1, versionState: "current", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "copywriting", updatedAt: "2026-11-01T09:00:00Z" });
+  const cliRated = await handler({ info: { fieldName: "setItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { itemId: "cli-v1", stars: 4 } });
+  assert.equal(cliRated.ok, true, "the CLI federation client rates as the person");
+console.log("story stars API: auth, privacy of the schema, rating rules, working-record choice and plain-update behaviour pass");
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });

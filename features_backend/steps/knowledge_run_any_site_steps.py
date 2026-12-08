@@ -131,19 +131,19 @@ def step_keyed(context, site):
 def step_kinds(context, a, b, c, d):
     from papyrus_content.knowledge_snapshot.registry import read_vocabulary_kinds
 
-    typed = called(context, "papyrus", "knowledge", "extract-entities")[0]
+    typed = called(context, "papyrus", "knowledge", "runs", "extract-concepts")[0]
     assert read_vocabulary_kinds(Path(typed[typed.index("--vocabulary") + 1])) == [a, b, c, d]
 
 
 @then('the typed extraction was given a vocabulary with the kind "{kind}"')
 def step_kind(context, kind):
-    typed = called(context, "papyrus", "knowledge", "extract-entities")[0]
+    typed = called(context, "papyrus", "knowledge", "runs", "extract-concepts")[0]
     assert f"key: {kind}," in Path(typed[typed.index("--vocabulary") + 1]).read_text()
 
 
 @then('the typed extraction was not given a vocabulary with the kind "{kind}"')
 def step_not_kind(context, kind):
-    typed = called(context, "papyrus", "knowledge", "extract-entities")[0]
+    typed = called(context, "papyrus", "knowledge", "runs", "extract-concepts")[0]
     assert f"key: {kind}," not in Path(typed[typed.index("--vocabulary") + 1]).read_text()
 
 
@@ -154,19 +154,19 @@ def step_run_ok(context):
 
 @then("the snapshot, archive and wiki commands were given no beats config and no concept kinds")
 def step_no_beats(context):
-    found = [*called(context, "papyrus", "knowledge", "snapshot"), *called(context, "papyrus", "knowledge", "archive"), *called(context, "papyrus", "knowledge", "wiki", "sync")]
+    found = [*called(context, "papyrus", "knowledge", "snapshot", "write"), *called(context, "papyrus", "knowledge", "snapshot", "archive"), *called(context, "papyrus", "knowledge", "wiki", "sync")]
     assert len(found) >= 4, found
     assert not [call for call in found if "--beats-config" in call or "--concept-kinds" in call], found
 
 
 @then("the snapshot command was given no beats config")
 def step_snapshot_no_beats(context):
-    assert "--beats-config" not in called(context, "papyrus", "knowledge", "snapshot")[0]
+    assert "--beats-config" not in called(context, "papyrus", "knowledge", "snapshot", "write")[0]
 
 
 @then("a snapshot was written and the site was projected")
 def step_snapshot_projected(context):
-    assert called(context, "papyrus", "knowledge", "snapshot") and called(context, "papyrus", "ops", "content", "project")
+    assert called(context, "papyrus", "knowledge", "snapshot", "write") and called(context, "papyrus", "system", "pages", "project")
 
 
 @then('the state in S3 holds nothing under "{prefix}"')
@@ -194,8 +194,8 @@ def step_all_idle(context):
 
 @then("no command modelled, extracted, imported, snapshotted or projected anything")
 def step_nothing_ran(context):
-    for prefix in (("biblicus", "analyze"), ("papyrus", "knowledge", "extract-entities"), ("papyrus", "knowledge", "publish-run"), ("papyrus", "knowledge", "snapshot"),
-                   ("papyrus", "knowledge", "archive"), ("papyrus", "ops", "content", "project")):
+    for prefix in (("biblicus", "analyze"), ("papyrus", "knowledge", "runs", "extract-concepts"), ("papyrus", "knowledge", "runs", "publish"), ("papyrus", "knowledge", "snapshot", "write"),
+                   ("papyrus", "knowledge", "snapshot", "archive"), ("papyrus", "system", "pages", "project")):
         assert not called(context, *prefix), prefix
 
 
@@ -219,20 +219,20 @@ def step_documents(context, count):
 
 @then("the records are imported without clusters or extracted entities")
 def step_records_import(context):
-    imports = called(context, "papyrus", "knowledge", "publish-run")
+    imports = called(context, "papyrus", "knowledge", "runs", "publish")
     assert imports and all("--monitor-records" in call and "--identity" not in call and "--entities" not in call for call in imports), imports
 
 
 @then("no topic model or typed extraction ran")
 def step_no_topics(context):
-    assert not called(context, "biblicus", "analyze", "topics") and not called(context, "papyrus", "knowledge", "extract-entities")
+    assert not called(context, "biblicus", "analyze", "topics") and not called(context, "papyrus", "knowledge", "runs", "extract-concepts")
 
 
 @then("every entity kind in the vocabulary has only a key and one label, so the extractor accepts it")
 def step_kinds_valid(context):
     import yaml
 
-    typed = called(context, "papyrus", "knowledge", "extract-entities")[0]
+    typed = called(context, "papyrus", "knowledge", "runs", "extract-concepts")[0]
     document = yaml.safe_load(Path(typed[typed.index("--vocabulary") + 1]).read_text())
     for group in ("entity_kinds", "relation_types"):
         for entry in document[group]:

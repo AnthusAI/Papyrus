@@ -3,17 +3,25 @@
   "title": "Concept hashtags for social announcements",
   "description": "Ryan 2026-11-09: the concepts tagged to a story are the ideal hashtags when we announce items on X and other social media. A read-only command and agent tool returns a story's hashtag list (the name part of each tagged concept's nodeKey, CamelCase for readability, ordered by how many stories use the concept), usable by the announcement writer. Depends on the concept tagging utilities.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-6bd9810f-7831-4994-9b4a-cb7607292703",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b7b7834e-2f00-4ecf-be0b-0fcb64bc852d",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1785 from AnthusAI/feature/PPY-d40025-concept-hashtags (37d3e1cf0).",
+      "created_at": "2026-12-08T21:24:35.683374Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-09T13:03:48.900726Z",
-  "updated_at": "2026-11-09T13:03:48.900759Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:24:35.805360Z",
+  "closed_at": "2026-12-08T21:24:35.805321Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

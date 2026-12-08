@@ -1,4 +1,4 @@
-"""Copy one Papyrus site's backend data into another site's backend (``papyrus ops site copy``).
+"""Copy one Papyrus site's backend data into another site's backend (``papyrus system site copy``).
 
 Data moves DynamoDB table to table in DynamoDB's own typed JSON, so every attribute, timestamp and
 ``__typename`` is preserved exactly. Only the values listed in ``KEY_REWRITE_FIELDS`` (and the global bucket and

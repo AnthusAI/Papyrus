@@ -189,6 +189,61 @@ def test_a_replacement_hidden_in_the_details_still_counts():
     assert sd.review_changes("s", [hidden], [])[0]
 
 
+def dyn(entity="App.AppId", name="AppId", recreation="Always", evaluation="Dynamic", source="ResourceAttribute"):
+    return {"Target": {"Attribute": "Properties", "Name": name, "RequiresRecreation": recreation}, "Evaluation": evaluation, "ChangeSource": source, "CausingEntity": entity}
+
+
+def amplify(app_replacement="False", app_action="Modify", details=None, replacement="Conditional"):
+    details = [dyn()] if details is None else details
+    return [change("App", app_action, app_replacement), change("Branch", "Modify", replacement, Details=details), change("Domain", "Modify", replacement, Details=[dyn()])]
+
+
+def test_a_conditional_caused_only_by_a_dynamic_attribute_of_an_unreplaced_resource_is_not_a_replace():
+    violations, lines = sd.review_changes("s", amplify(), [])
+    assert violations == []
+    assert "| Modify | `Branch` | AWS::SQS::Queue | Conditional (dynamic App.AppId; App is not replaced) |" in lines
+    assert any(line.startswith("| Modify | `Domain`") and "Conditional (dynamic App.AppId; App is not replaced)" in line for line in lines)
+
+
+def test_a_dynamic_read_of_a_resource_outside_the_change_set_is_not_a_replace():
+    violations, lines = sd.review_changes("s", amplify()[1:], [])
+    assert violations == [] and "App is not changed" in lines[0]
+
+
+def test_a_conditional_caused_by_a_replaced_removed_added_or_conditional_resource_is_refused():
+    for action, replacement in (("Modify", "True"), ("Modify", "Conditional"), ("Remove", "False"), ("Add", "False")):
+        violations, lines = sd.review_changes("s", amplify(app_replacement=replacement, app_action=action)[1:] + [change("App", action, replacement)], [])
+        assert any(v.startswith("Branch") for v in violations), (action, replacement)
+        branch = next(line for line in lines if "`Branch`" in line)
+        assert "NOT ALLOWED" in branch and "dynamic AppId (ResourceAttribute) caused by App.AppId" in branch
+
+
+def test_a_conditional_with_a_static_or_non_attribute_or_missing_detail_is_refused():
+    bad = [[dyn(evaluation="Static")], [dyn(source="DirectModification")], [dyn(source="ParameterReference")], [dyn(), dyn(evaluation="Static", entity="Other.Arn")],
+           [dyn(entity="")], [{"Target": {"Name": "X"}, "CausingEntity": "App.AppId"}], []]
+    for details in bad:
+        violations, lines = sd.review_changes("s", [change("App"), change("Branch", "Modify", "Conditional", Details=details)], [])
+        assert [v.split()[0] for v in violations] == ["Branch"], details
+        assert "NOT ALLOWED" in next(line for line in lines if "`Branch`" in line)
+
+
+def test_a_conditional_ignores_details_that_never_recreate_but_needs_one_that_does():
+    never = dyn(recreation="Never", evaluation="Static", source="DirectModification")
+    assert sd.review_changes("s", [change("App"), change("Branch", "Modify", "Conditional", Details=[never, dyn()])], [])[0] == []
+    assert sd.review_changes("s", [change("App"), change("Branch", "Modify", "Conditional", Details=[never])], [])[0]
+
+
+def test_replacement_true_is_always_a_replace_even_with_only_benign_dynamic_details():
+    violations, _ = sd.review_changes("s", amplify(replacement="True"), [])
+    assert [v.split()[0] for v in violations] == ["Branch", "Domain"]
+
+
+def test_a_refused_conditional_can_still_be_listed_in_allowed_changes():
+    allowed = [{"stack": "s", "logicalId": name, "change": "Replace", "reason": "t"} for name in ("App", "Branch")]
+    violations, lines = sd.review_changes("s", amplify(app_replacement="True")[:2], allowed)
+    assert violations == [] and "Replace allowed by allowed-changes.json" in lines[1]
+
+
 def test_the_allowed_list_in_the_repo_is_well_formed():
     entries = json.loads((PIPELINE / "allowed-changes.json").read_text())["allowed"]
     for entry in entries:
@@ -357,8 +412,9 @@ def test_a_docs_only_release_deploys_nothing_and_a_code_change_deploys_the_monit
     assert sd.changed_stacks(config, ["src/papyrus_content/monitoring_router.py"]) == ["papyrus-monitoring", "papyrus-procedure-runner"]   # the runner image holds the same code
     assert sd.changed_stacks(config, ["infra/newsletter/papyrus-newsletter-sending.yaml"]) == ["papyrus-newsletter-sending-operators"]
     assert sd.changed_stacks(config, ["infra/pipeline/allowed-changes.json"]) == [
-        "papyrus-newsletter-sending-operators", "papyrus-dmarc-anth-us", "papyrus-dmarc-mail-machines-on-machines", "papyrus-monitoring", "papyrus-procedure-runner-repository", "papyrus-procedure-runner", "papyrus-shared-staging-foundation", "papyrus-shared-prod-foundation"]
+        "papyrus-newsletter-sending-operators", "papyrus-dmarc-anth-us", "papyrus-dmarc-mail-machines-on-machines", "papyrus-dkim-mail-anth-us", "papyrus-dkim-mail-threat-intelligence", "papyrus-monitoring", "papyrus-procedure-runner-repository", "papyrus-procedure-runner", "papyrus-shared-staging-foundation", "papyrus-shared-prod-foundation"]
     assert sd.changed_stacks(config, ["infra/email/papyrus-dmarc.yaml"]) == ["papyrus-dmarc-anth-us", "papyrus-dmarc-mail-machines-on-machines"]
+    assert sd.changed_stacks(config, ["infra/email/papyrus-dkim.yaml"]) == ["papyrus-dkim-mail-anth-us", "papyrus-dkim-mail-threat-intelligence"]
     assert sd.changed_stacks(config, ["infra/shared-stack/papyrus-shared-foundation.yaml"]) == ["papyrus-shared-staging-foundation", "papyrus-shared-prod-foundation"]
 
 
@@ -383,6 +439,24 @@ def test_the_workflow_deploys_only_from_main_with_oidc_and_no_stored_keys():
     assert "pull_request" in jobs["dry-run"]["if"] and "id-token" in jobs["dry-run"]["permissions"]
     assert "plan-github" in text and "deploy-github" in text
     assert "workflow_call" in yaml.safe_load((ROOT / ".github" / "workflows" / "tests.yml").read_text())[True]
+
+
+def test_the_x_saved_pilot_uses_versioned_aws_bindings_without_enabling_schedules():
+    stacks = json.loads((PIPELINE / "stacks.json").read_text())["stacks"]
+    cfg = next(stack for stack in stacks if stack["name"] == "papyrus-monitoring")
+    params = cfg["parameters"]
+    assert params["ScheduleState"] == "DISABLED"
+    for path in (params["BookmarkMonitorConfigSsm"], params["BookmarkConnectionArnSsm"]):
+        assert re.fullmatch(r"/papyrus/monitoring/[a-z0-9/-]+:[1-9][0-9]*", path)
+    resources = sd.parse_template((ROOT / cfg["template"]).read_text())["Resources"]
+    for handler in ("CollectorFunction", "RouterFunction"):
+        env = resources[handler]["Properties"]["Environment"]["Variables"]
+        assert env["PAPYRUS_BOOKMARK_MONITORS"]["Fn::If"][1] == {
+            "Fn::Sub": "{{resolve:ssm:${BookmarkMonitorConfigSsm}}}",
+        }
+    policy = resources["CollectorBookmarkAccess"]["Properties"]["PolicyDocument"]["Statement"][0]
+    assert policy["Action"] == "lambda:InvokeFunction"
+    assert policy["Resource"]["Fn::If"][1] == {"Fn::Sub": "{{resolve:ssm:${BookmarkConnectionArnSsm}}}"}
 
 
 def test_the_bootstrap_template_trusts_only_this_repos_main_and_its_pull_requests():

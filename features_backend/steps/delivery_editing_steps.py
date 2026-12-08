@@ -122,7 +122,7 @@ def windows_are_data(context, key):
             store.update(document)
 
     settings = AnnouncementSettings(Store(), lambda: 0.0)
-    saved = settings.save({"mode": "off", "rules": {"minStars": 5, "storyTypes": ["article"], "sections": []}, "budget": None, "billingCycleDay": None, key: context.settings[edit_windows.KEY]}, "connected")
+    saved = settings.save({"mode": "off", "rules": [{"storyTypes": ["article"], "sections": [], "minStars": 5}], "budget": None, "billingCycleDay": None, key: context.settings[edit_windows.KEY]}, "connected")
     assert saved[key] == context.settings[edit_windows.KEY] and settings.read()[key] == context.settings[edit_windows.KEY]
 
 
@@ -595,7 +595,7 @@ def run_does_nothing(context, text):
 
 def _handlers(context):
     edit_handlers._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
-    return edit_handlers.signed_in_handlers(client_factory=lambda: context.backend, files=context.files, clock=lambda: context.now)
+    return edit_handlers.signed_in_handlers(client_factory=lambda: context.backend, files=context.files, clock=lambda: context.now, rules=_channel_rules(context))
 
 
 def _policy(context, rung):
@@ -759,3 +759,172 @@ def person_saves_through_write_door(context, person, words, number, channel, acc
 @then("the write door answered ok")
 def write_door_ok(context):
     assert context.write_door["ok"], context.write_door
+
+
+# --- a draft shown as its channel shows it (PPY-9c6b89) -------------------------------------------------------------------------------------------------
+
+
+def _channel_rules(context):
+    """The writing guidelines resolved for a channel, from the rule files a spec names. The files are laid exactly as the resolver lays them (``layering._lay_rules``): a rule scoped to
+    another channel is left out. The resolver itself is specified in guidelines-channel-layering.feature."""
+    from papyrus_content.guidelines.layering import _lay_rules
+
+    def resolve(client, section, language, channel):
+        rules, _ = _lay_rules([(list(getattr(context, "channel_rules", [])), {"layer": "publication"})], channel)
+        return {"found": bool(rules), "document": {"guidelineFiles": rules} if rules else {}, "layers": [], "warnings": []}
+
+    return resolve
+
+
+@given("the writing guidelines hold these rule files")
+def writing_rule_files(context):
+    context.channel_rules = []
+    for row in context.table:
+        rule = {"name": row["name"], "severity": row["severity"], "scope": row["scope"], "body": "Say it plainly."}
+        if row["avoid"]:
+            rule["avoid"] = [word.strip() for word in row["avoid"].split(",")]
+        if row["max length"]:
+            rule["maxLength"] = int(row["max length"])
+        context.channel_rules.append(rule)
+
+
+def _preview(context, arguments):
+    context.writes_before = len(context.backend.writes)
+    context.envelope = execute("announcements_preview", arguments, EDITOR, _handlers(context))
+    context.preview = context.envelope.get("result") or {}
+    return context.envelope
+
+
+@when('the person "{who:Q}" previews the Delivery "{channel:Q}" "{account:Q}"')
+def previews_saved(context, who, channel, account):
+    _preview(context, {"delivery": row_of(context, channel, account)["id"]})
+
+
+@when('the person "{who:Q}" previews version {number:d} of the Delivery "{channel:Q}" "{account:Q}"')
+def previews_version(context, who, number, channel, account):
+    _preview(context, {"delivery": row_of(context, channel, account)["id"], "version": number})
+
+
+@when('the person "{who:Q}" previews the unsaved words "{words:Q}" for the Delivery "{channel:Q}" "{account:Q}"')
+def previews_words(context, who, words, channel, account):
+    _preview(context, {"delivery": row_of(context, channel, account)["id"], "text": words.replace("\\n", "\n")})
+
+
+@when('a person previews the unsaved words "{words:Q}" for the Delivery "{channel:Q}" "{account:Q}" from the command line')
+def previews_from_command_line(context, words, channel, account):
+    import io
+
+    from papyrus_content.announcements import cli as announcements_cli
+
+    door = execute("announcements_preview", {"delivery": row_of(context, channel, account)["id"], "text": words}, EDITOR, _handlers(context))
+    out = io.StringIO()
+    code = announcements_cli.command(["preview-delivery", row_of(context, channel, account)["id"], "--text", words], handlers=_handlers(context), environ={}, stdout=out)
+    context.cli_exit, context.cli_answer, context.door_answer = code, json.loads(out.getvalue()), door
+
+
+@then("the command line gave the door's answer and exited cleanly")
+def cli_matches_door(context):
+    assert context.cli_exit == 0, context.cli_answer
+    assert context.cli_answer["result"] == context.door_answer["result"], (context.cli_answer["result"], context.door_answer["result"])
+
+
+@then('the preview shows the X weight "{words:Q}"')
+def preview_weight(context, words):
+    assert context.preview["rendering"]["words"] == words, context.preview
+
+
+@then('the preview shows the card for the link "{url:Q}"')
+def preview_card(context, url):
+    assert context.preview["rendering"]["card"] == url, context.preview["rendering"]
+
+
+@then("the preview shows no card")
+def preview_no_card(context):
+    assert context.preview["rendering"]["card"] is None, context.preview["rendering"]
+
+
+@then('the preview shows the email subject "{subject:Q}" and the preview line "{line:Q}"')
+def preview_email(context, subject, line):
+    shown = context.preview["rendering"]
+    assert (shown["kind"], shown["subject"], shown["preview"]) == ("email", subject, line), shown
+
+
+@then("the preview shows the words with their line breaks and says it has no preview of its own")
+def preview_plain(context):
+    shown = context.preview["rendering"]
+    assert shown["kind"] == "plain" and "no preview of its own" in shown["words"] and len(shown["lines"]) > 1, shown
+
+
+def _check(context, name):
+    found = [check for check in context.preview["checks"] if check["name"] == name]
+    assert found, context.preview["checks"]
+    return found[0]
+
+
+@then('the preview check "{name:Q}" passed')
+def preview_check_passed(context, name):
+    assert _check(context, name)["passed"], _check(context, name)
+
+
+@then('the preview check "{name:Q}" failed saying "{text:Q}"')
+def preview_check_failed(context, name, text):
+    check = _check(context, name)
+    assert not check["passed"] and any(text in problem for problem in check["problems"]), check
+
+
+@then("the preview did not pass")
+def preview_not_passed(context):
+    assert context.preview["passed"] is False, context.preview
+
+
+@then("the preview passed")
+def preview_passed(context):
+    assert context.preview["passed"] is True, context.preview
+
+
+@then('the preview applies the rule "{name:Q}"')
+def preview_applies(context, name):
+    assert name in [rule["name"] for rule in context.preview["rules"]["applied"]], context.preview["rules"]
+
+
+@then('the preview does not apply the rule "{name:Q}"')
+def preview_not_applies(context, name):
+    assert name not in [rule["name"] for rule in context.preview["rules"]["applied"]], context.preview["rules"]
+
+
+@then('the preview finds "{text:Q}" at severity "{severity:Q}" from the rule "{name:Q}"')
+def preview_finds(context, text, severity, name):
+    found = [item for item in context.preview["rules"]["findings"] if item["guideline"] == name and item["severity"] == severity and text in item["message"]]
+    assert found, context.preview["rules"]["findings"]
+
+
+@then('the preview says the rule "{name:Q}" needs judgement')
+def preview_judgement(context, name):
+    assert {"guideline": name, "reason": "needs judgement"} in context.preview["rules"]["notChecked"], context.preview["rules"]
+
+
+@then("the preview is of words that were not saved")
+def preview_unsaved(context):
+    assert context.preview["saved"] is False, context.preview
+
+
+@then("the preview is of version {number:d}")
+def preview_version(context, number):
+    assert (context.preview["version"], context.preview["saved"]) == (number, True), context.preview
+
+
+@then("the preview wrote nothing")
+def preview_wrote_nothing(context):
+    assert len(context.backend.writes) == context.writes_before, context.backend.writes[context.writes_before:]
+
+
+@then('the preview is refused as "{code:Q}"')
+def preview_refused(context, code):
+    assert context.envelope["ok"] is False and context.envelope["error"]["code"] == code, context.envelope
+
+
+@given('the decision "{key:Q}" of kind "{kind:Q}" is made for the Story "{lineage:Q}" with an "{channel:Q}" Delivery for "{account:Q}" under "{approval:Q}" review that has no words yet')
+def decision_without_words(context, key, kind, lineage, channel, account, approval):
+    from papyrus_content.announcements.deliveries import Plan
+
+    decide(context, key, kind, lineage, [Plan(channel=channel, account_id=account, approval=approval, approval_policy="publication default", text="", state="drafted")])

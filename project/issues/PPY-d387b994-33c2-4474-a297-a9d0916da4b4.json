@@ -10,9 +10,17 @@
   "parent": "PPY-1f1489f6-e3bf-4564-83b8-4e0f9513f545",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "561a7725-c647-4757-adb9-5033912684e1",
+      "author": "home",
+      "text": "2026-12-03: the 120-minute timeout is not enough on its own. Shipped job 135 (_BUILD_TIMEOUT 120, Papyrus 5.144.0 jump) failed at 66 minutes with ExpiredTokenError ('The security token included in the request is expired') from ampx pipeline-deploy: the build's AWS credentials last one hour. CloudFormation kept going and the backend root stack reached UPDATE_COMPLETE at 78 minutes, but the build had already failed, so the frontend never deployed (retry job 136 got past the backend). So any build whose backend deploy runs past ~60 minutes fails whatever _BUILD_TIMEOUT says. The release budget (second fix) must use min(build timeout, credential lifetime) = 60 minutes less the reserve, not 120; and backend-deploy could resume by waiting on the stack (fresh credentials per call) instead of one long ampx session. Verify how Amplify issues the build role session and whether its duration can be raised.",
+      "created_at": "2026-12-03T19:09:19.782855Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-14T18:48:52.301056Z",
-  "updated_at": "2026-11-14T18:48:52.301532Z",
+  "updated_at": "2026-12-03T19:09:19.783154Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

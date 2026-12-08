@@ -1,7 +1,7 @@
 "use client";
 
 import { generateClient } from "aws-amplify/data";
-import { overdueWakeRefusedText, overdueWakeSentText, type AcknowledgeResult, type OverdueWakeOutcome, type OverdueWakeResult, type TodayResult } from "./today-overview";
+import { overdueWakeRefusedText, overdueWakeSentText, stopRefusedText, type AcknowledgeResult, type OverdueWakeOutcome, type OverdueWakeResult, type StopDeliveryOutcome, type TodayResult } from "./today-overview";
 
 type GraphQLResult<Field extends string> = { data?: Partial<Record<Field, unknown>>; errors?: { message?: string; errorType?: string }[] };
 
@@ -53,4 +53,17 @@ export async function wakeOverdueRecord(record: string, id: string, reason: stri
   const answer = parsed<{ ok?: boolean; result?: OverdueWakeResult; error?: string; message?: string }>(raw);
   if (!answer || answer.ok !== true || !answer.result) return { state: "refused", words: overdueWakeRefusedText(String(answer?.error ?? "unavailable"), answer?.message) };
   return { state: "sent", words: overdueWakeSentText(answer.result) };
+}
+
+/** Stop on a Delivery that goes out unless a person stops it: the announcements write door's `announcements_withdraw`, as the signed-in person. It stops what has not gone and
+ *  never touches a post that went (that is refused in words). */
+export async function stopGoingOut(deliveryId: string): Promise<StopDeliveryOutcome> {
+  try {
+    const { stopDelivery } = await import("./announcements-write-door-client");
+    const answer = await stopDelivery(deliveryId);
+    if (!answer.ok) return { state: "refused", words: stopRefusedText(answer.error.code, answer.error.message) };
+    return { state: "stopped", words: "Stopped. It will not go out." };
+  } catch {
+    return { state: "refused", words: stopRefusedText("unavailable") };
+  }
 }

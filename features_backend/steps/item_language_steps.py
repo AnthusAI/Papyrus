@@ -111,7 +111,7 @@ def step_stored_without_language(context, lineage):
                                        "metadata": "{\"frontMatterYaml\": \"title: Rivers\\n\"}"}
 
 
-@when('an editor saves a new version of the Story "{lineage}" with `papyrus stories save-version`')
+@when('an editor saves a new version of the Story "{lineage}" with `papyrus stories save-revision`')
 def step_save_version(context, lineage):
     from papyrus_content.story_reporting import save_story_version
 
@@ -323,7 +323,7 @@ def _run(context, dry_run: bool) -> None:
     run_languages(context.client, primary="en", dry_run=dry_run, rate=1000, sleep=lambda seconds: None, echo=context.printed.append)
 
 
-@when('the operator backfills the languages with "papyrus stories languages"')
+@when('the operator backfills the languages with "papyrus stories backfill-languages"')
 def step_run(context):
     _run(context, dry_run=False)
 

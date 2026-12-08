@@ -63,7 +63,7 @@ def run_command(options: dict[str, Any], *, as_json: bool, apply: bool) -> None:
 
     automation_id, responsibility = options.get("id"), options.get("responsibility")
     if not isinstance(automation_id, str) or not isinstance(responsibility, str):
-        raise AutomationError("papyrus automations adopt needs --id <automation id> --responsibility <responsibility>.")
+        raise AutomationError("papyrus procedures adopt needs --id <automation id> --responsibility <responsibility>.")
     client = create_authoring_client()[0]
     kind = actor_kind()
     caller = identify(client, Caller(kind=kind))

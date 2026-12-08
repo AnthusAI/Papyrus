@@ -9,8 +9,8 @@ A translation is publishable when all of these hold:
 
 * its language is one the site writes in;
 * the Story it translates is still published at the very source version the request names (a republished Story has a newer request and its own run);
-* its newest version came from that source and its run saved it cleanly (``metadata.localization.outcome`` is ``saved``): a held translation waits for a
-  person to answer its review request, and nothing here clears it;
+* its newest version came from that source and its run saved it (``metadata.localization.outcome`` is ``saved``): the translator agent declared it done. A
+  version an older release saved as ``held`` is not a finished translation; it is translated again, and nothing here publishes it;
 * it is not already live at that text.
 """
 from __future__ import annotations
@@ -32,7 +32,6 @@ class Publishable:
     version: dict[str, Any] | None
     reason: str
     done: bool = False
-    held: bool = False   # a person has to answer the translation's review request first
 
 
 def _localization(row: dict[str, Any]) -> dict[str, Any]:
@@ -61,8 +60,7 @@ def publishable(client, request: dict[str, Any], settings: dict[str, Any]) -> Pu
         return Publishable(None, "the newest translation is of another version of the Story than this request names")
     localization = _localization(current)
     if localization.get("outcome") != "saved":
-        held = localization.get("outcome") == "held"
-        return Publishable(None, f"the translation is {localization.get('outcome') or 'not saved cleanly'}: a person answers its review request before it is published", held=held)
+        return Publishable(None, f"the translation is {localization.get('outcome') or 'not saved'}: translate it again (papyrus stories localize) before it is published")
     live = client.get_record("PublishedItem", published_item_id_for(current.get("lineageId") or current["id"]))
     live_hash = (json.loads(live["metadata"]) if isinstance(live.get("metadata"), str) else (live.get("metadata") or {})).get("sourceContentHash") if live else None
     if live is not None and live.get("status") in (None, "published") and live_hash == current.get("contentHash"):

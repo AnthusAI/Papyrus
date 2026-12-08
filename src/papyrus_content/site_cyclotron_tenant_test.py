@@ -50,7 +50,7 @@ def test_a_tenants_sections_come_from_its_own_newsroom_section_rows():
 
 
 def test_a_tenant_without_sections_is_refused_with_the_command_that_seeds_them():
-    with pytest.raises(ValueError, match="import-sections --tenant gamma"):
+    with pytest.raises(ValueError, match="sections import-from-file --tenant gamma"):
         newsroom_sections_of_tenant(tenant_sections_client(InMemoryNewsroomSectionBackend(), "gamma"), "gamma")
 
 

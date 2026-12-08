@@ -537,6 +537,34 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def redirects(self, site: SiteIndex) -> dict[str, str]:
         return {source: target for edition, own in self._editions_of(site) for source, target in edition._own_redirects(own).items()}
 
+    def superseded_page_keys(self, site: SiteIndex) -> dict[str, str]:
+        """``{old key: the key that replaced it}`` for the pages an edition wrote at the address it had before its path segments were translated
+        (``languages.segments``): ``es/articles/index.html`` is ``es/articulos/index.html`` now. A key is listed only when the page that replaced it is one
+        this site's projection writes now, so nothing renders the old key any more. The paged Reference lists of a translated authored page move with it
+        (``reference-lists/findings/...`` is ``reference-lists/hallazgos/...``). Item pages are not listed: their old keys are removed through the item's state."""
+        found: dict[str, str] = {}
+        for edition, own in self._editions_of(site):
+            if edition is self:
+                continue
+            pairs = sorted(edition.standard.moved_paths, key=lambda pair: len(pair[1]), reverse=True)
+            if not pairs:
+                continue
+            expected = set(edition._own_listing_inputs(own)) | {key for summary in own.items for key in edition._own_item_page_paths(summary)}
+            directory = f"{home_page_lists.LIST_DIRECTORY}/"
+            for key in expected:
+                relative = edition.policy.relative_key(key)
+                if relative is None:
+                    continue
+                for english, now in pairs:
+                    if relative == now or relative.startswith(now + "/"):
+                        found[edition.policy.key(english + relative[len(now):])] = key
+                        break
+                    old_slug, new_slug = home_page_lists.page_slug(english), home_page_lists.page_slug(now)
+                    if relative.startswith(f"{directory}{new_slug}/"):
+                        found[edition.policy.key(f"{directory}{old_slug}/" + relative[len(directory) + len(new_slug) + 1:])] = key
+                        break
+        return found
+
     def index_page_keys(self, site: SiteIndex) -> list[str]:
         return sorted({key for edition, own in self._editions_of(site) for key in edition._own_index_page_keys(own)})
 
@@ -801,7 +829,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def home_page_reader_keys(self) -> frozenset[str]:
         """The keys of the listing pages whose authored source places a home-page include (``kind="references"`` or ``kind="threads"``).
 
-        Only these pages read the home-page snapshot, so only these are rewritten when it changes (``papyrus home-page snapshot``)."""
+        Only these pages read the home-page snapshot, so only these are rewritten when it changes (``papyrus system pages write-home-page-snapshot``)."""
         keys: set[str] = set()
         for custom in self.standard.pages:
             if custom.source and self._reads_home_page(custom.source, f"pages.{custom.id}"):
@@ -1958,7 +1986,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if forum is not None and key.startswith(f"{forum.thread_base}/") and key.endswith((".html", ".md")):
             return True    # a thread page, and its twin, goes when the thread stops being public
         if key.startswith(DATA_PREFIX):
-            return False   # the knowledge snapshot belongs to `papyrus knowledge snapshot`; reconcile leaves it alone
+            return False   # the knowledge snapshot belongs to `papyrus knowledge snapshot write`; reconcile leaves it alone
         if owns_public_data_key(key):
             return True
         if key.startswith(f"{home_page_lists.LIST_DIRECTORY}/") and key.endswith(".json"):

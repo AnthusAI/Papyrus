@@ -6,7 +6,7 @@ Feature: An accepted Reference gets its Section automatically when the site cycl
   the threshold is the smallest confidence whose held-out decisions agree with editors with a 95% lower bound at or above the target precision.
   Below it nothing is set, never a guess. A Section a person set, and a person's clear, are never changed. The machine's tag says it is the
   machine's (auto:cyclotron, actor kind cyclotron), names the selector decision it acted on and the evidence, and an editor changes or clears it
-  like any other. The site sweep does this for each Reference accepted since its last pass; `papyrus references auto-section` is the same pass on
+  like any other. The site sweep does this for each Reference accepted since its last pass; `papyrus references assign-sections-automatically` is the same pass on
   its own, for the backfill. Everything here is synthetic: an in-memory data client and a scripted model, with no live model call.
 
   Background:

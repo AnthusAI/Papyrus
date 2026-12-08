@@ -12,6 +12,15 @@ from .records import SOFT, SYSTEM
 MARKS = ("bot", "user-check", "hourglass", "hand")
 
 
+#: The mark of a Delivery that goes on its own unless a person stops it (soft approval, not yet released).
+GOES_UNLESS_STOPPED_MARK = "hourglass"
+
+
+def goes_unless_stopped(row: Mapping[str, Any]) -> bool:
+    """Whether the Delivery goes at its time unless a person stops it: soft approval that no one has released (``approval_label`` says it in words)."""
+    return approval_label(row)["mark"] == GOES_UNLESS_STOPPED_MARK
+
+
 def approval_label(row: Mapping[str, Any]) -> dict[str, str]:
     """How a Delivery's review reads in the Announcements list: words first, then a mark (a Lucide icon name), never colour alone.
 
@@ -25,5 +34,5 @@ def approval_label(row: Mapping[str, Any]) -> dict[str, str]:
     if approved:
         return {"words": f"Released by a person ({by})", "mark": "user-check", "approval": str(approval)}
     if approval == SOFT:
-        return {"words": f"Goes at its lock time unless a person stops it ({source})", "mark": "hourglass", "approval": SOFT}
+        return {"words": f"Goes at its lock time unless a person stops it ({source})", "mark": GOES_UNLESS_STOPPED_MARK, "approval": SOFT}
     return {"words": f"Waits for a person to release it ({source})", "mark": "hand", "approval": str(approval)}

@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import urlparse, urlunparse
 
 from .content_item_lifecycle import without_sub_tasks
-from .assignments import apply_assignment_action, assignment_metadata
+from .assignments import apply_assignment_action, assignment_metadata, request_assignment_action
 from .catalog import message_record, semantic_relation_record
 from .content_item_lifecycle import (
     content_item_lineage_for_new_assignment,
@@ -183,7 +183,7 @@ def create_research_assignment(client: PapyrusGraphQLAuthoringClient, options: d
     if section_key and not section:
         raise ValueError(
             f"Unknown NewsroomSection for --section {section_key}. "
-            "Run: poetry run papyrus sections import --config corpora/example-newsroom-sections.yml"
+            "Run: poetry run papyrus knowledge sections import-from-file --config corpora/example-newsroom-sections.yml"
         )
     queue_key = normalize_string(options.get("queue")) or f"research:{section_key or 'unsectioned'}:exploratory"
     assignment_id = normalize_string(options.get("id")) or (
@@ -286,11 +286,11 @@ def create_research_assignment(client: PapyrusGraphQLAuthoringClient, options: d
                 if tavily_deep
                 else f"poetry run papyrus assignments research-multi {assignment_id}"
                 if multi_search
-                else f"poetry run papyrus assignments run-research --assignment {assignment_id} "
+                else f"poetry run papyrus assignments run --assignment {assignment_id} "
                 f"--corpus-key {corpus_key} --research-mode {research_mode}"
             )
             if apply
-            else f"poetry run papyrus assignments create-research --title {json.dumps(title)} "
+            else f"poetry run papyrus assignments create <story> --kind research --title {json.dumps(title)} "
             f"--type {assignment_type_key} "
             f"--section {section_key or '<section-key>'} --corpus-key {corpus_key} "
             f"--research-mode {research_mode}"
@@ -340,7 +340,7 @@ def create_reporting_assignment(client: PapyrusGraphQLAuthoringClient, options: 
     if section_key and not section:
         raise ValueError(
             f"Unknown NewsroomSection for --section {section_key}. "
-            "Run: poetry run papyrus sections import --config corpora/example-newsroom-sections.yml"
+            "Run: poetry run papyrus knowledge sections import-from-file --config corpora/example-newsroom-sections.yml"
         )
     queue_key = normalize_string(options.get("queue")) or f"reporting:{section_key or 'unsectioned'}:exploratory"
     assignment_id = normalize_string(options.get("id")) or (
@@ -425,10 +425,10 @@ def create_reporting_assignment(client: PapyrusGraphQLAuthoringClient, options: 
         "corpusKey": corpus_key,
         "changes": _count_delta(changes, "action"),
         "next": (
-            f"poetry run papyrus assignments run-reporting --assignment {assignment_id} "
+            f"poetry run papyrus assignments run --assignment {assignment_id} "
             f"--corpus-key {corpus_key}"
             if apply
-            else f"poetry run papyrus assignments create-reporting --title {json.dumps(title)} "
+            else f"poetry run papyrus assignments create <story> --kind reporting --title {json.dumps(title)} "
             f"--section {section_key or '<section-key>'} --corpus-key {corpus_key}"
         ),
     }
@@ -1290,7 +1290,7 @@ def intake_research_packet_proposals(client: PapyrusGraphQLAuthoringClient, opti
             "blockedReason": blocked_reason,
             "next": f"Review blocked reason on research packet {selected['message']['id']}"
             if blocked_reason
-            else f"poetry run papyrus assignments run-research --assignment {assignment_id} --research-mode source_discovery --max-evidence-items 20",
+            else f"poetry run papyrus assignments run --assignment {assignment_id} --research-mode source_discovery --max-evidence-items 20",
         }
     corpus_config, classifier_id = intake_corpus(client, corpus_key, options.get("config"))
     catalog_payload = json.loads(catalog_path.read_text(encoding="utf-8"))
@@ -1399,7 +1399,7 @@ def intake_research_packet_proposals(client: PapyrusGraphQLAuthoringClient, opti
         "prediction": prediction,
         "blockedReason": blocked_reason,
         "next": (
-            f"poetry run papyrus references process-status --config {options.get('config')} "
+            f"poetry run papyrus references show-process-status --config {options.get('config')} "
             f"--corpus-key {corpus_key} --status "
             f"{normalize_reference_curation_status(options.get('status'), 'pending')}"
         ),
@@ -2391,14 +2391,14 @@ def backfill_section_indexes(client: PapyrusGraphQLAuthoringClient, options: dic
         print(f"assignments\tbackfill-section-indexes\tpreview-truncated\t{len(changes) - 25} more")
     if not apply:
         print("assignments\tbackfill-section-indexes\tapply\tskipped\tuse --dry-run to preview without writes")
-        print("assignments\tbackfill-section-indexes\tnext\tpoetry run papyrus sections recount-summary")
+        print("assignments\tbackfill-section-indexes\tnext\tpoetry run papyrus system content recount-newsroom-summary")
         return
     for index, change in enumerate(changes, start=1):
         client.upsert("Assignment", change["expected"])
         if index == len(changes) or index % 100 == 0:
             print(f"assignments\tbackfill-section-indexes\tprogress\t{index}/{len(changes)}", flush=True)
     print(f"assignments\tbackfill-section-indexes\tupdated\t{len(changes)}")
-    print("assignments\tbackfill-section-indexes\tnext\tpoetry run papyrus sections recount-summary")
+    print("assignments\tbackfill-section-indexes\tnext\tpoetry run papyrus system content recount-newsroom-summary")
 
 
 def backfill_content_items(client: PapyrusGraphQLAuthoringClient, options: dict[str, Any]) -> None:
@@ -2863,15 +2863,24 @@ def mutate_assignment(
     assignment_id = options.get("assignment")
     if not assignment_id:
         raise ValueError(f"assignments {action} requires --assignment.")
-    before = client.get_record("Assignment", assignment_id)
-    apply_assignment_action(
-        client,
-        auth_claims=auth_claims,
-        action=action,
-        assignment_id=assignment_id,
-        options=options,
-    )
-    after = client.get_record("Assignment", assignment_id)
+    from .user_auth_mode import user_auth_requested
+
+    if user_auth_requested():
+        # The signed-in lane may not write Assignment, AssignmentEvent or ModelAttachment rows directly (those raw mutations are
+        # operator-only); it asks the data API's status mutation, which writes all of them and the newsroom summary (PPY-b69bba76).
+        result = request_assignment_action(client, auth_claims=auth_claims, action=action, assignment_id=assignment_id, options=options)
+        before, after = {"status": result.get("previousStatus")}, {"status": result.get("status")}
+    else:
+        # The operator lane (IAM) writes directly: the status mutations are authorized for editor groups only.
+        before = client.get_record("Assignment", assignment_id)
+        apply_assignment_action(
+            client,
+            auth_claims=auth_claims,
+            action=action,
+            assignment_id=assignment_id,
+            options=options,
+        )
+        after = client.get_record("Assignment", assignment_id)
     if options.get("json"):
         print(
             json.dumps(

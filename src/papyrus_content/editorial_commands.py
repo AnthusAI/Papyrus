@@ -1,15 +1,12 @@
-"""`papyrus editorial`: the site's editorial policies, checked by Humanus from the command line.
+"""The editorial commands of `papyrus guidelines` (``show-policy-pack``, ``list-policies`` and the rest): the site's editorial policies, checked by Humanus from the command line. The draft checks, the rewrite options, the version check and the
+language settings are library functions here (``draft_check``, ``suggest_options``, ``version_check``, ``language_edit``) that ``papyrus guidelines`` runs (PPY-9ee137).
 
-    papyrus editorial pack [--section KEY] [--language TAG] [--output FILE]
-    papyrus editorial import --profile publications/<pub>/style-profile.yml [--replace]
-    papyrus editorial check --draft FILE [--story LINEAGE] [--section KEY] [--language TAG] [--pack FILE] [--output FILE]
-    papyrus editorial suggest --draft FILE [--story LINEAGE] (--finding-id ID | --select TEXT) [--note TEXT] [--section KEY] [--language TAG] [--pack FILE]
-    papyrus editorial policies list | import-starter NAME | ensure-defaults
-    papyrus editorial policies add --file PACK [--dry-run] [--publication KEY] [--actor NAME]
-    papyrus editorial policies export --file PACK [--language TAG] [--pack-id ID] [--pack-version V]
-    papyrus editorial languages [--enable TAGS] [--disable TAGS] [--set-public TAGS] [--set-prefix TAG=PREFIX ...] [--set-slug TAG=POLICY ...] [--set-segment TAG:SEGMENT=TRANSLATED ...] [--auto on|off] [--auto-automation ID] [--auto-publish on|off] [--dry-run] [--json]
-    papyrus editorial check-version --item VERSION_ID [--json]
-    papyrus editorial check-drafts [--limit N] [--dry-run]
+    papyrus guidelines show-policy-pack [--section KEY] [--language TAG] [--output FILE]
+    papyrus guidelines import-style-profile --profile publications/<pub>/style-profile.yml [--replace]
+    papyrus guidelines list-policies | import-starter-policies NAME | ensure-default-policies
+    papyrus guidelines add-policies --file PACK [--dry-run] [--publication KEY] [--actor NAME]
+    papyrus guidelines export-policies --file PACK [--language TAG] [--pack-id ID] [--pack-version V]
+    papyrus guidelines check-unchecked-drafts [--limit N] [--dry-run]
 
 Policies and settings come from the site (EditorialPolicy / EditorialCheckSettings,
 read with the authoring role) unless `--pack` names a Humanus policy-pack file.
@@ -36,8 +33,8 @@ from .editorial_checks import (
     PUBLICATION_SCOPE,
     GraphQLEditorialStore,
     Services,
+    StaleLanguageSettings,
     check_draft,
-    check_editorial,
     ensure_default_policies,
     import_starter_pack,
     plan_default_policies,
@@ -96,7 +93,7 @@ class PackFileStore:
 
     update_policy = create_policy
 
-    def put_settings(self, values: dict[str, Any], *, exists: bool) -> None:
+    def put_settings(self, values: dict[str, Any], *, exists: bool, expected_updated_at: str | None = None) -> None:
         raise ValueError("A policy-pack file is read-only here.")
 
 
@@ -124,7 +121,7 @@ def _language(args: argparse.Namespace, settings: dict[str, Any]) -> str:
 
 
 def editorial_pack(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="papyrus editorial pack", description="Print the site's policy pack for a section and language.")
+    parser = argparse.ArgumentParser(prog="papyrus guidelines show-policy-pack", description="Print the site's policy pack for a section and language.")
     parser.add_argument("--section", default=None, help="Desk key whose policies replace publication policies with the same key.")
     parser.add_argument("--language", default=None, help="The language of the text the pack checks. Default: the site's primary language.")
     parser.add_argument("--output", default=None)
@@ -156,9 +153,9 @@ def import_style_profile(store, profile: Path, *, replace: bool) -> dict[str, in
 
 def editorial_import(flags: list[str]) -> None:
     parser = argparse.ArgumentParser(
-        prog="papyrus editorial import",
+        prog="papyrus guidelines import-style-profile",
         description="Add a style profile's controls to the site as editorial policies (scope: publication). To keep the checks in step with the writing guidelines "
-                    "instead, save them with `papyrus guidelines save --kind writing`.",
+                    "instead, save them with `papyrus guidelines save-version --kind writing`.",
     )
     parser.add_argument("--profile", required=True, help="Style profile YAML/JSON, e.g. publications/anthus/style-profile.yml")
     parser.add_argument("--replace", action="store_true", help="Overwrite policies that already exist with the same key.")
@@ -167,54 +164,31 @@ def editorial_import(flags: list[str]) -> None:
     print(f"{counts['created']} created, {counts['replaced']} replaced, {counts['skipped']} already present (--replace overwrites)")
 
 
-def editorial_check(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="papyrus editorial check", description="Check a draft against the site's editorial policies.")
-    parser.add_argument("--draft", required=True, help="Markus/Markdown body to check (read-only).")
-    parser.add_argument("--story", default=None, help=STORY_HELP)
-    parser.add_argument("--section", default=None, help="Desk key, for desk policies.")
-    parser.add_argument("--language", default=None, help=LANGUAGE_HELP)
-    parser.add_argument("--pack", default=None, help="Use this Humanus policy-pack file instead of the site's policies. A policy file has no stories, so the cross-story boilerplate check cannot run; the output's notRun list says so.")
-    parser.add_argument("--output", default=None)
-    args = parser.parse_args(flags)
-    services = Services(store=_store(args.pack))
-    language = _language(args, settings_from(services.store))
-    _emit(check_draft({"body": _read_draft(args.draft), "format": "markus", "section": args.section, "language": language}, services, story=args.story), args.output)
+def draft_check(body: str, services: Services, *, story: str | None = None, section: str | None = None, language: str | None = None) -> dict[str, Any]:
+    """Check a draft against the site's editorial policies (read only), in ``language`` or the site's primary language."""
+    language = language or primary_language(settings_from(services.store))
+    return check_draft({"body": body, "format": "markus", "section": section, "language": language}, services, story=story)
 
 
-def editorial_suggest(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(
-        prog="papyrus editorial suggest",
-        description="Rewrite options for one finding or a passage of a draft. Prints options; never edits the draft.",
-    )
-    parser.add_argument("--draft", required=True)
-    target = parser.add_mutually_exclusive_group(required=True)
-    target.add_argument("--finding-id", help="A finding id from `papyrus editorial check` on the same draft.")
-    target.add_argument("--select", help="Exact text of the draft to rewrite.")
-    parser.add_argument("--note", default=None, help="Editor note, e.g. 'shorter'.")
-    parser.add_argument("--story", default=None, help=STORY_HELP)
-    parser.add_argument("--section", default=None)
-    parser.add_argument("--language", default=None, help=LANGUAGE_HELP)
-    parser.add_argument("--pack", default=None)
-    parser.add_argument("--output", default=None)
-    args = parser.parse_args(flags)
-    body = _read_draft(args.draft)
-    services = Services(store=_store(args.pack))
-    language = _language(args, settings_from(services.store))
-    arguments: dict[str, Any] = {"body": body, "format": "markus", "section": args.section, "language": language, "note": args.note}
-    if args.finding_id:
-        result = check_draft({"body": body, "format": "markus", "section": args.section, "language": language}, services, story=args.story)
-        finding = next((f for f in result["findings"] if f["id"] == args.finding_id), None)
+def suggest_options(body: str, services: Services, *, finding_id: str | None = None, select: str | None = None, note: str | None = None, story: str | None = None,
+                    section: str | None = None, language: str | None = None) -> dict[str, Any]:
+    """Rewrite options for one finding (``finding_id``, from ``draft_check`` on the same draft) or an exact passage of the draft (``select``). Never edits the draft."""
+    language = language or primary_language(settings_from(services.store))
+    arguments: dict[str, Any] = {"body": body, "format": "markus", "section": section, "language": language, "note": note}
+    if finding_id:
+        result = check_draft({"body": body, "format": "markus", "section": section, "language": language}, services, story=story)
+        finding = next((f for f in result["findings"] if f["id"] == finding_id), None)
         if finding is None:
-            raise ValueError(f"No finding {args.finding_id} in this draft; run `papyrus editorial check` again.")
+            raise ValueError(f"No finding {finding_id} in this draft; run the editorial checks again.")
         arguments["finding"] = json.dumps(finding)
     else:
-        start = body.find(args.select)
+        start = body.find(select)
         if start < 0:
-            raise ValueError("--select text is not in the draft.")
+            raise ValueError("The text to rewrite is not in the draft.")
         to_utf16 = lambda index: len(body[:index].encode("utf-16-le")) // 2  # noqa: E731
-        arguments["selection"] = json.dumps({"start": to_utf16(start), "end": to_utf16(start + len(args.select))})
+        arguments["selection"] = json.dumps({"start": to_utf16(start), "end": to_utf16(start + len(select))})
     try:
-        _emit(suggest_rewrite(arguments, services), args.output)
+        return suggest_rewrite(arguments, services)
     except humanus.SuggestUnavailableError as error:
         raise ValueError(str(error)) from error
 
@@ -254,6 +228,16 @@ def format_languages(languages: dict[str, Any]) -> list[str]:
     return lines
 
 
+def parse_tag_values(entries: str | None, flag: str) -> dict[str, str]:
+    """``TAG=VALUE,TAG=VALUE`` from a comma list (an empty VALUE returns the language to its default)."""
+    return _tag_values([part.strip() for part in (entries or "").split(",") if part.strip()], flag)
+
+
+def parse_segment_values(entries: str | None) -> dict[str, dict[str, str]]:
+    """``TAG:SEGMENT=TRANSLATED,TAG:SEGMENT=TRANSLATED`` from a comma list."""
+    return _segment_values([part.strip() for part in (entries or "").split(",") if part.strip()])
+
+
 def _segment_values(entries: list[str]) -> dict[str, dict[str, str]]:
     found: dict[str, dict[str, str]] = {}
     for entry in entries:
@@ -265,97 +249,48 @@ def _segment_values(entries: list[str]) -> dict[str, dict[str, str]]:
     return found
 
 
-def editorial_languages(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(
-        prog="papyrus editorial languages",
-        description="Show how the site serves its languages, or change it: which enabled languages are public (the primary always is), each language's URL "
-                    "prefix and each language's slug policy. Writes unless --dry-run. The same rules as the console form, checked before anything is saved.",
-    )
-    parser.add_argument("--enable", default=None, metavar="TAGS",
-                        help="Comma-separated BCP 47 tags (es-419, zh-Hans) the site starts writing in. Each must be a language Humanus has a pack for. The language is enabled, never public "
-                             "(--set-public does that), and its starter policy packs are imported. Enabling an enabled language changes nothing but still brings any starter pack not yet imported.")
-    parser.add_argument("--disable", default=None, metavar="TAGS",
-                        help="Comma-separated languages the site stops writing in; takes their public flag, prefix, slug policy and segments with them. Refused for the primary language and for "
-                             "a language that has translations.")
-    parser.add_argument("--set-public", default=None, metavar="TAGS", help="Comma-separated languages the public site serves, besides the primary (which always is). An empty list makes only the primary public.")
-    parser.add_argument("--set-prefix", action="append", default=[], metavar="TAG=PREFIX", help="URL prefix of one language (repeat for several). TAG= returns it to the default, its base subtag.")
-    parser.add_argument("--set-slug", action="append", default=[], metavar="TAG=POLICY", help="Slug policy of one language: translated, characters, pinyin or primary. TAG= returns it to the default.")
-    parser.add_argument("--set-segment", action="append", default=[], metavar="TAG:SEGMENT=TRANSLATED",
-                        help="The path segment of a section, type or page in one language, for example es-419:articles=articulos or zh-Hans:security=安全 (repeat for several). "
-                             "TAG:SEGMENT= returns it to the English segment.")
-    parser.add_argument("--auto", choices=("on", "off"), default=None,
-                        help="Translate every Story into every enabled language when it is published or republished (docs/story-translation-procedure.md). Off by default.")
-    parser.add_argument("--auto-automation", default=None, metavar="ID", help="The Automation that runs the registered translation procedure (papyrus automations list); needed to turn --auto on.")
-    parser.add_argument("--auto-publish", choices=("on", "off"), default=None,
-                        help="Publish the translations a run saved cleanly (default on). A held translation is never published until a person answers its review request.")
-    parser.add_argument("--dry-run", action="store_true", help="Show what would change; write nothing.")
-    parser.add_argument("--json", action="store_true", help="Print the resulting settings as JSON.")
-    args = parser.parse_args(flags)
-    store = GraphQLEditorialStore()
+def settings_revision(store) -> str:
+    """The revision of the stored language settings: the settings row's ``updatedAt``, or ``none`` when the site has never stored settings."""
+    row = store.get_settings()
+    return str((row or {}).get("updatedAt") or "none") if row else "none"
+
+
+def language_edit(store, edit: dict[str, Any], *, dry_run: bool = False, counts=None, expected_revision: str | None = None) -> dict[str, Any]:
+    """Show or change how the site serves its languages (the rules of Administration > Editorial checks, checked before anything is saved).
+
+    ``edit`` holds ``enable`` and ``disable`` (tag lists), ``public`` (a tag list, or None to leave it), ``prefixes``, ``slugs`` (TAG -> value) and ``segments``
+    (TAG -> {segment: translated}) and ``auto`` (``enabled``, ``automation``, ``publish``). With ``expected_revision`` the write holds only while the stored
+    settings still have that revision (``settings_revision``): a settings row that changed since raises ``StaleRevision``. ``counts`` says how many Stories are
+    translated into the languages being disabled (default: read from the site). Returns the resulting settings and what changed; nothing is printed."""
+    revision = settings_revision(store)
+    if expected_revision is not None and expected_revision != revision:
+        raise StaleLanguageSettings("The language settings changed. Read them again and retry.")
     before = settings_from(store)["languages"]
     checked_serving(before)   # a stored setting that breaks a rule is said first; edits are checked on top of it
-    auto_edit = {key: value for key, value in (("enabled", None if args.auto is None else args.auto == "on"), ("automation", args.auto_automation),
-                                                ("publish", None if args.auto_publish is None else args.auto_publish == "on")) if value is not None}
-    enable = _tags(args.enable, "--enable")
-    disable = _tags(args.disable, "--disable")
-    listing = args.set_public is not None or args.set_prefix or args.set_slug or args.set_segment or auto_edit
+    enable, disable = list(edit.get("enable") or []), list(edit.get("disable") or [])
+    auto_edit = dict(edit.get("auto") or {})
+    listing = edit.get("public") is not None or edit.get("prefixes") or edit.get("slugs") or edit.get("segments") or auto_edit
     editing = bool(listing or enable or disable)
     after = before
     if enable or disable:
         after = edit_enabled(after, enable=enable, disable=disable)
-        removed = [tag for tag in site_languages_of(before) if tag not in site_languages_of(after)]
-        if removed:
-            refuse_translated(removed, translation_counts(removed))
+    removed = [tag for tag in site_languages_of(before) if tag not in site_languages_of(after)]
+    if removed:
+        refuse_translated(removed, (counts or translation_counts)(removed))
     if listing:
-        after = edit_serving(
-            after,
-            public=None if args.set_public is None else [tag.strip() for tag in args.set_public.split(",") if tag.strip()],
-            prefixes=_tag_values(args.set_prefix, "--set-prefix") or None,
-            slugs=_tag_values(args.set_slug, "--set-slug") or None,
-            segments=_segment_values(args.set_segment) or None,
-            auto=auto_edit or None,
-        )
+        after = edit_serving(after, public=edit.get("public"), prefixes=edit.get("prefixes") or None, slugs=edit.get("slugs") or None,
+                             segments=edit.get("segments") or None, auto=auto_edit or None)
     packs = plan_default_policies(store, after) if enable else {}
     added = [tag for tag in site_languages_of(after) if tag not in site_languages_of(before)]
     due = {name: step for name, step in packs.items() if not step["alreadyApplied"]}
-    notice = sys.stderr if args.json else sys.stdout
-    if args.json:
-        _emit({"languages": after, "serving": describe_serving(after), "written": bool(editing and not args.dry_run and (after != before or due)),
-               "enabled": added, "disabled": [tag for tag in site_languages_of(before) if tag not in site_languages_of(after)],
-               "starterPacks": packs, "next": next_commands(added)}, None)
-    else:
-        for line in format_languages(after):
-            print(line)
-    if not editing:
-        return
-    removed = [tag for tag in site_languages_of(before) if tag not in site_languages_of(after)]
-    nothing = after == before and not due
-    if not nothing and not args.dry_run:
+    changed = bool(editing and (after != before or due))
+    if changed and not dry_run:
         if after != before:
-            put_languages(store, after)
+            put_languages(store, after, None if revision == "none" else revision)
         if enable:
             ensure_default_policies(store)
-    verb = "Would" if args.dry_run else "Did"
-    for tag in added:
-        print(f"{verb} enable {tag}: written, translated and checked, not public (no page until --set-public {tag}).", file=notice)
-    for tag in removed:
-        print(f"{verb} disable {tag}: its public flag, prefix, slug policy and segments go with it; its policies stay.", file=notice)
-    for name, step in due.items():
-        print(f"{verb} import the starter pack {name}: {step['policies']} policies not on the site yet.", file=notice)
-    if nothing:
-        print("Nothing to change: the setting already says this.", file=notice)
-    elif args.dry_run:
-        print("Dry run: nothing was written.", file=notice)
-    else:
-        print("Saved. The next projection serves the languages as above.", file=notice)
-    if added and not args.dry_run:
-        print("Next:", file=notice)
-        for line in next_commands(added):
-            print(f"  {line}", file=notice)
-    elif added:
-        print("After it is written, the next steps are:", file=notice)
-        for line in next_commands(added):
-            print(f"  {line}", file=notice)
+    return {"languages": after, "serving": describe_serving(after), "edited": editing, "written": changed and not dry_run, "dryRun": bool(dry_run and editing), "enabled": added,
+            "disabled": removed, "starterPacks": packs, "next": next_commands(added), "revision": settings_revision(store) if changed and not dry_run else revision}
 
 
 def _tags(value: str | None, flag: str) -> list[str]:
@@ -373,14 +308,16 @@ def site_languages_of(languages: dict[str, Any]) -> list[str]:
     return [canonical(tag) for tag in languages.get("enabled") or []]
 
 
-def translation_counts(tags: list[str]) -> dict[str, int]:
+def translation_counts(tags: list[str], client=None) -> dict[str, int]:
     """How many Stories the site holds as translations into each of ``tags``: the translations' own rows (language group other than their lineage),
-    read through the version-state index, the same read ``papyrus stories languages`` makes. Only asked before a language is disabled."""
-    from .graphql_authoring import create_authoring_client
+    read through the version-state index, the same read ``papyrus stories backfill-languages`` makes. Only asked before a language is disabled."""
     from .item_language import LANGUAGE_FIELD, localization_original
     from .item_language_backfill import read_rows
 
-    client, _ = create_authoring_client()
+    if client is None:
+        from .graphql_authoring import create_authoring_client
+
+        client, _ = create_authoring_client()
     tenant = getattr(client, "tenant_id", None)
     lineages: dict[str, set[str]] = {tag: set() for tag in tags}
     for row in read_rows(client):
@@ -404,13 +341,13 @@ def next_commands(tags: list[str]) -> list[str]:
     for tag in tags:
         register = registers_for(tag)
         starter = Path(__file__).parent / "data" / "glossary" / f"{tag}.json"
-        lines.append(f"papyrus guidelines save --kind writing --language {tag} --file OVERLAY.json   # {tag} tone, words to prefer and avoid"
+        lines.append(f"papyrus guidelines save-version --kind writing --language {tag} --body-file OVERLAY.json --reason TEXT --version-id none   # {tag} tone, words to prefer and avoid"
                      + (f", and register ({' or '.join(register)})" if register else "") + "; the translator and the judge both read it")
-        lines.append(f"papyrus guidelines save --kind glossary --language {tag} --file "
+        lines.append(f"papyrus guidelines save-version --kind glossary --language {tag} --body-file "
                      + (str(starter) if starter.exists() else "GLOSSARY.json")
-                     + f" --reason \"Starter glossary\" --expected-current-version-id none")
-        lines.append(f"papyrus stories localize --story LINEAGE --language {tag} --dry-run   # the plan for one Story")
-        lines.append(f"papyrus editorial languages --set-public {tag}   # when its interface strings are complete and translations are ready for readers")
+                     + f" --reason \"Starter glossary\" --version-id none")
+        lines.append(f"papyrus stories localize LINEAGE --language {tag}   # ask for one published Story's translation")
+        lines.append(f"papyrus guidelines set-languages --revision REVISION --set-public {tag}   # when its interface strings are complete and translations are ready for readers")
     return lines
 
 
@@ -436,13 +373,13 @@ def editorial_policies_pack(store, args: argparse.Namespace) -> None:
 
 
 def editorial_policies(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="papyrus editorial policies", description="List or add the site's editorial policies.")
+    parser = argparse.ArgumentParser(prog="papyrus guidelines", description="List or add the site's editorial policies.")
     subcommands = parser.add_subparsers(dest="action", required=True)
     listing = subcommands.add_parser("list", help="The site's policies: key, scope, severity, enabled, source.")
     listing.add_argument("--json", action="store_true")
     starter = subcommands.add_parser("import-starter", help="Add a Humanus starter pack's policies that the site does not have yet.")
     starter.add_argument("name", help="A starter pack Humanus ships: ai-writing-tells, plain-language, asd-ste100, typography-es, ai-writing-tells-zh-hans ...")
-    subcommands.add_parser("ensure-defaults", help="Write the language of older policies, then import the starter packs of every enabled language once (what a deploy does).")
+    ensure = subcommands.add_parser("ensure-defaults", help="Write the language of older policies, then import the starter packs of every enabled language once (what a deploy does).")
     add = subcommands.add_parser("add", help="Create or version policies (with classifier questions) from a policy-pack-v1 file.")
     add.add_argument("--file", required=True, help="Humanus policy-pack-v1 file (JSON or YAML).")
     add.add_argument("--dry-run", action="store_true", help="Print the plan; write nothing.")
@@ -455,6 +392,8 @@ def editorial_policies(flags: list[str]) -> None:
     export.add_argument("--pack-id", default="site-policies")
     export.add_argument("--pack-version", default=None, help="Default: the highest policy version.")
     export.add_argument("--publication", default=None, help="Refuse unless the site's publication key is this.")
+    for subparser, words in ((listing, "list-policies"), (starter, "import-starter-policies"), (ensure, "ensure-default-policies"), (add, "add-policies"), (export, "export-policies")):
+        subparser.prog = f"papyrus guidelines {words}"
     args = parser.parse_args(flags)
     store = GraphQLEditorialStore()
     if args.action in ("add", "export"):
@@ -538,7 +477,7 @@ def check_after_save(item_id: str, execute=None) -> None:
     try:
         print(check_summary_line(request_item_check(item_id, execute)))
     except Exception as error:
-        print(f"editorial\tcheck\t{item_id}\tnot checked\t{str(error)[:200]} (run: papyrus editorial check-version --item {item_id})")
+        print(f"editorial\tcheck\t{item_id}\tnot checked\t{str(error)[:200]} (run: papyrus guidelines check-version --item {item_id})")
 
 
 def format_findings(findings: list[dict[str, Any]]) -> list[str]:
@@ -555,13 +494,15 @@ def format_findings(findings: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def sync_checklist_of_version(item_id: str) -> None:
+def sync_checklist_of_version(item_id: str, client=None) -> None:
     """A finished check is evidence for the Story's copy-edit step: bring its checklist up to date once. Never fails the check."""
     try:
-        from .graphql_authoring import create_authoring_client
         from .story_checklist import sync_quietly
 
-        client, _ = create_authoring_client()
+        if client is None:
+            from .graphql_authoring import create_authoring_client
+
+            client, _ = create_authoring_client()
         item = client.get_record("Item", item_id)
         if item is not None:
             sync_quietly(client, item.get("lineageId") or item_id)
@@ -571,21 +512,12 @@ def sync_checklist_of_version(item_id: str) -> None:
         print(f"checklist\tnot updated\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
 
 
-def editorial_check_version(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="papyrus editorial check-version", description="Check one saved version of a story, store the result with it and print every finding.")
-    parser.add_argument("--item", required=True, help="Item version id, e.g. <lineage>-v2.")
-    parser.add_argument("--json", action="store_true", help="Print the summary and the full findings as JSON.")
-    args = parser.parse_args(flags)
-    summary = request_item_check(args.item)
-    run = read_item_check_run(args.item) or {}
-    findings = run.get("findings") or []
-    sync_checklist_of_version(args.item)
-    if args.json:
-        _emit({"summary": summary, "findings": findings}, None)
-        return
-    print(check_summary_line(summary))
-    for line in format_findings(findings):
-        print(line)
+def version_check(item_id: str, execute=None, client=None) -> dict[str, Any]:
+    """Check one saved version, store the result with it and read it back: ``{summary, findings}``. A finished check brings the Story's checklist up to date."""
+    summary = request_item_check(item_id, execute)
+    run = read_item_check_run(item_id, execute) or {}
+    sync_checklist_of_version(item_id, client)
+    return {"summary": summary, "summaryLine": check_summary_line(summary), "findings": run.get("findings") or []}
 
 
 def unchecked_draft_versions(items: list[dict[str, Any]], runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -601,7 +533,7 @@ def unchecked_draft_versions(items: list[dict[str, Any]], runs: list[dict[str, A
 
 
 def editorial_check_drafts(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="papyrus editorial check-drafts", description="Check every unpublished draft version that has no stored check yet.")
+    parser = argparse.ArgumentParser(prog="papyrus guidelines check-unchecked-drafts", description="Check every unpublished draft version that has no stored check yet.")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(flags)
@@ -624,3 +556,25 @@ def check_unchecked_drafts(client, *, limit: int = 0, dry_run: bool = False) -> 
         return
     for item in pending:
         check_after_save(item["id"])
+
+
+# --- guidelines operator commands (legacy-routes slice): the five policy commands, each one command of its own ---
+def editorial_policies_list(flags: list[str]) -> None:
+    editorial_policies(["list", *flags])
+
+
+def editorial_policies_import_starter(flags: list[str]) -> None:
+    editorial_policies(["import-starter", *flags])
+
+
+def editorial_policies_ensure_defaults(flags: list[str]) -> None:
+    editorial_policies(["ensure-defaults", *flags])
+
+
+def editorial_policies_add(flags: list[str]) -> None:
+    editorial_policies(["add", *flags])
+
+
+def editorial_policies_export(flags: list[str]) -> None:
+    editorial_policies(["export", *flags])
+# --- end guidelines operator commands ---

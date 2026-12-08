@@ -164,7 +164,7 @@ def main(argv: Sequence[str] | None = None, *, environment: Mapping[str, str] = 
     account = (environment.get("PAPYRUS_TENANT_ID") or "").strip()
     if not account:
         parser.error("run writes: PAPYRUS_TENANT_ID names the site's sending account")
-    from papyrus_content.newsletter.issues import IssueStore
+    from papyrus_content.newsletter.legacy_issue_rows import LegacyIssueRows
 
     if client_factory is None:
         from papyrus_content.graphql_authoring import create_authoring_client
@@ -172,7 +172,7 @@ def main(argv: Sequence[str] | None = None, *, environment: Mapping[str, str] = 
         def client_factory() -> Any:
             return create_authoring_client()[0]
     client = client_factory()
-    issues = IssueStore(store)
+    issues = LegacyIssueRows(store)
     result = convert(found, Announcements(client), read_issue=issues.get, read_item=lambda item_id: client.get_record("Item", item_id), account_id=account)
     out.write((json.dumps(result.as_dict()) if args.json else f"Made {result.announcements} Announcements: {result.deliveries_sent} sent, {result.deliveries_withdrawn} withdrawn, {result.unchanged} already converted.") + "\n")
     return 0

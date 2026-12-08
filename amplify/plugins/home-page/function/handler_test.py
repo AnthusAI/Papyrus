@@ -339,3 +339,10 @@ def test_writing_the_public_blocks_attributes_alone_changes_no_page():
     assert not handler_module.record_changed(record(old=ACCEPTED, new={**ACCEPTED, **written}))
     assert not handler_module.record_changed(record(old=PENDING_PREDICTED, new={**PENDING_PREDICTED, **written}))
     assert not set(written) & set(handler_module.CHANGE_FIELDS)
+
+
+def test_the_relay_beside_the_handler_is_the_one_in_papyrus_content():
+    """The trigger's bundle is its own directory, so it carries a copy of the change feed relay; the copy must not drift from the source."""
+    here = Path(__file__).resolve().parent
+    source = Path(__file__).resolve().parents[4] / "src" / "papyrus_content" / "change_feed_relay.py"
+    assert (here / "change_feed_relay.py").read_bytes() == source.read_bytes()

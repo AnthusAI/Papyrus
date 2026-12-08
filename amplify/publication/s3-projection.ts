@@ -58,6 +58,30 @@ function createSiteBucket(scope: Construct, retainBucketOnDelete: boolean): s3.B
   });
 }
 
+export const HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE = "PAPYRUS_ROUTE53_HOSTED_ZONE_ID";
+
+/**
+ * The id of the hosted zone `publication.distribution.acm` names: the `hostedZoneId` literal when a (legacy) site still writes one, otherwise the
+ * environment variable the app shell sets on the Amplify branches from the deploy environment. No zone is guessed or searched for: with neither,
+ * the synth stops and says where the id comes from.
+ */
+export function resolveAcmHostedZone(
+  acmConfig: { hostedZoneId?: string; hostedZoneName: string },
+  environment: Record<string, string | undefined> = process.env,
+): { hostedZoneId: string; hostedZoneName: string } {
+  const hostedZoneId = acmConfig.hostedZoneId?.trim() || environment[HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE]?.trim();
+  if (!hostedZoneId) {
+    throw new Error(
+      `publication.distribution.acm names the hosted zone ${JSON.stringify(acmConfig.hostedZoneName)} but its id is not known: set ${HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE} ` +
+        `(the id of that Route 53 zone, from the deploy environment; it is not written in Git). No zone is looked up or assumed.`,
+    );
+  }
+  if (!/^Z[A-Z0-9]+$/.test(hostedZoneId)) {
+    throw new Error(`The hosted zone id ${JSON.stringify(hostedZoneId)} for ${acmConfig.hostedZoneName} is not a Route 53 zone id (Z followed by capital letters and digits)`);
+  }
+  return { hostedZoneId, hostedZoneName: acmConfig.hostedZoneName };
+}
+
 function createDnsValidatedCertificate(
   scope: Construct,
   aliases: string[],
@@ -87,6 +111,9 @@ function addAliasRecords(scope: Construct, aliases: string[], zone: { hostedZone
   });
 }
 
+/** Public, read-only machine files that any origin may read in a browser (feeds, llms.txt, Markdown twins). `*.md` matches at any depth, so it covers `/x/index.md`. HTML, `/api`, `/newsroom` and authenticated paths are not listed. */
+export const PUBLIC_MACHINE_FILE_PATH_PATTERNS = ["/feed.xml", "/atom.xml", "/llms.txt", "/llms-full.txt", "*.md"] as const;
+
 function createDistribution(
   scope: Construct,
   props: S3ProjectionPublicationProps,
@@ -98,8 +125,37 @@ function createDistribution(
   let certificate: acm.ICertificate | undefined;
   if (aliases.length > 0) {
     certificate = props.distribution?.acm !== undefined
-      ? createDnsValidatedCertificate(scope, aliases, props.distribution.acm)
+      ? createDnsValidatedCertificate(scope, aliases, resolveAcmHostedZone(props.distribution.acm))
       : acm.Certificate.fromCertificateArn(scope, "SiteCertificate", props.distribution?.certificateArn ?? "");
+  }
+  const defaultBehavior: cloudfront.BehaviorOptions = {
+    origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
+    viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+    compress: true,
+    functionAssociations: [
+      { function: redirectFunction, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
+      { function: markdownContentTypeFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE },
+    ],
+  };
+  // Any origin may GET or HEAD the public machine files, without credentials. The header is the same for every origin, so no Vary: Origin is needed.
+  const machineFilesCors = new cloudfront.ResponseHeadersPolicy(scope, "PublicMachineFilesCorsPolicy", {
+    comment: "Public machine files (feeds, llms.txt, Markdown twins) are readable cross-origin: GET and HEAD, any origin, no credentials",
+    corsBehavior: {
+      accessControlAllowOrigins: ["*"],
+      accessControlAllowMethods: ["GET", "HEAD"],
+      accessControlAllowHeaders: ["*"],
+      accessControlAllowCredentials: false,
+      accessControlMaxAge: Duration.days(1),
+      originOverride: false,
+    },
+  });
+  const additionalBehaviors: Record<string, cloudfront.BehaviorOptions> = {};
+  for (const pattern of PUBLIC_MACHINE_FILE_PATH_PATTERNS) {
+    additionalBehaviors[pattern] = {
+      ...defaultBehavior,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+      responseHeadersPolicy: machineFilesCors,
+    };
   }
   return new cloudfront.Distribution(scope, "SiteDistribution", {
     defaultRootObject: "index.html",
@@ -107,15 +163,8 @@ function createDistribution(
     enableLogging: false,
     domainNames: aliases.length > 0 ? aliases : undefined,
     certificate,
-    defaultBehavior: {
-      origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
-      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-      compress: true,
-      functionAssociations: [
-        { function: redirectFunction, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
-        { function: markdownContentTypeFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE },
-      ],
-    },
+    defaultBehavior,
+    additionalBehaviors,
     errorResponses: [
       { httpStatus: 404, responseHttpStatus: 404, responsePagePath: "/404.html" },
       { httpStatus: 403, responseHttpStatus: 404, responsePagePath: "/404.html" },
@@ -163,7 +212,7 @@ export function addS3ProjectionPublication(
     : undefined;
 
   if (distribution !== undefined && props.distribution?.dnsRecords === true && props.distribution.acm !== undefined) {
-    addAliasRecords(scope, props.distribution.aliases ?? [], props.distribution.acm, distribution);
+    addAliasRecords(scope, props.distribution.aliases ?? [], resolveAcmHostedZone(props.distribution.acm), distribution);
   }
 
   let distributionArn: string | undefined;

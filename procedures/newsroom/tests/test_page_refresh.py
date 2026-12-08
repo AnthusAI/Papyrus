@@ -473,7 +473,7 @@ def test_inspect_the_real_case_published_v7_stored_from_v7_edge_cached_before_th
     service, _ = inspect_service()
     report = service.inspect(lineage=LINEAGE, now=NOW)
     assert report["verdictCode"] == "edge-stale" and report["ok"] is False
-    assert "version 7" in report["verdict"] and "3169" in report["verdict"] and "16:11:36" in report["verdict"] and "refresh --path" in report["verdict"]
+    assert "version 7" in report["verdict"] and "3169" in report["verdict"] and "16:11:36" in report["verdict"] and "refresh-page --path" in report["verdict"]
     assert [v["version"] for v in report["record"]["versions"]] == [1, 2, 3, 4, 5, 6, 7]
     assert report["record"]["published"] == {"version": 7, "publishedAt": "2026-11-08T17:06:41Z"}
     assert report["projected"]["pages"]["articles/containment/index.html"]["sourceVersion"] == 7

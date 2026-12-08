@@ -1,4 +1,4 @@
-"""Review of typed relations between entities: the partial updates behind ``papyrus knowledge relations accept|reject``.
+"""Review of typed relations between entities: the partial updates behind ``papyrus knowledge proposals approve|reject relation:<id>``.
 
 A relation the extractor proposes starts unconfirmed; the snapshot shows only accepted ones, as neighbours. Who
 accepted or rejected it is kept in the row's ``metadata`` (``acceptedBy`` / ``rejectedBy``, see ``actors.py``).

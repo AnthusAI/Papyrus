@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4af284d7-4d66-41f6-907d-36adac3cf58f",
+  "issue_id": "PPY-9baf2436-9bc0-46e6-b0e7-7ceabe4edf4c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T09:15:05.969Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Stories operator commands on the unified grammar (PR B)",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": []
+  }
+}

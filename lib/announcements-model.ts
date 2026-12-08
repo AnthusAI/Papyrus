@@ -10,14 +10,37 @@ export type OpportunitySettings = {
   userPrice: string | null;
 };
 
+export type StoryTypeChoice = "article" | "post";
+
+/** One announcement rule. A Story is announced when ANY rule of the list matches. `effectiveFrom` is stamped by the function and read-only here. */
+export type AnnouncementRule = {
+  storyTypes: StoryTypeChoice[];
+  /** Empty means every section. */
+  sections: string[];
+  minStars: number;
+  effectiveFrom?: string | null;
+};
+
+/** The pause. After it is lifted the record keeps the pause that was lifted and who resumed it, when and why, so the page (and `papyrus announcements show-settings`) can still say. */
+export type PauseState = {
+  paused: boolean; reason: PauseReason | null; detail: string | null; by: string | null; at: string | null;
+  lastPause?: { reason: PauseReason | null; detail: string | null; by: string | null; at: string | null } | null;
+  lastResume?: { by: string; at: string; detail?: string | null } | null;
+};
+
 export type AnnouncementSettings = {
   mode: AnnouncementMode;
-  pause: { paused: boolean; reason: PauseReason | null; detail: string | null; by: string | null; at: string | null };
-  rules: { minStars: number; storyTypes: ("article" | "post")[]; sections: string[] };
+  pause: PauseState;
+  /** Ordered; may be empty (nothing is announced while it is). Rules are numbered from 1 in this order. */
+  rules: AnnouncementRule[];
+  /** Site-wide; the page does not edit it and sends it back unchanged. */
+  requireReviewedSource?: boolean;
+  /** Fail closed unless an automated single-Story announcement has a validated native X cover. */
+  requireNativeImage?: boolean;
   budget: number | null;
   billingCycleDay?: number | null;
   opportunities?: OpportunitySettings;
-  prices: { createPost: number; createPostWithUrl: number; deletePost: number; readPost: number; asOf: string };
+  prices: { createPost: number; createPostWithUrl: number; deletePost: number; readPost: number; mediaUpload?: number | null; asOf: string };
   labelConfirmed: boolean;
   /** How long a Delivery stays a draft that people edit, and how long before its release it locks (src/papyrus_content/announcements/edit_windows.py). */
   editWindows?: EditWindow[];
@@ -41,7 +64,7 @@ export type XStatus = {
 
 export type XUsage = { postsThisCycle: string | null; postCap: string | null; capResetDay: number | null };
 
-export type AnnouncementFailure = { ok: false; error: string; message?: string };
+export type AnnouncementFailure = { ok: false; error: string; message?: string; runId?: string };
 
 /** The three-star decision (PPY-0e8d66): nothing below it is public or announced. The function holds the same number. */
 export const QUALITY_FLOOR_STARS = 3;
@@ -57,6 +80,42 @@ export const STORY_TYPE_OPTIONS: { value: "article" | "post"; label: string }[] 
   { value: "article", label: "Articles" },
   { value: "post", label: "Posts" },
 ];
+
+/** The rule a new row starts as. */
+export function newRule(): AnnouncementRule {
+  return { storyTypes: ["article"], sections: [], minStars: 5 };
+}
+
+const starsWords = (stars: number) => `${stars} stars`;
+
+/** A rule in plain words: "Posts, 4 stars or more" / "Articles and Posts in Security, 5 stars". `sectionTitle` turns a section id into its title. */
+export function ruleWords(rule: AnnouncementRule, sectionTitle: (id: string) => string = (id) => id): string {
+  const kinds = STORY_TYPE_OPTIONS.filter((option) => rule.storyTypes.includes(option.value)).map((option) => option.label);
+  const types = kinds.length === 0 ? "No Story types" : kinds.join(" and ");
+  const where = rule.sections.length ? ` in ${rule.sections.map(sectionTitle).join(", ")}` : "";
+  return `${types}${where}, ${starsWords(rule.minStars)}${rule.minStars < 5 ? " or more" : ""}`;
+}
+
+const sameSet = (a: readonly string[], b: readonly string[]) => {
+  const left = new Set(a), right = new Set(b);
+  return left.size === right.size && [...left].every((value) => right.has(value));
+};
+
+/** The saved rule a proposed rule keeps its date from: same Story types, sections and bar (each as a set). Undefined means the function stamps it new when saved. */
+export function matchingSavedRule(rule: AnnouncementRule, saved: readonly AnnouncementRule[]): AnnouncementRule | undefined {
+  return saved.find((other) => other.minStars === rule.minStars && sameSet(other.storyTypes, rule.storyTypes) && sameSet(other.sections, rule.sections));
+}
+
+/** "In effect since 12 Nov 00:00 UTC", or "Takes effect when you save" for a rule that is new or changed since the last save. */
+export function effectiveFromWords(rule: AnnouncementRule, saved: readonly AnnouncementRule[], earlier: readonly AnnouncementRule[] = []): string {
+  // A copy of an earlier rule is a repeat the function refuses, so it never shows the original's date.
+  const kept = matchingSavedRule(rule, earlier) ? undefined : matchingSavedRule(rule, saved);
+  return kept?.effectiveFrom ? `In effect since ${formatWhen(kept.effectiveFrom)}` : "Takes effect when you save";
+}
+
+export const NO_BACKLOG_WORDS = "Only Stories published, or rated up to the bar, on or after this time are announced under a rule; nothing before it is announced as a backlog.";
+export const ANY_RULE_WORDS = "A Story is announced when any rule matches. References never are. Unrated Stories and model predictions never qualify.";
+export const RULES_NEEDED_WORDS = "Add at least one rule before choosing Dry run or On.";
 
 /** The browser keeps the OAuth state here between leaving for X and coming back to the callback page. */
 export const X_STATE_STORAGE_KEY = "papyrus.announcements.x.state";
@@ -109,6 +168,21 @@ export function pauseText(pause: AnnouncementSettings["pause"]): string {
   const who = pause.by && pause.by !== "system" ? ` by ${pause.by}` : "";
   const when = pause.at ? `, ${formatWhen(pause.at)}` : "";
   return `Paused${who}${when}: ${why}.${pause.detail && pause.reason !== "manual" ? ` ${pause.detail}` : ""}`;
+}
+
+/** The last pause and the last resume, who and when and why, in words. Empty when announcements were never paused. Kept after a resume so it can be checked. */
+export function pauseHistoryWords(pause: PauseState): { kind: "pause" | "resume"; text: string }[] {
+  const lines: { kind: "pause" | "resume"; text: string }[] = [];
+  const last = pause.paused ? { reason: pause.reason, detail: pause.detail, by: pause.by, at: pause.at } : pause.lastPause;
+  if (last && !pause.paused) {
+    const who = last.by && last.by !== "system" ? ` by ${last.by}` : last.by === "system" ? " by the system" : "";
+    lines.push({ kind: "pause", text: `Last paused${who}, ${formatWhen(last.at)}${last.detail ? `: ${last.detail}` : ""}` });
+  }
+  if (pause.lastResume) {
+    const { by, at, detail } = pause.lastResume;
+    lines.push({ kind: "resume", text: `Last resumed${by === "system" ? " by the system" : ` by ${by}`}, ${formatWhen(at)}${detail ? `: ${detail}` : ""}` });
+  }
+  return lines;
 }
 
 export function connectionWords(status: XStatus): string {

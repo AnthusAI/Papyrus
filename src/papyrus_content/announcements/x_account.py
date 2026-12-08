@@ -33,6 +33,8 @@ from datetime import datetime, timezone
 from typing import Any, Protocol
 
 SCOPES = ("tweet.write", "tweet.read", "users.read", "offline.access")
+REFERENCE_READ_SCOPES = ("bookmark.read", "like.read")
+OPTIONAL_MEDIA_SCOPE = "media.write"
 CONNECTION_ID = "x"
 CONNECTED = "connected"
 NOT_CONNECTED = "not_connected"
@@ -177,19 +179,24 @@ class XAccounts:
         mac = _b64(hmac.new(client_secret.encode(), b"state:" + nonce.encode(), hashlib.sha256).digest())
         return f"{nonce}.{mac}"
 
-    def begin(self, redirect_uri: str) -> dict[str, str]:
+    def begin(self, redirect_uri: str, *, reference_reads: bool = False, media_write: bool = False) -> dict[str, str]:
         """The address to send the owner to at X, and the state the browser must see again on the way back.
 
         The PKCE verifier is derived from the client secret and the state's nonce, so nothing has to be stored between the
         two steps and the verifier is never sent to the browser.
         """
         client_id, client_secret = self._app()
-        nonce = secrets.token_urlsafe(24)
+        granted = set((self.connection.get() or {}).get("scopes") or ())
+        wants_refs = reference_reads or bool(granted.intersection(REFERENCE_READ_SCOPES))
+        wants_media = media_write or OPTIONAL_MEDIA_SCOPE in granted
+        prefixes = ("media:" if wants_media else "") + ("refs:" if wants_refs else "")
+        nonce = prefixes + secrets.token_urlsafe(24)
         verifier = self._verifier(client_secret, nonce)
         challenge = _b64(hashlib.sha256(verifier.encode()).digest())
         state = self._state(client_secret, nonce)
         query = urllib.parse.urlencode(
-            {"response_type": "code", "client_id": client_id, "redirect_uri": redirect_uri, "scope": " ".join(SCOPES),
+            {"response_type": "code", "client_id": client_id, "redirect_uri": redirect_uri,
+             "scope": " ".join((*SCOPES, *((OPTIONAL_MEDIA_SCOPE,) if wants_media else ()), *(REFERENCE_READ_SCOPES if wants_refs else ()))),
              "state": state, "code_challenge": challenge, "code_challenge_method": "S256"},
             quote_via=urllib.parse.quote,
         )
@@ -210,7 +217,10 @@ class XAccounts:
         if missing:
             raise AnnouncementError("x_no_refresh_token", "X did not return a refresh token. Check that the app asks for offline.access and try again.")
         granted = set(str(tokens.get("scope", "")).split())
-        lacking = [scope for scope in SCOPES if scope not in granted]
+        reference_reads = "refs:" in nonce
+        media_write = nonce.startswith("media:")
+        scopes = (*SCOPES, *((OPTIONAL_MEDIA_SCOPE,) if media_write else ()), *(REFERENCE_READ_SCOPES if reference_reads else ()))
+        lacking = [scope for scope in scopes if scope not in granted]
         if lacking:
             raise AnnouncementError("scopes_missing", f"X did not grant: {', '.join(lacking)}. Check the app's permissions are Read and write.")
         try:
@@ -219,6 +229,8 @@ class XAccounts:
             raise AnnouncementError("x_refused", f"X would not show the account's profile: {error.message}") from error
         account_id, handle = str(profile["id"]), str(profile["username"])
         previous = (self.connection.get() or {}).get("accountId")
+        if (reference_reads or media_write) and previous and previous != account_id:
+            raise AnnouncementError("x_account_changed", "Sign in as the existing X account. No connection was replaced.")
         if previous and previous != account_id:
             self._revoke_and_forget(previous, client_id, client_secret)
         now = self.clock()

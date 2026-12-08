@@ -1,6 +1,6 @@
 """The newsroom's rung board: every agent's rung on the site, and setting one, from the console with a person's ordinary admin sign-in.
 
-Setting a rung is a person's decision (``set_rung``). Until now only ``papyrus agents set-rung`` did it, so a person needed the command line to raise an agent
+Setting a rung is a person's decision (``set_rung``). Until now only ``papyrus procedures set-rung`` did it, so a person needed the command line to raise an agent
 one step. The console sends the same request to the site's agent-policy function, behind the same two checks as pause and resume (an admin whose token the
 console's own app client issued), and the change runs through ``set_rung.apply``: the agent must be a definition, the rung no higher than the definition
 uses, never ``publish_auto`` while its floor stands, and a reason is kept with the new version.

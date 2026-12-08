@@ -23,7 +23,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.agent_policy import AgentPolicyStore  # noqa: E402
-from papyrus_content.announcements import blocked_drafts, budget, learned_examples, lines, operations, post, records, review_handlers  # noqa: E402
+from papyrus_content.announcements import blocked_drafts, budget, learned_examples, lines, operations, post, previous_said, records, review_handlers  # noqa: E402
 from papyrus_content.announcements import cli as announcements_cli
 from papyrus_content.images import cli as images_cli  # noqa: E402
 from papyrus_content.announcements.attempts import Attempts, NotReleasable  # noqa: E402
@@ -114,7 +114,7 @@ def setup(context):
     context.refusal = None
     context.send_refusal = None
     context.require_reviewed = False
-    context.reviewed_stories = set()
+    context.reviewed_stories = {}   # lineage -> when a person's review of it was stamped
     context.removal_crash = False
     s3, catalogue = FakeS3(), FakeTable()
     clock = iter(f"2026-11-16T00:{minute:02d}:{second:02d}Z" for minute in range(60) for second in range(60))
@@ -122,6 +122,9 @@ def setup(context):
     context.backend.tenant_id = TENANT
     context.edit_windows = []
     context.flush_stamps = None
+    context.concept = None
+    context.concepts_by_story = {}
+    context.draft_sequence = []
 
 
 class Stamps:
@@ -133,6 +136,9 @@ class Stamps:
     def reviewed(self, lineage, version):
         return lineage in self.context.reviewed_stories
 
+    def reviewed_at(self, lineage, version):
+        return self.context.reviewed_stories.get(lineage)
+
 
 def policy_state(context):
     return context.policy.read(TENANT)
@@ -143,7 +149,7 @@ def xservices(context):
         context.model_calls.append(user)
         context.model_input = user
         context.model_system = system
-        return {"text": context.draft_text}
+        return {"text": context.draft_sequence.pop(0) if context.draft_sequence else context.draft_text}
 
     def judge(claim, cited, info=None):
         source = " ".join(cited.values())
@@ -155,7 +161,17 @@ def xservices(context):
                      site_origin=lambda: ORIGIN, guidelines_for=lambda story: context.guidelines, llm=llm, judge=judge,
                      rule_lane=(lambda text: context.rule_problems) if context.rule_problems else None, model="gpt-6-luna",
                      learned=lambda: learned_examples.load(context.deliveries, channel="x", kind="story_published", words_of=lambda text: post.LINK.sub("", text).strip()),
-                     guideline_layers=lambda story: list(getattr(context, "guideline_layers", [])))
+                     guideline_layers=lambda story: list(getattr(context, "guideline_layers", [])), said=lambda story: said_of(context, story))
+
+
+def said_of(context, story):
+    """The account's previous sent Delivery about the Story's subject: the Story and its concepts, read back through the account's Deliveries."""
+    def concepts_of(lineage):
+        return context.concepts_by_story.get(lineage, [])
+
+    about = {story.lineage_id, *concepts_of(story.lineage_id)}
+    return previous_said.read_previous(context.deliveries, channel="x", account_id=context.functions.status()["accountId"], about=about,
+                                       subject_of=previous_said.subject_reader(context.backend, concepts_of))
 
 
 def services(context):
@@ -167,9 +183,8 @@ def save(context, **changes):
 
 
 def mom(context, *, mode, stars=5, sections=None, budget_amount="10.00"):
-    changes = {"mode": mode, "minStars": stars, "storyTypes": ["article"], "budget": budget_amount, "billingCycleDay": 1, "prices": PRICES, "labelConfirmed": True}
-    if sections:
-        changes["sections"] = list(sections)
+    changes = {"mode": mode, "rules": [{"storyTypes": ["article"], "sections": list(sections or []), "minStars": stars}], "budget": budget_amount, "billingCycleDay": 1,
+               "prices": PRICES, "labelConfirmed": True}
     save(context, **changes)
     if context.edit_windows:
         save(context, editWindows=list(context.edit_windows))
@@ -180,6 +195,8 @@ def story(context, *, stars=5, published=True, story_type="article", section=Non
     context.lineage = f"story-{context.counter}"
     context.backend.add_story(context.lineage, stars=stars, published=published, story_type=story_type, section=section, summary=SUMMARY)
     context.backend.items[f"{context.lineage}-v1"]["starRatedBy"] = rated_by
+    if context.concept:
+        context.concepts_by_story[context.lineage] = [context.concept]
 
 
 def read_story(context):
@@ -346,6 +363,16 @@ def _now_drafts(context, text):
     context.unsupported = []
 
 
+@given('the model drafts in turn "{first}" and then "{second}"')
+def _drafts_then(context, first, second):
+    context.draft_sequence = [first, second]
+
+
+@given('every Article published from now on is about the concept "{concept}"')
+def _about_concept(context, concept):
+    context.concept = concept
+
+
 @given("the model drafts a post of {count:d} characters")
 def _long(context, count):
     context.draft_text = ("secrets " * 100)[:count].strip()
@@ -433,6 +460,8 @@ def _crash(context):
 @given("the X Delivery was sent and Caducus posted it for ${amount}")
 def _x_sent(context, amount):
     run = runner(context)
+    context.earlier_id = x_row(context)["id"]
+    context.calls_before = len(context.model_calls)
     run.send(x_row(context)["id"], now=context.now)
     context.x.post_price = amount
     for event in list(context.x.events):
@@ -582,7 +611,7 @@ def _clock(context, when):
 
 @when("the owner sets the announcement minimum to {stars:d} stars")
 def _low(context, stars):
-    _try_save(context, minStars=stars)
+    _try_save(context, rules=[{"storyTypes": ["article"], "minStars": stars}])
 
 
 def _try_save(context, **changes):
@@ -595,12 +624,12 @@ def _try_save(context, **changes):
 
 @when("the owner turns the mode On without confirming the Automated label")
 def _no_label(context):
-    _try_save(context, mode="on", minStars=5, storyTypes=["article"], prices=PRICES, budget="10.00", billingCycleDay=1)
+    _try_save(context, mode="on", rules=[{"storyTypes": ["article"], "minStars": 5}], prices=PRICES, budget="10.00", billingCycleDay=1)
 
 
 @when("the owner turns the mode On without a budget")
 def _no_budget(context):
-    _try_save(context, mode="on", minStars=5, storyTypes=["article"], prices=PRICES, labelConfirmed=True)
+    _try_save(context, mode="on", rules=[{"storyTypes": ["article"], "minStars": 5}], prices=PRICES, labelConfirmed=True)
 
 
 @when("the owner pauses announcements")
@@ -1288,7 +1317,7 @@ def run_cli(context, line, *, agent=False, guidelines="Voice: plain and kind.", 
     words = shlex.split(line)
     assert words[:2] == ["papyrus", "announcements"], line
     handlers = signed_in_handlers(lambda: context.backend, {"SITE_ORIGIN": ORIGIN, "ITEM_URL_STYLE": "clean"}, llm=lambda system, user, schema: {"text": DEFAULT_DRAFT}, judge=cli_judge,
-                                  guidelines_text=guidelines, files=context.files, functions=context.functions)
+                                  guidelines_text=guidelines, files=context.files, functions=context.functions, now=lambda: NOW)
     out = io.StringIO()
     environ = {**({"PAPYRUS_ACTOR_KIND": "agent"} if agent else {}), **(env or {})}
     status = announcements_cli.command(words[2:], handlers=handlers, environ=environ, stdout=out, stdin=terminal or io.StringIO(stdin if stdin is not None else ""), preflight=preflight)
@@ -1399,7 +1428,7 @@ def _save_cli(context, stars, amount):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "prices.json"
         path.write_text(json.dumps({"prices": PRICES}))
-        run_cli(context, f"papyrus announcements settings set --mode dry_run --min-stars {stars} --story-types article --budget {amount} "
+        run_cli(context, f"papyrus announcements update-settings --mode dry_run --add-rule types=article min-stars={stars} --budget {amount} "
                          f"--billing-cycle-day 1 --label-confirmed --input-file {path}")
 
 
@@ -1424,10 +1453,10 @@ def _cli_says(context, message):
     assert message in context.cli_answer["error"]["message"], context.cli_answer
 
 
-@then('"{line}" shows mode "{mode}" and minStars {stars:d}')
+@then('"{line}" shows mode "{mode}" and the first rule\'s bar {stars:d}')
 def _cli_shows(context, line, mode, stars):
     answer = run_cli(context, line)
-    assert answer["result"]["settings"]["mode"] == mode and answer["result"]["settings"]["rules"]["minStars"] == stars, answer
+    assert answer["result"]["settings"]["mode"] == mode and answer["result"]["settings"]["rules"][0]["minStars"] == stars, answer
 
 
 @then('"{line}" shows paused {value}')
@@ -1471,3 +1500,52 @@ def _tries_review(context, person, approval):
 def _ready_and_approved(context, person):
     row = x_row_fresh(context)
     assert row["state"] == "ready" and row.get("blockedReason") is None and context.deliveries.is_approved(row) and row["approvedBy"] == person, row
+
+
+# --- the account does not repeat itself (PPY-9c6b89) -----------------------------------------------------------------------------------------------
+
+
+def latest_x_row(context):
+    announcement = announcement_of(context)
+    rows = [row for row in context.deliveries.for_announcement(announcement["id"]) if row["channel"] == "x"]
+    assert rows, "the latest Article has no X Delivery"
+    return max(rows, key=lambda row: int(row["generation"]))
+
+
+@then('the latest Article\'s X Delivery reads "{words}"')
+def _latest_reads(context, words):
+    row = latest_x_row(context)
+    assert words_of(row) == words, (words_of(row), [check for check in records.json_list(row["checks"]) if not check["passed"]])
+
+
+@then('the model was told what the account already said: "{text}"')
+def _told_earlier(context, text):
+    assert "already said the following" in context.model_system and text in context.model_system, context.model_system
+
+
+@then("the model was not told of an earlier post")
+def _not_told_earlier(context):
+    assert "already said the following" not in context.model_system, context.model_system
+
+
+@then("the latest Article's draft has no repeats check")
+def _no_repeats_check(context):
+    names = [check["name"] for check in records.json_list(latest_x_row(context)["checks"])]
+    assert "repeats" not in names, names
+
+
+@then("the latest Article's draft passed its repeats check")
+def _repeats_passed(context):
+    checks = {check["name"]: check["passed"] for check in records.json_list(latest_x_row(context)["checks"])}
+    assert checks.get("repeats") is True, checks
+
+
+@then("the model was asked {count:d} times for the latest Article")
+def _asked_times(context, count):
+    assert len(context.model_calls) - context.calls_before == count, (len(context.model_calls), context.calls_before)
+
+
+@then("the latest Article's draft recorded the earlier Delivery as the post it read")
+def _recorded_previous(context):
+    inputs = next(check for check in records.json_list(latest_x_row(context)["checks"]) if check["name"] == "inputs")
+    assert inputs.get("previous") == context.earlier_id, (inputs, context.earlier_id)

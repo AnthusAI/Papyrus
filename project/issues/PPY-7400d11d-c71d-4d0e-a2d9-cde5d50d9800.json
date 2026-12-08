@@ -1,0 +1,53 @@
+{
+  "id": "PPY-7400d11d-c71d-4d0e-a2d9-cde5d50d9800",
+  "title": "M5: Cut dataparade.io/articles over to the new account",
+  "description": "As a reader, I want dataparade.io/articles to keep working through the move, so that nothing visible changes.\n\nPlan sections 5 and 6. Freeze the old newsroom (needs M3a), final delta copy, second run plans zero, re-project, one reviewed change set on stack dataparade-domain-edge-sam changing only the articles origin domain parameter, verify, open the new console. Hand-run change set is the landing team practice today (their AGENTS.md); read the diff before executing. Rollback: copy back, set the parameter to the old host, lift the hold.\n\nFeature: The origin swap is invisible to readers\n  Scenario: The change set is one parameter\n    Given the landing team prepared the change set\n    When it is described\n    Then it modifies only the origin domain of the articles origin and replaces nothing\n  Scenario: Readers keep their pages\n    Given the origin was swapped\n    When /articles/, an article, /posts/old-slug, the feeds and /articles/_data/latest.json are requested through dataparade.io\n    Then each answers as before from the new account\n  Scenario: Rollback is available\n    Given the swap has happened within the rollback window\n    When the parameter is set back and the hold lifted\n    Then the old origin serves again and edits made on the new side were copied back first",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m5"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-22b3b28d-bd38-42f2-a52a-23eca21e02ec",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-5dc555af-9229-4e6c-a7f3-a02cf022c212",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-2aadcced-fafc-4249-95ba-fe8d46ae9740",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "8a92e1bb-49da-416f-82bb-8ed915882695",
+      "author": "home",
+      "text": "M0 finding: before the freeze, hold the HN router for data-parade (Anthus-side router config change through that account's pipeline) and repoint it after cutover (PPY-6ec4db). The landing repo's landing/next.config.ts also rewrites /articles to the old host (dev-time rewrite): change it in the landing repo with the cutover.",
+      "created_at": "2026-11-30T19:45:11.569015Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    }
+  ],
+  "created_at": "2026-11-30T18:17:11.294207Z",
+  "updated_at": "2026-11-30T19:45:11.569305Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

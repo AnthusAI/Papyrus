@@ -7,8 +7,9 @@ rating that reaches the floor adds the X Delivery to the Announcement that alrea
 **What decides whether X gets a Delivery, in this order** (the answer is a short code and plain words, never a row):
 
 1. the site's mode (``off`` is the default and makes nothing; X is off everywhere until the owner turns it on);
-2. the channel's own rules: published, not retired, a Story, its type and section, and the bar (``eligibility.refusal``; the bar is never under three stars, and an unrated Story or a
-   model's prediction never qualifies, because only the effective human rating counts);
+2. the channel's own rules: published, not retired, a Story, and one of the site's rules (a list) matching its type, section and bar after the rule took effect (``eligibility.verdict``;
+   a bar is never under three stars, and an unrated Story or a model's prediction never qualifies, because only the effective human rating counts). The rule that matched is recorded
+   with the draft's inputs and the Announcements list says it;
 3. the floors under every policy: nothing under three stars, and a five only when a person gave it (``intake.floor_refusal``);
 4. the account: a Delivery names its account, so a site with no connected X account gets none;
 5. the source rule (``requireReviewedSource``) and the review policy of the channel (``review_policy.choose``): below ``prepare`` prepares nothing.
@@ -33,9 +34,10 @@ from .decisions import Outcome
 from .deliveries import Deliveries, Plan
 from .delivery_versions import Versions
 from .drafting import Draft, DraftRefused, Llm, RuleLane, draft_announcement
-from .eligibility import StoryFacts, refusal
+from .eligibility import StoryFacts, Verdict, verdict
 from .learned_examples import Read
-from .intake import NOT_REVIEWED, NO_DELIVERY, Held, ReviewStamps, floor_refusal
+from .previous_said import Said
+from .intake import NOT_REVIEWED, NO_DELIVERY, Held, ReviewStamps, floor_refusal, with_review_time
 from .post import tagged_link
 from .records import BLOCKED, DRAFTED, READY, json_list
 from .review_policy import choose
@@ -69,8 +71,12 @@ class XServices:
     learned: Callable[[], Read] | None = None
     #: ``story -> the guideline layers the draft was written under`` (``{scope, itemId, versionNumber, contentHash}``), recorded so the draft is explainable. None when unknown.
     guideline_layers: Callable[[StoryFacts], list[dict[str, Any]]] | None = None
-    #: ``lineage -> the hashtags the draft may choose from`` (``hashtags.story_hashtags``: the Story's own accepted concepts, most-used first). None for a site that has none.
+    #: ``lineage -> the Story's own accepted concepts as hashtags, most-used first`` (``hashtags.story_hashtags``): context for the hashtags the draft proposes. None for a site that has none.
     hashtags: Callable[[str], list[str]] | None = None
+    #: ``hashtag -> its posts on X in the last seven days`` (``remote_broadcaster.site_activity``; raises when it cannot count). None where X is not wired: the draft then asks for and posts no hashtag.
+    activity: Callable[[str], int] | None = None
+    #: ``story -> the account's previous sent Delivery about the same Story or concepts`` (``previous_said.read_previous``), or None when there is none. The draft is told it and may not repeat its hook or sentences.
+    said: Callable[[StoryFacts], Said | None] | None = None
 
 
 @dataclass
@@ -91,15 +97,23 @@ def settings_view(services: XServices) -> dict[str, Any]:
     return view(services.settings(), services.connection())
 
 
-def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[dict[str, Any]] | None = None, learned: Read | None = None) -> dict[str, Any]:
+def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[dict[str, Any]] | None = None, learned: Read | None = None, matched: Verdict | None = None,
+              previous: Said | None = None) -> dict[str, Any]:
     """What a draft is written under: the Story's version, a fingerprint of the guidelines, the guideline layers it read (id, version and hash of each) and the examples it read (the
     Delivery of each). When the Story, the guidelines or the examples change, a blocked draft is drafted again; otherwise it never is. ``papyrus announcements explain --delivery`` prints this."""
-    return {"name": INPUTS, "passed": True, "storyVersion": story.version_number, "guidelines": hashlib.sha256(guidelines.encode("utf-8")).hexdigest()[:16], "model": model,
-            "guidelineLayers": list(layers or []), "examples": learned.ids if learned else []}
+    entry = {"name": INPUTS, "passed": True, "storyVersion": story.version_number, "guidelines": hashlib.sha256(guidelines.encode("utf-8")).hexdigest()[:16], "model": model,
+             "guidelineLayers": list(layers or []), "examples": learned.ids if learned else [], "previous": previous.delivery if previous else None}
+    if matched is not None and matched.eligible:
+        entry.update({"rule": matched.recorded})   # the rule that announced it, as the Announcements list says it
+    return entry
 
 
 def _read(services: XServices) -> Read:
     return services.learned() if services.learned is not None else Read()
+
+
+def _previous(services: XServices, story: StoryFacts) -> Said | None:
+    return services.said(story) if services.said is not None else None
 
 
 def _layers(services: XServices, story: StoryFacts) -> list[dict[str, Any]]:
@@ -116,16 +130,16 @@ def failed_problems(row: Mapping[str, Any]) -> list[str]:
 
 
 def _checks(draft: Draft | None, inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
-    return [*([{"name": check["name"], "passed": check["passed"], "problems": list(check.get("problems") or [])} for check in draft.checks] if draft else []), dict(inputs)]
+    return [*([{**check, "problems": list(check.get("problems") or [])} for check in draft.checks] if draft else []), dict(inputs)]
 
 
-def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, learned: Read) -> tuple[Draft | None, list[str]]:
+def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, learned: Read, previous: Said | None = None) -> tuple[Draft | None, list[str]]:
     """One model call and every check. A site that cannot even try (no writing guidelines) has no draft and says why."""
     if services.llm is None or services.judge is None:
         raise RuntimeError("Drafting needs a model: the X part of the announce agent was built without one.")
     try:
         draft = draft_announcement(story, link, guidelines=guidelines, llm=services.llm, judge=services.judge, rule_lane=services.rule_lane, model=services.model, learned=learned.prompt,
-                                 hashtags=services.hashtags(story.lineage_id) if services.hashtags else None)
+                                 hashtags=services.hashtags(story.lineage_id) if services.hashtags else None, activity=services.activity, previous=previous)
     except DraftRefused as refused:
         return None, [str(refused)]
     return draft, ([] if draft.passed else draft.failures)
@@ -136,9 +150,11 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
     settings = settings_view(services)
     if settings["mode"] == OFF:
         return Prepared(held=Held("off", "Announcements are off for this publication, so nothing is announced on X.", CHANNEL))
-    stopped = refusal(story, settings)
-    if stopped:
-        return Prepared(held=Held(stopped[0], stopped[1], CHANNEL))
+    if settings["requireReviewedSource"]:
+        story = with_review_time(story, stamps)   # a person's review of this version is an event that can trigger the announcement (PPY-ddbda4)
+    matched = verdict(story, settings)
+    if not matched.eligible:
+        return Prepared(held=Held(matched.reason, matched.words, CHANNEL))
     floor = floor_refusal(story)
     if floor:
         return Prepared(held=Held(floor.code, floor.reason, CHANNEL))
@@ -152,8 +168,9 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
     link = tagged_link(services.site_origin().rstrip("/") + story.path)
     guidelines = services.guidelines_for(story)
     learned = _read(services)
-    draft, problems = _draft(services, story, link, guidelines, learned)
-    checks = _checks(draft, inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned))
+    previous = _previous(services, story)
+    draft, problems = _draft(services, story, link, guidelines, learned, previous)
+    checks = _checks(draft, inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned, matched=matched, previous=previous))
     text = draft.post if draft is not None and draft.text else ""
     plan = Plan(channel=CHANNEL, account_id=str(settings["accountId"]), approval=str(choice.approval), approval_policy=choice.policy, text=text, drafted_by="machine", checks=checks,
                 state=READY if not problems else DRAFTED)
@@ -187,7 +204,7 @@ def finish(deliveries: Deliveries, row: Mapping[str, Any], settings: Mapping[str
     return dict(row)
 
 
-def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts, *, by: str, now: str | None = None) -> tuple[dict[str, Any], str]:
+def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts, *, by: str, stamps: ReviewStamps, now: str | None = None) -> tuple[dict[str, Any], str]:
     """An X Delivery that was blocked because its checks failed, and the Story woke the agent again. It is drafted again only when an input changed: the Story's version, or the
     guidelines. Otherwise nothing is done (no model call, no second flag). Returns the Delivery as it stands and what was done: ``unchanged``, ``redrafted`` or ``still blocked``."""
     if not blocked_drafts.blocked_for_check(row):
@@ -195,11 +212,14 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     link = tagged_link(services.site_origin().rstrip("/") + story.path)
     guidelines = services.guidelines_for(story)
     learned = _read(services)
-    inputs = inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned)
+    previous = _previous(services, story)
+    settings = settings_view(services)
+    inputs = inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned,
+                       matched=verdict(with_review_time(story, stamps) if settings["requireReviewedSource"] else story, settings), previous=previous)
     earlier = recorded_inputs(row) or {}
-    if (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or []) == (inputs["storyVersion"], inputs["guidelines"], inputs["examples"]):
+    if (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or [], earlier.get("previous")) == (inputs["storyVersion"], inputs["guidelines"], inputs["examples"], inputs["previous"]):
         return dict(row), "unchanged"
-    draft, problems = _draft(services, story, link, guidelines, learned)
+    draft, problems = _draft(services, story, link, guidelines, learned, previous)
     checks = _checks(draft, inputs)
     if problems:
         # Drafted again, and still failing: the new problems and the inputs are recorded so this is not tried again until they change. The Announcement's one flag stands.
@@ -269,7 +289,7 @@ class XAnnouncer:
         if considered.existing is not None:
             row = finish(self.deliveries, considered.existing, settings_view(self.services), by=self.by, now=now)
             if blocked_drafts.blocked_for_check(row):
-                row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
+                row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, stamps=self.stamps, now=now)
                 worked = worked or did in ("redrafted", "still blocked")
                 said.append(f"x: blocked draft, {did}")
             elif row.get("state") != considered.existing.get("state"):

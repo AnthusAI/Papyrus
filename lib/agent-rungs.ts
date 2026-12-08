@@ -1,7 +1,7 @@
 /**
  * The console's door to the rung board (src/papyrus_content/agent_policy/console_rungs.py): every agent's rung on the site, and setting one, with a person's
  * ordinary admin sign-in. Both go to the site's agent-policy function (`agentPolicyChange`), which admits only an admin signed in to the console and runs the
- * same checks as `papyrus agents set-rung`: the rung is one the agent's definition uses, never above it, never publish_auto, and a reason is kept.
+ * same checks as `papyrus procedures set-rung`: the rung is one the agent's definition uses, never above it, never publish_auto, and a reason is kept.
  */
 import { AGENT_POLICY_CHANGE } from "./announcement-review-client";
 

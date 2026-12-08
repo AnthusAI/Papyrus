@@ -6,7 +6,10 @@ import pytest
 from papyrus_content.announcements.caducus_x import SubmitRefused
 from papyrus_content.announcements.channel import DeliveryView
 from papyrus_content.announcements.records import RecordError
-from papyrus_content.announcements.remote_broadcaster import RemoteBroadcaster, function_name_for
+from papyrus_content.announcements.remote_broadcaster import (
+    RemoteBroadcaster,
+    function_name_for,
+)
 from papyrus_content.notifications.handler import broadcast_with
 
 SITE_FUNCTION = function_name_for("machines-on-machines")
@@ -16,13 +19,18 @@ class BroadcasterAtTheSite:
     def __init__(self, refuse_submit=False):
         self.submitted, self.refuse_submit = [], refuse_submit
 
-    def submit(self, *, account_id, event_id, text, url):
+    def submit(self, *, account_id, event_id, text, url, image=None, image_required=False):
         if self.refuse_submit:
             raise SubmitRefused(f"Caducus refused the announcement {event_id}: paused.")
-        self.submitted.append((account_id, event_id, text, url))
+        self.submitted.append((account_id, event_id, text, url, image, image_required))
 
     def delivery(self, event_id):
         return DeliveryView(status="sent", post_id="1900", cost="0.20", attempts=1) if event_id == "known" else None
+
+    def recent_count(self, *, account_id, query):
+        if query == "#Refused":
+            raise RecordError("X hashtag activity for #Refused was not counted: paused.")
+        return 1200
 
     def withdraw(self, event_id, *, by):
         if event_id != "known":
@@ -49,8 +57,25 @@ def test_a_submit_reaches_the_sites_broadcaster_through_its_function():
     site = BroadcasterAtTheSite()
     remote, calls = through_the_site(site)
     remote.submit(account_id="42", event_id="delivery:d1:a1", text="Words", url="https://news.example/s")
-    assert site.submitted == [("42", "delivery:d1:a1", "Words", "https://news.example/s")]
+    assert site.submitted == [("42", "delivery:d1:a1", "Words", "https://news.example/s", None, False)]
     assert calls == ["papyrus-notifications-broadcast-machines-on-machines"]
+
+
+def test_verified_cover_descriptor_survives_remote_broadcast_without_bytes():
+    image = {"url": "https://news.example/cover.png", "sha256": "a" * 64, "contentType": "image/png", "size": 1234}
+    site = BroadcasterAtTheSite()
+    remote, _ = through_the_site(site)
+    captured = []
+    def invoke(function_name, payload):
+        captured.append(payload)
+        return broadcast_with(SiteRuntime(site), payload)
+    remote = RemoteBroadcaster(SITE_FUNCTION, invoke)
+    remote.submit(account_id="42", event_id="delivery:d1:a1", text="Words", url="https://news.example/s",
+                  image=image, image_required=True)
+    assert captured[0]["shareImageRequired"] is True
+    assert "imageRequired" not in captured[0]
+    assert site.submitted == [("42", "delivery:d1:a1", "Words", "https://news.example/s", image, True)]
+    assert all(isinstance(value, (str, int, bool, type(None))) for value in site.submitted[0][4].values())
 
 
 def test_a_refused_submit_is_the_same_refusal_on_the_runner():
@@ -82,3 +107,31 @@ def test_a_site_not_wired_for_x_answers_that_nothing_can_be_posted():
 def test_only_a_sites_broadcast_function_is_invoked():
     with pytest.raises(ValueError):
         RemoteBroadcaster("papyrus-notifications-machines-on-machines", lambda name, payload: {})
+
+
+def test_a_count_reaches_the_sites_broadcaster_and_comes_back():
+    remote, calls = through_the_site(BroadcasterAtTheSite())
+    assert remote.recent_count(account_id="42", query="#NewsroomAI") == 1200
+    assert calls == [SITE_FUNCTION]
+
+
+def test_a_refused_count_is_a_record_error_on_the_runner():
+    remote, _ = through_the_site(BroadcasterAtTheSite())
+    with pytest.raises(RecordError, match="paused"):
+        remote.recent_count(account_id="42", query="#Refused")
+
+
+def test_site_activity_counts_through_the_site_and_says_why_when_it_cannot():
+    from papyrus_content.announcements import remote_broadcaster as module
+
+    assert module.site_activity({}, lambda: {"accountId": "42"}) is None
+    environment = {module.ENVIRONMENT: SITE_FUNCTION}
+    remote, _ = through_the_site(BroadcasterAtTheSite())
+    original = module.site_broadcaster
+    module.site_broadcaster = lambda environ: remote
+    try:
+        assert module.site_activity(environment, lambda: {"accountId": "42"})("#NewsroomAI") == 1200
+        with pytest.raises(RecordError, match="No X account"):
+            module.site_activity(environment, lambda: {"accountId": None})("#NewsroomAI")
+    finally:
+        module.site_broadcaster = original

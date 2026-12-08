@@ -50,7 +50,7 @@ Whatever serves the Markdown of an article to a reader or an agent serves the Ma
 | RSS and Atom feeds | `feeds.py` | Front matter summary as plain text; no Markdown, no body | Same (nothing to change) | `test_feeds_carry_only_the_front_matter_summary` |
 | Markus docs sites | `markus_renderer/docs_site.py` `twin_text`, `write_agent_outputs` | The staged Markus page (MkDocs dialects already converted to directives) | Same | `test_markus_docs_site.py::test_twins_and_llms_full_carry_the_markus_source_with_directives_intact` |
 | Public data JSON (`search-index.json`, `latest.json`) | `projection/public_data.py` | Front matter summary text; no body | Same (nothing to change) | none (read-only audit; owned by Data Parade) |
-| `papyrus ops content export` | `markus_export.py` | Writes `bodyMarkus` as stored | Same | `test_markus_export.py::test_an_exported_body_keeps_its_image_directive_verbatim` |
+| `papyrus system content export` | `markus_export.py` | Writes `bodyMarkus` as stored | Same | `test_markus_export.py::test_an_exported_body_keeps_its_image_directive_verbatim` |
 | CMS app API routes (`app/api/*`) | `app/api` | None serves Markdown to readers | Same | none |
 
 Out of scope, listed: the plain-text excerpts the editorial checks and the console chat use internally (`lib/editorial-checks-demo.ts`, `components/topic-steering-workspace.tsx`) are for the editor's own UI, not reader output.
@@ -81,7 +81,7 @@ The twin of an authored page, of the home page when it is an item written as pag
 - `::include{kind="block"}` (a site's own `block` hook, or a `knowledge-` block) is the block's markup reduced to its headings and one list item per distinct link. A block that links to nothing is its text. A hook needs no extra code to appear in the twin.
 - Everything else, including `::image` and `:::` containers, is kept as written.
 
-The twin is rewritten by the path that rewrites the page. Its input digest is the page's (includes' entries, the References its `references` includes place, the knowledge snapshot), so an edit to a story an include shows, or a snapshot that changes what the page shows, changes both. `home_page_reader_keys` names the twins and `llms-full.txt` with the pages, so `papyrus home-page snapshot` rewrites them too. Nothing scans a corpus to do it.
+The twin is rewritten by the path that rewrites the page. Its input digest is the page's (includes' entries, the References its `references` includes place, the knowledge snapshot), so an edit to a story an include shows, or a snapshot that changes what the page shows, changes both. `home_page_reader_keys` names the twins and `llms-full.txt` with the pages, so `papyrus system pages write-home-page-snapshot` rewrites them too. Nothing scans a corpus to do it.
 
 ## Markdown in a browser
 

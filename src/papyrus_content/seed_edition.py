@@ -748,7 +748,7 @@ def upload_seed_video_file(bucket: str, src: str, storage_path: str) -> None:
         return
     raise ValueError(
         f"Seed video file not found for {storage_path}: {src}. "
-        "Run `poetry run papyrus videos seed` first or upload the object to S3."
+        "Run `poetry run papyrus videos render-lead-stories` first or upload the object to S3."
     )
 
 

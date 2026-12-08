@@ -168,7 +168,7 @@ or cost becomes a real problem.
 
 **Python extras.** Base install = PyYAML, citeproc-py, `humanus`. `humanus` is a
 **base** dependency because the `papyrus` CLI imports it at import time
-(`papyrus editorial`, `papyrus_content/editorial_checks.py`), and the core editorial-checks function bundles it.
+(`papyrus guidelines`, `papyrus_content/editorial_checks.py`), and the core editorial-checks function bundles it.
 The `markus` extra is `anthus-markus`, Pillow and boto3 (the static Markus reader
 build needs base + `markus`; boto3 serves guest S3 media and the guest Cognito
 identity lane of `export-published --auth guest`). The `newsroom` extra is boto3, markitdown, tiktoken, tactus.
@@ -367,7 +367,7 @@ Both frontends consume the **`Published*` projection** (`PublishedItem`,
 `PublishedMediaAsset`, `PublishedEdition`, `PublishedEditionItem`, categories),
 guest-readable. Pretext SSR reads it live through `ContentRepository`
 (exists). Markus static reads a build-time **snapshot** of it:
-`papyrus ops content export --out <dir>` (does not exist) writes `manifest.json`
+`papyrus system content export --out <dir>` (does not exist) writes `manifest.json`
 (contract version `papyrus-published/v1`, site, generated-at, index),
 `items/<slug>.json`, and a media manifest with final URLs.
 
@@ -438,7 +438,7 @@ always, and uses `userPool` only for drafts (editor/admin).
 | | Pretext SSR | Markus static |
 | --- | --- | --- |
 | Where | `staging` branch of the CMS app, `staging.<domain>` | `staging` branch of the CMS app, `staging.<domain>` |
-| Drafts | SSR reads Items live with the editor's own Cognito token | `papyrus ops content export --drafts` at build (build-role SigV4, 1.6), then the site's `reader/` Markus build |
+| Drafts | SSR reads Items live with the editor's own Cognito token | `papyrus system content export --drafts` at build (build-role SigV4, 1.6), then the site's `reader/` Markus build |
 | Gate | Next middleware: Cognito session in `editor`/`admin` else hosted-UI login | Same middleware in front of a catch-all route that serves the built site |
 | Freshness | Immediate | Rebuild: "Preview" in `/newsroom` starts the staging job (webhook); minutes, not instant |
 | Guards | `SITE_ENV=staging`: noindex meta, `Disallow: /`, staging banner, no analytics | Same, via the shared `SITE_ENV` helper |
@@ -497,7 +497,7 @@ CloudFront response-headers policy) to include. A known provider that is not lis
 (1) for each Instagram line add `credit="..."` (required),
 (2) delete the Instagram handling from `hooks.py` and the loading of Instagram's script, (3) add `"embeds": {"providers": ["instagram"]}` to `projection.json`, (4) add the published
 `_config/content-security-policy.txt` fragment (`frame-src https://www.instagram.com`) to the site's headers and drop Instagram's script and the `script-src` entries it needed,
-(5) check the Stories with `papyrus stories lens-check` (P16 and P18). Steps 1 to 3 go in one deploy, because a line without a credit is refused at save once Instagram is listed.
+(5) check the Stories with `papyrus stories check-lenses` (P16 and P18). Steps 1 to 3 go in one deploy, because a line without a credit is refused at save once Instagram is listed.
 
 Tests: `features_backend/site/video-embed.feature`.
 
@@ -736,7 +736,7 @@ CMS app and backend
 
 Staging
 - [ ] A `staging` branch builds frontend-only against the production backend's outputs. **Not testable without the GitHub App/Amplify** (branch deployment against another branch's backend); the frontend-only pattern passes locally.
-- [x] Guest reads `PublishedItem` through `ContentRepository` and cannot see a draft (404). [ ] Draft visible on staging via the Pretext path and `papyrus ops content export --drafts` (neither exists yet).
+- [x] Guest reads `PublishedItem` through `ContentRepository` and cannot see a draft (404). [ ] Draft visible on staging via the Pretext path and `papyrus system content export --drafts` (neither exists yet).
 - [x] Authorization enforced by AppSync (12/12 checks): editor reads draft `Item`; guest and signed-in non-editor get Unauthorized; staging route redirects anonymous, 403s non-editors, shows the draft with a STAGING banner to editors.
 - [ ] noindex, `Disallow: /` and banner guards (`SITE_ENV`) and Markus drafts export: not tested.
 

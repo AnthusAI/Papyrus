@@ -131,9 +131,12 @@ def execute(name: str, arguments: Any, caller: Caller | None = None, handlers: d
     if handler is None:
         return error_envelope(name, "not_implemented", f"{name} is described but not built yet.", details={"operation": name})
     try:
-        return ok_envelope(name, handler(arguments or {}, caller))
+        envelope = ok_envelope(name, handler(arguments or {}, caller))
     except ImageOperationError as error:
         return error_envelope(name, error.code, error.message, retryable=error.retryable, details=error.details)
+    if caller.kind == "agent" and caller.gate_run is not None and item.effect != "read":
+        caller.gate_run.wrote(name, arguments or {}, envelope["result"])   # the run record lists every write the run made, for undoing it (agent_run_writes.py)
+    return envelope
 
 
 # The style profile operations are built (project/wiki/image-toolchain.md section 9, step 2). On this lane each call opens the signed-in person's own
@@ -171,7 +174,7 @@ def _review_handler(name: str) -> Handler:
 HANDLERS.update({name: _review_handler(name) for name in REVIEW_OPERATIONS})
 
 # The editing window (PPY-e8ec54): versions, candidates, pinned blocks and unlock of a Delivery, imported by the call for the same reason.
-EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_versions", "announcements_unlock", "announcements_example", "announcements_preferred")
+EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_versions", "announcements_preview", "announcements_unlock", "announcements_example", "announcements_preferred")
 
 
 def _edit_handler(name: str) -> Handler:
@@ -185,7 +188,7 @@ def _edit_handler(name: str) -> Handler:
 HANDLERS.update({name: _edit_handler(name) for name in EDIT_OPERATIONS})
 
 # The Announcements list, a Story's lines and "why was this not announced" (PPY-e4ae3a) read the same records and are imported by the call for the same reason.
-LIST_OPERATIONS = ("announcements_where", "announcements_recent", "announcements_explain")
+LIST_OPERATIONS = ("announcements_where", "announcements_recent", "announcements_scheduled", "announcements_explain")
 
 
 def _list_handler(name: str) -> Handler:
@@ -213,7 +216,7 @@ HANDLERS.update(_handoff_handlers())
 
 # The poke-in operations (PPY-e6f31e): pause, resume, the pauses, wake now and wake now on an Overdue record (PPY-97180c). They read the agent policy, the run index and the wake queue, which the image service and
 # the monitoring router never do, so the module is imported by the call.
-AGENT_OPERATIONS = ("agents_pause", "agents_resume", "agents_pauses", "agents_wake", "agents_wake_overdue")
+AGENT_OPERATIONS = ("agents_pause", "agents_resume", "agents_pauses", "agents_wake", "agents_redirect", "agents_wake_overdue", "agents_run_writes", "agents_undo")
 
 
 def _agent_handler(name: str) -> Handler:

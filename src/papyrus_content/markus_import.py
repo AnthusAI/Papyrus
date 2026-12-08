@@ -553,7 +553,7 @@ def _superseded_note(planned: PlannedItem, existing: dict, client) -> str:
     return (
         f"{planned.source.relative_path}: matches {existing['id']}, a superseded version of {lineage_id} "
         f"(current version {current_id}); not written. Save a new version with "
-        f"`papyrus stories save-version --story {lineage_id}` instead."
+        f"`papyrus stories save-revision {lineage_id} --version-id <version-id>` instead."
     )
 
 

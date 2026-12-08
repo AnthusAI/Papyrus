@@ -72,6 +72,19 @@ jobs:
       # The app-shell CDK app must type-check cleanly with no TS_NODE_TRANSPILE_ONLY escape hatch.
       - run: npm run build
         working-directory: infra/amplify-app-shell
+      # The CDK execution policy covers what the synthesized reference newsroom needs (infra/account/execution-policy.yaml, PPY-5d24eb): the committed
+      # inventory is current. The release test (test_execution_policy.py) holds the template to that inventory.
+      - name: Execution policy inventory matches the synthesized newsroom
+        run: python3 infra/account/execution_policy_coverage.py check
+      # Every role the app shell, the private chat stack and the Amplify backend (nested stacks too) make carries the account's permissions boundary
+      # when site.json names one, and none does when it does not (story PPY-61e96f). The app shell half and the fast backend half also run in ts-test
+      # (scripts/test-permissions-boundary.ts); this is the full backend synth, with the variable on and off, which is too long for a shard.
+      - name: Permissions boundary on every role of the synthesized backend
+        run: npm run test:permissions-boundary-backend-synth
+      - name: Execution policy template lints
+        run: |
+          python3 -m pip install --disable-pip-version-check cfn-lint==1.57.1
+          cfn-lint infra/account/execution-policy.yaml
 
   ts-build:
     needs: reuse
@@ -113,9 +126,15 @@ jobs:
           npx tsx scripts/test-mcp-transport.ts
           npx tsx scripts/test-mcp-oauth-runtime.ts
           npx tsx scripts/test-mcp-oauth-browser.ts
+          npx tsx scripts/test-mcp-connections.ts
+          npx tsx scripts/test-mcp-oauth-diagnostics.ts
+          npx tsx scripts/test-mcp-split-reader.ts
           npx cucumber-js --profile mcpCards
           npx cucumber-js --profile mcpTransport
           npx cucumber-js --profile mcpOAuth
+          npx cucumber-js --profile mcpConnections
+          npx cucumber-js --profile mcpOAuthDiagnostics
+          npx cucumber-js --profile mcpSplitReader
 
   # `npm test` as three shards. The file list is the same set of globs package.json's `test` script uses, sorted, and shard N takes every
   # third file starting at N; the three shards together are exactly the files `npm test` would run, none dropped, none repeated.
@@ -203,7 +222,7 @@ jobs:
       - name: MCP private services and domain behavior
         if: matrix.shard == 0
         run: |
-          poetry run pytest -q --import-mode=importlib amplify/functions/mcp-oauth/test_handler.py amplify/functions/mcp-oauth/test_store.py amplify/functions/mcp-oauth/test_concurrency.py amplify/functions/mcp-tools/test_handler.py src/papyrus_content/mcp_story_atomic_test.py src/papyrus_content/mcp_story_transaction_test.py src/papyrus_content/mcp_publish_request_test.py
+          poetry run pytest -q --import-mode=importlib amplify/functions/mcp-oauth/test_handler.py amplify/functions/mcp-oauth/test_store.py amplify/functions/mcp-oauth/test_concurrency.py amplify/functions/mcp-oauth/test_store_transactions.py amplify/functions/mcp-oauth/test_connections.py amplify/functions/mcp-tools/test_handler.py src/papyrus_content/mcp_story_atomic_test.py src/papyrus_content/mcp_story_transaction_test.py src/papyrus_content/mcp_publish_request_test.py
       # Explicit exclusions, each with a reason; nothing is skipped silently.
       #   test_content_cli_live          live: needs AWS credentials for the papyrus-authoring role, PAPYRUS_GRAPHQL_ENDPOINT and network
       # pytest-xdist: one worker per vCPU.

@@ -1,0 +1,25 @@
+{
+  "id": "PPY-dad008c0-360a-4fb4-8c46-ce6e7f6ce13e",
+  "title": "Validate Opportunities on a second Papyrus site",
+  "description": "After the MoM editor MVP, validate the same configuration on another opted-in Papyrus site with no code, credential, or schema changes. Verify site-specific allowance, receipts and saved decisions, no cross-site leaks, and no post writes. Use an authorized editor session and existing site connection; do not enable paid search or widen access without site owner approval. Follow-up to PPY-927e52 and PPY-f5ee46, not the first-site launch gate.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-06T17:54:31.846453Z",
+  "updated_at": "2026-12-06T17:54:31.846502Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "gpt-6.2",
+    "name": "the dot"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

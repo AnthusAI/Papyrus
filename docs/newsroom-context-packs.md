@@ -34,34 +34,34 @@ A site's guidelines ([guidelines as data](plans/guidelines-as-data.md)) reach an
 - **`visual_style`** reads the publication's image style and lays the section's own image guidelines (when it has them) over it; its entry records both layers' versions and hashes.
 - **`voice_examples`** starts with the Stories the section's resolved writing guidelines name as exemplars, in their order and with the editors' notes, then the published Stories as before. No Story appears twice.
 
-`papyrus editorial context` (and the assignment action's editorial context) also lists the guidelines as pointer entries: `writing-guidelines` and `visual-style`, at the publication and at the section, each with its lineage, version and sha256, and the command that reads them resolved. The pack does not ask for them (its layers carry the documents in full).
+`papyrus guidelines show-editorial-context` (and the assignment action's editorial context) also lists the guidelines as pointer entries: `writing-guidelines` and `visual-style`, at the publication and at the section, each with its lineage, version and sha256, and the command that reads them resolved. The pack does not ask for them (its layers carry the documents in full).
 
 To add a signal, change the layer or the ranking it belongs to (`reference_rank` for References). To add an agent, add a profile. To add a kind of context, add a row to `LAYERS` and name it in the profiles that need it.
 
 ## Site rules
 
-A site rule is a small guideline kind that belongs to the publication alone (no section layer) and that Papyrus reads instead of deciding for itself. It is saved like the other guidelines (`papyrus guidelines save --kind NAME`), versioned, stored as a catalog row plus one S3 file, and a site that has saved none gets the neutral default named below. Code: `guidelines/site_rules.py` (`register_rule_kind`, `read_rule`).
+A site rule is a small guideline kind that belongs to the publication alone (no section layer) and that Papyrus reads instead of deciding for itself. It is saved like the other guidelines (`papyrus guidelines save-version --kind NAME`), versioned, stored as a catalog row plus one S3 file, and a site that has saved none gets the neutral default named below. Code: `guidelines/site_rules.py` (`register_rule_kind`, `read_rule`).
 
 - **`byline`** (PPY-804b7b): who a story may be credited to. `mode` is `honest` (the default: attribute agent work to "AI", name a human in `author` only if that person worked on it, never invent an author) or `pen-names` (with `penNames`, a non-empty list the writer picks from, and an optional `note`). It reaches the copywriter as the core `byline` layer, which says whether it is the default or the site's own version.
 
-- **`figure-rules`** (PPY-cbc0f3): the whole text of the site's figure rules, in one field, `bodyMarkus`. It replaces the packaged general rules (`data/figures/rules.md`) for that site and is never merged with them; `papyrus figures rules` prints the site's text when it has saved one, the packaged text otherwise (and says which). A site that must keep a rule of its own, for example that no generated image shows a real person, writes it here or as a binding constraint of its image profile; image prompts are built from the image profile only.
+- **`figure-rules`** (PPY-cbc0f3): the whole text of the site's figure rules, in one field, `bodyMarkus`. It replaces the packaged general rules (`data/figures/rules.md`) for that site and is never merged with them; `papyrus figures show-rules` prints the site's text when it has saved one, the packaged text otherwise (and says which). A site that must keep a rule of its own, for example that no generated image shows a real person, writes it here or as a binding constraint of its image profile; image prompts are built from the image profile only.
 - **`agent-instructions`** (PPY-c05a3c): `roles`, an object from agent (`reporter`, `copywriter`, `editor`, `illustrator`) to the complete role text. A role the site wrote **replaces** the default role of that agent whole (nothing is appended or merged); an agent it did not write keeps the default. The editorial context (mission, policy) and the layers still follow the role, and the pack records `role: {source: "site", slug, versionNumber, contentHash}`. `papyrus context-pack --profile NAME` shows the system text an agent gets. Not covered yet: the system prompts inside the Tactus procedures (`procedures/newsroom/*.tac`) and the idea-drafting prompts of the monitoring router (`ideas/monitor_stories.py`, `ideas/pack_stories.py`), which stay in code.
 
-- **`procedure`** (PPY-8fe7e6): the site's own Story procedure, see [story procedure](story-procedure.md#a-sites-own-procedure). It is not a context-pack layer; the process layer and `papyrus stories next` read it.
+- **`procedure`** (PPY-8fe7e6): the site's own Story procedure, see [story procedure](story-procedure.md#a-sites-own-procedure). It is not a context-pack layer; the process layer and `papyrus stories next-steps` read it.
 
 ## Core concepts of a section
 
 An editor lists, for each section, the concepts it should be especially aware of (for example the confinement problem and the containment problem in a security section). The list is the `coreConcepts` field of the section: `{conceptLineageId, note, addedBy, addedAt}` for each concept. A site whose data API predates the field reads as having none.
 
 ```bash
-papyrus sections concepts --section <section>
-papyrus sections concepts add --section <section> --concept "containment problem" --note "why it matters here" [--create] [--dry-run]
-papyrus sections concepts remove --section <section> --concept "#containment-problem"
+papyrus knowledge sections list-concepts --section <section>
+papyrus knowledge sections link-concept --section <section> --concept "containment problem" --note "why it matters here" [--create] [--dry-run]
+papyrus knowledge sections unlink-concept --section <section> --concept "#containment-problem"
 ```
 
 A concept is named by its name, an alias, a `#hashtag` or its node key; it must be current and not rejected. An unknown name fails unless `--create`, which makes an `editor_concept` node as typing its hashtag in the console does (`scripts/fixtures/editor-concept-vectors.json` keeps the two writers identical), through the site's `createEditorConcept` route, so it works on a signed-in session with no AWS login. The name keeps the capitals typed (`"Information flow control"`, `"Non-interference"`); a `#hashtag` or a bare lower-case slug reads with spaces, and `--display-name "Non-interference"` gives other words with the same letters. Writes happen by default; `--dry-run` previews, and `--help` sends nothing.
 
-A link between two concepts, with the words that say how they relate, is `papyrus knowledge entities link --key <concept> --to <concept> --note "..."` (see [cli-login.md](cli-login.md#managing-concepts-from-the-signed-in-cli)). The card above lists it on both concepts with the editor's words.
+A link between two concepts, with the words that say how they relate, is `papyrus knowledge concepts link --key <concept> --to <concept> --note "..."` (see [cli-login.md](cli-login.md#managing-concepts-from-the-signed-in-cli)). The card above lists it on both concepts with the editor's words.
 
 Two layers carry them into every agent's pack, first in the section block:
 

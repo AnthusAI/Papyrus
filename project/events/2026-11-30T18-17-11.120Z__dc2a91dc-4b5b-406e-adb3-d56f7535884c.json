@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "dc2a91dc-4b5b-406e-adb3-d56f7535884c",
+  "issue_id": "PPY-22b3b28d-bd38-42f2-a52a-23eca21e02ec",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:11.120Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "M4: Rehearse the copy and prove it with manifests and a crawl compare",
+    "description": "As the engineer, I want a full copy and re-projection onto the not-yet-public target, repeated until the second run plans zero changes, so that the cutover copy is a small delta with known timings.\n\nPlan sections 4 and 8. papyrus ops content copy-backend with --expect-source-account/--expect-target-account, --models all, --s3-prefixes media/,newsroom/, --s3-transfer stream, --manifest-dir; read the data migrations in the release notes between 5.92.0 and the target (body IR, stage migration, concept tags, tenant id) and run those needed; re-project; crawl-compare script (read-only, site repo tests/) of old origin and new origin; policies export diff. Needs M2; the first rehearsal feeds G2 and G4.\n\nFeature: The target is a faithful copy\n  Scenario: A dry run finds no invalid rows\n    Given the target runs the current release and is empty\n    When copy-backend runs without --apply\n    Then it lists every model with counts and reports no invalid row\n  Scenario: A second run plans nothing\n    Given copy-backend has applied\n    When it runs again\n    Then it plans zero creates, updates and copies\n  Scenario: Pages are identical modulo host\n    Given the target is re-projected\n    When the crawl compare runs over the old sitemap\n    Then every page, feed, redirect and Markdown twin matches\n    And the styled 404 answers with status 404\n  Scenario: Doctrine and policies match\n    When policies are exported from both sides\n    Then the exports are equal",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m4"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import agent_wakes, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
+from . import agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
 from .agent_gate import review_answers, run_context, run_end
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
@@ -143,22 +143,23 @@ def materialize(workdir: Path, source: str, skills: list[tuple[str, bytes]]) -> 
 
 
 def execute_in_child(workdir: Path, source_path: Path, inputs: dict, *, timeout_seconds: float, environment: dict) -> dict:
-    input_path, result_path = workdir / "input.json", workdir / "result.json"
+    input_path, result_path, usage_log = workdir / "input.json", workdir / "result.json", workdir / "usage.jsonl"
     input_path.write_text(json.dumps(inputs), encoding="utf-8")
+    environment = {**environment, model_usage.LOG_KEY: str(usage_log)}
     command = [sys.executable, "-m", "papyrus_content.procedure_runner_child", str(source_path), str(input_path), str(result_path)]
     started = time.monotonic()
     try:
         completed = subprocess.run(command, cwd=workdir, env=environment, capture_output=True, text=True,
                                    timeout=max(timeout_seconds, 1))
     except subprocess.TimeoutExpired as error:
-        return {"success": False, "error": f"timed out after {int(timeout_seconds)} s",
+        return {"success": False, "error": f"timed out after {int(timeout_seconds)} s", "usage": model_usage.read_log(str(usage_log)),
                 "logTail": str(error.stderr or "")[-4000:], "seconds": round(time.monotonic() - started, 1)}
     seconds = round(time.monotonic() - started, 1)
     print(completed.stdout[-20000:])
     print(completed.stderr[-20000:], file=sys.stderr)
     if result_path.is_file():
         return {**json.loads(result_path.read_text(encoding="utf-8")), "seconds": seconds}
-    return {"success": False, "error": f"the procedure process exited {completed.returncode} without a result",
+    return {"success": False, "error": f"the procedure process exited {completed.returncode} without a result", "usage": model_usage.read_log(str(usage_log)),
             "logTail": completed.stderr[-4000:], "seconds": seconds}
 
 
@@ -257,7 +258,29 @@ def kept_wake(request: dict) -> dict[str, Any]:
     trigger = request.get("trigger") or {}
     if trigger.get("kind") != "event" or not trigger.get("automationId"):
         return {}
-    return {"wake": request}
+    return {"wake": without_steering(request)}
+
+
+def without_steering(request: dict) -> dict:
+    """The request as the run record keeps it: a redirect's words ride on the one wake that carries them (in its trigger, and in the input the run was given) and
+    are not stored in the table (agent_poke_in.py)."""
+    trigger, inputs = request.get("trigger"), request.get("input")
+    if not (isinstance(trigger, dict) and "steering" in trigger) and not (isinstance(inputs, dict) and "steering" in inputs):
+        return request
+    kept = dict(request)
+    if isinstance(trigger, dict):
+        kept["trigger"] = {name: value for name, value in trigger.items() if name != "steering"}
+    if isinstance(inputs, dict):
+        kept["input"] = {name: value for name, value in inputs.items() if name != "steering"}
+    return kept
+
+
+def steering_input(request: dict) -> dict:
+    """The run's input with a redirect's instruction under ``steering``, as the person wrote it, who said it and when; the input as it was when there is none."""
+    steering = (request.get("trigger") or {}).get("steering")
+    if not isinstance(steering, dict) or not str(steering.get("say") or "").strip():
+        return request
+    return {**request, "input": {**request["input"], "steering": {"say": steering["say"], "by": steering.get("by"), "at": steering.get("at")}}}
 
 
 def skip_run(client, run_id: str, request: dict, decision, *, now: Callable[[], str]) -> dict:
@@ -351,6 +374,8 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
             return stop_for_answer(client, run_id, request, decision, answer, now=now)
         if answer is not None:
             request = {**request, "input": {**request["input"], review_answers.REVIEW_INPUT_KEY: answer.as_input()}}
+    if decision.state is not None and decision.responsibility:   # a person's redirect reaches the run that it woke as steering (PPY-e6f31e)
+        request = steering_input(request)
     stop = spend_brake.stop_for(request, decision) if spend_brake is not None else None
     held = spend_stop.settle(client, run_id, request, decision, stop, waiting=waiting) if spend_stop is not None else None
     if held is not None:   # at the budget a paid wake waits for the next cycle, or this wake released the waiting ones
@@ -382,6 +407,7 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
     try:
         source_path = materialize(workdir, procedure["source"], procedure["skills"])
         timeout = child_timeout(request, seconds_available)
+        environment = {**environment, run_context.DEADLINE_KEY: str(time.time() + timeout)}   # every child may read when it will be stopped and stop itself safely before
         if decision.state is not None and decision.responsibility:   # an agent's run: the child gets the policy it was decided under and its deadline
             environment = {**environment, **run_context.to_environment(run_id, decision.responsibility, decision.state, time.time() + timeout)}
         outcome = execute(workdir, source_path, request["input"], timeout_seconds=timeout, environment=environment)

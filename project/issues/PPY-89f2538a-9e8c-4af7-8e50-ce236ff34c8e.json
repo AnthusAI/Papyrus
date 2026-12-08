@@ -3,7 +3,7 @@
   "title": "Measure the rating agent against people",
   "description": "Report, from recorded decisions, how often a person kept the agent's suggestion, raised it, lowered it or made a candidate a five, by section. This is the evidence for promotion and the check that the classifier's 'three or better' question is being answered well.\n\n**Acceptance criteria**\n- Agreement is reported with its interval.\n- The report reads indexes only.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- rating-agreement.feature: kept suggestions count as agreement; changes are broken down by direction; little evidence is reported as such.\n\n**Infrastructure as code touched:** None.\n\n**Part of:** First agent: rating and curation on one site. Slice code L4 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -21,10 +21,32 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2831e702-3b5c-4169-a225-bbacb5146b78",
+      "author": "home",
+      "text": "Branch feat/PPY-89f253-rating-agreement. src/papyrus_content/rating_agreement.py reports kept / raised / lowered / made-five and agreement with its 95% interval, overall and by section, via papyrus agents evidence --id rate. Read path: the agent's rr-ratings review requests by state index, then each linked Story's working version by lineage index (no scans, no run bodies). features_backend/agents/rating-agreement.feature passes.",
+      "created_at": "2026-12-05T16:16:21.613679Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "2f1deb87-b955-481b-9548-6fcf9b3c7c2e",
+      "author": "home",
+      "text": "Branch feat/PPY-89f253-rating-agreement. src/papyrus_content/rating_agreement.py reports kept / raised / lowered / made-five and agreement with its 95% interval, overall and by section, via papyrus agents evidence --id rate. Read path: the agent's rr-ratings review requests by state index, then each linked Story's working version by lineage index (no scans, no run bodies). features_backend/agents/rating-agreement.feature passes.",
+      "created_at": "2026-12-05T16:16:27.475197Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a881d7bb-85cc-4d9a-8870-81e44fa63ce1",
+      "author": "home",
+      "text": "2026-12-06 verified live: `papyrus agents evidence --id rate` on Machines on Machines (5.167.0) answers: rung propose since 2026-11-27, agreement with interval, verdict 'no decisions yet' (no person has confirmed or changed a suggestion since then). The measure reads indexes only and is released (#2067). Closing.",
+      "created_at": "2026-12-06T15:54:47.126690Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:13.765809Z",
-  "updated_at": "2026-11-16T22:43:43.679043Z",
-  "closed_at": null,
+  "updated_at": "2026-12-06T15:54:47.769228Z",
+  "closed_at": "2026-12-06T15:54:47.769041Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

@@ -34,72 +34,49 @@ def _story_client():
 @given("a Story with one version")
 def story(context):
     context.client = _story_client()
-    context.signed_in, context.label, context.failure, context.stderr = False, None, None, ""
+    context.actor, context.operator, context.failure, context.stderr = "Operator", False, None, ""
 
 
 @given('the CLI is signed in as "{label}"')
 def signed_in(context, label):
-    context.signed_in, context.label = True, label
-
-
-@given("the CLI is signed in but its session names no one")
-def signed_in_nobody(context):
-    context.signed_in, context.label = True, None
+    context.actor, context.operator = f"{label} via cli", False
 
 
 @given("the CLI uses the IAM lane for a save")
 def iam(context):
-    context.signed_in, context.label = False, None
+    context.actor, context.operator = "Operator via cli", True
 
 
 def _save(context, *extra):
-    out, err = io.StringIO(), io.StringIO()
-    context.failure = None
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
-            mock.patch.object(story_commands, "create_authoring_client", return_value=(context.client, {})), \
-            mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=context.signed_in), \
-            mock.patch("papyrus_content.cli_user_auth.signed_in_label", return_value=context.label), \
-            mock.patch("papyrus_content.story_triggers.deliver_from_environment"), \
-            mock.patch.object(story_commands, "print_reminder"), \
-            mock.patch.object(story_commands, "reminder_assessment", return_value=None):
-        try:
-            story_commands.stories_save_version(["--story", LINEAGE, "--body", "New text", "--reason", "test", "--no-check", *extra])
-        except BaseException as error:  # noqa: BLE001
-            context.failure = error
-    context.stdout, context.stderr = out.getvalue(), err.getvalue()
+    from stories_bridge import SiteOverFake, current_version_id, run_stories
+
+    site = SiteOverFake(context.client, lane="cli-session", actor=context.actor, person=None)
+    verb = "save-revision-from-files" if context.operator else "save-revision"
+    with mock.patch("papyrus_content.story_triggers.deliver_from_environment"), mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={}):
+        context.ran = run_stories(site, f"stories {verb} {LINEAGE} --version-id {current_version_id(site, LINEAGE)} --reason test {' '.join(extra)}".strip(), operator=context.operator, body="New text")
+    context.stdout, context.stderr = context.ran.out, context.ran.err
 
 
-@when("the person saves a new version without an author label")
+@when("the person saves a new version")
 def save_without(context):
     _save(context)
 
 
-@when('the person saves a new version with the author label "{label}"')
+@when('the person saves a new version naming "{label}" as the author')
 def save_with(context, label):
-    _save(context, "--author-label", label)
+    _save(context, "--author-label", repr(label))
 
 
 @then('the new version is recorded as written by "{who}"')
 def written_by(context, who):
-    assert context.failure is None, context.failure
+    assert context.ran.status == 0, context.ran.text
     newest = max(context.client.tables["Item"].values(), key=lambda row: int(row["versionNumber"]))
     assert int(newest["versionNumber"]) == 2 and newest.get("versionCreatedBy") == who, newest
 
 
-@then("a warning says the author label is ignored")
-def warns(context):
-    assert "is ignored" in context.stderr, context.stderr
-
-
-@then("nothing is saved and the person is told to check whoami")
-def nothing_saved(context):
-    assert isinstance(context.failure, OperatorError) and "whoami" in str(context.failure), context.failure
-    assert len(context.client.tables["Item"]) == 1
-
-
-@then("the save is refused because the author label is required")
-def refused(context):
-    assert isinstance(context.failure, ValueError) and "--author-label is required" in str(context.failure), context.failure
+@then("the save is refused because no such flag exists and nothing is saved")
+def refused_flag(context):
+    assert context.ran.status == 2 and "author-label" in context.ran.err, context.ran.text
     assert len(context.client.tables["Item"]) == 1
 
 

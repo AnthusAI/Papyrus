@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "7cf69488-59f8-4934-98e8-c43d9b6dc30b",
+  "issue_id": "PPY-20d56b31-a975-4bac-9173-2199070a88fb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T21:41:06.349Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Research: what moving off Amplify Hosting to plain CDK would take (Gen 3 announced)",
+    "description": "Read-only research done 12-07. Findings: Gen 2 backend is already CDK; lowest-risk first step is running backend-deploy from GitHub Actions with the same app id/branch (about 80% of build minutes); Next.js SSR via OpenNext is the only rebuild (2-4 weeks). Amplify spend in papyrus-production was $79 Oct / $44 Nov (mostly build minutes); other accounts not yet checked. Cognito pool and storage bucket default to RemovalPolicy.DESTROY. Report kept outside the repo at ~/Projects/papyrus-amplify-exit-2026-12-07.md.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-33e62287-4154-4ad7-aa64-ab2ad1d03c1e",
+    "labels": []
+  }
+}

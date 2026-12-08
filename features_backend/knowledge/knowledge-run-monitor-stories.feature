@@ -2,7 +2,7 @@ Feature: The weekly knowledge run can write about the items a site's monitors fo
   A site opts in with a monitorStories block in the knowledgeRun settings of its site file, for example a limit of 3. Without the
   block nothing changes: no state in the run, no stack parameter, no setting in the task. With it, the run gains one optional step
   after the trend drafts. The step is off until the stack parameter says it is on, so turning it on is a reviewed change set and not a
-  code change. When it runs it calls "papyrus ideas monitor-stories" once, signed as the task role, and that command picks the items
+  code change. When it runs it calls "papyrus ideas generate-from-monitors" once, signed as the task role, and that command picks the items
   itself from what the site's monitors delivered. The step reads the OpenAI key from the site's parameter store entry at run time and
   hands it to the command only. It records its cost in the run ledger the way a stage does: one row for the execution, with the
   compute time of the step and the model calls the command made, priced from the usage the model service reported. It never fails the
@@ -12,7 +12,7 @@ Feature: The weekly knowledge run can write about the items a site's monitors fo
     Given an execution of the knowledge run for "shipped" that started on 2026-10-28
     And the site's monitorStories limit is 5
     When the monitor-stories step runs
-    Then the command "papyrus ideas monitor-stories" runs once for "shipped" with the limit 5 and the Proposals store
+    Then the command "papyrus ideas generate-from-monitors" runs once for "shipped" with the limit 5 and the Proposals store
     And the command runs as the task role and the key is only in its environment
 
   Scenario: A site whose References live in a corpus named differently from the site is read from that corpus

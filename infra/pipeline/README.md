@@ -1,6 +1,6 @@
 # Shared stacks deploy from the release (PPY-b8cc79)
 
-> **Deployment accounts.** A deployment repository in another organisation or a client's account uses the account pipeline instead of `bootstrap.sh`: [docs/account-pipeline.md](../../docs/account-pipeline.md) (epic PPY-9bd776). Nothing on this page changes for the Anthus accounts.
+> **Deployment accounts.** A deployment repository in another organisation or a client's account uses the account pipeline instead of `bootstrap.sh`: [docs/account-pipeline.md](../../docs/account-pipeline.md) (epic PPY-9bd776). Nothing on this page changes for the Anthus accounts. A private deployment repository without GitHub Actions minutes runs the same deployer from a local checkout: [Local operator mode](../../docs/account-pipeline.md#local-operator-mode-no-github-actions) (`stack_deploy.py local-apply`, `local_operator.py`). An account shared with a product limits the service role to the newsroom's own zone, records, SES identity and names: [A deployment account shared with a product](../../docs/account-pipeline.md#a-deployment-account-shared-with-a-product).
 
 `papyrus-monitoring` and `papyrus-newsletter-sending-operators` are deployed by `.github/workflows/stack-deploy.yml`. Nobody creates or executes a change set for them by hand.
 

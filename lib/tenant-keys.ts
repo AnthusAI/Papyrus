@@ -41,6 +41,15 @@ export function tenantIdFromEnvironment(environment: Record<string, string | und
   return configured ? validateTenantId(configured) : undefined;
 }
 
+/**
+ * Whether a dedicated stack that carries a tenant declares that it serves that one publication (`PAPYRUS_SINGLE_PUBLICATION_BACKEND`, exactly
+ * "true"; docs/multi-tenancy.md). Only the tenant context reads it; a handler takes the fact from `currentTenantContext().singlePublication`.
+ */
+export const SINGLE_PUBLICATION_ENVIRONMENT_VARIABLE = "PAPYRUS_SINGLE_PUBLICATION_BACKEND";
+export function singlePublicationFromEnvironment(environment: Record<string, string | undefined> = process.env): boolean {
+  return tenantIdFromEnvironment(environment) !== undefined && environment[SINGLE_PUBLICATION_ENVIRONMENT_VARIABLE] === "true";
+}
+
 export function tenantScopedValue(tenantId: string | undefined, value: string): string {
   if (!tenantId) return value;
   const prefix = `${tenantId}${TENANT_KEY_SEPARATOR}`;

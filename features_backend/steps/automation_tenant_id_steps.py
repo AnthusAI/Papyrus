@@ -70,6 +70,15 @@ def site_backend(context, tenant):
     context.before_rows = {}
 
 
+@given("an untenanted site backend")
+def untenanted_site_backend(context):
+    """A site with no PAPYRUS_TENANT_ID (Shipped, Pilobol.us): its client has no tenant and its rows carry no tenantId."""
+    context.tenant, context.api = None, SiteApi()
+    context.client = tenant_client(context.api, None)
+    context.report, context.error, context.written = None, None, None
+    context.before_rows = {}
+
+
 @given('the site holds the automation "{automation_id}" written without a tenant')
 def automation_without_tenant(context, automation_id):
     table_ = context.api.tables.setdefault("Automation", {})
@@ -157,6 +166,18 @@ def listing_holds(context, automation_id):
     assert automation_id in {row["id"] for row in context.client.list_tenant_rows("Automation", "id tenantId")}
 
 
+@then('the site\'s automation listing does not hold "{automation_id}"')
+def listing_does_not_hold(context, automation_id):
+    assert automation_id not in {row["id"] for row in context.client.list_tenant_rows("Automation", "id")}
+
+
+@then("the site's automations were read by the named whole-table list and never through the tenantId index")
+def read_by_list_not_index(context):
+    queries = [request["query"] for request in context.api.requests]
+    assert any("query ListAutomations(" in query for query in queries), queries
+    assert not any("ListAutomationsByTenant" in query for query in queries), queries
+
+
 @then('the build reports "{definition_id}" as {status} and sent no write')
 def deploy_reports_and_wrote_nothing(context, definition_id, status):
     assert context.error is None, context.error
@@ -237,3 +258,45 @@ def requests_match_schema(context):
 @then("the requests include a create, an update and the tenant listing of Automation")
 def requests_cover_kinds(context):
     assert {"CreateAutomation", "UpdateAutomation", "ListAutomationsByTenant"} <= context.verdict_operations, context.verdict_operations
+
+
+@when("the build reads the site's periodic lists")
+def build_reads_lists(context):
+    from papyrus_content.agent_definitions import cli as agents_cli
+
+    context.store_reads = []
+    context.lists = agents_cli._lists_for_site(context.client, lambda client: context.store_reads.append(client))
+
+
+@then("the site has no periodic lists and no site store was read")
+def no_lists(context):
+    assert context.lists == {}, context.lists
+    assert context.store_reads == [], context.store_reads
+
+
+@when("the build publishes the site's listener index")
+def build_publishes_listeners(context):
+    import io
+
+    from papyrus_content.agent_definitions import cli as agents_cli
+
+    context.store_reads, buffer = [], io.StringIO()
+    before = os.environ.get("PAPYRUS_GRAPHQL_AUTH")
+    os.environ["PAPYRUS_GRAPHQL_AUTH"] = "iam"   # the build runs the step as the deploy's own role
+    try:
+        context.listeners_code = agents_cli.listeners_command([], buffer, client_factory=lambda: context.client,
+                                                             site_store_factory=lambda client: context.store_reads.append(client))
+    finally:
+        if before is None:
+            os.environ.pop("PAPYRUS_GRAPHQL_AUTH", None)
+        else:
+            os.environ["PAPYRUS_GRAPHQL_AUTH"] = before
+    context.listeners_out = json.loads(buffer.getvalue())
+
+
+@then("the step succeeds, writes no index and says agents that listen run on a tenanted site")
+def listeners_skipped(context):
+    assert context.listeners_code == 0, context.listeners_out
+    assert context.listeners_out["result"] == {"action": "skipped", "index": None}, context.listeners_out
+    assert context.store_reads == [], context.store_reads
+    assert "run on a tenanted site" in context.listeners_out["warnings"][0], context.listeners_out

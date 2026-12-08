@@ -64,8 +64,9 @@ class StoryBackend(RecordsBackend):
 class Settings:
     """The site's announcement settings document and X connection, as the site's function serves them."""
 
-    def __init__(self, mode: str = "dry_run", min_stars: int = 3, require_reviewed: bool = False) -> None:
-        self.document = {"mode": mode, "rules": {"minStars": min_stars, "storyTypes": ["article"], "sections": [], "requireReviewedSource": require_reviewed}, "budget": 10,
+    def __init__(self, mode: str = "dry_run", min_stars: int = 3, require_reviewed: bool = False, rules: list | None = None) -> None:
+        self.document = {"mode": mode, "rules": rules if rules is not None else [{"storyTypes": ["article"], "sections": [], "minStars": min_stars, "effectiveFrom": "2026-11-01T00:00:00Z"}],
+                         "requireReviewedSource": require_reviewed, "budget": 10,
                          "billingCycleDay": 1, "prices": {}, "labelConfirmed": True, "pause": {"paused": False}}
 
     def read(self) -> dict:
@@ -119,6 +120,24 @@ def story_is_type(context, lineage, story_type):
 @given('the publication announces in "{mode:L}" mode from {stars:d} stars')
 def settings_are(context, mode, stars):
     context.settings = Settings(mode, stars, context.require_reviewed)
+
+
+@given('the publication announces in "{mode:L}" mode by these rules:')
+def rules_are(context, mode):
+    rules = [{"storyTypes": row["types"].split(","), "sections": [part for part in row["sections"].split(",") if part], "minStars": int(row["min stars"]), "effectiveFrom": row["since"]}
+             for row in context.table]
+    context.settings = Settings(mode, rules=rules, require_reviewed=context.require_reviewed)
+
+
+@given('the Story "{lineage:L}" went live at "{published:L}" and was rated at "{rated:L}"')
+def story_times(context, lineage, published, rated):
+    row = _backend(context).items[f"{lineage}-v1"]
+    row["versionPublishedAt"], row["starRatedAt"] = published or None, rated or None
+
+
+@given('the Story "{lineage:L}" is in the section "{section:L}"')
+def story_section(context, lineage, section):
+    _backend(context).items[f"{lineage}-v1"]["section"] = section
 
 
 @given('the Story "{lineage:L}" has the title "{title:L}" at version {version:d}')
@@ -473,3 +492,30 @@ def console_marks_are_lucide(context):
     source = MARKS_FILE.read_text(encoding="utf-8")
     imported = set(re.findall(r"\b([A-Z][A-Za-z0-9]+)\b", re.search(r"import \{([^}]*)\} from \"lucide-react\"", source, re.DOTALL).group(1)))
     assert set(_console_marks().values()) <= imported, set(_console_marks().values()) - imported
+
+
+# --- the effort on a Delivery (PPY-9c6b89) -----------------------------------------------------------------------------------------------------------
+
+
+@then('the line for "{channel:L}" "{account:L}" shows the edit window "{words:L}" with the mark "{mark:L}" until "{until:L}"')
+def line_window(context, channel, account, words, mark, until):
+    editing = _line(context, channel, account)["editing"]
+    assert (editing["words"], editing["mark"], editing["until"]) == (words, mark, until), editing
+
+
+@then('the line for "{channel:L}" "{account:L}" shows the edit window "{words:L}" with the mark "{mark:L}" until no time')
+def line_window_no_time(context, channel, account, words, mark):
+    editing = _line(context, channel, account)["editing"]
+    assert (editing["words"], editing["mark"], editing["until"]) == (words, mark, None), editing
+
+
+@then('the line for "{channel:L}" "{account:L}" shows the last editor "{words:L}" at version {number:d}')
+def line_editor(context, channel, account, words, number):
+    editor = _line(context, channel, account)["lastEditor"]
+    assert editor and (editor["words"], editor["version"]) == (words, number), editor
+
+
+@then('the line for "{channel:L}" "{account:L}" shows "{words:L}" with the mark "{mark:L}"')
+def line_touched(context, channel, account, words, mark):
+    touched = _line(context, channel, account)["humanTouched"]
+    assert (touched["words"], touched["mark"]) == (words, mark), touched

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  EDITOR_PDF_ROLE,
+  MAX_EDITOR_PDF_BYTES,
   MAX_VISUAL_BYTES,
+  assertEditorPdfUpload,
   VISUAL_STYLE_OWNER_ID,
   assertVisualUpload,
   byteLimitForRole,
@@ -53,11 +56,29 @@ assert.equal(byteLimitForRole("doctrine_document", 25 * 1024 * 1024), 25 * 1024 
 assert.equal(byteLimitForRole("visual_example", 25 * 1024 * 1024), MAX_VISUAL_BYTES);
 assert.equal(byteLimitForRole("metadata", 25 * 1024 * 1024), 25 * 1024 * 1024);
 
+// An editor's PDF for a Reference: application/pdf only, Reference owners only, up to the 8 MB the capture reader takes; no other role takes PDFs.
+assert.equal(EDITOR_PDF_ROLE, "curation-upload-pdf", "the role the newsroom's Upload PDF and correctReferenceCapture use");
+assert.equal(mediaTypeAllowedForRole(EDITOR_PDF_ROLE, "application/pdf", general), true);
+assert.equal(mediaTypeAllowedForRole(EDITOR_PDF_ROLE, "text/plain", general), false);
+assert.equal(mediaTypeAllowedForRole(EDITOR_PDF_ROLE, "image/png", general), false);
+assert.equal(mediaTypeAllowedForRole("metadata", "application/pdf", general), false);
+assert.equal(mediaTypeAllowedForRole("raw_payload", "application/pdf", general), false);
+assert.equal(byteLimitForRole(EDITOR_PDF_ROLE, 25 * 1024 * 1024), MAX_EDITOR_PDF_BYTES);
+assert.equal(MAX_EDITOR_PDF_BYTES, 8_000_000);
+const paywalledArticlePdf = { ownerKind: "reference", mediaType: "application/pdf", byteSize: 7_415_848 };
+assert.doesNotThrow(() => assertEditorPdfUpload(paywalledArticlePdf));
+assert.doesNotThrow(() => assertEditorPdfUpload({ ...paywalledArticlePdf, byteSize: MAX_EDITOR_PDF_BYTES }));
+assert.throws(() => assertEditorPdfUpload({ ...paywalledArticlePdf, byteSize: MAX_EDITOR_PDF_BYTES + 1 }), /larger than we read \(8 MB\)/);
+assert.throws(() => assertEditorPdfUpload({ ...paywalledArticlePdf, ownerKind: "item" }), /belongs to a Reference/);
+assert.throws(() => assertEditorPdfUpload({ ...paywalledArticlePdf, mediaType: "text/plain" }), /must be a PDF/);
+
 // The function applies these rules and registers the roles; items keep the private newsroom prefix.
 const source = readFileSync(join(process.cwd(), "amplify/functions/model-attachment-upload/handler.ts"), "utf8");
 assert.match(source, /"visual_example",\s*\n\s*"visual_negative",/);
-assert.match(source, /"doctrine_document",\s*\n\s*"doctrine_asset",\s*\n\s*"doctrine_files",\n\]\);/, "guideline documents and their files are accepted roles");
+assert.match(source, /"doctrine_document",\s*\n\s*"doctrine_asset",\s*\n\s*"doctrine_files",\n/, "guideline documents and their files are accepted roles");
 assert.match(source, /assertVisualUpload\(/);
+assert.match(source, /"curation-upload-pdf",/, "the editor's PDF upload is an accepted role");
+assert.match(source, /if \(role === EDITOR_PDF_ROLE\) assertEditorPdfUpload\(/);
 assert.match(source, /ownerKind === "publishedItem" \? "media\/payloads" : "newsroom\/payloads"/, "only published items are stored under the public prefix");
 
 console.log("model attachment visual roles: ok");

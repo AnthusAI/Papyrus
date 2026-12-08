@@ -19,6 +19,7 @@ from papyrus_content.images.handlers import Caller, Handler, ImageOperationError
 from . import operations
 from .deliveries import Deliveries
 from .hashtags import story_hashtags
+from .remote_broadcaster import site_activity
 from .operations import Services
 from .spend import FunctionLedger
 from .x_account import AnnouncementError
@@ -52,8 +53,16 @@ class Functions:
     def save(self, proposed: dict, connection_status: str) -> dict:
         return self._call("announcementsSaveSettings", {"settings": proposed}, mutation=True)["settings"]
 
-    def manual_pause(self, paused: bool, by: str) -> dict:
-        return self._call("announcementsPause", {"paused": paused}, mutation=True)["settings"]
+    def checked(self, proposed: dict, connection_status: str) -> dict:
+        """What ``save`` would store, every rule checked and each rule's ``effectiveFrom`` set, nothing written: the same checks, run over the settings as read (``settings.Snapshot``)."""
+        import time
+
+        from .settings import AnnouncementSettings, Snapshot
+
+        return AnnouncementSettings(Snapshot(self.read()), time.time).checked(proposed, connection_status)
+
+    def manual_pause(self, paused: bool, by: str, reason: str | None = None) -> dict:
+        return self._call("announcementsPause", {"paused": paused, **({"reason": reason} if reason else {})}, mutation=True)["settings"]
 
     def status(self) -> dict:
         return self._call("announcementsXStatus", {})["status"]
@@ -134,20 +143,34 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
 
         return learned_examples.load(Deliveries(client), channel="x", kind="story_published", words_of=lambda text: LINK.sub("", text).strip())
 
+    def said(story):
+        from . import previous_said
+        from .x_announce import CHANNEL
+
+        settings = functions.read()
+        account = str(settings.get("accountId") or "")
+        if not account:
+            return None
+        def concepts_of(lineage):
+            return story_hashtags(client, lineage)
+
+        about = {story.lineage_id, *concepts_of(story.lineage_id)}
+        return previous_said.read_previous(Deliveries(client), channel=CHANNEL, account_id=account, about=about, subject_of=previous_said.subject_reader(client, concepts_of))
+
     if model and llm is None:
         llm, judge = _lazy_model()
     functions = functions or Functions(client)
     style = environment.get(STYLE_ENV, "html")
-    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, item_url_style=style), site_origin=origin,
+    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, item_url_style=style, site_origin=origin()), site_origin=origin,
                      guidelines_for=guidelines_for, llm=llm, judge=judge, model=DEFAULT_LLM_MODEL, learned=learned, guideline_layers=guideline_layers,
-                     hashtags=lambda lineage: story_hashtags(client, lineage))
+                     hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status), said=said)
 
 
 def build_services(client: Any, environ: Mapping[str, str] | None = None, *, model: bool = False, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,
-                   files: Any = None, functions: Any = None) -> Services:
+                   files: Any = None, functions: Any = None, now: Callable[[], Any] | None = None) -> Services:
     functions = functions or Functions(client)
     x = x_services(client, environ, model=model, llm=llm, judge=judge, guidelines_text=guidelines_text, functions=functions)
-    return Services(client=client, x=x, control=SpendControl(settings=functions, connection=functions.status, ledger=FunctionLedger(functions)), deliveries=Deliveries(client, files))
+    return Services(client=client, x=x, control=SpendControl(settings=functions, connection=functions.status, ledger=FunctionLedger(functions), **({"now": now} if now else {})), deliveries=Deliveries(client, files))
 
 
 def _publication(client: Any) -> str:
@@ -169,14 +192,14 @@ def dry_run(client, arguments: dict, caller: Caller, services: Services) -> Outc
 
 
 def pause(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
-    settings = _refusal(lambda: operations.pause_announcements(services, by=_caller_name(caller)))
+    settings = _refusal(lambda: operations.pause_announcements(services, by=_caller_name(caller), reason=arguments.get("reason")))
     return Outcome({"paused": settings["pause"]["paused"], "pausedBy": settings["pause"]["by"], "pausedAt": settings["pause"]["at"], "pauseReason": settings["pause"]["detail"]},
                    _publication(client))
 
 
 def resume(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
-    done = _refusal(lambda: operations.resume_announcements(services, by=_caller_name(caller)))
-    return Outcome({"released": done["released"], "paused": done["settings"]["pause"]["paused"]}, _publication(client))
+    done = _refusal(lambda: operations.resume_announcements(services, by=_caller_name(caller), reason=arguments.get("reason")))
+    return Outcome({"released": done["released"], "paused": done["settings"]["pause"]["paused"], "lastResume": done["settings"]["pause"].get("lastResume")}, _publication(client))
 
 
 def settings_show(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
@@ -186,6 +209,10 @@ def settings_show(client, arguments: dict, caller: Caller, services: Services) -
 def settings_set(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
     done = _refusal(lambda: operations.update_settings(services, arguments, by=_caller_name(caller)))
     return Outcome({"settings": done["settings"], "released": done["released"]}, _publication(client))
+
+
+def settings_check(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    return Outcome({"settings": _refusal(lambda: operations.check_settings(services, arguments))}, _publication(client))
 
 
 def _refusal(action):
@@ -235,13 +262,13 @@ def retry(client, arguments: dict, caller: Caller, services: Services) -> Outcom
 #: operation name -> (function, whether it drafts with a model)
 ANNOUNCEMENT_HANDLERS: dict[str, tuple[Callable[..., Outcome], bool]] = {
     "announcements_dry_run": (dry_run, True), "announcements_pause": (pause, False), "announcements_resume": (resume, False),
-    "announcements_settings_show": (settings_show, False), "announcements_settings_set": (settings_set, False), "announcements_account_status": (account_status, False),
+    "announcements_settings_show": (settings_show, False), "announcements_settings_set": (settings_set, False), "announcements_settings_check": (settings_check, False), "announcements_account_status": (account_status, False),
     "announcements_account_connect": (account_connect, False), "announcements_account_set_app": (account_set_app, False), "announcements_hashtags": (hashtags_of, False), "announcements_blocked": (blocked, False), "announcements_retry": (retry, False),
 }
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ: Mapping[str, str] | None = None, *, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,
-                       files: Any = None, functions: Any = None) -> dict[str, Handler]:
+                       files: Any = None, functions: Any = None, now: Callable[[], Any] | None = None) -> dict[str, Handler]:
     def factory():
         if client_factory is not None:
             return client_factory()
@@ -252,7 +279,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ:
     def wrap(function, drafts: bool):
         def handler(arguments: dict, caller: Caller) -> Outcome:
             client = factory()
-            return function(client, arguments, caller, build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions))
+            return function(client, arguments, caller, build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now))
         return handler
 
     return {name: wrap(function, drafts) for name, (function, drafts) in ANNOUNCEMENT_HANDLERS.items()}

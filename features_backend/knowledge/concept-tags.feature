@@ -3,11 +3,11 @@ Feature: An editor or an agent tags a story or a Reference with an existing conc
   A story or a Reference is tagged with a concept by one edge: `tagged_with`, from the story or Reference to an accepted SemanticNode, current, with
   `provenance` human (a signed-in person) or derived (an agent) and the kind `item.concept` or `reference.concept`. `mentions` stays for text the enrichment
   found, and `related_to` is the tag's older name: rows under it still exist and every reader accepts both until they are migrated. The commands
-  `papyrus stories link-concept` and `papyrus references link-concept`, and the agent tool `papyrus_link_concepts`, are the rigid way in: no option or field
+  `papyrus stories link-concept` and `papyrus references link-concept <id> --concept NAME` (a grammar command, also on the hosted tools), and the agent tool `papyrus_link_concepts`, are the rigid way in: no option or field
   chooses a predicate or a state, a concept is never created, and a name must match exactly (node key, hashtag, or name or alias, ignoring case) or the
   command lists the closest accepted concepts. A tag that already exists in any accepted form is left alone, and a tag a person rejected stays rejected.
-  Each concept line says whether it has a public wiki page, because a story shows a concept as a link only once a page exists. `papyrus stories check-links`
-  and `papyrus references check-links` list what is not the official shape. Nothing here reaches a real site, login or AWS.
+  Each concept line says whether it has a public wiki page, because a story shows a concept as a link only once a page exists. `papyrus stories list-link-problems`
+  and `papyrus references list-link-problems` list what is not the official shape. Nothing here reaches a real site, login or AWS.
 
   Background:
     Given a site with a published article "A big story", an accepted Reference, and these concepts: an accepted "Voice Cloning" with a public page, an accepted "Unpublished idea" with none, accepted "Translation" concepts of three kinds, and a rejected "Spam"
@@ -79,7 +79,7 @@ Feature: An editor or an agent tags a story or a Reference with an existing conc
 
   Scenario: No option can choose the predicate, the state or a new concept
     When a signed-in editor "Grace Editor" tags the story "big" with "#voice-cloning" passing the option "--predicate mentions"
-    Then the tagging fails with "is not accepted"
+    Then the tagging fails with "Unknown flag '--predicate'"
     And no tag was written
 
   Scenario: The audit lists what is not the official shape

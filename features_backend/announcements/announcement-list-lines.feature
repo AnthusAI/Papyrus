@@ -265,8 +265,8 @@ Feature: A Story and the Announcements list show each Delivery in words and mark
   # --- the commands ---------------------------------------------------------------------------------------------------------------------------------
 
   Scenario: The commands are on the command line and in the agents' tools
-    Then the command is listed among the announcements commands as "where"
-    And the command is listed among the announcements commands as "recent"
+    Then the command is listed among the announcements commands as "list-for-story"
+    And the command is listed among the announcements commands as "history"
     And the command is listed among the announcements commands as "explain"
     And the default announcements commands include a handler for "announcements_where"
     And the default announcements commands include a handler for "announcements_recent"

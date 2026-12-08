@@ -12,7 +12,7 @@ EventBridge Scheduler schedule) and ``scheduleState`` (``scheduled``, ``publishi
 * **Time zones.** Only the UTC instant is stored. A time typed without an offset is read in the publication's time zone; a wall-clock time that does not exist
   (the spring-forward gap) is refused and one that happens twice (fall back) asks which.
 
-The operations ``OPERATIONS`` are the one table the content-actions Lambda, the ``papyrus stories schedule`` / ``schedule-list`` commands and the MCP tools
+The operations ``OPERATIONS`` are the one table the content-actions Lambda, the ``papyrus stories schedule-publish`` / ``schedule-list`` commands and the MCP tools
 ``stories_schedule`` / ``stories_schedule_list`` all use.
 """
 
@@ -44,7 +44,7 @@ NAME_PREFIX_ENV = "PAPYRUS_SCHEDULE_NAME_PREFIX"
 PUBLISH_GROUPS = ("editor", "admin")
 BLOCKED_MESSAGE = "A newer version was saved after this was scheduled. Schedule it again."
 UNRATED_NOTE = "Unrated: it will publish but will not be listed or announced until it is rated."
-REQUIRED_RATING_NOTE = ("This site requires a rating before a Story publishes: rate it (papyrus stories set-stars) before the scheduled time, "
+REQUIRED_RATING_NOTE = ("This site requires a rating before a Story publishes: rate it (papyrus stories set-rating) before the scheduled time, "
                         "or the publish is refused and it shows as overdue.")
 REVIEW_REQUEST_RAISED_BY = "scheduled-publishing"
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"

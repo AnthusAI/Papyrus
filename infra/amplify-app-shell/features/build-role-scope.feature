@@ -16,7 +16,7 @@ Feature: A site's Amplify build can run with a scoped role instead of account ad
   Scenario: A scoped build role carries no administrator policy anywhere
     Given a site config with cms.buildRole "scoped"
     When the app shell template is synthesized
-    Then the build role carries AmplifyBackendDeployFullAccess
+    Then the build role carries AmplifyBackendDeployFullAccess by its service-role path, the only ARN IAM attaches
     And no template resource names AdministratorAccess, PowerUserAccess or IAMFullAccess
 
   Scenario: The scoped role is granted what this site's build commands use
@@ -26,6 +26,19 @@ Feature: A site's Amplify build can run with a scoped role instead of account ad
     And it may reach this site's wake queue, schedule group and scheduler role, passing the role only to the scheduler
     And it may sign this site's authoring requests and read and write its media and preview files
     And none of its allowed statements grants a wildcard over IAM or STS
+
+  Scenario: The scoped role covers every AWS call of the agents, schedules, listeners and Alexa steps
+    Given a site config with cms.buildRole "scoped"
+    When the app shell template is synthesized
+    Then the build role may read the monitoring table's name parameter and read the monitoring stack's table with GetItem and Query only, which `papyrus procedures sync-schedules` does to find each agent's router publication
+    And it may read the site's list settings and read and write the site's listener index, as objects in this site's media bucket under tenants/<tenant>/site/lists/ and tenants/<tenant>/site/listeners/, which the schedules and listeners steps do
+    And it may read the shared Alexa developer credentials by name, write this site's own /papyrus/<site>/alexa/ parameters, change the invoke permission of this app's Alexa skill function and read the account-linking client of a user pool, which `papyrus-app alexa-sync` does
+    And no grant for these steps is on IAM, STS, KMS or CloudFormation, and none names another site's parameters, queue or schedule group
+
+  Scenario: The scoped role lets Amplify write the site's server logs
+    Given a site config with cms.buildRole "scoped"
+    When the app shell template is synthesized
+    Then the build role may create and write only the site's own /aws/amplify/<app id> log group and its streams
 
   Scenario: The scoped role can never change the pipeline's own roles or stacks
     Given a site config with cms.buildRole "scoped"

@@ -11,11 +11,14 @@ import { AttributeType, Table } from "aws-cdk-lib/aws-dynamodb";
 import { Architecture, Code, Function, Runtime } from "aws-cdk-lib/aws-lambda";
 import { schema } from "../amplify/data/schema";
 import { ANNOUNCEMENT_MUTATION_OPERATIONS, ANNOUNCEMENT_QUERY_OPERATIONS, OPPORTUNITY_MUTATION_OPERATIONS } from "../amplify/functions/announcements/operations";
+import { wireSpendLedger } from "../amplify/functions/announcements/spend-ledger-wire";
 import { announcementsParameterPrefix, wireAnnouncements, X_ENDPOINTS } from "../amplify/functions/announcements/wire";
 import { announcementOperationDocument, announcementsApi, type AnnouncementOperation } from "../lib/announcements-client";
 import {
-  callbackUrl, connectionWords, failureText, formatDate, formatMoney, modeBlockers, pauseText, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS, type XStatus,
+  callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, modeBlockers, newRule, pauseHistoryWords, pauseText, ruleWords, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS,
+  type AnnouncementSettings, type XStatus,
 } from "../lib/announcements-model";
+import { createFixtureApi } from "../lib/announcements-fixture";
 
 // The schema: every operation is group-only and handled by the one function; the models are admin read only.
 const base = schema.transform().schema;
@@ -85,6 +88,22 @@ const policy = JSON.stringify(template.findResources("AWS::IAM::Policy"));
 assert.ok(policy.includes("ssm:PutParameter") && policy.includes(`parameter${announcementsParameterPrefix("mom")}/*`), "parameters are limited to the site's announcements path");
 assert.equal(/"Fn::GetAtt":\["I"/.test(policy), false, "no other table");
 
+const opportunitiesStack = new Stack(new App(), "Opportunities", { env: { account: "123456789012", region: "us-east-1" } });
+const opportunitiesHandler = new Function(opportunitiesStack, "Newsroom", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
+const announcementsSender = new Function(opportunitiesStack, "Sender", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
+wireSpendLedger(opportunitiesHandler, "mom", true);
+wireSpendLedger(announcementsSender, "mom");
+const opportunitiesPolicies = JSON.stringify(Template.fromStack(opportunitiesStack).findResources("AWS::IAM::Policy"));
+assert.equal(opportunitiesPolicies.match(/OPPORTUNITY_RUN#mom/g)?.length, 1, "only the newsroom handler can record runs");
+assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_RUN#mom"\]\}/, "receipt reads and writes are scoped to the exact tenant partition");
+
+assert.equal(opportunitiesPolicies.match(/dynamodb:Query/g)?.length, 2, "only the newsroom handler can query the run and decision partitions");
+assert.match(announcementOperationDocument("opportunitiesRunHistory"), /^query /);
+assert.match(announcementOperationDocument("opportunitiesInbox"), /announcementsRead\(op:/);
+assert.match(announcementOperationDocument("opportunitiesDecide"), /announcementsWrite\(op:/);
+assert.doesNotMatch(base, /(?:opportunitiesInbox|opportunitiesDecide)\(/, "review reuses existing schema fields");
+assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_DECISION#mom"\]\}/, "the inbox grant is scoped to the exact tenant");
+
 // The page's words.
 assert.equal(callbackUrl("https://mom.example/", "/newsroom"), "https://mom.example/newsroom/settings/announcements/x/callback");
 assert.equal(callbackUrl("https://news.example", ""), "https://news.example/settings/announcements/x/callback");
@@ -100,6 +119,12 @@ assert.deepEqual(toggled(["a", "b"], "a"), ["b"]);
 const notPaused = { paused: false, reason: null, detail: null, by: null, at: null } as const;
 assert.equal(pauseText(notPaused), "Posts follow the mode below.");
 assert.equal(pauseText({ paused: true, reason: "manual", detail: "Paused by hand.", by: "Ryan", at: "2026-11-13T10:02:00Z" }), "Paused by Ryan, 13 Nov 10:02 UTC: paused by hand.");
+// A pause that was lifted still says who paused and who resumed, when and why, so it can be checked.
+assert.deepEqual(pauseHistoryWords(notPaused), []);
+assert.deepEqual(pauseHistoryWords({ ...notPaused, lastPause: { reason: "manual", detail: "Checking the X drafts", by: "Ryan", at: "2026-11-13T10:02:00Z" }, lastResume: { by: "Ryan", at: "2026-11-13T10:09:00Z", detail: "Drafts look right" } }),
+  [{ kind: "pause", text: "Last paused by Ryan, 13 Nov 10:02 UTC: Checking the X drafts" }, { kind: "resume", text: "Last resumed by Ryan, 13 Nov 10:09 UTC: Drafts look right" }]);
+assert.deepEqual(pauseHistoryWords({ paused: true, reason: "manual", detail: "Paused by hand.", by: "Ryan", at: "2026-11-14T08:00:00Z", lastResume: { by: "system", at: "2026-11-13T10:09:00Z" } }),
+  [{ kind: "resume", text: "Last resumed by the system, 13 Nov 10:09 UTC" }], "while paused the pause itself is the line above; the last resume is kept");
 assert.match(pauseText({ paused: true, reason: "budget", detail: null, by: "system", at: "2026-11-13T10:02:00Z" }), /budget for this X billing cycle was reached/);
 assert.match(pauseText({ paused: true, reason: "disconnected", detail: "X refused.", by: "system", at: null }), /the X account is not connected\. X refused\./);
 const status = (connection: XStatus["connection"]): XStatus => ({ clientId: "c", secretSaved: true, secretSavedAt: null, connection, handle: "mom_test", accountId: "1", scopes: [], connectedAt: null, lastRefreshAt: null, refreshHealth: { healthy: connection === "connected", error: null } });
@@ -143,7 +168,7 @@ const pageCalls: [AnnouncementOperation, Record<string, unknown>][] = [
   ["announcementsXComplete", { code: "c", state: "s", redirectUri: "https://mom.example/cb" }], ["announcementsXDisconnect", {}],
 ];
 const COMMAND_LINE_ONLY: readonly string[] = ["announcementsXSpend"]; // the budget's spend reads, asked by `papyrus announcements` through the function, never by the page
-assert.deepEqual(pageCalls.map(([name]) => name).sort(), [...ANNOUNCEMENT_QUERY_OPERATIONS, ...ANNOUNCEMENT_MUTATION_OPERATIONS].filter((name) => !COMMAND_LINE_ONLY.includes(name)).sort(), "every operation but the command line's is a page call");
+assert.deepEqual(pageCalls.map(([name]) => name).sort(), [...ANNOUNCEMENT_QUERY_OPERATIONS, ...ANNOUNCEMENT_MUTATION_OPERATIONS].filter((name) => !COMMAND_LINE_ONLY.includes(name) && name !== "opportunitiesRunHistory").sort(), "every legacy operation but the command line's is a page call");
 // The function's side (src/papyrus_content/announcements/actions_test.py) feeds this same file to handle_event, so the two sides are
 // held to one contract: the requests the page's calls become on the way to the Lambda.
 const PAGE_REQUESTS = "features_backend/fixtures/announcements-page-requests.json";
@@ -152,6 +177,69 @@ async function pageCallsReachTheirOperations(): Promise<void> {
   assert.deepEqual(delivered.map((event) => event.fieldName), pageCalls.map(([name]) => name), "each page call names its operation as the field");
   assert.ok(delivered.every((event) => !("info" in event)), "Amplify sends no info object");
   assert.deepEqual(delivered, JSON.parse(readFileSync(PAGE_REQUESTS, "utf8")), `${PAGE_REQUESTS} is what the page sends`);
+  assert.deepEqual(await amplifyLike("opportunitiesRunHistory", { cursor: "example-cursor" }), { ok: true });
+  assert.equal(delivered.at(-1)?.typeName, "Query");
+  assert.deepEqual(delivered.at(-1)?.arguments, { input: '{"cursor":"example-cursor"}' });
 }
 
-void pageCallsReachTheirOperations().then(() => console.log("announcements ok"), (error) => { console.error(error); process.exit(1); });
+// The rule list: plain words, the new-rule default, and the fixture API that mirrors the function's save rules (stamping, validation codes, rules_needed).
+assert.equal(ruleWords({ storyTypes: ["post"], sections: [], minStars: 4 }), "Posts, 4 stars or more");
+assert.equal(ruleWords({ storyTypes: ["article", "post"], sections: ["sec"], minStars: 5 }, () => "Security"), "Articles and Posts in Security, 5 stars");
+assert.deepEqual(newRule(), { storyTypes: ["article"], sections: [], minStars: 5 });
+const savedRules = [{ storyTypes: ["article" as const], sections: [], minStars: 5, effectiveFrom: "2026-11-12T00:00:00Z" }];
+assert.equal(effectiveFromWords(savedRules[0], savedRules), "In effect since 12 Nov 00:00 UTC");
+assert.equal(effectiveFromWords({ ...savedRules[0], minStars: 4 }, savedRules), "Takes effect when you save");
+assert.equal(effectiveFromWords(newRule(), []), "Takes effect when you save");
+
+async function ruleListBehaviour(): Promise<void> {
+  const fixture = createFixtureApi();
+  const read = async () => ((await fixture("announcementsSettings")) as { settings: AnnouncementSettings }).settings;
+  const save = (changes: Partial<AnnouncementSettings>, base?: AnnouncementSettings) => read().then((current) => fixture("announcementsSaveSettings", { settings: { ...(base ?? current), ...changes } })) as Promise<{ ok: boolean; error?: string; message?: string; settings?: AnnouncementSettings }>;
+  const first = (await read()).rules;
+  assert.deepEqual(first, [{ storyTypes: ["article"], sections: [], minStars: 5, effectiveFrom: "2026-11-12T00:00:00Z" }], "seeded with one rule");
+
+  // Adding a rule: the new one is stamped now, the unchanged one keeps its date, and the page's own effectiveFrom is ignored.
+  const added = await save({ rules: [{ ...first[0], effectiveFrom: "2030-01-01T00:00:00Z" }, { storyTypes: ["post"], sections: [], minStars: 4, effectiveFrom: "1999-01-01T00:00:00Z" }] });
+  assert.equal(added.ok, true);
+  assert.equal(added.settings!.rules.length, 2);
+  assert.equal(added.settings!.rules[0].effectiveFrom, "2026-11-12T00:00:00Z", "an unchanged rule keeps its date");
+  const stamped = added.settings!.rules[1].effectiveFrom!;
+  assert.ok(Date.now() - new Date(stamped).getTime() < 60_000 && stamped !== "1999-01-01T00:00:00Z", "a new rule is stamped now");
+
+  // Changing a rule's bar restamps it; reordering and a different order of types keep the date.
+  const later = await save({ rules: [first[0], { storyTypes: ["post"], sections: [], minStars: 5 }] });
+  assert.notEqual(later.settings!.rules[1].effectiveFrom, undefined);
+  const reordered = await save({ rules: [{ storyTypes: ["post"], sections: [], minStars: 5 }, first[0]] });
+  assert.equal(reordered.settings!.rules[0].effectiveFrom, later.settings!.rules[1].effectiveFrom, "same types, sections and bar keep the date when moved");
+  assert.equal(reordered.settings!.rules[1].effectiveFrom, "2026-11-12T00:00:00Z");
+
+  // Removing a rule.
+  const removed = await save({ rules: [first[0]] });
+  assert.deepEqual(removed.settings!.rules, first);
+
+  // Validation: plain sentences, numbered from 1.
+  const refusal = async (rules: unknown, mode: AnnouncementSettings["mode"] = "off") => save({ rules: rules as AnnouncementSettings["rules"], mode });
+  assert.deepEqual(await refusal("x"), { ok: false, error: "rules_invalid", message: "Rules must be a list." });
+  assert.deepEqual(await refusal([first[0], { storyTypes: [], sections: [], minStars: 5 }]), { ok: false, error: "types_invalid", message: "Rule 2 has no Story types. Choose Articles, Posts or both." });
+  assert.deepEqual(await refusal([first[0], { storyTypes: ["post"], sections: [], minStars: 6 }]), { ok: false, error: "stars_invalid", message: "Rule 2 needs a minimum star rating from 3 to 5." });
+  assert.deepEqual(await refusal([first[0], { storyTypes: ["post"], sections: [], minStars: 2 }]), { ok: false, error: "below_quality_floor", message: "Rule 2 can't go below your quality floor of 3 stars." });
+  assert.equal((await refusal([first[0], { storyTypes: ["post"], sections: "x", minStars: 4 }])).error, "sections_invalid");
+  assert.deepEqual(await refusal([first[0], { storyTypes: ["post"], sections: [], minStars: 4 }, { storyTypes: ["article"], sections: [], minStars: 5 }]), { ok: false, error: "rule_repeated", message: "Rule 3 repeats rule 1." });
+  assert.deepEqual(await refusal([], "dry_run"), { ok: false, error: "rules_needed", message: "Add at least one rule before choosing Dry run or On." });
+  assert.equal((await refusal([], "off")).ok, true, "no rules is fine while the mode is Off");
+  assert.equal((await read()).requireReviewedSource, true, "the site-wide setting is kept");
+}
+
+/** The demo's pause keeps the last pause and the last resume, as the site's settings do. */
+async function pauseKeepsItsHistory() {
+  const demo = createFixtureApi();
+  await demo("announcementsPause", { paused: true, reason: "Checking the X drafts" });
+  await demo("announcementsPause", { paused: false, reason: "Drafts look right" });
+  const settings = ((await demo("announcementsSettings")) as unknown as { settings: AnnouncementSettings }).settings;
+  assert.equal(settings.pause.paused, false);
+  assert.equal(settings.pause.lastPause?.detail, "Checking the X drafts");
+  assert.equal(settings.pause.lastResume?.detail, "Drafts look right");
+  assert.equal(pauseHistoryWords(settings.pause).length, 2);
+}
+
+void ruleListBehaviour().then(pauseKeepsItsHistory).then(pageCallsReachTheirOperations).then(() => console.log("announcements ok"), (error) => { console.error(error); process.exit(1); });

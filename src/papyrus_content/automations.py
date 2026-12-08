@@ -10,7 +10,7 @@ Run history joins two sources the site backend alone cannot see together:
 
 * the `TRIGGER#<publication>#<procedureKey>#<sourceId>` rows in the monitoring table (`MONITOR#<monitorId>`),
   which say what started, for which item, and how it ended; and
-* the `ProcedureRun` records in the site backend, which hold timing, error and the procedure's output
+* the `ProcedureRun` records in the site backend, which hold timing, and the run's stored body (run_bodies.py) which holds its error and the procedure's output
   (the story it created is `output.story`).
 
 Both readers are injected, so the CLI (operator credentials), the console's Lambda (its own IAM role) and the
@@ -30,7 +30,7 @@ from typing import Any
 from .automation_gate import (
     MANUAL_PREFIX, decide, limits_of, manual_prefix, query_prefix, trigger_prefix)
 from .policy_location import policy_location
-from . import agent_wakes, run_attention, wake_keys
+from . import agent_wakes, run_attention, run_bodies, wake_keys
 from .run_outcomes import outcome_shown
 from .story_triggers import MAX_HOPS, STAGE_ENTERED, STAGE_ROW_PREFIX, is_stage_trigger, stage_prefix
 from .monitoring_router import (
@@ -49,7 +49,7 @@ SCHEDULE_ENABLED_NOTE = "a disabled automation has no schedule entry, so nothing
 LIMITS_NOTE = "the timeout and the number at a time (when set) are enforced when a run starts"
 RETIRED_LIMITS = ("budgetUsdPerRun",)   # the per-run budget is the owner's, in the agent policy (agents.<responsibility>.budgetUsdPerRun), and only flags (PPY-eef85d)
 RETIRED_BUDGET_REFUSAL = ("limits.budgetUsdPerRun is no longer an automation limit: an agent's budget per run is the owner's, in the agent policy. "
-                          "An admin sets it with papyrus agents set-budget --agent RESPONSIBILITY --per-run USD; a run over it raises one flag and is never stopped.")
+                          "An admin sets it with papyrus procedures set-budget --agent RESPONSIBILITY --per-run USD; a run over it raises one flag and is never stopped.")
 COST_NOTE = "not recorded for this run"
 OUTSIDE_FETCH = 25
 RUN_COST_FIELDS = "usage costUsd outcome outcomeReason"
@@ -463,7 +463,7 @@ def _run_error(row: dict, run: dict | None) -> str | None:
     if not error:
         detail = _parse((run or {}).get("error"), None)
         error = detail.get("message") if isinstance(detail, dict) else None
-    error = error or row.get("runError") or row.get("error")
+    error = error or (run or {}).get("bodyMissing") or row.get("runError") or row.get("error")
     return str(error)[:MAX_TEXT] if error else None
 
 
@@ -471,12 +471,14 @@ def read_run(client, run_id: str) -> dict | None:
     """A ProcedureRun with its usage and cost. A backend that predates those fields refuses the longer query;
     the run is then read without them (its cost shows as not recorded)."""
     with_fields = getattr(client, "get_record_with_fields", None)
+    run = None
     if with_fields is not None:
         try:
-            return with_fields("ProcedureRun", run_id, RUN_COST_FIELDS)
+            run = with_fields("ProcedureRun", run_id, RUN_COST_FIELDS)
         except Exception:
             pass
-    return client.get_record("ProcedureRun", run_id)
+    run = run or client.get_record("ProcedureRun", run_id)
+    return run_bodies.with_body_or_note(client, run) if run else run
 
 
 def cost_fields(run: dict | None) -> dict[str, Any]:
@@ -563,7 +565,7 @@ def outside_runs(automation: dict[str, Any], client, linked_ids: set[str], limit
         rows = fetch(automation["procedureKey"], OUTSIDE_FETCH)
     except Exception:   # the rest of the history still reads
         return {"runs": [], "notice": "outside_unavailable"}
-    return {"runs": [outside_entry(run) for run in rows
+    return {"runs": [outside_entry(run_bodies.with_body_or_note(client, run)) for run in rows
                      if run.get("id") not in linked_ids and run.get("automationId") != automation["id"]][:limit], "notice": None}
 
 
@@ -591,7 +593,8 @@ def agent_history(automation: dict[str, Any], client, limit: int) -> dict[str, A
     Nothing here reads the monitoring table: a schedule tick or an event is a wake on the queue, not a monitor's trigger row."""
     origin = automation["trigger"]["kind"]
     own = client.agent_procedure_runs(automation["id"], limit)
-    runs = [{**run_entry({"runId": run.get("id"), "startedAt": run.get("startedAt") or run.get("requestedAt"), "requestedBy": run.get("requestedBy")}, run, False),
+    runs = [{**run_entry({"runId": run.get("id"), "startedAt": run.get("startedAt") or run.get("requestedAt"), "requestedBy": run.get("requestedBy")},
+                         run_bodies.with_body_or_note(client, run), False),
              "origin": origin} for run in own]
     mark_deleted_stories(client, runs)
     outside = outside_runs(automation, client, {run.get("id") for run in own}, limit)
@@ -699,7 +702,7 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
         raise AutomationError(f"only monitor and schedule automations can be run now; this one is {NOT_SUPPORTED}.")
     if not automation["trigger"]["config"].get("monitorId"):
         raise AutomationError("this automation names no router publication yet, so there is nothing to run it with: "
-                              "papyrus automations update <id> --monitor <monitor> --publication <publication>.")
+                              "papyrus procedures update-automation <id> --monitor <monitor> --publication <publication>.")
     if not automation["enabled"]:
         raise AutomationError("this automation is disabled; enable it before running it.")
     if reader is None or (writer is None and not dry_run):
@@ -862,7 +865,7 @@ def _signed_in_lane() -> bool:
 
 
 def attention_command(command: str, options: dict[str, Any], *, as_json: bool, apply: bool | None) -> None:
-    """`papyrus automations attention` lists the runs that need a person; `acknowledge --run RUN_ID` takes one off the list (PPY-577310)."""
+    """`papyrus procedures list-attention` lists the runs that need a person; `acknowledge --run RUN_ID` takes one off the list (PPY-577310)."""
     from .graphql_authoring import create_authoring_client
     client = create_authoring_client()[0]
     if command == "attention":
@@ -877,7 +880,7 @@ def attention_command(command: str, options: dict[str, Any], *, as_json: bool, a
         return
     run_id = options.get("run")
     if not isinstance(run_id, str):
-        raise AutomationError("papyrus automations acknowledge needs --run <run id>.")
+        raise AutomationError("papyrus procedures acknowledge-run needs --run <run id>.")
     actor = os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli"
     result = run_attention.acknowledge(client, run_id, actor, _now()) if apply else {"runId": run_id, "changed": False, "reason": "dry run, nothing written"}
     if as_json:
@@ -887,7 +890,7 @@ def attention_command(command: str, options: dict[str, Any], *, as_json: bool, a
 
 
 def run_command(command: str, flags: list[str]) -> None:
-    """`papyrus automations list|show|runs|run|create|update|adopt|attention|acknowledge`.
+    """`papyrus procedures list|show|runs|run|create|update|adopt|attention|acknowledge`.
 
     Signed in with `papyrus login`, list|show|runs|run ask the site's `automationOverview` and `runAutomation` (see
     `automations_signed_in`). Otherwise the reads use the selected GraphQL lane and the monitoring table and the Lambda
@@ -926,7 +929,7 @@ def run_command(command: str, flags: list[str]) -> None:
         else:
             record_id = options.get("id")
             if not isinstance(record_id, str):
-                raise AutomationError("papyrus automations update needs --id <automation id>.")
+                raise AutomationError("papyrus procedures update-automation needs --id <automation id>.")
             row = client.get_record("Automation", record_id)
             if not row:
                 raise AutomationError(f"automation {record_id} does not exist.")
@@ -942,7 +945,7 @@ def run_command(command: str, flags: list[str]) -> None:
     if command == "run":
         record_id = options.get("id")
         if not isinstance(record_id, str):
-            raise AutomationError("papyrus automations run needs --id <automation id>.")
+            raise AutomationError("papyrus procedures run needs --id <automation id>.")
         dry_run = not resolve_mutation_apply(options, "automations run")
         client = create_authoring_client()[0]
         row = client.get_record("Automation", record_id)
@@ -998,3 +1001,24 @@ def run_command(command: str, flags: list[str]) -> None:
             if automation["skippedAlreadyHadReference"]:
                 print(f"skipped\t{automation['skippedAlreadyHadReference']} item(s) not started because the Reference already existed")
             print(f"cost\t{cost_summary_text(automation['runs'])}")
+
+
+# --- PPY-50ce3b: the commands of ``papyrus procedures`` that run an automations command, called by the grammar with the words after the command ---
+def create_command(argv: list[str]) -> None:
+    run_command("create", argv)
+
+
+def update_command(argv: list[str]) -> None:
+    run_command("update", argv)
+
+
+def adopt_command(argv: list[str]) -> None:
+    run_command("adopt", argv)
+
+
+def list_attention_command(argv: list[str]) -> None:
+    run_command("attention", argv)
+
+
+def acknowledge_command(argv: list[str]) -> None:
+    run_command("acknowledge", argv)

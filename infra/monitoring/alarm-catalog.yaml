@@ -82,7 +82,7 @@ alarms:
     product: papyrus
     what: The last post-deploy render of a site found drift between the published content and the site's store (stale pages, orphan pages or redirects).
     impact: Some pages may be out of date or left over. Nothing was deleted, and the site is still serving.
-    next: "Run `papyrus ops content project --reconcile --dry-run` for that site and read what it would change. Then run it without --dry-run (never with --allow-deletions unless the refusal was reviewed). The alarm clears after a day without drift."
+    next: "Run `papyrus system pages project --reconcile --dry-run` for that site and read what it would change. Then run it without --dry-run (never with --allow-deletions unless the refusal was reviewed). The alarm clears after a day without drift."
   - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-EdgeInvalidationPaths.*$'
     product: papyrus
     what: A site's CloudFront invalidation paths are on pace to pass the free 1,000 paths a month (230 paths or more in a week).

@@ -110,7 +110,7 @@ Feature: Editors check a Story against the publication's editorial policies
   Scenario: Add a policy pack with a classifier question from the command line
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
-    When an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
     Then the policy command wrote 2 policies
     And policy "plain-claims" is stored as version 1 with source "operator-cli:fixture-judgment:ryan"
     And policy "plain-claims" keeps its classifier question, "yes" violation, threshold 0.7, review threshold 0.4 and message
@@ -118,17 +118,17 @@ Feature: Editors check a Story against the publication's editorial policies
   Scenario: Adding the same pack again changes nothing
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
-    When an operator adds the pack with papyrus editorial policies add
-    And an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
+    And an operator adds the pack with papyrus guidelines add-policies
     Then the policy command wrote 0 policies
     And the plan says "unchanged\tplain-claims"
 
   Scenario: Changed content creates the next version of only that policy
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
-    When an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
     And the pack's threshold is changed to 0.9
-    And an operator adds the pack with papyrus editorial policies add
+    And an operator adds the pack with papyrus guidelines add-policies
     Then the policy command wrote 1 policies
     And policy "plain-claims" is now version 2
     And policy "no-hype" is now version 1
@@ -144,7 +144,7 @@ Feature: Editors check a Story against the publication's editorial policies
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
     And the pack's threshold is 7
-    When an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
     Then the policy command is refused with "not a valid policy-pack-v1 document"
 
   Scenario: A pack for another publication is refused
@@ -156,26 +156,26 @@ Feature: Editors check a Story against the publication's editorial policies
   Scenario: Exported policies load back unchanged
     Given a site with no editorial policies
     And a policy-pack file with a classifier question
-    When an operator adds the pack with papyrus editorial policies add
+    When an operator adds the pack with papyrus guidelines add-policies
     And an operator exports the policies and the site loses them and adds the export
     Then the site has the same detectors as before
 
   Scenario: Check a draft from the command line against a policy-pack file
     Given a policy-pack file whose policy "no-hype" flags "game-changing"
-    When an operator runs papyrus editorial check on a draft saying "This is game-changing."
+    When an operator runs papyrus guidelines run-editorial-checks on a draft saying "This is game-changing."
     Then the printed check result has a "no-hype" finding on "game-changing"
 
   # An operator reads the findings themselves, not just a count, so they can act on each one.
   Scenario: Checking a version from the command line prints every finding
     Given a stored check of version 1 with a violation of "no-hype" on "game-changing" and a judgment for review of "measured-or-model" on "Sales doubled."
-    When an operator runs papyrus editorial check-version on version 1
+    When an operator runs papyrus guidelines check-version on version 1
     Then the printed summary says "1 violations" and "1 for review"
     And each finding is printed with its policy, severity, probability, message, excerpt and id
     And the violation is printed before the finding for review
 
   Scenario: Checking a version from the command line as JSON prints the full findings
     Given a stored check of version 1 with a violation of "no-hype" on "game-changing" and a judgment for review of "measured-or-model" on "Sales doubled."
-    When an operator runs papyrus editorial check-version on version 1 with --json
+    When an operator runs papyrus guidelines check-version on version 1 with --json
     Then the printed JSON lists both findings with their ids, probabilities and excerpts
 
   # A judgment about the whole story has no passage to quote, so it says so instead of showing an empty excerpt.
@@ -372,33 +372,33 @@ Feature: Editors check a Story against the publication's editorial policies
   # have to save an extra version just to learn that a closing paragraph is boilerplate.
   Scenario: A draft that repeats another story's closing is flagged by the command-line check
     Given the site has a current story "other-article" that ends with the standard closing
-    When an operator runs papyrus editorial check on a draft that ends with the standard closing
+    When an operator runs papyrus guidelines run-editorial-checks on a draft that ends with the standard closing
     Then the printed check result has a "cross-story-boilerplate" finding naming "other-article"
 
   Scenario: The draft check gives the same boilerplate finding a saved version gets
     Given the site has a current story "other-article" that ends with the standard closing
     When the saved version of the story "this-article" ends with the standard closing and is checked
-    And an operator runs papyrus editorial check on a draft that ends with the standard closing
+    And an operator runs papyrus guidelines run-editorial-checks on a draft that ends with the standard closing
     Then the printed check result has the same "cross-story-boilerplate" finding as the stored check of "this-article"
 
   Scenario: A draft that revises a story does not match that story's own saved version
     Given the site has a current story "this-article" that ends with the standard closing
-    When an operator runs papyrus editorial check on a draft that ends with the standard closing and revises "this-article"
+    When an operator runs papyrus guidelines run-editorial-checks on a draft that ends with the standard closing and revises "this-article"
     Then the printed check result has no "cross-story-boilerplate" finding
 
   Scenario: A draft check against a policy file says the boilerplate check did not run
     Given a policy-pack file whose policy "no-hype" flags "game-changing"
-    When an operator runs papyrus editorial check on a draft saying "This is game-changing."
+    When an operator runs papyrus guidelines run-editorial-checks on a draft saying "This is game-changing."
     Then the printed check result lists "cross-story-boilerplate" as not run because "a policy file has no stories to compare with"
 
   Scenario: A draft check against the site has nothing left unrun
     Given the site has a current story "other-article" that ends with the standard closing
-    When an operator runs papyrus editorial check on a draft that ends with the standard closing
+    When an operator runs papyrus guidelines run-editorial-checks on a draft that ends with the standard closing
     Then the printed check result lists no checks as not run
 
   Scenario: Naming a story the site does not have is refused
     Given the site has a current story "other-article" that ends with the standard closing
-    When an operator runs papyrus editorial check on a draft that revises "no-such-story"
+    When an operator runs papyrus guidelines run-editorial-checks on a draft that revises "no-such-story"
     Then the draft check is refused with "No story found for 'no-such-story'"
 
   Scenario: Fewer shared words than the copy guard's run are not flagged

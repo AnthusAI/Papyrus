@@ -51,7 +51,7 @@ class ItemFields:
     overrides: dict | None = None
     #: ``{"runId", "writer"}`` of a machine write: recorded in ``metadata.machineWrite`` (machine_writes.py).
     machine_write: dict | None = None
-    #: Keys merged into the Item's ``metadata`` as the row is written (``pod`` from ``papyrus pod load``); a key given here replaces the stored one.
+    #: Keys merged into the Item's ``metadata`` as the row is written (``pod`` from ``papyrus pods load``); a key given here replaces the stored one.
     metadata: dict | None = None
 
 

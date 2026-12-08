@@ -34,6 +34,42 @@
       "keepPrevious": false
     },
     {
+      "name": "papyrus-dkim-mail-anth-us",
+      "template": "infra/email/papyrus-dkim.yaml",
+      "paths": ["infra/email/papyrus-dkim.yaml", "infra/pipeline/stacks.json", "infra/pipeline/allowed-changes.json", "infra/pipeline/papyrus-stack-pipeline.yaml"],
+      "capabilities": [],
+      "tags": { "papyrus:site": "anth-us", "papyrus:feature": "dkim" },
+      "parameters": {
+        "DomainName": "mail.anth.us",
+        "DkimRecord1Name": { "fromStackOutput": { "stack": "amplify-app-shell-anth-us-cms", "output": "EmailDkimRecord1Name" } },
+        "DkimRecord1Value": { "fromStackOutput": { "stack": "amplify-app-shell-anth-us-cms", "output": "EmailDkimRecord1Value" } },
+        "DkimRecord2Name": { "fromStackOutput": { "stack": "amplify-app-shell-anth-us-cms", "output": "EmailDkimRecord2Name" } },
+        "DkimRecord2Value": { "fromStackOutput": { "stack": "amplify-app-shell-anth-us-cms", "output": "EmailDkimRecord2Value" } },
+        "DkimRecord3Name": { "fromStackOutput": { "stack": "amplify-app-shell-anth-us-cms", "output": "EmailDkimRecord3Name" } },
+        "DkimRecord3Value": { "fromStackOutput": { "stack": "amplify-app-shell-anth-us-cms", "output": "EmailDkimRecord3Value" } }
+      },
+      "lookups": { "HostedZoneId": { "hostedZone": "anth.us" } },
+      "keepPrevious": false
+    },
+    {
+      "name": "papyrus-dkim-mail-threat-intelligence",
+      "template": "infra/email/papyrus-dkim.yaml",
+      "paths": ["infra/email/papyrus-dkim.yaml", "infra/pipeline/stacks.json", "infra/pipeline/allowed-changes.json", "infra/pipeline/papyrus-stack-pipeline.yaml"],
+      "capabilities": [],
+      "tags": { "papyrus:site": "threat-intelligence", "papyrus:feature": "dkim" },
+      "parameters": {
+        "DomainName": "mail.threat-intelligence.anth.us",
+        "DkimRecord1Name": { "fromStackOutput": { "stack": "amplify-app-shell-threat-intelligence-cms", "output": "EmailDkimRecord1Name" } },
+        "DkimRecord1Value": { "fromStackOutput": { "stack": "amplify-app-shell-threat-intelligence-cms", "output": "EmailDkimRecord1Value" } },
+        "DkimRecord2Name": { "fromStackOutput": { "stack": "amplify-app-shell-threat-intelligence-cms", "output": "EmailDkimRecord2Name" } },
+        "DkimRecord2Value": { "fromStackOutput": { "stack": "amplify-app-shell-threat-intelligence-cms", "output": "EmailDkimRecord2Value" } },
+        "DkimRecord3Name": { "fromStackOutput": { "stack": "amplify-app-shell-threat-intelligence-cms", "output": "EmailDkimRecord3Name" } },
+        "DkimRecord3Value": { "fromStackOutput": { "stack": "amplify-app-shell-threat-intelligence-cms", "output": "EmailDkimRecord3Value" } }
+      },
+      "lookups": { "HostedZoneId": { "hostedZone": "anth.us" } },
+      "keepPrevious": false
+    },
+    {
       "name": "papyrus-monitoring",
       "template": "infra/monitoring/papyrus-monitoring.yaml",
       "paths": [
@@ -49,7 +85,12 @@
       ],
       "capabilities": ["CAPABILITY_NAMED_IAM"],
       "tags": {},
-      "parameters": {},
+      "parameters": {
+        "ScheduleState": "DISABLED",
+        "DecisionCollectionState": "DISABLED",
+        "BookmarkMonitorConfigSsm": "/papyrus/monitoring/x-saved-pilot/bindings:1",
+        "BookmarkConnectionArnSsm": "/papyrus/monitoring/x-saved-pilot/connection-arn:1"
+      },
       "builds": [
         { "parameter": "CodeKey", "script": "infra/monitoring/build.py", "args": [] },
         { "parameter": "RouterCodeKey", "script": "infra/monitoring/build.py", "args": ["--router"] },

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "5ecbcfaf-1b48-4019-8cfa-d8c9079ca9a1",
+  "issue_id": "PPY-c22f150c-d778-48ca-8cfc-14a3adec4638",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T21:40:01.732Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Gate the CDK app-shell deploy with the typed change-set confirmation (follow-up to G5)",
+    "description": "local-apply wraps the CloudFormation stacks of the account pipeline but not the CDK app-shell deploy, which today runs under the operator profile with no typed confirmation. Decide with Ryan whether it needs the same gate; if yes, build it.\n\nFeature: The app shell deploy shows its change set\n  Scenario: Changes are shown and confirmed\n    Given an operator deploying the app shell locally\n    When the deploy computes its change set\n    Then it is printed and executes only after the operator types its name back\n  Scenario: A wrong entry aborts\n    When the operator types anything else\n    Then nothing executes and the change set is deleted",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m3"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "builder"
+    }
+  }
+}

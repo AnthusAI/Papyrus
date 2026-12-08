@@ -1,13 +1,13 @@
 /**
  * The Automation page's pause, resume and wake now (PPY-e6f31e): the requests the console sends are the operation table's (`agents_pause`, `agents_resume`,
- * `agents_pauses`, `agents_wake`) through the doors `papyrus agents ...` uses, and the status reads in words beside a Lucide icon, never colour alone and never a text glyph.
+ * `agents_pauses`, `agents_wake`, `agents_redirect`) through the doors `papyrus agents ...` uses, and the status reads in words beside a Lucide icon, never colour alone and never a text glyph.
  */
 import assert from "node:assert/strict";
 import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FIXTURE_AUTOMATION_OVERVIEW } from "../lib/automation-fixture";
-import { AGENT_WAKE, agentPokeInApi, pauseText, resumeText } from "../lib/agent-poke-in";
+import { AGENT_WAKE, agentPokeInApi, pauseText, redirectText, resumeText, undoText } from "../lib/agent-poke-in";
 import { AGENT_POLICY_CHANGE } from "../lib/announcement-review-client";
 import type { AutomationResult } from "../lib/automation-overview";
 
@@ -25,6 +25,17 @@ async function main() {
     agents_pause: { scope: "agent", agent: "announce", paused: true, changed: true, policyVersion: { before: 4, after: 5 } },
     agents_resume: { scope: "agent", agent: "announce", paused: false, changed: true, policyVersion: { before: 5, after: 6 }, caughtUp: [{ agent: "announce", subject: "story-2", wakeKey: "k+resumed-v6", repeats: "k" }], notes: [] },
     agents_wake: { agent: "announce", subject: "story-1", wakeKey: "k+woken-r", repeats: "k", requestedBy: "edie@example.test", reason: "Again" },
+    agents_redirect: { agent: "announce", subject: "story-1", wakeKey: "k+redirected-r", repeats: "k", requestedBy: "edie@example.test", say: "Lead with the benchmark" },
+    agents_undo: {
+      runId: "run-1", agent: "rate", subject: null, undoneBy: "edie@example.test", reason: "Wrong guidelines",
+      changes: [
+        { kind: "rating_suggestion", id: "story-1", status: "restored", says: "Took the 4-star suggestion off story-1." },
+        { kind: "rating_suggestion", id: "story-2", status: "changed_since", says: "A person rated story-2 3 stars since; their rating stands." },
+        { kind: "delivery_sent", id: "d-1", status: "cannot_undo", says: "Delivery d-1 went out on email and is not recalled." },
+      ],
+      counts: { restored: 1, already_undone: 0, changed_since: 1, cannot_undo: 1 },
+      says: "Of 3 writes: 1 restored, 0 already undone, 1 left alone because they changed since, 1 cannot be undone.",
+    },
   };
   const api = agentPokeInApi(async ({ query, variables }) => {
     const input = JSON.parse(variables.input) as Record<string, unknown>;
@@ -36,12 +47,22 @@ async function main() {
   await api.pause("announce", " Checking the X drafts ");
   const resumed = await api.resume(null, "Incident closed");
   await api.wake("announce", "story-1", "Again");
+  const redirected = await api.redirect("announce", " story-1 ", " Lead with the benchmark ");
+  const undone = await api.undo(" run-1 ", " Wrong guidelines ");
   assert.deepEqual(sent.map((entry) => [entry.query, entry.input]), [
     [AGENT_POLICY_CHANGE, { op: "agents_pauses" }],
     [AGENT_POLICY_CHANGE, { op: "agents_pause", agent: "announce", reason: "Checking the X drafts" }],
     [AGENT_POLICY_CHANGE, { op: "agents_resume", reason: "Incident closed" }],
     [AGENT_WAKE, { op: "agents_wake", agent: "announce", subject: "story-1", reason: "Again" }],
+    [AGENT_WAKE, { op: "agents_redirect", agent: "announce", subject: "story-1", say: "Lead with the benchmark" }],
+    [AGENT_WAKE, { op: "agents_undo", run: "run-1", reason: "Wrong guidelines" }],
   ]);
+  assert.equal(redirectText(redirected), "announce was redirected for story-1. Its next run is given your instruction as written, as soon as the site's queue reaches it.");
+  assert.equal(
+    undoText(undone),
+    "Of 3 writes: 1 restored, 0 already undone, 1 left alone because they changed since, 1 cannot be undone. A person rated story-2 3 stars since; their rating stands. Delivery d-1 went out on email and is not recalled.",
+    "what was left alone and what cannot be undone is said, not counted",
+  );
   assert.match(AGENT_WAKE, /\$input: AWSJSON!/, "agentWake's input is required, as the schema declares it");
 
   // A refusal reaches the page in the function's own words.

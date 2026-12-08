@@ -7,19 +7,27 @@ newsroom editor), plus an ``ISSUE#`` row. One draft per list and ISO week: ``ROU
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 from zoneinfo import ZoneInfo
 
+from papyrus_content.announcements import records
+from papyrus_content.announcements.deliveries import Plan
+from papyrus_content.announcements.link_reads import StoryRef
 from papyrus_content.item_front_matter import front_matter as _front_matter, item_path
 from papyrus_content.item_language import localization_original
 from papyrus_content.item_stars import effective_rating
-from papyrus_content.publishing import ItemFields, save_item
+from papyrus_content.list_cadence.periods import read_history
+from papyrus_content.publishing import ItemFields, item_id_for, save_item
 
 from .confirmation import markus_text
-from .issues import IssueService, log, new_issue_id, new_issue_row
+from .issue_records import join_words, ledger_token, period_key, split_words
+from .issues import IssueService, log
 from .selection import Candidate, Selection, eligible_at, select
-from .store import _ser, iso
+from .store import iso
+
+APPROVAL_POLICY = "a roundup needs a person's approval (the plugin's rule)"
 
 INTRO_PLACEHOLDER = "Write a short introduction for this issue here, then delete this line."
 DEK_FIELDS = ("description", "summary", "excerpt", "blurb", "dek", "deck", "standfirst")
@@ -58,15 +66,11 @@ def period_start(moment: datetime) -> float:
     return monday.timestamp()
 
 
-def sent_issues(service: IssueService, list_id: str) -> list[dict[str, Any]]:
-    return [row for row in service.issues.list_all() if row.get("listId") == list_id and row.get("status") == "sent"]
-
-
 def window_start(service: IssueService, list_id: str, now: float, zone: ZoneInfo) -> float:
-    """The end of the list's last sent issue, else the start of the first period. No number of days is configured anywhere."""
-    sent = [_epoch(row.get("sentAt")) for row in sent_issues(service, list_id)]
-    latest = max((value for value in sent if value is not None), default=None)
-    return latest if latest is not None else period_start(datetime.fromtimestamp(now, tz=zone))
+    """When the list's last sent issue went (its sent attempt's close), else the start of the first period. No number of days is configured anywhere. One read of the account's Deliveries,
+    newest first, which stops at the list's last sent one (``list_cadence.periods.read_history``)."""
+    sent = _epoch(read_history(service.deliveries, service.account_id, list_id).last_sent_at)
+    return sent if sent is not None else period_start(datetime.fromtimestamp(now, tz=zone))
 
 
 def issue_types(settings: Any) -> set[str]:
@@ -110,12 +114,9 @@ def candidates(service: IssueService, group_of: Callable[[Mapping[str, Any]], st
 
 
 def select_for(service: IssueService, entry: Mapping[str, Any], since: float, until: float) -> Selection:
-    """What the list's next issue holds: the standing rules over the site's Stories, minus what earlier sent issues of the list already carried."""
-    pool = candidates(service)
-    sent = sent_issues(service, entry["id"])
-    sent_ids = {item_id for row in sent for item_id in row.get("entryIds", ())}
-    sent_groups = {candidate.group for candidate in pool if candidate.id in sent_ids and candidate.group is not None}
-    return select(pool, types=declared_types(entry), floor=service.settings.floor_stars, since=since, until=until, sent_ids=sent_ids, sent_groups=sent_groups)
+    """What the list's next issue holds: the standing rules over the site's Stories that qualified since the list's last sent issue. A Story an earlier issue carried qualified before that
+    issue went, so the window alone keeps it out; an unsent earlier issue's Stories are offered again (it is cancelled when the next period's issue is made)."""
+    return select(candidates(service), types=declared_types(entry), floor=service.settings.floor_stars, since=since, until=until, sent_ids=set(), sent_groups=set())
 
 
 def section_heading(section: str | None) -> str:
@@ -156,30 +157,16 @@ def date_range(start: float, end: float, zone: ZoneInfo) -> str:
     return f"{left} to {last:%b} {last.day}, {last.year}"
 
 
-def period_key(moment: datetime) -> str:
-    year, week, _day = moment.isocalendar()
-    return f"{year}-{week:02d}"
-
-
-def _claim_period(service: IssueService, list_id: str, period: str, issue_id: str, now: float) -> str | None:
-    """Claim the week. Returns the issue id to create, or None when that issue is complete already."""
-    key = {"pk": f"ROUNDUP#{list_id}", "sk": f"PERIOD#{period}"}
-    client, table = service.issues.client, service.issues.table
-    try:
-        client.put_item(
-            TableName=table, Item=_ser({**key, "issueId": issue_id, "at": iso(now)}), ConditionExpression="attribute_not_exists(pk)"
-        )
-        return issue_id
-    except client.exceptions.ConditionalCheckFailedException:
-        pass
-    existing = client.get_item(TableName=table, Key=_ser(key), ConsistentRead=True)["Item"]
-    earlier = existing["issueId"]["S"]
-    # A claim whose issue row never got written (a crash between the two writes) is finished, not skipped.
-    return None if service.issues.get(earlier) is not None else earlier
+def story_ref(service: IssueService, candidate: Candidate) -> StoryRef:
+    """The Story a candidate is, at the version the roundup looked at: its lineage and its current published version."""
+    head = head_version(service.content, candidate.row)
+    if head is None:
+        raise records.RecordError(f"The Story {candidate.row.get('itemLineageId')} has no current published version to announce.")
+    return StoryRef(str(candidate.row["itemLineageId"]), str(head["id"]), int(head.get("versionNumber") or 1))
 
 
 def assemble(service: IssueService, entry: Mapping[str, Any], *, manual: bool, actor: str) -> dict[str, Any]:
-    """Create the draft Item and its issue row. The scheduled run is idempotent per ISO week and does nothing for an empty window."""
+    """Make the issue's Announcement and its email Delivery. The scheduled run is once-only per list and local week and makes nothing for an empty window."""
     settings = service.settings
     now = service.clock()
     zone = ZoneInfo(entry.get("timezone") or "UTC")
@@ -188,38 +175,53 @@ def assemble(service: IssueService, entry: Mapping[str, Any], *, manual: bool, a
     if not selection.count and not manual:
         log("roundup_empty", "-", listId=entry["id"])
         return {"status": "empty"}
-    issue_id = new_issue_id()
-    if not manual:
-        issue_id = _claim_period(service, entry["id"], period_key(datetime.fromtimestamp(now, tz=zone)), issue_id, now)  # type: ignore[assignment]
-        if issue_id is None:
-            return {"status": "exists"}
+    moment = datetime.fromtimestamp(now, tz=zone)
+    period = f"issue-{uuid.uuid4().hex[:8]}" if manual else period_key(moment)
+    key = records.roundup_key(entry["id"], period)
     title = f"{entry['name']}: {date_range(since, now, zone)}"
+    stories = [story_ref(service, candidate) for slot in selection.included.values() for candidate in slot]
+    plan = Plan(channel=records.EMAIL, account_id=service.account_id, approval=records.HARD, approval_policy=APPROVAL_POLICY, text=join_words(title, draft_body(settings, selection)),
+                audience=(entry["id"],), drafted_by=actor, state=records.READY)
+    stamp = iso(now)
+    outcome = service.announcements.announce(dedupe_key=key, kind="roundup", stories=stories, plans=[plan], created_by=actor, trigger="manual" if manual else "schedule", release_at=stamp, now=stamp,
+                                             stories_optional=not stories)
+    assert outcome is not None
+    (delivery,) = [row for row in outcome.deliveries if row["channel"] == records.EMAIL and row["accountId"] == service.account_id]
+    log("roundup_drafted", delivery["id"], listId=entry["id"], items=selection.count, manual=manual)
+    return {"status": "created" if outcome.created else "exists", "issueId": delivery["id"], "announcementId": outcome.announcement["id"], "items": selection.count}
+
+
+def _ours(existing: Mapping[str, Any] | None, token: str) -> bool:
+    """Whether an Item at the address is this issue's own archive Story (an earlier archive call made it), not another issue's."""
+    if existing is None:
+        return False
+    try:
+        front = str((json.loads(existing.get("metadata") or "{}") or {}).get("frontMatterYaml") or "")
+    except (TypeError, ValueError):
+        return False
+    return f'issue: "{token}"' in front
+
+
+def archive_item(service: IssueService, row: Mapping[str, Any], entry: Mapping[str, Any]) -> str:
+    """Make the issue's Story from the words that went out (the sendable version) and return its id. The same Delivery makes the same Story again (it is saved over itself); another issue of
+    the same day takes the next free address."""
+    token = ledger_token(row["id"])
+    subject, body = split_words(service.deliveries.sent_text(row) or "", entry["name"])
+    zone = ZoneInfo(entry.get("timezone") or "UTC")
+    sent = _epoch(records.attempt_log(row)[-1].get("closedAt")) if records.attempt_log(row) else None
+    local_date = datetime.fromtimestamp(sent if sent is not None else service.clock(), tz=zone).date()
     section = archive_section(entry["archivePath"])
-    local_date = datetime.fromtimestamp(now, tz=zone).date()
-    item_id, slug = _free_item_id(service, section, local_date.isoformat(), unique=manual)
-    fields = ItemFields(
-        type=entry["issueType"],
-        slug=slug,
-        section=section,
-        front_matter_yaml=f"title: {json.dumps(title)}\ndate: {local_date.isoformat()}\n",
-        body_markus=draft_body(settings, selection),
-        aliases=[],
-        id=item_id,
-    )
-    save_item(service.content, fields, actor=actor)
-    row = new_issue_row(issue_id, list_id=entry["id"], kind="roundup", subject=title, now=now, item_id=item_id)
-    row["entryIds"] = [candidate.id for slot in selection.included.values() for candidate in slot]   # what this issue carries, so a later issue never offers it again
-    created = service.issues.create(row)
-    log("roundup_drafted", issue_id, listId=entry["id"], items=selection.count, manual=manual)
-    return {"status": "created" if created else "exists", "issueId": issue_id, "itemId": item_id, "items": selection.count}
-
-
-def _free_item_id(service: IssueService, section: str, slug: str, *, unique: bool) -> tuple[str, str]:
-    """The Item id and slug for a dated issue. A manual draft never overwrites an earlier one of the same day."""
-    from papyrus_content.publishing import item_id_for
-
-    candidate, suffix = slug, 1
-    while unique and service.content.get_record("Item", item_id_for(section, candidate)) is not None:
+    slug, suffix = local_date.isoformat(), 1
+    while True:
+        item_id = item_id_for(section, slug)
+        existing = service.content.get_record("Item", item_id)
+        if existing is None or _ours(existing, token):
+            break
         suffix += 1
-        candidate = f"{slug}-{suffix}"
-    return item_id_for(section, candidate), candidate
+        slug = f"{local_date.isoformat()}-{suffix}"
+    fields = ItemFields(
+        type=entry["issueType"], slug=slug, section=section,
+        front_matter_yaml=f"title: {json.dumps(subject)}\ndate: {local_date.isoformat()}\nissue: {json.dumps(token)}\n", body_markus=body, aliases=[], id=item_id,
+    )
+    save_item(service.content, fields, actor="newsletter")
+    return item_id

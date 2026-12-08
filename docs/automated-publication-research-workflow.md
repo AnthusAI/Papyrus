@@ -210,7 +210,7 @@ still `research.candidate`.
 **Picking the mode.** The mode is the assignment type, chosen when the assignment is created, beside `research.tavily-deep`:
 
 ```bash
-papyrus research create --type research.multi --title "Assess Fastino GLiDE's claims on reasoning benchmarks" --section ai
+papyrus assignments create <story> --kind research --type research.multi --title "Assess Fastino GLiDE's claims on reasoning benchmarks" --section ai
 papyrus assignments research-multi <assignment-id> [--dry-run]
 ```
 

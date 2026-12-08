@@ -7,7 +7,8 @@ Feature: Finished copy written by a person or another agent is attached as a Sto
   copy exactly. The version's front matter says who made it for the site's standard byline ("By various bots", "By various bots and NAME", or "By NAME"):
   `author` is the writer and `drafting: {by: AI}` is there only when the caller says bots helped (`--drafting-by-ai`), never inherited from the English
   Story, whose byline is the English's. No model is called: the parity and glossary rules and the language's copy-edit policies check each block and the whole body, and an
-  error-severity finding holds the version with a flag review request, exactly as it holds a machine translation. The copy must line up with the English
+  error-severity faithfulness finding is printed, kept in the provenance and leaves the version's "checked against the original" step open, so the version does not publish
+  until the writer fixes the copy and imports it again or records that step skipped with a reason; nothing is held and no review request is raised. The copy must line up with the English
   block for block, and it must not change a link, a credit or a figure; a copy that does not, or that asks for a language the site does not write in, an
   unpublished Story or a translation, is refused and nothing is saved. The Story's translation request is written finished so that
   `papyrus stories localize --all` counts the language up to date and leaves the copy alone. Importing never publishes.
@@ -18,7 +19,7 @@ Feature: Finished copy written by a person or another agent is attached as a Sto
 
   Scenario: Finished copy becomes an unpublished companion edition of the English version it pairs with
     When "Ana Writer" imports the copy as the "es-419" translation of "story-waymo" because "Beijing draft, reviewed by the Madrid editors"
-    Then the import is saved, not held
+    Then the import is saved
     And a version of "story-waymo--es-419" exists written in "es-419" in the language group "story-waymo"
     And that version is by "Ana Writer", unpublished, has no board stage and its change reason names the writer and the reason
     And it names source version 3 and the source's content hash
@@ -59,36 +60,37 @@ Feature: Finished copy written by a person or another agent is attached as a Sto
   Scenario: Chinese copy is attached the same way, with the language's own address
     Given finished Chinese copy for "story-waymo" written for the "zh-Hans" edition
     When "Wei Writer" imports the copy as the "zh-Hans" translation of "story-waymo" because "Beijing draft"
-    Then the import is saved, not held
+    Then the import is saved
     And the saved copy is written in "zh-Hans" in the language group "story-waymo" and its address is made of the title's characters
     And in its alignment all 5 blocks are human and pinned and name the English blocks they pair with
 
-  Scenario: A later translation run keeps the copy exactly
-    Given a scripted translator, judge and repairer for "es-419"
+  Scenario: A later translation run keeps the copy where the English is unchanged and translates only what changed
+    Given a scripted translator, judge and agent for "es-419"
     And "Ana Writer" imported the copy as the "es-419" translation of "story-waymo" because "Beijing draft"
-    When the English Story's second paragraph says "The [report](https://example.test/report) covers 14 cities." in version 4 and the translation is run again
+    When the English Story is republished as version 4 with one paragraph changed and the translation asked for again
+    And the translation run for "es-419" runs
     Then the second paragraph of the newest translation still says "El [informe](https://example.test/report) abarca 12 ciudades."
-    And the newest provenance marks that paragraph as a conflict
-    And the newest translation is held saying the person's wording no longer matches the English
+    And the writer's wording the run replaced is recorded in the provenance
+    And the newest provenance marks the changed paragraph as a conflict
 
   Scenario: The Story's translation request is written finished, so translating the whole site leaves the copy alone
     When "Ana Writer" imports the copy as the "es-419" translation of "story-waymo" because "Beijing draft"
     Then the request for "es-419" is saved for source version 3 and names no automation
     And surveying the whole site for "es-419" finds the Story up to date
 
-  Scenario: An error finding holds the copy exactly as it holds a machine translation
+  Scenario: An error finding is printed and leaves the copy's faithfulness step open, and nothing is held
     Given the copy says "70 %" where it says "68 %"
     When "Ana Writer" imports the copy as the "es-419" translation of "story-waymo" because "Beijing draft"
-    Then the import is held and the output names the number finding
-    And the version is saved with the outcome held and a flag review request says why
-    And the request for "es-419" is held for source version 3
+    Then the output names the number finding and says the checked-against-the-original step stays open
+    And the version is saved with the outcome saved, the faithfulness step open and no review request
+    And the request for "es-419" is saved for source version 3
     And surveying the whole site for "es-419" finds the Story up to date
     And the imported copy is not published
 
-  Scenario: Findings that are not errors are printed as advice and do not hold the copy
+  Scenario: Findings that are not errors are printed as advice and change nothing about the copy
     Given the copy says "Cabe destacar que los autos de Waymo pueden chocar un 68 % menos, según la empresa." where it says "Los autos de Waymo pueden chocar un 68 % menos, según la empresa."
     When "Ana Writer" imports the copy as the "es-419" translation of "story-waymo" because "Beijing draft"
-    Then the import is saved, not held
+    Then the import is saved
     And the output prints a finding that is not an error
 
   Scenario: A dry run prints the alignment and the findings and writes nothing
@@ -138,7 +140,7 @@ Feature: Finished copy written by a person or another agent is attached as a Sto
   Scenario: The front matter may open the body file
     Given the copy's front matter is the opening block of its body file
     When "Ana Writer" imports the copy as the "es-419" translation of "story-waymo" because "Beijing draft"
-    Then the import is saved, not held
+    Then the import is saved
 
   Scenario: Importing the same copy again saves nothing new
     Given "Ana Writer" imported the copy as the "es-419" translation of "story-waymo" because "Beijing draft"

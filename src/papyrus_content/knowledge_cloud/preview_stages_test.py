@@ -70,7 +70,7 @@ def test_a_first_run_that_would_write_pages_is_held_and_writes_nothing(tmp_path)
 def test_a_held_execution_does_not_project(tmp_path):
     run, shell = wiki_stage(tmp_path, {"maker": 3}, "manual-1")
     assert run_stage("wiki-sync", run) == 0 and run_stage("projection", run) == 0
-    assert not commands(shell, ["papyrus", "ops", "content", "project"])
+    assert not commands(shell, ["papyrus", "system", "pages", "project"])
 
 
 def test_the_hold_applies_to_its_own_execution_only(tmp_path):
@@ -79,7 +79,7 @@ def test_the_hold_applies_to_its_own_execution_only(tmp_path):
     later, shell = wiki_stage(tmp_path, {}, "manual-2")
     later.state, later.services = held.state, held.services  # the same publication's state and data API
     assert run_stage("wiki-sync", later) == 0 and run_stage("projection", later) == 0
-    assert commands(shell, ["papyrus", "ops", "content", "project"])
+    assert commands(shell, ["papyrus", "system", "pages", "project"])
 
 
 def test_a_run_that_would_write_nothing_is_never_held_and_joins_the_history(tmp_path):
