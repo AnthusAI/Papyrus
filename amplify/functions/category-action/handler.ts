@@ -1,4 +1,4 @@
-import { commitRating } from "./story-rating-activity";
+import { commitRating, verifiedStoryActor } from "./story-rating-activity";
 import { DynamoDBClient, TransactWriteItemsCommand } from "@aws-sdk/client-dynamodb";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { guardedReferenceDecisionTransaction, isGuardCancellation } from "./reference-lineage-guard";
@@ -1265,10 +1265,14 @@ async function setStoryReferenceRoleAction(event: Parameters<SetStoryReferenceRo
       getRelation: async (id) => {
         const response = await client.models.SemanticRelation.get({ id });
         assertNoDataErrors(response.errors, "get SemanticRelation");
-        return (response.data as any) ?? null;
+        if ((response.data?.tenantId ?? null) !== (currentTenantContext().tenantId ?? null)) throw new Error("Story source is outside this site's scope.");
+        return response.data ?? null;
       },
       updateRelation: async (patch) => {
-        await requireDataResult(client.models.SemanticRelation.update(patch as any), "update Story source SemanticRelation");
+        await requireDataResult(client.models.SemanticRelation.update({
+          ...patch, operationId: event.arguments.operationId || randomUUID(),
+          provenance: verifiedStoryActor(curationCaller(event), event.arguments.provenance),
+        }), "update Story source SemanticRelation");
       },
     },
     {

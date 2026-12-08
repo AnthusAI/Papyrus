@@ -223,7 +223,7 @@ def wakes_for(change: Change, index: Mapping[str, Any] | None, site: Site) -> li
 
 def handle(records: list[Mapping[str, Any]], *, decode: Callable[[Any], Any], listeners: Callable[[], Mapping[str, Any]], send: Callable[[dict], Any],
            site: Site, normalize: Callable[[Mapping[str, Any], Mapping[str, Any] | None, Mapping[str, Any] | None], list[Change]] | None = None,
-           wakes: Callable[[Change, Mapping[str, Any] | None, Site], list[dict[str, Any]]] | None = None, feed: str = "item", gate: Any = None) -> dict[str, Any]:
+           wakes: Callable[[Change, Mapping[str, Any] | None, Site], list[dict[str, Any]]] | None = None, feed: str = "item", gate: Any = None, record_activity: Callable | None = None) -> dict[str, Any]:
     """Process one stream batch in order. The index is read once, and only if some record is a change. A record whose wakes cannot all be sent reports itself
     (and Lambda retries from it: every key is the same on the retry, so what was already sent starts nothing again). The other tables' feeds (``change_feeds.py``)
     pass their own ``normalize`` (a record and its decoded images to the changes it makes) and ``wakes``; the loop, the tenant guard and the retry are this one.
@@ -237,10 +237,12 @@ def handle(records: list[Mapping[str, Any]], *, decode: Callable[[Any], Any], li
         old, new = decode(stream.get("OldImage")), decode(stream.get("NewImage"))
         if site.tenant_id and (new or {}).get("tenantId") not in (None, "", site.tenant_id):
             continue   # a row of another tenant is not this site's change: nothing about it is read or sent
-        found = normalize(record, old, new) if normalize else changes_of(old, new, record.get("eventName") or "")
-        if not found:
-            continue
         try:
+            if record_activity:
+                record_activity(record, old, new)
+            found = normalize(record, old, new) if normalize else changes_of(old, new, record.get("eventName") or "")
+            if not found:
+                continue
             if index is None:
                 index = listeners()
             if gate is not None:

@@ -8,7 +8,7 @@ export type RatingArguments = { provenance?: Declaration | null; operationId?: s
 type Story = { id: string; lineageId?: string | null; tenantId?: string | null; versionState?: string | null; updatedAt?: string | null;
   starRevision?: string | null; starRating?: number | null; starRatedBy?: string | null; starRatedAt?: string | null };
 
-function verifiedActor(caller: CurationCaller, value: Declaration | null | undefined) {
+export function verifiedStoryActor(caller: CurationCaller, value: Declaration | null | undefined) {
   const supplied = value ?? (caller.lane === "newsroom-session" ? { actorKind: "person" } : {});
   const fields: Record<string, string> = {};
   if (supplied.actorKind === "agent") {
@@ -42,7 +42,7 @@ export async function commitRating(item: Story, lineageId: string, stars: number
   const table = process.env.PAPYRUS_ITEM_TABLE;
   const activity = process.env.PAPYRUS_STORY_ACTIVITY_TABLE;
   if (!table || !activity) throw new Error("Story rating tables are not configured.");
-  const provenance = verifiedActor(caller, args.provenance);
+  const provenance = verifiedStoryActor(caller, args.provenance);
   const operationId = args.operationId ?? randomUUID();
   if (!operationId.trim() || operationId.length > 160) throw new Error("Invalid rating operation ID.");
   const db = new DynamoDBClient({});
@@ -68,7 +68,7 @@ export async function commitRating(item: Story, lineageId: string, stars: number
   const check = { TableName: table, Key: { id: { S: item.id } }, ConditionExpression: clauses.join(" AND "), ExpressionAttributeNames: names, ExpressionAttributeValues: values };
   const writes: TransactWriteItem[] = [];
   if (changed) {
-    values[":newRevision"] = { S: randomUUID() };
+    values[":newRevision"] = { S: "rating:" + randomUUID() };
     let update = "SET #starRevision = :newRevision";
     if (stars === null) {
       update += " REMOVE #starRating, #starRatedBy, #starRatedAt";

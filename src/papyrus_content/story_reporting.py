@@ -524,6 +524,9 @@ def link_reference_to_story(
         "metadata": json.dumps(metadata, sort_keys=True),
         "newsroomFeedKey": "story-references",
     }
+    from .reference_links import story_relationship_operation
+
+    record.update(story_relationship_operation(record["subjectKind"], record["objectKind"]))
     try:
         outcome = client.upsert("SemanticRelation", record)
     except Exception as error:  # noqa: BLE001 - only the one refusal below is answered; anything else is raised as it was
@@ -538,8 +541,8 @@ def link_reference_to_story(
 
 
 SET_STORY_REFERENCE_ROLE_MUTATION = """
-mutation SetStoryReferenceRole($relationId: ID!, $role: String!, $citationKey: String, $note: String) {
-  setStoryReferenceRole(relationId: $relationId, role: $role, citationKey: $citationKey, note: $note) {
+mutation SetStoryReferenceRole($relationId: ID!, $role: String!, $citationKey: String, $note: String, $provenance: StoryActorProvenanceInput, $operationId: String!) {
+  setStoryReferenceRole(relationId: $relationId, role: $role, citationKey: $citationKey, note: $note, provenance: $provenance, operationId: $operationId) {
     ok relationId role previousRole citationKey
   }
 }
@@ -556,7 +559,9 @@ def set_story_reference_role(client, relation_id: str, *, role: str, citation_ke
     The site stamps who changed it from the sign-in and refuses any relation that is not a Story source, so no other relation can be rewritten this way."""
     if role not in STORY_REFERENCE_ROLES:
         raise ValueError(f"role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
-    variables = {"relationId": relation_id, "role": role, "citationKey": citation_key, "note": note}
+    from .story_provenance import version_authorship
+
+    variables = {"relationId": relation_id, "role": role, "citationKey": citation_key, "note": note, **version_authorship()}
     try:
         data = client.graphql(SET_STORY_REFERENCE_ROLE_MUTATION, variables)
     except Exception as error:  # noqa: BLE001 - re-raised with the reason a site that predates the route gives

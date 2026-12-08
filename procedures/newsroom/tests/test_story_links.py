@@ -32,6 +32,26 @@ def site() -> SignedInSite:
 
 
 class LinkStoryTests(unittest.TestCase):
+    def test_add_and_retract_keep_separate_verified_story_operation_ids(self):
+        from papyrus_content.reference_links import retract_relation
+        from papyrus_content.story_links import link_stories
+        from papyrus_content.story_provenance import editing_as
+
+        from fake_client import FakeAuthoringClient
+        left = story("item-big", "Big", "article", "published", "big")
+        right = story("item-post-1", "Post", "post", "published", "post-1")
+        client = FakeAuthoringClient({"Item": [left, right]})
+        originator = {"actorKind": "person", "actorSub": "editor"}
+        with editing_as(originator):
+            added = link_stories(client, left, right, actor="editor")
+        linked = dict(client.get_record("SemanticRelation", added["relationId"]))
+        assert linked["provenance"] == originator and linked["operationId"]
+        with editing_as({"actorKind": "person", "actorSub": "another-editor"}):
+            retract_relation(client, linked, actor="another-editor")
+        removed = client.get_record("SemanticRelation", linked["id"])
+        assert removed["provenance"]["actorSub"] == "another-editor"
+        assert removed["operationId"] != linked["operationId"]
+
     def test_the_agent_tools_have_no_relation_field(self):
         from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_tools
 
