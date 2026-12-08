@@ -27,6 +27,7 @@ import json
 import math
 import re
 from collections.abc import Callable, Collection, Mapping
+from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import Any
 from types import SimpleNamespace
@@ -158,7 +159,6 @@ class StandardMarkusProjector(MarkusSiteProjector):
         self._view_cache = None
         if "css/markus-vendor.css" not in settings.chrome.stylesheets:
             files.pop("css/markus-vendor.css", None)  # a site that does not link Markus's stylesheet does not publish it
-        files[spimes.STYLESHEET] = (ASSET_DIRECTORY / "papyrus-spime.css").read_bytes()
         self._passthrough = frozenset(copy_directories(static_directory, standard.static_copy, files))
         if standard.components_css:
             files[COMPONENTS_CSS_PATH] = (ASSET_DIRECTORY / "markus-components.css").read_bytes()
@@ -2011,6 +2011,18 @@ class StandardMarkusProjector(MarkusSiteProjector):
             return True    # the data files of paged Reference lists go when their chunk does (the pages are .html and owned below)
         return key.endswith(".html") and not key.startswith(("css/", "assets/", "_"))
 
+    @cached_property
+    def _spime_stylesheet(self) -> tuple[bytes, str]:
+        body = (ASSET_DIRECTORY / "papyrus-spime.css").read_bytes()
+        return body, hashlib.sha256(body).hexdigest()[:16]
+
+    def item_assets(self, pages: Mapping[str, bytes]) -> dict[str, bytes]:
+        """Full and one-item publishes install the history stylesheet only where a rendered page links it."""
+        href = f'<link rel="stylesheet" href="{components.esc(self.policy.asset_path(spimes.STYLESHEET))}?v='.encode()
+        if any(href in body for key, body in pages.items() if key.endswith(".html")):
+            return {self.policy.asset_key(spimes.STYLESHEET): self._spime_stylesheet[0]}
+        return {}
+
     def static_files(self) -> dict[str, bytes]:
         files = {**self._static_files, **public_static_files(self._settings.public_data), **plugin_static_files(self._settings.plugins)}
         files = {self.policy.key(key): body for key, body in files.items()}
@@ -2284,7 +2296,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             html_text = html_text.replace("</body>", loader + "</body>", 1)
         if '<details class="spime"' in html_text or '<span class="spime-updated">' in html_text:
             href = components.esc(self.policy.asset_path(spimes.STYLESHEET))
-            html_text = html_text.replace("</head>", f'<link rel="stylesheet" href="{href}?v={components.esc(self.version)}">\n</head>', 1)
+            html_text = html_text.replace("</head>", f'<link rel="stylesheet" href="{href}?v={self._spime_stylesheet[1]}">\n</head>', 1)
         html_text = card_images.use_renditions(html_text, lambda: self._rendition_sources(page), self.policy.asset_root)
         if self.hooks.page_finish is not None:
             html_text = self.hooks.page_finish(html_text, page)

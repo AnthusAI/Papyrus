@@ -242,6 +242,11 @@ def _put_pages(context: ProjectionContext, report: ProjectionReport, pages: list
 def _write_item_pages(
     context: ProjectionContext, report: ProjectionReport, pages: dict[str, bytes], versions: dict[str, int | None]
 ) -> None:
+    item_assets = getattr(context.projector, "item_assets", None)
+    if item_assets:
+        assets = item_assets(pages)
+        if assets:
+            _write_static(context, report, assets)
     _put_pages(context, report, [(key, _marked(context, key, pages[key], versions.get(key)), versions.get(key), None) for key in _page_order(pages)])
 
 

@@ -62,3 +62,9 @@ Feature: A reader can inspect a story's public provenance
     And the editor only changes the table's number column from left to right alignment
     When its publisher projects the detailed history and updated date on the article
     Then opening the comparison shows the same figures aligned differently in the two versions
+
+  Scenario: A public event refreshes an existing page and its history stylesheet without saving another story version
+    Given an opted-in published story initially has no history available
+    When a public history event queues the same item for projection
+    Then the article gets its dated entry and content-versioned history stylesheet
+    And the next build picks up a changed history stylesheet without a story edit

@@ -228,3 +228,72 @@ def aligned_table(context):
 def compare_typesetting(context):
     for side, alignment in (("before", "left"), ("after", "right")):
         assert context.spime_page.xpath(f'//section[@class="spime-{side}"]//td[@style="text-align:{alignment}"][text()="$20"]')
+
+
+@given("an opted-in published story initially has no history available")
+def history_delta_setup(context):
+    from papyrus_content.projection.directory_source import DirectoryContentSource
+    from papyrus_content.projection.engine import ProjectionContext, project_all
+    from papyrus_content.projection.standard.projector import StandardMarkusProjector
+    from papyrus_content.projection.writers import LocalDirectoryWriter
+
+    class Source(DirectoryContentSource):
+        history = None
+
+        def load_spime(self, summary):
+            return self.history
+
+        def site_index(self):
+            return dataclasses.replace(super().site_index(), load_spime=self.load_spime)
+
+    site = DirectorySite(settings(), [item("town", body='Read the budget.\n\n::include{kind="spime"}\n')])
+    context.add_cleanup(site.cleanup)
+    source = Source(site.content)
+    projector = StandardMarkusProjector.from_static_directory(site.static, environ=site.environ)
+    ctx = ProjectionContext(source=source, projector=projector, writer=LocalDirectoryWriter(site.out), keep_state=False)
+    assert not project_all(ctx).errors
+    summary, = source.site_index().items
+    key, *_ = projector.item_page_paths(summary)
+    assert "papyrus-spime.css" not in site.text(key) and not (site.out / "css/papyrus-spime.css").exists()
+    context.delta = site, ctx, summary, key
+
+
+@when("a public history event queues the same item for projection")
+def history_delta_project(context):
+    from papyrus_content.projection.engine import project as project_one
+    from papyrus_content.projection.spimes import PublicActor, PublicEvent, PublicStorySpime
+    site, ctx, summary, key = context.delta
+    at = "2026-12-10T12:00:00Z"
+    ctx.source.history = PublicStorySpime("2026-12-01T12:00:00Z", None,
+        (PublicEvent("public_metadata_changed", at, "related", PublicActor("unrecorded")),), at)
+    report = project_one(ctx, summary.item_id)
+    assert not report.errors and key in report.written
+
+
+@then("the article gets its dated entry and content-versioned history stylesheet")
+def history_delta_style(context):
+    import hashlib
+    site, ctx, summary, key = context.delta
+    css = (site.out / "css/papyrus-spime.css").read_bytes()
+    digest = hashlib.sha256(css).hexdigest()[:16]
+    page = site.text(key)
+    assert f'/css/papyrus-spime.css?v={digest}' in page and "spime-related" in page and "2026-12-10" in page
+    assert ctx.source.published_item(summary.item_id).summary.version_number == summary.version_number
+
+
+@then("the next build picks up a changed history stylesheet without a story edit")
+def history_delta_stylesheet_refresh(context):
+    from unittest.mock import patch
+    from papyrus_content.projection.engine import project as project_one
+    from papyrus_content.projection.standard import projector as standard
+    site, ctx, summary, key = context.delta
+    original = site.text(key)
+    asset = "papyrus-spime.css"
+    newer = (standard.ASSET_DIRECTORY / asset).read_bytes() + b"\n/* new release */\n"
+    (site.work / asset).write_bytes(newer)
+    ctx.projector = standard.StandardMarkusProjector.from_static_directory(site.static, environ=site.environ)
+    with patch.object(standard, "ASSET_DIRECTORY", site.work):
+        report = project_one(ctx, summary.item_id)
+    assert not report.errors and site.text(key) != original
+    assert (site.out / "css" / asset).read_bytes() == newer
+    history_delta_style(context)
