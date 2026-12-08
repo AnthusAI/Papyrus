@@ -480,6 +480,18 @@ Resources:
             Condition:
               StringEquals:
                 "iam:PassedToService": "cloudformation.amazonaws.com"
+          # Cognito user pools check iam:PassRole for a group's RoleArn without the iam:PassedToService key, so the condition above never matches it (the
+          # first dedicated build, 2026-12-08, with cognito-idp listed, still failed at the admin, editor and curator groups). Only the group roles,
+          # whose names carry "Group" (CDK keeps it within the 64 characters for every Papyrus group), may be passed without the key.
+          - Sid: IamPassGroupRolesToCognito
+            Effect: Allow
+            Action: "iam:PassRole"
+            Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*Group*"
+            Condition:
+              StringEqualsIfExists:
+                "iam:PassedToService":
+                  - "cognito-idp.amazonaws.com"
+                  - "cognito-identity.amazonaws.com"
           - Sid: IamManagedPoliciesOfTheNewsroom
             Effect: Allow
             Action:
@@ -720,7 +732,7 @@ Resources:
 Outputs:
   PolicyVersion:
     Description: Bumped in the same change as any statement. A site build refuses to run when the deployed value is older than this checkout's.
-    Value: "9"
+    Value: "10"
   ExecutionPolicyArns:
     Description: The value for `cdk bootstrap --cloudformation-execution-policies` (comma-separated).
     Value: !Join [",", [!Ref AllowDataAndCompute, !Ref AllowEdgeIdentityAndIam, !Ref DenyProductNamesCompute, !Ref DenyProductNamesControl, !Ref DenyNotTheNewsroom]]

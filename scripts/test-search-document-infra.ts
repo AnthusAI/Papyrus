@@ -10,7 +10,7 @@ import { Match, Template } from "aws-cdk-lib/assertions";
 import { Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import { MAX_STREAM_READERS } from "../amplify/agents/stream-readers";
-import { addMcpTools } from "../amplify/mcp-tools/resource";
+import { addMcpTools, mcpToolsOutput } from "../amplify/mcp-tools/resource";
 import {
   allowSearchDocumentRead,
   allowSearchDocumentRelay,
@@ -132,5 +132,11 @@ assert.ok(JSON.stringify(puts[0].Resource).includes("/search/v1/stories/*") && !
 // The storage rule: editors and admins read `search/*` with their identity-pool credentials, which is how the signed-in command line reads the document.
 const storageSource = fs.readFileSync(new URL("../amplify/storage/resource.ts", import.meta.url), "utf8");
 assert.match(storageSource, /"search\/\*": \[\s*allow\.groups\(\["editor", "admin"\]\)\.to\(\["read"\]\),\s*\]/);
+
+// The tools function's entry in amplify_outputs.json holds plain values: the function construct in it made the deploy fail ("Converting circular structure to JSON").
+const toolsOutput = mcpToolsOutput(tools, {});
+assert.deepEqual(Object.keys(toolsOutput).sort(), ["allowedOrigins", "appsEnabled", "functionArn"]);
+assert.doesNotThrow(() => toolsStack.resolve(toolsOutput));
+assert.throws(() => toolsStack.resolve({ ...tools }), /circular/i, "the tools return value carries the function construct, so it must never be written out whole");
 
 console.log("search document infrastructure: ok");
