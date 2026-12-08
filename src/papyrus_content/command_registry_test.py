@@ -424,8 +424,8 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
     from .command_registry import CLI_ANY, EDITORIAL, GRAMMAR, OPERATOR_WRITE, SYSTEM_READ
 
     for verb in GRAMMAR:
-        if verb.cli_function:   # a command-line command wraps an old function: it has no registered command and always writes
-            assert verb.lane in (OPERATOR_WRITE, CLI_ANY) and verb.route == "" and verb.access == "write", verb.words
+        if verb.cli_function:   # a command-line command wraps an old function: it has no registered command and declares whether it writes
+            assert verb.lane in (OPERATOR_WRITE, CLI_ANY) and verb.route == "" and isinstance(verb.writes, bool) and verb.access == ("write" if verb.writes else "read"), verb.words
             continue
         assert verb.lane in (EDITORIAL, OPERATOR_WRITE, SYSTEM_READ)   # knowledge concepts merge is an operator write; a system read is for the site's admin group
         assert verb.lane != SYSTEM_READ or (verb.noun == "system" and verb.access == "read")

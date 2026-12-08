@@ -3,6 +3,7 @@
 The editorial verbs run on the hosted tools too; a verb that only a person may run (wake, redirect, wake-overdue, pause, resume, undo-run) is refused an agent with
 ``human_required``. The Deploy verbs are command-line commands that pass the words after them, unparsed, to the function they always ran; ``--help`` on one prints the text here.
 """
+from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Group, Positional, Verb, RID
 
 GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", ("Discover", "Run & Steer", "Deploy"), cli_migrated=True)
@@ -63,50 +64,49 @@ _EXAMPLE_FLAGS = {
 }
 
 
-def _wrapped(words: str, function: str, summary: str, help_text: str, lane: str = OPERATOR_WRITE) -> Verb:
+def _wrapped(words: str, function: str, summary: str, help_text: str, *, lane: str, writes: bool) -> Verb:
     """A Deploy command: the words after it go, unparsed, to the function it always ran."""
-    return Verb("", "procedures", words, "Deploy", summary, f"{help_text} The words after the command are passed through unchanged.",
-                (f"papyrus procedures {words} {_EXAMPLE_FLAGS.get(words, '')}".strip(),), lane=lane, cli_function=function)
+    return wrapped("procedures", words, function, "Deploy", summary, help_text, _EXAMPLE_FLAGS.get(words, ""), lane=lane, writes=writes)
 
 
 _DEFINITIONS = "agent_definitions.cli:"
 VERBS += (
     _wrapped("validate-definitions", f"{_DEFINITIONS}validate_command", "Check a folder of agent definition files offline.",
              "Usage: --dir DIR [--core DIR]. Checks the definition files (one <id>.yaml each) with no network, sign-in or model: every line of the template filled, known operations and responsibilities, "
-             "and a site that only adds to a core definition. Exits 2 when any is refused, naming each by definition and line.", CLI_ANY),
+             "and a site that only adds to a core definition. Exits 2 when any is refused, naming each by definition and line.", lane=CLI_ANY, writes=False),
     _wrapped("apply-definitions", f"{_DEFINITIONS}apply_command", "Apply the agent definitions to the site, as its deploy does.",
              "Usage: [--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]. Each definition becomes the registered copy on an automation named for it (created "
-             "disabled when the site has none); one gone from Git is retired. It never writes the agent policy. --check exits 2 when anything differs from Git."),
+             "disabled when the site has none); one gone from Git is retired. It never writes the agent policy. --check exits 2 when anything differs from Git.", lane=OPERATOR_WRITE, writes=True),
     _wrapped("sync-schedules", f"{_DEFINITIONS}schedules_command", "Make the site's schedule group agree with the applied definitions.",
-             "Usage: --brand BRAND [--dry-run | --check]. One scheduler entry for each switched-on agent that names a schedule, and none that no agent names. --check exits 2 on any difference."),
+             "Usage: --brand BRAND [--dry-run | --check]. One scheduler entry for each switched-on agent that names a schedule, and none that no agent names. --check exits 2 on any difference.", lane=OPERATOR_WRITE, writes=True),
     _wrapped("write-listeners", f"{_DEFINITIONS}listeners_command", "Write the site's listener index from the agent definitions.",
-             "Usage: [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]. One small document that says which agents listen for which change; the deploy writes it right after sync-schedules."),
+             "Usage: [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]. One small document that says which agents listen for which change; the deploy writes it right after sync-schedules.", lane=OPERATOR_WRITE, writes=True),
     _wrapped("set-rung", f"{_DEFINITIONS}set_rung_command", "Set how far one agent may go on this site.",
              "Usage: --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]. Writes the rung into the agent policy as a new version with who, when and why; admin who is a "
-             "person only. A dry run unless --apply.", CLI_ANY),
+             "person only. A dry run unless --apply.", lane=CLI_ANY, writes=True),
     _wrapped("set-budget", f"{_DEFINITIONS}set_budget_command", "Set the site's AI budget, or one agent's budget for a run.",
              "Usage: --amount USD --period day|week|month --reason TEXT [--apply]; or --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]. Admin who is a person only. A dry run unless --apply.",
-             CLI_ANY),
+             lane=CLI_ANY, writes=True),
     _wrapped("show-evidence", f"{_DEFINITIONS}evidence_command", "Show the evidence for raising an agent's rung.",
              "Usage: --id AGENT [--target SHARE] [--all-rungs] [--dir DIR] [--core DIR]. From the decisions people recorded on what the agent proposed: how many were accepted, changed or "
-             "rejected, the agreement with its 95% interval, and whether it is ready to promote. Reads only.", CLI_ANY),
-    _wrapped("seed-required", "newsroom_commands:newsroom_seed_required_procedures", "Register the procedures every site needs.", "Takes the flags it always took."),
+             "rejected, the agreement with its 95% interval, and whether it is ready to promote. Reads only.", lane=CLI_ANY, writes=False),
+    _wrapped("seed-required", "newsroom_commands:newsroom_seed_required_procedures", "Register the procedures every site needs.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=True),
     _wrapped("register", "site_procedures:procedures_register", "Register a Tactus procedure file on the site.",
-             "Usage: --file PATH.tac --key PROCEDURE_KEY [--root DIR] [--title TEXT] [--description TEXT] [--dry-run] [--json]."),
-    _wrapped("check-wake-guard", "wake_guard_check:procedures_check_wake_guard", "Check that every procedure that wakes an agent has its wake guard.", "Takes the flags it always took."),
-    _wrapped("convert-run-bodies", "run_body_conversion:procedures_convert_run_bodies", "Move old run bodies to the stored form.", "Takes the flags it always took."),
-    _wrapped("execute-tactus", "papyrus.operator.group_commands:procedures_execute_tactus", "Run a Tactus procedure here.", "Takes the flags it always took."),
-    _wrapped("check-backend-node-scripts", "policy_checks:check_backend_node_scripts", "Check the backend's Node scripts against the policy.", "Takes the flags it always took; it reads only."),
-    _wrapped("check-reference-action-contract", "policy_checks:check_reference_action_contract", "Check the Reference action contract.", "Takes the flags it always took; it reads only."),
+             "Usage: --file PATH.tac --key PROCEDURE_KEY [--root DIR] [--title TEXT] [--description TEXT] [--dry-run] [--json].", lane=OPERATOR_WRITE, writes=True),
+    _wrapped("check-wake-guard", "wake_guard_check:procedures_check_wake_guard", "Check that every procedure that wakes an agent has its wake guard.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=False),
+    _wrapped("convert-run-bodies", "run_body_conversion:procedures_convert_run_bodies", "Move old run bodies to the stored form.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=True),
+    _wrapped("execute-tactus", "papyrus.operator.group_commands:procedures_execute_tactus", "Run a Tactus procedure here.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=True),
+    _wrapped("check-backend-node-scripts", "policy_checks:check_backend_node_scripts", "Check the backend's Node scripts against the policy.", "Takes the flags it always took; it reads only.", lane=OPERATOR_WRITE, writes=False),
+    _wrapped("check-reference-action-contract", "policy_checks:check_reference_action_contract", "Check the Reference action contract.", "Takes the flags it always took; it reads only.", lane=OPERATOR_WRITE, writes=False),
     _wrapped("create-automation", "automations:create_command", "Create an automation record.",
-             "Takes the flags it always took (--title, --procedure, --trigger and the rest); it writes unless --dry-run is given."),
-    _wrapped("update-automation", "automations:update_command", "Change an automation record.", "Usage: --id AUTOMATION_ID and the fields to change; it writes unless --dry-run."),
+             "Takes the flags it always took (--title, --procedure, --trigger and the rest); it writes unless --dry-run is given.", lane=OPERATOR_WRITE, writes=True),
+    _wrapped("update-automation", "automations:update_command", "Change an automation record.", "Usage: --id AUTOMATION_ID and the fields to change; it writes unless --dry-run.", lane=OPERATOR_WRITE, writes=True),
     _wrapped("adopt", "automations:adopt_command", "Name the standing responsibility an automation fills.",
-             "Usage: --id AUTOMATION_ID --responsibility KEY [--dry-run] [--json]. The runner then enforces the agent policy for it; admin who is a person, and it sets no rung.", CLI_ANY),
+             "Usage: --id AUTOMATION_ID --responsibility KEY [--dry-run] [--json]. The runner then enforces the agent policy for it; admin who is a person, and it sets no rung.", lane=CLI_ANY, writes=True),
     _wrapped("list-attention", "automations:list_attention_command", "List the runs that need a person.",
-             "Usage: [--json]. The runs that failed or whose outcome is unknown and are not yet acknowledged, oldest first (one indexed read).", CLI_ANY),
+             "Usage: [--json]. The runs that failed or whose outcome is unknown and are not yet acknowledged, oldest first (one indexed read).", lane=CLI_ANY, writes=False),
     _wrapped("acknowledge-run", "automations:acknowledge_command", "Take one run off the attention list.",
-             "Usage: --run RUN_ID [--dry-run] [--json]. Clears its attention key; the run stays as history.", CLI_ANY),
+             "Usage: --run RUN_ID [--dry-run] [--json]. Clears its attention key; the run stays as history.", lane=CLI_ANY, writes=True),
 )
 
 FORMER = (
