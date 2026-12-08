@@ -223,10 +223,13 @@ def test_the_command_needs_a_site_and_a_known_role():
         items_commands.items_link_references(["--site", "x", "--role", "loves"])
 
 
-def test_the_papyrus_command_routes_items_link_references(monkeypatch):
+def test_the_papyrus_command_routes_stories_backfill_reference_links(monkeypatch):
+    from papyrus import cli as papyrus_cli
+
     calls = []
     monkeypatch.setattr(items_commands, "items_link_references", lambda flags: calls.append(flags))
-    cli_module.dispatch("items", "link-references", ["--site", "x"])
+    monkeypatch.setattr("papyrus_content.env.load_dotenv", lambda *a, **k: None)
+    assert papyrus_cli.main(["--allow-cross-root", "--auth", "iam", "stories", "backfill-reference-links", "--site", "x"]) == 0
     assert calls == [["--site", "x"]]
 
 

@@ -1,10 +1,12 @@
 """The ``papyrus knowledge`` commands."""
 from ._text import tolerant
 from ..command_registry import Former, Group, Positional, Verb, OPERATOR_WRITE, RID, QUERY, PAGE_HELP
+from ._wrapped import wrapped
 
-GROUP = Group("knowledge", "Knowledge & Distribution", "The newsroom's shared knowledge: Concepts, sections and relations.", ("Discover", "Curate", "Structure"),
+GROUP = Group("knowledge", "Knowledge & Distribution", "Concepts, sections, doctrine and relations.", ("Discover", "Curate", "Structure"),
               {"proposals": "Concepts, topic clusters and relations waiting for a decision.", "concepts": "Concepts that tag Stories and References.",
-               "sections": "The site's sections.", "relations": "Relations between Concepts."}, cli_migrated=True)
+               "sections": "The site's sections.", "relations": "Relations between Concepts.",
+               "doctrine": "The publication's mission and policy."}, cli_migrated=True)
 
 REVISION_FLAG = {"expectedRevision": "revision"}
 CONCEPT = Positional("concept", "concept")
@@ -70,6 +72,35 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus knowledge relations list --concept city-council", "papyrus knowledge relations list --state accepted --concept city-council"), sub_noun="relations", cli_flags={"all": "all"}),
 )
 
+# --- remaining editorial groups (PPY-e509d3): the section and doctrine editing that ran as the old ``sections`` group ---
+_SECTIONS_EDITING = "section_editing:"
+_SECTION_CONCEPTS = "section_concepts:"
+_CONCEPT_FLAGS = "--section S --concept NAME [--note TEXT] [--create] [--display-name TEXT] [--dry-run]"
+VERBS += (
+    wrapped("knowledge", "import-from-file", "newsroom_commands:newsroom_import_sections", "Structure", "Create the sections a seed file lists that the site lacks.",
+            "Usage: [--config FILE] [--tenant ID]. Reads the section seed file and adds each section the site lacks. A section that exists is never changed.",
+            "--config corpora/newsroom-sections.yml", sub_noun="sections"),
+    wrapped("knowledge", "update", f"{_SECTIONS_EDITING}sections_update", "Structure", "Change a section's mission, policy, guidance or whether it shows.",
+            "Usage: --id SECTION [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]. "
+            "It writes unless --dry-run is given.", "--id security --editorial-policy-file policy.md --dry-run", sub_noun="sections"),
+    wrapped("knowledge", "list-concepts", f"{_SECTION_CONCEPTS}sections_list_concepts", "Structure", "List a section's core concepts.",
+            "Usage: --section S. The core concepts every agent working in that section knows. It reads only.", "--section security", sub_noun="sections"),
+    wrapped("knowledge", "link-concept", f"{_SECTION_CONCEPTS}sections_link_concept", "Structure", "Add a core concept to a section.",
+            f"Usage: {_CONCEPT_FLAGS}. NAME is a name, an alias, a hashtag or a node key; an unknown name fails unless --create makes the concept. It writes unless --dry-run is given.",
+            "--section security --concept city-council --dry-run", sub_noun="sections"),
+    wrapped("knowledge", "unlink-concept", f"{_SECTION_CONCEPTS}sections_unlink_concept", "Structure", "Remove a core concept from a section.",
+            "Usage: --section S --concept NAME [--dry-run]. It writes unless --dry-run is given.", "--section security --concept city-council --dry-run", sub_noun="sections"),
+    wrapped("knowledge", "translate-labels", "section_labels:sections_labels", "Structure", "Translate section names and descriptions into other languages.",
+            "Usage: (--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]. Needs AWS "
+            "credentials, so run it as papyrus --auth iam knowledge sections translate-labels. A clean label is current; a held one raises a review request.",
+            "--language es-419 --dry-run", sub_noun="sections", lane=OPERATOR_WRITE),
+    wrapped("knowledge", "import-from-file", "newsroom_commands:newsroom_import_doctrine", "Structure", "Create the doctrine records a seed file lists that the site lacks.",
+            "Usage: --config FILE. One-time import of the publication's mission and policy: it creates what is absent and never touches what exists.",
+            "--config corpora/publication-doctrine.yml", sub_noun="doctrine"),
+    wrapped("knowledge", "update", f"{_SECTIONS_EDITING}doctrine_update", "Structure", "Set the publication's mission or policy from a Markdown file.",
+            "Usage: --kind mission|policy --file MD [--dry-run]. It writes unless --dry-run is given.", "--kind mission --file mission.md --dry-run", sub_noun="doctrine"),
+)
+
 # The second words the old dispatch still serves for this group until their own slices move them. ``concepts`` is a grammar noun now, so only its old
 # relation-maintenance commands (three words) are listed.
 LEGACY_ROUTES = (
@@ -88,6 +119,13 @@ FORMER = (
     Former("knowledge clusters reject", ("knowledge proposals reject",)),
     Former("knowledge relations accept", ("knowledge proposals approve",)),
     Former("knowledge relations reject", ("knowledge proposals reject",)),
+    # --- remaining editorial groups (PPY-e509d3): the old sections group ---
+    Former("sections", (), "is gone. Its editing commands are papyrus knowledge sections and papyrus knowledge doctrine; its maintenance commands are papyrus system content and papyrus system messages."),
+    Former("sections import", ("knowledge sections import-from-file",)), Former("sections update", ("knowledge sections update",)),
+    Former("sections concepts", ("knowledge sections list-concepts", "knowledge sections link-concept", "knowledge sections unlink-concept")),
+    Former("sections labels", ("knowledge sections translate-labels",)), Former("sections import-doctrine", ("knowledge doctrine import-from-file",)),
+    Former("sections doctrine", ("knowledge doctrine update",)),
+    # --- end remaining editorial groups ---
 )
 
 

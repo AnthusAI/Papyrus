@@ -345,7 +345,7 @@ available.
   update fails or drift is suspected, run:
 
   ```bash
-  poetry run papyrus sections recount-summary
+  poetry run papyrus system content recount-newsroom-summary
   ```
 
 - Do not store raw source text in `Message.summary`, `Message` payloads, or

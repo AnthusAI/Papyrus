@@ -137,7 +137,7 @@ the worker must update the Newsroom aggregate snapshot in the same logical
 operation or run an explicit correction pass:
 
 ```bash
-poetry run papyrus sections recount-summary
+poetry run papyrus system content recount-newsroom-summary
 ```
 
 Use the shared summary delta helpers and `updateNewsroomSummary` integration

@@ -125,7 +125,7 @@ poetry run papyrus references decide-relevance --apply --doctrine <path>    # de
 > The dry run keeps the default but prints which doctrine file it would use and
 > that file's first mission line (`references decide-relevance doctrine default
 > <path> <line>`), so check it names your site before you apply. The same guard
-> covers `references decide-site-sections --apply`, and `sections import-doctrine`
+> covers `references decide-site-sections --apply`, and `knowledge doctrine import-from-file`
 > requires an explicit `--config <path>`.
 
 Run it after research intake (`assignments research-intake-now --apply`) and on
@@ -750,7 +750,7 @@ two tenants with different Sections each have a cyclotron with only their own
 classifiers and one tenant's sweep never supersedes the other's decisions. The
 steering config, including the decision model and `approvedProofPath`, is
 shared. A tenant with no Sections is refused with the command that seeds them:
-`papyrus newsroom import-sections --tenant <id>`.
+`papyrus knowledge sections import-from-file --tenant <id>`.
 
 - One `decide` per pending Reference answers every classifier. Each answer is
   its own current `SemanticRelation` with predicate `site_decision_is` and

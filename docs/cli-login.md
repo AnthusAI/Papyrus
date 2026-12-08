@@ -247,7 +247,7 @@ the process names another lane. The CLI never picks AWS credentials by itself (P
 
 `--auth` is read only in the leading position, like `--site` (they combine in either
 order: `papyrus --auth iam --site <site> <group> <command>`); a `--auth` after the command's
-name keeps that command's own meaning (`home-page snapshot --auth user|iam`,
+name keeps that command's own meaning (`system pages write-home-page-snapshot --auth user|iam`,
 `system content export-published --auth guest`).
 
 **Who must declare the operator lane.** Anything that runs `papyrus`, or imports the engine
@@ -280,7 +280,7 @@ An editor's token can read the concepts and links of a site and write none of th
 
 | Command | Route |
 | --- | --- |
-| `papyrus sections concepts add --section S --concept NAME --create [--display-name TEXT]` | `createEditorConcept(name, displayName)` |
+| `papyrus knowledge sections link-concept --section S --concept NAME --create [--display-name TEXT]` | `createEditorConcept(name, displayName)` |
 | `papyrus knowledge entities accept\|reject\|rename\|alias\|describe\|accept-description\|page --key K --actor ai\|human ...` | `applyKnowledgeReview(patches)` |
 | `papyrus knowledge entities link --key A --to B --note TEXT` | `createConceptLink` (the words are required) |
 | `papyrus references link --reference R (--to-reference R2 \| --concept NAME [--create]) [--predicate P] [--note TEXT]` | `createReferenceLink` |
@@ -316,8 +316,8 @@ login to run a newsroom command from any directory. The CLI chooses the site in 
 4. **An `amplify_outputs.json`** that names an endpoint (`PAPYRUS_SITE_ROOT`, the working directory, the Papyrus root), as it always did.
 5. **The only signed-in site.** With several signed in and none chosen, the error lists them and shows the flag; the CLI never guesses.
 
-The flag is a leading global because a trailing `--site` already means something else for several commands (`items link-references`
-and `references auto-accept` take a publication key, `references search` takes a host, `home-page snapshot` takes a key). Only
+The flag is a leading global because a trailing `--site` already means something else for several commands (`stories backfill-reference-links`
+and `references auto-accept` take a publication key, `references search` takes a host, `system pages write-home-page-snapshot` takes a key). Only
 the leading position is read as the global choice; those commands keep their own option. A token still goes only to the
 registered site that owns the endpoint, as in [How a request picks its session](#how-a-request-picks-its-session).
 

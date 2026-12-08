@@ -60,7 +60,7 @@ class Step:
 
 
 STEPS: tuple[Step, ...] = (
-    Step("choose", "idea", "Editor agent or a person", "Choose the idea", "papyrus ideas select --section <section>", LIVE, False,
+    Step("choose", "idea", "Editor agent or a person", "Choose the idea", "papyrus ideas choose-for-sections --section <section>", LIVE, False,
          "The editor agent picks few, under a rate limit. A person can pick by hand with stories assign-research, or undo a pick by moving the Story back."),
     Step("direction", "assignment", "Editor", "Give the research direction",
          "papyrus stories assign-research --story {story} --direction-file direction.md", LIVE, False,

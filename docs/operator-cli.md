@@ -205,12 +205,36 @@ These four moved to the grammar (PPY-9ee137, PPY-7f1d9e), and `papyrus ops` is g
 | `ops content list`, `seed-edition`, `markus-derive`, `import-markus`, `export-published`, `copy-backend`, `convert-bodies`, `adopt-tenant-data`, `backfill-tenant-id` | `system content list-published`, `seed-edition`, `derive-markus`, `import-markus`, `export-published`, `copy-backend`, `convert-bodies`, `adopt-tenant-data`, `backfill-tenant-id` |
 | `ops content publish`, `unpublish`, `refresh` | `stories publish`, `unpublish`, `refresh-page` (the stories slice) |
 | `ops corpora status`, `worker-bootstrap`, `sync-from-cloud`, `sync-to-cloud`, `ops site copy` | `system corpora check-local` (the local steering check; `system corpora status` reads the site's corpora), `bootstrap-worker`, `sync-from-cloud`, `sync-to-cloud`, `system site copy` |
-| `ops categories`, `ops relations`, `ops messages` | `knowledge topics`, `knowledge concepts import-types`, `backfill` and `labels`, `messages` |
+| `ops categories`, `ops relations`, `ops messages` | `knowledge topics`, `knowledge concepts import-types`, `backfill` and `labels`, `system messages` |
 
 - **Operator commands of `system`** take every word after the verb unchanged (`--json`, `--help` and all), exactly as the command they replaced did; `--help` is answered first, with no credentials and no site, and never runs the command. They need `papyrus --auth iam`, except one that names its own lane, such as `system content export-published --auth guest`.
 - **`--version-id` and `--revision`** replace `--expected-current-version-id` and the language settings' `--dry-run`-only editing: `guidelines save-version` and `save-files` quote the version-id `show` printed, `set-languages` quotes the revision `list-languages` printed, and a stale one is refused.
 - **Commands that run on this machine** (`figures render`, `show-directive`, `localize`, `save-variant`, `show-rules`, `show-primitives` and `guidelines check-files`) need no site and no sign-in until they read the site's design system or rules.
 - A figure command that finds problems, and `guidelines check-files` when an error rule finds something, exits 1.
+
+### ideas, editions, videos, readers and the other editorial commands
+
+Four groups moved whole to the grammar: `ideas`, `editions`, `videos` and a new `readers` group, which takes in the old `proposals` commands and `reader feedback export` (a top-level `proposals` beside `knowledge proposals` invited mistakes). The rest joined existing groups. An old route answers with its new words and runs nothing; every command still passes the words after it, unchanged, to the function it always ran, on the lane it always ran on (signed in with `papyrus login`, or AWS credentials with `papyrus --auth iam`), apart from the two that need `--auth iam`: `stories backfill-reference-links` and `knowledge sections translate-labels`.
+
+| Was | Now |
+|---|---|
+| `ideas digest`, `synthesize`, `trends`, `monitor-stories`, `migrate-proposals`, `labels`, `select` | `ideas write-digest`, `generate-from-digest`, `generate-from-trends`, `generate-from-monitors`, `convert-old-proposals`, `export-decisions`, `choose-for-sections` |
+| `videos seed` (`render` and `attach` keep their words) | `videos render-lead-stories` |
+| `proposals create`, `list`, `show`, `transition` | `readers file-proposal`, `list-proposals`, `show-proposal`, `move-proposal` |
+| `proposals approve`, `decline`, `override`, `pin`, `unpin`, `hold`, `release` | `readers approve-proposal`, `decline-proposal`, `override-proposal`, `pin-proposal`, `unpin-proposal`, `hold-proposal`, `release-proposal` |
+| `proposals exclude-votes`, `undo-exclusion`, `needs-a-look`, `publish`; `reader feedback export` | `readers exclude-votes`, `restore-votes`, `list-vote-alerts`, `publish-proposals`, `export-feedback` |
+| `ratings set`, `suggest`, `confirm`, `suggestions-review` | `stories set-rating` (it quotes the `--version-id` and `--revision` that `stories show` printed), `suggest-rating`, `confirm-rating`, `raise-rating-review` |
+| `items link-references` | `stories backfill-reference-links` (operator) |
+| `sections import`, `update`, `concepts`, `labels` | `knowledge sections import-from-file`, `update`, `list-concepts`, `link-concept` and `unlink-concept`, `translate-labels` (operator) |
+| `sections import-doctrine`, `doctrine set` | `knowledge doctrine import-from-file`, `update` |
+| `sections recount-summary`, `backfill-feed-fields`, `backfill-operational-indexes`, `prune-attachments`, `repair-message-status` | `system content recount-newsroom-summary`, `backfill-feed-fields`, `backfill-operational-indexes`, `prune-attachments`, and `system messages repair-status` |
+| `messages export-legacy-comments`, `import-legacy-comments`, `scrub-inline-content`, `backfill-message-body`, `backfill-note-message-body`, `migrate-insights-to-notes` | `system messages export-legacy-comments`, `import-legacy-comments`, `scrub-inline-content`, `backfill-bodies`, `backfill-note-bodies`, `convert-insights-to-notes` |
+| `messages list`, `messages handle` | `reviews list-submissions`, `reviews mark-submission-handled` |
+| `home-page snapshot`, `batch register-catalog`, `batch enrich-references`, `publication init` | `system pages write-home-page-snapshot`, `system corpora register-catalog-in-batches`, `system corpora enrich-references-in-batches`, `system site create-publication` |
+
+- **An agent suggests and a person confirms.** `stories suggest-rating` and `stories confirm-rating` run on the hosted `papyrus_write` tool too (they run the rating operations): an agent's suggestion is recorded beside the rating and never in it, and an agent's `confirm-rating` is refused as a person's decision.
+- **`--site` after one of these commands** is the command's own flag (`ideas generate-from-monitors --site shipped` names a publication, `stories backfill-reference-links --site KEY` a corpus); only a leading `papyrus --site SITE` chooses the signed-in site.
+- The generated operation table (`lib/images/operations.generated.ts`, `images/cli_generated.py`) still carries the old `papyrus ratings ...` words; regenerating it is a follow-up.
 
 ## Creating stories and discovering commands
 
@@ -222,7 +246,7 @@ These four moved to the grammar (PPY-9ee137, PPY-7f1d9e), and `papyrus ops` is g
 
 `papyrus stories suggest-associations (--story LINEAGE|SLUG | --reference ID) [--kinds articles,posts,references] [--limit N] [--json]` (read only, no embedding key needed) builds one query from the item's own title, summary and opening words, finds the accepted concepts that text names (name, alias or #hashtag as whole words, ranked by rarity and position; by meaning too when an embedding key and vector index exist), seeds `suggest-links` with them so an untagged item still gets related articles, posts and References, and prints the exact `link-concept` / `link-story` command for each. See [Suggesting related content](story-reporting.md).
 
-`papyrus items link-references --site KEY [--role consulted|cited|based_on] [--json] [--dry-run]` links the stories whose text already links to a Reference's address to that Reference (see [Stories based on a Reference](reference-curation-pipeline.md#6a-stories-based-on-a-reference-core-rules)); it writes unless `--dry-run`.
+`papyrus stories backfill-reference-links --site KEY [--role consulted|cited|based_on] [--json] [--dry-run]` links the stories whose text already links to a Reference's address to that Reference (see [Stories based on a Reference](reference-curation-pipeline.md#6a-stories-based-on-a-reference-core-rules)); it writes unless `--dry-run`.
 
 `papyrus references duplicates [--format text|json] [--groups] [--skip-text-hashes]` is a read-only report of duplicate References in the publication the CLI is configured for. It groups current References that share an identity key (canonical URL, arXiv id, DOI, captured-text hash; [the identity gate](automated-processes.md#reference-identity-the-one-gate-for-every-path-that-creates-a-reference)) and counts same-title groups as candidates, never as duplicates. `--format json` prints the counts and every group's members; `--groups` adds them to the text output; `--skip-text-hashes` skips reading the attachments. It writes nothing. Spec: `features_backend/references/reference-identity.feature`.
 
@@ -251,7 +275,7 @@ These four moved to the grammar (PPY-9ee137, PPY-7f1d9e), and `papyrus ops` is g
 
 `papyrus references retire-junk-suggestions [--execute]` lists the open vector-made concept suggestions whose concept is an author or a bookkeeping node (comment, rating, relevance, coverage, editorial form). It writes nothing without `--execute`; with it, each is marked rejected (by `auto:cleanup`, reason `not_a_concept`), so it leaves the queue and is not offered again. Nothing is deleted.
 
-`papyrus stories create --title TEXT [--type article|post|...] [--section KEY] [--stage idea|assignment|reporting] [--summary TEXT] [--brief TEXT] [--reference ID ...] [--with-assignment]` mints a content item at the chosen stage (default `idea`) without opening an Assignment (each `--reference` is a Reference the story is based on, linked `based_on`); `--with-assignment` also opens the `reporting.candidate` Assignment on it (the same path as `papyrus assignments create <story> --kind reporting`). `reporting create`, `research create` and the `run` commands resolve the corpus from the backend's canonical publication corpus when `--corpus-key` is omitted (`papyrus publication init` creates it on a fresh backend).
+`papyrus stories create --title TEXT [--type article|post|...] [--section KEY] [--stage idea|assignment|reporting] [--summary TEXT] [--brief TEXT] [--reference ID ...] [--with-assignment]` mints a content item at the chosen stage (default `idea`) without opening an Assignment (each `--reference` is a Reference the story is based on, linked `based_on`); `--with-assignment` also opens the `reporting.candidate` Assignment on it (the same path as `papyrus assignments create <story> --kind reporting`). `reporting create`, `research create` and the `run` commands resolve the corpus from the backend's canonical publication corpus when `--corpus-key` is omitted (`papyrus system site create-publication` creates it on a fresh backend).
 
 `papyrus stories set-type --story LINEAGE --type article|post|... [--dry-run]` changes the type of a story that is not published yet (a draft, idea or in review). `--type` on `create` and on `set-type` is a lowercase name that is not a system type and not `untyped`; when the site's own list is known (a `projection.json` in `PAPYRUS_SITE_STATIC_DIR`, or in `./web` of a site checkout) it must be one the site offers, and with no list the name is accepted with a note. A story created with no type and no site default is `untyped` and cannot be published until it has one; `create` warns when it made one. A published story is refused: the address of its page depends on its type. Spec: `features_backend/stories/story-type-flag.feature`.
 

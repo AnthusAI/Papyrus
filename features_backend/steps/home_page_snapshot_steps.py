@@ -356,7 +356,7 @@ def stored_at(context, key: str) -> None:
     assert context.site.writer.get(key) is not None, sorted(context.site.tree)
 
 
-@when("papyrus home-page snapshot --dry-run runs against an empty output directory")
+@when("papyrus system pages write-home-page-snapshot --dry-run runs against an empty output directory")
 def cli_dry_run(context) -> None:
     context.output_directory = tempfile.TemporaryDirectory()
     context.add_cleanup(context.output_directory.cleanup)
@@ -445,7 +445,7 @@ def bytes_unchanged(context, key: str) -> None:
     assert context.site.writer.get(key) == context.before_bytes[key]
 
 
-@when("papyrus home-page snapshot runs against an output directory with a static directory that holds no projection.json")
+@when("papyrus system pages write-home-page-snapshot runs against an output directory with a static directory that holds no projection.json")
 def cli_without_projection(context) -> None:
     context.output_directory = tempfile.TemporaryDirectory()
     context.add_cleanup(context.output_directory.cleanup)
@@ -461,7 +461,7 @@ def cli_refused(context) -> None:
     assert context.refused_path in context.cli_error or Path(context.refused_path).resolve().as_posix() in context.cli_error, context.cli_error
 
 
-@when("papyrus home-page snapshot --dry-run runs against the home-page fixture site")
+@when("papyrus system pages write-home-page-snapshot --dry-run runs against the home-page fixture site")
 def cli_dry_run_fixture_site(context) -> None:
     context.output_directory = tempfile.TemporaryDirectory()
     context.add_cleanup(context.output_directory.cleanup)

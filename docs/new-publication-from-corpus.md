@@ -150,7 +150,7 @@ duplicate extracted text into a second canonical location.
      --output .papyrus-runs/<run-id>/sandbox-steering.yml
 
    poetry run papyrus knowledge topics import-config --config <steering.yml>
-   poetry run papyrus sections import --config corpora/example-newsroom-sections.yml
+   poetry run papyrus knowledge sections import-from-file --config corpora/example-newsroom-sections.yml
    poetry run papyrus knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml
    ```
 
@@ -444,8 +444,8 @@ Use attachment pruning after hard resets, failed clone experiments, or manual
 repair work. Dry-run is default:
 
 ```bash
-poetry run papyrus sections prune-attachments
-poetry run papyrus sections prune-attachments
+poetry run papyrus system content prune-attachments
+poetry run papyrus system content prune-attachments
 ```
 
 `prune-attachments` removes two classes of maintenance garbage: attachment

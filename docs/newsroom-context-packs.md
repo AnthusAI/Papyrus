@@ -54,9 +54,9 @@ A site rule is a small guideline kind that belongs to the publication alone (no 
 An editor lists, for each section, the concepts it should be especially aware of (for example the confinement problem and the containment problem in a security section). The list is the `coreConcepts` field of the section: `{conceptLineageId, note, addedBy, addedAt}` for each concept. A site whose data API predates the field reads as having none.
 
 ```bash
-papyrus sections concepts --section <section>
-papyrus sections concepts add --section <section> --concept "containment problem" --note "why it matters here" [--create] [--dry-run]
-papyrus sections concepts remove --section <section> --concept "#containment-problem"
+papyrus knowledge sections list-concepts --section <section>
+papyrus knowledge sections link-concept --section <section> --concept "containment problem" --note "why it matters here" [--create] [--dry-run]
+papyrus knowledge sections unlink-concept --section <section> --concept "#containment-problem"
 ```
 
 A concept is named by its name, an alias, a `#hashtag` or its node key; it must be current and not rejected. An unknown name fails unless `--create`, which makes an `editor_concept` node as typing its hashtag in the console does (`scripts/fixtures/editor-concept-vectors.json` keeps the two writers identical), through the site's `createEditorConcept` route, so it works on a signed-in session with no AWS login. The name keeps the capitals typed (`"Information flow control"`, `"Non-interference"`); a `#hashtag` or a bare lower-case slug reads with spaces, and `--display-name "Non-interference"` gives other words with the same letters. Writes happen by default; `--dry-run` previews, and `--help` sends nothing.

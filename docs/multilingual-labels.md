@@ -34,7 +34,7 @@ by default).
 
 ## Finding a concept by name
 
-`stories link-concept`, `references link-concept`, `sections concepts`, `links` and `knowledge concepts related` find a concept with `entity_labels.lookup.find_concepts`:
+`stories link-concept`, `references link-concept`, `knowledge sections list-concepts`, `links` and `knowledge concepts related` find a concept with `entity_labels.lookup.find_concepts`:
 an exact node key, else the name in the caller's language and then the site's primary language (a name, another name or a hashtag are all label rows), else the
 hashtag spelling of the typed words. Each reading is one index query. None of them lists the concept table. When no concept is found the error points at
 `papyrus knowledge concepts search`, which finds by meaning and by words (and still reads the catalogue, because a substring search cannot use an exact index).
@@ -54,7 +54,7 @@ A pinned label (a person's wording) is never overwritten, and a label made from 
 
 ### Sections
 
-`papyrus --auth iam sections labels --language es-419 --language zh-Hans --descriptions-file web/sections.json` names every enabled section: its title and the description from the site's sections file. The projection reads the current labels of each public language and lays them over that language's interface strings as `section.<id>.label` and `section.<id>.description`, so the kicker, the home groups, the section headings and the navigation show the language's own name. A held, stale or missing label gives no words: the page shows what it showed before (a key the language's strings file has, or the original marked as such), never an unchecked name.
+`papyrus --auth iam knowledge sections translate-labels --language es-419 --language zh-Hans --descriptions-file web/sections.json` names every enabled section: its title and the description from the site's sections file. The projection reads the current labels of each public language and lays them over that language's interface strings as `section.<id>.label` and `section.<id>.description`, so the kicker, the home groups, the section headings and the navigation show the language's own name. A held, stale or missing label gives no words: the page shows what it showed before (a key the language's strings file has, or the original marked as such), never an unchecked name.
 
 The names live in the site's store, not in `web/strings/<tag>.json`. A string in that file with the same key is overridden by the label, so remove such copies when a label exists.
 

@@ -373,7 +373,7 @@ export function NotificationCenter({
   }, [actorLabel, api, keep, markRead]);
 
   /**
-   * One row of the rating agent's daily review. A rating is the person's own, written first through `setItemStars` (the path `papyrus ratings confirm`
+   * One row of the rating agent's daily review. A rating is the person's own, written first through `setItemStars` (the path `papyrus stories confirm-rating`
    * takes); then the row records the choice, and the last row answered answers the review. Leaving it writes no rating.
    */
   const answerRatingRow = useCallback(async (item: NeedsMeEntry, row: RatingRow, choice: RatingRowChoice, stars: number | null) => {

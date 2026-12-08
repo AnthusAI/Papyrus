@@ -17,7 +17,7 @@ from papyrus_content.command_help import HELP_FLAGS, ported_commands, wants_help
 
 Tree = dict[str, "Tree"]
 
-CONTENT_GROUPS = ("stories", "editions", "batch", "messages", "reader", "proposals", "ideas", "cyclotron", "items", "home-page", "videos")
+CONTENT_GROUPS = ("stories", "cyclotron")
 LEAF_GROUPS = ("doctor", "links", "login", "logout", "whoami", "auth")
 REFERENCE_EXTRAS = ("register", "capture-transcripts", "repair-titles", "capture-thumbnails",
                     "curate-recent", "summaries", "summarize", "summarize-batch", "summary-cleanup-legacy", "quality", "title-subtitle")
@@ -31,8 +31,6 @@ def _leaves(names) -> Tree:
 
 
 def route_tree() -> Tree:
-    from papyrus.operator.group_commands import SECTIONS_COMMANDS
-    from papyrus_content.rating_cli import route_tree as ratings_route_tree
     from papyrus_content.figures.design_system_cli import route_tree as design_system_route_tree
     from papyrus.pod.cli import route_tree as pod_route_tree
     from papyrus.account.cli import route_tree as account_route_tree
@@ -48,12 +46,9 @@ def route_tree() -> Tree:
     tree: Tree = {
         "references": _leaves({*REFERENCE_EXTRAS, *ported_commands("references")}),
         "knowledge": knowledge,
-        "sections": _leaves(SECTIONS_COMMANDS),
         "analysis": {**_leaves(ported_commands("analysis")), "test": _leaves(ported_commands("test"))},
         "site": {"google-secrets": {}},
-        "publication": {"init": {}},
         "editorial": _leaves({*ported_commands("editorial"), "context"}),
-        "ratings": ratings_route_tree(),
         "design-system": design_system_route_tree(),
         "pod": pod_route_tree(),
         "account": account_route_tree(),

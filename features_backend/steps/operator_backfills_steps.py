@@ -23,8 +23,8 @@ HANDLERS = {
     "references backfill-feed-keys": (references_commands, "references_backfill_feed_keys", ["--site", "demo"]),
     "references backfill-reviewed-feed-key": (references_commands, "references_backfill_reviewed_feed_key", []),
     "references backfill-corpus-storage-paths": (references_commands, "references_backfill_corpus_storage_paths", []),
-    "sections backfill-feed-fields": (newsroom_commands, "newsroom_backfill_feed_fields", []),
-    "sections backfill-operational-indexes": (newsroom_commands, "newsroom_backfill_operational_indexes", []),
+    "system content backfill-feed-fields": (newsroom_commands, "newsroom_backfill_feed_fields", []),
+    "system content backfill-operational-indexes": (newsroom_commands, "newsroom_backfill_operational_indexes", []),
 }
 
 

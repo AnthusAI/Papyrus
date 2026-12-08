@@ -54,9 +54,9 @@ The `homePage` key of `projection.json`; a site without it has no home-page beha
 ## The CLI
 
 ```bash
-papyrus home-page snapshot --site KEY --site-bucket BUCKET --static-dir SITE/web --auth iam --amplify-outputs FILE
-papyrus home-page snapshot --site KEY --out DIR          # a local directory
-papyrus home-page snapshot --site KEY --dry-run          # counts and file size; writes nothing
+papyrus system pages write-home-page-snapshot --site KEY --site-bucket BUCKET --static-dir SITE/web --auth iam --amplify-outputs FILE
+papyrus system pages write-home-page-snapshot --site KEY --out DIR          # a local directory
+papyrus system pages write-home-page-snapshot --site KEY --dry-run          # counts and file size; writes nothing
 ```
 
 Mutation commands write by default; `--dry-run` prints the report and the size of the file only. `--static-dir` points at the site checkout so its `projection.json` (including `urls.basePath`) applies; without it the defaults are used.
@@ -205,7 +205,7 @@ A change of section alone (`papyrus references set-section`, `setReferenceSectio
 
 The plugin reads `debounceSeconds` and `intervalHours` from the site's `projection.json` when the backend is synthesized (and the task reads the whole block at run time), so there is one place to set them. A plugin request may override the first two: `plugins: [{ name: "home-page", debounceSeconds: 120 }]`. The plugin refuses to synthesize when the site has no publication or its `projection.json` has no `homePage` setting, because the stream would schedule runs that the task ignores.
 
-To turn it on for a site: add `homePage` to `projection.json`, add `"home-page"` to `backend.plugins`, and deploy the backend. The plugin needs no other setting. The trigger has no dead-letter queue: a batch that still fails after two retries is dropped, and its changes are not listed. The trigger's Lambda package is its own directory (`amplify/plugins/home-page/function/`) and holds no `papyrus_content`, so it carries its own copy of `change_feed_relay.py`, kept equal to `src/papyrus_content/change_feed_relay.py` by `handler_test.py`; a trigger that imports anything else fails every batch (PPY-8131953f: from v5.133.0 the trigger imported `papyrus_content.change_feed_relay`, and every Reference change was dropped until a site deployed the fix). After such a gap, run `papyrus home-page snapshot` once, as below, to catch up the changes that were dropped. The interval rule, when set, reads the whole corpus and so catches them up; without it, they reach the pages the next time that Reference changes, or when an operator runs `papyrus home-page snapshot`.
+To turn it on for a site: add `homePage` to `projection.json`, add `"home-page"` to `backend.plugins`, and deploy the backend. The plugin needs no other setting. The trigger has no dead-letter queue: a batch that still fails after two retries is dropped, and its changes are not listed. The trigger's Lambda package is its own directory (`amplify/plugins/home-page/function/`) and holds no `papyrus_content`, so it carries its own copy of `change_feed_relay.py`, kept equal to `src/papyrus_content/change_feed_relay.py` by `handler_test.py`; a trigger that imports anything else fails every batch (PPY-8131953f: from v5.133.0 the trigger imported `papyrus_content.change_feed_relay`, and every Reference change was dropped until a site deployed the fix). After such a gap, run `papyrus system pages write-home-page-snapshot` once, as below, to catch up the changes that were dropped. The interval rule, when set, reads the whole corpus and so catches them up; without it, they reach the pages the next time that Reference changes, or when an operator runs `papyrus system pages write-home-page-snapshot`.
 
 ### Which pages a change re-projects
 
@@ -226,8 +226,8 @@ With `freshness.purge` the run invalidates the data files it wrote and the files
 A page that reads the snapshot cannot be made fresher than the snapshot: re-rendering it from the file in the bucket draws the same cards. When the file itself is behind (a trigger batch that was dropped, or a run that failed after its retries), the supported repair is the operator run, which reads the corpus once, writes the file when it changed and re-renders exactly the pages whose digest changed, as above:
 
 ```bash
-papyrus home-page snapshot --site KEY --site-bucket BUCKET --static-dir SITE/web --auth iam --amplify-outputs FILE --dry-run --json   # writes no page: the file it would write, and every page that reads it
-papyrus home-page snapshot --site KEY --site-bucket BUCKET --static-dir SITE/web --auth iam --amplify-outputs FILE --json
+papyrus system pages write-home-page-snapshot --site KEY --site-bucket BUCKET --static-dir SITE/web --auth iam --amplify-outputs FILE --dry-run --json   # writes no page: the file it would write, and every page that reads it
+papyrus system pages write-home-page-snapshot --site KEY --site-bucket BUCKET --static-dir SITE/web --auth iam --amplify-outputs FILE --json
 ```
 
 Both read the whole corpus (about two requests per public Reference), so they are for repair, not routine use; the dry run lists every page that reads the file, while the real run re-renders only those whose digest changed. Its report lists `written` (the data file), `rewritten` (every page it re-rendered) and `purged`. It leaves the private state of the incremental runs alone, so the next scheduled run finds the file is not the one its state was built with and reads the corpus once to start a new state. `papyrus system pages rerender` covers Story, index and section pages, not authored pages such as `/videos/`, and `update-live` covers a Story.

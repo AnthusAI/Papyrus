@@ -859,7 +859,7 @@ def categories_review_proposal(flags: list[str]) -> None:
             f"--category-set {category['categorySetId']} --output .papyrus-runs/{timestamp_for_path(now)}-{category['categorySetId']}.json"
         )
     else:
-        print("categories\treview-proposal\tnext\tpoetry run papyrus sections recount-summary")
+        print("categories\treview-proposal\tnext\tpoetry run papyrus system content recount-newsroom-summary")
 
 
 def categories_run_curation_cycle(flags: list[str]) -> None:
@@ -1450,7 +1450,7 @@ def categories_reset(flags: list[str]) -> None:
                 client.delete_record(model_name, row["id"])
         print(f"categories\treset\tdeleted\t{model_name}\t{len(rows)}")
 
-    print("categories\treset\tnext\tpoetry run papyrus newsroom recount-summary")
+    print("categories\treset\tnext\tpoetry run papyrus system content recount-newsroom-summary")
 
 
 def apply_lexical_steering_config(client, options: dict[str, Any]) -> dict[str, Any]:

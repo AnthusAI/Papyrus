@@ -27,7 +27,7 @@ export PAPYRUS_GRAPHQL_AUTH=iam   # break-glass: the operator lane, named on pur
 unset VIRTUAL_ENV
 
 echo "[watch] recounting newsroom summary for /newsroom tab counts..."
-poetry run papyrus newsroom recount-summary 2>&1 | tee /tmp/kb-newsroom-recount.log
+poetry run papyrus system content recount-newsroom-summary 2>&1 | tee /tmp/kb-newsroom-recount.log
 
 echo "[watch] refreshing edition forum 2026-06-05..."
 COMMON=(

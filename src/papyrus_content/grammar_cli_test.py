@@ -62,6 +62,8 @@ def test_the_grammar_claims_help_guide_and_migrated_groups_only():
     # The ranked list and search verbs run through the grammar although their groups have not moved (PPY-388a28).
     assert all(grammar_cli.claims(line) for line in (["stories", "list"], ["stories", "search", "school", "board"], ["references", "list", "--json"], ["references", "search", "x"]))
     assert not grammar_cli.claims(["stories", "pull"])
+    # The remaining editorial groups (PPY-e509d3): a moved group, a verb of a group that has not moved, and a removed first word that only a Former names.
+    assert all(grammar_cli.claims(line) for line in (["ideas", "write-digest"], ["readers", "list-proposals"], ["stories", "suggest-rating", "s"], ["ratings", "confirm"], ["sections"]))
     assert grammar_cli.claims(["--json", "today"]) and grammar_cli.claims(["today", "--body-file", "x.md"])
 
 
@@ -513,3 +515,44 @@ def test_a_check_that_finds_problems_exits_1(monkeypatch):
     monkeypatch.setattr(sys, "stdin", io.StringIO("<svg/>"))
     status, out, _ = run("figures", "check", "--metadata", '{"slug": "x"}', "--body-file", "-", client=Client())
     assert status == 1 and "figure.svg uses {nope}" in out
+
+
+# --- the remaining editorial groups (PPY-e509d3) -----------------------------------------------------------------------------------------------------
+
+REMAINING_GROUPS = ("ideas", "editions", "videos", "readers")
+
+
+@pytest.mark.parametrize("group", REMAINING_GROUPS)
+@pytest.mark.parametrize("form", [[], ["--help"]])
+def test_a_remaining_editorial_group_lists_every_verb(group, form):
+    status, out, _ = run(group, *form)
+    assert status == 0
+    for verb in GRAMMAR:
+        if verb.noun == group:
+            assert f"  {verb.verb}" in out, (group, verb.verb)
+
+
+def test_stories_backfill_reference_links_is_refused_without_aws_credentials(monkeypatch):
+    status, _, err = run("stories", "backfill-reference-links", "--site", "x", "--dry-run", client=Client())
+    assert status == 1 and "papyrus stories backfill-reference-links is an operator command. Run it with AWS credentials: papyrus --auth iam stories backfill-reference-links" in err
+
+
+def test_a_wrapped_verb_of_the_remaining_groups_passes_json_dry_run_and_site_through_unchanged(monkeypatch):
+    seen = []
+    from . import ideas
+
+    monkeypatch.setattr(ideas.commands, "monitor_stories_command", lambda argv: seen.append(argv))
+    assert run("ideas", "generate-from-monitors", "--site", "shipped", "--dry-run", "--json", client=Client())[0] == 0
+    assert seen == [["--site", "shipped", "--dry-run", "--json"]]   # --site names a publication here; it is not the CLI's site choice
+
+
+@pytest.mark.parametrize("verb", [verb for verb in GRAMMAR if verb.cli_function and verb.noun in (*REMAINING_GROUPS, "stories")], ids=lambda verb: verb.words)
+def test_help_on_a_wrapped_verb_of_the_remaining_groups_prints_its_usage_and_never_calls_the_function(monkeypatch, verb):
+    import importlib
+
+    module, _, name = verb.cli_function.partition(":")
+    target = importlib.import_module(f"papyrus_content.{module}")
+    called = []
+    monkeypatch.setattr(target, name, lambda *a, **k: called.append(a))
+    status, out, _ = run(*verb.path, "--help")
+    assert status == 0 and out.startswith(f"Usage: papyrus {verb.words}") and called == []

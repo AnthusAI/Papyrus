@@ -648,7 +648,7 @@ Paths that make a story from a Reference, and what each writes:
 | `papyrus assignments run-copywriting` (reporting packet to draft) | the packet's own facts, copy-checked | none | `based_on` for the packet's accepted References |
 | The editor's **Create Story** (Reference card and detail; `createStoryFromReference`, `story_from_reference.create_story_from_reference`) | the Reference's generated summary, then `Source: [title](address), site.`; the source line alone when there is no summary | the preview, for any type (below) | `based_on` |
 
-Stories made before this rule: `papyrus items link-references --site KEY [--role consulted|cited|based_on] [--dry-run]` finds each
+Stories made before this rule: `papyrus stories backfill-reference-links --site KEY [--role consulted|cited|based_on] [--dry-run]` finds each
 story whose body (or front matter `sources`) links to the `sourceUri` of a Reference of the site, comparing addresses without
 tracking parameters, fragment, `www.` and trailing slash. A story that matches one Reference is `based_on` it; one that matches
 several cites them. Safe to repeat.

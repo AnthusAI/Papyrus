@@ -211,13 +211,11 @@ _ENTRIES = dict([
   _e("system deployments start-rebuild", "Trigger an Amplify rebuild of the reader or staging site.", "(--reader | --staging) [--app-id ID] [--branch B]", "operator", "writes", ""),
   # ---- concepts / corpora -----------------------------------------------------------------------------------
   _e("knowledge concepts migrate-concept-tags", "Operator: move legacy related_to concept tags to tagged_with. Dry run by default.", "[--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]", "operator", "unknown", ""),
-  _e("sections labels", "Translate each named section's name and short description into the given languages and save them as the section labels the language's pages show. Clean ones are current; a held one raises a review request.", "(--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]", "operator", "dry-run", ""),
   _e("knowledge concepts label-backfill", "Operator: give every concept its language and its name rows (the names it is found by). Run once after the release that adds them; the stream consumer keeps them true afterwards. Dry run by default.", "[--limit N] [--apply] [--json]", "operator", "apply", ""),
   _e("knowledge concepts localize", "Name one concept in other languages: the glossary, the house model and the bilingual judge make its label; a clean one is current, a held one raises a review request.", "(--concept NAME|#HASHTAG|NODEKEY --language TAG [--language TAG ...] | --needed [--language TAG ...] [--sweep] [--ceiling-usd N]) [--dry-run] [--json]", "operator", "dry-run", ""),
   _e("knowledge concepts labels", "Show every name of one concept in every language: role, text, origin, state.", "--concept NAME|#HASHTAG|NODEKEY [--json]", "both", "reads", ""),
   _e("system corpora check-local", "Show a corpus's local and cloud state.", "--corpus-key KEY [--config STEERING.yml] [--force] [--json]", "operator", "reads", ""),
   # ---- items ------------------------------------------------------------------------------------------------------
-  _e("items link-references", "Operator backfill: link each Story to the References it used.", "--site KEY [--role consulted|cited|based_on] [--json] [--dry-run]", "operator", _DRY, ""),
   # ---- editorial --------------------------------------------------------------------------------------------------
   _e("editorial check-drafts", "Check every unpublished draft version not yet checked.", "[--limit N] [--dry-run]", "operator", _DRY, ""),
   # ---- sign-in ----------------------------------------------------------------------------------------------------
@@ -245,14 +243,6 @@ _ENTRIES = dict([
      "[--definition PATH] [--check]", "account", "local"),
   # ---- guidelines (the operation table, src/papyrus_content/images/operations.py, is the source of the flags; a test keeps these in step) -------------
   # ---- ratings (the operation table is the source of the flags; a test keeps these in step) -----------------------------------------------
-  _e("ratings set", "Give a Story a star rating, 1 to 5, as the editor's value. Only a person rates; an agent suggests with ratings suggest.",
-     "STORY_LINEAGE --stars N [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
-  _e("ratings suggest", "Suggest stars for a Story nobody has rated: 3 or 4, or 5 for a five-star candidate. It sits beside the rating and is never the rating.",
-     "STORY_LINEAGE --stars N [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
-  _e("ratings confirm", "Make a Story's suggested stars your rating, or give other stars instead.",
-     "STORY_LINEAGE [--stars N] [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
-  _e("ratings suggestions-review", "Raise the day's one review of suggested ratings, or add Stories to it while it is open.",
-     "--day TEXT --suggestions JSON [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
   # ---- figures (render reads the site's design system and writes local files only) -------------------------------------
   # ---- design-system (the site's tokens, fonts, mapping and worked examples, kept in the backend) ----------------------
   _e("design-system show", "Show the design system the signed-in site stores: its version, roles, fonts, worked examples and figure settings (or that it has none).",
@@ -267,21 +257,6 @@ _ENTRIES = dict([
 
 _ENTRIES.update(dict([
   # ---- ideas (the full text is `ideas.commands.USAGE`) ------------------------------------------------------------
-  _e("ideas digest", "Digest recent References by section and Cyclotron label (not by concept cluster or link); writes a local file.",
-     "--publication KEY [--since 7d] [--status accepted[,pending]] [--max-references N] [--excerpts] [--out DIR] [--json]", "both", "local", "ideas"),
-  _e("ideas synthesize", "Synthesize private story ideas from a digest and file them at the idea stage. Needs a model key (OPENAI_API_KEY).",
-     "--publication KEY [--digest ID|PATH | --since 7d [--status ...] [--excerpts]] [--max 5] [--store items|json] [--feedback FILE] [--model NAME] [--dedupe-threshold X] "
-     "[--max-cost-usd 0.50] [--story-days N] [--out DIR] [--report FILE] [--json]  (--store json keeps the ideas as local files only)", "both", "writes", "ideas"),
-  _e("ideas trends", "File ideas from a weekly knowledge snapshot's trends. Needs a model key.",
-     "--site KEY --snapshot PATH|URL [--store items|json] [--dry-run] [--max 3] [--trend-config FILE] [--model NAME] [--dedupe-threshold X] [--max-cost-usd 0.50] "
-     "[--story-days N] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json]", "both", _DRY, "ideas"),
-  _e("ideas monitor-stories", "File a cited story idea for accepted, monitored References that have none. Needs a model key.",
-     "--site KEY [--corpus-key KEY] [--limit 3] [--since 7d] [--status accepted[,pending]] [--store items|json] [--dry-run] [--model NAME] [--dedupe-threshold X] "
-     "[--max-cost-usd 0.50] [--story-days N] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json] [--packs-only | --single-only]", "both", _DRY, "ideas"),
-  _e("ideas migrate-proposals", "Move open story_draft Proposals to Items at the idea stage; a dry run unless --write (needs an editor session).",
-     "[--write] [--json]", "editor", "reads", ""),
-  _e("ideas labels", "Editors' accept and decline decisions on generated ideas as JSON Lines for a Cyclotron (read only).", "[--out FILE]", "both", "reads", ""),
-  _e("ideas select", "Select Stories for a feed or page by the site's signals.", "[options]  (see `docs/idea-pipeline.md`)", "unverified", "unknown", ""),
   # ---- ops content: the rest (the text is in `papyrus_content.cli.print_usage`) ---------------------------------------
   _e("system pages project", "Project the site's pages from the content store (all pages, listings, item pages, one item, or reconcile).",
      "(--all | --listings | --item-pages | --reconcile [--dry-run] [--only SITE_RELATIVE_PREFIX] [--amplify-outputs PATH] | --item ITEM_ID [--unpublished] | --unpublished-items FILE) "
@@ -301,6 +276,85 @@ _ENTRIES.update(dict([
   _e("system content convert-guideline-files", "One-time: convert this site's writing guidelines from one JSON document each to guideline files. A dry run that reports every lineage unless --apply; an admin who is a person applies it.",
      "[--apply] [--section KEY]... [--language TAG]...", "operator", "apply", ""),
   _e("system config check-schema", "Check that a GraphQL type has the named fields.", "[--type NAME] [--fields a,b]", "operator", "reads", ""),
+]))
+
+# ---- the remaining editorial groups (PPY-e509d3): ideas, editions, videos, readers, section and doctrine editing, maintenance and the rating review ------------------------------------
+_ENTRIES.update(dict([
+  _e("stories raise-rating-review", "Raise the day's one review of suggested ratings, or add Stories to it while it is open.",
+     "--day TEXT --suggestions JSON [--input-file PATH] [--dry-run]", "both", _DRY, ""),
+  _e("stories backfill-reference-links", "Operator backfill: link each Story to the References it used.", "--site KEY [--role consulted|cited|based_on] [--json] [--dry-run]", "operator", _DRY, ""),
+  _e("ideas write-digest", "Digest recent References by section and Cyclotron label (not by concept cluster or link); writes a local file.",
+     "--publication KEY [--since 7d] [--status accepted[,pending]] [--max-references N] [--excerpts] [--out DIR] [--json]", "both", "local", "ideas"),
+  _e("ideas generate-from-digest", "Write private story ideas from a digest and file them at the idea stage. Needs a model key (OPENAI_API_KEY).",
+     "--publication KEY [--digest ID|PATH | --since 7d [--status ...] [--excerpts]] [--max 5] [--store items|json] [--feedback FILE] [--model NAME] [--dedupe-threshold X] "
+     "[--max-cost-usd 0.50] [--story-days N] [--out DIR] [--report FILE] [--json]  (--store json keeps the ideas as local files only)", "both", "writes", "ideas"),
+  _e("ideas generate-from-trends", "File ideas from a weekly knowledge snapshot's trends. Needs a model key.",
+     "--site KEY --snapshot PATH|URL [--store items|json] [--dry-run] [--max 3] [--trend-config FILE] [--model NAME] [--dedupe-threshold X] [--max-cost-usd 0.50] "
+     "[--story-days N] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json]", "both", _DRY, "ideas"),
+  _e("ideas generate-from-monitors", "File a cited story idea for accepted, monitored References that have none. Needs a model key.",
+     "--site KEY [--corpus-key KEY] [--limit 3] [--since 7d] [--status accepted[,pending]] [--store items|json] [--dry-run] [--model NAME] [--dedupe-threshold X] "
+     "[--max-cost-usd 0.50] [--story-days N] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json] [--packs-only | --single-only]", "both", _DRY, "ideas"),
+  _e("ideas convert-old-proposals", "Move open story_draft Proposals to Stories at the idea stage; a dry run unless --write (needs an editor session).",
+     "[--write] [--json]", "both", "reads", ""),
+  _e("ideas export-decisions", "Editors' accept and decline decisions on generated ideas as JSON Lines for a Cyclotron (read only).", "[--out FILE]", "both", "reads", ""),
+  _e("ideas choose-for-sections", "Select Stories for a feed or page by the site's signals.", "[options]  (see `docs/idea-selection.md`)", "both", "unknown", ""),
+  _e("editions plan", "Plan an edition from the section budgets and the signals; prints the plan and writes nothing to the site.",
+     "--date YYYY-MM-DD [--slug SLUG] [--section-budgets a:2,b:1] [--section-targets a,b] [--top-desks N] [--slots N] [--ratio X] [--max-assignments N] [--rotating-sections N] "
+     "[--focus-categories a,b] [--context-profile NAME] [--target-system-type TYPE] [--category-key KEY] [--corpus-key KEY] [--signal-report FILE] [--json]", "both", "reads", ""),
+  _e("editions dispatch-research", "Create research Assignments for an edition; writes unless --dry-run.",
+     "--date YYYY-MM-DD [--section-budgets a:2,b:1] [--signal-report FILE] [--dry-run] [--json]  (the same planning flags as editions plan)", "both", _DRY, ""),
+  _e("editions dispatch-reporting", "Create reporting Assignments for an edition; writes unless --dry-run.",
+     "--date YYYY-MM-DD [--section-budgets a:2,b:1] [--signal-report FILE] [--dry-run] [--json]  (the same planning flags as editions plan)", "both", _DRY, ""),
+  _e("editions purge", "Delete one edition or all of them, with or without their items; writes unless --dry-run.",
+     "--mode edition-only|edition-and-items (--edition ID|SLUG|DATE | --all) [--dry-run] [--json]", "both", _DRY, ""),
+  _e("videos render", "Render one article's narrated video in the dark and light themes.",
+     "--article SLUG [--theme dark|light|both] [--from-article] [--provider openai] [--probe-only] [--edition-overview]", "both", "local", ""),
+  _e("videos render-lead-stories", "Render the videos of the site's lead stories.", "[--slug SLUG] [--theme dark|light|both] [--jobs 3] [--from-article] [--dry-run] [--probe-only]", "both", "local", ""),
+  _e("videos attach", "Upload a rendered video and attach it to its article.", "--article SLUG", "both", "writes", ""),
+  _e("readers file-proposal", "File a proposal readers can vote on (it starts as a draft).",
+     "--kind KIND --title TEXT (--body TEXT | --body-file FILE) [--summary LINE] [--target TYPE:ID ...] [--signals N --source TEXT] [--json]  (kinds: story_draft, new_concept, rename, merge, split, new_column, element_symbol)",
+     "both", "writes", ""),
+  _e("readers list-proposals", "List proposals, newest first (an editor or admin session).", "[--state STATE] [--json]  (states: draft, in_steering, editor_review, approved, declined, overridden_by_editor)", "editor", "reads", ""),
+  _e("readers show-proposal", "Read one proposal with its history, flags, exclusions and text.", "PROPOSAL_ID [--json]", "editor", "reads", ""),
+  _e("readers move-proposal", "Move a proposal to another state.", "PROPOSAL_ID --to STATE [--reason TEXT] [--result approved|declined] [--json]  (an operator may only move a draft to in_steering or declined)", "both", "writes", ""),
+  _e("readers approve-proposal", "Approve a proposal in editor review; editors only.", "PROPOSAL_ID [--reason TEXT] [--json]", "editor", "writes", ""),
+  _e("readers decline-proposal", "Decline a draft or a proposal in editor review; editors only.", "PROPOSAL_ID [--reason TEXT] [--json]", "editor", "writes", ""),
+  _e("readers override-proposal", "Decide against the community's vote; the reason is public; editors only.", "PROPOSAL_ID --result approved|declined --reason TEXT [--json]", "editor", "writes", ""),
+  _e("readers pin-proposal", "Pin a proposal so it is shown first; editors only.", "PROPOSAL_ID [--json]", "editor", "writes", ""),
+  _e("readers unpin-proposal", "Unpin a proposal; editors only.", "PROPOSAL_ID [--json]", "editor", "writes", ""),
+  _e("readers hold-proposal", "Hold a proposal so it cannot move; editors only.", "PROPOSAL_ID [--json]", "editor", "writes", ""),
+  _e("readers release-proposal", "Release a held proposal; editors only.", "PROPOSAL_ID [--json]", "editor", "writes", ""),
+  _e("readers exclude-votes", "Leave a group of votes out of a proposal's count; prints the exclusion id; editors only.", "PROPOSAL_ID --rule new-accounts-24h [--json]", "editor", "writes", ""),
+  _e("readers restore-votes", "Count the votes an exclusion left out again; editors only.", "PROPOSAL_ID --exclusion EXCLUSION_ID [--json]", "editor", "writes", ""),
+  _e("readers list-vote-alerts", "List proposals whose votes need an editor's look: vote spikes, new-account surges, community against AI; never published.", "[--json]", "editor", "reads", ""),
+  _e("readers publish-proposals", "Ask the site to run the reader snapshot that publishes the proposals (only when the site sets proposals.publish).", "[--json]", "both", "writes", ""),
+  _e("readers export-feedback", "Export reader comments and the ratings they explain as JSON Lines for the Cyclotron loop.", "[--since ISO_TIME] [--out FILE]", "both", "reads", ""),
+  _e("knowledge sections import-from-file", "Reads the section seed file and adds each section the site lacks. A section that exists is never changed.", "[--config FILE] [--tenant ID]", "both", "writes", ""),
+  _e("knowledge sections update", "Change a section's mission, policy, guidance or whether it shows.",
+     "--id SECTION [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]", "both", _DRY, ""),
+  _e("knowledge sections list-concepts", "List a section's core concepts.", "--section S", "both", "reads", ""),
+  _e("knowledge sections link-concept", "Add a core concept to a section.", "--section S --concept NAME [--note TEXT] [--create [--display-name TEXT]] [--dry-run]", "both", _DRY, ""),
+  _e("knowledge sections unlink-concept", "Remove a core concept from a section.", "--section S --concept NAME [--dry-run]", "both", _DRY, ""),
+  _e("knowledge sections translate-labels", "Translate each named section's name and short description into the given languages and save them as the section labels the language's pages show. Clean ones are current; a held one raises a review request.",
+     "(--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]  (needs a model key and the operator lane)", "operator", _DRY, ""),
+  _e("knowledge doctrine import-from-file", "One-time import of the publication's mission and policy: creates what is absent and never touches what exists.", "--config FILE", "both", "writes", ""),
+  _e("knowledge doctrine update", "Set the publication's mission or policy from a Markdown file.", "--kind mission|policy --file MD [--dry-run]", "both", _DRY, ""),
+  _e("system content recount-newsroom-summary", "Recount the newsroom summary record from the records the site holds.", "[--dry-run] [--json]", "both", _DRY, ""),
+  _e("system content backfill-feed-fields", "Write the feed keys on records that predate them; a write needs the operator lane.", "[--dry-run] [--json]", "both", _DRY, ""),
+  _e("system content backfill-operational-indexes", "Write the operational index keys on Assignments and import runs; a write needs the operator lane.", "[--dry-run] [--json]", "both", _DRY, ""),
+  _e("system content prune-attachments", "Remove stored payloads whose owner record is gone.", "[--bucket B] [--prefix newsroom/payloads/] [--dry-run] [--json]", "both", _DRY, ""),
+  _e("system messages repair-status", "Give Messages that have no status the active status.", "[--status active] [--max-scan N] [--dry-run] [--json]", "both", _DRY, ""),
+  _e("system messages export-legacy-comments", "Export the legacy knowledge comments to a file.", "--output FILE", "both", "reads", ""),
+  _e("system messages import-legacy-comments", "Import legacy knowledge comments as Messages.", "--input FILE [--dry-run]", "both", _DRY, ""),
+  _e("system messages scrub-inline-content", "Remove inline content from Messages whose body is stored.", "[--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]", "both", _DRY, ""),
+  _e("system messages backfill-bodies", "Store the body of Messages that keep it inline.", "[--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]", "both", _DRY, ""),
+  _e("system messages backfill-note-bodies", "Store the body of note Messages that keep it inline.", "[--message-id ID] [--assignment-id ID] [--tavily-only true|false] [--dry-run]", "both", _DRY, ""),
+  _e("system messages convert-insights-to-notes", "Convert legacy insight Messages and relations to notes.", "[--dry-run]", "both", _DRY, ""),
+  _e("system pages write-home-page-snapshot", "Write the home page's data file of accepted and recommended References when it changed.",
+     "[--site KEY] [--site-bucket B | --out DIR] [--static-dir DIR] [--auth user|iam] [--amplify-outputs FILE] [--dry-run] [--json]", "both", _DRY, ""),
+  _e("system corpora register-catalog-in-batches", "Register a catalog's References in batches.", "--corpus-key KEY [--config FILE] [--dry-run]  (and the other flags it always took)", "both", _DRY, ""),
+  _e("system corpora enrich-references-in-batches", "Run the post-ingestion enrichment over a corpus in batches.", "--corpus-key KEY [--dry-run]  (and the other flags it always took)", "both", _DRY, ""),
+  _e("system site create-publication", "Create the backend's canonical publication (corpus) if it has none.", "--key KEY --name NAME", "both", "writes", ""),
 ]))
 
 # ---- drafted entries -----------------------------------------------------------------------------------------------
@@ -352,7 +406,6 @@ GROUP_SUMMARIES = {
 GROUP_SUMMARIES["account"] = "A customer's AWS account as one checked-in definition: plan and up read the live account and report no changes or the drift; render writes the deployer's config from it."
 GROUP_SUMMARIES["pod"] = "A folder of Markdown notes as a pod: init, id, check, build and load. Only load signs in to a site."
 GROUP_SUMMARIES["design-system"] = "The site's design system for figures (tokens, fonts, mapping, worked examples, figure settings), kept in the backend: show, pull, push."
-GROUP_SUMMARIES["ratings"] = "Rate a Story: a person gives 1 to 5 stars; an agent only suggests stars beside the rating, and a person confirms, changes or ignores them."
 
 
 def _legacy(path: list[str]) -> Usage | None:

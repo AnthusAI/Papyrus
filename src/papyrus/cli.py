@@ -27,7 +27,6 @@ from papyrus_content.operator_errors import (  # noqa: E402
     run_with_operator_error_handling,
 )
 from papyrus_newsroom import cli as newsroom_cli  # noqa: E402
-from papyrus.operator.group_commands import SECTIONS_COMMANDS  # noqa: E402
 from papyrus.operator.help_dispatch import answer_help  # noqa: E402
 from papyrus.operator.help_text import print_group_help  # noqa: E402
 from papyrus.operator.runtime import (  # noqa: E402
@@ -110,13 +109,6 @@ def _consume_global_flags(args: list[str]) -> tuple[list[str], list[str]]:
         passthrough.extend(["--backend", args[3]])
         remaining = [args[0], args[1], *args[4:]]
     return remaining, passthrough
-
-
-def _map_sections(command: str, flags: list[str]) -> None:
-    mapped = SECTIONS_COMMANDS.get(command)
-    if not mapped:
-        raise ValueError(f"Unsupported papyrus sections command: {command}")
-    _delegate_content("newsroom", mapped, flags)
 
 
 def _map_references(command: str, flags: list[str]) -> int:
@@ -326,12 +318,6 @@ def _run_with_arguments(argv: list[str] | None) -> int:
     if not allow_cross_root:
         _enforce_root_guard(args)
     group = args[0]
-    if group == "ratings":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus_content.rating_cli import command as ratings_command
-        return ratings_command(args[1:])
     if group == "account":
         if len(args) == 1:
             print_group_help(group)
@@ -377,17 +363,11 @@ def _run_with_arguments(argv: list[str] | None) -> int:
             print_group_help(group)
             return 0
         return _map_analysis(command, flags)
-    if group in {"editions", "batch", "messages", "reader", "proposals", "ideas", "cyclotron", "items", "home-page"}:
+    if group in {"cyclotron"}:
         if command is None:
             print_group_help(group)
             return 0
         _delegate_content(group, command, flags)
-        return 0
-    if group == "sections":
-        if command is None:
-            print_group_help(group)
-            return 0
-        _map_sections(command, flags)
         return 0
     if group == "knowledge":
         if command is None:
@@ -401,22 +381,6 @@ def _run_with_arguments(argv: list[str] | None) -> int:
         from papyrus.operator.site_google_secrets import site_command
 
         return site_command(command, flags)
-    if group == "videos":
-        if command is None:
-            print_group_help(group)
-            return 0
-        _delegate_content("videos", command, flags)
-        return 0
-    if group == "publication":
-        if command is None:
-            print_group_help(group)
-            return 0
-        if command != "init":
-            raise ValueError("papyrus publication requires <command>: init --key <key> --name <name>.")
-        from papyrus_content.publication import publication_init_command
-
-        publication_init_command(flags)
-        return 0
     if group == "editorial" and command == "context":
         from papyrus_content.editorial_context import editorial_context_command
 

@@ -129,7 +129,7 @@ poetry run papyrus system corpora check-local --config corpora/papyrus-steering.
 poetry run papyrus system corpora sync-from-cloud --config corpora/papyrus-steering.yml --corpus-key <key> --dry-run
 poetry run papyrus system corpora sync-to-cloud --config corpora/papyrus-steering.yml --corpus-key <key> --dry-run
 poetry run papyrus knowledge topics import-config --config corpora/papyrus-steering.yml
-poetry run papyrus sections import --config corpora/example-newsroom-sections.yml
+poetry run papyrus knowledge sections import-from-file --config corpora/example-newsroom-sections.yml
 poetry run papyrus knowledge topics import-steering --config corpora/papyrus-steering.yml --corpus-key <key>
 poetry run papyrus assignments research-packets --assignment <assignment-id>
 poetry run papyrus knowledge signals trend-report --corpus-key <key> --topic "<topic>" --sections culture,methods --json

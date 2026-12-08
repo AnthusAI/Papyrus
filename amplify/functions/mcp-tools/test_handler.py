@@ -406,6 +406,16 @@ def test_list_pauses_and_story_preview_are_not_offered_over_mcp(monkeypatch):
     assert "preview-delivery" in announcements and "list-scheduled" in announcements and not any(line.strip().startswith("preview ") for line in announcements.splitlines())
 
 
+def test_the_rating_commands_are_offered_when_the_unified_tools_are_on(monkeypatch):
+    """suggest-rating and confirm-rating read only the hosted publication and the Story, so the function needs no grant for them (PPY-e509d3)."""
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+    stories = unified_call("papyrus", command="stories --help")["structuredContent"]["result"]["text"]
+    assert "suggest-rating" in stories and "confirm-rating" in stories
+    assert "backfill-reference-links" not in stories and "raise-rating-review" not in stories
+
+
 def test_assignment_create_is_not_offered_on_a_tenant_site(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")

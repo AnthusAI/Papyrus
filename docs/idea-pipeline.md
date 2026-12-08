@@ -2,8 +2,8 @@
 
 > **Cited Trends** is the name for the trend-story path below: ideas about what is rising or cooling in the weekly Knowledge Map, with every sentence cited and checked by code, filed as AI ideas in the Idea column of the Stories board for people to steer. See [feature-names.md](feature-names.md#cited-trends).
 
-`papyrus ideas digest` and `papyrus ideas synthesize` turn a site's recent references into private story ideas. This is the first
-version of PPY-8ffc18: a digest and a synthesis, run by hand against the cloud CMS. `papyrus ideas trends` adds the trend-story path
+`papyrus ideas write-digest` and `papyrus ideas generate-from-digest` turn a site's recent references into private story ideas. This is the first
+version of PPY-8ffc18: a digest and a synthesis, run by hand against the cloud CMS. `papyrus ideas generate-from-trends` adds the trend-story path
 ([below](#trend-stories)). Scheduling comes later. Executable specs: `features_backend/ideas/idea-pipeline.feature`,
 `features_backend/ideas/idea-trend-stories.feature`, `features_backend/ideas/idea-monitor-stories.feature`; unit tests: `procedures/newsroom/tests/test_ideas.py`, `test_idea_trends.py`, `test_monitor_stories.py`, `test_excluded_hosts.py`; excluded source hosts: `features_backend/ideas/idea-excluded-source-hosts.feature`.
 
@@ -17,8 +17,8 @@ credentials (the site's account, for example `aws configure export-credentials`)
 ```bash
 export PAPYRUS_GRAPHQL_ENDPOINT=https://<api-id>.appsync-api.us-east-1.amazonaws.com/graphql
 export PAPYRUS_GRAPHQL_AUTH=iam OPENAI_API_KEY=...
-papyrus ideas digest --publication <corpus-key> --since 7d
-papyrus ideas synthesize --publication <corpus-key> --digest <digest-id> --max 5 --report ideas.md
+papyrus ideas write-digest --publication <corpus-key> --since 7d
+papyrus ideas generate-from-digest --publication <corpus-key> --digest <digest-id> --max 5 --report ideas.md
 ```
 
 `--publication` is the knowledge corpus key (`knowledge-corpus-<key>`); an unknown key lists the keys the backend has.
@@ -62,7 +62,7 @@ it resembled and the score. A model-embedding comparison can replace `similarity
 Ideas are private by default.
 
 - **`--store items` (default).** Each idea is filed as a content `Item` at the `idea` stage, proposed by AI and marked "Generated" ([Ideas are Items](#ideas-are-items)). Every site's backend has the Item model. It works with an editor or admin session
-  (`papyrus login`) and with `PAPYRUS_GRAPHQL_AUTH=iam` as an operator role of the site's own AWS account that has the Item grants, so an unattended run can file ideas. Under IAM the history records `operator:<principal ARN>`. A site that has not run `papyrus ideas migrate-proposals`
+  (`papyrus login`) and with `PAPYRUS_GRAPHQL_AUTH=iam` as an operator role of the site's own AWS account that has the Item grants, so an unattended run can file ideas. Under IAM the history records `operator:<principal ARN>`. A site that has not run `papyrus ideas convert-old-proposals`
   also dedupes against its old story drafts held as Proposals through the read-only operator query `listStoryDrafts` (id, title, summary, targets, state and createdAt, nothing else, [reader-steering.md](reader-steering.md#operator-filing));
   that needs `appsync:GraphQL` on `Query/fields/listStoryDrafts`, and a refused read fails the run instead of silently skipping the dedupe.
 - **`--store json`.** Local files only: one JSON file per digest, idea and run under `~/.papyrus/ideas/<publication>` (or `--out`,
@@ -100,7 +100,7 @@ Review goes through ONE soft review request per run ([review-requests.md](review
 
 ## Trend stories
 
-`papyrus ideas trends` turns the weekly knowledge snapshot ([knowledge-snapshot.md](knowledge-snapshot.md)) into ideas. This is
+`papyrus ideas generate-from-trends` turns the weekly knowledge snapshot ([knowledge-snapshot.md](knowledge-snapshot.md)) into ideas. This is
 the automated trend-story path of PPY-8ffc18 (story PPY-fb4dfa). The flow:
 
 1. **Snapshot.** `--snapshot` is one of: a weekly archive entry (`.../_data/knowledge/history/2026-10-19.json`, self-contained), an
@@ -212,8 +212,8 @@ the automated trend-story path of PPY-8ffc18 (story PPY-fb4dfa). The flow:
    subject `{batch, <run id>}`, linking the ideas). Editors decide on the Stories board: moving an idea forward accepts it, moving it to `spiked` with a reason declines it. The command never moves, approves or publishes anything. The
    stage moves are the feedback the next run reads (`ItemStore.feedback`).
 ```bash
-papyrus ideas trends --site <site> --snapshot https://<site host>/_data/knowledge/ --dry-run
-papyrus ideas trends --site <site> --snapshot ./history/2026-10-19.json --max 3 --report trends.md
+papyrus ideas generate-from-trends --site <site> --snapshot https://<site host>/_data/knowledge/ --dry-run
+papyrus ideas generate-from-trends --site <site> --snapshot ./history/2026-10-19.json --max 3 --report trends.md
 ```
 
 `--site` is the key of the JSON store directory and the run record (use the same key as `--publication` so the stores are shared). The
@@ -230,12 +230,12 @@ The weekly cloud knowledge run can run this command after it publishes the snaps
 
 A Reference an editor already made a Story from (**Create Story**, [reference curation pipeline](reference-curation-pipeline.md#create-story-ppy-3c11bd)) has a story `based_on` it, so it is counted as `hasStory` and never drafted again as an idea.
 
-`papyrus ideas monitor-stories` writes about the items a site's **monitors** found ([monitoring in the cloud](monitoring-cloud.md)). A monitor
+`papyrus ideas generate-from-monitors` writes about the items a site's **monitors** found ([monitoring in the cloud](monitoring-cloud.md)). A monitor
 delivers pending `Reference`s into the site's canonical knowledge corpus (`knowledge-corpus-<site>`), each recording its monitor on the Reference
 (`discoveredByMonitorId`: `hn`, `huggingface`, an email intake) and, where the source has them, the source's structured `discoveryDetails`. Most of what arrives is never written about. This command picks the few most worth a story and files one cited draft for each.
 It is the same for every monitor: no source is named in the code, so a new site with any monitoring source uses it by configuration alone.
 
-**An idea is more than a summary (2026-11-02).** An idea is filed only when it says something its sources do not. It rests on something the newsroom already knows about the Reference beyond the source (the editors' accept reason, a comment on it, or a related Reference and the words an editor wrote on that link; these are direction for the writer and are never reported in the story), and a second model call, the point check, reads the draft against its sources and must find a claim of its own in it; it fails closed. A pack idea gets the same check against the References it cites. A Reference with nothing to add is skipped as `nothing_to_add` before the model is asked and is looked at again on the next run. A Reference whose draft was rejected is written again only when a new connection appears for it (a comment, an accept reason, a related Reference, a link an editor confirmed, an explanation on a link); until then it is skipped as `already_rejected` and costs nothing, and there is no count or day window. A run that files nothing for any of these reasons raises one curation flag in the Notification Center that says what would help, but only a run that got through its candidates: one stopped by time or cost, or whose suggested links are still being written by the router's vector pass, raises none. There is one standard and no setting: a stored `monitorStories.minimumStandard` still loads and is ignored, and `papyrus ideas monitor-stories` has no `--minimum-standard`. The rules, the handles, the point check, the retry memory and the flag are in [idea context packs, section 9](idea-context-packs.md#9-the-standard-an-idea-is-more-than-a-summary-of-its-reference). Where the steps below say a draft is "a short story about the item", read that as a story that adds something to what the newsroom knows.
+**An idea is more than a summary (2026-11-02).** An idea is filed only when it says something its sources do not. It rests on something the newsroom already knows about the Reference beyond the source (the editors' accept reason, a comment on it, or a related Reference and the words an editor wrote on that link; these are direction for the writer and are never reported in the story), and a second model call, the point check, reads the draft against its sources and must find a claim of its own in it; it fails closed. A pack idea gets the same check against the References it cites. A Reference with nothing to add is skipped as `nothing_to_add` before the model is asked and is looked at again on the next run. A Reference whose draft was rejected is written again only when a new connection appears for it (a comment, an accept reason, a related Reference, a link an editor confirmed, an explanation on a link); until then it is skipped as `already_rejected` and costs nothing, and there is no count or day window. A run that files nothing for any of these reasons raises one curation flag in the Notification Center that says what would help, but only a run that got through its candidates: one stopped by time or cost, or whose suggested links are still being written by the router's vector pass, raises none. There is one standard and no setting: a stored `monitorStories.minimumStandard` still loads and is ignored, and `papyrus ideas generate-from-monitors` has no `--minimum-standard`. The rules, the handles, the point check, the retry memory and the flag are in [idea context packs, section 9](idea-context-packs.md#9-the-standard-an-idea-is-more-than-a-summary-of-its-reference). Where the steps below say a draft is "a short story about the item", read that as a story that adds something to what the newsroom knows.
 
 1. **Read.** Every Reference of the site, however old (there is no default window; `--since` is an optional filter and the cloud step passes none; the index is paged to the end), **accepted** (by an editor, or automatically: [automatic acceptance](monitoring-cloud.md#automatic-acceptance)). Pending References are left out and counted as `notAccepted` in the run record; `--status accepted,pending` reads them too, and a rejected one is never read. The cloud step uses the default,
    that a monitor delivered (a Reference with no `discoveredByMonitorId` is not a monitored item), that no item carries yet (a promoted record,
@@ -273,13 +273,13 @@ It is the same for every monitor: no source is named in the code, so a new site 
    | `generated` (front matter) | origin, `proposedBy: AI`, the monitor, the relevance verdict, `evidence: {signals: 1, source: "<monitor> monitor: <address>"}`, and the Reference it rests on |
    | links | `based_on` the Reference (by lineage id) |
 
-   The `based_on` link is how a later run knows the Reference is covered, whatever happened to its idea (accepted, active or spiked). A Reference is never drafted twice. "The same Reference" is its lineage, or its address: the same page delivered as another Reference (a second monitor, a repost) is skipped too (`sameSource` in the run record). The Items are read again just before each filing, so an overlapping run files nothing the other run just filed. `ideas synthesize` links the Reference lineages it cites in the same way, so a Reference an idea covers is not drafted again by `monitor-stories`. A site that has not run `papyrus ideas migrate-proposals` is also checked against the targets of its old `story_draft` Proposals (read-only `listStoryDrafts`).
+   The `based_on` link is how a later run knows the Reference is covered, whatever happened to its idea (accepted, active or spiked). A Reference is never drafted twice. "The same Reference" is its lineage, or its address: the same page delivered as another Reference (a second monitor, a repost) is skipped too (`sameSource` in the run record). The Items are read again just before each filing, so an overlapping run files nothing the other run just filed. `ideas generate-from-digest` links the Reference lineages it cites in the same way, so a Reference an idea covers is not drafted again by `monitor-stories`. A site that has not run `papyrus ideas convert-old-proposals` is also checked against the targets of its old `story_draft` Proposals (read-only `listStoryDrafts`).
 ```bash
-papyrus ideas monitor-stories --site <site> --dry-run
-papyrus ideas monitor-stories --site <site> --status accepted,pending --dry-run   # also the pending ones (default: accepted only)
-papyrus ideas monitor-stories --site <site> --limit 3 --report monitor-stories.md
+papyrus ideas generate-from-monitors --site <site> --dry-run
+papyrus ideas generate-from-monitors --site <site> --status accepted,pending --dry-run   # also the pending ones (default: accepted only)
+papyrus ideas generate-from-monitors --site <site> --limit 3 --report monitor-stories.md
 # a site whose References live in a corpus of another name (knowledge-corpus-<key>):
-papyrus ideas monitor-stories --site <site> --corpus-key <key> --dry-run
+papyrus ideas generate-from-monitors --site <site> --corpus-key <key> --dry-run
 ```
 
 `--limit N` (default 3) is the number of stories wanted, `--since` an optional filter that leaves out older arrivals (`7d`, `36h`; no default), `--store items|json` (default `items`; `json` keeps local files only),
@@ -305,8 +305,8 @@ A generated idea is an Item at the `idea` stage; an editor moves it forward thro
 ## Excluded source hosts
 
 A site can list source hosts that must never be cited in an AI draft, for example a competing publication. In the site file:
-`"knowledgeRun": {"excludedSourceHosts": ["ipwatchdog.com"]}`. The scheduled run passes them to `papyrus ideas trends` and
-`papyrus ideas monitor-stories` as `--exclude-host HOST` (repeatable; a comma-separated value is several hosts; an address is reduced to its host). A host
+`"knowledgeRun": {"excludedSourceHosts": ["ipwatchdog.com"]}`. The scheduled run passes them to `papyrus ideas generate-from-trends` and
+`papyrus ideas generate-from-monitors` as `--exclude-host HOST` (repeatable; a comma-separated value is several hosts; an address is reduced to its host). A host
 matches itself and every subdomain (`ipwatchdog.com` matches `www.ipwatchdog.com`, not `notipwatchdog.com`).
 
 **The site lists hosts explicitly.** Papyrus does not classify source hosts by kind (news, blog, publication) anywhere, so there is no
@@ -341,7 +341,7 @@ Notes from running v0 by hand, for PPY-433383 (run contract) and PPY-93faf2 (loc
 - **Credentials.** The SSO session often needs `aws configure export-credentials` before botocore signs requests. A scheduled local
   run needs a non-interactive credential source.
 - **Filing Items under IAM.** An operator role of the site's own account can file ideas as Items when it has the `createItem`/`updateItem` grants and the reads that go with them (the router's `RouterIdeaPolicy`, [monitoring-cloud.md](monitoring-cloud.md#monitor-stories-daily)). The run contract still needs the role named as data.
-- **Dedupe memory.** Earlier ideas come from the site's Items (and the JSON store on one machine). A site that has not run `papyrus ideas migrate-proposals` also dedupes against its old story drafts through the read-only `listStoryDrafts`.
+- **Dedupe memory.** Earlier ideas come from the site's Items (and the JSON store on one machine). A site that has not run `papyrus ideas convert-old-proposals` also dedupes against its old story drafts through the read-only `listStoryDrafts`.
 - **The run ledger is a local JSON file,** not a `ProcedureRun` record, so the console cannot list these runs yet.
 - **The OpenAI key comes from the operator's environment.** Cloud runtimes read per-site SSM parameters; the local one does not.
 - **Monitors deliver `pending` references,** and only accepted ones are evidence. Monitor stories read only accepted References by default, so an
@@ -363,7 +363,7 @@ A generated story (a monitor story, a trend story, a synthesized idea) is always
 - A body that copies a cited Reference's captured text is refused before anything is written (the same copy guard as every story made from a Reference).
 - Filing the same idea again finds the Item that exists (its id comes from the Reference lineages it cites).
 - An editor accepts an idea by moving it forward and declines it by moving it to `spiked` with a reason (`papyrus stories move`, or the Stories board); the reason is recorded on the Item's `stageMoves`. There is no accept or reject on a record for ideas.
-- `papyrus ideas migrate-proposals [--write]` is a one-time, per-site conversion of the open `story_draft` Proposals filed before ideas became Items into idea Items. It is a dry run unless `--write`, skips decided Proposals, ones whose References already have a story, and duplicates, and leaves the Proposals as they are. It needs an editor `papyrus login` session (an operator cannot read Proposals). The `Proposal` model stays for the Proposals queue (renames, merges, new concepts, reader-filed proposals) and reader steering.
+- `papyrus ideas convert-old-proposals [--write]` is a one-time, per-site conversion of the open `story_draft` Proposals filed before ideas became Items into idea Items. It is a dry run unless `--write`, skips decided Proposals, ones whose References already have a story, and duplicates, and leaves the Proposals as they are. It needs an editor `papyrus login` session (an operator cannot read Proposals). The `Proposal` model stays for the Proposals queue (renames, merges, new concepts, reader-filed proposals) and reader steering.
 ### The editorial gate
 
 With `--store items` every idea is checked against the site's editorial policies (the same composed pack `papyrus guidelines run-editorial-checks` uses, rules lane and judgment lane) before it is filed.
@@ -380,8 +380,8 @@ In the console, a generated idea open in the story editor carries the same Accep
 
 An editor decides a generated idea by moving it: forward (accept) or to `spiked` with a reason (decline). The move is already recorded on the Item (`stageMoves`), so the labels are read from the Items, never copied and never written as Messages. The first move out of the `idea` stage is the decision; a story spiked later, after it was accepted, is still an accepted idea.
 
-- **Next synthesis.** `ItemStore.feedback()` turns the decisions into the reviewer feedback `ideas synthesize` already takes (accept or decline, with the reason as the note, addresses removed). A declined angle is not proposed again, and the model sees the reasons. `--feedback FILE` still overrides it for the same title. A spiked idea also counts as drafted for the dedupe of every path.
-- **Cyclotron export.** `papyrus ideas labels [--out FILE]` writes one JSON Lines row per decided idea in the priming import shape (`cyclotron export-priming` has the same shape): `labels["idea-accept"]` is `include` (accepted) or `exclude` (declined) with the editor's reason as the explanation; `provenance` has the origin, monitor, run, the cited Reference lineages, `labeledBy` (a role, never an address) and `modelMade`.
+- **Next synthesis.** `ItemStore.feedback()` turns the decisions into the reviewer feedback `ideas generate-from-digest` already takes (accept or decline, with the reason as the note, addresses removed). A declined angle is not proposed again, and the model sees the reasons. `--feedback FILE` still overrides it for the same title. A spiked idea also counts as drafted for the dedupe of every path.
+- **Cyclotron export.** `papyrus ideas export-decisions [--out FILE]` writes one JSON Lines row per decided idea in the priming import shape (`cyclotron export-priming` has the same shape): `labels["idea-accept"]` is `include` (accepted) or `exclude` (declined) with the editor's reason as the explanation; `provenance` has the origin, monitor, run, the cited Reference lineages, `labeledBy` (a role, never an address) and `modelMade`.
 - **What the Cyclotron side still needs.** A Cyclotron output for the classifier `idea-accept` per site (it decides story-worthiness of an idea, not relevance of a Reference, so it is a different output from `<site>-relevance`), an import of these rows into it (the same priming import as for References), retraining on them (the hosted standing run is prediction-only today; PPY-c6aced), and a way for the pipeline to score a candidate idea with it before drafting. None of that is built here.
 
 ## A site's idea rules

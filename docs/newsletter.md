@@ -23,7 +23,7 @@ The built-in public form endpoint ([public-forms.md](public-forms.md)) accepts a
 ## Listing signups
 
 - Plugin entries: the Signups panel in the newsroom.
-- Public form messages: `papyrus messages list --kind form_submission --form newsletter`. Add `--status all` to include handled ones and `--json` for machine output. `papyrus messages handle` marks one handled. See [public-forms.md](public-forms.md).
+- Public form messages: `papyrus reviews list-submissions --kind form_submission --form newsletter`. Add `--status all` to include handled ones and `--json` for machine output. `papyrus reviews mark-submission-handled` marks one handled. See [public-forms.md](public-forms.md).
 
 Email addresses are personal data. Treat them like subscriber records.
 

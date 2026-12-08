@@ -73,14 +73,14 @@ class StaffAutomationCommands:
         return envelope["result"]
 
     def _operation_handlers(self) -> dict:
-        from . import agent_poke_in_handlers, handoff_handlers
+        from . import agent_poke_in_handlers, handoff_handlers, rating_handlers
         from .announcements import edit_handlers, handlers, list_handlers, review_handlers
 
         def factory():
             return self.client
 
         merged: dict = {}
-        for module in (agent_poke_in_handlers, handlers, list_handlers, edit_handlers, review_handlers, handoff_handlers):
+        for module in (agent_poke_in_handlers, handlers, list_handlers, edit_handlers, review_handlers, handoff_handlers, rating_handlers):
             merged.update(module.signed_in_handlers(factory))
         return merged
 

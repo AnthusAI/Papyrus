@@ -729,7 +729,7 @@ def story_show_rows(result: dict) -> list[str]:
     if suggestion:
         stars = "five-star candidate" if suggestion["candidate"] else f"{suggestion['stars']} stars"
         rows.append("\t".join(["stories", "show", "suggestion", f"suggested {stars}", f"by {suggestion['by']}", f"at {suggestion['at']}", f"run {suggestion['run'] or '-'}",
-                                f"confirm with: papyrus ratings confirm {result['lineageId']}"]))
+                                f"confirm with: papyrus stories confirm-rating {result['lineageId']}"]))
     rows += ["\t".join(["stories", "show", "claim", line]) for line in result["claims"]]
     for row in result["schedule"]:
         rows.append("\t".join(["stories", "show", "schedule", row["state"], f"version {row['versionNumber']}", f"publish at {row['scheduledPublishAt']} (UTC)", f"by {row['scheduledBy']}", row["note"]]))

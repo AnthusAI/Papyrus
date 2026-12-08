@@ -3,7 +3,7 @@ Feature: The home-page snapshot publishes the accepted and recommended Reference
   _data/home-page/references.json, that holds the site's accepted References and the pending ones that the
   Cyclotron expects an editor to accept. A projection task writes it under the projection lease, only when its content
   changed (the freshness stamp alone is not a change), and then re-renders only the pages that read it.
-  papyrus home-page snapshot runs the same code from a workstation, against a local directory or a site bucket.
+  papyrus system pages write-home-page-snapshot runs the same code from a workstation, against a local directory or a site bucket.
 
   The file holds an explicit allowlist of fields and nothing else. Anything that identifies a person (who decided, who
   relayed, the editor's private note, intake provenance), the captured text of the source and the model's internal keys
@@ -116,13 +116,13 @@ Feature: The home-page snapshot publishes the accepted and recommended Reference
   Scenario: The snapshot refuses to write when it cannot build the site's projector
     The deploy projection uses the standard front end named by projection.json. A static directory without that file
     used to give a plain projector, which renders other pages. The command now names what is missing and writes nothing.
-    When papyrus home-page snapshot runs against an output directory with a static directory that holds no projection.json
+    When papyrus system pages write-home-page-snapshot runs against an output directory with a static directory that holds no projection.json
     Then the CLI refused with a message naming the missing projection.json
     And the output directory is still empty
 
   Scenario: The dry run lists the exact keys a real run would write and rewrite
     An operator can see every key before anything is written, and notice an index.html in the list.
-    When papyrus home-page snapshot --dry-run runs against the home-page fixture site
+    When papyrus system pages write-home-page-snapshot --dry-run runs against the home-page fixture site
     Then the CLI listed "would write" for "_data/home-page/references.json"
     And the CLI listed "would rewrite" for "front/index.html"
     And the CLI listed no "would rewrite" for "index.html"
@@ -147,7 +147,7 @@ Feature: The home-page snapshot publishes the accepted and recommended Reference
     When the home-page-snapshot task runs
     Then the file is stored at "updates/_data/home-page/references.json"
 
-  Scenario: papyrus home-page snapshot --dry-run writes nothing and prints the report
-    When papyrus home-page snapshot --dry-run runs against an empty output directory
+  Scenario: papyrus system pages write-home-page-snapshot --dry-run writes nothing and prints the report
+    When papyrus system pages write-home-page-snapshot --dry-run runs against an empty output directory
     Then the output directory is still empty
     And the CLI printed the number of References and the size of the file

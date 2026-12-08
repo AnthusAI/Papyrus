@@ -53,4 +53,7 @@ VERBS += (
 FORMER = (
     Former("reviews steering", ("reviews list-steering",)), Former("reviews applied", ("reviews mark-applied",)),
     Former("reviews recipients", ("reviews show-recipients", "reviews set-recipients")), Former("reviews index-backfill", ("reviews backfill-state-index",)),
+    # --- remaining editorial groups (PPY-e509d3): the form submission commands of the old messages group ---
+    Former("messages list", ("reviews list-submissions",)), Former("messages handle", ("reviews mark-submission-handled",)),
+    # --- end remaining editorial groups ---
 )

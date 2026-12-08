@@ -64,7 +64,7 @@ poetry run papyrus analysis import-graph-artifact \
   --config "$CONFIG"
 
 echo "Recounting newsroom summary (authoritative totals for /newsroom tab counts) ..."
-poetry run papyrus newsroom recount-summary
+poetry run papyrus system content recount-newsroom-summary
 
 if [[ "$SKIP_FORUM" -eq 0 && -n "$EDITION_DATE" ]]; then
   echo "Refreshing edition forum kickoff for $EDITION_DATE ..."

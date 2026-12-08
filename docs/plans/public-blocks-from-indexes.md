@@ -137,7 +137,7 @@ Yes, for the pages. I looked for every reader.
 | Thread pages, anchor card | `projector._public_threads` | The anchor Reference record comes from the one row read for the thread page, instead of the file. |
 | Page digests and `home_page_reader_keys` | `projector._home_page_inputs` | A page's digest is over the records it placed, not over the whole file. The set of pages that read the home page is still derived from the authored sources. |
 | Page twins, `llms.txt`, `llms-full.txt`, sitemap | rendered output of the above | Follow the pages. No separate reader. |
-| `papyrus home-page snapshot` CLI and the `home-page-snapshot` task | `task.py`, `commands.py` | Becomes the render task: with `--dry-run` it prints the blocks it would query and the pages it would touch. |
+| `papyrus system pages write-home-page-snapshot` CLI and the `home-page-snapshot` task | `task.py`, `commands.py` | Becomes the render task: with `--dry-run` it prints the blocks it would query and the pages it would touch. |
 | The private state in the lock table | `state_store.py`, `incremental.py` | The per-row `Standing` shards go. The block records above replace them, and they are small. |
 | Alexa, feeds, newsletters | `amplify/plugins/alexa` reads the newsroom through AppSync; `feeds.py` is Stories | Do not read the file, so nothing changes. |
 | A site hook | Machines on Machines `web/hooks.py` | It rewrites the stock `<article class="home-page-tile">` markup in `page_finish` and reads no JSON. I checked every `web/` directory I have for `home-page/references` and for the tile classes: only that one hook touches the tile, and it sees the same HTML. A custom hook sees no break because the thing it reads is the rendered tile, which this design keeps byte for byte. |

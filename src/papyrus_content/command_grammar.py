@@ -286,6 +286,16 @@ def parse_command(tokens: list[str], *, body: str | None = None, site: str | Non
     tokens = list(tokens)
     if tokens and tokens[0] == "papyrus":
         tokens = tokens[1:]
+    # --- PPY-e509d3 (added to the CLI front end; named in the PR): --site after a command that wraps a CLI function is that function's own flag (ideas generate-from-monitors
+    # --site KEY names a publication, stories backfill-reference-links --site KEY a corpus), so it stays in the words handed to the function. A leading ``papyrus --site X`` is
+    # still the site: papyrus.cli reads it first. ---
+    if cli:
+        early = next((BY_PATH[tuple(tokens[:size])] for size in (3, 2, 1) if len(tokens) >= size and tuple(tokens[:size]) in BY_PATH and BY_PATH[tuple(tokens[:size])].cli_function), None)
+        if early is not None:
+            if not runnable(early):
+                raise CommandLineError("unavailable", f"papyrus {early.words} is not available here.", usage_line(early))
+            return Run(early, {"argv": tokens[len(early.path):]}, site)
+    # --- end PPY-e509d3 ---
     tokens, site = _take_site(tokens, site)
     if not tokens or tokens in (["help"], ["--help"], ["-h"]):
         return Help((), site)

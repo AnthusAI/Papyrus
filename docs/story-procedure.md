@@ -6,7 +6,7 @@ One definition of how a Story moves through the newsroom. The command line reads
 
 | Step | Stage | Who | Command | Status |
 | --- | --- | --- | --- | --- |
-| choose | idea | Editor agent or a person | `papyrus ideas select --section SECTION` | live |
+| choose | idea | Editor agent or a person | `papyrus ideas choose-for-sections --section SECTION` | live |
 | direction | assignment | Editor | `papyrus stories assign-research --story LINEAGE --direction-file direction.md` | live |
 | research | reporting | Reporter | `papyrus assignments research-multi ASSIGNMENT_ID` | live |
 | outline | reporting | Editor agent | `papyrus stories outline --story LINEAGE` | live |

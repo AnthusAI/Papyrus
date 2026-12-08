@@ -165,7 +165,7 @@ def test_tool_descriptions_stay_within_the_layer_0_budget():
         if tool["name"] in ("papyrus", "papyrus_write"):
             assert len(tool["description"].split()) <= 230, tool["name"]   # each group adds a summary to the description: 200 words fitted the first ten groups, and the four visual and system groups add about 28
     papyrus = next(tool for tool in list_tools(PRINCIPAL, staff=Recorder()) if tool["name"] == "papyrus")
-    assert "knowledge (The newsroom's shared knowledge:" in papyrus["description"]
+    assert "knowledge (Concepts, sections, doctrine and relations)" in papyrus["description"]
 
 
 # --- sites list and today (PPY-ad528a) ---------------------------------------------------------------------------------------------------------

@@ -85,7 +85,7 @@ def hosted_publication(client, requested_key: str | None = None, tenant_id: str 
     if (len(corpora) != 1 or corpora[0].get('role') != 'canonical' or not str(corpora[0].get('name') or '').strip()
             or not is_corpus_id(str(corpora[0].get('id') or ''))):
         raise ValueError('The hosted backend has no single canonical corpus; missing or ambiguous publication binding. '
-                         'On a fresh backend create it with `papyrus publication init --key <key> --name <name>`.')
+                         'On a fresh backend create it with `papyrus system site create-publication --key <key> --name <name>`.')
     key = corpus_key_of(corpora[0]['id'])
     if requested_key and requested_key != key:
         raise ValueError(f'Requested publication {requested_key} does not match the hosted canonical corpus {key}; publication binding mismatch.')
