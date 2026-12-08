@@ -1,8 +1,8 @@
 """``papyrus system search-document rebuild [--kind stories|references|all] [--corpus-key KEY[,KEY...]] [--no-text] [--write]`` (PPY-388a28).
 
 An operator command: it needs AWS credentials (``papyrus --auth iam``) because it writes the site's storage bucket. It previews by default, printing what
-it would write, and writes only with ``--write``. Run it once on a site after the deploy that adds the search document, and again whenever the
-document must be rebuilt (it is derived data). Output is tab-separated lines ``system<TAB>search-document<TAB>...``.
+it would write, and writes only with ``--write``. A deploy that wires the search document builds it once by itself (``ensure.py``); run this to build it by hand,
+or again whenever the document must be rebuilt (it is derived data). Output is tab-separated lines ``system<TAB>search-document<TAB>...``.
 """
 from __future__ import annotations
 

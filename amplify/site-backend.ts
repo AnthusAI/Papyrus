@@ -82,6 +82,7 @@ import { ConsoleChatResponderStack } from "./functions/console-chat-responder/re
 import { contentActions, contentActionsRequirements, setSiteFilesForContentActionsBundle } from "./functions/content-actions/resource";
 import { knowledgeQuery } from "./functions/knowledge-query/resource";
 import { wireReferenceWordIndex } from "./functions/reference-word-index/wire";
+import { allowSearchDocumentBuild, addSearchDocumentOnDeploy } from "./functions/search-document/build-on-deploy";
 import { allowSearchDocumentRead, allowSearchDocumentRelay, wireSearchDocument } from "./functions/search-document/wire";
 import { manageUserRole } from "./functions/manage-user-role/resource";
 import { tenantClaims } from "./functions/tenant-claims/resource";
@@ -1139,6 +1140,9 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       apiId: backend.data.resources.graphqlApi.apiId as string,
       graphqlUrl: backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string,
     });
+    // A deploy never leaves the document unbuilt: the post-deploy step builds it in the background when its marker is missing (search_document/ensure.py).
+    allowSearchDocumentBuild(contentActionsLambda, storageBucket);
+    addSearchDocumentOnDeploy(backend.createStack("search-document-build"), contentActionsLambda);
     if (referenceStreamArn !== undefined) allowSearchDocumentRelay(referenceWordIndex.consumer, siteBackendIdentity.brandId, [referenceStreamArn]);
     if (mcpTools) allowSearchDocumentRead(mcpTools.fn, storageBucket, { removeStories: true });
   }

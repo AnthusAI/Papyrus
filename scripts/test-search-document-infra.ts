@@ -11,6 +11,7 @@ import { Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambd
 import * as s3 from "aws-cdk-lib/aws-s3";
 import { MAX_STREAM_READERS } from "../amplify/agents/stream-readers";
 import { addMcpTools, mcpToolsOutput } from "../amplify/mcp-tools/resource";
+import { addSearchDocumentOnDeploy, allowSearchDocumentBuild, SEARCH_DOCUMENT_BUILD_TIMEOUT_SECONDS, SEARCH_DOCUMENT_ENSURE_HANDLER_SOURCE, SEARCH_DOCUMENT_ENSURE_TASK } from "../amplify/functions/search-document/build-on-deploy";
 import {
   allowSearchDocumentRead,
   allowSearchDocumentRelay,
@@ -54,6 +55,11 @@ const search = wireSearchDocument(backend, {
   bundledCode: inline,
 });
 allowSearchDocumentRelay(wordIndexConsumer, "test-site", [referenceStream]);
+const contentStack = new Stack(app, "content-actions", { env });
+const contentActions = new LambdaFunction(contentStack, "ContentActions", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: inline });
+allowSearchDocumentBuild(contentActions, bucket);
+const deployStack = new Stack(app, "search-document-build", { env });
+addSearchDocumentOnDeploy(deployStack, contentActions);
 
 const toolsStack = new Stack(app, "McpTools", { env });
 const tools = addMcpTools(toolsStack, { origin: "https://cms.example", invokerRoleArn: "arn:aws:iam::123456789012:role/site-compute" }, { endpoint: "https://graphql.example/graphql", tenant: "tenant-one", publication: "", singlePublication: true }, inline);
@@ -128,6 +134,21 @@ assert.ok(toolsS3.some((statement) => statement.Action === "s3:ListBucket" && JS
 const puts = toolsS3.filter((statement) => statement.Action === "s3:PutObject");
 assert.equal(puts.length, 1);
 assert.ok(JSON.stringify(puts[0].Resource).includes("/search/v1/stories/*") && !JSON.stringify(puts[0].Resource).includes("/search/v1/*\""), "the tools function writes only the Stories' shards");
+
+// The post-deploy step: content-actions gets the bucket, the document's prefix, the right to start the build as itself and a timeout to build in; one resource asks for it.
+const contentTemplate = Template.fromStack(contentStack);
+contentTemplate.hasResourceProperties("AWS::Lambda::Function", { Handler: "handler.handler", Timeout: SEARCH_DOCUMENT_BUILD_TIMEOUT_SECONDS, Environment: { Variables: { [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
+const contentStatements = (Object.values(contentTemplate.findResources("AWS::IAM::Policy")) as Array<{ Properties: { PolicyDocument: { Statement: Array<Record<string, unknown>> } } }>)
+  .flatMap((policy) => policy.Properties.PolicyDocument.Statement);
+assert.ok(contentStatements.some((statement) => JSON.stringify(statement.Action) === JSON.stringify(["s3:GetObject", "s3:PutObject"]) && JSON.stringify(statement.Resource).includes("/search/v1/*")));
+assert.ok(contentStatements.some((statement) => statement.Action === "s3:ListBucket" && JSON.stringify(statement.Condition).includes("search/v1/*")));
+assert.ok(contentStatements.some((statement) => statement.Action === "lambda:InvokeFunction"), "content-actions starts the build as an asynchronous invocation of itself");
+const deployTemplate = Template.fromStack(deployStack);
+deployTemplate.resourceCountIs("AWS::CloudFormation::CustomResource", 1);
+deployTemplate.hasResourceProperties("AWS::CloudFormation::CustomResource", { Task: SEARCH_DOCUMENT_ENSURE_TASK, Token: "search/v1/" });
+// The resource never fails a deploy: whatever the check does, the handler answers, and its log names the command that builds the document by hand.
+assert.match(SEARCH_DOCUMENT_ENSURE_HANDLER_SOURCE, /papyrus --auth iam system search-document rebuild --write/);
+assert.doesNotMatch(SEARCH_DOCUMENT_ENSURE_HANDLER_SOURCE, /throw /);
 
 // The storage rule: editors and admins read `search/*` with their identity-pool credentials, which is how the signed-in command line reads the document.
 const storageSource = fs.readFileSync(new URL("../amplify/storage/resource.ts", import.meta.url), "utf8");
