@@ -82,8 +82,8 @@ def test_bare_papyrus_prints_layer_1_then_the_groups_not_yet_moved():
 
 
 def test_help_for_a_group_not_yet_moved_is_the_legacy_help(capsys):
-    assert run("help", "stories")[0] == 0
-    assert capsys.readouterr().out.startswith("Usage: papyrus stories <command>")
+    assert run("help", "editorial")[0] == 0
+    assert capsys.readouterr().out.startswith("Usage: papyrus editorial <command>")
 
 
 def test_group_and_command_help_use_the_cli_surface_wording():
