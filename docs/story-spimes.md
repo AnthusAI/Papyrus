@@ -34,7 +34,7 @@ Use the ordinary story publication workflow. An editor or authorized agent can i
 
 ```sh
 papyrus stories publish STORY --version-id VERSION \
-  --public-correction "The approved project budget was $150,000." \
+  --public-correction 'The approved project budget was $150,000.' \
   --public-evidence-url https://example.org/public-minutes \
   --public-evidence-label "Approved meeting minutes"
 ```
