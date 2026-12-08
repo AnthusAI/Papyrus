@@ -12,7 +12,7 @@ questions here and nowhere else:
   (``es-419``); a language the site does not write in is refused, naming it.
 * **Which language a Story is written in**: :func:`story_language`: the saved version's ``Item.language`` (``item_language``), and for a Story
   not yet saved the site's primary language, because only the localization procedure writes another language and it names it. A saved row
-  without a language is refused, naming ``papyrus stories languages``; nothing reads a missing language as the primary.
+  without a language is refused, naming ``papyrus stories backfill-languages``; nothing reads a missing language as the primary.
 
 A policy has a language too (``EditorialPolicy.language``): a tag, or ``*`` for a language-neutral policy (placeholder leaks, tool URL parameters)
 that applies to text in every language. :func:`languages_served` says which policy languages apply to text in one language: the neutral ones, the

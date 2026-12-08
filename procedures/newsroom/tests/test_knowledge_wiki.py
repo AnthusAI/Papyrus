@@ -577,16 +577,18 @@ def test_the_wiki_settings_are_checked():
 
 def test_the_operator_command_routes_wiki_sync_and_publish(monkeypatch):
     from papyrus import cli
+    from papyrus_content.knowledge_wiki import commands
 
     calls = []
-    monkeypatch.setattr(cli, "_delegate_content", lambda group, command, flags: calls.append((group, command, flags)))
-    assert cli._map_knowledge("wiki", ["sync", "--apply"]) == 0 and cli._map_knowledge("wiki", ["publish", "--all-drafts", "--actor", "ai"]) == 0
-    assert calls == [("knowledge", "wiki-sync", ["--apply"]), ("knowledge", "wiki-publish", ["--all-drafts", "--actor", "ai"])]
-    with pytest.raises(ValueError, match="sync or publish"):
-        cli._map_knowledge("wiki", [])
+    monkeypatch.setattr(commands, "knowledge_wiki_sync", lambda flags: calls.append(("sync", flags)))
+    monkeypatch.setattr(commands, "knowledge_wiki_publish", lambda flags: calls.append(("publish", flags)))
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")   # an operator command: the run names its lane
+    assert cli.main(["knowledge", "wiki", "sync", "--apply"]) == 0 and cli.main(["knowledge", "wiki", "publish", "--all-drafts", "--actor", "ai"]) == 0
+    assert calls == [("sync", ["--apply"]), ("publish", ["--all-drafts", "--actor", "ai"])]
+    assert cli.main(["knowledge", "wiki"]) == 0   # the sub-noun lists its two commands
     from papyrus_content.cli import is_ported_command
 
-    assert is_ported_command("knowledge", "wiki-sync") and is_ported_command("knowledge", "wiki-publish")
+    assert not is_ported_command("knowledge", "wiki-sync") and not is_ported_command("knowledge", "wiki-publish")   # the old dispatch no longer serves them
 
 
 def test_markus_accepts_the_include_directive_so_a_page_can_be_saved(client):
@@ -795,11 +797,11 @@ def test_the_wiki_publish_command_reports_a_projection_that_failed(client, capsy
     describe(client, ACME, "Acme Loom makes small looms.")
     sync(client, "--apply")
     page_id = pages(client)[ACME_SLUG]["id"]
-    failed = {"projection": {"ok": False, "error": "ValueError: boom", "retry": f"papyrus ops content publish --id {page_id}"}}
+    failed = {"projection": {"ok": False, "error": "ValueError: boom", "retry": f"papyrus stories publish --id {page_id}"}}
     monkeypatch.setattr(wiki_commands, "run_site_triggers", lambda *args, **kwargs: failed)
     capsys.readouterr()
     with pytest.raises(SystemExit):
         run(wiki_commands.knowledge_wiki_publish, page_id, "--actor", "ai", "--apply", "--on", DAY)
     out = capsys.readouterr().out
-    assert f"item {page_id} is published but its page was not projected: ValueError: boom" in out and f"retry: papyrus ops content publish --id {page_id}" in out
+    assert f"item {page_id} is published but its page was not projected: ValueError: boom" in out and f"retry: papyrus stories publish --id {page_id}" in out
     assert client.get_record("PublishedItem", published_item_id_for(pages(client)[ACME_SLUG]["lineageId"])) is not None

@@ -323,7 +323,7 @@ def run_listeners(context, lane: str, *, client_factory, site_store_factory) -> 
     context.listeners_answer = json.loads(out.getvalue())
 
 
-@when('ada, signed in to the site, runs "papyrus agents listeners" to write the listener index')
+@when('ada, signed in to the site, runs "papyrus procedures write-listeners" to write the listener index')
 def person_writes_listeners(context):
     context.listeners_reads = []
 
@@ -342,7 +342,7 @@ def person_writes_listeners(context):
 def listeners_refused(context, code):
     error = context.listeners_answer.get("error") or {}
     assert context.listeners_code == 2 and error.get("code") == code, context.listeners_answer
-    assert "PAPYRUS_GRAPHQL_AUTH=iam papyrus agents listeners" in error["message"], error
+    assert "PAPYRUS_GRAPHQL_AUTH=iam papyrus procedures write-listeners" in error["message"], error
 
 
 @then("the command read no site document and wrote no object and no catalogue row")
@@ -350,7 +350,7 @@ def listeners_touched_nothing(context):
     assert context.listeners_reads == [] and context.shared.writers == [], (context.listeners_reads, context.shared.writers)
 
 
-@when('the deploy runs "papyrus agents listeners" as its own role')
+@when('the deploy runs "papyrus procedures write-listeners" as its own role')
 def deploy_writes_listeners(context):
     role = "deploy role"
     run_listeners(context, "iam", client_factory=ListenerSite,

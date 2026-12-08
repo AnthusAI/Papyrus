@@ -1,4 +1,4 @@
-"""``papyrus knowledge runs --site <site> [--last N]``: the recent cloud knowledge runs, with what each stage took and cost.
+"""``papyrus knowledge runs list --site <site> [--last N]``: the recent cloud knowledge runs, with what each stage took and cost.
 
 Reads the run ledger (DynamoDB) the stages write. The table is found from the ``LedgerTableName`` output of the CloudFormation
 stack ``KnowledgeRun-<site>`` unless ``--table`` names it. Uses the caller's AWS credentials (set ``AWS_PROFILE``).

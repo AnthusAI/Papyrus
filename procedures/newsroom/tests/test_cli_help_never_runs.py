@@ -93,18 +93,24 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references list", "knowledge entities accept", "ops content list", "ops content publish", "stories create",
-            "procedures policy", "analysis test", "site google-secrets", "editorial check"} <= routes
+    assert not {"ops", "images", "figures", "guidelines", "editorial", "references", "knowledge", "stories", "analysis", "cyclotron", "site", "pod", "account", "design-system", "login", "whoami", "doctor", "links", "auth"} & {route.split()[0] for route in routes}   # moved to the grammar (PPY-9ee137, PPY-7f1d9e, legacy-routes slice)
 
 
 @pytest.mark.parametrize("flag", HELP_FLAGS)
 def test_every_route_answers_help_with_usage_and_touches_nothing(forbidden_world, flag):
+    from papyrus_content.command_registry import CLI_GROUPS, GRAMMAR
+
+    grammar_routes = {(group,) for group in CLI_GROUPS} | {(verb.noun, verb.sub_noun) for verb in GRAMMAR if verb.sub_noun}
     failures = []
     for route in all_routes():
         if route == ["monitors"]:
             continue
+        route_key = tuple(route)
         status, out, err = run(cli.main, [*route, flag])
-        if status != 0 or "usage" not in out.lower():
+        if route_key in grammar_routes:   # references and knowledge: a group or sub-noun the grammar owns answers with its own help, which names the group
+            if status != 0 or not out.startswith(f"papyrus {' '.join(route)} "):
+                failures.append((route, status, out[:80], err[:80]))
+        elif status != 0 or "usage" not in out.lower():
             failures.append((route, status, out[:80], err[:80]))
     assert not failures
     assert forbidden_world == []
@@ -113,11 +119,11 @@ def test_every_route_answers_help_with_usage_and_touches_nothing(forbidden_world
 @pytest.mark.parametrize("flag", HELP_FLAGS)
 def test_help_after_other_arguments_is_still_help(forbidden_world, flag):
     for args in (
-        ["ops", "content", "list", "articles", flag],
-        ["ops", "content", "list", "articles", "--limit", "5", flag],
+        ["system", "content", "list-published", "articles", flag],
+        ["system", "content", "list-published", "articles", "--limit", "5", flag],
         ["references", "backfill-feed-keys", "--site", "a.anth.us", flag],
-        ["references", "list", "--backend", "cloud", flag],
-        ["--site", "a.anth.us", "stories", "move", "--story", "x", "--stage", "idea", flag],
+        ["references", "show", "--backend", "cloud", flag],
+        ["--site", "a.anth.us", "stories", "move-stage", "x", "--stage", "idea", flag],
     ):
         status, out, _ = run(cli.main, args)
         assert status == 0, args
@@ -126,41 +132,60 @@ def test_help_after_other_arguments_is_still_help(forbidden_world, flag):
 
 
 def test_the_reported_cases(forbidden_world):
-    status, out, _ = run(cli.main, ["ops", "content", "list", "articles", "--help"])
-    assert status == 0 and out.startswith("Usage: papyrus ops content list")
-    status, out, _ = run(cli.main, ["ops", "content", "--help"])
-    assert status == 0 and "Commands:" in out and "list" in out and "publish" in out
+    status, out, _ = run(cli.main, ["system", "content", "list-published", "articles", "--help"])
+    assert status == 0 and out.startswith("Usage: papyrus system content list-published")
+    status, out, _ = run(cli.main, ["system", "pages", "--help"])
+    assert status == 0 and "rerender" in out and "update-live" in out
     assert forbidden_world == []
 
 
+@pytest.mark.parametrize("flag", HELP_FLAGS)
+def test_every_references_knowledge_and_guidelines_command_answers_help_with_its_usage_and_runs_nothing(forbidden_world, flag, monkeypatch):
+    """The commands that moved from the old dispatch: `--help` after their new words prints their usage and never calls the function they wrap."""
+    from papyrus_content.command_registry import GRAMMAR
+
+    called = []
+    monkeypatch.setattr("papyrus_content.grammar_cli._call_function", lambda verb, argv: called.append(verb.words) or 0)
+    for verb in (verb for verb in GRAMMAR if verb.cli_function and verb.noun in ("references", "knowledge", "guidelines")):
+        status, out, _ = run(cli.main, [*verb.path, flag])
+        assert status == 0 and f"Usage: papyrus {verb.words}" in out, (verb.words, out[:80])
+    assert called == [] and forbidden_world == []
+
+
 def test_a_group_lists_its_commands(forbidden_world):
-    for group, expected in (("ops", ["content", "corpora", "site"]), ("knowledge", ["entities", "wiki", "query"]),
-                            ("references", ["list", "search", "approve"])):
+    for group, expected in (("knowledge", ["concepts", "wiki", "corpus"]),
+                            ("references", ["show", "read-text", "approve"])):
         status, out, _ = run(cli.main, [group, "--help"])
         assert status == 0
         for name in expected:
             assert name in out, (group, name)
 
 
+def test_the_grammar_groups_say_so_for_a_command_they_do_not_have(forbidden_world):
+    for args in (["system", "content", "bogus", "-h"], ["ops", "nonsense", "--help"]):
+        status, out, err = run(cli.main, args)
+        assert status == 2 and "Usage:" in err and ("Unknown command" in err or "is gone" in err), args
+    assert forbidden_world == []
+
+
 def test_monitors_answer_help_without_running(forbidden_world):
-    for args in (["monitors", "--help"], ["monitors", "status", "--help"], ["monitors", "run", "-h"]):
+    for args in (["monitors", "--help"], ["monitors", "show-checkpoint", "--help"], ["monitors", "run-worker", "-h"]):
         status, out, _ = run(cli.main, args)
-        assert status == 0 and "usage" in out.lower()
+        assert status == 0 and "monitors" in out.lower(), (args, out)
     assert forbidden_world == []
 
 
 def test_help_needs_no_checkout_root(forbidden_world):
-    status, out, _ = run(cli.main, ["stories", "list", "--help"])
-    assert status == 0 and "Usage" in out
+    status, out, _ = run(cli.main, ["stories", "list", "--help"])   # served by the grammar now: its usage line starts with papyrus
+    assert status == 0 and out.startswith("papyrus stories list")
 
 
-@pytest.mark.parametrize("args", [["references", "bogus", "--help"], ["ops", "content", "bogus", "-h"], ["nonsense", "--help"],
-                                  ["ops", "nonsense", "--help"]])
+@pytest.mark.parametrize("args", [["nonsense", "bogus", "--help"], ["nonsense", "--help"]])
 def test_unknown_commands_still_say_so_with_the_group_usage(forbidden_world, args):
     status, out, err = run(cli.main, args)
     assert status != 0
     assert "Unsupported papyrus" in err
-    assert ("Usage" in err) and (args[0] != "references" or "list" in err)
+    assert "Usage" in err
     assert forbidden_world == []
 
 
@@ -195,5 +220,5 @@ def test_without_help_the_command_still_runs(forbidden_world, monkeypatch):
 
 def test_the_tree_names_every_ported_route_reachable_through_papyrus():
     tree = route_tree()
-    for group in ("stories", "editions", "proposals", "automations", "reviews", "videos", "cyclotron"):
-        assert set(tree[group]) == {r.split(":", 1)[1] for r in content_cli.PORTED_COMMANDS if r.startswith(group + ":")}
+    assert "stories" not in tree   # stories moved whole to the grammar
+    assert not {route for route in content_cli.PORTED_COMMANDS if route.startswith("stories:")}

@@ -598,8 +598,9 @@ def operator_reviews_list(client, *, state=None, mode=None, raised_by=None, subj
     return {"reviews": [request for request in found if subject_type is None or request["subject"].get("type") == subject_type]}
 
 
-def operator_review_answer(client, request_id: str, *, decision: str, feedback: str | None = None, steer: str | None = None) -> dict[str, Any]:
-    return {"review": answer_review(client, request_id, decision=decision, by=os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli", feedback=feedback, steer=steer)}
+def operator_review_answer(client, request_id: str, *, decision: str, feedback: str | None = None, steer: str | None = None, by: str | None = None) -> dict[str, Any]:
+    """Answer as the operator. ``by`` is who answers (a person on the command line is recorded as that person); it defaults to PAPYRUS_ACTOR_LABEL, then papyrus-cli."""
+    return {"review": answer_review(client, request_id, decision=decision, by=by or os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli", feedback=feedback, steer=steer)}
 
 
 def run_command(command: str, flags: list[str]) -> None:
@@ -676,3 +677,38 @@ def run_command(command: str, flags: list[str]) -> None:
         show(changed, f"reviews\tindex-backfill\t{len(changed['requests'])} request(s) {'written' if changed['applied'] else 'to write (pass --apply)'}")
     else:
         raise ValueError(f"Unsupported papyrus reviews command: {command}")
+
+
+# --- PPY-50ce3b: the commands of ``papyrus reviews`` that run an old route, called by the grammar with the words after the command ---
+def raise_command(argv: list[str]) -> None:
+    run_command("raise", argv)
+
+
+def withdraw_command(argv: list[str]) -> None:
+    run_command("withdraw", argv)
+
+
+def wait_command(argv: list[str]) -> None:
+    run_command("wait", argv)
+
+
+def list_steering_command(argv: list[str]) -> None:
+    run_command("steering", argv)
+
+
+def mark_applied_command(argv: list[str]) -> None:
+    run_command("applied", argv)
+
+
+def show_recipients_command(argv: list[str]) -> None:
+    if "--set" in argv:
+        raise ReviewError("papyrus reviews show-recipients only reads; change them with papyrus reviews set-recipients.")
+    run_command("recipients", argv)
+
+
+def set_recipients_command(argv: list[str]) -> None:
+    run_command("recipients", ["--set", *argv])
+
+
+def backfill_state_index_command(argv: list[str]) -> None:
+    run_command("index-backfill", argv)

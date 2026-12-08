@@ -43,6 +43,7 @@ import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
 import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
 import { addMcpTools, mcpBrowserOptions, readerPublication } from "./mcp-tools/resource";
+import { papyrusVersion } from "./functions/shared/python-bundle";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
 import { cognitoAuthorizeEndpoint, cognitoTokenEndpoint } from "./cli-login/cognito-endpoint";
 import { wireMcpReferenceDecisionTable } from "./mcp-tools/reference-availability";
@@ -50,7 +51,7 @@ import { defineSiteData } from "./data/resource";
 import { agentPieces } from "./agents/pieces";
 import { enableItemStream } from "./agents/item-change-feed";
 import { allowChangeFeedRelay, enableFeedStreams } from "./agents/change-feeds";
-import { planFeeds, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
+import { FEED_STREAM_VIEW, planFeeds, tableStream, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
 import { addAgentsStack } from "./agents/stack";
 import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
 import { editorialChecks } from "./functions/editorial-checks/resource";
@@ -80,6 +81,7 @@ import { ConsoleChatResponderStack } from "./functions/console-chat-responder/re
 import { contentActions, contentActionsRequirements, setSiteFilesForContentActionsBundle } from "./functions/content-actions/resource";
 import { knowledgeQuery } from "./functions/knowledge-query/resource";
 import { wireReferenceWordIndex } from "./functions/reference-word-index/wire";
+import { allowSearchDocumentRead, allowSearchDocumentRelay, wireSearchDocument } from "./functions/search-document/wire";
 import { manageUserRole } from "./functions/manage-user-role/resource";
 import { tenantClaims } from "./functions/tenant-claims/resource";
 import { applyTenantSessionClaims } from "./auth/tenant-session-claims";
@@ -297,8 +299,32 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     reader: readerResource?.resources.lambda,
     referenceSingleTenant: (process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT ?? "").trim() === "true",
     singlePublication: (process.env.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true",
+    siteId: siteBackendIdentity.brandId,
+    publicationName: (activeBrand?.publicationName ?? "").trim() || undefined,
     storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),
     storyDrafts: Boolean(backend.data.resources.tables.Item),
+    systemReads: {
+      cmsAppId: amplifyAppId,
+      cmsBranch: amplifyBranch,
+      reader: site.reader,
+      stagingEnabled: site.stagingBuild?.enabled === true,
+      tenant: (process.env.PAPYRUS_TENANT_ID ?? "").trim(),
+      siteBucketName: backend.storage.resources.bucket.bucketName,
+      siteBucketArn: backend.storage.resources.bucket.bucketArn,
+      siteConfig: {
+        publication: readerPublication((process.env.PAPYRUS_SITE_ORIGIN ?? "").trim()),
+        tenant: (process.env.PAPYRUS_TENANT_ID ?? "").trim(),
+        tenancyMode,
+        cmsAppId: amplifyAppId,
+        branch: amplifyBranch,
+        papyrusVersion: papyrusVersion(),
+        mcp: {
+          referenceDecisions: (process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT ?? "").trim() === "true",
+          storyDrafts: Boolean(backend.data.resources.tables.Item),
+          storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),
+        },
+      },
+    },
   }) : undefined;
 
   const cliEnrollmentPlan = cliRemoteLoginPlan
@@ -601,6 +627,26 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }
   // The MCP agent's own client, so a connected agent can decide as the person but never approve a delegation (docs/story-reporting.md).
   if (mcpStaffClient) (backend.categoryAction.resources.lambda as LambdaFunction).addEnvironment("CURATION_MCP_CLIENT_ID", mcpStaffClient.ref);
+  // --- stories group (PPY-617c64, PPY-802c06) ---
+  // content-actions runs the stories commands (the storyCommand mutation) and tells a CLI or agent session from the Newsroom's the way category-action does, so only
+  // a person at the Newsroom can approve a publish. It also records every delete first (audit/ in the media bucket), lists and deletes a Story's payloads, and deletes
+  // the Story's rows in one conditional transaction.
+  contentActionsLambda.addEnvironment("CURATION_WEB_CLIENT_ID", backend.auth.resources.userPoolClient.userPoolClientId);
+  if (prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient) {
+    contentActionsLambda.addEnvironment("CURATION_CLI_CLIENT_ID", prospectusGoogleOnlyClient.ref);
+  }
+  if (mcpStaffClient) contentActionsLambda.addEnvironment("CURATION_MCP_CLIENT_ID", mcpStaffClient.ref);
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["s3:PutObject"], resources: [`${storageBucket.bucketArn}/audit/*`] }));
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({
+    actions: ["s3:ListBucket"], resources: [storageBucket.bucketArn], conditions: { StringLike: { "s3:prefix": ["newsroom/payloads/item/*"] } },
+  }));
+  const storyItemTable = backend.data.resources.tables.Item;
+  if (storyItemTable) {
+    contentActionsLambda.addToRolePolicy(new PolicyStatement({
+      actions: ["dynamodb:DeleteItem"], resources: [storyItemTable.tableArn], conditions: { "ForAnyValue:StringEquals": { "dynamodb:EnclosingOperation": ["TransactWriteItems"] } },
+    }));
+  }
+  // --- end stories group ---
   // A backend that carries a tenant but serves one publication says so (exactly "true"), which lets an editor add References
   // (docs/multi-tenancy.md). Only content-actions runs Reference intake with the tenant set; the monitoring-view Lambda never gets the tenant.
   if (backendTenantId !== "" && (process.env.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true") {
@@ -1072,6 +1118,25 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     }),
     bootstrapStage,
   );
+  // --- Ranked discovery (PPY-388a28): the search document ---
+  // `stories list/search` and `references list/search` read per-site derived objects under `search/v1/` in the storage bucket. A stream consumer keeps them current from the
+  // Item stream (a second reader there, with the Item change feed) and from the Reference stream (through the word index's consumer: no new reader). The tools function reads
+  // them. Only a site that runs the always-on feeds gets any of it (a dedicated site with a tenant id, not the first deploy); elsewhere the four tools are not offered.
+  if (itemStreamArn !== undefined) {
+    const referenceStreamArn = tableStream(backend, "Reference", FEED_STREAM_VIEW);
+    wireSearchDocument(backend, {
+      brandId: siteBackendIdentity.brandId,
+      tenantId: backendTenantId,
+      bucketName: storageBucket.bucketName,
+      bucketArn: storageBucket.bucketArn,
+      itemStreamArn,
+      apiId: backend.data.resources.graphqlApi.apiId as string,
+      graphqlUrl: backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string,
+    });
+    if (referenceStreamArn !== undefined) allowSearchDocumentRelay(referenceWordIndex.consumer, siteBackendIdentity.brandId, [referenceStreamArn]);
+    if (mcpTools) allowSearchDocumentRead(mcpTools.fn, storageBucket, { removeStories: true });
+  }
+  // --- end Ranked discovery ---
   // A signed-in admin reads the agent policy document's versions directly and changes it only through the agent-policy function, which refuses a credential that is not
   // a person's. A dedicated site only: both grants name every tenant's prefix, which a shared stack must not hold.
   if (tenancyMode !== "shared") {

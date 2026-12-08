@@ -101,9 +101,10 @@ class Grants:
         self.upstream_revoke = upstream_revoke
         self._audit = audit or (lambda event: audit_log.info(json.dumps(event, sort_keys=True, separators=(",", ":"))))
 
-    def audit(self, stage: str, outcome: str, key: str | None = None) -> None:
-        """Stage, outcome and a one-way grant identifier only: never a token, code, verifier or upstream credential."""
-        self._audit({"stage": stage, "outcome": outcome, "grant": digest(key)[:16] if key else "-"})
+    def audit(self, stage: str, outcome: str, key: str | None = None, **detail: Any) -> None:
+        """Stage, outcome and a one-way grant identifier only: never a token, code, verifier or upstream credential.
+        Issuing also records the grant kind and its expiry time, which are neither secret nor identifying."""
+        self._audit({"stage": stage, "outcome": outcome, "grant": digest(key)[:16] if key else "-", **detail})
 
     @staticmethod
     def renewable(row: dict[str, Any] | None) -> bool:
@@ -143,7 +144,7 @@ class Grants:
         if not self.store.create(key, row):
             self.audit("issue", "refused", key)
             raise InvalidGrant()
-        self.audit("issue", "ok", key)
+        self.audit("issue", "ok", key, kind="short", expires=expires)
         return key + "." + secret
 
     def issue_staff_code(self, *, client: str, redirect: str, resource: str, challenge: str, transaction_id: str,
@@ -202,7 +203,7 @@ class Grants:
             self.staff.revoke(tokens.refresh_token)
             self.audit("issue_staff", "refused", key)
             raise InvalidGrant()
-        self.audit("issue_staff", "ok", key)
+        self.audit("issue_staff", "ok", key, kind="renewable_staff", expires=expires)
         return key + "." + secret
 
     # --- Pending authorization: the request survives sign-in, in one browser, for ten minutes -----------------------

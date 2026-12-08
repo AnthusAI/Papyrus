@@ -1,6 +1,6 @@
 """A story based on a Reference: the link, the story's own text, and the seeded image (docs/reference-curation-pipeline.md#stories-based-on-a-reference).
 
-Two things are true of every story that is made from a Reference, whichever path made it (``papyrus references promote``, the
+Two things are true of every story that is made from a Reference, whichever path made it (``papyrus references promote-to-article``, the
 promotion of a ``story_draft`` Proposal, ``papyrus stories create --reference``, the copywriting assignment):
 
 1. **The story is linked to the Reference.** One ``SemanticRelation`` (``uses_evidence``, role ``based_on``) from the story's

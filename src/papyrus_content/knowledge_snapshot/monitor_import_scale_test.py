@@ -25,7 +25,7 @@ NOW = "2026-10-26T05:00:00Z"
 
 
 class Backend:
-    """Just enough of the authoring client for ``papyrus knowledge publish-run``, with the requests counted the way the real client makes them."""
+    """Just enough of the authoring client for ``papyrus knowledge runs publish``, with the requests counted the way the real client makes them."""
 
     def __init__(self, published_rows) -> None:
         self.published_rows = published_rows

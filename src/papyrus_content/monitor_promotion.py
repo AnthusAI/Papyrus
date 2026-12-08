@@ -1,7 +1,7 @@
 """Promote a monitor record to a normal item, and suggest which records to promote (docs/knowledge-cloud-run.md).
 
 A monitor record (a delivered Hugging Face Hub model, say) counts in the Knowledge Map as data and is never a page. A person
-who finds one worth a story promotes it: ``papyrus references promote <reference id> --section <section>`` saves a **draft**
+who finds one worth a story promotes it: ``papyrus references promote-to-article <reference id> --section <section>`` saves a **draft**
 article in that section. It carries the source link, the structured facts and the entities the Hub's fields name, and it says
 in its body that it is a stub for an editor to write. Nothing is published, the Reference's curation state is not changed,
 and promoting twice is a no-op, so the editor's text is never overwritten. The draft is linked to the record's Reference
@@ -33,7 +33,7 @@ SUGGESTION_WEEKS = 4
 def validate_section(value: Any) -> str:
     section = str(value or "").strip() if value is not True else ""
     if not SECTION.match(section):
-        raise ValueError("references promote requires --section <section> (lowercase letters, digits and single hyphens).")
+        raise ValueError("references promote-to-article requires --section <section> (lowercase letters, digits and single hyphens).")
     return section
 
 

@@ -1,4 +1,4 @@
-"""CLI entries: ``papyrus knowledge publish-run | snapshot | archive | entities ... | clusters ... | relations ...``.
+"""CLI entries: ``papyrus knowledge runs publish | snapshot | archive | entities ... | clusters ... | relations ...``.
 
 Every command that reads or writes the CMS takes ``--auth user|iam`` and ``--amplify-outputs FILE`` (or the
 ``PAPYRUS_GRAPHQL_AUTH`` and ``PAPYRUS_GRAPHQL_ENDPOINT`` variables), says on stderr which lane and endpoint it uses,
@@ -41,31 +41,23 @@ from .builder import CLUSTERS_FILE, CLUSTERS_HISTORY_FILE, ENTITY_DIRECTORY, IND
 from .cluster_history import valid_weeks, weeks_from_archive
 from .cluster_review import (
     ClusterReviewError,
-    accept_cluster_patches,
     find_cluster,
     name_cluster_patches,
-    reject_cluster_patches,
 )
-from .cluster_records import CLUSTER_KIND, decode_metadata
 from .entity_review import (
-    REVIEW_STATUSES,
     EntityReviewError,
     accept_description_patches,
-    accept_patches,
     alias_patches,
     alias_remove_patches,
     describe_patches,
     find_node,
     page_decision_patches,
-    reject_patches,
     rename_patches,
 )
 from .entity_add import DISAMBIGUATION_LINEAGE, DISAMBIGUATION_NAME, add_plan, disambiguation_plan
 from .entity_duplicates import find_duplicate_pairs
-from .entity_merge import merge_plan
 from .entity_retype import retype_plan
 from .keys import kind_key
-from .page_answer import page_label, page_order_key
 from .loaders import (
     beats_from_categories,
     beats_from_config,
@@ -90,18 +82,13 @@ from .monitor_records import (
     write_records,
 )
 from .parallel import DEFAULT_WORKERS, map_with_clients, worker_count
-from .publish_run import STATUS_ACCEPTED, PublishPlan, is_extractor_mention, plan_publish_run
+from .publish_run import STATUS_ACCEPTED, PublishPlan, plan_publish_run
 from .entity_extraction import ExtractionError, JevClient, RegistryMatcher, build_output, criteria_of, decide, describe_publication, find_candidates
+from .review_writes import apply_knowledge_patches, migration_changes
 from .registry import build_registry, read_vocabulary_kinds
 from .topic_config import english_stop_words, read_extra_stop_words, render, topic_modeling_configuration
 from .relation_review import (
-    RELATION_STATES,
-    RelationReviewError,
-    accept_relation_patches,
-    find_relation,
     is_node_relation,
-    reject_relation_patches,
-    review_state,
 )
 from .corpus_export import DEFAULT_TYPES, biblicus_item_id, export_items, render_record, write_export
 from .candidate_filter import CandidateFilter, load_stop_words, rejected_keys, vocabulary_kinds
@@ -702,7 +689,7 @@ def knowledge_archive(flags: list[str]) -> None:
     """Archive this week's snapshot with the cluster identity of the latest run (see ``archive.py``)."""
     options = parse_options(flags)
     if options.get("reproject"):
-        raise ValueError("archive never re-projects pages; run `papyrus knowledge snapshot --reproject` for that.")
+        raise ValueError("archive never re-projects pages; run `papyrus knowledge snapshot write --reproject` for that.")
     context, data, snapshot_options = _snapshot_inputs(options)
     files = build_files(data, snapshot_options)
     try:
@@ -733,53 +720,6 @@ def knowledge_archive(flags: list[str]) -> None:
         print(f"knowledge\tarchive\twarning\tedge purge failed: {result['purgeError']}")
 
 
-def _entity_row(row: dict) -> str:
-    return "\t".join(
-        [
-            str(row.get("nodeKey") or ""),
-            str(row.get("status") or ""),
-            str(row.get("nodeKind") or ""),
-            str(row.get("displayName") or ""),
-            str(row.get("id") or ""),
-            page_label(row),
-        ]
-    )
-
-
-def knowledge_entities_list(flags: list[str]) -> None:
-    options = parse_options(flags)
-    status = normalize_string(options.get("status")) or "generated"
-    if status != "all" and status not in REVIEW_STATUSES:
-        raise ValueError("--status must be accepted, generated, rejected or all.")
-    kind = normalize_string(options.get("kind"))
-    query = (normalize_string(options.get("query")) or "").casefold()
-    import_run = normalize_string(options.get("import-run"))
-    limit = int(options.get("limit") or 100)
-    client = authoring_client(options)
-    # With --import-run the nodes of that run come from the import-run index; otherwise the list is every current node.
-    nodes = client.list_semantic_nodes_by_import_run_and_node_key(import_run) if import_run else client.list_records("SemanticNode")
-    rows = [
-        row
-        for row in current_nodes(nodes)
-        if (status == "all" or row.get("status") == status)
-        and (not kind or row.get("nodeKind") == kind)
-        and (not import_run or row.get("importRunId") == import_run)
-        and (not query or query in str(row.get("displayName") or "").casefold())
-    ]
-    rows.sort(key=page_order_key)  # the highest page score first, the document count beside it; no threshold
-    shown = rows[:limit]
-    if options.get("counts"):
-        for row in shown:
-            links, _ = links_and_relations(relations_of_nodes(client, [row]))
-            confirmed = sum(1 for link in links if link.confirmed and link.node_lineage_id == row.get("lineageId"))
-            unconfirmed = sum(1 for link in links if not link.confirmed and link.node_lineage_id == row.get("lineageId"))
-            print(_entity_row(row) + f"\t{confirmed} confirmed\t{unconfirmed} unconfirmed")
-    else:
-        for row in shown:
-            print(_entity_row(row))
-    print(f"knowledge\tentities\tlist\t{len(shown)} of {len(rows)}")
-
-
 def _actor_label(actor: Actor) -> str:
     return f"{actor.actor}:{actor.name}" if actor.name else actor.actor
 
@@ -796,16 +736,10 @@ def _apply_patches(client: Any, options: dict[str, Any], patches: list[dict], *,
 
 
 def write_patches(client: Any, patches: list[dict]) -> None:
-    """Write review patches. A signed-in person's token cannot write the graph directly (the model rules allow AWS credentials only, which is why
-    these failed with "Failed to apply update SemanticNode"), so on that lane the site's ``applyKnowledgeReview`` mutation checks and writes them and
-    records that the review came from the CLI. With AWS credentials (``--auth iam``) they are written to the models, as before."""
-    from ..signed_in_concepts import apply_review_patches, on_signed_in_lane  # noqa: PLC0415
-
-    if on_signed_in_lane(client):
-        answer = apply_review_patches(client, patches)
+    """Write review patches: through the site on a signed-in session, to the models with AWS credentials (``review_writes.apply_knowledge_patches``)."""
+    answer = apply_knowledge_patches(client, patches)
+    if answer.get("viaSite"):
         print(f"knowledge\treview\tapplied\t{answer['applied']}\tvia {answer['origin'] or 'the site'}")
-        return
-    apply_record_changes(client, [{"modelName": patch["modelName"], "expected": patch["expected"], "current": None, "action": "update"} for patch in patches])
 
 
 def _review(flags: list[str], name: str, build) -> None:
@@ -824,23 +758,11 @@ def _review(flags: list[str], name: str, build) -> None:
     _apply_patches(client, options, patches, group="entities", name=name, subject=node["nodeKey"], status=str(node.get("status")), actor=actor)
 
 
-def knowledge_entities_accept(flags: list[str]) -> None:
-    def build(options, node, client, _rows, actor):
-        mentions = [row for row in relations_of_nodes(client, [node]) if is_extractor_mention(row)]
-        return accept_patches(node, mentions, actor=actor, now=utc_now(), confirm_links=not options.get("keep-links-unconfirmed"))
-
-    _review(flags, "accept", build)
-
-
-def knowledge_entities_reject(flags: list[str]) -> None:
-    _review(flags, "reject", lambda options, node, client, rows, actor: reject_patches(node, actor=actor, now=utc_now()))
-
-
 def knowledge_entities_rename(flags: list[str]) -> None:
     def build(options, node, client, rows, actor):
         name = normalize_string(options.get("name"))
         if not name:
-            raise EntityReviewError("knowledge entities rename requires --name <new name>.")
+            raise EntityReviewError("knowledge concepts rename requires --name <new name>.")
         return rename_patches(node, name, rows, now=utc_now())
 
     _review(flags, "rename", build)
@@ -850,7 +772,7 @@ def knowledge_entities_alias(flags: list[str]) -> None:
     def build(options, node, client, rows, actor):
         added, removed = normalize_string(options.get("add")), normalize_string(options.get("remove"))
         if bool(added) == bool(removed):
-            raise EntityReviewError("knowledge entities alias requires --add <name> or --remove <name> (one of them).")
+            raise EntityReviewError("knowledge concepts edit-aliases requires --add <name> or --remove <name> (one of them).")
         if removed:
             return alias_remove_patches(node, removed, actor=actor, now=utc_now())
         return alias_patches(node, added, rows, actor=actor, now=utc_now())
@@ -862,31 +784,31 @@ def knowledge_entities_describe(flags: list[str]) -> None:
     def build(options, node, client, rows, actor):
         text = normalize_string(options.get("text"))
         if not text:
-            raise EntityReviewError("knowledge entities describe requires --text <description>.")
+            raise EntityReviewError("knowledge concepts describe requires --text <description>.")
         return describe_patches(node, text, actor=actor, now=utc_now())
 
     _review(flags, "describe", build)
 
 
 def knowledge_entities_page(flags: list[str]) -> None:
-    """papyrus knowledge entities page --key K --set yes|no|machine --actor ai|human [--actor-name N] [--dry-run]
+    """papyrus knowledge concepts set-page --key K --set yes|no|machine --actor ai|human [--actor-name N] [--dry-run]
 
     An editor's decision whether the concept has a public page of its own, against the extractor's answer: ``yes`` gives it a page, ``no`` takes it away,
     ``machine`` hands the decision back to the extractor's answer. A knowledge run never changes it. The page appears or goes with the next ``wiki sync``."""
     def build(options, node, client, rows, actor):
         choice = (normalize_string(options.get("set")) or "").casefold()
         if choice not in PAGE_CHOICES:
-            raise EntityReviewError("knowledge entities page requires --set yes, no or machine.")
+            raise EntityReviewError("knowledge concepts set-page requires --set yes, no or machine.")
         return page_decision_patches(node, PAGE_CHOICES[choice], actor=actor, now=utc_now())
 
     _review(flags, "page", build)
 
 
 def knowledge_entities_accept_description(flags: list[str]) -> None:
-    """papyrus knowledge entities accept-description --key K --actor human [--actor-name N] [--dry-run]
+    """papyrus knowledge concepts accept-description --key K --actor human [--actor-name N] [--dry-run]
 
     A person accepts the description the entity already has, as it stands, so the wiki publishes it instead of the factual line. Only a person: the
-    command refuses ``--actor ai``. To accept words you typed yourself, ``knowledge entities describe --text ... --actor human`` does it in one step."""
+    command refuses ``--actor ai``. To accept words you typed yourself, ``knowledge concepts describe --text ... --actor human`` does it in one step."""
     def build(options, node, client, rows, actor):
         return accept_description_patches(node, actor=actor, now=utc_now())
 
@@ -894,19 +816,11 @@ def knowledge_entities_accept_description(flags: list[str]) -> None:
 
 
 def knowledge_entities_link(flags: list[str]) -> None:
-    """papyrus knowledge entities link --key CONCEPT --to CONCEPT --note TEXT [--dry-run]"""
+    """papyrus knowledge concepts link --key CONCEPT --to CONCEPT --note TEXT [--dry-run]"""
     from ..signed_in_concepts import knowledge_entities_link as link  # noqa: PLC0415
 
     select_backend(parse_options(flags))
     link(flags)
-
-
-def _migration_changes(client: Any, records: list[dict], patches: list[dict]) -> list[dict]:
-    """The changes a migration makes: its records against what is stored, and its partial updates."""
-    return [
-        build_record_change_from_current(record["modelName"], record["expected"], client.get_record(record["modelName"], record["expected"]["id"]))
-        for record in records
-    ] + [{"modelName": patch["modelName"], "expected": patch["expected"], "current": None, "action": "update"} for patch in patches]
 
 
 def _print_changes(name: str, changes: list[dict]) -> None:
@@ -919,7 +833,7 @@ def knowledge_entities_retype(flags: list[str]) -> None:
     identifier = normalize_string(options.get("key"))
     kind = normalize_string(options.get("kind"))
     if not identifier or not kind:
-        raise ValueError("knowledge entities retype requires --key <node key, id or lineage id> and --kind <new kind>.")
+        raise ValueError("knowledge concepts change-kind requires --key <node key, id or lineage id> and --kind <new kind>.")
     actor = actor_from_options(options, today(), command="knowledge entities retype")
     client = authoring_client(options)
     rows = client.list_records("SemanticNode")
@@ -930,41 +844,14 @@ def knowledge_entities_retype(flags: list[str]) -> None:
         raise ValueError(str(error)) from error
     dry_run = options.get("dry-run") is True
     print(f"knowledge\tentities\tretype\t{node['nodeKey']} -> {new_key}\t{node.get('status')}\t{'dry-run' if dry_run else 'apply'}\t{_actor_label(actor)}")
-    changes = _migration_changes(client, records, patches)
+    changes = migration_changes(client, records, patches)
     _print_changes("retype", changes)
     if not dry_run:
         apply_record_changes(client, changes)
 
 
-def knowledge_entities_merge(flags: list[str]) -> None:
-    """papyrus knowledge entities merge --from KEY --into KEY --actor ai|human [--actor-name N] [--dry-run]
-
-    Merge a duplicate entity (--from) into the entity that stays (--into): the duplicate is superseded, its name and aliases become aliases of the survivor, and
-    its item mentions and relations move to the survivor (``entity_merge.py``). Needs AWS credentials (``--auth iam``), like ``retype``. Afterwards: ``entities registry``,
-    ``snapshot``, then ``wiki sync``; the duplicate's page is left as it is (the sync never takes a page down)."""
-    options = parse_options(flags)
-    duplicate_id, survivor_id = normalize_string(options.get("from")), normalize_string(options.get("into"))
-    if not duplicate_id or not survivor_id:
-        raise ValueError("knowledge entities merge requires --from <the duplicate's node key, id or lineage id> and --into <the entity that stays>.")
-    actor = actor_from_options(options, today(), command="knowledge entities merge")
-    client = authoring_client(options)
-    rows = client.list_records("SemanticNode")
-    try:
-        duplicate, survivor = find_node(rows, duplicate_id), find_node(rows, survivor_id)
-        records, patches = merge_plan(duplicate, survivor, rows, relations_of_nodes(client, [duplicate, survivor]), actor=actor, now=utc_now())
-    except EntityReviewError as error:
-        raise ValueError(str(error)) from error
-    dry_run = options.get("dry-run") is True
-    print(f"knowledge\tentities\tmerge\t{duplicate['nodeKey']} -> {survivor['nodeKey']}\t{survivor.get('status')}\t{'dry-run' if dry_run else 'apply'}\t{_actor_label(actor)}")
-    changes = _migration_changes(client, records, patches)
-    _print_changes("merge", changes)
-    print(f"knowledge\tentities\tmerge\tnext\tentities registry, snapshot, then `knowledge wiki sync`; the page of {duplicate['nodeKey']} is left as it is, since the sync never takes a page down")
-    if not dry_run:
-        apply_record_changes(client, changes)
-
-
 def knowledge_entities_duplicates(flags: list[str]) -> None:
-    """papyrus knowledge entities duplicates [--kind KIND] [--json]
+    """papyrus knowledge concepts list-duplicates [--kind KIND] [--json]
 
     Read only. The pairs of accepted entities in which one duplicates the other by the duplicate rules (``entity_duplicates.py``), each with the rule, what the rule
     says to do (resolve or propose) and the merge command that would join them. The report a person reads before a cleanup."""
@@ -979,7 +866,7 @@ def knowledge_entities_duplicates(flags: list[str]) -> None:
         print(json.dumps([{"duplicate": node["nodeKey"], "into": hit.key, "rule": hit.rule, "action": hit.action, "why": hit.sentence()} for hit, node in pairs], indent=2, sort_keys=True))
         return
     for hit, node in pairs:
-        print(f"knowledge\tentities\tduplicates\t{node['nodeKey']}\t{hit.key}\t{hit.rule}\t{hit.action}\tmerge --from {node['nodeKey']} --into {hit.key}")
+        print(f"knowledge\tentities\tduplicates\t{node['nodeKey']}\t{hit.key}\t{hit.rule}\t{hit.action}\tconcepts merge {node['nodeKey']} --into {hit.key}")
     print(f"knowledge\tentities\tduplicates\t{len(pairs)} pairs")
 
 
@@ -989,14 +876,14 @@ def _alias_values(flags: list[str]) -> list[str]:
 
 
 def knowledge_entities_add(flags: list[str]) -> None:
-    """papyrus knowledge entities add --kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]
+    """papyrus knowledge concepts create --kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]
 
     Create the accepted entity (or find it), add every alias, and tag the standard Disambiguation concept on it and on the entities it shares a name with when the
     name is ambiguous across kinds (``entity_add.py``). Refuses a name that duplicates an accepted entity (``entity_duplicates.py``). Needs AWS credentials (``--auth iam``)."""
     options = parse_options(flags)
     kind, name = normalize_string(options.get("kind")), normalize_string(options.get("name"))
     if not kind or kind is True or not name or name is True:
-        raise ValueError("knowledge entities add requires --kind <kind> and --name <name> (and --alias <name> once for each other name).")
+        raise ValueError("knowledge concepts create requires --kind <kind> and --name <name> (and --alias <name> once for each other name).")
     actor = actor_from_options(options, today(), command="knowledge entities add")
     corpus_id = normalize_string(options.get("corpus-id")) or (knowledge_corpus_id({"key": options["corpus-key"]}) if normalize_string(options.get("corpus-key")) else None)
     client = authoring_client(options)
@@ -1008,7 +895,7 @@ def knowledge_entities_add(flags: list[str]) -> None:
     dry_run = options.get("dry-run") is True
     tags = disambiguation_plan(plan)
     print(f"knowledge\tentities\tadd\t{plan.node['nodeKey']}\t{'created' if plan.created else 'found'}\t{plan.node.get('status')}\t{'dry-run' if dry_run else 'apply'}\t{_actor_label(actor)}")
-    changes = _migration_changes(client, plan.records, plan.patches)
+    changes = migration_changes(client, plan.records, plan.patches)
     _print_changes("add", changes)
     for ambiguity in plan.ambiguities:
         print(f"knowledge\tentities\tadd\tambiguous\t{ambiguity.name}\talso " + ", ".join(str(other.get("nodeKey")) for other in ambiguity.others))
@@ -1037,7 +924,7 @@ def knowledge_entities_registry(flags: list[str]) -> None:
     options = parse_options(flags)
     out = _path_option(options, "out")
     if out is None:
-        raise ValueError("Pass --out FILE: the registry JSON for `papyrus knowledge extract-entities --registry`.")
+        raise ValueError("Pass --out FILE: the registry JSON for `papyrus knowledge runs extract-concepts --registry`.")
     vocabulary_file = _path_option(options, "vocabulary")
     vocabulary = read_vocabulary_kinds(vocabulary_file) if vocabulary_file else None
     client = authoring_client(options)
@@ -1103,37 +990,6 @@ def knowledge_topic_config(flags: list[str]) -> None:
     print(f"knowledge\ttopic-config\t{len(extra)} extra stop words\t{listed} stop words in all\t{out}")
 
 
-def _cluster_row(row: dict) -> str:
-    metadata = decode_metadata(row.get("summary")) or {}
-    accepted_by = metadata.get("acceptedBy") or {}
-    return "\t".join(
-        [
-            str(metadata.get("clusterUid") or row.get("graphEntityId") or ""),
-            str(row.get("status") or ""),
-            str(row.get("displayName") or ""),
-            ", ".join(metadata.get("topTerms") or [])[:60],
-            f"{accepted_by.get('actor')}:{accepted_by.get('name') or ''}" if accepted_by else "",
-            str(row.get("id") or ""),
-        ]
-    )
-
-
-def knowledge_clusters_list(flags: list[str]) -> None:
-    options = parse_options(flags)
-    status = normalize_string(options.get("status")) or "proposed"
-    limit = int(options.get("limit") or 100)
-    client = authoring_client(options)
-    rows = [
-        row
-        for row in client.list_records("SteeringProposal")
-        if row.get("proposalKind") == CLUSTER_KIND and decode_metadata(row.get("summary")) is not None and (status == "all" or row.get("status") == status)
-    ]
-    rows.sort(key=lambda row: (str(row.get("displayName") or row.get("title") or "").casefold(), row["id"]))
-    for row in rows[:limit]:
-        print(_cluster_row(row))
-    print(f"knowledge\tclusters\tlist\t{min(limit, len(rows))} of {len(rows)}")
-
-
 def _review_cluster(flags: list[str], name: str, build) -> None:
     options = parse_options(flags)
     identifier = normalize_string(options.get("uid"))
@@ -1149,64 +1005,19 @@ def _review_cluster(flags: list[str], name: str, build) -> None:
     _apply_patches(client, options, patches, group="clusters", name=name, subject=identifier, status=str(proposal.get("status")), actor=actor)
 
 
-def knowledge_clusters_accept(flags: list[str]) -> None:
-    _review_cluster(flags, "accept", lambda options, proposal, actor: accept_cluster_patches(proposal, normalize_string(options.get("name")), actor, now=utc_now()))
-
-
 def knowledge_clusters_name(flags: list[str]) -> None:
     def build(options, proposal, actor):
         name = normalize_string(options.get("name"))
         if not name:
-            raise ClusterReviewError("knowledge clusters name requires --name <cluster name>.")
+            raise ClusterReviewError("knowledge proposals name-cluster requires --name <cluster name>.")
         return name_cluster_patches(proposal, name, now=utc_now())
 
     _review_cluster(flags, "name", build)
 
 
-def knowledge_clusters_reject(flags: list[str]) -> None:
-    _review_cluster(flags, "reject", lambda options, proposal, actor: reject_cluster_patches(proposal, actor, now=utc_now()))
-
-
 def _node_relations(client: Any) -> list[dict]:
     accepted = [row for row in current_nodes(client.list_records("SemanticNode")) if row.get("status") == STATUS_ACCEPTED]
     return [row for row in relations_of_nodes(client, accepted, workers=DEFAULT_WORKERS, client_factory=worker_clients(client)) if is_node_relation(row)]
-
-
-def knowledge_relations_list(flags: list[str]) -> None:
-    options = parse_options(flags)
-    state = normalize_string(options.get("state")) or "proposed"
-    if state != "all" and state not in RELATION_STATES:
-        raise ValueError("--state must be proposed, accepted, rejected or all.")
-    limit = int(options.get("limit") or 100)
-    client = authoring_client(options)
-    rows = [row for row in _node_relations(client) if state == "all" or review_state(row) == state]
-    rows.sort(key=lambda row: (str(row.get("predicate")), row["id"]))
-    for row in rows[:limit]:
-        print("\t".join([str(row["id"]), review_state(row), str(row.get("predicate")), str(row.get("subjectLineageId")), str(row.get("objectLineageId"))]))
-    print(f"knowledge\trelations\tlist\t{min(limit, len(rows))} of {len(rows)}")
-
-
-def _review_relation(flags: list[str], name: str, build) -> None:
-    options = parse_options(flags)
-    identifier = normalize_string(options.get("id"))
-    if not identifier:
-        raise ValueError(f"knowledge relations {name} requires --id <relation id>.")
-    actor = actor_from_options(options, today(), command=f"knowledge relations {name}")
-    client = authoring_client(options)
-    try:
-        row = find_relation(_node_relations(client), identifier)
-        patches = build(row, actor)
-    except RelationReviewError as error:
-        raise ValueError(str(error)) from error
-    _apply_patches(client, options, patches, group="relations", name=name, subject=identifier, status=review_state(row), actor=actor)
-
-
-def knowledge_relations_accept(flags: list[str]) -> None:
-    _review_relation(flags, "accept", lambda row, actor: accept_relation_patches(row, actor, now=utc_now()))
-
-
-def knowledge_relations_reject(flags: list[str]) -> None:
-    _review_relation(flags, "reject", lambda row, actor: reject_relation_patches(row, actor, now=utc_now()))
 
 
 def knowledge_cloud_run(flags: list[str]) -> None:
@@ -1242,9 +1053,6 @@ KNOWLEDGE_COMMANDS = {
     "publish-run": knowledge_publish_run,
     "snapshot": knowledge_snapshot,
     "archive": knowledge_archive,
-    "entities-list": knowledge_entities_list,
-    "entities-accept": knowledge_entities_accept,
-    "entities-reject": knowledge_entities_reject,
     "entities-rename": knowledge_entities_rename,
     "entities-describe": knowledge_entities_describe,
     "entities-alias": knowledge_entities_alias,
@@ -1253,16 +1061,9 @@ KNOWLEDGE_COMMANDS = {
     "entities-link": knowledge_entities_link,
     "entities-retype": knowledge_entities_retype,
     "entities-add": knowledge_entities_add,
-    "entities-merge": knowledge_entities_merge,
     "entities-duplicates": knowledge_entities_duplicates,
     "entities-registry": knowledge_entities_registry,
     "extract-entities": knowledge_extract_entities,
     "topic-config": knowledge_topic_config,
-    "clusters-list": knowledge_clusters_list,
-    "clusters-accept": knowledge_clusters_accept,
     "clusters-name": knowledge_clusters_name,
-    "clusters-reject": knowledge_clusters_reject,
-    "relations-list": knowledge_relations_list,
-    "relations-accept": knowledge_relations_accept,
-    "relations-reject": knowledge_relations_reject,
 }

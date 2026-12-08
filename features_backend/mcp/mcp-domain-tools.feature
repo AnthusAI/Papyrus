@@ -1,5 +1,5 @@
 Feature: Site tools act with the authority of the person behind them
-  Editors, readers and their agents use the site's structured tools with the authority of the person behind them and no more. A
+  Editors, readers and their agents use the papyrus tools and the reader tools with the authority of the person behind them and no more. A
   reader cannot reach a staff tool or grant itself staff authority through a tool's arguments, and one tenant cannot read
   another's records. Each card names the version it shows, so a decision, a rating or a review answer made from an out-of-date
   card is refused and cannot overwrite a newer one.
@@ -55,10 +55,10 @@ Feature: Site tools act with the authority of the person behind them
     Then the Reference hit carries its version, revision, rating, curation status, source address and prediction
     And a Reference stamped for another publication is not in the results
 
-  Scenario: A Reference search that runs past its time budget returns a continuation token
-    Given an editor connected to a tenant-scoped site that declares one publication with many References and no time left
-    When the editor searches References for a phrase none contains
-    Then the search is partial with a continuation token
+  Scenario: A Reference search returns a page and a continuation token while more remain
+    Given an editor connected to a tenant-scoped site that declares one publication with three matching References
+    When the editor searches References with a page size of two
+    Then the result holds two References and a continuation token
 
   Scenario: A Reference stamped for another publication is never decided
     Given an editor connected to a tenant-scoped site that declares one publication with a Reference stamped for another tenant
@@ -68,12 +68,12 @@ Feature: Site tools act with the authority of the person behind them
   Scenario: A tenant-scoped backend that declares one publication offers Reference reads with the decision and rating
     Given a staff identity connected to the private site-tools service of a tenant-scoped site that declares one publication
     When the editor lists the site's tools
-    Then the Reference read, decision and rating tools are offered and no assignment, review, evidence or Concept tool is
+    Then the Reference read, decision and rating commands are offered and no assignment, review, evidence or Concept command is
 
-  Scenario: A tenant-scoped backend without the declaration offers no Reference tool
+  Scenario: A tenant-scoped backend without the declaration offers no Reference command
     Given a staff identity connected to the private site-tools service of a tenant-scoped site without the declaration
     When the editor lists the site's tools
-    Then no Reference tool is offered
+    Then no Reference command is offered
 
   Scenario: An agent rates the Reference shown on a current card
     Given an editor connected to a site with a current Reference
@@ -115,12 +115,12 @@ Feature: Site tools act with the authority of the person behind them
     When the editor opens that Assignment
     Then the Assignment read is refused
 
-  Scenario: A Story search returns the matching Stories, newest first, with a continuation token while more remain
+  Scenario: A Story search returns the matching Stories, best first, with a continuation token while more remain
     Given an editor connected to a site with a searchable Story
     When the editor searches for the Story with a page size of two
     Then the result contains the Story and a continuation token
 
-  Scenario: A Story search keeps reading until it finds a match instead of returning an empty page
+  Scenario: A Story search finds a match however old it is, in one page
     Given an editor connected to a site whose only match is in the oldest of many Stories
     When the editor searches for a word in any letter case
     Then the result holds the match and no continuation token
@@ -129,7 +129,7 @@ Feature: Site tools act with the authority of the person behind them
     Given an editor connected to a site with a published, a spiked and a retired Story that match
     When the editor searches for the Stories
     Then only the published Story is listed
-    When the editor searches for the Stories including inactive ones
+    When the editor searches for the Stories including archived ones
     Then all three Stories are listed
 
   Scenario: A Story card carries its editorial metadata and links
@@ -147,7 +147,7 @@ Feature: Site tools act with the authority of the person behind them
   Scenario: The next-step answer is brief, offers only what the tools can do and sees the Story's rating
     Given an editor connected to a site with a published Story that has a star rating
     When the editor asks for the next Story procedure steps
-    Then the answer names no command line or local file
+    Then the answer names no command line or local file outside its suggestions
     And the answer is short and shows the Story as rated
 
   Scenario: A tool refusal says what was wrong
@@ -215,11 +215,9 @@ Feature: Site tools act with the authority of the person behind them
     When the editor searches for a phrase no Story contains
     Then the result holds no Stories and no continuation token
 
-  Scenario: A Story search that runs past its time budget returns what it found and a way to continue
-    Given an editor connected to a site of many Stories whose search budget is spent after one page
-    When the editor searches for a phrase that only the oldest Stories contain
-    Then the result is partial with a continuation token and a note
-    When the editor searches again with that continuation token until it is done
+  Scenario: A Story search pages through every match, and no page is empty
+    Given an editor connected to a site of many Stories whose oldest two match
+    When the editor searches for a phrase that only the oldest Stories contain with a page size of one until it is done
     Then the oldest Stories are found
 
   Scenario: A Story search hides translations unless a language is asked for

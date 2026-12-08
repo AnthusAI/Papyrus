@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from . import commands
+from . import review_drivers_test as drivers
 from .commands_test import client, run  # noqa: F401
 from .keys import entity_key, name_identity, normalize_name
 from .publish_run import NodeIndex
@@ -49,7 +50,7 @@ def test_a_rejected_name_stays_rejected_and_gets_no_new_link_under_any_spelling(
     extract(client, tmp_path, ("model", "GPT-4"))
     [node] = nodes_named(client, "GPT-4")
     assert node["status"] == "generated" and len(mentions_of(client, node["lineageId"])) == 1
-    run(commands.knowledge_entities_reject, "--key", node["nodeKey"], "--actor", rejecter)
+    run(drivers.knowledge_entities_reject, "--key", node["nodeKey"], "--actor", rejecter)
     rejected = dict(client.rows["SemanticNode"][node["id"]])
     assert rejected["status"] == "rejected"
     links_before = {row["id"] for row in mentions_of(client, node["lineageId"])}
@@ -69,7 +70,7 @@ def test_a_rejected_name_stays_rejected_and_gets_no_new_link_under_any_spelling(
 def test_a_rejected_name_is_dropped_with_the_same_spelling_too_and_reported(client, tmp_path, capsys):
     extract(client, tmp_path, ("model", "GPT-4"))
     [node] = nodes_named(client, "GPT-4")
-    run(commands.knowledge_entities_reject, "--key", node["nodeKey"], "--actor", "ai")
+    run(drivers.knowledge_entities_reject, "--key", node["nodeKey"], "--actor", "ai")
     capsys.readouterr()
     run(commands.knowledge_publish_run, "--entities", str(typed_file(tmp_path, ("model", "GPT-4"))), "--json")
     plan = json.loads(capsys.readouterr().out)
@@ -79,7 +80,7 @@ def test_a_rejected_name_is_dropped_with_the_same_spelling_too_and_reported(clie
 def test_the_rejection_is_kind_specific_so_the_same_name_of_another_kind_is_still_a_candidate(client, tmp_path):
     extract(client, tmp_path, ("model", "Mercury"))
     [node] = nodes_named(client, "Mercury")
-    run(commands.knowledge_entities_reject, "--key", node["nodeKey"], "--actor", "ai")
+    run(drivers.knowledge_entities_reject, "--key", node["nodeKey"], "--actor", "ai")
     extract(client, tmp_path, ("organization", "Mercury"))
     assert sorted(row["nodeKind"] for row in nodes_named(client, "Mercury")) == ["model", "organization"]
 
@@ -87,7 +88,7 @@ def test_the_rejection_is_kind_specific_so_the_same_name_of_another_kind_is_stil
 def test_a_spelling_of_an_accepted_name_links_to_that_concept_and_makes_no_second_one(client, tmp_path):
     extract(client, tmp_path, ("model", "GPT-4"))
     [node] = nodes_named(client, "GPT-4")
-    run(commands.knowledge_entities_accept, "--key", node["nodeKey"], "--actor", "ai")
+    run(drivers.knowledge_entities_accept, "--key", node["nodeKey"], "--actor", "ai")
     before = dict(client.rows["SemanticNode"][node["id"]])
     extract(client, tmp_path, ("model", "GPT 4"))
     assert nodes_named(client, "GPT 4") == [] and len(nodes_named(client, "GPT-4")) == 1

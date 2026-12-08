@@ -1,11 +1,11 @@
 Feature: An editor, or an agent in their session, changes only the section of an accepted Reference
   A Reference's section (a Newsroom section such as Security) decides where it sits on the site, for example which group on the videos page
   holds a video. Before this, tagging an accepted Reference meant approving it again and repeating its acceptance note to keep it, which also
-  made a new vote. `papyrus references set-section` and the MCP tool `reference_set_section` change only the section and record who changed it
+  made a new vote. `papyrus references set-section <id> --version-id V --revision R` (on the command line and over the hosted tools) changes only the section and record who changed it
   and when. The acceptance, its note, the feedback and the star rating stay exactly as they were, so there is no new vote for the Cyclotron to
   learn from. A section can be named by display name, slug or the qualified form `machines-on-machines#security`; a name the site does not have
-  is an error that says which forms are accepted and which sections exist. The command and the tool share one definition, so they give the same
-  answer. Nothing here touches a real site or AWS: the commands run against an in-memory data client, and the site's function runs in a test.
+  is an error that says which forms are accepted and which sections exist. The change is conditional on the revision the editor read (see `references/reference-curation-grammar.feature`). Nothing here touches a real site or AWS: the library runs against an in-memory
+  data client, and the site's function runs in a test.
 
   Scenario: Setting the section by slug changes only the section
     Given an accepted Reference with a note, a four star rating and no section

@@ -582,7 +582,7 @@ priming examples, see [cyclotron-priming.md](cyclotron-priming.md)), so reader c
 when it is ready; nothing in a reader request calls Cyclotron.
 
 ```bash
-papyrus reader feedback export --since 2026-10-22T00:00:00Z --out reader-feedback.jsonl
+papyrus readers export-feedback --since 2026-10-22T00:00:00Z --out reader-feedback.jsonl
 ```
 
 It needs an editor session (`papyrus login`) or the authoring role, since the model is staff-only. One JSON object per line, for
@@ -665,7 +665,7 @@ split, a new column or an element symbol. AI files it, readers steer it with vot
 **The queue is core; the plugin adds readers.** Every site's backend has the `Proposal` model, the `fileProposal`,
 `transitionProposal` and `editProposal` mutations, the operator query `listStoryDrafts`, the `proposal-actions` function behind
 them (`amplify/functions/proposal-actions/`) and the Proposals panel in Administration, with or without this plugin. A site
-that never enabled `reader-steering` therefore still has the queue for AI and reader proposals (concepts, renames, merges), which its editors decide by configuration alone. Generated story ideas (monitor stories, Cited Trends, `papyrus ideas synthesize`) are not Proposals: they are Items at the `idea` stage. The plugin builds on that table: reader votes on `proposal`
+that never enabled `reader-steering` therefore still has the queue for AI and reader proposals (concepts, renames, merges), which its editors decide by configuration alone. Generated story ideas (monitor stories, Cited Trends, `papyrus ideas generate-from-digest`) are not Proposals: they are Items at the `idea` stage. The plugin builds on that table: reader votes on `proposal`
 subjects, the snapshot that freezes the community result and the optional public `_data/proposals/` files
 (`proposals.publish`). The plugin defines none of the queue's schema and its `reader-actions` function no longer handles it. The
 record and its rules are one stdlib module, `amplify/functions/proposal-actions/proposals.py`; the public files come from
@@ -705,7 +705,7 @@ mutations are open to the `editor` and `admin` groups (the function checks the g
 message}` that never throws. A move is conditioned on the state the caller saw: if someone else moved the proposal first the answer is
 `refused / target_changed` and nothing is written. `transitionProposal` is also the editor's approve, decline and override. A proposal on hold (below) refuses every move with `proposal_held`. Pin, hold and vote exclusion are `editProposal` ([The editor tier](#the-editor-tier)).
 
-**The files.** Publishing is opt-in: the files below are written only when the site sets `proposals: { publish: true }` (default `false`; the snapshot task reads `PAPYRUS_READER_PUBLISH_PROPOSALS`). With it off, proposals stay private records, the snapshot still freezes the community result of a proposal that reaches editor review and still counts the stored proposals in its report, and `papyrus proposals publish` and the scheduled snapshot write no public proposal files. Turning it off later stops further updates; files already published stay until the site removes them. With it on, the snapshot reads every proposal and writes `_data/proposals/index.json` and one `_data/proposals/<id>.json` under the
+**The files.** Publishing is opt-in: the files below are written only when the site sets `proposals: { publish: true }` (default `false`; the snapshot task reads `PAPYRUS_READER_PUBLISH_PROPOSALS`). With it off, proposals stay private records, the snapshot still freezes the community result of a proposal that reaches editor review and still counts the stored proposals in its report, and `papyrus readers publish-proposals` and the scheduled snapshot write no public proposal files. Turning it off later stops further updates; files already published stay until the site removes them. With it on, the snapshot reads every proposal and writes `_data/proposals/index.json` and one `_data/proposals/<id>.json` under the
 projection's URL policy (so `urls.basePath: "posts"` gives `posts/_data/proposals/index.json`). Every state is published, so a site can
 show drafts, what is in steering and what an editor decided. Only changed files are written and purged; the freshness stamp alone is not a
 change. The page reconcile never reports them as orphans.
@@ -769,7 +769,7 @@ for an operator, whose reach stays exactly what [Operator filing](#operator-fili
 * **Exclude votes** is `editProposal(proposalId, "exclude_votes", rule)` with a rule from a short fixed list (`invalid_rule` otherwise); today
   `new-accounts-24h`, the votes of accounts that were under 24 hours old when they voted. It covers the votes cast so far on that proposal (a later vote from a new account
   counts; run it again). The receipt's `id` is the exclusion id. `undo_exclusion` with `exclusionId` puts the votes back (`unknown_exclusion`, `already_undone`). The function
-  never counts votes; the exclusion takes effect at the next reader snapshot (`papyrus proposals publish` runs one), which drops the excluded votes before any tally, so
+  never counts votes; the exclusion takes effect at the next reader snapshot (`papyrus readers publish-proposals` runs one), which drops the excluded votes before any tally, so
   `votes`, the ranking and the community result all agree. Changing an exclusion removes the stored `communityResult`, and the next snapshot fixes it again without the excluded votes.
 * **Spam and limited accounts.** `moderateReader` already marks a reader `limit` (limited) or `ban` (the spam case) and undoes it; there is no separate spam state. On a
   proposal, votes of a reader whose account is limited or banned at snapshot time never count and are reported under `limited-or-spam`; unbanning counts them again. This is
@@ -778,7 +778,7 @@ for an operator, whose reach stays exactly what [Operator filing](#operator-fili
   open, from the counted votes: *vote spike* (at least 10 votes in the last hour and at least three times the hourly pace of the 23 hours before), *new-account surge* (at least 5
   counted votes in the last 24 hours from accounts under 24 hours old when they voted, and at least 40% of that day's votes), and *community and AI disagree* (an AI proposal that
   is past draft with at least 5 votes, down ahead of up by at least 3 and at least 60% down). The reasons (`{code, label, detail}`) are stored on the private proposal row as
-  `needsLook` and cleared when none is left, so excluding a batch clears the surge. Editors read them with `listProposals`/`getProposal` or `papyrus proposals needs-a-look`;
+  `needsLook` and cleared when none is left, so excluding a batch clears the surge. Editors read them with `listProposals`/`getProposal` or `papyrus readers list-vote-alerts`;
   the thresholds are constants in `src/papyrus_content/reader_steering/proposal_votes.py`.
 
 The CMS console has a Proposals panel under Administration on every site; it does not need this plugin. Editors list proposals by where they stand, read the draft, pin and unpin, hold and release, and decide: send a draft to steering (or, on a site without this plugin, straight to editor review, which is two `transitionProposal` calls from one click), decline it, and approve or decline one in review. Without the plugin the panel says nothing of steering, votes or readers. Excluding votes and overriding the community need readers and a reason, so they stay with the CLI and the API (`papyrus proposals`); the Moderation panel, which does need the plugin, has limit and ban for readers.
@@ -786,20 +786,20 @@ The CMS console has a Proposals panel under Administration on every site; it doe
 **The CLI.** Signed in as an editor or admin (`papyrus login`); `create`, `transition` (draft to `in_steering` or `declined`) and `publish` also work with `PAPYRUS_GRAPHQL_AUTH=iam`; the editor-tier commands (`approve`, `decline`, `override`, `pin`, `unpin`, `hold`, `release`, `exclude-votes`, `undo-exclusion`, `needs-a-look`) need an editor session ([Operator filing](#operator-filing)):
 
 ```bash
-papyrus proposals create --kind merge --title "Merge the agent clusters" --body-file draft.md \
+papyrus readers file-proposal --kind merge --title "Merge the agent clusters" --body-file draft.md \
   --target concept:agents --target concept:agentic-systems --signals 12 --source arXiv
-papyrus proposals list [--state in_steering] [--json]
-papyrus proposals show prop-... [--json]
-papyrus proposals transition prop-... --to in_steering
-papyrus proposals transition prop-... --to overridden_by_editor --result declined --reason "Coordinated votes."
-papyrus proposals approve prop-... [--reason "Clear evidence."]
-papyrus proposals decline prop-... [--reason "Not now."]
-papyrus proposals override prop-... --result declined --reason "Coordinated votes."   # the reason is public
-papyrus proposals pin prop-...                  # also: unpin, hold, release
-papyrus proposals exclude-votes prop-... --rule new-accounts-24h   # prints the exclusion id
-papyrus proposals undo-exclusion prop-... --exclusion exc-0123456789ab
-papyrus proposals needs-a-look [--json]         # proposals with reasons from the last snapshot; editor-only
-papyrus proposals publish        # runs the reader snapshot, which writes _data/proposals/ only when proposals.publish is on
+papyrus readers list-proposals [--state in_steering] [--json]
+papyrus readers show-proposal prop-... [--json]
+papyrus readers move-proposal prop-... --to in_steering
+papyrus readers move-proposal prop-... --to overridden_by_editor --result declined --reason "Coordinated votes."
+papyrus readers approve-proposal prop-... [--reason "Clear evidence."]
+papyrus readers decline-proposal prop-... [--reason "Not now."]
+papyrus readers override-proposal prop-... --result declined --reason "Coordinated votes."   # the reason is public
+papyrus readers pin-proposal prop-...                  # also: unpin, hold, release
+papyrus readers exclude-votes prop-... --rule new-accounts-24h   # prints the exclusion id
+papyrus readers restore-votes prop-... --exclusion exc-0123456789ab
+papyrus readers list-vote-alerts [--json]         # proposals with reasons from the last snapshot; editor-only
+papyrus readers publish-proposals        # runs the reader snapshot, which writes _data/proposals/ only when proposals.publish is on
 ```
 
 A refusal prints `error: message` and exits 2. `create` files a private draft. It becomes public only on a site that sets `proposals.publish: true`, at the next snapshot, which every `publish` and
@@ -830,23 +830,23 @@ and send a draft on its way. The rule is deliberately narrow.
   admin, or an IAM principal of the function's own account; an identity-pool user and any other account get `not_staff` and an empty
   list). It answers the `story_draft` Proposals (filed before ideas became Items), newest first (at most 500), and **only** `id`, `title`, `summary`, `targets`, `state` and
   `createdAt` of each: never the body, evidence, history (which names the operator), proposer, votes, exclusions or editor log. It is what
-  lets an unattended run on a site that has not run `papyrus ideas migrate-proposals` dedupe against its old story drafts and cool down an entity that already anchored one
+  lets an unattended run on a site that has not run `papyrus ideas convert-old-proposals` dedupe against its old story drafts and cool down an entity that already anchored one
   ([idea pipeline](idea-pipeline.md#trend-stories)). Specs: `features_backend/readers/proposals-operator.feature`; tests:
   `procedures/newsroom/tests/test_proposals.py` (`OperatorStoryDraftReadTests`).
 * **What a site must deploy.** The `proposal-actions` function and the custom query `listStoryDrafts` (a function resolver open to the `editor`
   and `admin` groups like the mutations) come with every backend that includes this release, plugin or not; deploy it before the image that uses it. The
   operator's IAM policy must allow `appsync:GraphQL` on `Mutation/fields/fileProposal` and `Mutation/fields/transitionProposal`, and on
-  `Query/fields/listStoryDrafts` to dedupe, of the site's API. Reading proposals in full (`papyrus proposals list|show`, `listProposals`) is
+  `Query/fields/listStoryDrafts` to dedupe, of the site's API. Reading proposals in full (`papyrus readers list-proposals|show`, `listProposals`) is
   still editors and admins only.
 
 ```bash
 export PAPYRUS_GRAPHQL_AUTH=iam PAPYRUS_GRAPHQL_ENDPOINT=https://....appsync-api.eu-west-1.amazonaws.com/graphql
-papyrus proposals create --kind new_concept --title "Name the agents cluster" --body-file draft.md
-papyrus proposals transition prop-... --to in_steering
-papyrus proposals publish        # invokes the content-actions function with the operator's AWS credentials
+papyrus readers file-proposal --kind new_concept --title "Name the agents cluster" --body-file draft.md
+papyrus readers move-proposal prop-... --to in_steering
+papyrus readers publish-proposals        # invokes the content-actions function with the operator's AWS credentials
 ```
 
-The idea pipeline no longer files Proposals: it files ideas as Items ([idea pipeline](idea-pipeline.md#storage-and-privacy)), and `papyrus ideas migrate-proposals` converts old `story_draft` Proposals into idea Items.
+The idea pipeline no longer files Proposals: it files ideas as Items ([idea pipeline](idea-pipeline.md#storage-and-privacy)), and `papyrus ideas convert-old-proposals` converts old `story_draft` Proposals into idea Items.
 
 ## The page components
 

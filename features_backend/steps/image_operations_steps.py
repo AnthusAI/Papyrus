@@ -51,7 +51,7 @@ def step_cover(context):
     assert list(mcp.image_tools()) == [item.name for item in ALL_OPERATIONS]
     assert re.findall(r"^  (image_[a-z_]+): \{ input:", generate.TS_TYPES.read_text(encoding="utf-8"), re.M) == NAMES
     skill = generate.SKILL.read_text(encoding="utf-8")
-    assert re.findall(r"^\| `(image_[a-z_]+)` \| `papyrus images", skill[skill.index(generate.BEGIN):skill.index(generate.END)], re.M) == NAMES
+    assert re.findall(r"^\| `(image_[a-z_]+)` \| `papyrus (?:images|guidelines)", skill[skill.index(generate.BEGIN):skill.index(generate.END)], re.M) == NAMES
     assert re.findall(r"^## (image_[a-z_]+)$", generate.DOCS.read_text(encoding="utf-8"), re.M) == NAMES
 
 

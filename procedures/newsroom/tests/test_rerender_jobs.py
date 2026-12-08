@@ -205,7 +205,7 @@ def settled(newsroom: Newsroom, **env) -> dict:
     clock = Clock()
     with mock.patch.dict("os.environ", {"PAPYRUS_PROJECTION_TIMEOUT_SECONDS": "30", **env}):
         return refresh_cli.rerender_with_job(lane_of(newsroom), "site_rerender_pages", {"scope": "story", "storyLineageId": LINEAGE, "invalidate": False, "dryRun": False},
-                                             check="papyrus ops content rerender --story item-big --no-invalidate --status", sleep=clock.sleep, clock=clock)
+                                             check="papyrus system pages rerender --story item-big --no-invalidate --status", sleep=clock.sleep, clock=clock)
 
 
 class ClientWaitTest(unittest.TestCase):
@@ -284,7 +284,7 @@ class CommandTest(unittest.TestCase):
         code, out, err = command(*self.FLAGS, newsroom=Newsroom(scripted(RUNNING)))
         self.assertEqual(code, 5)
         self.assertIn("STILL RUNNING, not failed", out)
-        self.assertIn("papyrus ops content rerender --story item-big --no-invalidate --status", out)
+        self.assertIn("papyrus system pages rerender --story item-big --no-invalidate --status", out)
         self.assertNotIn("did not finish", err)
 
     def test_failed_exits_one_with_the_reason(self) -> None:

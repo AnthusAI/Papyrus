@@ -1,4 +1,4 @@
-"""CLI entry for ``papyrus ops content renditions``: back-fill or request upload-time image renditions."""
+"""CLI entry for ``papyrus system pages create-renditions``: back-fill or request upload-time image renditions."""
 
 from __future__ import annotations
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import pytest
 from typing import Any
 
 import boto3
@@ -107,3 +108,18 @@ def test_the_real_runtime_subscribes_a_reader_and_fans_a_story_out_to_them(aws: 
     (row,) = rt.store.query("EVENT#" + delivery["eventId"], "DELIVERY#")
     assert row["status"] == "queued" and row["kind"] == "story.published" and row["class"] == "public"
     assert rt.store.by_recipient(row["recipientKey"])[-1]["deliveryId"] == row["deliveryId"]
+
+
+def test_required_native_cover_needs_caducus_with_media_upload_support():
+    from papyrus_content.notifications.runtime import require_native_image_support
+
+    class OldXChannel:
+        NATIVE_IMAGE_UPLOAD_SUPPORTED = False
+
+    class NewXChannel:
+        NATIVE_IMAGE_UPLOAD_SUPPORTED = True
+
+    require_native_image_support({"requireNativeImage": False}, OldXChannel)
+    with pytest.raises(RuntimeError, match="cannot attach required native cover images"):
+        require_native_image_support({"requireNativeImage": True}, OldXChannel)
+    require_native_image_support({"requireNativeImage": True}, NewXChannel)

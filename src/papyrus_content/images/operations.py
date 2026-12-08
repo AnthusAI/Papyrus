@@ -139,6 +139,7 @@ class Operation:
     notes: str = ""                        # anything a reader needs that the schemas cannot say
     delegable: bool = False                # an agent working in a person's own signed-in session (no run gate) may call it on that person's named instruction; a gated run never may
     group: Literal["images", "guidelines", "announcements", "ratings", "handoffs", "agents", "translations"] = "images"   # the CLI group (papyrus <group> ...) and the door family the operation is run through
+    command_line: str = ""                 # the command that runs it when it is not ``papyrus <group> <cli>`` (the style profile is read and saved with ``papyrus guidelines ... --kind image``)
 
     def __post_init__(self) -> None:
         # A read names no rung and is allowed from `observe`. Every operation that writes or spends must say its rung: there is no default to forget.
@@ -158,7 +159,7 @@ class Operation:
 
     @property
     def command(self) -> str:
-        return " ".join(("papyrus", self.group, *self.cli))
+        return self.command_line or " ".join(("papyrus", self.group, *self.cli))
 
 
 @dataclass(frozen=True)
@@ -218,16 +219,17 @@ _PROFILE_REF = {"itemId": "item-editorial-doctrine-visual-style-v3", "versionNum
 OPERATIONS: tuple[Operation, ...] = (
     # --- style profile
     Operation(
-        "image_profile_get", ("profile", "get"), "Read the publication's visual style profile, the current version or an older one.", "read",
+        "image_profile_get", ("show-style",), "Read the publication's visual style profile, the current version or an older one.", "read",
         obj({"version": whole("A version number; the current version when left out.")}),
         record({"profile": PROFILE_DOCUMENT, "itemId": text(), "versionNumber": whole(), "updatedAt": text(), "updatedBy": text(), "contentHash": text()},
                ("profile", "itemId", "versionNumber", "contentHash")),
         ("not_found",),
         (Example({}, {"profile": {"schemaVersion": 1, "identity": {"summary": "Flat, calm editorial illustration."}}, "itemId": "item-editorial-doctrine-visual-style-v3",
                       "versionNumber": 3, "updatedAt": "2026-11-07T17:51:39Z", "updatedBy": "account-1", "contentHash": "sha256:0f3a"}),),
+        command_line="papyrus guidelines show --kind image",
     ),
     Operation(
-        "image_profile_resolve", ("profile", "resolve"),
+        "image_profile_resolve", ("resolve-style",),
         "Show the style that would apply to a Story, section and use, with the layer every field came from.", "read",
         obj({"target": TARGET, "sectionId": text("A section id; worked out from the Story when left out."), "use": USE,
              "imageType": IMAGE_TYPE}, ("use",)),
@@ -245,16 +247,17 @@ OPERATIONS: tuple[Operation, ...] = (
         flags=(("sectionId", "section"),),
     ),
     Operation(
-        "image_profile_diff", ("profile", "diff"), "Show what saving a style document would change, without saving it.", "read",
+        "image_profile_diff", ("diff-style",), "Show what saving a style document would change, without saving it.", "read",
         obj({"document": PROFILE_DOCUMENT}, ("document",)),
         record({"changes": many(record({"path": text(), "from": anything(), "to": anything()}, ("path",))),
                 "constraintChanges": many({"type": "object"}), "wouldCreateVersion": whole()}, ("changes", "constraintChanges", "wouldCreateVersion")),
         ("constraint_conflict",), (Example({"document": {"identity": {"mood": ["calm"]}}}, {"changes": [{"path": "identity.mood", "from": ["calm", "precise"], "to": ["calm"]}],
                                                                    "constraintChanges": [], "wouldCreateVersion": 4}),),
         file_field="document",
+        command_line="papyrus guidelines diff --kind image",
     ),
     Operation(
-        "image_profile_save", ("profile", "save"), "Save a style document as a new profile version.", "write",
+        "image_profile_save", ("save-style",), "Save a style document as a new profile version.", "write",
         obj({"document": PROFILE_DOCUMENT, "reason": REASON, "expectedCurrentVersionId": text("The profile's current version id when you read it.")},
             ("document", "reason", "expectedCurrentVersionId")),
         record({"itemId": text(), "versionNumber": whole(), "contentHash": text()}, ("itemId", "versionNumber", "contentHash")),
@@ -265,17 +268,19 @@ OPERATIONS: tuple[Operation, ...] = (
         notes="Adding, changing or removing a binding constraint needs an admin who is a person; an agent gets human_required. The document is laid over the current profile "
               "(objects merge, lists replace, null removes a key). For the very first profile pass none as expectedCurrentVersionId. Saving a document that changes nothing makes no version.",
         agent_rung="prepare",
+        command_line="papyrus guidelines save-version --kind image",
     ),
     Operation(
-        "image_profile_history", ("profile", "history"), "List the profile's versions, newest first, with who changed it and why.", "read",
+        "image_profile_history", ("list-style-versions",), "List the profile's versions, newest first, with who changed it and why.", "read",
         obj({"limit": whole("How many versions to return."), "nextToken": PAGE["nextToken"]}),
         record({"versions": many(record({"versionNumber": whole(), "at": text(), "by": text(), "byKind": choice("human", "agent"), "reason": text(),
                                          "contentHash": text()}, ("versionNumber", "at", "by", "byKind", "contentHash"))), **PAGE}, ("versions",)),
         (), (Example({"limit": 2}, {"versions": [{"versionNumber": 3, "at": "2026-11-07T17:51:39Z", "by": "account-1", "byKind": "human", "reason": "First profile.",
                                                    "contentHash": "sha256:0f3a"}]}),),
+        command_line="papyrus guidelines list-versions --kind image",
     ),
     Operation(
-        "image_profile_init", ("profile", "init"), "Draft a starting style document from the site's brand, for an editor to correct and save. Saves nothing.", "read",
+        "image_profile_init", ("draft-style",), "Draft a starting style document from the site's brand, for an editor to correct and save. Saves nothing.", "read",
         obj({"brand": record({"name": text("The publication's name."), "palette": many(record({"name": text(), "hex": text("Like #1f2a44."), "token": text(), "role": text()},
                                                                                               ("name", "hex")), "The brand colours, if known.")},
                              (), "What the site's brand files say. Everything in it is optional.")}),
@@ -290,7 +295,7 @@ OPERATIONS: tuple[Operation, ...] = (
               "with image_profile_save after correcting it.",
     ),
     Operation(
-        "image_profile_example_add", ("profile", "example", "add"), "Add an example or an avoid-this picture to the profile, as a new version.", "write",
+        "image_profile_example_add", ("add-style-example",), "Add an example or an avoid-this picture to the profile, as a new version.", "write",
         obj({"attachmentId": text("The id of a picture already uploaded through the newsroom's upload step (PNG, JPEG or WebP, at most 10 MB)."),
              "kind": choice("exemplar", "negative"),
              "note": text("Why this picture is a good example, or what to avoid."),
@@ -310,7 +315,7 @@ OPERATIONS: tuple[Operation, ...] = (
         agent_rung="prepare",
     ),
     Operation(
-        "image_profile_example_remove", ("profile", "example", "remove"), "Remove an example picture from the profile, as a new version.", "write",
+        "image_profile_example_remove", ("remove-style-example",), "Remove an example picture from the profile, as a new version.", "write",
         obj({"attachmentId": text(), "imageType": text("Remove it from this image type only (or identity). Left out, it is removed from every list that has it."),
              "reason": REASON, "expectedCurrentVersionId": text("The profile's current version id when you read it.")},
             ("attachmentId", "reason", "expectedCurrentVersionId")),
@@ -324,7 +329,7 @@ OPERATIONS: tuple[Operation, ...] = (
     ),
     # --- planning
     Operation(
-        "image_capabilities", ("capabilities",), "Say which image models this site can use and whether spending is approved.", "read",
+        "image_capabilities", ("show-capabilities",), "Say which image models this site can use and whether spending is approved.", "read",
         obj({}),
         record({"configured": flag(), "models": many({"type": "object"}), "approvedForSpend": flag(), "unreviewedMayPublish": flag(),
                 "spendCeilings": record({"perRoundUsd": {"type": ["number", "null"]}, "perDayUsd": {"type": ["number", "null"]}}), "spentTodayUsd": {"type": "number"}},
@@ -342,7 +347,7 @@ OPERATIONS: tuple[Operation, ...] = (
                   "imageTypeChosenBy": "request", "typeChoices": [_TYPE_CHOICE], "derivedFrom": ["title", "deck"], "workedOut": True}),),
     ),
     Operation(
-        "image_prompt_preview", ("prompt",), "Show exactly what would be asked of the image model, and what it would cost, without making anything.", "read",
+        "image_prompt_preview", ("preview-prompt",), "Show exactly what would be asked of the image model, and what it would cost, without making anything.", "read",
         GENERATE_INPUT,
         record({"plans": many({"type": "object"}), "estimate": COST_ESTIMATE, "capabilityCheck": {"type": "object"}}, ("plans", "estimate", "capabilityCheck")),
         ("capability_unsupported", "constraint_conflict", "generation_not_configured", "image_type_required", "image_type_unknown", "not_found",
@@ -398,7 +403,7 @@ OPERATIONS: tuple[Operation, ...] = (
         agent_rung="draft",
     ),
     Operation(
-        "image_round_get", ("round",), "Read a round of pictures and say whether they are all done.", "read",
+        "image_round_get", ("list-candidates",), "Read a round of pictures and say whether they are all done.", "read",
         obj({"roundId": text()}, ("roundId",)),
         record({"roundId": text(), "target": TARGET, "use": USE, "imageType": text(), "brief": {"type": "string"}, "candidates": many(CANDIDATE_SUMMARY), "done": flag()},
                ("roundId", "use", "candidates", "done"), "target is absent for a private round."),
@@ -408,7 +413,7 @@ OPERATIONS: tuple[Operation, ...] = (
         positional=("roundId",),
     ),
     Operation(
-        "image_candidate_get", ("show",), "Read one picture's full record, with a short-lived preview address.", "read",
+        "image_candidate_get", ("show-candidate",), "Read one picture's full record, with a short-lived preview address.", "read",
         obj({"candidateId": text()}, ("candidateId",)),
         record({"candidate": {"type": "object", "description": "The full ImageCandidate record."}, "previewUrl": text()}, ("candidate",)),
         ("not_found",),
@@ -575,7 +580,7 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
                                                           "layers": [{"scope": "publication", **{**_GUIDELINE_REF, "slug": "editorial-doctrine-writing"}}], "warnings": []}),),
         group="guidelines",
         notes="A publication with no guidelines of the kind gets found false and the warning <kind>_guidelines_missing, not an error. Image guidelines are resolved by "
-              "papyrus images profile resolve.",
+              "papyrus images resolve-style.",
     ),
     Operation(
         "guidelines_diff", ("diff",), "Show what saving a guideline document would change, without saving it.", "read",
@@ -592,7 +597,7 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
               "is laid over the current profile, as image_profile_diff does.",
     ),
     Operation(
-        "guidelines_save", ("save",), "Save a guideline document as the next version of its kind and scope.", "write",
+        "guidelines_save", ("save-version",), "Save a guideline document as the next version of its kind and scope.", "write",
         obj({"kind": KIND, "section": SECTION, "language": LANGUAGE, "document": GUIDELINE_DOCUMENT, "files": GUIDELINE_FILES, "reason": REASON, "expectedCurrentVersionId": GUIDELINE_GUARD},
             ("kind", "reason", "expectedCurrentVersionId")),
         record({"kind": text(), "section": text(), "language": text(), "itemId": text(), "versionNumber": whole(), "contentHash": text(),
@@ -604,12 +609,12 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
         file_field="document", group="guidelines",
         notes="Only an admin may save; an editor gets not_authorized. Adding, changing or removing a binding constraint needs an admin who is a person: an agent gets "
               "human_required and nothing is saved. The first save of a lineage passes none as expectedCurrentVersionId. Give a document, or for writing guidelines the "
-              "files (papyrus guidelines save --dir DIR): the set is stored exactly as given and exports back byte for byte. Saving structured fields keeps the rule files "
+              "files (papyrus guidelines save-files DIR): the set is stored exactly as given and exports back byte for byte. Saving structured fields keeps the rule files "
               "the current version holds. Saving what equals the current version makes no version. Every problem with a document is listed by field in details.problems.",
         agent_rung="prepare",
     ),
     Operation(
-        "guidelines_history", ("history",), "List the versions of a kind of guidelines, newest first, with who changed it and why.", "read",
+        "guidelines_history", ("list-versions",), "List the versions of a kind of guidelines, newest first, with who changed it and why.", "read",
         obj({"kind": KIND, "section": SECTION, "language": LANGUAGE}, ("kind",)),
         record({"kind": text(), "section": text(), "language": text(),
                 "versions": many(record({"itemId": text(), "versionNumber": whole(), "isCurrent": flag(), "at": text(), "by": text(), "byKind": choice("human", "agent"),
@@ -777,6 +782,15 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle-1#g1"}, {"id": "announcement-1#x#handle-1#g1", "state": "ready"}),), positional=("delivery",), group="announcements", agent_rung=PERSON_ONLY,
         notes="A person only: an agent is told human_required, because a failed post may be failing for a reason a person should read first. Only a failed Delivery is retried; any other state is refused as "
               "constraint_conflict with the state named. A Delivery whose draft was blocked by a failed check is not retried: change its words or answer its review request.",
+    ),
+    Operation(
+        "announcements_scheduled", ("list-scheduled",), "The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words.", "read",
+        obj({"limit": whole("The size of a page, 1 to 100; 25 when left out.") | {"maximum": 100}, "before": text("Only Deliveries due before this time."),
+             "after": text("Only Deliveries due after this time: pass the `next` of the last page to continue.")}),
+        record({"scheduled": many({"type": "object"}), "next": {"type": ["string", "null"], "description": "Pass as after for the next page; null on the last page."}}, ("scheduled",)), (),
+        (Example({}, {"scheduled": [], "next": None}),), group="announcements",
+        notes="Read from the sparse due index, so only a Delivery with something pending is listed; one that is already overdue is on `history`. Each line is the Delivery's own line "
+              "with the Stories it announces and its words.",
     ),
 )
 

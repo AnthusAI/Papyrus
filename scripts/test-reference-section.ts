@@ -94,6 +94,11 @@ async function main() {
   assert.equal((await invoke({ sectionId: "machines-on-machines#security" })).changed, false);
   assert.equal(writes.length, writesSoFar);
 
+  // 2b. A caller that read the Reference at another revision is refused before any write; the revision that is current goes through (papyrus references set-section).
+  await assert.rejects(invoke({ sectionId: null, expectedRevision: "2020-01-01T00:00:00.000Z" }), /stale_revision: The Reference changed/);
+  assert.equal(writes.length, writesSoFar);
+  assert.equal((await invoke({ sectionId: "machines-on-machines#security", expectedRevision: current().updatedAt as string })).changed, false);
+
   // 3. Unknown and disabled sections, and a Reference that is not accepted, are refused before any write.
   await assert.rejects(invoke({ sectionId: "nope" }), /was not found/);
   await assert.rejects(invoke({ sectionId: "machines-on-machines#retired" }), /disabled/);

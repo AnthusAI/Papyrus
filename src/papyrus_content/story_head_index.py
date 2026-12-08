@@ -1,4 +1,4 @@
-"""`papyrus stories head-index`: fill in (and verify) the head stage key on rows written before it existed.
+"""`papyrus stories backfill-head-index`: fill in (and verify) the head stage key on rows written before it existed.
 
 Only the head row of a story lineage carries ``headStageKey`` (docs/plans/story-head-stage-index.md), so the index
 ``listItemsByHeadStageAndUpdatedAt`` holds one row per story. Every writer keeps it from the deploy that adds the field on; rows written before then

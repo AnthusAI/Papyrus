@@ -45,6 +45,7 @@ export type ImageOperationName =
   | "announcements_hashtags"
   | "announcements_blocked"
   | "announcements_retry"
+  | "announcements_scheduled"
   | "announcements_review_show"
   | "announcements_review_set"
   | "announcements_delivery_review_set"
@@ -1401,6 +1402,22 @@ export type AnnouncementsRetryResult = {
   state: string;
 };
 
+/** The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words. */
+export type AnnouncementsScheduledInput = {
+  /** The size of a page, 1 to 100; 25 when left out. */
+  limit?: number;
+  /** Only Deliveries due before this time. */
+  before?: string;
+  /** Only Deliveries due after this time: pass the `next` of the last page to continue. */
+  after?: string;
+};
+
+export type AnnouncementsScheduledResult = {
+  scheduled: Record<string, unknown>[];
+  /** Pass as after for the next page; null on the last page. */
+  next?: string | null;
+};
+
 /** Show the publication's announcement review and each override, and what a channel and kind would get. */
 export type AnnouncementsReviewShowInput = {
   /** Narrow to one channel, such as linkedin. */
@@ -2304,6 +2321,7 @@ export interface ImageOperations {
   announcements_hashtags: { input: AnnouncementsHashtagsInput; result: AnnouncementsHashtagsResult };
   announcements_blocked: { input: AnnouncementsBlockedInput; result: AnnouncementsBlockedResult };
   announcements_retry: { input: AnnouncementsRetryInput; result: AnnouncementsRetryResult };
+  announcements_scheduled: { input: AnnouncementsScheduledInput; result: AnnouncementsScheduledResult };
   announcements_review_show: { input: AnnouncementsReviewShowInput; result: AnnouncementsReviewShowResult };
   announcements_review_set: { input: AnnouncementsReviewSetInput; result: AnnouncementsReviewSetResult };
   announcements_delivery_review_set: { input: AnnouncementsDeliveryReviewSetInput; result: AnnouncementsDeliveryReviewSetResult };
@@ -2340,22 +2358,22 @@ export interface ImageOperations {
 
 /** What each operation is, for the transport: read operations are queries, write and spend operations are mutations. */
 export const IMAGE_OPERATIONS = {
-  image_profile_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile get" },
-  image_profile_resolve: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile resolve" },
-  image_profile_diff: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile diff" },
-  image_profile_save: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images profile save" },
-  image_profile_history: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile history" },
-  image_profile_init: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile init" },
-  image_profile_example_add: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images profile example add" },
-  image_profile_example_remove: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images profile example remove" },
-  image_capabilities: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images capabilities" },
+  image_profile_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus guidelines show --kind image" },
+  image_profile_resolve: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images resolve-style" },
+  image_profile_diff: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus guidelines diff --kind image" },
+  image_profile_save: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus guidelines save-version --kind image" },
+  image_profile_history: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus guidelines list-versions --kind image" },
+  image_profile_init: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images draft-style" },
+  image_profile_example_add: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images add-style-example" },
+  image_profile_example_remove: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images remove-style-example" },
+  image_capabilities: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images show-capabilities" },
   image_brief_draft: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images brief" },
-  image_prompt_preview: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images prompt" },
+  image_prompt_preview: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images preview-prompt" },
   image_search: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images search" },
   image_generate: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images generate" },
   image_figure_add: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images figure add" },
-  image_round_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images round" },
-  image_candidate_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images show" },
+  image_round_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images list-candidates" },
+  image_candidate_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images show-candidate" },
   image_list: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images list" },
   image_retry: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images retry" },
   image_iterate: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images iterate" },
@@ -2368,8 +2386,8 @@ export const IMAGE_OPERATIONS = {
   guidelines_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines show" },
   guidelines_resolve: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines resolve" },
   guidelines_diff: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines diff" },
-  guidelines_save: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines save" },
-  guidelines_history: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines history" },
+  guidelines_save: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines save-version" },
+  guidelines_history: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines list-versions" },
   announcements_dry_run: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements dry-run" },
   announcements_pause: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements pause" },
   announcements_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements resume" },
@@ -2382,6 +2400,7 @@ export const IMAGE_OPERATIONS = {
   announcements_hashtags: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements hashtags" },
   announcements_blocked: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements blocked" },
   announcements_retry: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements retry" },
+  announcements_scheduled: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements list-scheduled" },
   announcements_review_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements review show" },
   announcements_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements review set" },
   announcements_delivery_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements delivery review" },

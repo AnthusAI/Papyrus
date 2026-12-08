@@ -101,7 +101,7 @@ def execute_analysis_reindex_assignment(
             raise RuntimeError(
                 "Analysis reindex runtime budget exhausted before command start. "
                 f"assignment={assignment['id']} run_id={run_id} command={label}. "
-                f"Next: poetry run papyrus analysis execute-assignment --assignment {assignment['id']} --run-id {run_id}"
+                f"Next: poetry run papyrus --auth iam system analysis run-assignment --assignment {assignment['id']} --run-id {run_id}"
             )
         print(
             "analysis-reindex\tphase\tcommand\tstart\t"
@@ -148,7 +148,7 @@ def execute_analysis_reindex_assignment(
                 "Analysis reindex command timed out. "
                 f"assignment={assignment['id']} run_id={run_id} command={label} timeoutSeconds={timeout_seconds or '-'} "
                 f"stdoutLog={stdout_log} stderrLog={stderr_log}. "
-                f"Next: poetry run papyrus analysis execute-assignment --assignment {assignment['id']} --run-id {run_id}"
+                f"Next: poetry run papyrus --auth iam system analysis run-assignment --assignment {assignment['id']} --run-id {run_id}"
             )
         stdout_log.write_text(completed["stdout"], encoding="utf-8")
         stderr_log.write_text(completed["stderr"], encoding="utf-8")
@@ -189,7 +189,7 @@ def execute_analysis_reindex_assignment(
                 "Analysis reindex command failed. "
                 f"assignment={assignment['id']} run_id={run_id} command={label} exit={command_result['exitStatus']} "
                 f"stdoutLog={stdout_log} stderrLog={stderr_log}. "
-                f"Next: poetry run papyrus analysis execute-assignment --assignment {assignment['id']} --run-id {run_id}"
+                f"Next: poetry run papyrus --auth iam system analysis run-assignment --assignment {assignment['id']} --run-id {run_id}"
             )
     manifest_path = run_dir / "execution-manifest.json"
     manifest = {

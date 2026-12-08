@@ -4,14 +4,14 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
   once for the light theme and once for the dark theme, lays it out in headless Chromium with the fonts embedded, measures the real layout
   for its checks (type size on a phone, text at the margin or hanging off its shape, contrast, overlapping labels, thin lines), and writes a
   light picture and a dark picture at twice the canvas size. Light and dark are both mandatory: there is no way to ask for one theme, a
-  problem in either theme fails the figure, and `stories save-version` warns when a figure is saved with only a light picture (a site or an
+  problem in either theme fails the figure, and `stories save-revision` warns when a figure is saved with only a light picture (a site or an
   editor can make that a refusal instead, and a site does so with its requireDarkFigures setting). The general rules and the shape library belong to Papyrus and name no brand. Everything that
   belongs to one site, its colors, fonts, role mapping and worked examples, is that site's design system, which is read through one loading
   seam: a folder, or the site's backend (see design-system-records.feature). A site with no design system gets a stated, unbranded default or a question, and
   never an invented brand. The checks and the rendering run on the machine that calls them and reach no site and no AWS account.
 
   Scenario: The rules say outright that light and dark are both mandatory
-    When an agent runs "papyrus figures rules --packaged"
+    When an agent runs "papyrus figures show-rules --packaged"
     Then the command succeeded
     And the printed text starts with "# Figure rules"
     And the printed text contains "## 0. Light and dark are both mandatory"
@@ -20,7 +20,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     And the printed text names no site, brand or font of any publication
 
   Scenario: The shape library is available to an agent that has no checkout
-    When an agent runs "papyrus figures primitives"
+    When an agent runs "papyrus figures show-primitives"
     Then the command succeeded
     And the printed text contains "symbol id="
     And the printed text contains "arrow-head"
@@ -53,7 +53,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     And "plain.figure.json" records that the figure holds 1 piece of text
 
   Scenario: The rules and the skill steer authors to pictures that need no translation and say that localizing is optional
-    When an agent runs "papyrus figures rules --packaged"
+    When an agent runs "papyrus figures show-rules --packaged"
     Then the printed text contains "Pictures that need no translation"
     And the printed text contains "Prefer marks to words"
     And the printed text contains "Localizing is optional"
@@ -104,7 +104,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     Given a figure folder "plain" holding a clean one-tile figure
     When an agent runs the figures command "papyrus figures render plain --neutral-default --light-only" in the working folder
     Then the command failed
-    And the printed error contains "Unknown flag --light-only"
+    And the printed error contains "Unknown flag '--light-only'"
 
   Scenario: A design system whose color has no dark value cannot be used to draw
     Given a design system folder "site-design" in which one color has no dark value
@@ -121,7 +121,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
 
   Scenario: The directive for the Story is printed from the figure's own description
     Given a figure folder "plain" holding a clean one-tile figure
-    When an agent runs the figures command "papyrus figures directive plain" in the working folder
+    When an agent runs the figures command "papyrus figures show-directive plain" in the working folder
     Then the command succeeded
     And the printed text starts with "::image{"
     And the printed text contains "plain.png"
@@ -139,13 +139,13 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
 
   Scenario: A credit that only says a machine drew the figure is left off the directive
     Given a figure folder "plain" holding a clean one-tile figure whose credit says "Drafted by AI."
-    When an agent runs the figures command "papyrus figures directive plain" in the working folder
+    When an agent runs the figures command "papyrus figures show-directive plain" in the working folder
     Then the command succeeded
     And the printed text does not contain "credit="
 
   Scenario: A real source credit stays on the directive
     Given a figure folder "plain" holding a clean one-tile figure whose credit says "Source: A Survey."
-    When an agent runs the figures command "papyrus figures directive plain" in the working folder
+    When an agent runs the figures command "papyrus figures show-directive plain" in the working folder
     Then the command succeeded
     And the printed text contains "Source: A Survey."
 
@@ -158,26 +158,24 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
 
   Scenario: Saving a figure with only a light picture warns
     Given a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save went ahead
     And the output warns that "chart.png" is a figure with no dark picture
 
   Scenario: A site or an editor can refuse a figure with only a light picture
     Given a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run, requiring dark figures
-    Then the save was refused naming "chart.png" and saying dark pictures are required
-    When a story version is saved with those pictures as a dry run, with PAPYRUS_REQUIRE_DARK_FIGURES set
+    When a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set
     Then the save was refused naming "chart.png" and saying dark pictures are required
 
   Scenario: A complete figure saves without a warning
     Given a pictures folder holding the figure "chart" with both pictures
-    When a story version is saved with those pictures as a dry run, requiring dark figures
+    When a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set
     Then the save went ahead
     And the output has no figure warning
 
   Scenario: An ordinary photograph with no dark picture is not a figure and is not warned about
     Given a pictures folder holding the photograph "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save went ahead
     And the output has no figure warning
 
@@ -186,7 +184,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     Then the command succeeded
     And the printed text contains "--design-system DIR"
     And the printed text contains "--neutral-default"
-    And the printed text contains "Writes: nothing on a site"
+    And the printed text contains "Reads only."
     When an agent runs "papyrus guide figures"
     Then the printed text starts with "## Draw a figure"
     And the printed text contains "Both light and dark are mandatory"

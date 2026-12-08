@@ -88,9 +88,10 @@ def call(context, who, operation, **payload):
     return answer
 
 
-def connect(context, who="ryan", handle_name="mom_test"):
+def connect(context, who="ryan", handle_name="mom_test", media_write=False):
     context.x.handle = handle_name
-    begun = call(context, who, "announcementsXBegin", redirectUri=REDIRECT)
+    begun = call(context, who, "announcementsXBegin", redirectUri=REDIRECT,
+                  **({"mediaWrite": True} if media_write else {}))
     assert begun["ok"], begun
     context.begun = begun
     code = context.x.approve(begun["authorizeUrl"])
@@ -162,6 +163,12 @@ def choose_connect(context, handle_name):
     assert answer["ok"], answer
 
 
+@step('ryan chooses Connect X account requesting native cover uploads and approves at X as "{handle_name}"')
+def choose_connect_media(context, handle_name):
+    answer = connect(context, handle_name=handle_name, media_write=True)
+    assert answer["ok"], answer
+
+
 @step('the page shows "Connected: @{handle_name}"')
 def shows_connected(context, handle_name):
     status = context.answer["status"]
@@ -172,7 +179,17 @@ def shows_connected(context, handle_name):
 def asked_scopes(context, scopes):
     query = urllib.parse.parse_qs(urllib.parse.urlparse(context.begun["authorizeUrl"]).query)
     assert query["scope"][0] == scopes, query["scope"]
-    assert "media.write" not in scopes
+
+
+@step('the media upload permission was requested')
+def asked_media_scope(context):
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(context.begun["authorizeUrl"]).query)
+    assert "media.write" in query["scope"][0].split(), query["scope"]
+
+
+@step('the connection records the media upload permission')
+def records_media_scope(context):
+    assert "media.write" in context.answer["status"]["scopes"], context.answer
 
 
 @step("the sign-in used a PKCE challenge and the app's secret in the Authorization header")

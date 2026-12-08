@@ -14,7 +14,7 @@ Feature: A story has exactly one row in the stage head index
   before. Superseding a row clears its key in the same update that marks it superseded, and passes the row's own `updatedAt` so the
   old row does not look freshly changed. The old `stage` attribute and index are not touched, so old readers keep working.
 
-  `papyrus stories head-index` fills the key in on rows written before it existed. It reads the old stage index once, picks each
+  `papyrus stories backfill-head-index` fills the key in on rows written before it existed. It reads the old stage index once, picks each
   lineage's head with the same rule `stories show` uses, writes only rows that differ, keeps each row's own `updatedAt`, never touches a
   superseded row, and is a dry run unless given `--apply`. Run again it changes nothing, so its dry run is also the health check.
 

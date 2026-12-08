@@ -4,7 +4,7 @@ from unittest import mock
 
 import pytest
 
-from papyrus_content import cli
+from papyrus import cli
 from papyrus_content.newsroom_doctrine import DEFAULT_PUBLICATION_DOCTRINE_PATH
 
 STEERING = {"relevanceCyclotron": {"corpusKey": "other-site"}, "publication": {"name": "Other Site"}}
@@ -14,8 +14,9 @@ SWEEP_RESULT = SimpleNamespace(applied=True, pending=[], sample=None, decided=0,
 
 
 @pytest.fixture
-def sweep():
-    """Stands in for everything past argument handling, and records whether it was reached."""
+def sweep(monkeypatch):
+    """Stands in for everything past argument handling, and records whether it was reached. It is an operator command: the run names its lane."""
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
     with mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(object(), None)) as client, \
          mock.patch("papyrus_content.steering.require_steering_config", return_value=STEERING), \
          mock.patch("papyrus_content.relevance_sweep.require_corpus_config", return_value={}), \

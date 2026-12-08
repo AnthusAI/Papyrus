@@ -95,7 +95,7 @@ Use the assignment-desk signal feed before edition planning when the topic is
 not already chosen:
 
 ```bash
-poetry run papyrus knowledge signals trend-report \
+poetry run papyrus knowledge signals report-trends \
   --corpus-key <corpus-key> \
   --topic "AI in video games" \
   --sections <section-id>,<section-id> \

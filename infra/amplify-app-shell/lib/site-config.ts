@@ -54,7 +54,7 @@ export type McpConfig = {
   enabled: boolean;
   /** Registered public OAuth client IDs, each with its exact redirect URIs (HTTPS, or HTTP on loopback). */
   oauthClients: Record<string, string[]>;
-  /** Exposes the Reference and Story App resources (`PAPYRUS_MCP_APPS`). */
+  /** Exposes the one Papyrus card App resource (`PAPYRUS_MCP_APPS`). */
   apps?: boolean;
   /** Enables Reference decisions on a verified single-tenant backend (`PAPYRUS_MCP_REFERENCE_SINGLE_TENANT`). */
   referenceSingleTenant?: boolean;
@@ -228,7 +228,7 @@ export type AmplifyAppShellSiteConfig = {
 
 /**
  * Where the site's AWS resources live. `bin/app-shell.ts` deploys the stack into exactly this account and
- * region (see `resolveDeployEnvironment`), and `papyrus site google-secrets` asserts `accountId` with STS
+ * region (see `resolveDeployEnvironment`), and `papyrus system site set-google-secrets` asserts `accountId` with STS
  * before it writes anything.
  */
 export type SiteAwsConfig = {
@@ -290,6 +290,7 @@ const GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+$/;
 const COGNITO_DOMAIN_PREFIX_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const COGNITO_RESERVED_WORDS = ["aws", "amazon", "cognito"];
 const PROSPECTUS_ACCOUNTS_API_STAGE_ARN_PATTERN = /^arn:aws:execute-api:[a-z0-9-]+:\d{12}:[a-z0-9]+\/api$/;
+const REMOVED_UNIFIED_TOOLS = "was removed: papyrus and papyrus_write are the only MCP tools whenever cms.mcp.enabled is true; delete this setting";
 const TEMPLATE_MANAGED_ENVIRONMENT_KEYS = ["PAPYRUS_EMAIL_FROM_ADDRESS", "PAPYRUS_EMAIL_IDENTITY_ARN", "PAPYRUS_EMAIL_CONFIGURATION_SET", "PAPYRUS_EMAIL_EVENT_TOPIC_NAME", "PAPYRUS_COGNITO_DOMAIN_PREFIX", "PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX", "PAPYRUS_DISABLE_GOOGLE_OAUTH", "PAPYRUS_REVALIDATE_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT", "PAPYRUS_READER_POLL_SECRET_PARAMETER", "PAPYRUS_SITE_ORIGIN", "PAPYRUS_CONSOLE_ORIGIN", "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", "PAPYRUS_CLI_INVOKER_ROLE_ARN", "PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_MCP_SPLIT_READER", "PAPYRUS_ALARM_TOPIC_ARN", "PAPYRUS_AMPLIFY_APP_ID", "PAPYRUS_COMPUTE_ROLE_ARN", "PAPYRUS_PERMISSIONS_BOUNDARY_NAME"];
 
 /** Routes Prospectus admits for a registered Papyrus site (Prospectus accounts/papyrus-sites.ts). */
@@ -645,6 +646,9 @@ function parseCms(value: unknown, environment: Record<string, string | undefined
   if (reservedWord) {
     fail("cms.cognitoDomainPrefix", `must not contain "${reservedWord}" (Cognito reserves it): ${JSON.stringify(cms.cognitoDomainPrefix)}`);
   }
+  if ("PAPYRUS_MCP_UNIFIED_TOOLS" in cms.environment) {
+    fail("cms.environment.PAPYRUS_MCP_UNIFIED_TOOLS", REMOVED_UNIFIED_TOOLS);
+  }
   for (const key of TEMPLATE_MANAGED_ENVIRONMENT_KEYS) {
     if (key in cms.environment) {
       fail(`cms.environment.${key}`, "is managed by the template: Google sign-in is always on, the Cognito domain comes from cms.cognitoDomainPrefix, the revalidation secret parameter is derived from siteId and the Prospectus endpoint comes from cms.prospectusAccountsApiStageArn and the public site origin comes from the site host");
@@ -818,6 +822,7 @@ function assertMcpRedirect(value: unknown, field: string): void {
 function parseMcp(value: unknown): McpConfig | undefined {
   if (value === undefined) return undefined;
   const record = requireObject(value, "cms.mcp");
+  if ("unifiedTools" in record) fail("cms.mcp.unifiedTools", REMOVED_UNIFIED_TOOLS);
   rejectUnknownKeys(record, ["enabled", "oauthClients", "apps", "referenceSingleTenant", "renewableStaff", "splitReader"], "cms.mcp");
   if (typeof record.enabled !== "boolean") fail("cms.mcp.enabled", `must be a boolean, got ${JSON.stringify(record.enabled)}`);
   for (const flag of ["apps", "referenceSingleTenant", "renewableStaff", "splitReader"] as const) {

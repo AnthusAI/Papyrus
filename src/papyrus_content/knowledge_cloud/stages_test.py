@@ -58,7 +58,7 @@ def test_a_checkout_that_is_not_the_deployed_commit_is_refused(tmp_path):
     shell.head = "b" * 40
     assert run_stage("snapshot", run) == 1
     assert run.ledger.status("snapshot") == FAILED
-    assert not commands(shell, ["papyrus", "knowledge", "snapshot"])
+    assert not commands(shell, ["papyrus", "knowledge", "snapshot", "write"])
 
 
 def test_topic_model_carries_the_previous_run_id_from_state(tmp_path):
@@ -97,11 +97,11 @@ def test_typed_extraction_imports_front_matter_then_uses_the_registry_and_vocabu
     for stage in ("corpus-sync", "topic-model"):
         run_stage(stage, run)
     assert run_stage("typed-extraction", run) == 0
-    names = [call[2:4] for call in shell.calls if call[:2] == ["papyrus", "knowledge"]]
-    assert ["publish-run", "--auth"] in names
-    registry = commands(shell, ["papyrus", "knowledge", "entities", "registry"])[0]
+    names = [call[2:5] for call in shell.calls if call[:2] == ["papyrus", "knowledge"]]
+    assert ["runs", "publish", "--auth"] in names
+    registry = commands(shell, ["papyrus", "knowledge", "concepts", "write-registry"])[0]
     assert "--vocabulary" in registry
-    extraction = commands(shell, ["papyrus", "knowledge", "extract-entities"])[0]
+    extraction = commands(shell, ["papyrus", "knowledge", "runs", "extract-concepts"])[0]
     assert extraction[extraction.index("--registry") + 1] == str(run.run_dir / "registry.json")
     assert extraction[extraction.index("--vocabulary") + 1] == str(run.config_dir / "vocabulary.yml")
     assert not commands(shell, ["biblicus", "extract", "typed-entities"])
@@ -114,7 +114,7 @@ def test_a_failed_typed_extraction_still_keeps_the_answers_it_paid_for(tmp_path)
     cache = run.corpus / "analysis" / "entity-decisions" / "cache.jsonl"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text('{"key": "k"}\n')  # what the command had cached when it stopped
-    shell.fail_on = "extract-entities"
+    shell.fail_on = "extract-concepts"
     assert run_stage("typed-extraction", run) != 0
     assert run.state.read_text("corpus/analysis/entity-decisions/cache.jsonl") == '{"key": "k"}\n'
 
@@ -124,7 +124,7 @@ def test_typed_extraction_gives_jev_its_key_in_the_environment_and_never_in_the_
     for stage in ("corpus-sync", "topic-model"):
         run_stage(stage, run)
     assert run_stage("typed-extraction", run) == 0
-    index = next(number for number, call in enumerate(shell.calls) if call[:3] == ["papyrus", "knowledge", "extract-entities"])
+    index = next(number for number, call in enumerate(shell.calls) if call[:4] == ["papyrus", "knowledge", "runs", "extract-concepts"])
     assert run.services.key_parameter == "/papyrus/shared/typesafe-api-key"
     assert shell.envs[index]["TYPESAFE_API_KEY"] == "jev-test-key" and "jev-test-key" not in " ".join(shell.calls[index])
     assert "TYPESAFE_API_KEY" not in run.command_env() and all("TYPESAFE_API_KEY" not in env for number, env in enumerate(shell.envs) if number != index)
@@ -134,9 +134,9 @@ def test_archive_uses_the_snapshot_options_and_never_replaces(tmp_path):
     run, shell = make_run(tmp_path)
     assert run_stage("snapshot", run) == 0
     assert run_stage("archive", run) == 0
-    snapshot = commands(shell, ["papyrus", "knowledge", "snapshot"])[0]
-    archive = commands(shell, ["papyrus", "knowledge", "archive"])[0]
-    assert snapshot[3:] == archive[3:]
+    snapshot = commands(shell, ["papyrus", "knowledge", "snapshot", "write"])[0]
+    archive = commands(shell, ["papyrus", "knowledge", "snapshot", "archive"])[0]
+    assert snapshot[4:] == archive[4:]
     assert archive[archive.index("--as-of") + 1] == "2026-10-26"
     assert "--replace" not in archive and "--reproject" not in snapshot
     assert archive[archive.index("--concept-kinds") + 1] == "task,concept"
@@ -163,20 +163,20 @@ def test_the_wiki_sync_publishes_only_the_vocabularys_kinds_and_never_retires_a_
 def test_the_snapshot_and_the_archive_link_only_the_vocabularys_kinds(tmp_path):
     run, shell = make_run(tmp_path)
     assert run_stage("snapshot", run) == 0
-    snapshot = commands(shell, ["papyrus", "knowledge", "snapshot"])[0]
+    snapshot = commands(shell, ["papyrus", "knowledge", "snapshot", "write"])[0]
     assert snapshot[snapshot.index("--vocabulary") + 1] == str(tmp_path / "config" / "vocabulary.yml")
 
 
 def test_the_projection_never_removes_a_page_by_item(tmp_path):
     run, shell = make_run(tmp_path)
     assert run_stage("wiki-sync", run) == 0 and run_stage("projection", run) == 0
-    assert not [call for call in commands(shell, ["papyrus", "ops", "content", "project"]) if "--unpublished-items" in call]
+    assert not [call for call in commands(shell, ["papyrus", "system", "pages", "project"]) if "--unpublished-items" in call]
 
 
 def test_projection_never_allows_deletions(tmp_path):
     run, shell = make_run(tmp_path)
     assert run_stage("projection", run) == 0
-    project = commands(shell, ["papyrus", "ops", "content", "project"])[0]
+    project = commands(shell, ["papyrus", "system", "pages", "project"])[0]
     assert "--all" in project and "--allow-deletions" not in project
     assert run.ledger.status("projection") == SUCCEEDED
 
@@ -194,12 +194,12 @@ def test_another_execution_of_the_same_week_runs_the_stage_again(tmp_path):
     run_stage("snapshot", first)
     second, other_shell = make_run(tmp_path / "second", execution="scheduled-2")
     assert run_stage("snapshot", second) == 0
-    assert commands(other_shell, ["papyrus", "knowledge", "snapshot"])
+    assert commands(other_shell, ["papyrus", "knowledge", "snapshot", "write"])
 
 
 def test_a_failing_command_fails_the_stage_and_the_ledger_says_so(tmp_path):
     run, shell = make_run(tmp_path)
-    shell.fail_on = "knowledge archive"
+    shell.fail_on = "knowledge snapshot archive"
     assert run_stage("archive", run) == 1
     assert run.ledger.status("archive") == FAILED
 
@@ -207,7 +207,7 @@ def test_a_failing_command_fails_the_stage_and_the_ledger_says_so(tmp_path):
 def test_an_injected_failure_is_honoured_only_by_a_test_execution(tmp_path):
     run, shell = make_run(tmp_path / "t", {"KNOWLEDGE_FAIL_STAGE": "snapshot"}, execution="test-fail-1")
     assert run_stage("snapshot", run) == 1
-    assert not commands(shell, ["papyrus", "knowledge", "snapshot"])
+    assert not commands(shell, ["papyrus", "knowledge", "snapshot", "write"])
     scheduled, shell2 = make_run(tmp_path / "s", {"KNOWLEDGE_FAIL_STAGE": "snapshot"}, execution="weekly-2026-10-26")
     assert run_stage("snapshot", scheduled) == 0
     off, shell3 = make_run(tmp_path / "o", {"KNOWLEDGE_FAIL_STAGE": "snapshot", "KNOWLEDGE_ALLOW_TEST_FAILURE": "false"}, execution="test-x")
@@ -280,7 +280,7 @@ def test_projection_fails_before_writing_when_the_plugins_differ_from_the_deploy
     run, shell = make_run(tmp_path)
     run.services.variables["PAPYRUS_PLUGINS"] = "reader-steering"
     assert run_stage("projection", run) == 1
-    assert not commands(shell, ["papyrus", "ops", "content", "project"])
+    assert not commands(shell, ["papyrus", "system", "pages", "project"])
     assert "newsletter" in (run.ledger.table.get_item(Key={"publication": "shipped", "runKey": "2026-W44#manual-1#projection"})["Item"]["error"])
 
 
@@ -289,7 +289,7 @@ def test_every_site_writing_stage_checks_the_plugins(tmp_path):
         run, shell = make_run(tmp_path / stage)
         run.services.variables["PAPYRUS_PLUGINS"] = ""
         assert run_stage(stage, run) == 1, stage
-        assert not [call for call in shell.calls if call[:2] == ["papyrus", "knowledge"] or call[:3] == ["papyrus", "ops", "content"]], stage
+        assert not [call for call in shell.calls if call[:2] == ["papyrus", "knowledge"] or call[:3] == ["papyrus", "system", "content"]], stage
 
 
 def test_the_plugin_order_does_not_matter_and_the_commands_receive_the_list(tmp_path):
@@ -337,7 +337,7 @@ def test_a_pin_without_the_projection_lease_stops_the_projection_before_it_write
     run, shell = make_run(tmp_path)
     shell.fail_on = "projection.lease"
     assert run_stage("projection", run) == 1
-    assert not commands(shell, ["papyrus", "ops", "content", "project"])
+    assert not commands(shell, ["papyrus", "system", "pages", "project"])
     error = run.ledger.table.get_item(Key={"publication": "shipped", "runKey": "2026-W44#manual-1#projection"})["Item"]["error"]
     assert "projection lease" in error
 
@@ -347,7 +347,7 @@ def test_a_site_without_a_pin_cannot_be_projected(tmp_path):
     run.clone_site()
     (run.site / "requirements-publication.txt").write_text("boto3\n")
     assert run_stage("projection", run) == 1
-    assert not commands(shell, ["papyrus", "ops", "content", "project"])
+    assert not commands(shell, ["papyrus", "system", "pages", "project"])
 
 
 def pinned_requirement(shell) -> str:
@@ -361,7 +361,7 @@ def test_a_site_without_a_pin_file_projects_with_the_papyrus_version_of_its_site
     shell.site_json = json.dumps({"siteId": "shipped", "papyrusVersion": "5.42.1"})
     assert run_stage("projection", run) == 0
     assert pinned_requirement(shell) == "papyrus-newsroom==5.42.1"
-    assert commands(shell, ["papyrus", "ops", "content", "project"])
+    assert commands(shell, ["papyrus", "system", "pages", "project"])
 
 
 def test_a_prerelease_papyrus_version_is_spelled_the_way_pypi_does(tmp_path):
@@ -392,7 +392,7 @@ def test_a_papyrus_version_that_is_not_a_release_stops_the_projection_before_it_
     shell.pin_file = False
     shell.site_json = json.dumps({"papyrusVersion": "latest"})
     assert run_stage("projection", run) == 1
-    assert not commands(shell, ["papyrus", "ops", "content", "project"])
+    assert not commands(shell, ["papyrus", "system", "pages", "project"])
 
 
 ENTRY = "_data/knowledge/history/2026-10-26.json"
@@ -402,7 +402,7 @@ def test_an_already_archived_week_is_kept_recorded_in_the_ledger_and_the_command
     run, shell = make_run(tmp_path)
     run.services.objects[ENTRY] = json.dumps({"asOf": "2026-10-26", "runId": "run9da9"}).encode()
     assert run_stage("archive", run) == 0
-    assert not commands(shell, ["papyrus", "knowledge", "archive"])
+    assert not commands(shell, ["papyrus", "knowledge", "snapshot", "archive"])
     details = run.ledger.table.get_item(Key={"publication": "shipped", "runKey": "2026-W44#manual-1#archive"})["Item"]["details"]
     assert details["archive"] == "kept-existing (run run9da9)"
 
@@ -412,15 +412,15 @@ def test_an_unreadable_or_mismatched_entry_fails_the_stage_and_is_never_replaced
     run, shell = make_run(tmp_path)
     run.services.objects[ENTRY] = stored
     assert run_stage("archive", run) == 1
-    assert not commands(shell, ["papyrus", "knowledge", "archive"])
+    assert not commands(shell, ["papyrus", "knowledge", "snapshot", "archive"])
     assert run.ledger.status("archive") == FAILED
 
 
 def test_a_week_without_an_entry_is_archived(tmp_path):
     run, shell = make_run(tmp_path)
     assert run_stage("archive", run) == 0
-    assert commands(shell, ["papyrus", "knowledge", "archive"])
-    assert "--replace" not in commands(shell, ["papyrus", "knowledge", "archive"])[0]
+    assert commands(shell, ["papyrus", "knowledge", "snapshot", "archive"])
+    assert "--replace" not in commands(shell, ["papyrus", "knowledge", "snapshot", "archive"])[0]
 
 
 def test_the_projection_report_is_found_among_other_output_and_logged(tmp_path, capfd):
@@ -485,7 +485,7 @@ def test_every_later_stage_counts_the_records_from_the_runs_file_even_in_a_fresh
         assert run_stage(stage, fresh) == 0
     expected = str(tmp_path / "fresh" / "runs" / "2026-W44" / "monitor-records.json")
     for prefix in (
-        ["papyrus", "knowledge", "publish-run"], ["papyrus", "knowledge", "snapshot"], ["papyrus", "knowledge", "archive"], ["papyrus", "knowledge", "wiki", "sync"],
+        ["papyrus", "knowledge", "runs", "publish"], ["papyrus", "knowledge", "snapshot", "write"], ["papyrus", "knowledge", "snapshot", "archive"], ["papyrus", "knowledge", "wiki", "sync"],
     ):
         found = commands(shell, prefix)
         assert found, prefix
@@ -499,10 +499,10 @@ def test_the_import_commands_get_the_ledger_kept_with_the_corpus_and_nothing_els
     for stage in ("topic-model", "typed-extraction", "publish-run", "publish-relations", "snapshot", "archive", "wiki-sync"):
         assert run_stage(stage, run) == 0
     ledger = str(tmp_path / "corpus" / "monitor-import-ledger.json")
-    imports = commands(shell, ["papyrus", "knowledge", "publish-run"])
+    imports = commands(shell, ["papyrus", "knowledge", "runs", "publish"])
     assert len(imports) >= 4  # typed-extraction (dry run, apply), publish-run (dry run, apply), publish-relations
     assert all(call[call.index("--monitor-ledger") + 1] == ledger and "--monitor-full" not in call for call in imports)
-    for prefix in (["papyrus", "knowledge", "snapshot"], ["papyrus", "knowledge", "archive"], ["papyrus", "knowledge", "wiki", "sync"]):
+    for prefix in (["papyrus", "knowledge", "snapshot", "write"], ["papyrus", "knowledge", "snapshot", "archive"], ["papyrus", "knowledge", "wiki", "sync"]):
         assert all("--monitor-ledger" not in call for call in commands(shell, prefix)), prefix
 
 
@@ -511,7 +511,7 @@ def test_monitor_full_from_the_environment_asks_the_import_to_ignore_the_ledger(
     for stage in ("corpus-sync", "topic-model", "typed-extraction"):
         assert run_stage(stage, run) == 0
     assert run.config.monitor_full is True
-    assert all("--monitor-full" in call for call in commands(shell, ["papyrus", "knowledge", "publish-run"]))
+    assert all("--monitor-full" in call for call in commands(shell, ["papyrus", "knowledge", "runs", "publish"]))
     other, _ = make_run(tmp_path / "other", MONITORED)
     assert other.config.monitor_full is False
 
@@ -560,7 +560,7 @@ def test_the_week_gets_one_soft_review_request_listing_the_records_most_worth_a_
     assert result["status"] == "requested" and [pick["model"] for pick in result["suggested"]] == ["org/big", "org/medium"]
     [request] = backend.created.values()
     assert request["id"] == "rr-monitor-records-shipped-2026-w44" and request["mode"] == "soft_review"
-    assert "2 monitor records worth a look this week" in request["reason"] and "papyrus references promote" in request["ask"]
+    assert "2 monitor records worth a look this week" in request["reason"] and "papyrus references promote-to-article" in request["ask"]
     assert "org/big (reference-big)" in json.dumps(request["links"])
     assert request.get("deadline") is None  # no expiry: it stays open until someone handles it
     assert suggest_promotions(run, backend)["status"] == "requested" and len(backend.created) == 1  # a second run in the week raises no second request

@@ -82,7 +82,7 @@ stages.forEach((name, index) => {
   assert.match(state.Resource, /:states:::ecs:runTask\.sync$/);
   assert.equal(state.Arguments.LaunchType, "FARGATE");
   assert.equal(state.Arguments.NetworkConfiguration.AwsvpcConfiguration.AssignPublicIp, "ENABLED");
-  assert.deepEqual(state.Arguments.Overrides.ContainerOverrides[0].Command, ["papyrus", "knowledge", "cloud-run", "--stage", name]);
+  assert.deepEqual(state.Arguments.Overrides.ContainerOverrides[0].Command, ["papyrus", "knowledge", "runs", "run-cloud-stage", "--stage", name]);
   assert.equal(state.Arguments.Overrides.ContainerOverrides[0].Name, "job");
   assert.equal(state.TimeoutSeconds, 7200);
   assert.equal(state.Next, index + 1 < stages.length ? stages[index + 1] : "Run-trend-drafts");

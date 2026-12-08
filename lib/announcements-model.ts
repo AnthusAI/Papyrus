@@ -21,7 +21,7 @@ export type AnnouncementRule = {
   effectiveFrom?: string | null;
 };
 
-/** The pause. After it is lifted the record keeps the pause that was lifted and who resumed it, when and why, so the page (and `papyrus announcements settings show`) can still say. */
+/** The pause. After it is lifted the record keeps the pause that was lifted and who resumed it, when and why, so the page (and `papyrus announcements show-settings`) can still say. */
 export type PauseState = {
   paused: boolean; reason: PauseReason | null; detail: string | null; by: string | null; at: string | null;
   lastPause?: { reason: PauseReason | null; detail: string | null; by: string | null; at: string | null } | null;
@@ -35,10 +35,12 @@ export type AnnouncementSettings = {
   rules: AnnouncementRule[];
   /** Site-wide; the page does not edit it and sends it back unchanged. */
   requireReviewedSource?: boolean;
+  /** Fail closed unless an automated single-Story announcement has a validated native X cover. */
+  requireNativeImage?: boolean;
   budget: number | null;
   billingCycleDay?: number | null;
   opportunities?: OpportunitySettings;
-  prices: { createPost: number; createPostWithUrl: number; deletePost: number; readPost: number; asOf: string };
+  prices: { createPost: number; createPostWithUrl: number; deletePost: number; readPost: number; mediaUpload?: number | null; asOf: string };
   labelConfirmed: boolean;
   /** How long a Delivery stays a draft that people edit, and how long before its release it locks (src/papyrus_content/announcements/edit_windows.py). */
   editWindows?: EditWindow[];

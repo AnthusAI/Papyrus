@@ -107,7 +107,7 @@ class FakeAuthoringClient(MemoryRunBodies):
         self.calls: list[tuple[str, str, Any]] = []
         self.fail_after: tuple[str, str] | None = None
         for model, rows in (records or {}).items():
-            for row in rows:   # a seeded backend is one after `papyrus stories languages`: every Item row has its language
+            for row in rows:   # a seeded backend is one after `papyrus stories backfill-languages`: every Item row has its language
                 self.tables.setdefault(model, {})[row["id"]] = copy.deepcopy(with_item_language(row, None, self.primary_language()) if model == "Item" else row)
         for run in self.tables.get("ProcedureRun", {}).values():   # a run's input, output and error are its stored body, not fields of its row
             held = {name: run.pop(name) for name in run_bodies.BODY_FIELDS if run.get(name) is not None}

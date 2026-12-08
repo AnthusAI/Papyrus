@@ -1,0 +1,113 @@
+"""The ``papyrus figures`` commands (PPY-9ee137): design-system charts and diagrams, drawn in light and dark."""
+from . import tolerant
+from ..command_registry import CLI_ANY, Former, Group, Positional, Verb
+
+GROUP = Group("figures", "Editorial & Visuals", "Charts and diagrams, in light and dark.", ("Check", "Render", "Design system"), cli_migrated=True)
+
+FOLDER = Positional("folder", "folder")
+DESIGN = ("--design-system DIR draws with the design system in that folder; --neutral-default uses the unbranded default and you must say so in your note to the person; with neither, "
+          "the site's stored design system is used, and if the site stores none the command stops rather than invent a house style.")
+
+VERBS: tuple[Verb, ...] = (
+    Verb("figures:check", "figures", "check", "Check", "Check a figure's source against the site's design system and rules.",
+         "Check the text of a figure (figure.svg in the body, figure.json in --metadata as JSON) against the site's stored design system in both themes and against the figure rules. "
+         "Nothing is drawn: use figures render on a machine with a browser for the pictures. The answer lists problems, warnings, the ::image directive the Story needs and which rules applied. "
+         "--neutral-default checks against the unbranded default design system when the site stores none.",
+         ("papyrus figures check --metadata '{\"slug\":\"flow\",\"kind\":\"diagram\",\"alt\":\"A flow\",\"caption\":\"The flow\",\"layout\":\"wide\"}'",), body="body"),
+    Verb("figures:show-rules", "figures", "show-rules", "Check", "Print the figure rules for this site.",
+         "Print the figure rules: the site's own text when it saved figure rules (guidelines save-version --kind figure-rules), otherwise the general rules, where light and dark are both mandatory. "
+         "--packaged prints the general rules only.", ("papyrus figures show-rules", "papyrus figures show-rules --packaged"), local=True),
+    Verb("figures:show-primitives", "figures", "show-primitives", "Check", "Print the shape library every figure can use.",
+         "Print the shape library (glyphs, arrowhead, patterns) every figure can use.", ("papyrus figures show-primitives",), local=True),
+    Verb("figures:render", "figures", "render", "Render", "Check figure folders and draw their light and dark pictures.",
+         f"Check each figure folder (figure.svg and figure.json) and draw its light and dark pictures next to it. Needs Playwright and Chromium or Chrome on this machine, so it runs on the command line only. "
+         f"--out writes to one other folder (one figure only); --check-only draws nothing. Exits 1 when any figure has a problem. {DESIGN} Folder names must not contain spaces.",
+         ("papyrus figures render ./flow ./chart --neutral-default", "papyrus figures render ./flow --check-only"), positionals=(Positional("folders", "folders", variadic=True),), local=True),
+    Verb("figures:show-directive", "figures", "show-directive", "Render", "Print the ::image line for a figure's Story.",
+         "Print the ::image directive to put in the Story, from the figure folder's figure.json (slug, layout, alt and caption are required).",
+         ("papyrus figures show-directive ./flow",), positionals=(FOLDER,), local=True),
+    Verb("figures:localize", "figures", "localize", "Render", "Make a language variant of a figure (optional).",
+         f"Translate only the figure's <text> content, alt text and caption into --language (the Story's glossary, register notes and Humanus checks advise and never block), draw light and dark "
+         f"pictures with the usual checks and, with --save and --reason, store them as the translation's variant. --story names the Story. {DESIGN} Runs on the command line only.",
+         ("papyrus figures localize ./flow --story story-1 --language es-419 --neutral-default",), positionals=(FOLDER,), local=True),
+    Verb("figures:save-variant", "figures", "save-variant", "Render", "Save picture files as a figure's language variant.",
+         "The manual path to a language variant of any picture, a raster included: --light (and --dark) become the translation's picture in place of --original, the stored path of the original picture. "
+         "--reason is required; --dry-run shows what would be saved. Writes only the translation, never the original Story.",
+         ('papyrus figures save-variant --story story-1 --language es-419 --original flow.png --light flow-es.png --dark flow-es.dark.png --reason "Spanish labels"',), local=True),
+    # --- operator and session groups (PPY-6326a5): the site's design system ---
+    Verb("figures:show-design-system", "figures", "show-design-system", "Design system", "Read the site's stored design system.",
+         "Read the design system the site stores: its version, the roles it maps, fonts, worked examples and figure settings, or that the site has none. Read it before you draw: "
+         "figures check and figures render use it. --version reads one saved version (the default is the current one). A site with none stops you rather than invent a house style.",
+         ("papyrus figures show-design-system", "papyrus figures show-design-system --version 2")),
+    Verb("", "figures", "download-design-system", "Design system", "Write the stored design system into a folder.",
+         "Write the stored design system into a folder, exactly as it was published: text verbatim, fonts as files and settings.json when set. DIR must be new or empty unless --force; "
+         "the folder works as figures render --design-system DIR. --version picks one saved version. Command line only.",
+         ("papyrus figures download-design-system ./design-system", "papyrus figures download-design-system ./design-system --version 2 --force"),
+         lane=CLI_ANY, cli_function="figures.design_system_cli:download_command"),
+    Verb("", "figures", "publish-design-system", "Design system", "Publish a design system folder as the site's next version.",
+         "Publish a design system folder as the site's next design system version; a site repository does this at deploy. The folder holds mapping.json, its tokens file, the fonts it names, "
+         "examples/NAME/figure.svg and figure.json, and an optional settings.json (for example one that requires dark figures); a folder with no settings.json keeps the site's settings. "
+         "It is checked first and an unchanged folder makes no version. --reason is required; --dry-run shows what would be saved; --author-label names the author on the operator lane. "
+         "Signed in, the author is the person. Command line only.",
+         ('papyrus figures publish-design-system ./design-system --reason "New display font" --dry-run',),
+         lane=CLI_ANY, cli_function="figures.design_system_cli:publish_command"),
+    # --- end operator and session groups ---
+)
+
+FORMER: tuple[Former, ...] = (
+    Former("figures directive", ("figures show-directive",)), Former("figures rules", ("figures show-rules",)),
+    Former("figures primitives", ("figures show-primitives",)), Former("figures variant", ("figures save-variant",)),
+    # --- operator and session groups (PPY-6326a5) ---
+    Former("design-system", (), "moved to papyrus figures: show-design-system, download-design-system, publish-design-system."),
+    Former("design-system show", ("figures show-design-system",)), Former("design-system pull", ("figures download-design-system",)),
+    Former("design-system push", ("figures publish-design-system",)),
+    # --- end operator and session groups ---
+)
+
+
+def _text(result: dict, arguments: dict) -> list[str]:
+    return result["text"].splitlines()
+
+
+@tolerant
+def _rules(result: dict, arguments: dict) -> list[str]:
+    return _text(result, arguments)
+
+
+@tolerant
+def _directive(result: dict, arguments: dict) -> list[str]:
+    return [result["directive"]]
+
+
+@tolerant
+def _drawn(result: dict, arguments: dict) -> list[str]:
+    """One block per figure, as the figure commands have always printed them: notes, problems, then ok or FAILED."""
+    lines: list[str] = []
+    for figure in result["figures"]:
+        lines += [f"{figure['slug']}: note: {note}" for note in figure["notes"]]
+        lines += [f"{figure['slug']}: PROBLEM: {problem}" for problem in figure["problems"]]
+        lines.append(f"{figure['slug']}: {'ok' if figure['ok'] else 'FAILED'}")
+    return lines
+
+
+@tolerant
+def _checked(result: dict, arguments: dict) -> list[str]:
+    lines = [f"note: {note}" for note in result["warnings"]] + [f"PROBLEM: {problem}" for problem in result["problems"]]
+    lines.append(f"{'ok' if result['ok'] else 'FAILED'} against {result['designSystem']}, with the {result['rules']['source']} figure rules")
+    return lines + ([result["directive"]] if result.get("directive") else [])
+
+
+@tolerant
+def _output(result: dict, arguments: dict) -> list[str]:
+    return result["output"]
+
+
+@tolerant
+def _design_system(result: dict, arguments: dict) -> list[str]:
+    from ..figures.design_system_cli import show_lines
+
+    return show_lines(result["designSystem"])
+
+
+TEXT_RENDERERS = {"figures show-design-system": _design_system, "figures show-rules": _rules, "figures show-primitives": _rules, "figures show-directive": _directive, "figures render": _drawn, "figures check": _checked,
+                  "figures localize": _output, "figures save-variant": _output}

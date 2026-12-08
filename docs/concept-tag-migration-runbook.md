@@ -14,28 +14,28 @@ The migration is an operator command (IAM lane): editors cannot update relations
    `related_to` for a concept and writes `tagged_with`, and the Python side accepts both.
 3. **Count what is left**, read only:
    ```bash
-   papyrus stories check-links --legacy-only
-   papyrus references check-links --corpus-id knowledge-corpus-<key> --legacy-only
+   papyrus stories list-link-problems --legacy-only
+   papyrus references list-link-problems --corpus-id knowledge-corpus-<key> --legacy-only
    ```
 4. **Dry run** (the default; it writes nothing, only a report file):
    ```bash
-   papyrus relations migrate-concept-tags            # add --site KEY or --corpus-key KEY to keep one corpus's References
+   papyrus knowledge concepts migrate-tags            # add --site KEY or --corpus-key KEY to keep one corpus's References
    ```
    It prints the number of legacy tags, the counts by subject kind (`item` is a story), state (`current`, `suggested`, `rejected`) and provenance, the planned actions
    (`migrate`, `resume`, `retire-only`) and a sample, and writes `.papyrus-runs/concept-tag-migration-<time>/migration-report.json` with one entry per edge.
 5. **Show Ryan the counts.** Do not apply before he has seen them.
 6. **Apply**, in batches if wanted (each run is idempotent and resumable):
    ```bash
-   papyrus relations migrate-concept-tags --apply --limit 500
-   papyrus relations migrate-concept-tags --apply            # the rest
+   papyrus knowledge concepts migrate-tags --apply --limit 500
+   papyrus knowledge concepts migrate-tags --apply            # the rest
    ```
    Each edge is written as `tagged_with` first and the old row is retired second, so a stop between the two leaves both visible and the next run finishes it (`resume`). A failed
    write stops the run, the report names the edge, and running it again goes on.
 7. **Verify**:
    ```bash
-   papyrus relations migrate-concept-tags             # dry run again: "legacy related_to tags found 0"
-   papyrus stories check-links --legacy-only          # 0 legacy related_to tag(s) still to migrate
-   papyrus references check-links --corpus-id knowledge-corpus-<key> --legacy-only
+   papyrus knowledge concepts migrate-tags             # dry run again: "legacy related_to tags found 0"
+   papyrus stories list-link-problems --legacy-only          # 0 legacy related_to tag(s) still to migrate
+   papyrus references list-link-problems --corpus-id knowledge-corpus-<key> --legacy-only
    ```
    Open a concept page and a story page that were tagged before: the same concepts and "Linked by editors" appear.
 

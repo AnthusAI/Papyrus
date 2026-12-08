@@ -1,6 +1,6 @@
 """The evidence behind the checklist step ``illustration`` (docs/story-procedure.md, "The Illustration step").
 
-Pure over a small dict of inputs read once (``inputs_for_item``), so the checklist, ``papyrus stories next`` and the publish gate all give the same answer.
+Pure over a small dict of inputs read once (``inputs_for_item``), so the checklist, ``papyrus stories next-steps`` and the publish gate all give the same answer.
 A cover is proved by records, never by hand:
 
 * the Story's front matter names a cover picture (``image``, or ``cover``) that is a stored asset (a ``MediaAsset`` row of the version, matched by ``srcPath``);

@@ -1,6 +1,6 @@
 # MCP publication requests
 
-`stories_request-publish` asks for a person's approval of the current draft when the site's publish gate requires it. The request identifies the exact version and content hash, and the site's normal publish checks run first. A pending or rejected request is returned with its ID. An agent's approval never satisfies a gate that requires a person.
+`stories request-publish`, run on `papyrus_write`, asks for a person's approval of the current draft when the site's publish gate requires it. The request identifies the exact version and content hash, and the site's normal publish checks run first. A pending or rejected request is returned with its ID. An agent's approval never satisfies a gate that requires a person.
 
 The tool does not publish. When the gate is off or a person has approved the version, it directs the caller to the staff console. A changed draft must be requested again. Tenant-scoped backends do not expose this operation because ReviewRequest records do not yet carry a tenant ownership key.
 
@@ -14,4 +14,4 @@ Publishing stays with a person. The tool remains the exact-version approval requ
 - **Only the existing gates decide.** A site that requires a person's approval still does; a site with the gate off needs no approval, exactly as in the console. The tool never widens what the gate allows.
 - **Tenant-scoped backends need an ownership key first.** Until `ReviewRequest` carries a tenant, the request tool is not offered on a tenant-scoped backend, and neither would a conditional publish be.
 
-Until then `stories_request-publish` returns the staff-console handoff and never publishes.
+Until then `stories request-publish` returns the staff-console handoff and never publishes.

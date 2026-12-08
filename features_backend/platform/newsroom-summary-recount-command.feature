@@ -1,6 +1,6 @@
 Feature: Recounting the newsroom summary from the command line
   The newsroom summary is kept current by small differences, and differences can
-  be lost. `papyrus sections recount-summary` counts every record again and
+  be lost. `papyrus system content recount-newsroom-summary` counts every record again and
   replaces the stored summary. With `--dry-run` it only reports how far the
   stored summary had drifted. When the recount cannot read the newsroom's
   messages it stops and names the command that repairs them.
@@ -34,7 +34,7 @@ Feature: Recounting the newsroom summary from the command line
   Scenario: A message with no status stops the recount and names the repair
     Given one message in the newsroom has no status
     When an operator runs the recount with "--json"
-    Then the recount stops and tells the operator to run "papyrus sections repair-message-status"
+    Then the recount stops and tells the operator to run "papyrus system messages repair-status"
     And nothing is written to the newsroom
 
   Scenario: The retired apply flag is refused

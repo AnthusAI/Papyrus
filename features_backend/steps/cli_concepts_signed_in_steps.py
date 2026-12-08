@@ -342,7 +342,7 @@ def _dry_and_help(context):
     context.site.calls.clear()
     base = {
         "references link": (signed_in_concepts.references_link, ["--reference", "ref-1", "--to-reference", "ref-2"]),
-        "knowledge entities link": (signed_in_concepts.knowledge_entities_link, ["--key", "editor_concept--containment", "--to", "editor_concept--confinement-problem", "--note", "x"]),
+        "knowledge concepts link": (signed_in_concepts.knowledge_entities_link, ["--key", "editor_concept--containment", "--to", "editor_concept--confinement-problem", "--note", "x"]),
     }
     for _name, (function, flags) in base.items():
         run(context, lambda given, function=function, **kwargs: function(given, **kwargs), [*flags, "--dry-run"], client=context.client)

@@ -64,22 +64,22 @@ expired (`aws sso login`), the CLI cannot inspect or sync cloud content.
 Basic CLI checks:
 
 ```bash
-poetry run papyrus ops content inspect
-poetry run papyrus ops content list articles
-poetry run papyrus ops content diff edition current
+poetry run papyrus system config check-access
+poetry run papyrus system content list-published articles
+poetry run papyrus system content diff edition current
 ```
 
 Sync only after reviewing the diff:
 
 ```bash
-poetry run papyrus ops content sync edition current
+poetry run papyrus system content sync edition current
 ```
 
 Use the CLI workflow this way:
 
-1. Run `poetry run papyrus ops content diff edition current`.
+1. Run `poetry run papyrus system content diff edition current`.
 2. Confirm the diff changes only the intended records.
-3. Run `poetry run papyrus ops content sync edition current`.
+3. Run `poetry run papyrus system content sync edition current`.
 4. Verify the deployed site or GraphQL-backed local app.
 
 If the task is only to inspect the live layout, do not sync. Query or diff
@@ -755,7 +755,7 @@ solver before trying to work around this in content. The expected rule is:
 - Do not infer lead typography from `index === 0`.
 
 For the current GraphQL edition, inspect the live `Edition.layoutPlan` before
-changing it. Use `poetry run papyrus ops content diff edition current` before
+changing it. Use `poetry run papyrus system content diff edition current` before
 syncing.
 
 ### Shared Continuation Page

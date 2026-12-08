@@ -1,6 +1,6 @@
 """Promotion evidence and the rating agent's agreement (features_backend/agents/promotion-evidence.feature and rating-agreement.feature).
 
-The command (``papyrus agents evidence``), the evidence and agreement code, the agent policy and its version history are the real code. What is stood in for
+The command (``papyrus procedures show-evidence``), the evidence and agreement code, the agent policy and its version history are the real code. What is stood in for
 is the site's two indexes the evidence reads, the review requests by state and the Stories by lineage; every read of them is recorded, and any other read fails.
 The policy steps (a site where an agent was set to a rung, set-rung, a wake) are those of agent_set_rung_steps.py.
 """

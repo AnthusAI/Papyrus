@@ -161,7 +161,7 @@ def raise_cost_flag(client: Any, spend: Mapping[str, Any], run_id: str, judgemen
         client, subject={"type": FLAG_SUBJECT_TYPE, "id": run_id}, mode="flag", raised_by=FLAG_RAISED_BY,
         reason=_flag_reason(spend, run_id, judgement, budget_usd_per_run),
         ask="Look at what the run did and whether the cost was worth it. Nothing waits on this flag. An admin sets the agent's per-run budget with "
-            "papyrus agents set-budget --agent.",
+            "papyrus procedures set-budget --agent.",
         request_id=flag_id(run_id))
 
 

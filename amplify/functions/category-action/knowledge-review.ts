@@ -1,6 +1,6 @@
 /**
- * An editor's review of knowledge nodes from the signed-in CLI: `papyrus knowledge entities accept | reject | rename | alias | describe |
- * accept-description | page`.
+ * An editor's review of knowledge nodes from the signed-in CLI: `papyrus knowledge concepts adopt | rename | edit-aliases | describe |
+ * accept-description | set-page` and `papyrus knowledge proposals approve | reject`.
  *
  * Those commands work out the change as small patches (src/papyrus_content/knowledge_snapshot/entity_review.py) and used to write them to the `SemanticNode`
  * and `SemanticRelation` models directly. An editor's token may read those models and nothing more (the write rules are AWS credentials only), so the
@@ -22,10 +22,16 @@ const MAXIMUM_NAME_LENGTH = 200;
 const MAXIMUM_ALIASES = 100;
 const MAXIMUM_DESCRIPTION_LENGTH = 4000;
 const MAXIMUM_ACTOR_NAME_LENGTH = 80;
+const MAXIMUM_REASON_LENGTH = 500;
+const CLUSTER_PROPOSAL_KIND = "topic_cluster";
+const PROPOSAL_STATUSES = ["proposed", "accepted", "rejected"] as const;
+/** The summary keys a review of a topic cluster may add, change or remove: who accepted or rejected it. Every other key of the summary is the run's figures and stays. */
+const CLUSTER_REVIEW_SUMMARY_KEYS = ["acceptedBy", "rejectedBy"] as const;
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
 type Json = Record<string, unknown>;
 
+/** `expectedUpdatedAt` (not stored) is the row's `updatedAt` as the caller read it: the patch is refused as `stale_revision` when the row has moved since. */
 export type ReviewPatch = { modelName: string; expected: Json };
 
 export type KnowledgeReviewStore = {
@@ -33,6 +39,8 @@ export type KnowledgeReviewStore = {
   updateNode(patch: Json): Promise<void>;
   getRelation(id: string): Promise<(Json & { id: string }) | null>;
   updateRelation(patch: Json): Promise<void>;
+  getProposal(id: string): Promise<(Json & { id: string }) | null>;
+  updateProposal(patch: Json): Promise<void>;
 };
 
 export type KnowledgeReviewResult = { ok: boolean; applied: number; origin: string };
@@ -58,7 +66,7 @@ export function encodeReviewMarks(marks: Json): string {
 
 function sameActor(first: unknown, second: unknown): boolean {
   if (!isObject(first) || !isObject(second)) return false;
-  return first.actor === second.actor && (first.name ?? null) === (second.name ?? null) && first.on === second.on;
+  return first.actor === second.actor && (first.name ?? null) === (second.name ?? null) && first.on === second.on && (first.reason ?? null) === (second.reason ?? null);
 }
 
 function validActor(value: unknown, key: string): Json {
@@ -69,7 +77,19 @@ function validActor(value: unknown, key: string): Json {
   if (name !== null && name !== undefined) {
     if (typeof name !== "string" || name.length > MAXIMUM_ACTOR_NAME_LENGTH || EMAIL.test(name)) throw new Error(`${key} has a reviewer name that is too long or holds an email address.`);
   }
-  return { actor: value.actor, name: name ?? null, on: value.on };
+  const reason = value.reason;
+  if (reason !== null && reason !== undefined) {
+    if (typeof reason !== "string" || reason.length > MAXIMUM_REASON_LENGTH || EMAIL.test(reason)) throw new Error(`${key} has a reason that is too long or holds an email address.`);
+  }
+  return { actor: value.actor, name: name ?? null, on: value.on, ...(typeof reason === "string" && reason.trim() ? { reason } : {}) };
+}
+
+/** A caller that read the row at `expectedUpdatedAt` is refused when the stored row has a different `updatedAt`. */
+function requireRevision(expected: Json, stored: Json, label: string): void {
+  if (expected.expectedUpdatedAt === undefined || expected.expectedUpdatedAt === null) return;
+  if (typeof expected.expectedUpdatedAt !== "string" || stored.updatedAt !== expected.expectedUpdatedAt) {
+    throw new Error(`stale_revision: ${label} changed. Read it again and retry with the new revision.`);
+  }
 }
 
 /**
@@ -121,10 +141,11 @@ async function nodePatch(store: KnowledgeReviewStore, expected: Json, origin: st
   const node = await store.getNode(id);
   if (!node) throw new Error(`No SemanticNode ${id}.`);
   if (node.versionState !== undefined && node.versionState !== null && node.versionState !== "current") throw new Error(`${id} is not the current version of its entity.`);
-  const allowed = ["id", "status", "displayName", "aliases", "description", "changeReason", "updatedAt"];
+  const allowed = ["id", "status", "displayName", "aliases", "description", "changeReason", "updatedAt", "expectedUpdatedAt"];
   for (const key of Object.keys(expected)) {
     if (!allowed.includes(key)) throw new Error(`A review does not change ${key} of a SemanticNode.`);
   }
+  requireRevision(expected, node, "The Concept");
   const patch: Json = { id };
   if ("status" in expected) {
     if (!REVIEW_STATUSES.includes(expected.status as (typeof REVIEW_STATUSES)[number])) throw new Error(`status must be one of ${REVIEW_STATUSES.join(", ")}.`);
@@ -147,8 +168,9 @@ async function relationPatch(store: KnowledgeReviewStore, expected: Json): Promi
   const relation = await store.getRelation(id);
   if (!relation) throw new Error(`No SemanticRelation ${id}.`);
   for (const key of Object.keys(expected)) {
-    if (!["id", "metadata", "updatedAt"].includes(key)) throw new Error(`A review does not change ${key} of a SemanticRelation.`);
+    if (!["id", "metadata", "updatedAt", "expectedUpdatedAt"].includes(key)) throw new Error(`A review does not change ${key} of a SemanticRelation.`);
   }
+  requireRevision(expected, relation, "The relation");
   const patch: Json = { id };
   if ("metadata" in expected) {
     let metadata: unknown;
@@ -177,6 +199,64 @@ async function relationPatch(store: KnowledgeReviewStore, expected: Json): Promi
   return patch;
 }
 
+function parseSummary(value: unknown): Json {
+  if (typeof value !== "string" || !value.trim()) throw new Error("A topic cluster's summary must hold its figures.");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error("A topic cluster's summary is not valid JSON.");
+  }
+  if (!isObject(parsed)) throw new Error("A topic cluster's summary must be a JSON object.");
+  return parsed;
+}
+
+/**
+ * A review of a topic cluster (a `SteeringProposal` of kind `topic_cluster`): accept or reject it, name it, and record who decided in its summary's
+ * `acceptedBy` or `rejectedBy`. The summary also holds the run's figures; those cannot change here, only the two review keys. No other proposal is touched.
+ */
+async function proposalPatch(store: KnowledgeReviewStore, expected: Json, origin: string): Promise<Json> {
+  const id = text(expected.id, "id", 400);
+  const proposal = await store.getProposal(id);
+  if (!proposal) throw new Error(`No SteeringProposal ${id}.`);
+  if (proposal.proposalKind !== CLUSTER_PROPOSAL_KIND) throw new Error(`${id} is not a topic cluster; a review changes topic clusters only.`);
+  const allowed = ["id", "status", "displayName", "summary", "reviewedAt", "reviewedBy", "updatedAt", "expectedUpdatedAt"];
+  for (const key of Object.keys(expected)) {
+    if (!allowed.includes(key)) throw new Error(`A review does not change ${key} of a topic cluster.`);
+  }
+  requireRevision(expected, proposal, "The topic cluster");
+  const patch: Json = { id };
+  if ("status" in expected) {
+    if (!PROPOSAL_STATUSES.includes(expected.status as (typeof PROPOSAL_STATUSES)[number])) throw new Error(`status must be one of ${PROPOSAL_STATUSES.join(", ")}.`);
+    patch.status = expected.status;
+  }
+  if ("displayName" in expected) patch.displayName = text(expected.displayName, "displayName", MAXIMUM_NAME_LENGTH);
+  if ("reviewedAt" in expected) patch.reviewedAt = text(expected.reviewedAt, "reviewedAt", 64);
+  if ("reviewedBy" in expected) patch.reviewedBy = text(expected.reviewedBy, "reviewedBy", MAXIMUM_ACTOR_NAME_LENGTH + 4);
+  if ("summary" in expected) {
+    const before = parseSummary(proposal.summary);
+    const after = parseSummary(expected.summary);
+    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+    for (const key of keys) {
+      if ((CLUSTER_REVIEW_SUMMARY_KEYS as readonly string[]).includes(key)) continue;
+      if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) throw new Error(`A review does not change ${key} of a topic cluster's summary.`);
+    }
+    const marks: Json = { ...after };
+    for (const key of CLUSTER_REVIEW_SUMMARY_KEYS) {
+      const value = after[key];
+      if (value === null || value === undefined) {
+        delete marks[key];
+        continue;
+      }
+      const actor = validActor(value, key);
+      marks[key] = sameActor(actor, before[key]) ? before[key] : { ...actor, via: origin };
+    }
+    patch.summary = JSON.stringify(marks);
+  }
+  if (typeof expected.updatedAt === "string") patch.updatedAt = expected.updatedAt;
+  return patch;
+}
+
 /**
  * Checks every patch, then writes them (nothing is written when one is refused). The caller has already been checked to be an editor or admin.
  */
@@ -184,16 +264,18 @@ export async function applyKnowledgeReview(store: KnowledgeReviewStore, input: {
   const patches = typeof input.patches === "string" ? JSON.parse(input.patches) : input.patches;
   if (!Array.isArray(patches) || patches.length === 0) throw new Error("There is nothing to apply.");
   if (patches.length > MAXIMUM_PATCHES) throw new Error(`A review applies at most ${MAXIMUM_PATCHES} changes at once.`);
-  const checked: Array<{ model: "node" | "relation"; patch: Json }> = [];
+  const checked: Array<{ model: "node" | "relation" | "proposal"; patch: Json }> = [];
   for (const entry of patches) {
     if (!isObject(entry) || !isObject(entry.expected)) throw new Error("Each change is {modelName, expected}.");
     if (entry.modelName === "SemanticNode") checked.push({ model: "node", patch: await nodePatch(store, entry.expected, input.origin) });
     else if (entry.modelName === "SemanticRelation") checked.push({ model: "relation", patch: await relationPatch(store, entry.expected) });
-    else throw new Error(`A review changes SemanticNode and SemanticRelation, not ${String(entry.modelName)}.`);
+    else if (entry.modelName === "SteeringProposal") checked.push({ model: "proposal", patch: await proposalPatch(store, entry.expected, input.origin) });
+    else throw new Error(`A review changes SemanticNode, SemanticRelation and topic clusters (SteeringProposal), not ${String(entry.modelName)}.`);
   }
   for (const { model, patch } of checked) {
     if (model === "node") await store.updateNode(patch);
-    else await store.updateRelation(patch);
+    else if (model === "relation") await store.updateRelation(patch);
+    else await store.updateProposal(patch);
   }
   return { ok: true, applied: checked.length, origin: input.origin };
 }

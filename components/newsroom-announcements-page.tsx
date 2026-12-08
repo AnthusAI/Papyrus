@@ -20,7 +20,7 @@ import { NewsroomOpsShell } from "./newsroom-ops-shell";
 
 /**
  * The Announcements page: every announcement the site made, newest first, one row for each Delivery (its channel, its Story, where it stands, when it goes or went and how it is
- * reviewed), with what is overdue first. Each row opens the Delivery's own page. The pause switch sits above the list. The list is the read behind `papyrus announcements recent`
+ * reviewed), with what is overdue first. Each row opens the Delivery's own page. The pause switch sits above the list. The list is the read behind `papyrus announcements history`
  * (indexed, a page at a time); the page reads on open and when asked and never subscribes to anything. Editors read; an admin pauses and resumes.
  */
 export function NewsroomAnnouncementsPage({ demo }: { demo: boolean }) {

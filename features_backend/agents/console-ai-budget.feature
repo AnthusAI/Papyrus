@@ -1,6 +1,6 @@
 Feature: An admin sets the site's AI budget in the newsroom, with no command line
   The AI budget is what paid agent work may spend in each cycle (a day, a week from Monday or a month, in UTC). At the budget a paid wake waits for the next
-  cycle. Raising it is a person's decision, and until now only `papyrus agents set-budget --apply` made it. That command signs in on the command line's own app
+  cycle. Raising it is a person's decision, and until now only `papyrus procedures set-budget --apply` made it. That command signs in on the command line's own app
   client, which is deliberately not a person-only one, so the site's agent-policy function refused it and nobody could change the budget. The newsroom's Automation
   page now shows the budget and lets an admin change it. The console sends the request to the same function, behind the same two checks as the rung board, pause and
   resume: an admin whose token the console's own app client issued. A preview names the budget before and after and the agent work that waits now, and writes
@@ -108,4 +108,4 @@ Feature: An admin sets the site's AI budget in the newsroom, with no command lin
     And the agent policy holds a budget of 20 dollars a week at version 2
 
   Scenario: The command line sends a person to the console
-    Then the help for "papyrus agents set-budget" says the site's budget is set in the newsroom console
+    Then the help for "papyrus procedures set-budget" says the site's budget is set in the newsroom console

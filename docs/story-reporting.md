@@ -18,10 +18,10 @@ it hangs off the story's **lineage id**. Nothing here needs a new table.
 Every time an agent changes the article, it records a **new version**; it does not overwrite the old one.
 
 ```bash
-papyrus stories save-version --story <lineage> --body-file draft.md \
+papyrus stories save-revision <lineage --version-id <version-id>> --body-file draft.md \
   [--front-matter-file front-matter.yml] \
   --reason "added the Vercel corroboration" [--author-label "ChatGPT"]
-papyrus stories versions --story <lineage>
+papyrus stories list-versions <lineage>
 ```
 
 Signed in (`papyrus login`), the version records the person who signed in, taken from the sign-in session, as its author, the same
@@ -38,7 +38,7 @@ A draft that uses pictures can carry them in the same command. Put the picture f
 pass `--images <folder>`:
 
 ```bash
-papyrus stories save-version --story <lineage> --body-file draft.md --images ./pictures \
+papyrus stories save-revision-from-files <lineage --version-id <version-id>> --body-file draft.md --images ./pictures \
   --reason "added the architecture diagram" [--author-label "ChatGPT"] [--dry-run]
 ```
 
@@ -68,7 +68,7 @@ the same version and path.
 
 **Where the files live, and whether that moves.** The key is `media/assets/<slug>/<file>` with the slug the story has when
 the file is first stored; a story with no real slug yet has the generated `draft-unsectioned-<hash>` slug and the CLI
-uses it exactly as the editor does. The path does not move afterwards: publishing, `stories set-slug` and a section
+uses it exactly as the editor does. The path does not move afterwards: publishing, `stories update` and a section
 change never rewrite media keys or the saved body (the body keeps the stored `srcPath`), so pictures keep working, and
 their URLs stay the same, after publish. A later slug change only affects pictures added after it.
 
@@ -81,7 +81,7 @@ below use it.
 
 **Publishing needs the renditions.** A publish is refused before anything is written when a picture's renditions are not in
 the site store yet; the refusal names the picture and gives the command that asks for them. A picture uploaded a moment ago
-may simply not be ready: ask again in a few seconds. Signed in, `papyrus ops content renditions --source assets/<slug>/<file>`
+may simply not be ready: ask again in a few seconds. Signed in, `papyrus system pages create-renditions --source assets/<slug>/<file>`
 asks for a picture's renditions with no AWS login (`--dry-run` lists what it would ask for): it writes the stored picture over
 itself, unchanged, using the editor's own access to the bucket, and the site's image function reacts as it does to an upload.
 If there is no object at `media/<srcPath>` the command says so. `--backfill` asks for every image under `media/`.
@@ -117,11 +117,11 @@ through the pool's role), and the CLI uses them for the site it is signed in to.
 been rebuilt on a release that publishes them fails with a message that names the site and says to pass the flag or variable. The `createModelAttachmentUpload` presigned-URL mutation cannot serve this command: it only
 issues keys under `newsroom/payloads` and `media/payloads`, never `media/assets`.
 
-**Publishing from the CLI.** `papyrus ops content publish --id <item-id>` writes the published records and then projects the
+**Publishing from the CLI.** `papyrus stories publish --id <item-id>` writes the published records and then projects the
 page. Three things to know:
 
 - **Placeholder slugs are refused.** A story created from the CLI keeps the generated `draft-<section>-<hash>` slug (for
-  example `draft-unsectioned-1a2b3c4d5e6f7a8b`) until `papyrus stories set-slug --story <id> --slug <new-slug>` gives it
+  example `draft-unsectioned-1a2b3c4d5e6f7a8b`) until `papyrus stories update <id --version-id <version-id> --revision <revision>> --slug <new-slug>` gives it
   one. `content publish` (a `--dry-run` too) stops with that command in the error and writes nothing; there is no override.
   Unpublishing is not blocked. (The newsroom's own Publish button does not check this: the editor only requires a non-empty
   slug, so a story published from the console can still go live at a placeholder address.)
@@ -132,36 +132,36 @@ page. Three things to know:
   announce the publish to the newsletter; the console's Publish does.)
 - **No outputs file is needed to publish.** When no `amplify_outputs.json` of the chosen site says whether it projects pages, the signed-in lane still calls `publishItem`, which does nothing on a site that does not project. A file that names a different backend than the chosen site is ignored.
 - **A failed projection is a failed command.** If the page could not be projected, the command exits 1 and says the data is
-  published but the page is not, with the exact retry: `papyrus ops content publish --id <item-id>` (repeating it changes
+  published but the page is not, with the exact retry: `papyrus stories publish --id <item-id>` (repeating it changes
   nothing already written). With `--json` the payload has `"ok": false`, `"dataPublished": true`, `"pagePublished": false`,
-  `"retry"` and `"message"`. `--no-trigger` skips projection on purpose and is not a failure. `stories set-slug` on a
+  `"retry"` and `"message"`. `--no-trigger` skips projection on purpose and is not a failure. `stories update` on a
   published story projects the same way.
 
 To move a story between board stages without saving a draft:
 
 ```bash
-papyrus stories move --story <lineage> --stage reporting [--reason "why"] [--author-label "ChatGPT"]
+papyrus stories move-stage <lineage --version-id <version-id> --revision <revision>> --stage reporting [--reason "why"] [--author-label "ChatGPT"]
 ```
 
 **`--stage published` does not publish.** It only moves the card; no page is written and nothing goes live. The command prints a
 warning on stderr saying so (in a `--dry-run` too; stdout keeps its tab-separated lines) and naming
-`papyrus ops content publish --id <item-id>`, which is what publishes.
+`papyrus stories publish --id <item-id>`, which is what publishes.
 
-**`--stage spiked` does not take a page down either.** It is board-only, as `--stage published` is: a published Story that is spiked stays live. To take a published Story's page down use `stories withdraw`.
+**`--stage spiked` does not take a page down either.** It is board-only, as `--stage published` is: a published Story that is spiked stays live. To take a published Story's page down use `stories unpublish`.
 
 ### Withdrawing and restoring a published Story
 
 ```bash
-papyrus stories withdraw --story <lineage> [--reason "why"] [--author-label NAME] [--run] [--force-paths N] [--dry-run]
-papyrus stories restore  --story <lineage> [--author-label NAME] [--run] [--force-paths N] [--dry-run]
+papyrus stories unpublish <lineage --version-id <published-version-id> --reason <why>> [--reason "why"] [--author-label NAME] [--run] [--force-paths N] [--dry-run]
+papyrus stories publish <lineage> --version-id <version-id of the draft stories unpublish left>
 ```
 
-`stories move --stage spiked` leaves the page live, and `ops content unpublish` removes the data but leaves the Story in copywriting with no plan and
-no record. `stories withdraw` does the whole job. Like every mutation it writes unless `--dry-run`, but **it prints the exact plan first**: the Story page
+`stories move-stage --stage spiked` leaves the page live, and taking only the data down leaves the Story in copywriting with no plan and
+no record. `stories unpublish` does the whole job. Like every mutation it writes unless `--dry-run`, but **it prints the exact plan first**: the Story page
 and its Markdown twin, every index page that lists it (home, lists, sections, archives, tags), the invalidation paths with their count and the cost note
-(the first 1000 paths a month are free, then 0.005 USD each). The plan is the dry run of `ops content refresh --story`, so it is the same list. Above the
+(the first 1000 paths a month are free, then 0.005 USD each). The plan is the dry run of `stories refresh-page --story`, so it is the same list. Above the
 per-call cap of 25 paths the command refuses (exit 2) and writes nothing, unless you pass `--force-paths N`. With more than 5 paths it is a dry run until
-you repeat it with `--run`, as `ops content update-live` is. A typical withdrawal purges about 9 paths on a small site (the Story's three forms, the home
+you repeat it with `--run`, as `system pages update-live` is. A typical withdrawal purges about 9 paths on a small site (the Story's three forms, the home
 page's three, the section list's three) and more with archive, section and tag pages; the plan says exactly.
 
 Then it unpublishes the Story (`unpublish_item`), has the site's function project the page, twin and listing entries away, moves the board stage to
@@ -172,10 +172,10 @@ are rewritten by the projection and purged by that same function; they are not i
 `project --all` and `project --reconcile` treat it as removed and never bring its page back. Other Stories and the private star ratings are not touched.
 
 It refuses a Story that is not published. Withdrawing a withdrawn Story prints `already-withdrawn` with who, when and why, and changes nothing. A failed projection
-exits 1: the data is withdrawn and the output gives the retry (`papyrus ops content unpublish --id <item-id>`, which repeats the projection and changes nothing
+exits 1: the data is withdrawn and the output gives the retry (`papyrus stories unpublish --id <item-id>`, which repeats the projection and changes nothing
 already done).
 
-`stories restore` republishes the withdrawn version with `publish_item` (so the checklist and the site's publish approval apply), puts the stage back to `published`,
+`stories publish` (there is no `stories restore`) republishes the version `stories unpublish` put back to draft, through `publish_item` (so the checklist and the site's publish approval apply), puts the stage back to `published`,
 clears the withdrawal record, projects the page again and purges the planned paths the record kept. It refuses when nothing was withdrawn. The republished page's
 source-version marker restarts at 1, because unpublishing deletes the published row that held the count.
 
@@ -187,7 +187,7 @@ page adds `"redirects": {"exact": {"/articles/old-slug/": "/articles/"}}` to its
 The MCP tools `stories_withdraw` and `stories_restore` (`story_withdrawal_mcp.py`) take the same flags in camelCase (`storyLineageId`, `reason`, `authorLabel`, `dryRun`, `run`, `forcePaths`).
 The MCP server is not in this repository and has no registry here, so they follow the standalone pattern of `page_refresh/mcp.py` and `story_signals_mcp.py`.
 
-The `write` line prints only after the move was saved (a failed move prints no `write` line); `--dry-run` prints its `dry run` line. `stories create`, `stories save-version`, `stories link-reference` and `stories set-slug` follow the same rule.
+The `write` line prints only after the move was saved (a failed move prints no `write` line); `--dry-run` prints its `dry run` line. `stories create`, `stories save-revision`, `stories link-reference` and `stories update` follow the same rule.
 
 This is the same `Item.stage` update a card move makes. The stage must be one of the content item stages (`idea`, `assignment`, `reporting`, `copywriting`, `illustration`, `typesetting`, `published`, `held`, `spiked`). The move is recorded on the latest version's `metadata.stageMoves` (who, when, from, to and why), which `stories show` lists and the Reporting trail shows under Stage moves; it posts no Message. The `moveStoryStage` GraphQL mutation (input `{ lineageId, stage, reason }`, editor groups) does the same for browser and agent clients.
 
@@ -199,7 +199,7 @@ latest version. Add `--dry-run` to any command to preview.
 "Latest draft" and "published" are different records. The **current** record (`versionState` `current`) is the working
 draft: saving a version or publishing one makes that record current and supersedes the rest. The **published** record is
 the one the lineage's `PublishedItem.sourceItemId` names. Neither is picked by the highest `versionNumber`, and
-publishing never changes any record's `versionNumber` (the publish counter lives on `PublishedItem`). `stories set-slug`
+publishing never changes any record's `versionNumber` (the publish counter lives on `PublishedItem`). `stories update`
 always acts on the published record, and keeps the old address as a redirect.
 
 To repair a lineage whose numbers are muddled (duplicate numbers, several current records), preview and then apply:
@@ -217,20 +217,20 @@ of the editor offers Save and Cancel (Cancel puts back the saved text).
 
 ### Retiring a story and redirecting its address (`stories retire`)
 
-Merging two stories into one article leaves the retired story's public addresses with nothing to say. `stories set-slug --force` keeps only a
-story's *own* old slug as a redirect to itself, and `ops content unpublish` leaves a 404. To send a story's readers to another story:
+Merging two stories into one article leaves the retired story's public addresses with nothing to say. `stories update --force` keeps only a
+story's *own* old slug as a redirect to itself, and `stories unpublish` leaves a 404. To send a story's readers to another story:
 
 ```bash
-papyrus stories retire --story <lineage|id> --redirect-to <lineage|id> --dry-run   # lists what would change
-papyrus stories retire --story <lineage|id> --redirect-to <lineage|id>             # writes (like the other mutating commands)
-papyrus stories retire --story <lineage|id> --undo [--dry-run]                     # brings it back
+papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> --redirect-to <lineage|id> --dry-run   # lists what would change
+papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> --redirect-to <lineage|id>             # writes (like the other mutating commands)
+papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> --undo [--dry-run]                     # brings it back
 ```
 
-`--no-trigger` skips the projection (as in `stories set-slug`); run `papyrus ops content project --item <id>` later. The command refuses, and writes nothing, when the
+`--no-trigger` skips the projection (as in `stories update`); run `papyrus system pages project --item <id>` later. The command refuses, and writes nothing, when the
 target is missing, is not published, is the story itself, or is retired (a redirect never points at another redirect; point at the story it was retired into), and when
 the story was never published (spike it instead). It does not need the same type: an article and a post can both redirect to an article.
 
-What it writes: the live version is unpublished (`unpublish_item`, the same operation as `ops content unpublish`), and the story's head version moves to the
+What it writes: the live version is unpublished (`unpublish_item`, the same operation as `stories unpublish`), and the story's head version moves to the
 `retired` stage with `metadata.retiredInto` (`toLineageId`, `liveItemId`, `versionIds`, `previousStage`, `at`, `by`). No version is deleted. The projection then
 removes the story from the listings, the sitemap, the feeds and the public data, deletes its pages, and writes one permanent (301) redirect for every address the
 story was served at: its current address and Markdown twin, its aliases, the addresses of its earlier published versions and the former addresses the projection
@@ -258,9 +258,9 @@ became:
 * `based_on`: the story is made from this Reference. Every path that makes a story from a Reference writes it, and a later `consulted` or `cited` link never replaces it ([core rules](reference-curation-pipeline.md#6a-stories-based-on-a-reference-core-rules)).
 
 ```bash
-papyrus stories link-reference --story <lineage> --reference <reference id> \
+papyrus stories link-reference <lineage> --reference <reference id> \
   --role consulted --note "primary source, sandbox escape write-up"
-papyrus stories link-reference --story <lineage> --reference <reference id> \
+papyrus stories link-reference <lineage> --reference <reference id> \
   --role cited --citation-key pwn2026
 ```
 
@@ -290,7 +290,7 @@ relation type. A story-to-story relation someone writes by hand under another na
 `unofficial-relation` line (`stories show --json` as `unofficialRelations`) so it is visible instead of silently ignored.
 
 ```bash
-papyrus stories link-story --story <lineage-or-slug> --to <lineage-or-slug> [--to <...>] [--note TEXT] [--dry-run] [--json]
+papyrus stories link-story <lineage-or-slug> --to <lineage-or-slug> [--to <...>] [--note TEXT] [--dry-run] [--json]
 ```
 
 Both ends must be existing stories (any story type, article or post; not a wiki page or doctrine), a story cannot be linked to itself, and everything
@@ -311,13 +311,13 @@ Agents use the same code through `papyrus_link_stories(story, see_also_stories[]
 and refuses a Reference that is not accepted, because only accepted References are shown on the page.
 
 ```bash
-papyrus stories link-story --story <lineage-or-slug> --reference <reference-id> [--reference <...>] [--to <lineage-or-slug>] [--note TEXT] [--dry-run] [--json]
+papyrus stories link-story <lineage-or-slug> --reference <reference-id> [--reference <...>] [--to <lineage-or-slug>] [--note TEXT] [--dry-run] [--json]
 ```
 
 All Reference ids are checked before anything is written; if one does not exist or is not accepted the command stops with a plain message naming it and writes nothing (no
 override). Each line prints the Reference's title, host and curation status. `stories show` lists them (`see-also-reference` lines; `--json` as `relatedReferences`). Agents
 pass `see_also_references[]` to `papyrus_link_stories` (Tactus and the MCP-shaped table). The site build reads these edges into `page.related_references`
-([surfable site](surfable-site.md)). `stories check-links` treats a current edge to an accepted Reference as official and flags a state that is not `current`, a wrong kind, a
+([surfable site](surfable-site.md)). `stories list-link-problems` treats a current edge to an accepted Reference as official and flags a state that is not `current`, a wrong kind, a
 Reference that is missing or not accepted, and any other story-to-Reference predicate than `uses_evidence` and `see_also`.
 
 **Deploy.** `see_also` is a new seeded relation type. A site accepts the row without it (`relationTypeId` is a plain id and `predicate` a free string; the seed now also allows a Reference object), but its relation-type table should hold it: on each site run `papyrus relations import-types --config corpora/papyrus-semantic-relation-types.yml` (an idempotent upsert of the seeds; the CLI must be the release that carries the new seed). No schema change, no backfill (no `see_also` row exists yet).
@@ -338,7 +338,7 @@ before 2026-11-09. Every writer (the console and the CLI through `createReferenc
 for two References and for two concepts. Rows written under the old name are still read (`CONCEPT_TAG_PREDICATES` in Python and `lib/reference-links.ts`), the audit lists them as
 "legacy: migrate", and a tag writer does not add a second row beside a legacy one (a rejected legacy tag stays rejected).
 
-`papyrus relations migrate-concept-tags [--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]` moves them (operator lane, IAM: editors cannot update relations).
+`papyrus knowledge concepts migrate-tags [--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]` moves them (operator lane, IAM: editors cannot update relations).
 **A dry run is the default** and writes nothing: it prints the counts by subject kind (story or Reference), state and provenance, and a sample. With `--apply`, for each legacy
 `related_to` edge from a story or a Reference to a concept, in the states `current`, `suggested` and `rejected`, it writes the equivalent `tagged_with` row (same ends, state,
 score, classifier, and the whole metadata: provenance, who added and decided it and when, the decision, reason, note and explanation, plus `migratedFromRelationId`), then
@@ -352,11 +352,11 @@ always included; `--limit` takes at most N edges. A report is written to `.papyr
 [concept tag migration runbook](concept-tag-migration-runbook.md).
 
 ```bash
-papyrus stories link-concept --story <lineage-or-slug> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--dry-run] [--json]
+papyrus stories link-concept <lineage-or-slug> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--dry-run] [--json]
 papyrus references link-concept --reference <id> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--dry-run] [--json]
 ```
 
-**The pages update at once, without a purge.** After a real write that created a link, `link-story` and `link-concept` (stories) ask the site to re-render exactly the published stories whose page changed (both ends of a story link; the story of a Reference or concept link; a Reference has no public page) with `papyrus ops content rerender --story LINEAGE --no-invalidate` behind the scenes. Nothing is purged: the HTML lifetime is five minutes, so the link shows within about five minutes. Each story prints `rerender  LINEAGE  no purge  ok`, then `visible on the site within about five minutes; nothing was purged`. A dry run, a repeat that wrote nothing and unpublished stories re-render nothing; `--no-rerender` skips it. At most 20 stories are re-rendered per command; the rest are listed as exact commands. Each re-render is a job on the server that the command follows (see "A re-render is a job you can ask about" in site-hosting.md): a failed re-render is a warning on stderr naming the stories and the manual command; one still running after `PAPYRUS_PROJECTION_TIMEOUT_SECONDS` (120 seconds when unset), or whose start got no answer, is a warning that says the outcome "has not been confirmed ... not a failure" and names the `rerender --story LINEAGE --no-invalidate --status` command to check it. The link stays and the command succeeds. The stories are followed one after another, and a progress line `rerendering LINEAGE (about a minute)...` is printed on stderr before each; pass `--no-rerender` and re-render later to skip the wait. The agent tools `papyrus_link_stories` and `papyrus_link_concepts` do the same and return a `rerendered` list (and `rerenderWarnings` on a failure).
+**The pages update at once, without a purge.** After a real write that created a link, `link-story` and `link-concept` (stories) ask the site to re-render exactly the published stories whose page changed (both ends of a story link; the story of a Reference or concept link; a Reference has no public page) with `papyrus system pages rerender --story LINEAGE --no-invalidate` behind the scenes. Nothing is purged: the HTML lifetime is five minutes, so the link shows within about five minutes. Each story prints `rerender  LINEAGE  no purge  ok`, then `visible on the site within about five minutes; nothing was purged`. A dry run, a repeat that wrote nothing and unpublished stories re-render nothing; `--no-rerender` skips it. At most 20 stories are re-rendered per command; the rest are listed as exact commands. Each re-render is a job on the server that the command follows (see "A re-render is a job you can ask about" in site-hosting.md): a failed re-render is a warning on stderr naming the stories and the manual command; one still running after `PAPYRUS_PROJECTION_TIMEOUT_SECONDS` (120 seconds when unset), or whose start got no answer, is a warning that says the outcome "has not been confirmed ... not a failure" and names the `rerender --story LINEAGE --no-invalidate --status` command to check it. The link stays and the command succeeds. The stories are followed one after another, and a progress line `rerendering LINEAGE (about a minute)...` is printed on stderr before each; pass `--no-rerender` and re-render later to skip the wait. The agent tools `papyrus_link_stories` and `papyrus_link_concepts` do the same and return a `rerendered` list (and `rerenderWarnings` on a failure).
 
 These are rigid on purpose, because an outside agent uses them. No option or field chooses a predicate, a state or a new concept (`--predicate`, `--relation`,
 `--state` and `--create` are refused). A concept is never created: it must already be an accepted SemanticNode, found by exact node key, exact hashtag (the part after
@@ -367,10 +367,10 @@ nothing is written; a tag a person rejected stays rejected (the line says `rejec
 wiki page (a published wiki page whose `entityKey` is the concept's slug, the part after `editor_concept--`, or its whole node key) and warns when it has none: the
 story page links a concept only once a page exists. Who added it comes from the sign-in as for `link-reference` (`human`); on the IAM lane `--author-label` is required
 (`derived`). The agent tool is `papyrus_link_concepts(target_kind, target, concepts[], author_label, note?)` (Tactus, `tactus_tools.py`; `target_kind` is `story` or
-`reference`) and the MCP-shaped entry of the same name in `story_signals_mcp.py`. The older `papyrus references link --concept` (editors; it can create a concept and
+`reference`) and the MCP-shaped entry of the same name in `story_signals_mcp.py`. The older `papyrus references create-concept` (editors; it can create a concept and
 writes `tagged_with` through the site's `createReferenceLink`, which also accepts `related_to` for a concept and writes `tagged_with`) is not the agent route.
 
-`papyrus stories check-links [--story ...] [--json]` and `papyrus references check-links (--reference ID | --corpus-id ID) [--json]` are read only audits. They list every
+`papyrus stories list-link-problems [--story ...] [--json]` and `papyrus references list-link-problems (--reference ID | --corpus-id ID) [--json]` are read only audits. They list every
 story-to-story, story-to-concept and Reference-to-concept relation that is not the official shape: a wrong predicate or kind, a state that is not `current`, a concept that
 is missing, not accepted or without a public page, a story target that is not published, a legacy `related_to` tag (`--legacy-only` lists only those and counts them; a `superseded` row is not reported), and duplicate pairs. `mentions` to an accepted
 concept is an accepted shape. Fixing is out of scope. Cost: the stories audit reads the published-story summaries once, then three index reads per story (25 keys to a
@@ -383,7 +383,7 @@ Ryan, 2026-11-09: linking a story to related articles, posts and References star
 person or model judges a short ranked list. Two hops: first the **related concepts**, then the **carriers** of those concepts.
 
 ```bash
-papyrus stories suggest-links --story <lineage-or-slug> [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]
+papyrus stories suggest-links <lineage-or-slug> [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]
 papyrus stories suggest-associations (--story <lineage-or-slug> | --reference <id>) [--kinds articles,posts,references] [--limit N] [--json]
 papyrus knowledge concepts related --concept <name|#hashtag|nodeKey> [--limit N] [--json]
 papyrus knowledge concepts search "free text" [--limit N] [--json]      # or: --list
@@ -397,7 +397,7 @@ weight times its rarity (`ln((N+1)/(df+1))`), a mention counting 0.6 of a tag, w
 stories counts at a low weight. Left out: the story itself, stories already linked by `see_also` in either direction, References already linked by `uses_evidence` (any role)
 or a `see_also` edge from the story, unpublished stories, References that are not accepted, and concepts that are not accepted. Output is grouped **See also**
 (articles), **Posts** and **Related findings** (References), top 5 each by default: score, title, type, date or host, the shared concepts by readable name, the path
-(`direct` or `via A, then B`), and the exact ready command (`papyrus stories link-story --story <lineage> --to <lineage>` or `--reference <id>`). A story with no accepted
+(`direct` or `via A, then B`), and the exact ready command (`papyrus stories link-story <lineage> --to <lineage>` or `--reference <id>`). A story with no accepted
 concept says so; tag it first with `link-concept`. The last line is the request count (about 20 to 35 for one story on the live Machines on Machines site; no table is
 scanned: indexes and 25-key batched gets only).
 
@@ -425,7 +425,7 @@ ranked by rarity and position (title over summary over body); no model, no embed
 vector index, the concepts nearest the text by meaning are added, otherwise one `NOTE` line says it matched by name only (a server-side concept query is still the follow-up above).
 (2) The top concepts seed the `suggest-links` graph pass (weight 0.4 to 0.8, below a curated tag), so related articles, posts and References are ranked even for an untagged
 item. Every concept and candidate prints its exact `link-concept` / `link-story` command; a concept the item already carries is marked `already tagged`. For a Reference the
-related stories carry `papyrus stories link-story --story <candidate> --reference <id>`, and its own text comes from the curation card and stored text (title alone if those
+related stories carry `papyrus stories link-story <candidate> --reference <id>`, and its own text comes from the curation card and stored text (title alone if those
 cannot be read). Read only: it never writes a relation (it does not use `references suggest-links`). Code: `src/papyrus_content/association_suggestions.py`; specs:
 `features_backend/knowledge/suggest-associations.feature`.
 
@@ -434,12 +434,12 @@ cannot be read). Read only: it never writes a relation (it does not use `referen
 Messages come only from people. A person's note is a `Message`, and the newsroom, not the caller, says who wrote it. An AI agent never
 writes a Message: it saves an **agent note**, kept on the story and shown labelled as AI. Pick the command by who is writing.
 
-**A person's note** (`stories note`). It goes in the story's ordered thread, with author, time and kind, and shows in the story's Reporting
+**A person's note** (`stories add-note`, without `--agent`). It goes in the story's ordered thread, with author, time and kind, and shows in the story's Reporting
 trail (Messages view). Signed in (`papyrus login`), the command posts through the `postMessage` mutation, which stamps the author from the
 sign-in. `--author-label` is ignored there (the command says so on stderr), so a note always names the person who signed in.
 
 ```bash
-papyrus stories note --story <lineage> \
+papyrus stories add-note <lineage> \
   --summary "Check the second source before we lean on it" \
   --body-file note.md [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] \
   [--reference <reference lineage>] [--version <n>]
@@ -451,10 +451,10 @@ line prints only after the note was saved. A refusal or any other failure exits 
 With an operator's AWS credentials (`PAPYRUS_GRAPHQL_AUTH=iam`) there is no sign-in to name the author, so `--author-label` is required and the
 message is written as a system message from an operator (`role` `system`, `authorKind` `operator`), never as a person.
 
-**An AI agent's note** (`stories agent-note`).
+**An AI agent's note** (`stories add-note --agent NAME`).
 
 ```bash
-papyrus stories agent-note --story <lineage> --agent "ChatGPT" \
+papyrus stories add-note <lineage> --agent "ChatGPT" \
   --summary "Vercel corroborates the host-memory disclosure" --body-file note.md \
   [--reference <reference lineage>] [--version <n>] [--dry-run]
 ```
@@ -470,7 +470,7 @@ marked **AI agent** in words and with an icon, never by colour alone.
 There is no separate "insight" record: a note about a reference or a story is a person's note or an agent note.
 
 **A limit that rests on instructions.** An agent that works under a person's own login cannot be told apart from that person by `postMessage`,
-so an agent that runs `stories note` after `papyrus login` writes a Message under the person's name. Agents are told to use `stories agent-note`
+so an agent that runs `stories add-note` with no `--agent` after `papyrus login` writes a Message under the person's name. Agents are told to give `--agent`; a hosted agent is refused without it
 (the reporting skill does). The newsroom enforces the rest: nothing it writes on its own is a Message. The same applies to the generic
 `createModelAttachmentUpload` mutation, which editors can also call: it accepts the `agent_note` role, so only `addStoryAgentNote` stamps who ran the agent.
 
@@ -479,16 +479,16 @@ The other writers that still create Messages without a person (research and repo
 ## Reading it back
 
 ```bash
-papyrus stories list [--stage STAGE] [--section ID|SLUG|NAME] [--limit N]
-papyrus stories show --story <lineage> [--bucket day|week|none]
-papyrus stories set-stars --story <lineage> --stars <0-5> [--agent NAME] [--dry-run]
+papyrus stories list [--stage STAGE] [--section ID|SLUG|NAME] [--type article|post] [--min-stars N] [--since DATE|7d] [--include-archived] [--sort quality|recent|stars] [--limit N]
+papyrus stories search <words> [the same flags]
+papyrus stories show <lineage> [--bucket day|week|none]
+papyrus stories set-rating <lineage> --version-id <version-id> --revision <revision> --stars <1-5> [--agent NAME] [--dry-run]
+papyrus stories clear-rating <lineage> --version-id <version-id> --revision <revision>
 papyrus references show <reference lineage id or record id> [--corpus-key KEY]
 papyrus assignments show --assignment <id>
 ```
 
-`stories list` prints the lineage ids that `stories show --story` takes. It lists a Story's newest version that is not superseded (`draft` until the Story is first published, then `current`), one line per Story, the same Stories the Stories board shows; the last line `N of TOTAL` counts the Stories that matched, and `--limit` (default 50) only caps the lines printed. The lineage ids of the References that `stories show` lists are accepted by `references show` (so are the `...-v1` record ids that `references list` prints). `assignments show` prints an Assignment's status, type, queue, section, Story and holder, then its events.
-
-`stories list` also takes `--type article|post`, `--stars N` (0 finds unrated Stories), `--min-stars N`, `--max-stars N` (these two match rated Stories only), `--sort updated|stars|rank` and `--bucket day|week|none`. After the six original columns it appends the layout signals by their layout names: `stars` (the effective quality rating, 0 when unrated), `source` (`editor` today, `none` when unrated), `votes`, `bucket` (the rolling window: `week:0` is the last seven days, `week:1` the seven before; `none`; `undated`), `type`, `words` and `published` (the last-published date). `--sort stars` is rated high to low with unrated last; `--sort rank` is what the Articles and Posts page shows first: it calls the projection's own `rank_entries` (newest bucket first, rated Stories first inside a bucket, then newest first) with the site's default bucket. The rating comes from the Item rows the list already reads in one batched request, so a list costs no request per Story and never reads the private rating map. `stories show` prints a `signals` line (type, section, bucket, stars, source, votes, words, published) and, for an editor rating, a `rating` line (ratedBy, ratedAt). `stories set-stars` sets the editor's rating (1 to 5, 0 clears) through the `setItemStars` mutation, so the site re-renders the listings whose order changed; it prints the previous and new rating and writes unless `--dry-run`. The effective rating is read in one place (`effective_rating` in `item_stars.py`); a vote aggregate would plug into `aggregate_rating` there. Ratings are private: none of this output reaches a published row, page, twin or feed. The MCP tools `stories_list`, `stories_show` and `stories_set_stars` (`story_signals_mcp.py`) use the same names (`minStars` for `--min-stars`).
+`stories list` and `stories search` read the site's [search document](search-document.md), which holds one entry for each Story: its head version (`draft` until the Story is first published, then `current`; a replaced version is never a Story of its own), the same Stories the Stories board shows. Each row has the lineage id that `stories show` takes, the star rating, stage, status, section, type and dates, and never the text; the last line says `total N` and, while more remain, the `--next-token` that continues. They rank best first (star rating and freshness together; `--sort recent` or `stars` picks one), leave out spiked and retired Stories unless `--include-archived`, and list only originals in the site's main language unless `--language` says otherwise. The old `--stars`, `--max-stars`, `--bucket` and `--sort rank` are gone. The lineage ids of the References a Story cites are in `stories show`, which `references show` accepts.
 
 `stories show` prints the latest version, how many versions exist, each stage move, every attached reference with its role, each Message on the Story's threads (`message`, time, `<author> (<kind>)`, summary; oldest first, active ones only) and each agent note (labelled `AI agent <name>`).
 
@@ -569,20 +569,26 @@ as theirs (a human vote the Cyclotron learns from), with no delegation, code or 
 editor and admin groups may do it (checked in the schema and again in the handler).
 
 ```bash
-papyrus references approve --reference <record id> --agent Claude
-papyrus references reject --reference <record id> --agent Claude --note "<why, in the person's words>"
-papyrus references set-stars --reference <record id> --stars 1-5|clear --agent Claude
+papyrus references show <lineage id>        # prints the version-id and revision the writes must quote
+papyrus references approve <lineage id> --version-id <version-id> --revision <revision> --note "<why, in the person's words>"
+papyrus references reject <lineage id> --version-id <version-id> --revision <revision> --note "<why, in the person's words>" --reason-code out_of_scope
+papyrus references set-rating <lineage id> --version-id <version-id> --revision <revision> --stars 1-5
+papyrus references clear-rating <lineage id> --version-id <version-id> --revision <revision>
 ```
 
-Each writes unless you pass `--dry-run`. A rejection needs a reason: `--note` or `--reason-code`.
+Each writes at once, conditional on the `--version-id` and `--revision` `references show` printed: a Reference that changed since is refused as a stale revision, so read it again and retry.
+A rejection needs a reason: `--note`; `--reason-code` files it under a standard reason.
 `--agent` is optional. Where the action came from is kept as a plain note, never a gate: the person's
 name gets ` via cli (Claude)` (or ` via signed-in` when the site has not named a separate CLI client or the
 token's client cannot be read) in `curationStatusUpdatedBy` and `starRatedBy`. Newsroom actions carry no note.
 
-Delegation (below) is optional and not the normal path. It still works for anyone who uses it, and the
-commands take it only when you pass `--delegation-file`, `--delegation-token` or `--on-behalf-of`.
+Delegation (below) is retired as a command-line path (PPY-617c64): `references approve`, `reject` and `set-rating` no longer take `--delegation-file`, `--delegation-token` or
+`--on-behalf-of`. The Newsroom's delegation routes and the retired `references request-delegation` command (gone from the command line) remain until a follow-up removes them.
 
 ## Approving a Reference on a person's behalf
+
+> Retired as a command-line path (PPY-617c64). The commands below are kept as the record of how the Newsroom's relay route (`recordDelegatedCuration`, `recordDelegatedStars`)
+> was used; the command line no longer calls it. Approve, reject and rate as the signed-in person with the commands above.
 
 Until a deployment includes the delegation mutations, an agent that runs
 `papyrus references review-curation` changes a Reference's admission status, but
@@ -602,12 +608,7 @@ judgment never becomes a label this way.
 2. Record their decision. The token can be passed as `--delegation-token` or as
    `PAPYRUS_DELEGATION_TOKEN`:
 
-   ```bash
-   papyrus references approve --reference <record id> --on-behalf-of <person's sign-in email> \
-     --agent <your name> --instruction "<the person's exact words>" --note "<their reason>"
-   papyrus references reject --reference <record id> --on-behalf-of <person's sign-in email> \
-     --agent <your name> --instruction "<the person's exact words>" --reason-code out_of_scope --note "<their reason>"
-   ```
+   (The command-line relay, `references approve|reject --on-behalf-of ... --delegation-file ...`, is retired; see above.)
 
 3. The `recordDelegatedCuration` mutation checks the token (unexpired,
    unrevoked, granted to your agent name, granted by the person you named), then
@@ -624,7 +625,7 @@ through chat or through the server in plaintext.
 1. The agent runs:
 
    ```bash
-   papyrus references request-delegation --agent <your name> [--hours 8] --wait
+   references request-delegation --agent <your name> [--hours 8] --wait   # retired: the command no longer exists
    ```
 
    It generates `curation-delegation-<uuid>~<random secret>`, writes it to a
@@ -683,19 +684,13 @@ The routes above first worked only for an operator on AWS credentials. An agent 
 editor's own `papyrus login` session asks the same way, with no AWS login:
 
 ```bash
-papyrus references request-delegation --agent Claude --hours 2 --wait
-papyrus references approve --reference <record id> --on-behalf-of <person's sign-in email> \
-  --agent Claude --instruction "<the person's exact words>" --delegation-file <path>
-papyrus references set-stars --reference <record id> --stars 4 --on-behalf-of <person's sign-in email> \
-  --agent Claude --instruction "<the person's exact words>" --delegation-file <path>
+references request-delegation --agent Claude --hours 2 --wait   # retired: the command no longer exists
 ```
 
-`references set-stars` records a star rating the person gave, with the rules of the Newsroom's own
-rating (`setReferenceStars`, `reference_stars`): a whole number from 1 to 5, or `--stars clear` to
-remove it, the newest rating wins, and it never changes the accept or reject. Like the other
-mutation commands it writes unless you pass `--dry-run`; `--dry-run` and `--help` check the
-arguments and send nothing. A relayed rating is filed as `<person> via <agent> (delegation <id>)`,
-never as the person's own rating (`starRatedBy`).
+The relay forms of `references approve` and `references set-rating` (the ones that took `--on-behalf-of` and a delegation file) are retired. A rating the person gave is
+`references set-rating` (1 to 5) or `references clear-rating`, with the rules of the Newsroom's own rating
+(`agentSetReferenceStars`): the newest rating wins, and it never changes the accept or reject. A relayed rating was
+filed as `<person> via <agent> (delegation <id>)`, never as the person's own rating (`starRatedBy`).
 
 **The person's approval stays the gate.** In this lane the agent's session is the editor's own, so
 "who is signed in" cannot tell a request from an approval. What tells them apart is the Cognito

@@ -715,8 +715,8 @@ def categories_review_proposal(flags: list[str]) -> None:
 
     if proposal.get("proposalKind") == CLUSTER_KIND and decode_metadata(proposal.get("summary")) is not None:
         raise ValueError(
-            f"{proposal['id']} is a knowledge topic cluster: review it with `papyrus knowledge clusters accept|name|reject --uid <cluster uid> --actor ai|human`, "
-            "which records who accepted it."
+            f"{proposal['id']} is a knowledge topic cluster: review it with `papyrus knowledge proposals approve|reject cluster:<proposal id> --revision <revision>` (or `papyrus knowledge proposals name-cluster` to rename it), "
+            "which records who decided."
         )
     if proposal.get("status") in {"accepted", "rejected"}:
         print(f"categories\treview-proposal\t{proposal['id']}\t{proposal['status']}\tidempotent")
@@ -859,7 +859,7 @@ def categories_review_proposal(flags: list[str]) -> None:
             f"--category-set {category['categorySetId']} --output .papyrus-runs/{timestamp_for_path(now)}-{category['categorySetId']}.json"
         )
     else:
-        print("categories\treview-proposal\tnext\tpoetry run papyrus sections recount-summary")
+        print("categories\treview-proposal\tnext\tpoetry run papyrus system content recount-newsroom-summary")
 
 
 def categories_run_curation_cycle(flags: list[str]) -> None:
@@ -1450,7 +1450,7 @@ def categories_reset(flags: list[str]) -> None:
                 client.delete_record(model_name, row["id"])
         print(f"categories\treset\tdeleted\t{model_name}\t{len(rows)}")
 
-    print("categories\treset\tnext\tpoetry run papyrus newsroom recount-summary")
+    print("categories\treset\tnext\tpoetry run papyrus system content recount-newsroom-summary")
 
 
 def apply_lexical_steering_config(client, options: dict[str, Any]) -> dict[str, Any]:

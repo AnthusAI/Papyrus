@@ -4,7 +4,11 @@ from pathlib import Path
 import pytest
 
 from papyrus_content.announcements import actions
-from papyrus_content.appsync_event import NO_OPERATION_MESSAGE, amplify_function_event, user_pool_identity
+from papyrus_content.appsync_event import (
+    NO_OPERATION_MESSAGE,
+    amplify_function_event,
+    user_pool_identity,
+)
 
 OPERATIONS = sorted(actions.READS | actions.CHANGES)
 # What the page's nine calls become on the way to the Lambda; scripts/test-announcements.ts checks the page sends exactly these.
@@ -66,8 +70,11 @@ class SettingsInMode:
 
 
 class ConnectedAccounts:
+    def __init__(self, scopes=()):
+        self.scopes = list(scopes)
+
     def status(self):
-        return {"connection": "connected"}
+        return {"connection": "connected", "scopes": self.scopes}
 
 
 def save_event(mode, claims):
@@ -143,3 +150,39 @@ def test_a_role_of_the_functions_own_account_changes_nothing():
 def test_a_role_of_another_account_reads_nothing():
     answer = actions.handle_event(runner_event("announcementsSettings"), ConnectedAccounts(), SettingsInMode("on"), account_id="111111111111")
     assert answer["error"] == "forbidden"
+
+
+def test_native_cover_cannot_be_enabled_without_media_write_and_existing_scope_grant_is_unchanged(monkeypatch):
+    monkeypatch.setattr(actions, "native_image_upload_supported", lambda: True)
+    settings = SettingsInMode("off")
+    accounts = ConnectedAccounts(["tweet.write", "tweet.read"])
+    event = amplify_function_event("Mutation", "announcementsSaveSettings",
+        {"input": json.dumps({"settings": {"mode": "off", "requireNativeImage": True, "prices": {"mediaUpload": 0.01}}})},
+        user_pool_identity("ryan", ["admin"], "ryan@example.test"))
+    answer = actions.handle_event(event, accounts, settings)
+    assert answer["error"] == "media_scope_needed"
+    assert settings.saved == []
+    assert accounts.scopes == ["tweet.write", "tweet.read"]
+
+
+def test_native_cover_can_be_saved_only_after_media_write_is_in_the_existing_connection(monkeypatch):
+    monkeypatch.setattr(actions, "native_image_upload_supported", lambda: True)
+    settings = SettingsInMode("off")
+    accounts = ConnectedAccounts(["tweet.write", "tweet.read", "media.write"])
+    event = amplify_function_event("Mutation", "announcementsSaveSettings",
+        {"input": json.dumps({"settings": {"mode": "off", "requireNativeImage": True, "prices": {"mediaUpload": 0.01}}})},
+        user_pool_identity("ryan", ["admin"], "ryan@example.test"))
+    answer = actions.handle_event(event, accounts, settings)
+    assert answer["ok"] is True and len(settings.saved) == 1
+
+
+def test_native_cover_cannot_be_enabled_before_caducus_support_is_installed(monkeypatch):
+    monkeypatch.setattr(actions, "native_image_upload_supported", lambda: False)
+    settings = SettingsInMode("off")
+    accounts = ConnectedAccounts(["tweet.write", "tweet.read", "media.write"])
+    event = amplify_function_event("Mutation", "announcementsSaveSettings",
+        {"input": json.dumps({"settings": {"mode": "off", "requireNativeImage": True, "prices": {"mediaUpload": 0.01}}})},
+        user_pool_identity("ryan", ["admin"], "ryan@example.test"))
+    answer = actions.handle_event(event, accounts, settings)
+    assert answer["error"] == "native_image_unsupported"
+    assert settings.saved == []

@@ -82,7 +82,7 @@ def test_a_fresh_snapshot_runs_the_command_once_with_iam_and_the_key_only_in_the
     outcome = trend_drafts.run(BASE, fetch=lambda url: "2026-10-26", read_key=lambda name: "sk-test", execute=lambda args, env: calls.append((args, env)) or 0)
     assert "2026-10-26" in outcome
     [(args, env)] = calls
-    assert args == ["papyrus", "ideas", "trends", "--site", "shipped", "--snapshot", URL, "--store", "items", "--max", "2"]
+    assert args == ["papyrus", "ideas", "generate-from-trends", "--site", "shipped", "--snapshot", URL, "--store", "items", "--max", "2"]
     assert env["PAPYRUS_GRAPHQL_AUTH"] == "iam" and env["PAPYRUS_GRAPHQL_ENDPOINT"] == ENDPOINT and env["OPENAI_API_KEY"] == "sk-test"
     assert "sk-test" not in " ".join(args)
 
@@ -127,7 +127,7 @@ def test_missing_or_odd_configuration_is_a_skip_before_any_network_call(change):
 
 def test_main_never_fails_the_run(monkeypatch, capsys):
     def explode(environment):
-        raise RuntimeError("`papyrus ideas trends` exited with 1")
+        raise RuntimeError("`papyrus ideas generate-from-trends` exited with 1")
 
     monkeypatch.setattr(trend_drafts, "run", explode)
     assert trend_drafts.main() == 0

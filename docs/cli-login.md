@@ -227,7 +227,7 @@ rewritten in the new shape the next time a site is saved.
 | `papyrus login --all` | sign in again to every site in the registry (a failure is reported and the rest continue; exit status is non-zero) |
 | `papyrus login` | sign in again to the only registered site (otherwise it asks you to name one) |
 | `papyrus whoami [<site>]` | renew and show every signed-in site, or one |
-| `papyrus auth status [<site>]` | local status for every site, without renewing |
+| `papyrus whoami --no-renew [<site>]` | local status for every site, without renewing |
 | `papyrus logout <site>` / `--all` | remove the stored session (and revoke it where reachable) |
 
 `papyrus logout` with no name is refused when several sites are signed in. A signed-out
@@ -247,8 +247,8 @@ the process names another lane. The CLI never picks AWS credentials by itself (P
 
 `--auth` is read only in the leading position, like `--site` (they combine in either
 order: `papyrus --auth iam --site <site> <group> <command>`); a `--auth` after the command's
-name keeps that command's own meaning (`home-page snapshot --auth user|iam`,
-`ops content export-published --auth guest`).
+name keeps that command's own meaning (`system pages write-home-page-snapshot --auth user|iam`,
+`system content export-published --auth guest`).
 
 **Who must declare the operator lane.** Anything that runs `papyrus`, or imports the engine
 and calls the site API, as its own AWS role: Lambdas, ECS tasks, scheduled jobs, and the
@@ -259,7 +259,7 @@ stack, the staging build's drafts export). A site repository's workflow step dec
 the step, for example:
 
 ```yaml
-- run: papyrus design-system push "$RUNNER_TEMP/design-system" --reason "Release ${{ github.sha }}"
+- run: papyrus figures publish-design-system "$RUNNER_TEMP/design-system" --reason "Release ${{ github.sha }}"
   env:
     PAPYRUS_GRAPHQL_AUTH: iam
 ```
@@ -280,12 +280,12 @@ An editor's token can read the concepts and links of a site and write none of th
 
 | Command | Route |
 | --- | --- |
-| `papyrus sections concepts add --section S --concept NAME --create [--display-name TEXT]` | `createEditorConcept(name, displayName)` |
-| `papyrus knowledge entities accept\|reject\|rename\|alias\|describe\|accept-description\|page --key K --actor ai\|human ...` | `applyKnowledgeReview(patches)` |
-| `papyrus knowledge entities link --key A --to B --note TEXT` | `createConceptLink` (the words are required) |
-| `papyrus references link --reference R (--to-reference R2 \| --concept NAME [--create]) [--predicate P] [--note TEXT]` | `createReferenceLink` |
+| `papyrus knowledge sections link-concept --section S --concept NAME --create [--display-name TEXT]` | `createEditorConcept(name, displayName)` |
+| `papyrus knowledge concepts rename\|edit-aliases\|describe\|accept-description\|set-page --key K --actor ai\|human ...` and `papyrus knowledge proposals approve\|reject` | `applyKnowledgeReview(patches)` |
+| `papyrus knowledge concepts link --key A --to B --note TEXT` | `createConceptLink` (the words are required) |
+| `papyrus references link-reference R --to R2 [--predicate P] [--note TEXT]` and `papyrus references create-concept R --concept NAME [--display-name TEXT] [--note TEXT]` | `createReferenceLink` |
 
-All of them write unless `--dry-run`, and `--help` sends nothing. A review may change only a node's name, aliases, description, status and review marks, and a link's confirmation; it cannot change a kind, a key or another model. `knowledge entities retype`, `add` and `merge` still need AWS credentials (`--auth iam`).
+All of them write unless `--dry-run`, and `--help` sends nothing. A review may change only a node's name, aliases, description, status and review marks, and a link's confirmation; it cannot change a kind, a key or another model. `knowledge concepts change-kind`, `add` and `merge` still need AWS credentials (`--auth iam`).
 
 **Where a decision was made is on the record.** A person may decide from the CLI, but a script or agent can work inside the same session, so the site stamps `via` on what it writes, from the sign-in client the token was issued to (Cognito signs it): `cli`, `newsroom`, or `signed-in` on a site that has not named its CLI client (`cliOnFederationClient`) and so cannot tell. On a link: `metadata.addedVia` and `metadata.decidedVia`. On a review mark in a node's change reason: `via` on the reviewer. The call cannot choose it: a mark it claims for the Newsroom is stamped `cli`, and a mark it leaves unchanged keeps the place it was made. The console shows words written through the CLI as "Written by an editor on <date> through the CLI". This does not make a CLI decision count for less (a person's `--actor human` is a person's review), and it does not change the Cyclotron's accept and reject counts; it makes the record tell the truth. Votes and ratings are different and stricter (`curation-caller.ts`): a vote from a CLI session is recorded as an agent's.
 
@@ -316,12 +316,12 @@ login to run a newsroom command from any directory. The CLI chooses the site in 
 4. **An `amplify_outputs.json`** that names an endpoint (`PAPYRUS_SITE_ROOT`, the working directory, the Papyrus root), as it always did.
 5. **The only signed-in site.** With several signed in and none chosen, the error lists them and shows the flag; the CLI never guesses.
 
-The flag is a leading global because a trailing `--site` already means something else for several commands (`items link-references`
-and `references auto-accept` take a publication key, `references search` takes a host, `home-page snapshot` takes a key). Only
+The flag is a leading global because a trailing `--site` already means something else for several commands (`stories backfill-reference-links`
+and `references accept-automatically` take a publication key, `references search` takes a host, `system pages write-home-page-snapshot` takes a key). Only
 the leading position is read as the global choice; those commands keep their own option. A token still goes only to the
 registered site that owns the endpoint, as in [How a request picks its session](#how-a-request-picks-its-session).
 
-The operator reference commands (`papyrus references list`, `references show`, `assignments list`) choose `local` or `cloud` when no
+The operator reference commands (`papyrus references show`, `assignments list`) choose `local` or `cloud` when no
 `--backend`, `PAPYRUS_BACKEND` or config value says. The signed-in site chosen by this order counts as the endpoint: a signed-in editor
 gets `cloud` with no flag and no outputs file, even when a local pod is configured. On the IAM lane (`--auth iam`), or with an explicit backend,
 nothing changes.
@@ -331,11 +331,11 @@ An operator who names the IAM lane (`papyrus --auth iam`) is never sent to a sig
 endpoint variable the command fails and names `papyrus login`. Naming a site (step 1) is the only way the registry
 supplies an endpoint to the IAM lane.
 
-`content publish` and `stories set-slug` on a published story need no outputs file: when no file of the chosen site says whether the
+`content publish` and `stories update` on a published story need no outputs file: when no file of the chosen site says whether the
 site projects its pages, the signed-in lane asks the newsroom's own `publishItem` mutation, which projects the page on a site that does
 and does nothing on one that does not (an `amplify_outputs.json` of the chosen site still decides first).
 
-`stories save-version --images` needs no outputs file either. The storage bucket and Cognito identity pool come from, in order: `--bucket` /
+`stories save-revision --images` needs no outputs file either. The storage bucket and Cognito identity pool come from, in order: `--bucket` /
 `PAPYRUS_MEDIA_BUCKET` and `--identity-pool-id` / `PAPYRUS_IDENTITY_POOL_ID`; an `amplify_outputs.json` of the chosen site; then the values the
 signed-in site publishes in its site file (`media_bucket`, `identity_pool_id`, see [below](#the-site-file-tenant-and-version)). A site that
 publishes neither (it runs an older Papyrus) fails with a message that names the site and says which flag or variable to pass. A file that names a
@@ -356,7 +356,7 @@ login metadata"), so nothing may be added to it. A site therefore also serves
 `tenant_id` is the site's `PAPYRUS_TENANT_ID` build variable and is present only when the site has one;
 `papyrus_version` is the `@anthusai/papyrus` version the site was built with. `media_bucket` and `identity_pool_id` are the site's Amplify
 Storage bucket and Cognito identity pool, read from its own `amplify_outputs.json` and present only when the outputs name them in the shape of
-a bucket name or a pool id; `stories save-version --images` uses them signed in. All are public and none is a credential: the tenant scopes
+a bucket name or a pool id; `stories save-revision --images` uses them signed in. All are public and none is a credential: the tenant scopes
 requests, it authorizes nothing; the bucket is private and is reached only by trading a signed-in token with the pool, whose role limits what
 it may write. A copy kept before a site published them is fetched again once when a command needs them. The CLI reads the file over HTTPS only, refuses redirects, caps it at 4 KiB,
 ignores fields it does not know, and treats a missing or unusable file as "unknown", never as a failure. It reads it at login
@@ -460,9 +460,9 @@ From the configured publication checkout:
 ```sh
 papyrus login newsroom.example.test
 papyrus login --publication https://newsroom.example.test --config .papyrus/cli-auth.json
-papyrus auth status
+papyrus whoami --no-renew
 papyrus whoami
-papyrus stories show --story EXISTING_LINEAGE
+papyrus stories show EXISTING_LINEAGE
 papyrus logout
 ```
 

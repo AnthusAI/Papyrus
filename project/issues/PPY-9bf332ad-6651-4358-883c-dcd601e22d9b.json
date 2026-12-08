@@ -31,10 +31,24 @@
       "text": "Status 2026-12-08: all three stories' code is merged and live in Papyrus 5.174.5 on MoM: c898ac via #2147, cf2ab5 and cc5b44 via #2146 (#2149 was closed only because its base branch was deleted; its commit a0daecbda reached develop through #2146). It is OFF on MoM, which is why sessions still end at the 1-hour JWT. To turn it on: (1) MoM PR AnthusAI/Machines-on-Machines#430 sets cms.mcp.renewableStaff; (2) the app shell change set sets PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF on main. That needs a fresh 'aws login' on the M1 and Ryan's typed change-set confirmation; (3) the next MoM deploy creates the papyrus-mcp-staff Cognito client. Then live proof: reconnect Antigravity, which now goes through Google sign-in on the new client, and check that tool calls still work after 1 hour and after 24 hours. QUESTION for Ryan: OK to apply the shell change set for MoM (adds one env var; the Cognito client follows on deploy)? Still open and not needed for staff: the same-origin reader currentPerson check in cc5b44; reader grants keep their shorter Prospectus deadline.",
       "created_at": "2026-12-08T01:24:20.925110Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0378a4b0-6371-496b-bfea-64a0d3e9b924",
+      "author": "home",
+      "text": "2026-12-08: renewable staff sessions are LIVE on MoM. Shell change set applied 01:57 (PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF=true), #430/#431 merged, Amplify job 197 succeeded 02:19. Cognito client papyrus-mcp-staff checked: Google only, code flow, callback https://newsroom.machines-on-machines.anth.us/mcp/callback, 15-minute access/ID tokens, 7-day refresh with rotation and 0 grace. Next: reconnect Antigravity (one Google sign-in), then prove a tool call after 1 hour and after 24 hours. Close c898ac/cf2ab5/cc5b44 after that proof.",
+      "created_at": "2026-12-08T03:15:01.602217Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3212cc74-6909-40ad-ae04-92b7e80b9769",
+      "author": "home",
+      "text": "Diagnosis: the server enabled renewable staff only via two env variables nothing set (PAPYRUS_MCP_RENEWABLE_STAFF, PAPYRUS_MCP_COGNITO_CLIENT_ID), so consent used the browser-session grant capped at the ~1h newsroom ID token expiry; refresh at 1h15m got invalid_grant. Fix: provider now reads custom.mcpOAuth.staff from site outputs, staff consent goes through it, grant Lambda logs one JSON line per decision. PR: https://github.com/AnthusAI/Papyrus/pull/2201",
+      "created_at": "2026-12-08T04:22:12.889556Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-05T20:04:41.562241Z",
-  "updated_at": "2026-12-08T01:24:20.925509Z",
+  "updated_at": "2026-12-08T04:22:12.890163Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

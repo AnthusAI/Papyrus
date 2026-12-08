@@ -5,7 +5,7 @@ let headStageIndexMissing = false;
 
 /**
  * Which index the board's stage columns read. The head stage index once the site says it is filled (SiteBrand.storyHeadStageIndex, set
- * after `papyrus stories head-index` reports nothing left to write), else the stage index with its superseded filter, as before.
+ * after `papyrus stories backfill-head-index` reports nothing left to write), else the stage index with its superseded filter, as before.
  * A backend that turns out not to have the index (an older data deploy) drops back to the stage index for the rest of the session.
  */
 export function storyStageIndexMode(brand: Pick<SiteBrand, "storyHeadStageIndex"> = SITE_BRAND): StageIndexMode {

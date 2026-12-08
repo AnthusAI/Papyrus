@@ -1,7 +1,7 @@
 @checklist-gate
 Feature: A translation is published as a person's act, with its own gates, and its page says what it is
   The Story translation procedure (`papyrus.story.localize`) saves each translation as an unpublished version of the Story's sibling lineage
-  (`<story>--<language>`). A person publishes it through the ordinary publish path (`papyrus ops content publish`, or the console), and the site
+  (`<story>--<language>`). A person publishes it through the ordinary publish path (`papyrus stories publish`, or the console), and the site
   serves it under its language's prefix with its own address. Nothing publishes by itself.
 
   A translation is not written the way an English Story is, so it has a checklist of its own (translate, faithfulness, copy edit, human review, publish; see

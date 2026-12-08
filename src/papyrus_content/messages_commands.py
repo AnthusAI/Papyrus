@@ -42,7 +42,7 @@ query ListLegacyKnowledgeComments($limit: Int, $nextToken: String) {
 def messages_export_legacy_comments(flags: list[str]) -> None:
     options = parse_options(flags)
     if not options.get("output"):
-        raise ValueError("messages export-legacy-comments requires --output.")
+        raise ValueError("system messages export-legacy-comments requires --output.")
     client, _ = create_authoring_client()
     comments: list[dict[str, Any]] = []
     next_token = None
@@ -68,7 +68,7 @@ def messages_export_legacy_comments(flags: list[str]) -> None:
 def messages_import_legacy_comments(flags: list[str]) -> None:
     options = parse_options(flags)
     if not options.get("input"):
-        raise ValueError("messages import-legacy-comments requires --input.")
+        raise ValueError("system messages import-legacy-comments requires --input.")
     payload = load_json_file(options["input"])
     comments = payload.get("comments") if isinstance(payload.get("comments"), list) else payload.get("items")
     if not isinstance(comments, list):
@@ -188,7 +188,7 @@ LEGACY_TO_MIGRATED_METADATA_KINDS = {
 
 def messages_migrate_insights_to_notes(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "messages migrate-insights-to-notes")
+    apply = resolve_mutation_apply(options, "system messages convert-insights-to-notes")
     client, _ = create_authoring_client()
 
     message_updates, messages_scanned = plan_legacy_message_updates(client)
@@ -299,7 +299,7 @@ def migrated_relation_record(relation: dict[str, Any]) -> dict[str, Any]:
 
 def messages_backfill_note_message_body(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "messages backfill-note-message-body")
+    apply = resolve_mutation_apply(options, "system messages backfill-note-bodies")
     message_id = normalize_string(options.get("message-id"))
     assignment_id = normalize_string(options.get("assignment-id"))
     tavily_only = parse_boolean_option(options.get("tavily-only"), True, "--tavily-only")
@@ -381,7 +381,7 @@ def messages_backfill_note_message_body(flags: list[str]) -> None:
 
 def messages_backfill_message_body(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "messages backfill-message-body")
+    apply = resolve_mutation_apply(options, "system messages backfill-bodies")
     message_id = normalize_string(options.get("message-id"))
     message_kind = normalize_string(options.get("message-kind"))
     max_scan = normalize_non_negative_integer(options.get("max-scan"), "--max-scan")
@@ -458,7 +458,7 @@ def messages_backfill_message_body(flags: list[str]) -> None:
 
 def messages_scrub_inline_content(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "messages scrub-inline-content")
+    apply = resolve_mutation_apply(options, "system messages scrub-inline-content")
     message_id = normalize_string(options.get("message-id"))
     message_kind = normalize_string(options.get("message-kind"))
     max_scan = normalize_non_negative_integer(options.get("max-scan"), "--max-scan")

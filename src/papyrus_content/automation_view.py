@@ -11,10 +11,10 @@ Three operations, one Lambda:
   read from the run status index. Same readers as `automationOverview`.
 * `runAutomation(automationId, input)` starts a run now. Editors and admins only; an IAM caller is refused.
 * `agentWake(input)` is the poke-in operation `agents_wake` (`agent_poke_in.wake`, PPY-e6f31e; with `op` `agents_redirect`, `agent_poke_in.redirect`: the same wake sent again with a person's instruction as steering): one agent's latest wake for one subject goes on the
-  site's wake queue again, once. Editors and admins only, as `papyrus agents wake` asks for it. With `op` `agents_wake_overdue` it is Today's Wake now on
+  site's wake queue again, once. Editors and admins only, as `papyrus procedures wake` asks for it. With `op` `agents_wake_overdue` it is Today's Wake now on
   an Overdue Delivery or soft review deadline (`overdue.wake_now`, PPY-97180c): the record's own follow-up timer wake goes on the queue again with the same
-  key, as `papyrus agents wake-overdue` asks for it. With `op` `agents_undo` it is `agent_run_undo.undo` (PPY-e6f31e): one run's recorded writes are taken back where the records
-  still stand as the run left them, and what cannot be taken back is listed; as `papyrus agents undo` asks for it.
+  key, as `papyrus procedures wake-overdue` asks for it. With `op` `agents_undo` it is `agent_run_undo.undo` (PPY-e6f31e): one run's recorded writes are taken back where the records
+  still stand as the run left them, and what cannot be taken back is listed; as `papyrus procedures undo-run` asks for it.
 * `acknowledgeRun(runId)` takes one run off Today's attention list (`run_attention.acknowledge`): Acknowledge for a failure, Settle for an
   Outcome unknown. It records who and when; the run stays in the history. Editors and admins only; an IAM caller is refused.
 

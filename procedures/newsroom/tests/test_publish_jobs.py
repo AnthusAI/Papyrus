@@ -362,7 +362,7 @@ class CliWaitsForTheJobTest(unittest.TestCase):
         outcome, _client = self.trigger([{"ok": True, "projection": {"jobId": "job-1", "state": "running"}}], timeout="10", unpublished=True)
         self.assertIsNone(outcome["ok"])
         self.assertEqual(outcome["status"], "still-running")
-        self.assertIn("papyrus ops content unpublish --id story-1", outcome["retry"])
+        self.assertIn("papyrus stories unpublish --id story-1", outcome["retry"])
 
     def test_a_build_still_going_when_the_wait_ends_is_still_running_not_failed(self) -> None:
         from papyrus_content.publish_stages import projected_stage

@@ -32,14 +32,14 @@ answers the language questions in one module, `src/papyrus_content/editorial_lan
   Humanus has no pack for.
   The same `languages` object also holds how the site serves each language: `prefixes`, `public` and `slugs` ([multilingual serving](multilingual-serving.md)).
   Settings has a control for each (which enabled languages are public, each language's URL prefix and slug policy, with the defaults shown), and
-  `papyrus editorial languages [--set-public TAGS] [--set-prefix TAG=PREFIX] [--set-slug TAG=POLICY] [--dry-run]` shows and sets the same keys. Both are
+  `papyrus guidelines list-languages [--set-public TAGS] [--set-prefix TAG=PREFIX] [--set-slug TAG=POLICY] [--dry-run]` shows and sets the same keys. Both are
   checked by the one validation in `language_serving.py` before saving (the console through the `describeEditorialLanguages` query), and a save keeps every
   key of the stored object that it did not edit.
 - **A Story's language.** `story_language(item, settings)` is the one place that says which language a Story is written in.
   Every Story today is a primary-language Story; when the multilingual plan's `Item.language` field exists, this function reads it
   and nothing else changes. `checkItemVersion`, the copy-edit gate, the idea gate and the agent context pack all ask it.
   `checkEditorial`, `suggestEditorialRewrite` and `tryEditorialPolicy` take a required `language` argument; the article editor
-  sends the Story's language (`storyLanguage` in `lib/editorial-checks-settings.ts`). `papyrus editorial check|suggest|pack`
+  sends the Story's language (`storyLanguage` in `lib/editorial-checks-settings.ts`). `papyrus guidelines run-editorial-checks|suggest|pack`
   take `--language`, default the site's primary language.
 - **Every policy has a language.** `EditorialPolicy.language` is a tag or `*` for a language-neutral policy (placeholder leaks, tool
   URL parameters). A check composes the pack for its language: the `*` policies, the base language's (`es`) and the variant's own
@@ -51,14 +51,14 @@ answers the language questions in one module, `src/papyrus_content/editorial_lan
   release runs once more (only for versions someone checks or saves; there is no sweep). A starter-pack policy is written for its pack's language; a policy drawn from the writing
   guidelines for the site's primary language, or for its overlay's language. Two languages may use the same key (both the
   Spanish and the Chinese typography packs have `quotation-marks`), so new policy ids are `<scope>#<language>#<key>`.
-- **Policies saved before languages existed** have no `language`. The deploy's `ensure_default_policies` (and `papyrus editorial
-  policies ensure-defaults`) writes it once: the starter pack's language for a `starter:<pack>` policy, otherwise the site's primary
+- **Policies saved before languages existed** have no `language`. The deploy's `ensure_default_policies` (and `papyrus guidelines
+  ensure-default-policies`) writes it once: the starter pack's language for a `starter:<pack>` policy, otherwise the site's primary
   language. The record keeps its id and version. Until then a check that meets such a policy is refused, naming it; nothing guesses.
 - **Enabling a language brings its starter rules.** `ensure_default_policies` imports the default starter packs of every enabled
   language once (`DEFAULT_STARTER_PACKS`): English `ai-writing-tells`; Spanish `typography-es`, `ai-writing-tells-es` and `initialisms-es` (standalone "AI" becomes "IA"; DNA, HIV, GDP, NATO and WHO become ADN, VIH, PIB, OTAN and OMS; "OpenAI" and other English names stay), plus
   `word-choice-es-419` for `es-419`; Simplified Chinese `typography-zh-hans`, `translationese-zh-hans` and
-  `ai-writing-tells-zh-hans`. They run on the next deploy after the setting changes, or at once with `papyrus editorial policies
-  ensure-defaults`; `papyrus editorial languages --enable TAG` changes the setting and imports them in one step. All of them are advice (`info` or `warn`): Humanus marks each policy's evidence grade (measured, normative,
+  `ai-writing-tells-zh-hans`. They run on the next deploy after the setting changes, or at once with `papyrus guidelines
+  ensure-default-policies`; `papyrus guidelines set-languages --enable TAG` changes the setting and imports them in one step. All of them are advice (`info` or `warn`): Humanus marks each policy's evidence grade (measured, normative,
   folk), and a rule may only drive rewrites once it is about 9 in 10 correct on held-out examples in that language. A pack added to a
   language's starters later reaches a site that enabled the language earlier on its next deploy, once (the packs applied are recorded in the
   settings' `defaultStarterPacks`); a policy an admin edited or deleted is never added back.
@@ -70,7 +70,7 @@ answers the language questions in one module, `src/papyrus_content/editorial_lan
   translator is told the register with the overlay's other notes. A repair with a `replacement` is applied by code in a translation run, so the
   correction needs no model call.
 - **Writing guidelines per language.** The publication's voice, audience and binding rules are written once and apply in every
-  language. A language overlay (`papyrus guidelines save --kind writing --language zh-Hans`, optionally with `--section`) holds only
+  language. A language overlay (`papyrus guidelines save-version --kind writing --language zh-Hans`, optionally with `--section`) holds only
   what is particular to the language: register notes, words to prefer and avoid, the target locale's conventions for naming
   people and organisations, glossary entries. `papyrus guidelines resolve --kind writing --section security --language zh-Hans`
   lays the publication's document, the section's, the Chinese overlay and the section's Chinese overlay over each other and says
@@ -124,7 +124,7 @@ Results are keyed by the version's content hash plus its section: identical cont
 stored result is kept, or copied to a new version with the same content), while a check whose judgment lane did not
 finish is retried on the next update. A failed server check never undoes the save.
 
-**The copy-edit gate.** After copywriting saves a version, `papyrus editorial copy-edit --story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]` (and the Tactus tool `papyrus_copy_edit_story_version`) sorts the findings. It never publishes and never moves a stage.
+**The copy-edit gate.** After copywriting saves a version, `papyrus guidelines apply-copy-edits --story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]` (and the Tactus tool `papyrus_copy_edit_story_version`) sorts the findings. It never publishes and never moves a stage.
 
 - **Mechanical fixes are applied.** Mechanical means a deterministic replacement that the site's own policies declare: a rules finding that carries a `replacement`. That is a phrase policy that names what the phrase becomes (a stale product name, say), or the built-in `uncontracted_forms` check in a policy the site enabled because its house voice wants contractions. Policy data decides what is mechanical: a policy with no replacement, and every judgment (classifier) finding, is never rewritten by this step. Overlapping edits keep the first; an edit whose text no longer matches the finding is skipped. All the fixes land as one new version with the reason `copy edit: N mechanical fixes (policy ids)` and the author `AI`.
 - **Everything else stays a finding with rewrite options.** The new version is checked in full, and each surviving violation or review finding that quotes text (not `info` severity) gets up to three rewrite options from the same operation as the editor's Rewrite options button. They are stored in the version's `EditorialCheckRun` on the finding as `suggest` (id, replacement, rationale, `factVerificationRequired`, `unresolvedQuestions`), and the run's `lanes.copyEdit` records the count of fixes and how many options were attached. Nothing is applied. No provider key means no options: the result and `lanes.copyEdit.options.unavailable` say so once.
@@ -138,7 +138,7 @@ publication with no current mission, or more than one, checks without the missio
 skipped. Both log a warning that names the publication. Real failures (the provider or Humanus being unavailable)
 still surface as an error in the panel.
 
-**Reading a check from the command line.** `papyrus editorial check-version --item VERSION_ID` prints the summary line and then every finding, violations first and then those for review: status, severity, policy, probability, id, message and excerpt. `--json` prints the summary and the full findings. A judgment that is about the whole story has no passage to quote, so Humanus gives it an empty excerpt (and one id per detector, so the id does not change when the text does); Papyrus starts its message with "Applies to the whole story." so it never reads as a missing excerpt.
+**Reading a check from the command line.** `papyrus guidelines check-version --item VERSION_ID` prints the summary line and then every finding, violations first and then those for review: status, severity, policy, probability, id, message and excerpt. `--json` prints the summary and the full findings. A judgment that is about the whole story has no passage to quote, so Humanus gives it an empty excerpt (and one id per detector, so the id does not change when the text does); Papyrus starts its message with "Applies to the whole story." so it never reads as a missing excerpt.
 
 **When a stored check is reused.** A saved version is not sent to the provider again when a stored check of this
 version, or of a recent earlier version of the same story, has the same content hash, the same section and the same pack
@@ -146,7 +146,7 @@ version, finished every lane the settings turn on (`ran`, or `skipped` for want 
 `unavailable`, `failed` or `partial`. The pack version (`packVersion` on the check run) ends in a fingerprint of the full
 text of the policies that apply and the pack guidance, so a policy that was added, edited in place without a new version
 number, enabled or disabled makes the stored check stale. Nothing else is checked when a policy changes: the version is
-checked again when someone asks (`papyrus editorial check-version`) or on its next save. A reused answer says so: the
+checked again when someone asks (`papyrus guidelines check-version`) or on its next save. A reused answer says so: the
 JSON has `reused: true`, `reusedFrom` and the original `checkedAt`, and the summary line reads `reused: not checked
 again, same text and policies as the check of <time>`; a fresh one reads `checked now`. Cross-story boilerplate findings
 are the one part that is recomputed on a reused check. A check stored before the fingerprint existed has an old pack
@@ -156,7 +156,7 @@ for versions someone checks or saves; there is no sweep). A lane that did not ru
 Tactus `papyrus_check_story_version` tool, which also stops calling such a result `clean`.
 
 **Passages copied across stories.** Each server check of a saved version (`checkItemVersion`, which `papyrus
-editorial check-version`, `papyrus stories save-version` and the article editor's save all use) and each `papyrus
+editorial check-version`, `papyrus stories save-revision` and the article editor's save all use) and each `papyrus
 editorial check --draft` (and `suggest --draft`) also looks for
 boilerplate: a run of 12 or more consecutive words (the same `COPIED_RUN_WORDS` the reference copy guard uses) that
 also appears, in the same order, in the latest version of another story on the same site. Each shared passage becomes
@@ -184,8 +184,8 @@ call. The other stories' windows are built once per check. Rules:
 
 **From a file.** Operators and agents without a signed-in admin can load policies,
 including judgment (classifier) questions, from a Humanus `policy-pack-v1` file with
-`papyrus editorial policies add --file pack.json`, and write the site's policies back
-out with `papyrus editorial policies export --file pack.json`. `add` saves what the
+`papyrus guidelines add-policies --file pack.json`, and write the site's policies back
+out with `papyrus guidelines export-policies --file pack.json`. `add` saves what the
 panel saves (new policies at version 1, changed ones at the next version, identical
 ones untouched), `--dry-run` shows the plan first, and each policy's source records
 the pack and actor. A judgment question is a `classifier` detector:
@@ -204,7 +204,7 @@ They are deterministic (no model is called) and read the text in its language: w
 - **Sourcing:** links and citations, how many per 500 units, and the share of paragraphs with none.
 - **Change:** units added, removed and rewritten against another version, and the share of the text changed. Markup-only edits are not changes.
 
-`papyrus stories measure` works on a saved Story or on a draft file before it is saved, and `papyrus stories save-version` prints the same rows for the
+`papyrus stories measure-text` works on a saved Story or on a draft file before it is saved, and `papyrus stories save-revision` prints the same rows for the
 version it saved and stores them on the version record (`metadata.measurements`, with `humanusVersion`, `measure` and `changeFromPrevious`). They are
 guidance for an editor or an agent, never a gate: no limit is applied, nothing is blocked, and a check or a publish never reads them. Concept density,
 which would take the Story's concepts as input, is a later slice. Executable spec: `features_backend/stories/story-measurements.feature`. Usage:

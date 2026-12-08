@@ -84,7 +84,7 @@ function AgentControls({ record, pokeIn, rungs }: { record: AutomationRecord; po
       {rungs && record.responsibility ? <><h4>How far it may go</h4><RungControl key={record.responsibility} responsibility={record.responsibility} handlers={rungs} /></> : null}
       <h4>Pause, resume, wake now</h4>
       {record.responsibility ? <PauseControl agent={record.responsibility} name={record.responsibility} handlers={pokeIn} />
-        : <p className="news-desk-delegation-note" data-agent-pause-unadopted>Not adopted onto a responsibility, so the agent policy does not govern it and there is nothing to pause. An admin adopts it with <code>papyrus automations adopt</code>.</p>}
+        : <p className="news-desk-delegation-note" data-agent-pause-unadopted>Not adopted onto a responsibility, so the agent policy does not govern it and there is nothing to pause. An admin adopts it with <code>papyrus procedures adopt</code>.</p>}
       <WakeNowControl agent={record.id} handlers={pokeIn} />
     </section>
   );
@@ -188,7 +188,7 @@ export function AutomationView({
   } else if (result.state === "unavailable") {
     body = <Message kind="unavailable" title="Automations could not be read right now">Nothing is affected. Try again in a minute.</Message>;
   } else if (result.state === "empty") {
-    body = <Message kind="empty" title="No automations yet">An operator creates one with <code>papyrus automations create</code>. Nothing is configured to run on its own from this page.</Message>;
+    body = <Message kind="empty" title="No automations yet">An operator creates one with <code>papyrus procedures create-automation</code>. Nothing is configured to run on its own from this page.</Message>;
   } else {
     const selected = result.automations.find((record) => record.id === selectedId) ?? (result.automations.length === 1 ? result.automations[0] : null);
     body = (

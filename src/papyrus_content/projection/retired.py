@@ -1,6 +1,6 @@
 """Retired Stories: the addresses a retired Story was served at, and where each one now redirects.
 
-``papyrus stories retire --story X --redirect-to Y`` takes X's page down and records, on X, the lineage of the Story Y that
+``papyrus stories retire X --version-id <version-id> --revision <revision> --redirect-to Y`` takes X's page down and records, on X, the lineage of the Story Y that
 replaces it (``metadata.retiredInto``). The projection turns that into redirects: one register object in the site store
 (``_papyrus/retired.json``) remembers, for each retired Story, every page key it was ever served at (its current address and
 Markdown twin, the addresses of its earlier published versions, the tombstone's former addresses) and the aliases it kept. The

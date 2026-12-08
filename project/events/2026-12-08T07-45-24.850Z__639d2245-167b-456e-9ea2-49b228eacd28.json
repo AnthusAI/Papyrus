@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "639d2245-167b-456e-9ea2-49b228eacd28",
+  "issue_id": "PPY-2cbf3581-5652-41bc-a3fa-6160216cc04a",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-08T07:45:24.850Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Migration: backfill legacy up votes (+1 -> 5, -1 -> 1), papyrus reader migrate-votes, Shipped cut-over",
+        "to": "Migration: backfill legacy up votes (+1 -> 5, -1 -> 1), papyrus readers migrate-votes, Shipped cut-over"
+      }
+    }
+  }
+}

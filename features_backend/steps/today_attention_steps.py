@@ -8,7 +8,7 @@ import sys
 from behave import given, then, when
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"))
-from papyrus_content import automation_view, overdue, run_attention, today, today_attention  # noqa: E402
+from papyrus_content import automation_view, grammar_cli, overdue, run_attention, today, today_attention  # noqa: E402
 from papyrus_content.announcements import records  # noqa: E402
 from papyrus_content.review_requests import review_state_key  # noqa: E402
 
@@ -259,7 +259,7 @@ def editor_runs(context):
             return {"todayOverview": json.dumps(result)}
 
     out = io.StringIO()
-    assert today.command({}, as_json=False, client=ServerClient(), out=out, now=NOW) == 0
+    assert grammar_cli.run(["today"], client=ServerClient(), out=out) == 0
     context.output = out.getvalue().splitlines()
 
 

@@ -285,19 +285,22 @@ def _run_cli(context, args):
 
 @when('the operator creates a story titled "{title}" in section "{section}" at stage "{stage}"')
 def create_story(context, title, section, stage):
-    _run_cli(context, ["stories", "create", "--title", title, "--section", section, "--stage", stage])
+    from stories_bridge import SiteOverFake, run_stories
+
+    site = SiteOverFake(context.backend, lane="cli-session", actor="Operator via cli", person=None)
+    with patch("papyrus_content.story_triggers.deliver_from_environment", return_value={}), _hide_steering():
+        ran = run_stories(site, f"stories create --title {title!r} --section {section} --stage {stage}")
+    assert ran.status == 0, ran.text
 
 
 @when('the operator creates a story titled "{title}" in section "{section}" at stage "{stage}" with an assignment')
 def create_story_with_assignment(context, title, section, stage):
-    _run_cli(context, ["stories", "create", "--title", title, "--section", section, "--stage", stage, "--with-assignment"])
+    from stories_bridge import SiteOverFake, run_stories
 
-
-@then('one content item exists at stage "{stage}" and no assignment exists')
-def item_no_assignment(context, stage):
-    items = list(context.backend.tables.get("Item", {}).values())
-    assert [item["stage"] for item in items] == [stage], items
-    assert not context.backend.tables.get("Assignment")
+    site = SiteOverFake(context.backend, lane="cli-session", actor="Operator via cli", person=None)
+    with patch("papyrus_content.story_triggers.deliver_from_environment", return_value={}), patch("papyrus_content.records.upload_attachment_body"), _hide_steering():
+        ran = run_stories(site, f"stories create --title {title!r} --section {section} --stage {stage} --with-assignment")
+    assert ran.status == 0, ran.text
 
 
 @then("one content item exists at stage \"{stage}\" and the assignment works on it")
@@ -308,9 +311,23 @@ def item_with_assignment(context, stage):
     assert [a["itemLineageId"] for a in assignments] == [items[0]["lineageId"]]
 
 
+@then('one content item exists at stage "{stage}" and no assignment exists')
+def item_no_assignment(context, stage):
+    items = list(context.backend.tables.get("Item", {}).values())
+    assert [item["stage"] for item in items] == [stage], items
+    assert not context.backend.tables.get("Assignment")
+
+
 @when('the operator creates a reporting assignment titled "{title}" in section "{section}" with no corpus key')
 def create_reporting(context, title, section):
-    _run_cli(context, ["assignments", "create-reporting", "--title", title, "--section", section])
+    from papyrus_content import assignments_commands
+
+    # the command line makes this assignment through `assignments create <story> --kind reporting`, which wraps this library function
+    with patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(context.backend, {})), \
+            patch("papyrus_content.assignments_commands.create_authoring_client", return_value=(context.backend, {})), \
+            patch("papyrus_content.records.upload_attachment_body"), _hide_steering():
+        _run(context, lambda: assignments_commands.assignments_create_reporting(["--title", title, "--section", section]))
+    assert context.error is None, context.error
 
 
 @then('the assignment is for corpus "{key}"')

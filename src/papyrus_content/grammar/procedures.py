@@ -1,0 +1,123 @@
+"""The ``papyrus procedures`` commands: the site's procedures (automations), their runs, the agents that run them, and the definitions the deploy applies (PPY-50ce3b).
+
+The editorial verbs run on the hosted tools too; a verb that only a person may run (wake, redirect, wake-overdue, pause, resume, undo-run) is refused an agent with
+``human_required``. The Deploy verbs are command-line commands that pass the words after them, unparsed, to the function they always ran; ``--help`` on one prints the text here.
+"""
+from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Group, Positional, Verb, RID
+
+GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", ("Discover", "Run & Steer", "Deploy"), cli_migrated=True)
+
+AGENT = Positional("agent", "agent")
+RUN = Positional("run", "run")
+PERSON = "Only a person may do this; an agent is refused and should ask a person."
+
+VERBS: tuple[Verb, ...] = (
+    Verb("procedures:list", "procedures", "list", "Discover", "List the site's procedures with their last run.",
+         "List the site's procedures (automations): each one's id, title, procedure, responsibility, trigger, whether it is on, and its last run. It reads the site's own automation overview, "
+         "so it is for editors and admins.", ("papyrus procedures list",)),
+    Verb("procedures:show", "procedures", "show", "Discover", "Read one procedure.",
+         "Read one procedure (automation) by its id: its trigger, input, limits, router link and last run.", ("papyrus procedures show daily-digest",), positionals=(RID,)),
+    Verb("procedures:list-runs", "procedures", "list-runs", "Discover", "List a procedure's recent runs.",
+         "List a procedure's recent runs, newest first, with outcome, cost and the Story each touched, and the runs of the same procedure that another automation started. The site returns "
+         "its ten most recent; --limit N (1 to 10) asks for fewer.", ("papyrus procedures list-runs daily-digest --limit 5",), positionals=(RID,)),
+    Verb("procedures:show-run", "procedures", "show-run", "Discover", "Read one run, with what it wrote.",
+         "Read one run by its run id: status, outcome, cost, tools used, and what it wrote in order and in words. A run that did not complete, or whose agent does not list its writes, "
+         "has none to show; a note says why.", ("papyrus procedures show-run run-123",), positionals=(RUN,)),
+    Verb("procedures:list-pauses", "procedures", "list-pauses", "Discover", "Show what is paused on the site.",
+         "Show what is paused: the site and each agent the agent policy names, with who paused it, when and why. An admin reads the policy document. Not offered on the hosted tools.",
+         ("papyrus procedures list-pauses",)),
+    Verb("procedures:run", "procedures", "run", "Run & Steer", "Start a run of a procedure now.",
+         "Start a run of a procedure now (Run now). --input is a JSON object of the procedure's inputs; leave it out to use the automation's own input, which is refused when that input "
+         "names an item placeholder. A disabled or unlinked procedure is refused with the reason. With --auth iam on the command line, --dry-run says what would start and starts nothing. "
+         "A run spends the site's AI budget.", ('papyrus procedures run daily-digest --input \'{"day": "2026-12-07"}\'',), positionals=(RID,), cli_flags={"dryRun": "dry-run"}),
+    Verb("procedures:wake", "procedures", "wake", "Run & Steer", "Wake an agent now for one subject.",
+         f"Wake the agent now for one subject: its latest wake for that subject goes on the site's wake queue again and runs once, re-reading the subject. {PERSON}",
+         ('papyrus procedures wake fact-checker --subject story-1 --reason "New source arrived"',), positionals=(AGENT,)),
+    Verb("procedures:redirect", "procedures", "redirect", "Run & Steer", "Redirect an agent for one subject.",
+         f"Redirect the agent for one subject: its latest wake for that subject goes on the queue again with your instruction (--say, or the body), which the run is given as steering "
+         f"as written. A paused agent starts nothing. {PERSON}",
+         ('papyrus procedures redirect fact-checker --subject story-1',), positionals=(AGENT,), body="say"),
+    Verb("procedures:wake-overdue", "procedures", "wake-overdue", "Run & Steer", "Wake now one Overdue record.",
+         f"Wake now one Overdue record that a follow-up timer wakes: a Delivery, or the deadline of a soft review (Today lists them). --record is Delivery or ReviewRequest. It is refused, "
+         f"sending nothing, when the record is not Overdue. {PERSON}",
+         ('papyrus procedures wake-overdue delivery-9 --record Delivery --reason "Timer missed"',), positionals=(RID,)),
+    Verb("procedures:pause", "procedures", "pause", "Run & Steer", "Pause one agent, or every agent on the site.",
+         f"Pause one agent (name it) or every agent on the site (name none), with a reason: a new version of the agent policy with who, when and why. The runner reads the policy at the start "
+         f"of every run, so the next run starts nothing. {PERSON}", ('papyrus procedures pause fact-checker --reason "Wrong dates"',), positionals=(AGENT,)),
+    Verb("procedures:resume", "procedures", "resume", "Run & Steer", "Resume one agent, or the site.",
+         f"Resume one agent or the site, with a reason, and send once each change wake the pause stopped; a timer's skipped ticks stay skipped. {PERSON}",
+         ('papyrus procedures resume fact-checker --reason "Fixed"',), positionals=(AGENT,)),
+    Verb("procedures:undo-run", "procedures", "undo-run", "Run & Steer", "Undo what one run wrote.",
+         f"Undo one run: take back what it wrote where the records still stand as the run left them, leave alone what somebody changed since, and list what cannot be taken back (a sent email, "
+         f"a post) without touching it. Safe to run again; who and why are kept on the run record. {PERSON}",
+         ('papyrus procedures undo-run run-123 --reason "Rated the wrong Stories"',), positionals=(RUN,)),
+)
+
+
+_EXAMPLE_FLAGS = {
+    "validate-definitions": "--dir papyrus-site-agents", "apply-definitions": "--dry-run", "sync-schedules": "--brand shipped --dry-run", "write-listeners": "--dry-run",
+    "set-rung": "--id rating --rung propose --reason \"Agreement is 94%\"", "set-budget": "--amount 25 --period week --reason \"Busy month\"", "show-evidence": "--id rating",
+    "seed-required": "--dry-run", "register": "--file procedures/digest.tac --key digest --dry-run", "check-wake-guard": "", "convert-run-bodies": "--dry-run", "execute-tactus": "--file digest.tac",
+    "check-backend-node-scripts": "", "check-reference-action-contract": "", "create-automation": "--title \"Daily digest\" --procedure digest --dry-run",
+    "update-automation": "--id daily-digest --enabled false --dry-run", "adopt": "--id daily-digest --responsibility digest --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run",
+}
+
+
+def _wrapped(words: str, function: str, summary: str, help_text: str, lane: str = OPERATOR_WRITE) -> Verb:
+    """A Deploy command: the words after it go, unparsed, to the function it always ran."""
+    return Verb("", "procedures", words, "Deploy", summary, f"{help_text} The words after the command are passed through unchanged.",
+                (f"papyrus procedures {words} {_EXAMPLE_FLAGS.get(words, '')}".strip(),), lane=lane, cli_function=function)
+
+
+_DEFINITIONS = "agent_definitions.cli:"
+VERBS += (
+    _wrapped("validate-definitions", f"{_DEFINITIONS}validate_command", "Check a folder of agent definition files offline.",
+             "Usage: --dir DIR [--core DIR]. Checks the definition files (one <id>.yaml each) with no network, sign-in or model: every line of the template filled, known operations and responsibilities, "
+             "and a site that only adds to a core definition. Exits 2 when any is refused, naming each by definition and line.", CLI_ANY),
+    _wrapped("apply-definitions", f"{_DEFINITIONS}apply_command", "Apply the agent definitions to the site, as its deploy does.",
+             "Usage: [--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]. Each definition becomes the registered copy on an automation named for it (created "
+             "disabled when the site has none); one gone from Git is retired. It never writes the agent policy. --check exits 2 when anything differs from Git."),
+    _wrapped("sync-schedules", f"{_DEFINITIONS}schedules_command", "Make the site's schedule group agree with the applied definitions.",
+             "Usage: --brand BRAND [--dry-run | --check]. One scheduler entry for each switched-on agent that names a schedule, and none that no agent names. --check exits 2 on any difference."),
+    _wrapped("write-listeners", f"{_DEFINITIONS}listeners_command", "Write the site's listener index from the agent definitions.",
+             "Usage: [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]. One small document that says which agents listen for which change; the deploy writes it right after sync-schedules."),
+    _wrapped("set-rung", f"{_DEFINITIONS}set_rung_command", "Set how far one agent may go on this site.",
+             "Usage: --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]. Writes the rung into the agent policy as a new version with who, when and why; admin who is a "
+             "person only. A dry run unless --apply.", CLI_ANY),
+    _wrapped("set-budget", f"{_DEFINITIONS}set_budget_command", "Set the site's AI budget, or one agent's budget for a run.",
+             "Usage: --amount USD --period day|week|month --reason TEXT [--apply]; or --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]. Admin who is a person only. A dry run unless --apply.",
+             CLI_ANY),
+    _wrapped("show-evidence", f"{_DEFINITIONS}evidence_command", "Show the evidence for raising an agent's rung.",
+             "Usage: --id AGENT [--target SHARE] [--all-rungs] [--dir DIR] [--core DIR]. From the decisions people recorded on what the agent proposed: how many were accepted, changed or "
+             "rejected, the agreement with its 95% interval, and whether it is ready to promote. Reads only.", CLI_ANY),
+    _wrapped("seed-required", "newsroom_commands:newsroom_seed_required_procedures", "Register the procedures every site needs.", "Takes the flags it always took."),
+    _wrapped("register", "site_procedures:procedures_register", "Register a Tactus procedure file on the site.",
+             "Usage: --file PATH.tac --key PROCEDURE_KEY [--root DIR] [--title TEXT] [--description TEXT] [--dry-run] [--json]."),
+    _wrapped("check-wake-guard", "wake_guard_check:procedures_check_wake_guard", "Check that every procedure that wakes an agent has its wake guard.", "Takes the flags it always took."),
+    _wrapped("convert-run-bodies", "run_body_conversion:procedures_convert_run_bodies", "Move old run bodies to the stored form.", "Takes the flags it always took."),
+    _wrapped("execute-tactus", "papyrus.operator.group_commands:procedures_execute_tactus", "Run a Tactus procedure here.", "Takes the flags it always took."),
+    _wrapped("check-backend-node-scripts", "policy_checks:check_backend_node_scripts", "Check the backend's Node scripts against the policy.", "Takes the flags it always took; it reads only."),
+    _wrapped("check-reference-action-contract", "policy_checks:check_reference_action_contract", "Check the Reference action contract.", "Takes the flags it always took; it reads only."),
+    _wrapped("create-automation", "automations:create_command", "Create an automation record.",
+             "Takes the flags it always took (--title, --procedure, --trigger and the rest); it writes unless --dry-run is given."),
+    _wrapped("update-automation", "automations:update_command", "Change an automation record.", "Usage: --id AUTOMATION_ID and the fields to change; it writes unless --dry-run."),
+    _wrapped("adopt", "automations:adopt_command", "Name the standing responsibility an automation fills.",
+             "Usage: --id AUTOMATION_ID --responsibility KEY [--dry-run] [--json]. The runner then enforces the agent policy for it; admin who is a person, and it sets no rung.", CLI_ANY),
+    _wrapped("list-attention", "automations:list_attention_command", "List the runs that need a person.",
+             "Usage: [--json]. The runs that failed or whose outcome is unknown and are not yet acknowledged, oldest first (one indexed read).", CLI_ANY),
+    _wrapped("acknowledge-run", "automations:acknowledge_command", "Take one run off the attention list.",
+             "Usage: --run RUN_ID [--dry-run] [--json]. Clears its attention key; the run stays as history.", CLI_ANY),
+)
+
+FORMER = (
+    Former("agents pause", ("procedures pause",)), Former("agents resume", ("procedures resume",)), Former("agents pauses", ("procedures list-pauses",)),
+    Former("agents wake", ("procedures wake",)), Former("agents redirect", ("procedures redirect",)), Former("agents wake-overdue", ("procedures wake-overdue",)),
+    Former("agents writes", ("procedures show-run",)), Former("agents undo", ("procedures undo-run",)), Former("agents validate", ("procedures validate-definitions",)),
+    Former("agents apply", ("procedures apply-definitions",)), Former("agents schedules", ("procedures sync-schedules",)), Former("agents listeners", ("procedures write-listeners",)),
+    Former("agents set-rung", ("procedures set-rung",)), Former("agents set-budget", ("procedures set-budget",)), Former("agents evidence", ("procedures show-evidence",)),
+    Former("automations list", ("procedures list",)), Former("automations show", ("procedures show",)), Former("automations runs", ("procedures list-runs",)),
+    Former("automations run", ("procedures run",)), Former("automations create", ("procedures create-automation",)), Former("automations update", ("procedures update-automation",)),
+    Former("automations adopt", ("procedures adopt",)), Former("automations attention", ("procedures list-attention",)), Former("automations acknowledge", ("procedures acknowledge-run",)),
+    Former("procedures policy check-backend-node-scripts", ("procedures check-backend-node-scripts",)),
+    Former("procedures policy check-reference-action-contract", ("procedures check-reference-action-contract",)),
+)

@@ -84,7 +84,7 @@ of decisions:
 1. **Edition theme (phase 1, one per edition):** A coverage concept and headline
    theme for the whole issue, grounded in knowledge-base signals (reference
    velocity, concept ranking movement, coverage gaps, prior edition themes).
-   `poetry run papyrus knowledge signals trend-report` is the first-pass signal
+   `poetry run papyrus knowledge signals report-trends` is the first-pass signal
    feed; `poetry run papyrus editions plan` can materialize multiple ranked
    theme candidates from that report.
 2. **Optional / rotating desk (phase 2, at most one):** Which floating desk
@@ -317,7 +317,7 @@ Theme: one shared topic or coverage question worked through several section
 lenses. The older `run-story-cycle` name remains as compatibility language.
 
 ```bash
-poetry run papyrus knowledge signals trend-report \
+poetry run papyrus knowledge signals report-trends \
   --corpus-key <corpus-key> \
   --topic "<topic>" \
   --sections <section-key>,<section-key> \

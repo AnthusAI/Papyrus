@@ -75,7 +75,7 @@ def guard_of(context, section=None, language=None):
 
 
 def save_folder(context, folder, *, reason="Files", section=None, guard=None):
-    argv = ["save", "--kind", "writing", "--dir", str(folder), "--reason", reason, "--expected-current-version-id", guard or guard_of(context, section)]
+    argv = ["save-files", str(folder), "--kind", "writing", "--reason", reason, "--version-id", guard or guard_of(context, section)]
     argv += ["--section", section] if section else []
     context.status, context.answer = run(context.backend, context.files, argv)
     return context.answer
@@ -140,7 +140,7 @@ def step_version_files(context, number):
 @then("exporting the writing guidelines to a new folder gives every file byte for byte as it was in the folder")
 def step_export(context):
     target = Path(context.tmp.name) / "exported"
-    status, answer = run(context.backend, context.files, ["export", "--kind", "writing", "--dir", str(target)])
+    status, answer = run(context.backend, context.files, ["export-files", str(target), "--kind", "writing"])
     assert status == 0 and answer["ok"], answer
     exported = {path.relative_to(target).as_posix(): path.read_bytes() for path in target.rglob("*") if path.is_file()}
     assert exported == {path: text.encode("utf-8") for path, text in context.files_in.items()}
@@ -154,7 +154,7 @@ def step_row(context):
 
 @then("the save of the folder is refused as stale")
 def step_folder_refused_stale(context):
-    assert not context.answer["ok"] and context.answer["error"]["code"] == "stale_version", context.answer
+    assert not context.answer["ok"] and context.answer["error"]["code"] == "stale_revision", context.answer
 
 
 @then("the folder's writing guidelines are still at version {number:d}")
@@ -192,8 +192,7 @@ def step_problem(context, problem):
 @then('the save is refused naming the guideline "{guideline}" and the code "{code}"')
 def step_refused(context, guideline, code):
     assert not context.answer["ok"], context.answer
-    problems = context.answer["error"]["details"]["problems"]
-    assert any(item.get("guideline") == guideline and item["code"] == code for item in problems), problems
+    assert f"{guideline} ({code})" in context.answer["error"]["message"], context.answer
 
 
 @then("nothing is stored from the folder")
@@ -410,7 +409,7 @@ def step_hand_same(context):
 
 @then("a diff of the same folder lists the check as skipped because it is not drawn from these guidelines")
 def step_skipped(context):
-    status, answer = run(context.backend, context.files, ["diff", "--kind", "writing", "--dir", str(context.last_folder)])
+    status, answer = run(context.backend, context.files, ["diff-files", str(context.last_folder), "--kind", "writing"])
     plan = answer["result"]["policyPlan"]
     assert any(step["policy"] == "guideline-plain-claims" and step["action"] == "skipped" for step in plan), plan
 

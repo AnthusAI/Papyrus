@@ -26,7 +26,7 @@ W_TITLE, W_SUMMARY, W_BODY = 3.0, 2.0, 1.0
 MAX_BODY_HITS = 3
 SHORT_NAME = 3                 # names this short or shorter must match in their own letter case ("AI" is not "ai")
 MEANING_BONUS = 1.0            # added to a concept that the vector search also found, scaled by similarity
-CONCEPT_ARG = {"item": ("papyrus stories link-concept --story", "--concept"), "reference": ("papyrus references link-concept --reference", "--concept")}
+CONCEPT_ARG = {"item": ("papyrus stories link-concept", "--concept"), "reference": ("papyrus references link-concept --reference", "--concept")}
 
 
 def item_text(client: Any, kind: str, ref: str) -> dict[str, Any]:

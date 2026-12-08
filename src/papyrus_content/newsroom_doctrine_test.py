@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from papyrus_content import cli
+from papyrus import cli
 from papyrus_content.newsroom_doctrine import (DEFAULT_PUBLICATION_DOCTRINE_PATH, describe_doctrine_choice,
                                                require_explicit_doctrine)
 
@@ -37,7 +37,7 @@ def test_describing_no_file_reports_the_default_and_its_first_mission_line():
 
 def test_import_doctrine_without_a_config_file_exits_before_any_write(capsys):
     with mock.patch("papyrus_content.newsroom_commands.create_authoring_client") as client:
-        exit_code = cli.main(["newsroom", "import-doctrine"])
+        exit_code = cli.main(["--allow-cross-root", "knowledge", "doctrine", "import-from-file"])
 
     assert exit_code != 0
     assert "--config" in capsys.readouterr().err

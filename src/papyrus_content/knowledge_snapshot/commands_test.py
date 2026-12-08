@@ -12,6 +12,7 @@ import pytest
 from papyrus_content.projection.writers import LocalDirectoryWriter
 
 from . import commands
+from . import review_drivers_test as drivers
 from .builder import CLUSTERS_FILE, INDEX_FILE
 from .cluster_records import cluster_proposal_id, decode_metadata
 from .actors import decode_review
@@ -326,11 +327,11 @@ def test_entity_review_then_snapshot_end_to_end(client, tmp_path, monkeypatch, c
     assert sorted(entity["key"] for entity in index["entities"]) == ["maker--some-lab", "task--code-completion", "task--voice-cloning"]
     assert "model--tern-3" not in {entity["key"] for entity in index["entities"]}
 
-    run(commands.knowledge_entities_list, "--status", "generated", "--counts")
+    run(drivers.knowledge_entities_list, "--status", "generated", "--counts")
     listing = capsys.readouterr().out
     assert "model--tern-3" in listing and "0 confirmed\t2 unconfirmed" in listing
 
-    run(commands.knowledge_entities_accept, "--actor", "ai", "--key", "model--tern-3")
+    run(drivers.knowledge_entities_accept, "--actor", "ai", "--key", "model--tern-3")
     run(commands.knowledge_entities_rename, "--actor", "ai", "--key", "model--tern-3", "--name", "Tern-3")
     run(commands.knowledge_entities_describe, "--key", "task--voice-cloning", "--text", "Copying a voice from a short sample.", "--actor", "human", "--actor-name", "Ada")
     tern = next(row for row in client.rows["SemanticNode"].values() if row["nodeKey"] == "model--tern-3")
@@ -360,7 +361,7 @@ def test_reject_removes_an_entity_from_the_snapshot_and_orphan_files_are_deleted
     out = tmp_path / "site"
     run(commands.knowledge_snapshot, "--out", str(out), "--as-of", "2026-10-19")
     assert (out / "_data/knowledge/entities/maker--some-lab.json").exists()
-    run(commands.knowledge_entities_reject, "--actor", "ai", "--key", "maker--some-lab")
+    run(drivers.knowledge_entities_reject, "--actor", "ai", "--key", "maker--some-lab")
     run(commands.knowledge_snapshot, "--out", str(out), "--as-of", "2026-10-19")
     assert not (out / "_data/knowledge/entities/maker--some-lab.json").exists()
 
@@ -420,7 +421,7 @@ def test_snapshot_needs_a_destination_and_a_valid_cluster_mode(client):
 def test_entity_review_refuses_unknown_keys_and_duplicate_names(client, capsys):
     run(commands.knowledge_publish_run, "--apply")
     with pytest.raises(ValueError, match="No entity"):
-        run(commands.knowledge_entities_accept, "--actor", "ai", "--key", "nope")
+        run(drivers.knowledge_entities_accept, "--actor", "ai", "--key", "nope")
     with pytest.raises(ValueError, match="already has the name"):
         run(commands.knowledge_entities_rename, "--actor", "ai", "--key", "task--voice-cloning", "--name", "code completion")
     capsys.readouterr()
@@ -496,7 +497,7 @@ def test_an_accepted_front_matter_node_without_a_record_gets_the_ai_record_but_a
 def test_the_snapshot_publishes_who_accepted_each_entity_and_cluster(client, tmp_path, monkeypatch, capsys):
     run_dir = write_run_directory(tmp_path / "run")
     run(commands.knowledge_publish_run, *run_flags(run_dir), "--corpus-key", "shipped", "--category-set", "set-1", "--apply", "--actor-name", "Research agent")
-    run(commands.knowledge_clusters_accept, "--uid", "tc-1", "--name", "Voice cloning", "--actor", "ai", "--actor-name", "Topic agent")
+    run(drivers.knowledge_clusters_accept, "--uid", "tc-1", "--name", "Voice cloning", "--actor", "ai", "--actor-name", "Topic agent")
     out = snapshot_to(tmp_path, monkeypatch)
     index = json.loads((out / INDEX_FILE).read_text())
     assert {row["acceptedBy"]["actor"] for row in index["entities"]} == {"ai"}
@@ -508,15 +509,15 @@ def test_the_snapshot_publishes_who_accepted_each_entity_and_cluster(client, tmp
 @pytest.mark.parametrize(
     ("function", "extra"),
     [
-        (commands.knowledge_entities_accept, ("--key", "task--voice-cloning")),
-        (commands.knowledge_entities_reject, ("--key", "task--voice-cloning")),
+        (drivers.knowledge_entities_accept, ("--key", "task--voice-cloning")),
+        (drivers.knowledge_entities_reject, ("--key", "task--voice-cloning")),
         (commands.knowledge_entities_rename, ("--key", "task--voice-cloning", "--name", "Cloning")),
         (commands.knowledge_entities_describe, ("--key", "task--voice-cloning", "--text", "Copying a voice.")),
-        (commands.knowledge_clusters_accept, ("--uid", "tc-1", "--name", "Voice")),
+        (drivers.knowledge_clusters_accept, ("--uid", "tc-1", "--name", "Voice")),
         (commands.knowledge_clusters_name, ("--uid", "tc-1", "--name", "Voice")),
-        (commands.knowledge_clusters_reject, ("--uid", "tc-1")),
-        (commands.knowledge_relations_accept, ("--id", "x")),
-        (commands.knowledge_relations_reject, ("--id", "x")),
+        (drivers.knowledge_clusters_reject, ("--uid", "tc-1")),
+        (drivers.knowledge_relations_accept, ("--id", "x")),
+        (drivers.knowledge_relations_reject, ("--id", "x")),
     ],
 )
 def test_every_review_command_requires_an_actor_with_no_default(client, function, extra):
@@ -543,19 +544,19 @@ def test_a_description_edited_by_an_ai_is_ai_edited_and_by_a_person_is_reviewed(
 def test_a_person_accepting_after_the_ai_replaces_the_record_and_the_same_actor_twice_changes_nothing(client, capsys):
     run(commands.knowledge_publish_run, "--apply")
     capsys.readouterr()
-    run(commands.knowledge_entities_accept, "--key", "task--voice-cloning", "--actor", "human", "--actor-name", "Ada")
+    run(drivers.knowledge_entities_accept, "--key", "task--voice-cloning", "--actor", "human", "--actor-name", "Ada")
     assert decode_review(node_by_key(client, "task--voice-cloning")["changeReason"]).accepted_by.actor == "human"
     capsys.readouterr()
-    run(commands.knowledge_entities_accept, "--key", "task--voice-cloning", "--actor", "human", "--actor-name", "Ada")
+    run(drivers.knowledge_entities_accept, "--key", "task--voice-cloning", "--actor", "human", "--actor-name", "Ada")
     assert "nothing to change" in capsys.readouterr().out
 
 
 def test_reject_records_who_rejected_and_accept_clears_it(client, capsys):
     run(commands.knowledge_publish_run, "--apply")
-    run(commands.knowledge_entities_reject, "--key", "maker--some-lab", "--actor", "human", "--actor-name", "Ada")
+    run(drivers.knowledge_entities_reject, "--key", "maker--some-lab", "--actor", "human", "--actor-name", "Ada")
     marks = decode_review(node_by_key(client, "maker--some-lab")["changeReason"])
     assert marks.accepted_by is None and marks.rejected_by.name == "Ada"
-    run(commands.knowledge_entities_accept, "--key", "maker--some-lab", "--actor", "ai")
+    run(drivers.knowledge_entities_accept, "--key", "maker--some-lab", "--actor", "ai")
     marks = decode_review(node_by_key(client, "maker--some-lab")["changeReason"])
     assert marks.rejected_by is None and marks.accepted_by.actor == "ai"
 
@@ -569,16 +570,16 @@ def test_clusters_are_accepted_named_and_rejected_with_an_actor_and_a_continued_
     run_dir = write_run_directory(tmp_path / "run")
     run(commands.knowledge_publish_run, *run_flags(run_dir), *CLUSTER_FLAGS)
     capsys.readouterr()
-    run(commands.knowledge_clusters_list)
+    run(drivers.knowledge_clusters_list)
     assert "tc-1\tproposed" in capsys.readouterr().out
     with pytest.raises(ValueError, match="A cluster name is needed"):
-        run(commands.knowledge_clusters_accept, "--uid", "tc-1", "--actor", "ai")
-    run(commands.knowledge_clusters_accept, "--uid", "tc-1", "--name", "Voice cloning", "--actor", "human", "--actor-name", "Ada")
+        run(drivers.knowledge_clusters_accept, "--uid", "tc-1", "--actor", "ai")
+    run(drivers.knowledge_clusters_accept, "--uid", "tc-1", "--name", "Voice cloning", "--actor", "human", "--actor-name", "Ada")
     proposal = client.rows["SteeringProposal"][cluster_proposal_id("tc-1")]
     assert (proposal["status"], proposal["displayName"], proposal["reviewedBy"]) == ("accepted", "Voice cloning", "human:Ada")
     assert decode_metadata(proposal["summary"])["acceptedBy"] == {"actor": "human", "name": "Ada", "on": today_utc()}
     capsys.readouterr()
-    run(commands.knowledge_clusters_accept, "--uid", "tc-1", "--actor", "ai")
+    run(drivers.knowledge_clusters_accept, "--uid", "tc-1", "--actor", "ai")
     assert "nothing to change" in capsys.readouterr().out
     run(commands.knowledge_clusters_name, "--uid", "tc-1", "--name", "Voice cloning and TTS", "--actor", "ai")
     write_run_directory(tmp_path / "run", run_id="run-2026-10-26")
@@ -586,12 +587,12 @@ def test_clusters_are_accepted_named_and_rejected_with_an_actor_and_a_continued_
     proposal = client.rows["SteeringProposal"][cluster_proposal_id("tc-1")]
     metadata = decode_metadata(proposal["summary"])
     assert (proposal["displayName"], metadata["runId"], metadata["acceptedBy"]["name"]) == ("Voice cloning and TTS", "run-2026-10-26", "Ada")
-    run(commands.knowledge_clusters_reject, "--uid", "tc-2", "--actor", "ai")
+    run(drivers.knowledge_clusters_reject, "--uid", "tc-2", "--actor", "ai")
     assert client.rows["SteeringProposal"][cluster_proposal_id("tc-2")]["status"] == "rejected"
     with pytest.raises(ValueError, match="only a proposed cluster"):
-        run(commands.knowledge_clusters_accept, "--uid", "tc-2", "--name", "Code", "--actor", "ai")
+        run(drivers.knowledge_clusters_accept, "--uid", "tc-2", "--name", "Code", "--actor", "ai")
     with pytest.raises(ValueError, match="No cluster"):
-        run(commands.knowledge_clusters_reject, "--uid", "nope", "--actor", "ai")
+        run(drivers.knowledge_clusters_reject, "--uid", "nope", "--actor", "ai")
 
 
 def test_review_proposal_sends_knowledge_clusters_to_the_command_that_records_the_actor(client, tmp_path, monkeypatch):
@@ -600,15 +601,15 @@ def test_review_proposal_sends_knowledge_clusters_to_the_command_that_records_th
     run_dir = write_run_directory(tmp_path / "run")
     run(commands.knowledge_publish_run, *run_flags(run_dir), *CLUSTER_FLAGS)
     monkeypatch.setattr(categories_commands, "create_authoring_client", lambda *args, **kwargs: (client, {}))
-    with pytest.raises(ValueError, match="knowledge clusters accept"):
+    with pytest.raises(ValueError, match="knowledge proposals approve"):
         categories_commands.categories_review_proposal(["--proposal", cluster_proposal_id("tc-1"), "--action", "accept"])
 
 
 def test_a_new_cluster_is_judged_by_its_earliest_publication_not_the_run_date(client, tmp_path, monkeypatch):
     run_dir = write_run_directory(tmp_path / "run")
     run(commands.knowledge_publish_run, *run_flags(run_dir), *CLUSTER_FLAGS)
-    run(commands.knowledge_clusters_accept, "--uid", "tc-1", "--name", "Voice cloning", "--actor", "ai")
-    run(commands.knowledge_clusters_accept, "--uid", "tc-2", "--name", "Code", "--actor", "ai")
+    run(drivers.knowledge_clusters_accept, "--uid", "tc-1", "--name", "Voice cloning", "--actor", "ai")
+    run(drivers.knowledge_clusters_accept, "--uid", "tc-2", "--name", "Code", "--actor", "ai")
     identity = json.loads((run_dir / "identity.json").read_text())
     identity["clusters"][1]["event"] = "new"
     identity["clusters"][1]["earliest_published_at"] = "2026-06-01T00:00:00Z"
@@ -633,7 +634,7 @@ def test_a_resolved_mention_links_unconfirmed_unless_confirm_resolved_and_the_no
 
 def test_confirm_resolved_confirms_only_resolved_mentions_of_accepted_nodes(client, tmp_path, capsys):
     run(commands.knowledge_publish_run, "--apply")
-    run(commands.knowledge_entities_accept, "--key", "task--code-completion", "--actor", "ai")
+    run(drivers.knowledge_entities_accept, "--key", "task--code-completion", "--actor", "ai")
     run_dir = write_run_directory(tmp_path / "run")
     entities = json.loads((run_dir / "entities.json").read_text())
     entities["items"][1]["entities"].append({"id": "e2", "kind": "task", "text": "Code completion", "state": "resolved", "entity_key": "task--code-completion", "span": None, "score": 1.0})
@@ -660,10 +661,10 @@ def test_typed_relations_wait_for_accepted_nodes_then_for_a_reviewer_and_only_ac
     assert "relationsSkippedUnaccepted\t1" in capsys.readouterr().out
     assert not [row for row in client.rows["SemanticRelation"].values() if row["predicate"] == "made_by"]
 
-    run(commands.knowledge_entities_accept, "--key", "model--tern-3", "--actor", "ai")
+    run(drivers.knowledge_entities_accept, "--key", "model--tern-3", "--actor", "ai")
     run(commands.knowledge_publish_run, *flags)
     assert "relationsProposed\t1" in capsys.readouterr().out
-    run(commands.knowledge_relations_list)
+    run(drivers.knowledge_relations_list)
     listing = capsys.readouterr().out
     relation = next(row for row in client.rows["SemanticRelation"].values() if row["predicate"] == "made_by")
     assert f"{relation['id']}\tproposed\tmade_by" in listing
@@ -673,19 +674,19 @@ def test_typed_relations_wait_for_accepted_nodes_then_for_a_reviewer_and_only_ac
     tern = json.loads((out / "_data/knowledge/entities/model--tern-3.json").read_text())
     assert [row for row in tern["neighbours"] if row["relation"] == "made_by"] == []
 
-    run(commands.knowledge_relations_accept, "--id", relation["id"], "--actor", "human", "--actor-name", "Ada")
+    run(drivers.knowledge_relations_accept, "--id", relation["id"], "--actor", "human", "--actor-name", "Ada")
     assert json.loads(client.rows["SemanticRelation"][relation["id"]]["metadata"])["acceptedBy"]["name"] == "Ada"
     run(commands.knowledge_snapshot, "--out", str(out), "--as-of", "2026-10-19")
     tern = json.loads((out / "_data/knowledge/entities/model--tern-3.json").read_text())
     assert [(row["relation"], row["key"]) for row in tern["neighbours"] if row["relation"] == "made_by"] == [("made_by", "maker--some-lab")]
 
-    run(commands.knowledge_relations_reject, "--id", relation["id"], "--actor", "ai")
+    run(drivers.knowledge_relations_reject, "--id", relation["id"], "--actor", "ai")
     assert json.loads(client.rows["SemanticRelation"][relation["id"]]["metadata"])["confirmed"] is False
     run(commands.knowledge_snapshot, "--out", str(out), "--as-of", "2026-10-19")
     tern = json.loads((out / "_data/knowledge/entities/model--tern-3.json").read_text())
     assert [row for row in tern["neighbours"] if row["relation"] == "made_by"] == []
     with pytest.raises(ValueError, match="No relation"):
-        run(commands.knowledge_relations_accept, "--id", "missing", "--actor", "ai")
+        run(drivers.knowledge_relations_accept, "--id", "missing", "--actor", "ai")
 
 
 # ------------------------------------------------------------------ base path
@@ -739,16 +740,16 @@ def test_auth_and_amplify_outputs_select_the_lane_and_endpoint_on_purpose_and_ar
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://old.example/graphql")
     outputs = tmp_path / "amplify_outputs.json"
     outputs.write_text(json.dumps({"data": {"url": "https://abc123.appsync-api.us-east-1.amazonaws.com/graphql"}}))
-    run(commands.knowledge_entities_list, "--auth", "iam", "--amplify-outputs", str(outputs), "--status", "all")
+    run(drivers.knowledge_entities_list, "--auth", "iam", "--amplify-outputs", str(outputs), "--status", "all")
     announced = [line for line in capsys.readouterr().err.splitlines() if line.startswith("knowledge\tauth")]
     assert announced == ["knowledge\tauth\tiam\tabc123.appsync-api.us-east-1.amazonaws.com"]
     with pytest.raises(ValueError, match="--auth must be user or iam"):
-        run(commands.knowledge_entities_list, "--auth", "guest")
+        run(drivers.knowledge_entities_list, "--auth", "guest")
     with pytest.raises(ValueError, match="Cannot read --amplify-outputs"):
-        run(commands.knowledge_entities_list, "--amplify-outputs", str(tmp_path / "missing.json"))
+        run(drivers.knowledge_entities_list, "--amplify-outputs", str(tmp_path / "missing.json"))
     outputs.write_text("{}")
     with pytest.raises(ValueError, match="no GraphQL endpoint"):
-        run(commands.knowledge_entities_list, "--amplify-outputs", str(outputs))
+        run(drivers.knowledge_entities_list, "--amplify-outputs", str(outputs))
 
 
 # ------------------------------------------------------------------ retype and registry
@@ -757,12 +758,12 @@ def test_retype_migrates_the_node_its_links_and_its_relations_and_is_idempotent(
     run_dir = write_run_directory(tmp_path / "run")
     flags = ("--entities", str(run_dir / "entities.json"), "--apply")
     run(commands.knowledge_publish_run, *flags)
-    run(commands.knowledge_entities_accept, "--key", "model--tern-3", "--actor", "ai")
+    run(drivers.knowledge_entities_accept, "--key", "model--tern-3", "--actor", "ai")
     run(commands.knowledge_publish_run, *flags)
     capsys.readouterr()
     old = next(row for row in client.rows["SemanticNode"].values() if row["nodeKey"] == "model--tern-3")
     relation = next(row for row in client.rows["SemanticRelation"].values() if row["predicate"] == "made_by")
-    run(commands.knowledge_relations_accept, "--id", relation["id"], "--actor", "ai")
+    run(drivers.knowledge_relations_accept, "--id", relation["id"], "--actor", "ai")
 
     run(commands.knowledge_entities_retype, "--key", "model--tern-3", "--kind", "model_family", "--actor", "ai", "--actor-name", "Reviewer", "--dry-run")
     assert "dry-run" in capsys.readouterr().out and not [n for n in client.rows["SemanticNode"].values() if n["nodeKey"].startswith("model-family")]
@@ -814,7 +815,7 @@ def test_retype_refuses_the_same_kind_a_taken_key_a_rejected_node_and_needs_an_a
         run(commands.knowledge_entities_retype, "--key", "task--voice-cloning", "--kind", "model")
     with pytest.raises(ValueError, match="requires --key"):
         run(commands.knowledge_entities_retype, "--actor", "ai")
-    run(commands.knowledge_entities_reject, "--key", "task--code-completion", "--actor", "ai")
+    run(drivers.knowledge_entities_reject, "--key", "task--code-completion", "--actor", "ai")
     with pytest.raises(ValueError, match="rejected"):
         run(commands.knowledge_entities_retype, "--key", "task--code-completion", "--kind", "model", "--actor", "ai")
 
@@ -999,14 +1000,14 @@ def test_a_model_is_its_own_kind_labelled_model_and_is_related_to_its_family_onl
     flags = ("--entities", str(path), "--apply")
     for key in ("model--tern-3", "model-family--tern", "model--lone-1"):
         run(commands.knowledge_publish_run, *flags)
-        run(commands.knowledge_entities_accept, "--key", key, "--actor", "ai")
+        run(drivers.knowledge_entities_accept, "--key", key, "--actor", "ai")
     run(commands.knowledge_publish_run, *flags)
     capsys.readouterr()
 
     relations = [row for row in client.rows["SemanticRelation"].values() if row["predicate"] == "member_of"]
     assert len(relations) == 1 and relations[0]["subjectId"].startswith("semantic-node-model--tern-3")
     assert relations[0]["objectId"].startswith("semantic-node-model-family--tern")
-    run(commands.knowledge_relations_accept, "--id", relations[0]["id"], "--actor", "ai")
+    run(drivers.knowledge_relations_accept, "--id", relations[0]["id"], "--actor", "ai")
 
     out = snapshot_to(tmp_path, monkeypatch)
     index = json.loads((out / "_data/knowledge/index.json").read_text())
@@ -1171,19 +1172,21 @@ def test_archive_runs_through_the_papyrus_cli_entry_point(client, tmp_path, monk
     from papyrus import cli
 
     published_run(client, tmp_path)
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")   # an operator command: it names its lane
     monkeypatch.setattr(commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))
     out = tmp_path / "site"
-    assert cli.main(["knowledge", "archive", "--out", str(out), "--as-of", "2026-10-19"]) == 0
+    assert cli.main(["knowledge", "snapshot", "archive", "--out", str(out), "--as-of", "2026-10-19"]) == 0
     assert (out / f"{HISTORY}/2026-10-19.json").is_file()
     assert "knowledge\tarchive\tcreated" in capsys.readouterr().out
     monkeypatch.setattr(commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))
-    assert cli.main(["knowledge", "archive", "--out", str(out), "--as-of", "2026-10-19", "--replace"]) == 0
+    assert cli.main(["knowledge", "snapshot", "archive", "--out", str(out), "--as-of", "2026-10-19", "--replace"]) == 0
 
 
-def test_the_cli_help_lists_the_archive_command():
-    from papyrus.operator import help_text
+def test_the_cli_help_lists_the_archive_command(capsys):
+    from papyrus import cli
 
-    assert "archive" in help_text.build_knowledge_parser().format_help()
+    assert cli.main(["knowledge", "snapshot"]) == 0
+    assert "archive" in capsys.readouterr().out
 
 
 # -- monitor records (docs/knowledge-cloud-run.md, "Monitor records"): the Hub counts in the map and makes no page ----------

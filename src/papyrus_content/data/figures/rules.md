@@ -11,7 +11,7 @@ The reader is an educated person with no background in the subject, possibly in 
 - Draw once. The source uses color **roles**, never colors, so one `figure.svg` resolves to both themes and the two pictures always share one geometry and one aspect ratio.
 - `papyrus figures render` always writes both files, `<slug>.png` (light) and `<slug>.dark.png` (dark), and measures contrast, fit and legibility in each theme. A problem in either theme fails the figure.
 - Look at both pictures before you save, not only the light one. A mark that reads in light can vanish in dark.
-- Save both into the Story. `stories save-version` warns when a figure is saved with only a light picture, and a site can refuse it.
+- Save both into the Story. `stories save-revision` warns when a figure is saved with only a light picture, and a site can refuse it.
 - A design system that gives a color token no dark value cannot be used to draw: fix the design system, don't draw light-only.
 
 ## Which design system

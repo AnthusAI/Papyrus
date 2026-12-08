@@ -30,9 +30,9 @@ Feature: People write notes on a Story as themselves, and AI agents write agent 
     When an operator adds a note with the author label "ops" on the IAM lane
     Then the message is a system message from an operator labelled "ops"
 
-  Scenario: An agent note is listed by stories show, labelled as AI
+  Scenario: An agent note is listed by stories show for an operator, labelled as AI
     Given an AI agent named "ChatGPT" has saved the note "Vercel corroborates the disclosure."
-    When a signed-in editor shows the Story
+    When an operator shows the Story
     Then the show output has an "agent-note" line for "AI agent ChatGPT"
 
   Scenario: Adding an agent note is open to editors and admins only

@@ -121,8 +121,8 @@ Data steps tied to a stage, run after its deploy, dry run first (each is a comma
 |---|---|---|
 | S1 | rating writers set `starFeedKey` going forward; check [reference feed indexes](reference-feed-indexes.md) for whether existing rated References need a backfill | the index is empty for rows written before it |
 | S2, S3 | `papyrus --site distinctive-mark.com references backfill-medium` (preview), then `--write` | sets `medium`, `mediumFeedKey`, `contentNeededKey` |
-| S3 | `papyrus relations migrate-concept-tags` (dry run: "legacy related_to tags found N") | 5.101.0 renamed `related_to` to `tagged_with`; apply only if N is not 0 ([runbook](concept-tag-migration-runbook.md)) |
-| S4 | `papyrus --site distinctive-mark.com stories head-index` (dry run; `--apply` when it lists keys to set) | the head stage index is dual-written from 5.103.0; Machines on Machines had 26 keys to set |
+| S3 | `papyrus knowledge concepts migrate-tags` (dry run: "legacy related_to tags found N") | 5.101.0 renamed `related_to` to `tagged_with`; apply only if N is not 0 ([runbook](concept-tag-migration-runbook.md)) |
+| S4 | `papyrus --site distinctive-mark.com stories backfill-head-index` (dry run; `--apply` when it lists keys to set) | the head stage index is dual-written from 5.103.0; Machines on Machines had 26 keys to set |
 
 ### S6 (5.112.1)
 
@@ -135,7 +135,7 @@ All of this is one pull request into `develop`, released alone:
 
 1. **Pins and lockfiles** as above.
 2. **`amplify.yml` becomes the generated spec**, as Machines on Machines did in its PR #319: `npx papyrus-infra print-buildspec --site infra/site.json --app cms-production > amplify.yml`. With this site's `infra/site.json` at 5.130.2 it is
-   `npm ci`, `npx papyrus-infra backend-deploy`, the uv and Python 3.12 install of `papyrus-newsroom[markus]==5.130.2`, then `papyrus procedures seed-required`, `papyrus agents apply`, `papyrus agents schedules --site distinctive`,
+   `npm ci`, `npx papyrus-infra backend-deploy`, the uv and Python 3.12 install of `papyrus-newsroom[markus]==5.130.2`, then `papyrus procedures seed-required`, `papyrus procedures apply-definitions`, `papyrus procedures sync-schedules --site distinctive`,
    `npx papyrus-app alexa-sync || ...`, and a frontend phase with no `cp amplify_outputs.json` line (the generated markus-static spec has none). It must be regenerated at every later bump.
    Add a check that `amplify.yml` equals the generated spec (Machines on Machines has `features/build-spec.feature`; Distinctive has no `behave` harness, so either add it or write a unittest. The repository's standing rule asks for Gherkin: open question).
 3. **Procedures** (item 2, "kind header lines and `papyrus-site-procedures.json`"). Each `.tac` file's **first line** becomes `-- papyrus-procedure-kind: <kind>`, with the existing description comment below it:
@@ -200,16 +200,16 @@ Agents merge into `develop` and open the release pull request only when told to.
 
 Order, each a separate task on the board:
 
-1. **Head index and backfills**: `papyrus --site distinctive-mark.com stories head-index` (dry run, then `--apply`), `references backfill-medium`, as in section 3.
+1. **Head index and backfills**: `papyrus --site distinctive-mark.com stories backfill-head-index` (dry run, then `--apply`), `references backfill-medium`, as in section 3.
 2. **Guideline conversion** (after S7; the dry run cannot run before S6, see above). As signed-in admin with the 5.130.2 CLI: `papyrus --site distinctive-mark.com guidelines convert` (dry run: it lists each lineage as ready or refused and reports `"applied": false`);
    then `--apply`; then `guidelines resolve` for the publication, one section and one language; `guidelines export`; `convert` again must show `already_files` for every lineage. Between S7 and `convert --apply` guidelines read `legacy_version`; no one saves guidelines in that gap.
    Machines on Machines' dry run read 64 requests (budget 200) and its apply converted three lineages. Distinctive's lineage count is not known.
-3. **Site definitions.** `papyrus agents set-rung` accepts only an agent that has a definition file (core or the site's), so before any rung the site adds `papyrus-site-agents/` with `distinctive.ttab.yaml`, `distinctive.ruling.fact-check.yaml` and `distinctive.ruling.copy-edit.yaml`
-   (the 11-line template of [automated processes](automated-processes.md), a `responsibility` from the catalog, `procedure`, `wakes`, `operations` with the lowest rung each needs). Check offline: `papyrus agents validate --dir papyrus-site-agents`.
+3. **Site definitions.** `papyrus procedures set-rung` accepts only an agent that has a definition file (core or the site's), so before any rung the site adds `papyrus-site-agents/` with `distinctive.ttab.yaml`, `distinctive.ruling.fact-check.yaml` and `distinctive.ruling.copy-edit.yaml`
+   (the 11-line template of [automated processes](automated-processes.md), a `responsibility` from the catalog, `procedure`, `wakes`, `operations` with the lowest rung each needs). Check offline: `papyrus procedures validate-definitions --dir papyrus-site-agents`.
    `agents apply` then writes only the registered copy on the existing automation (not `enabled`, not a rung). **Which operations the three procedures use, and whether the operation table has any that fit a ruling draft, was not checked**: if none, a definition cannot be filed honestly and the engine needs an operation first.
    This goes in its own release after S7, not in S7, so a definition error cannot fail the 5.130 build.
-4. **Adopt** each automation onto a responsibility: `papyrus --site distinctive-mark.com automations adopt --id <id> --responsibility <key> --dry-run`, then without `--dry-run`. Adopting sets no rung.
-5. **Rung.** `papyrus agents set-rung --id <id> --rung <rung> --reason "<Ryan's reason>"` (dry run), then `--apply` (admin who is a person; needs the `admin-agent-policy-grant` S7 deploys; the policy store fix is in 5.130.2). **Ryan decides the responsibility and the rung; an engineer never picks them.**
+4. **Adopt** each automation onto a responsibility: `papyrus --site distinctive-mark.com procedures adopt --id <id> --responsibility <key> --dry-run`, then without `--dry-run`. Adopting sets no rung.
+5. **Rung.** `papyrus procedures set-rung --id <id> --rung <rung> --reason "<Ryan's reason>"` (dry run), then `--apply` (admin who is a person; needs the `admin-agent-policy-grant` S7 deploys; the policy store fix is in 5.130.2). **Ryan decides the responsibility and the rung; an engineer never picks them.**
 6. **Router config in Git.** New file `infra/monitoring/router-config/ttab.json` in Papyrus: the stored item without its key plus `tenantId` and `siteBucket`. It replaces the stored item whole, so every stored field is carried:
 
    ```json
@@ -241,7 +241,7 @@ Order, each a separate task on the board:
    Until `tenantId` and `siteBucket` are applied the runner refuses every Distinctive wake ("the request names no site policy").
 7. **Lift the `papyrus-monitoring` hold** (remove the `hold` line in `infra/pipeline/stacks.json`, one reviewed pull request, released). The router config file applies in the same release because the stack applies changed files on release. Preconditions, all read before the go:
    S7 deployed and verified (the queue and its dead-letter queue exist, the alarm is quiet); steps 4 to 6 done; the model key works; the other sites: only `ttab` has `procedureTriggers`, but other sites' story-stage and Run now automations also start through the queue (see release-5-130-plan section 2), so ask which sites bump in the window or accept `startFailed` on the rest (question 6).
-8. **After the lift**: `papyrus --site distinctive-mark.com automations runs --id distinctive.ttab` shows a run with a policy version and rung, not "Nothing to do (not_adopted)"; re-run each ruling the new runner refused between its switch and now (`papyrus automations run --id distinctive.ttab --input ...` per `TRIGGER#` row that is not `completed`);
+8. **After the lift**: `papyrus --site distinctive-mark.com procedures list-runs --id distinctive.ttab` shows a run with a policy version and rung, not "Nothing to do (not_adopted)"; re-run each ruling the new runner refused between its switch and now (`papyrus procedures run --id distinctive.ttab --input ...` per `TRIGGER#` row that is not `completed`);
    the once-only check `papyrus procedures check-wake-guard` is still unrecorded on a real site ("Not done" in the 5.130 board notes) and can be proved here if Machines on Machines has not done it.
 
 ### Responsibility and rung: the options

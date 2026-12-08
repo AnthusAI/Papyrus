@@ -173,19 +173,23 @@ def test_the_automation_page_function_wakes_for_an_editor_and_refuses_anyone_els
     assert len(sent) == 1
 
 
-def test_the_hand_written_usage_names_every_flag_the_generated_spec_has():
+def test_the_grammar_help_names_every_flag_the_generated_spec_has():
+    """The poke-in operations moved from ``agents`` to the ``procedures`` group; the help of the command each one went to must name every flag of the operation."""
     import re
 
-    from papyrus.operator.command_usage import usage_for_path
+    from papyrus_content.command_registry import FORMER_BY_WORDS
+    from papyrus_content.grammar_help import render_help
     from papyrus_content.images.cli_generated import COMMANDS
 
     entries = [entry for entry in COMMANDS if entry["group"] == "agents"]
     assert sorted(entry["op"] for entry in entries) == ["agents_pause", "agents_pauses", "agents_redirect", "agents_resume", "agents_run_writes", "agents_undo", "agents_wake", "agents_wake_overdue"]
     for entry in entries:
-        usage = usage_for_path(["agents", *entry["words"]])
-        assert usage is not None, entry["words"]
-        for flag in re.findall(r"--[a-z-]+", entry["usage"]):
-            assert flag in usage.usage, (entry["words"], flag)
+        former = FORMER_BY_WORDS[("agents", *entry["words"])]
+        assert len(former.new) == 1, entry["words"]
+        help_text = render_help(tuple(former.new[0].split()), lambda verb: True, surface="cli")
+        # --input-file and --dry-run are the old generic spelling; the grammar takes a body with --body-file and previews with --dry-run only where it writes.
+        for flag in set(re.findall(r"--[a-z-]+", entry["usage"])) - {"--input-file", "--dry-run"}:
+            assert flag in help_text, (entry["words"], flag)
 
 
 def test_the_automation_page_function_undoes_a_run_for_an_editor_and_refuses_anyone_else():

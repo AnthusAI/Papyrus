@@ -326,25 +326,25 @@ def guard(context):
 
 
 def save_args(context, document, *, extra=()):
-    return ["save", "--kind", "writing", "--file", write_document(context, document), "--reason", "Narrowed", "--expected-current-version-id", guard(context), *extra]
+    return ["save-version", "--kind", "writing", "--body-file", write_document(context, document), "--reason", "Narrowed", "--version-id", guard(context), *extra]
 
 
-@when("an admin runs save with a changed audience and --dry-run")
+@when("an admin runs diff with a changed audience")
 def step_dry(context):
     context.before = created(context.backend)
     context.document = {**WRITING, "audience": "Engineers"}
-    context.status, context.answer = run(context.backend, context.files, save_args(context, context.document, extra=["--dry-run"]))
+    context.status, context.answer = run(context.backend, context.files, ["diff", "--kind", "writing", "--body-file", write_document(context, context.document)])
 
 
-@then("the answer is a dry run that previews the audience change and nothing new is stored")
+@then("the answer previews the audience change and nothing new is stored")
 def step_dry_answer(context):
     result = context.answer["result"]
-    assert context.status == 0 and result["dryRun"] is True
-    assert result["preview"]["changes"] == [{"path": "audience", "from": "General readers", "to": "Engineers"}]
+    assert context.status == 0
+    assert result["changes"] == [{"path": "audience", "from": "General readers", "to": "Engineers"}]
     assert created(context.backend) == context.before
 
 
-@when("the admin runs the same save without --dry-run")
+@when("the admin runs save-version with the same document")
 def step_real(context):
     context.status, context.answer = run(context.backend, context.files, save_args(context, context.document))
 
@@ -359,7 +359,7 @@ def step_v2(context, audience):
 def step_diff(context):
     context.before, context.writes = created(context.backend), len(context.backend.writes)
     path = write_document(context, {**WRITING, "tone": ["Brisk."], "constraints": []})
-    context.status, context.answer = run(context.backend, context.files, ["diff", "--kind", "writing", "--file", path])
+    context.status, context.answer = run(context.backend, context.files, ["diff", "--kind", "writing", "--body-file", path])
 
 
 @then("the answer lists the tone change and the removed constraint")
@@ -408,20 +408,20 @@ def step_show_video(context):
 
 @then('the answer says there are none and that the first save passes "{value}"')
 def step_none(context, value):
-    assert context.status == 2 and context.answer["error"]["code"] == "not_found" and context.answer["error"]["details"]["expectedCurrentVersionId"] == value
+    assert context.status == 1 and context.answer["error"]["code"] == "not_found" and f'"expectedCurrentVersionId": "{value}"' in context.answer["error"]["message"], context.answer
 
 
-@when("an editor runs save")
+@when("an editor runs save-version")
 def step_cli_editor(context):
     context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "audience": "Engineers"}), admin=False)
 
 
 @then("the command fails because the caller is not authorised")
 def step_cli_not_authorised(context):
-    assert context.status == 2 and context.answer["error"]["code"] == "not_authorized"
+    assert context.status == 1 and context.answer["error"]["code"] == "forbidden" and "admin" in context.answer["error"]["message"], context.answer
 
 
-@when("an agent in an admin's session runs save dropping the binding constraint")
+@when("an agent in an admin's session runs save-version dropping the binding constraint")
 def step_cli_agent(context):
     context.before = created(context.backend)
     context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "constraints": []}), environ={"PAPYRUS_ACTOR_KIND": "agent"})
@@ -429,7 +429,7 @@ def step_cli_agent(context):
 
 @then("the command fails because a person is required and nothing new is stored")
 def step_cli_person(context):
-    assert context.status == 2 and context.answer["error"]["code"] == "human_required" and created(context.backend) == context.before
+    assert context.status == 1 and context.answer["error"]["code"] == "forbidden" and "needs a person" in context.answer["error"]["message"] and created(context.backend) == context.before
 
 
 @then("the guideline commands, the MCP tools and the TypeScript types list the same five operations in the same order")
@@ -455,7 +455,7 @@ def step_identical(context):
         ops.test_every_example_fits_its_schemas_and_the_cli_and_the_mcp_tool_give_identical_json(item, pathlib.Path(tempfile.mkdtemp()))
 
 
-@when('an agent runs "papyrus guidelines save --help" with no site and no sign-in')
+@when('an agent runs "papyrus guidelines save-version --help" with no site and no sign-in')
 def step_help(context):
     from papyrus import cli
 
@@ -465,15 +465,15 @@ def step_help(context):
     with patch.dict(os.environ, environment, clear=True), patch("papyrus_content.graphql_authoring.create_authoring_client", side_effect=lambda *a, **k: opened.append(1)), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            context.status = cli.main(["guidelines", "save", "--help"])
+            context.status = cli.main(["guidelines", "save-version", "--help"])
         except SystemExit as stop:
             context.status = int(stop.code or 0)
     context.help_output, context.opened = out.getvalue(), opened
 
 
-@then('the printed usage shows "{flag}" and says the command writes by default')
+@then('the printed usage shows "{flag}" and says the command changes the site')
 def step_help_text(context, flag):
-    assert context.status == 0 and flag in context.help_output and "yes, by default" in context.help_output, context.help_output
+    assert context.status == 0 and flag in context.help_output and "Changes the site" in context.help_output, context.help_output
 
 
 @then("no connection to a site was opened")

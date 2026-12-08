@@ -36,4 +36,4 @@ COPY infra/knowledge-run/monitor_stories.py /opt/papyrus-jobs/monitor_stories.py
 ENV PAPYRUS_ALLOW_CROSS_ROOT=1 PAPYRUS_GRAPHQL_AUTH=iam HOME=/tmp
 WORKDIR /work
 ENTRYPOINT []
-CMD ["papyrus", "knowledge", "cloud-run", "--help"]
+CMD ["papyrus", "knowledge", "runs", "run-cloud-stage", "--help"]

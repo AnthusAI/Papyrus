@@ -149,7 +149,7 @@ def videos_seed(flags: list[str], *, client: Any = None, config: VideoConfig | N
     explicit_slug = normalize_string(options.get("slug"))
     slugs = [explicit_slug] if explicit_slug else list(video_config.lead_slugs)
     if not slugs:
-        raise ValueError("videos seed needs --slug <slug> or leadSlugs in the video config.")
+        raise ValueError("videos render-lead-stories needs --slug <slug> or leadSlugs in the video config.")
     themes = resolve_themes(parse_theme_option(options.get("theme")))
     jobs = parse_jobs_option(options.get("jobs"))
     from_article = parse_boolean_option(options.get("from-article"), False, "--from-article")

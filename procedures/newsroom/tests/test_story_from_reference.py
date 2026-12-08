@@ -223,20 +223,12 @@ def test_the_command_needs_a_site_and_a_known_role():
         items_commands.items_link_references(["--site", "x", "--role", "loves"])
 
 
-def test_the_papyrus_command_routes_items_link_references(monkeypatch):
+def test_the_papyrus_command_routes_stories_backfill_reference_links(monkeypatch):
+    from papyrus import cli as papyrus_cli
+
     calls = []
     monkeypatch.setattr(items_commands, "items_link_references", lambda flags: calls.append(flags))
-    cli_module.dispatch("items", "link-references", ["--site", "x"])
+    monkeypatch.setattr("papyrus_content.env.load_dotenv", lambda *a, **k: None)
+    assert papyrus_cli.main(["--allow-cross-root", "--auth", "iam", "stories", "backfill-reference-links", "--site", "x"]) == 0
     assert calls == [["--site", "x"]]
 
-
-def test_stories_create_links_each_reference_as_based_on(monkeypatch, capsys):
-    from papyrus_content import story_commands
-
-    client = backend()
-    client.tables["NewsroomSection"] = {"articles": {"id": "articles"}}
-    monkeypatch.setattr(story_commands, "create_authoring_client", lambda: (client, {}))
-    monkeypatch.setattr("papyrus_content.story_triggers.deliver_from_environment", lambda *a, **k: None)
-    story_commands.stories_create(["--title", "From a reference", "--section", "articles", "--reference", "reference-clef-v1"])
-    [lineage] = {row["lineageId"] for row in without_sub_tasks(client.tables["Item"].values())}
-    assert [(row["referenceLineageId"], row["role"]) for row in story_references(client, lineage)] == [("reference-clef", "based_on")]

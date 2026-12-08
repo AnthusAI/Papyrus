@@ -1,0 +1,362 @@
+"""The papyrus command line, front end of the papyrus grammar (PPY-6326a5).
+
+``papyrus <group> [<sub-noun>] <verb> [<id>] [--flag value]`` is parsed by ``command_grammar`` and run through ``mcp_tools.run_command``, the same
+handlers the hosted ``papyrus`` tool reaches. This module owns what only a command line has: ``--json``, ``--body-file``, the site and the lane, text
+output and exit codes.
+
+Every group is moved (``Group.cli_migrated``); a word that is no group's is answered by the old dispatch, which only says it is unsupported.
+"""
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import sys
+from typing import Any, Callable, TextIO
+
+from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, usage_line
+from .command_registry import CLI_GROUPS, EDITORIAL, FORMER_BY_WORDS, FORMER_FIRST_WORDS, OPERATOR_WRITE, TEXT_RENDERERS, Verb
+from .grammar_help import guide_topic, guide_topics, render_help
+
+CLI_ONLY_FLAGS = ("--json", "--body-file")
+GUIDE_WORDS = {"help", "--help", "-h", "guide"}
+
+
+def _strip_cli_flags(args: list[str]) -> tuple[list[str], bool, str | None]:
+    """The line without ``--json`` and ``--body-file PATH`` (read before any ``--``), whether ``--json`` was given, and the body path."""
+    kept: list[str] = []
+    as_json, body = False, None
+    index = 0
+    while index < len(args):
+        token = args[index]
+        if token == "--":
+            kept.extend(args[index:])
+            break
+        if token == "--json":
+            as_json = True
+        elif token == "--body-file" or token.startswith("--body-file="):
+            if token == "--body-file":
+                if index + 1 >= len(args):
+                    raise CommandLineError("invalid_argument", "--body-file needs a path (or - for standard input).", "papyrus help")
+                body, index = args[index + 1], index + 1
+            else:
+                body = token.split("=", 1)[1]
+            if not body:
+                raise CommandLineError("invalid_argument", "--body-file needs a path (or - for standard input).", "papyrus help")
+        else:
+            kept.append(token)
+        index += 1
+    return kept, as_json, body
+
+
+def claims(args: list[str]) -> bool:
+    """True when the grammar owns this line: no words, help, --help, -h, guide, a group or a former first word."""
+    try:
+        words = _strip_cli_flags(args)[0]
+    except CommandLineError:
+        words = [word for word in args if word not in CLI_ONLY_FLAGS]
+    if not words:
+        return True
+    # --- references and knowledge (PPY-617c64, PPY-08bb30): a removed three-word command is the grammar's to explain ---
+    if tuple(words[:3]) in FORMER_BY_WORDS and len(words) >= 3:
+        return True
+    # --- end references and knowledge ---
+    # --- PPY-9ee137: a first word that only a Former names (editorial check) is claimed when the leading words are that Former; the group's other words still go to the old dispatch ---
+    return words[0] in GUIDE_WORDS | CLI_GROUPS or (words[0] in FORMER_FIRST_WORDS and any(tuple(words[:size]) in FORMER_BY_WORDS for size in (1, 2, 3)))
+    # --- end PPY-9ee137 ---
+
+
+def cli_runnable(verb: Verb) -> bool:
+    return verb.noun in CLI_GROUPS
+
+
+def _wrapped_words(args: list[str]) -> bool:
+    """True when the line starts with the words of an operator verb that wraps a CLI function (``system pages project ...``)."""
+    from .command_registry import BY_PATH
+
+    words = []
+    for token in args:
+        if token.startswith("-") and token != "-":
+            break
+        words.append(token)
+    return any(BY_PATH.get(tuple(words[:size])) is not None and BY_PATH[tuple(words[:size])].cli_function for size in (3, 2, 1) if len(words) >= size)
+
+
+def _read_body(path: str, stdin: TextIO) -> str:
+    try:
+        return stdin.read() if path == "-" else open(path, encoding="utf-8").read()
+    except (OSError, UnicodeDecodeError):
+        raise CommandLineError("invalid_argument", f"Could not read the body from {'standard input' if path == '-' else path}.", "papyrus help") from None
+
+
+def _legacy_help_words(words: list[str]) -> list[str] | None:
+    """For ``help <words>`` naming no group of the grammar: the old dispatch's help line (it says the word is unsupported), else None."""
+    if not words or words[0] != "help" or len(words) < 2:
+        return None
+    if words[1] not in CLI_GROUPS:
+        return [*words[1:], "--help"]
+    return None
+
+
+def _signing_in_notes() -> list[str]:
+    """From the old top-level help: its signing-in and backend blocks, verbatim."""
+    from papyrus.operator.help_text import TOP_LEVEL_HELP
+
+    tail: list[str] = []
+    block = ""
+    for line in TOP_LEVEL_HELP.splitlines():
+        if line and not line.startswith(" "):
+            block = line
+            if line.startswith(("Signing in", "Backend selection")):
+                tail += ["", line]
+        elif block.startswith(("Signing in", "Backend selection")):
+            tail.append(line)
+    return tail
+
+
+def _top_help() -> str:
+    return "\n".join([render_help((), cli_runnable, surface="cli"), *_signing_in_notes()])
+
+
+def _guide_text(topic: str | None, as_json: bool) -> tuple[Any, str]:
+    """The guide answer as (envelope result, text). Packaged workflow guides come first, then the older task recipes."""
+    from . import agent_guide
+
+    recipes = agent_guide.sections()
+    if topic is None:
+        topics = guide_topics()
+        text = ["Workflow guides (papyrus guide NAME):", *(f"  {item['name']}  {item['title']} — {item['summary']}" for item in topics),
+                "", "Older task recipes (papyrus guide NAME):", *(f"  {name.ljust(16)} {heading}" for name, heading, _ in recipes)]
+        return {"topics": topics, "recipes": [{"name": name, "title": heading} for name, heading, _ in recipes]}, "\n".join(text)
+    names = {item["name"] for item in guide_topics()}
+    if topic in names:
+        found = guide_topic(topic)
+        return found, found["text"]
+    for name, _heading, body in recipes:
+        if name == topic:
+            return {"topic": name, "title": _heading, "text": body}, body
+    import difflib
+
+    every = sorted(names | {name for name, _, _ in recipes})
+    close = difflib.get_close_matches(topic, every, n=1, cutoff=0.6)
+    raise CommandLineError("unknown_topic", f"No guide named '{topic}'." + (f" Did you mean '{close[0]}'?" if close else "") + f" Guides: {', '.join(every)}.", "papyrus guide")
+
+
+def _site_for(verb: Verb, site: str | None):
+    """Map a named site onto PAPYRUS_SITE and, for a verb that works on a site, settle which one now. Returns the choice (or None)."""
+    from . import site_selection
+    from .cli_user_auth import AuthError, SiteRequired, load_registry, site_host
+
+    if site:
+        from .navigation_commands import cli_site_entries
+
+        wanted = site.strip().lower().rstrip(".")
+        wanted = wanted[len("https://"):] if wanted.startswith("https://") else wanted
+        entries = cli_site_entries()
+        match = next((entry for entry in entries if wanted in (entry.id.lower(), entry.domain.lower())), None)
+        if match is None:
+            signed = ", ".join(entry.domain for entry in entries) or "none"
+            raise CommandLineError("unknown_site", f"You are not signed in to {site}. Signed in: {signed}. Run papyrus login {site}.", "papyrus sites list")
+        os.environ["PAPYRUS_SITE"] = match.domain
+    if verb.route == "sites:list":
+        return None
+    # --- PPY-50ce3b: a command-line command that wraps an old function settles its own site, lazily, as it always did (validate-definitions needs none) ---
+    if verb.cli_function:
+        return None
+    # --- end PPY-50ce3b ---
+    try:
+        return site_selection.choose()
+    except SiteRequired as error:
+        hosts = ", ".join(error.hosts)
+        raise CommandLineError("site_required", f"You can work on {len(error.hosts)} sites; name one with --site: {hosts}.", f"{usage_line(verb, True)} --site <site>") from None
+    except AuthError as error:
+        raise CommandLineError("unknown_site", str(error), "papyrus sites list") from None
+
+
+def _principal(verb: Verb, choice, arguments: dict[str, Any]):
+    from . import user_auth_mode
+    from .mcp_tools import Principal
+
+    operator = user_auth_mode.iam_requested()
+    # --- PPY-7f1d9e: a wrapped command that is given its own --auth (system content export-published --auth guest) chooses its own lane ---
+    own_lane = bool(verb.cli_function) and "--auth" in (arguments.get("argv") or ())
+    # --- end PPY-7f1d9e ---
+    if verb.lane == OPERATOR_WRITE and not operator and not own_lane:
+        raise _failure("forbidden", f"papyrus {verb.words} is an operator command. Run it with AWS credentials: papyrus --auth iam {verb.words} …", verb)
+    subject = "operator" if operator else None
+    if subject is None and choice is not None:
+        from .cli_user_auth import enrolled_person
+
+        subject = enrolled_person(choice.config.publication)
+    # An editorial verb never takes an operator branch, so the CLI and the hosted tool give the same result; only the operator-only flags a verb lists
+    # in cli_flags (checked against the operator schema) make the principal an operator's.
+    uses_operator_flags = bool(arguments) and any(name in arguments for name in verb.cli_flags)
+    return Principal("staff", subject or "cli", is_operator=(operator and verb.lane != EDITORIAL) or uses_operator_flags)
+
+
+def _staff(client, verb: Verb):
+    from .mcp_tools import StaffReads
+
+    staff = StaffReads(client)
+    # --- PPY-9ee137, PPY-7f1d9e: whether the signed-in token puts the person in the site's admin group (guidelines are saved, and the system is read, by it) ---
+    staff.site_admin = _signed_in_admin(client)
+    # --- end PPY-9ee137, PPY-7f1d9e ---
+    if verb.route == "sites:list":
+        from .navigation_commands import cli_site_entries
+
+        staff.sites = tuple(cli_site_entries())
+    return staff
+
+
+def _signed_in_admin(client) -> bool:
+    """True when the signed-in session's token names the ``admin`` group. It describes what to expect and grants nothing: the site checks the real token on every request."""
+    from .images.handlers import Caller
+    from .images.profile_handlers import identify
+
+    try:
+        return bool(identify(client, Caller()).is_admin)
+    except Exception:   # noqa: BLE001 - no sign-in registry or a client with no endpoint (tests, the IAM lane): not an admin by token
+        return False
+
+
+def _call_function(verb: Verb, argv: list[str]) -> int:
+    """Run the CLI function a ``cli_function`` verb wraps with the words after the verb, unparsed. It returns an exit code or None."""
+    # --- PPY-50ce3b: the site's .env is read as the old dispatch did ---
+    from .env import load_dotenv
+
+    load_dotenv()
+    # --- end PPY-50ce3b ---
+    module, _, name = verb.cli_function.partition(":")
+    target = module if module.startswith(("papyrus_content.", "papyrus.")) else f"{__package__}.{module}"
+    result = getattr(importlib.import_module(target), name)(argv)
+    return 0 if result is None else int(result)
+
+
+
+def _list_from_operator_backend(arguments: dict[str, Any], noun: str = "assignments") -> bool:
+    """``--backend`` is a command-line choice of where one run reads from, never a tool argument: it is taken out of the arguments here. The local backend (and the
+    operator fixture root) lists through the operator backend, which needs no site, sign-in or AWS credentials; the cloud backend returns False and the verb runs as it does.
+    ``noun`` is the list the verb gives: ``assignments`` or ``references`` (the pod's References, newest first, in the publication's default corpus)."""
+    from papyrus.operator.commands import references as pod_listing
+    from papyrus.operator.config import load_operator_config
+
+    config = load_operator_config(backend_override=arguments.pop("backend", None))
+    if config.backend != "local" and not config.fixture_root:
+        return False
+    if noun == "references":
+        pod_listing.list_references_from_backend(config, limit=int(arguments.get("limit") or 25), status=str(arguments.get("status") or ""))
+        return True
+    pod_listing.list_assignments_from_backend(config, limit=int(arguments.get("limit") or 25), status=str(arguments.get("status") or ""),
+                                              assignment_type=str(arguments.get("type") or ""))
+    return True
+
+
+def _wrapped_help(verb: Verb) -> str:
+    """The help of a verb that wraps a command-line function: that command's own usage entry (every flag it takes, under the new words) where it has one (PPY-7f1d9e),
+    else the verb's help. It never runs the function."""
+    from papyrus.operator.command_usage import usage_for_path
+
+    entry = usage_for_path(list(verb.path))
+    return entry.render() if entry is not None else render_help(verb.path, cli_runnable, surface="cli")
+
+
+def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_guard, client, as_json: bool, out: TextIO) -> int:
+    from . import graphql_authoring, request_meter
+    from .mcp_tools import ToolError, ToolForbidden, run_command
+    from .operator_errors import GraphQLRequestError
+
+    verb = parsed.verb
+    # --- PPY-50ce3b: --help never reaches a wrapped function (mutations write by default and most of them do not read --help), and it answers before sign-in and the root guard ---
+    from .command_help import wants_help
+
+    if verb.cli_function and wants_help(parsed.arguments["argv"]):
+        print(_wrapped_help(verb), file=out)
+        return 0
+    # --- end PPY-50ce3b ---
+    # --- operator and session groups (PPY-6326a5): login, logout, whoami, doctor and links run ahead of the root guard and any --site check, as they always did ---
+    if enforce_root_guard is not None and not verb.before_site_checks:
+        enforce_root_guard(args)
+    # --- end operator and session groups ---
+    if "backend" in verb.cli_flags and client is None and _list_from_operator_backend(parsed.arguments, verb.noun):
+        return 0
+    # --- PPY-7f1d9e: a local verb needs no site (a wrapped command already settles none: see _site_for) ---
+    choice = None if (client is not None or verb.local or verb.before_site_checks) else _site_for(verb, parsed.site)
+    # --- end PPY-7f1d9e ---
+    principal = _principal(verb, choice, parsed.arguments)
+    if verb.cli_function:
+        return _call_function(verb, parsed.arguments["argv"])
+    client = client or (None if verb.local else graphql_authoring.create_authoring_client()[0])   # a local verb runs with no site and no sign-in
+    try:
+        with request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
+            result = run_command(principal, verb, parsed.arguments, staff=_staff(client, verb))
+    except ToolForbidden as error:
+        raise _failure("forbidden", str(error), verb) from None
+    except ToolError as error:
+        raise _failure(error.code, error.message, verb) from None
+    except GraphQLRequestError as error:
+        raise _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1) from None
+    _print_result(verb, result, parsed.arguments, as_json, out)
+    return 1 if isinstance(result, dict) and result.get("ok") is False else 0   # a check that found problems (figures check, figures render) exits 1
+
+
+class _Failure(Exception):
+    def __init__(self, error: CommandLineError, exit_code: int):
+        super().__init__(error.message)
+        self.error, self.exit_code = error, exit_code
+
+
+def _failure(code: str, message: str, verb: Verb, *, exit_code: int = 1) -> _Failure:
+    return _Failure(CommandLineError(code, message, usage_line(verb, True)), exit_code)
+
+
+def _print_result(verb: Verb, result: dict, arguments: dict, as_json: bool, out: TextIO) -> None:
+    if as_json:
+        print(json.dumps({"ok": True, "result": result}, indent=2, ensure_ascii=False, default=str), file=out)
+        return
+    render = TEXT_RENDERERS.get(verb.words)
+    if render is None:
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=str), file=out)
+        return
+    for line in render(result, arguments):
+        print(line, file=out)
+
+
+def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | None = None, client=None, out: TextIO | None = None,
+        err: TextIO | None = None) -> int:
+    """Run one papyrus command line through the grammar. Returns the exit code: 0 done, 1 the site or a tool refused, 2 the line is wrong."""
+    out, err = out or sys.stdout, err or sys.stderr
+    as_json = "--json" in args[:args.index("--") if "--" in args else len(args)]
+    try:
+        # --- PPY-7f1d9e: an operator verb that wraps a CLI function gets every word after it unchanged, --json and --body-file included (they are that command's own flags) ---
+        wrapped = _wrapped_words(list(args))
+        tokens, as_json, body_path = (list(args), False, None) if wrapped else _strip_cli_flags(list(args))
+        # --- end PPY-7f1d9e ---
+        legacy = _legacy_help_words(tokens)
+        if legacy is not None:
+            from papyrus.operator.help_dispatch import answer_help
+
+            status = answer_help(legacy)
+            return 0 if status is None else status
+        body = _read_body(body_path, sys.stdin) if body_path is not None else None
+        parsed = parse_command(tokens, body=body, site=os.environ.get("PAPYRUS_SITE") or None, runnable=cli_runnable, cli=True)
+        if isinstance(parsed, Help):
+            text = _top_help() if not parsed.path else render_help(parsed.path, cli_runnable, surface="cli")
+            print(json.dumps({"ok": True, "result": {"text": text}}, indent=2, ensure_ascii=False) if as_json else text, file=out)
+            return 0
+        if isinstance(parsed, Guide):
+            result, text = _guide_text(parsed.topic, as_json)
+            print(json.dumps({"ok": True, "result": result}, indent=2, ensure_ascii=False) if as_json else text, file=out)
+            return 0
+        return _run_verb(parsed, args, tokens, enforce_root_guard=enforce_root_guard, client=client, as_json=as_json, out=out)
+    except CommandLineError as error:
+        return _report(error, 2, as_json, out, err)
+    except _Failure as failure:
+        return _report(failure.error, failure.exit_code, as_json, out, err)
+
+
+def _report(error: CommandLineError, code: int, as_json: bool, out: TextIO, err: TextIO) -> int:
+    if as_json:
+        print(json.dumps(error.envelope(), indent=2, ensure_ascii=False), file=out)
+    else:
+        print(f"{error.message}\nUsage: {error.usage}", file=err)
+    return code

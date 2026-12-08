@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "e71e33e3-48eb-4da2-8c63-c94a453f979c",
+  "issue_id": "PPY-a1aaf61d-5149-4115-bb28-d808891a08a3",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-08T04:35:36.352Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "6edd067b-0fef-4e9a-9d90-49434c0b3766",
+    "comment_author": "home",
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2-sol",
+      "name": "x-cover"
+    }
+  }
+}

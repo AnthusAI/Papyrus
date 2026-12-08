@@ -180,13 +180,13 @@ def _lanes_of(run: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_command(flags: list[str]) -> None:
-    """``papyrus editorial copy-edit --story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]``."""
+    """``papyrus guidelines apply-copy-edits --story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]``."""
     import argparse
 
     from .editorial_checks import GraphQLEditorialStore
     from .graphql_authoring import create_authoring_client
 
-    parser = argparse.ArgumentParser(prog="papyrus editorial copy-edit", description="Apply a policy's mechanical fixes to a story version as a new version by AI, attach rewrite options for the rest, and raise a review request when an error finding survives. Never publishes.")
+    parser = argparse.ArgumentParser(prog="papyrus guidelines apply-copy-edits", description="Apply a policy's mechanical fixes to a story version as a new version by AI, attach rewrite options for the rest, and raise a review request when an error finding survives. Never publishes.")
     parser.add_argument("--story", required=True, help="The story's lineage id.")
     parser.add_argument("--version", default=None, help="A version id (default: the newest).")
     parser.add_argument("--no-suggest", action="store_true", help="Skip the rewrite options (no model call).")

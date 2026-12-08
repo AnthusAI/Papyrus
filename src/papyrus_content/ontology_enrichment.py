@@ -362,7 +362,7 @@ def ontology_dedupe(flags: list[str]) -> None:
     ranked = rank_concepts(state, include_operational=bool(options.get("include-operational"))) if options.get("ranked") else []
     concepts = select_concept_scope(state, ranked, options, limit=_int_option(options, "limit", 50))
     records = build_dedupe_relation_records(state, concepts, threshold=_float_option(options, "threshold", DEDUPE_CONFIDENCE_THRESHOLD))
-    apply = resolve_mutation_apply(options, "knowledge ontology dedupe")
+    apply = resolve_mutation_apply(options, "knowledge ontology remove-duplicates")
     result = apply_or_report(client, "ontology-dedupe", records, apply=apply)
     payload = {"ok": True, "plannedRelations": len(records), **result}
     if options.get("json"):
@@ -1486,7 +1486,7 @@ def next_recommended_command(payload: dict[str, Any]) -> str:
         return "poetry run papyrus knowledge ontology explain --ranked --limit 50"
     if concepts.get("missing") or concepts.get("stale"):
         return "poetry run papyrus knowledge ontology profile --ranked --limit 50"
-    return "poetry run papyrus knowledge vector-index --action sync --include-ontology-vectors --force"
+    return "poetry run papyrus knowledge corpus update-vector-index --action sync --include-ontology-vectors --force"
 
 
 def run_preflight_checks(client: PapyrusGraphQLAuthoringClient) -> list[dict[str, Any]]:

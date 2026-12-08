@@ -18,7 +18,7 @@ import json
 import re
 from typing import Any
 
-from . import edit_windows
+from . import edit_windows, pacing
 from .x_account import CONNECTED, AnnouncementError, utc_iso
 
 MODES = ("off", "dry_run", "on")
@@ -40,6 +40,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # No rule announces nothing: the owner adds the rules (``validate`` asks for one before Dry run or On).
     "rules": [],
     "requireReviewedSource": False,
+    # Optional opt-in. When enabled, single-Story X deliveries must carry a verified cover.
+    "requireNativeImage": False,
     "budget": None,
     # The day of the month the owner's X billing cycle starts (1 to 31): the budget is per cycle, so the spend counter needs to know where a cycle begins.
     "billingCycleDay": None,
@@ -85,7 +87,7 @@ RULE_KEYS = ("storyTypes", "sections", "minStars", "effectiveFrom")
 
 def validate_rules(value: Any) -> list[dict[str, Any]]:
     """The rule list checked, each rule in its stored shape but without ``effectiveFrom`` (the server stamps that: ``AnnouncementSettings.save``). Rules are numbered from 1 in every message,
-    the way ``papyrus announcements settings show`` and the console number them. An empty list is allowed (nothing is announced); ``validate`` asks for a rule before Dry run or On."""
+    the way ``papyrus announcements show-settings`` and the console number them. An empty list is allowed (nothing is announced); ``validate`` asks for a rule before Dry run or On."""
     if value is None:
         return []
     if not isinstance(value, list):
@@ -148,6 +150,9 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     require_reviewed = proposed.get("requireReviewedSource", False)
     if not isinstance(require_reviewed, bool):
         raise _fail("require_reviewed_source_invalid", "Reviewed only is on or off.")
+    require_native_image = proposed.get("requireNativeImage", False)
+    if not isinstance(require_native_image, bool):
+        raise _fail("native_image_setting_invalid", "Require a native cover image is on or off.")
     spacing = _spacing(proposed.get("spacing"))
     from .opportunity_search import validated_settings
 
@@ -166,6 +171,11 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     count_price = prices.get("countRecent")
     if count_price is not None and (isinstance(count_price, bool) or not isinstance(count_price, (int, float)) or count_price < 0):
         raise _fail("price_invalid", "Each price is an amount of money, zero or more.")
+    media_upload_price = prices.get("mediaUpload")
+    if media_upload_price is not None and (isinstance(media_upload_price, bool) or not isinstance(media_upload_price, (int, float)) or media_upload_price < 0):
+        raise _fail("price_invalid", "Each price is an amount of money, zero or more.")
+    if require_native_image and media_upload_price is None:
+        raise _fail("native_image_price_needed", "Set a checked media-upload price before requiring native cover images.")
     if not isinstance(prices.get("asOf"), str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", prices["asOf"]):
         raise _fail("price_date_invalid", "Give the date you copied the prices from X, as year-month-day.")
     label = bool(proposed.get("labelConfirmed"))
@@ -185,9 +195,10 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
         "mode": mode,
         "rules": rules,
         "requireReviewedSource": require_reviewed,
+        "requireNativeImage": require_native_image,
         "budget": budget,
         "billingCycleDay": cycle_day,
-        "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "countRecent", "asOf") if name in prices},
+        "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "countRecent", "mediaUpload", "asOf") if name in prices},
         "labelConfirmed": label,
         edit_windows.KEY: windows,
         "spacing": spacing,
@@ -195,7 +206,7 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     }
 
 
-def _spacing(value: Any) -> dict[str, int]:
+def _spacing(value: Any) -> dict[str, int | dict]:
     """Post spacing by channel account: the minutes between one post and the next on that account. An account with no entry has none; an empty setting means no
     account has any."""
     if value in (None, {}):
@@ -205,6 +216,12 @@ def _spacing(value: Any) -> dict[str, int]:
     for account, minutes in value.items():
         if not isinstance(account, str) or account.count("#") != 1 or not all(account.split("#")):
             raise _fail("spacing_invalid", f"Name the account as <channel>#<account>, such as x#handle; not {account!r}.")
+        if isinstance(minutes, dict):
+            try:
+                pacing.validate(minutes)
+            except ValueError as error:
+                raise _fail("spacing_invalid", f"Pacing for {account}: {error}") from error
+            continue
         if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 1:
             raise _fail("spacing_invalid", f"Post spacing for {account} is a whole number of minutes, 1 or more; leave the account out for no spacing.")
     return dict(value)
@@ -212,7 +229,8 @@ def _spacing(value: Any) -> dict[str, int]:
 
 def spacing_minutes(document: dict[str, Any], channel: str, account_id: str) -> int | None:
     """The minutes of spacing the owner set for one channel account, or None when there is none."""
-    return (document.get("spacing") or {}).get(f"{channel}#{account_id}")
+    setting = (document.get("spacing") or {}).get(f"{channel}#{account_id}")
+    return setting["minMinutes"] if isinstance(setting, dict) else setting
 
 
 class Snapshot:

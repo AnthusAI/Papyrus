@@ -5,7 +5,7 @@ export type McpDependencies<P> = {
   enabled: boolean;
   verifyBearer: (token: string, request: Request) => Promise<P | null>;
   listTools: (principal: P) => Promise<McpTool[]>;
-  callTool: (principal: P, name: string, args: Record<string, unknown>, availableTools: string[]) => Promise<McpToolResult>;
+  callTool: (principal: P, name: string, args: Record<string, unknown>) => Promise<McpToolResult>;
   listResources?: (principal: P) => Promise<Array<Record<string, unknown>>>;
   readResource?: (principal: P, uri: string) => Promise<Record<string, unknown>>;
   allowedOrigins?: string[];
@@ -81,8 +81,8 @@ export function createMcpHandler<P>(deps: McpDependencies<P>) {
           // Discovery is not authorization: reject names unavailable to this principal on every call.
           {
             const available = (await deps.listTools(principal)).map(tool => tool.name);
-            if (!available.includes(params.name)) return error(id, -32602, "Unknown or unavailable tool");
-            result = await deps.callTool(principal, params.name, object(params.arguments) ? params.arguments : {}, available);
+            if (!available.includes(params.name)) return error(id, -32602, "Unknown or unavailable tool. List the tools again.");
+            result = await deps.callTool(principal, params.name, object(params.arguments) ? params.arguments : {});
           }
           break;
         case "resources/list":

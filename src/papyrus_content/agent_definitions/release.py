@@ -1,10 +1,10 @@
-"""Applying the agent definitions when a site deploys (``papyrus agents apply``; slice D2, PPY-df3e74).
+"""Applying the agent definitions when a site deploys (``papyrus procedures apply-definitions``; slice D2, PPY-df3e74).
 
 Git is the source of truth: the core definitions are the files in the wheel and a site's own are in its folder of definitions
 (``papyrus-site-agents`` at the checkout root, or the folder ``--dir`` names). A deploy makes the site's backend agree with them, in this order and
 with no write until every check has passed:
 
-1. ``load`` reads and validates the core and site definitions exactly as ``papyrus agents validate`` does, and refuses the whole set when any is invalid.
+1. ``load`` reads and validates the core and site definitions exactly as ``papyrus procedures validate-definitions`` does, and refuses the whole set when any is invalid.
 2. ``plan`` checks each definition against the site: its procedure is registered (a core kind or one the site lists), and the automation it lands on
    is the agent's own. It reads the site and writes nothing.
 3. ``apply_release`` then writes, definition by definition, in a form that is safe to run again after a part-way failure.
@@ -15,7 +15,7 @@ person would set. A definition that is gone from Git is retired on its record: t
 schedule (``registered_schedules``), and its registered copy and version stay as its history. A definition that comes back clears the mark.
 
 What this module never does: write the agent policy document (it does not import it), so a deploy cannot set a rung, a pause or a budget and a new agent
-arrives at the rung ``off``; adopt an automation onto a responsibility (adoption is an admin who is a person, ``papyrus automations adopt``); or switch an
+arrives at the rung ``off``; adopt an automation onto a responsibility (adoption is an admin who is a person, ``papyrus procedures adopt``); or switch an
 automation on. Where adopting and applying meet, applying registers the definition on the record and adopting names the responsibility the record fills;
 ``register`` refuses a record adopted as another responsibility than the definition's own.
 """
@@ -67,10 +67,10 @@ class Entry:
 
 
 def load(site_directory: Path | None, core_directory: Path = agent_definition.CORE_DIRECTORY) -> list[Definition]:
-    """The effective definitions, valid whole or refused whole; the same check as ``papyrus agents validate``."""
+    """The effective definitions, valid whole or refused whole; the same check as ``papyrus procedures validate-definitions``."""
     loaded = agent_definition.load_sets(site_directory or core_directory, core_directory)
     if loaded.problems:
-        raise ReleaseError("The agent definitions are refused; fix them first (papyrus agents validate). Nothing was written.\n"
+        raise ReleaseError("The agent definitions are refused; fix them first (papyrus procedures validate-definitions). Nothing was written.\n"
                            + "\n".join(f"  {problem.definition} {problem.line}: {problem.message}" for problem in loaded.problems))
     return loaded.definitions
 
@@ -197,7 +197,7 @@ def check_drift(client, definitions: list[Definition], procedures: set[str]) -> 
     if drifted:
         raise ReleaseDriftError("The registered agent definitions differ from Git: "
                                 + "; ".join(f"{entry.definition_id} {STATUS_WORDS[entry.status]}" for entry in drifted)
-                                + ". The deploy applies them (papyrus agents apply).")
+                                + ". The deploy applies them (papyrus procedures apply-definitions).")
     return [entry.as_dict() for entry in entries]
 
 

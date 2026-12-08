@@ -1,6 +1,6 @@
-"""Merge two entities that are one thing: ``papyrus knowledge entities merge --from KEY --into KEY --actor ai|human``.
+"""Merge two entities that are one thing: ``papyrus knowledge concepts merge DUPLICATE --into KEY --revision REVISION`` (operator credentials).
 
-``--from`` is the duplicate, ``--into`` the entity that stays. Like ``retype`` (``entity_retype.py``) it migrates rather than edits, because the keys and ids
+The first word is the duplicate, ``--into`` the entity that stays. Like ``retype`` (``entity_retype.py``) it migrates rather than edits, because the keys and ids
 of both nodes derive from their names:
 
 * the duplicate is superseded (``versionState`` and ``status`` ``superseded``): no longer current, never resolved by a later import, left out of the
@@ -68,7 +68,7 @@ def merge_plan(
     if not _is_live(duplicate) or not _is_live(survivor):
         raise EntityReviewError("Both entities must be current.")
     if kind_key(duplicate.get("nodeKind") or "") != kind_key(survivor.get("nodeKind") or ""):
-        raise EntityReviewError(f"{duplicate['nodeKey']} and {survivor['nodeKey']} are of different kinds; retype one first (`knowledge entities retype`).")
+        raise EntityReviewError(f"{duplicate['nodeKey']} and {survivor['nodeKey']} are of different kinds; retype one first (`knowledge concepts change-kind`).")
     aliases = merged_aliases(duplicate, survivor)
     kind = kind_key(survivor.get("nodeKind") or "")
     for other in node_rows:

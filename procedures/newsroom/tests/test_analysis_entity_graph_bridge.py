@@ -178,7 +178,7 @@ class AnalysisEntityGraphBridgeTests(unittest.TestCase):
                     options={"biblicus-workdir": temp_dir},
                     apply=False,
                 )
-        self.assertEqual(result["command"], "analysis publish-graph-snapshot")
+        self.assertEqual(result["command"], "system analysis publish-graph-snapshot")
         records = captured_records["records"]
         attachments = [record for record in records if record["modelName"] == "ModelAttachment"]
         self.assertEqual(len(attachments), 1)

@@ -17,8 +17,7 @@ from papyrus_content import story_commands  # noqa: E402
 from papyrus_content.concept_tags import audit_story_links  # noqa: E402
 from papyrus_content.reference_links import link_item_reference_see_also  # noqa: E402
 from papyrus_content.story_signals_mcp import call_story_signal_tool  # noqa: E402
-from test_story_cli_live_test_edges import run  # noqa: E402
-from test_story_reference_links import link, rows, site  # noqa: E402
+from test_story_reference_links import rows, site  # noqa: E402
 
 
 @given('a site with a story "A big story" and accepted, pending and rejected References')
@@ -26,17 +25,10 @@ def _site(context):
     context.site = site()
 
 
-def _ask(context, command: str) -> None:
-    words = shlex.split(command)
-    assert words[:3] == ["papyrus", "stories", "link-story"], command
-    context.before = json.dumps(context.site.tables.get("SemanticRelation", {}), sort_keys=True)
-    context.out, context.err, context.failure = link(context.site, *words[3:])
-
-
 @given('the editor has already pointed the story to "{reference}"')
 def _pointed(context, reference):
-    _ask(context, f"papyrus stories link-story --story big --reference {reference}")
-    assert context.failure is None, context.failure
+    link_item_reference_see_also(context.site, "item-big", reference, "human", actor="Grace Editor")
+    context.before = json.dumps(context.site.tables.get("SemanticRelation", {}), sort_keys=True)
 
 
 @given("a person rejected that link")
@@ -53,14 +45,9 @@ def _later(context, reference):
     context.site.tables["SemanticRelation"]["hand"] = {**good, "id": "hand", "predicate": "supersedes"}
 
 
-@when('a signed-in editor asks the CLI: "{command}"')
-def _runs(context, command):
-    _ask(context, command)
-
-
-@when('an editor shows the story')
+@when("the newsroom rows of the story are read")
 def _show(context):
-    context.out, context.err, context.failure = run(story_commands.stories_show, context.site, "--story", "item-big", signed_in=True, label="Grace Editor")
+    context.out = "\n".join(story_commands.story_show_rows(story_commands.operator_story_show(context.site, "item-big")))
 
 
 @when('the writer is asked to link the story to "{reference}" again')
@@ -76,33 +63,6 @@ def _agent(context, reference):
 @when("the story links are checked")
 def _check(context):
     context.findings = audit_story_links(context.site, ["item-big"])
-
-
-@then('it printed a "write" line for "{title}" with host "{host}" and status "{status}"')
-def _line(context, title, host, status):
-    fields = context.out.splitlines()[0].split("\t")
-    assert fields[5:] == [title, f"host {host}", f"status {status}", "write"], fields
-
-
-@then('there are 2 see-also edges from the story to References, each recorded as added by "{who}"')
-def _edges(context, who):
-    found = [row for row in rows(context.site) if row["objectKind"] == "reference"]
-    assert len(found) == 2 and all(row["predicate"] == "see_also" and json.loads(row["metadata"])["addedBy"] == who for row in found)
-
-
-@then("the command stopped saying the Reference is pending and nothing was written")
-def _pending(context):
-    assert "pending" in str(context.failure) and rows(context.site) == [] and "write" not in context.out
-
-
-@then("the command stopped saying the Reference was not found and nothing was written")
-def _missing(context):
-    assert "not found" in str(context.failure) and rows(context.site) == [] and "write" not in context.out
-
-
-@then('it printed an "exists" line and wrote nothing')
-def _exists(context):
-    assert context.out.rstrip().endswith("\texists") and json.dumps(context.site.tables["SemanticRelation"], sort_keys=True) == context.before
 
 
 @then('the outcome is "rejected" and the stored link is unchanged')

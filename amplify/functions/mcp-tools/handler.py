@@ -14,8 +14,17 @@ import urllib.request
 from typing import Any
 
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
-from papyrus_content.mcp_tools import Principal, ReaderSteeringInvoke, StaffReads, ToolError, ToolForbidden, call_tool, list_tools
+from papyrus_content.mcp_tools import UNIFIED_TOOLS, Principal, ReaderSteeringInvoke, StaffReads, ToolError, ToolForbidden, call_tool, list_tools
+from papyrus_content.hosted_commands import hosted_commands
+from papyrus_content.navigation_commands import server_site_names, site_entry_for_server
 from papyrus_content.operator_errors import GraphQLRequestError
+from papyrus_content.search_document.store import reader_from_environment
+from papyrus_content.staff_groups import claim_groups, id_token_claims, is_site_admin
+
+def id_token_groups(token: str) -> frozenset[str]:
+    """The ``cognito:groups`` of the caller's ID token. The CMS verified the token before it reached this function, and only the site's compute role can
+    invoke it, so the claims are read, not checked again. A token that is not a token has no groups."""
+    return frozenset(claim_groups(id_token_claims(token).get("cognito:groups")))
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -54,12 +63,21 @@ class UserPoolClient(PapyrusGraphQLAuthoringClient):
         return result["data"]
 
 
-def _failure(code: str, message: str) -> dict:
+def _failure(code: str, message: str, *, unified: bool = False, usage: str = "") -> dict:
+    if unified:
+        envelope = {"ok": False, "error": {"code": code, "message": message, "usage": usage}}
+        return {"isError": True, "content": [{"type": "text", "text": json.dumps(envelope)}], "structuredContent": envelope}
     return {"isError": True, "content": [{"type": "text", "text": message}],
             "structuredContent": {"code": code, "message": message}}
 
 
+def usage(error: BaseException) -> str:
+    """The command's usage line, attached by call_unified_tool to a failure that came from the site."""
+    return getattr(error, "papyrus_usage", "")
+
+
 def handler(event: dict, context: Any) -> dict:
+    unified = isinstance(event, dict) and event.get("name") in UNIFIED_TOOLS
     try:
         if not isinstance(event, dict) or set(event) - {"operation", "principal", "name", "arguments"}:
             return _failure("invalid_request", "The request is malformed.")
@@ -76,24 +94,15 @@ def handler(event: dict, context: Any) -> dict:
             tenant = os.environ.get("PAPYRUS_TENANT_ID", "").strip() or None
             single_publication = os.environ.get("PAPYRUS_SINGLE_PUBLICATION_BACKEND") == "true"
             staff = StaffReads(UserPoolClient(endpoint, raw["idToken"], tenant), single_publication=single_publication)
-            available = set(staff.available_tools)
-            if tenant or os.environ.get("PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED") != "true":
-                available.discard("stories_request-publish")
-            if os.environ.get("PAPYRUS_MCP_STORY_DRAFT_ENABLED") != "true":
-                available.discard("stories_save-draft")
-            reference_decisions = os.environ.get("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT") == "true"
-            if tenant:
-                # A tenant-scoped backend offers the Reference tools (read, decide, rate) only when it declares one publication, and decisions also
-                # need the switch (PPY-427b05, PPY-f02343). Nothing else that has no tenant key is offered.
-                reference_decisions = reference_decisions and single_publication
-                available -= {"references_show", "references_search", "references_decide", "references_set-stars", "references_concept-get", "references_concept-search", "stories_evidence", "assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer"}
-                if single_publication:
-                    available |= {"references_show", "references_search"}
-            if not reference_decisions:
-                available -= {"references_decide", "references_set-stars"}
-            elif tenant:
-                available |= {"references_decide", "references_set-stars"}
-            staff.available_tools = frozenset(available)
+            staff.available_commands = hosted_commands(os.environ, tenant=tenant, single_publication=single_publication)
+            staff.groups = id_token_groups(raw["idToken"])
+            staff.search_store = reader_from_environment()
+            # Who the site's admin is: the system reads need it.
+            staff.site_admin = is_site_admin(id_token_claims(raw["idToken"]), tenant)
+            # --- CLI front end (PPY-6326a5 slice): the one site this server serves, for `sites list` and the names --site may use (its id and host) ---
+            entry = site_entry_for_server(os.environ, raw["idToken"], tenant)
+            staff.sites = (entry,)
+            staff.site_names = server_site_names(entry, os.environ)
         elif kind == "reader" and isinstance(raw.get("siteSubject"), str) and re.fullmatch(r"ss1_[A-Za-z0-9_-]{43}", raw["siteSubject"]):
             if set(raw) - {"kind", "siteSubject", "expiresAt"}:
                 return _failure("invalid_request", "The identity is malformed.")
@@ -109,25 +118,27 @@ def handler(event: dict, context: Any) -> dict:
             return {"tools": list_tools(principal, staff=staff, reader=reader)}
         if event.get("operation") != "call" or not isinstance(event.get("name"), str) or not isinstance(event.get("arguments"), dict):
             return _failure("invalid_request", "The request is malformed.")
-        result = call_tool(principal, event["name"], event["arguments"], staff=staff, reader=reader)
+        meta: dict = {}
+        result = call_tool(principal, event["name"], event["arguments"], staff=staff, reader=reader, meta=meta)
+        extra = {"_meta": meta} if meta else {}
         if result.get("ok") is False or (kind == "reader" and result.get("statusCode", 500) >= 400):
-            return {"isError": True, "content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result}
-        return {"content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result}
+            return {"isError": True, "content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result, **extra}
+        return {"content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result, **extra}
     except ToolForbidden as error:
-        return _failure("forbidden", str(error))
-    except PermissionError:
-        return _failure("forbidden", "This identity cannot use that tool.")
+        return _failure("forbidden", str(error), unified=unified, usage=usage(error))
+    except PermissionError as error:
+        return _failure("forbidden", "This identity cannot use that tool.", unified=unified, usage=usage(error))
     except ToolError as error:
         # The message was written in mcp_tools for an agent to read (it names the field or the record), never taken from a library or the site API.
-        return _failure(error.code, error.message)
+        return _failure(error.code, error.message, unified=unified, usage=usage(error))
     except ValueError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
-            return _failure("stale_revision", "The record changed. Refresh the card and try again.")
+            return _failure("stale_revision", "The record changed. Refresh the card and try again.", unified=unified, usage=usage(error))
         # Any other ValueError comes from code that does not promise its text is safe to show, so it is not echoed.
-        return _failure("invalid_request", "The request could not be accepted. Check the tool's arguments against its input schema.")
+        return _failure("invalid_request", "The request could not be accepted. Run the command with --help." if unified else "The request could not be accepted. Check the tool's arguments against its input schema.", unified=unified, usage=usage(error))
     except GraphQLRequestError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
-            return _failure("stale_revision", "The record changed. Refresh the card and try again.")
-        return _failure("site_error", "The site could not complete the request.")
-    except Exception:
-        return _failure("site_error", "The site could not complete the request.")
+            return _failure("stale_revision", "The record changed. Refresh the card and try again.", unified=unified, usage=usage(error))
+        return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))
+    except Exception as error:
+        return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))

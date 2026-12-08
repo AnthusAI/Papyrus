@@ -105,11 +105,17 @@ class RelationsCommandsTests(unittest.TestCase):
         self.assertEqual(relation["objectLineageId"], "reference-lineage-1")
         self.assertEqual(relation["objectVersionNumber"], 2)
 
-    def test_is_ported_command_includes_relations_and_messages_routes(self):
-        self.assertTrue(papyrus_content_cli.is_ported_command("relations", "import-types"))
-        self.assertTrue(papyrus_content_cli.is_ported_command("relations", "backfill"))
-        self.assertTrue(papyrus_content_cli.is_ported_command("messages", "export-legacy-comments"))
-        self.assertTrue(papyrus_content_cli.is_ported_command("messages", "import-legacy-comments"))
+    def test_relations_routes_moved_to_knowledge_concepts_and_the_messages_commands_are_system_verbs(self):
+        from papyrus_content.command_registry import BY_PATH
+
+        # The relation commands moved to `papyrus knowledge concepts` (legacy-routes slice): the content dispatcher no longer serves them.
+        self.assertFalse(papyrus_content_cli.is_ported_command("relations", "import-types"))
+        self.assertFalse(papyrus_content_cli.is_ported_command("relations", "backfill"))
+        self.assertTrue(BY_PATH[("knowledge", "concepts", "import-relation-types")].cli_function)
+        self.assertTrue(BY_PATH[("knowledge", "concepts", "backfill-relations")].cli_function)
+        self.assertFalse(papyrus_content_cli.is_ported_command("messages", "export-legacy-comments"))
+        self.assertEqual(BY_PATH[("system", "messages", "export-legacy-comments")].cli_function, "messages_commands:messages_export_legacy_comments")
+        self.assertEqual(BY_PATH[("system", "messages", "import-legacy-comments")].cli_function, "messages_commands:messages_import_legacy_comments")
 
 
 if __name__ == "__main__":

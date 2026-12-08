@@ -113,7 +113,7 @@ export function addProspectusGoogleOnlyClient(
  * user pool provider, the same token check, and the same `Token` role mapping (so the `cognito:preferred_role` of the
  * user's group, editor or admin, picks the IAM role). Without this a CLI session on the federation client cannot trade its
  * ID token for AWS credentials ("Token is not from a supported provider of this identity pool"), so
- * `stories save-version --images` cannot reach S3 on the signed-in user lane. Each mapping names its
+ * `stories save-revision --images` cannot reach S3 on the signed-in user lane. Each mapping names its
  * `<provider>:<client id>` in `identityProvider` (the map key is only a label); a client without its own entry would fall to the default authenticated role and lose the group's
  * `media/*` write access. Only called when the CLI is on the federation client, so other sites synthesize unchanged.
  */

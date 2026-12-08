@@ -1,7 +1,8 @@
-"""`papyrus references search "agent memory"`: the References page search box, from the command line.
+"""Search References by meaning and words through the site's `searchReferences` query (the one the newsroom References page uses).
 
-It is the operator branch of the shared `references search` handler (see command_registry.py): it asks the site's `searchReferences` query (the one the newsroom References page uses) with the `papyrus login` session. Words and meaning run
-together on the site; the answer is a page of References, rated or not, with how each was matched. Read-only: the only request is that one query. There
+This is library code. `papyrus references search` no longer calls it: that command reads the site's search document (`papyrus_content.search_document`, PPY-388a28),
+which has words but no meaning search. It stays here for `references search --by-meaning` (a follow-up, Ryan 12-08). It asks with the `papyrus login`
+session; words and meaning run together on the site, and the answer is a page of References, rated or not, with how each was matched. Read-only: the only request is that one query. There
 is no AWS lane: this module never imports boto3, reads an AWS profile or falls back to IAM, and every refusal is one line and a non-zero exit.
 """
 from __future__ import annotations
@@ -63,26 +64,3 @@ def operator_reference_search(client, *, query: str, show: str | None, limit: in
     if all((lanes.get(name) or {}).get("status") == "failed" for name in ("keyword", "meaning")):
         raise Refusal("Reference search is unavailable: neither word search nor meaning search could run.")
     return data
-
-
-def registry_flags_from_words(argv: list[str]) -> list[str]:
-    """`papyrus references search agent memory --limit 5`: the words before and between the flags are the query."""
-    words: list[str] = []
-    flags: list[str] = []
-    index = 0
-    while index < len(argv):
-        token = argv[index]
-        if token.startswith("--"):
-            takes_value = token != "--json" and index + 1 < len(argv) and not argv[index + 1].startswith("--")
-            flags.extend(argv[index:index + 2] if takes_value else [token])
-            index += 2 if takes_value else 1
-        else:
-            words.append(token)
-            index += 1
-    return ["--query", " ".join(words), *flags] if words else flags
-
-
-def command(argv: list[str]) -> int:
-    from .registered_commands import run_registered_command
-
-    return run_registered_command("references:search", registry_flags_from_words(argv))

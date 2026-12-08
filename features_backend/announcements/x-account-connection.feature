@@ -27,6 +27,13 @@ Feature: A site owner connects the X account the site posts from
     And the refresh token is stored encrypted at "/papyrus/mom/announcements/x/1001/refresh-token"
     And no answer to any request contains "refresh-1"
 
+  Scenario: Native image upload permission is requested only when the admin chooses it
+    Given ryan saved the X app's keys
+    When ryan chooses Connect X account requesting native cover uploads and approves at X as "mom_test"
+    Then the page shows "Connected: @mom_test"
+    And the media upload permission was requested
+    And the connection records the media upload permission
+
   Scenario: A connection that did not start on this site is refused
     Given ryan saved the X app's keys
     When someone returns from X with a state this site never issued

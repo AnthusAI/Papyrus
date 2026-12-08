@@ -11,7 +11,9 @@ from typing import TYPE_CHECKING, Any, Mapping
 
 from papyrus_content import console_links
 
-from . import budget as budget_module, link_reads
+from . import budget as budget_module
+from . import link_reads
+from .channel import native_image_upload_supported
 from .deliveries import Deliveries
 from .drafting import DraftRefused, draft_announcement
 from .eligibility import verdict
@@ -71,7 +73,7 @@ def proposed_settings(services: Services, changes: Mapping[str, Any]) -> dict[st
     proposed = dict(document)
     if any(name in changes for name in ("rules", "addRules", "changeRules", "removeRules")):
         proposed["rules"] = edited_rules(document["rules"], changes)
-    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource"):
+    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource", "requireNativeImage"):
         if name in changes:
             proposed[name] = changes[name]
     if "spacing" in changes:
@@ -91,15 +93,30 @@ def proposed_settings(services: Services, changes: Mapping[str, Any]) -> dict[st
     return proposed
 
 
+def _check_native_image_connection(services: Services, proposed: Mapping[str, Any]) -> None:
+    """Do not enable native image delivery until the existing OAuth grant includes upload scope."""
+    if not proposed.get("requireNativeImage"):
+        return
+    if not native_image_upload_supported():
+        raise AnnouncementError("native_image_unsupported", "The installed Caducus release cannot attach required native cover images yet. No post was sent.")
+    scopes = set(services.control.connection().get("scopes") or ())
+    if "media.write" not in scopes:
+        raise AnnouncementError("media_scope_needed", "Reconnect the connected X account and grant media.write before requiring native cover images. No post was sent.")
+
+
 def check_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
     """The settings the changes would make, every rule checked and each rule's ``effectiveFrom`` set as a save would set it; nothing is written (``settings check``, ``settings set --dry-run``)."""
-    return services.control.settings.checked(proposed_settings(services, changes), services.control.connection().get("connection") or NOT_CONNECTED)
+    proposed = proposed_settings(services, changes)
+    _check_native_image_connection(services, proposed)
+    return services.control.settings.checked(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
 
 
 def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) -> dict[str, Any]:
     """Apply flat changes to the settings document, which checks every rule (``settings.AnnouncementSettings.save``) and raises ``AnnouncementError`` with a plain
     sentence. Deliveries that waited on a guard are put back when the change lifts it (a bigger budget, a connected account, a billing cycle day)."""
-    services.control.settings.save(proposed_settings(services, changes), services.control.connection().get("connection") or NOT_CONNECTED)
+    proposed = proposed_settings(services, changes)
+    _check_native_image_connection(services, proposed)
+    services.control.settings.save(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
     return {"settings": services.control.settings.read(), "released": _release(services, by)}
 
 
