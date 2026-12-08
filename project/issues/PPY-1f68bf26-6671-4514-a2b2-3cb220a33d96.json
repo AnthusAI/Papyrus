@@ -3,17 +3,25 @@
   "title": "Publication image style profiles: guidelines in data, delivered to every image agent",
   "description": "Each publication owns an editor-managed, versioned visual style profile held as backend data (a third doctrine kind beside mission and policies): prose guidance plus structured fields, example and negative images, binding constraints such as the Machines on Machines ban on generated photorealistic imagery, and a per-site image review setting. The shared image service resolves it, snapshots it on every candidate and delivers it into the context of every agent that generates images. Style lives entirely in data; only a minimal skeleton prompt is hard-coded. Design: project/wiki/image-toolchain.md (sections 5 and 6). Build order PRs 2 and 3.",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-5c9e9a69-b793-4e6b-b748-a8df631a16d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "cc407e4f-da58-48a3-aee0-800e8a852bda",
+      "author": "home",
+      "text": "Done on develop: all three children are closed; #1288 (9d50dbde0) delivers the publication-owned, versioned visual style profile (docs/image-style-profiles.md) resolved by the shared image operations.",
+      "created_at": "2026-12-08T21:53:00.582664Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-07T18:38:41.945816Z",
-  "updated_at": "2026-11-07T18:38:41.945893Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:53:00.705880Z",
+  "closed_at": "2026-12-08T21:53:00.705845Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
