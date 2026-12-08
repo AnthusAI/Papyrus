@@ -3,7 +3,7 @@
   "title": "Complete delegated Reference ratings and publication actions",
   "description": "Reuse the existing delegated star authority for hosted MCP without handing secrets to chat or a card. Define safe conditional publication under existing gates; retain the current exact-version approval request until it is proven. Close the documented Reference lineage concurrency window.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "PR 2148 update: added references_set-stars (agentSetReferenceStars): Reference 1-5 star rating as the verified editor, offered only where references_decide is, same single-publication declaration, tenant check, exact version/revision check and next-version transaction; a star on a pending Reference accepts it as in the newsroom. Rebased on develop.",
       "created_at": "2026-12-07T13:20:59.958924Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e4c837a2-f890-41b5-8168-7b0cb225a0cd",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #2148 from AnthusAI/feat/PPY-427b05-mcp-reference-ratings (6f7d2e656).",
+      "created_at": "2026-12-08T21:39:45.046052Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-05T20:45:43.454522Z",
-  "updated_at": "2026-12-07T13:20:59.959406Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:39:45.165006Z",
+  "closed_at": "2026-12-08T21:39:45.164975Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
