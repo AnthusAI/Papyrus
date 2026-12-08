@@ -93,7 +93,7 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references list", "knowledge entities rename", "ops content list", "ops content publish", "stories create",
+    assert {"references register", "knowledge entities rename", "ops content list", "ops content publish", "stories create",
             "procedures policy", "analysis test", "site google-secrets", "editorial check"} <= routes
 
 
@@ -123,7 +123,7 @@ def test_help_after_other_arguments_is_still_help(forbidden_world, flag):
         ["ops", "content", "list", "articles", flag],
         ["ops", "content", "list", "articles", "--limit", "5", flag],
         ["references", "backfill-feed-keys", "--site", "a.anth.us", flag],
-        ["references", "list", "--backend", "cloud", flag],
+        ["references", "show", "--backend", "cloud", flag],
         ["--site", "a.anth.us", "stories", "move", "--story", "x", "--stage", "idea", flag],
     ):
         status, out, _ = run(cli.main, args)
@@ -142,7 +142,7 @@ def test_the_reported_cases(forbidden_world):
 
 def test_a_group_lists_its_commands(forbidden_world):
     for group, expected in (("ops", ["content", "corpora", "site"]), ("knowledge", ["entities", "wiki", "query"]),
-                            ("references", ["list", "search", "approve"])):
+                            ("references", ["show", "text", "approve"])):
         status, out, _ = run(cli.main, [group, "--help"])
         assert status == 0
         for name in expected:
@@ -157,8 +157,8 @@ def test_monitors_answer_help_without_running(forbidden_world):
 
 
 def test_help_needs_no_checkout_root(forbidden_world):
-    status, out, _ = run(cli.main, ["stories", "list", "--help"])
-    assert status == 0 and "Usage" in out
+    status, out, _ = run(cli.main, ["stories", "list", "--help"])   # served by the grammar now: its usage line starts with papyrus
+    assert status == 0 and out.startswith("papyrus stories list")
 
 
 @pytest.mark.parametrize("args", [["analysis", "bogus", "--help"], ["ops", "content", "bogus", "-h"], ["nonsense", "--help"],

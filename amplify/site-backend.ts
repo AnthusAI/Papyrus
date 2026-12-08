@@ -50,7 +50,7 @@ import { defineSiteData } from "./data/resource";
 import { agentPieces } from "./agents/pieces";
 import { enableItemStream } from "./agents/item-change-feed";
 import { allowChangeFeedRelay, enableFeedStreams } from "./agents/change-feeds";
-import { planFeeds, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
+import { FEED_STREAM_VIEW, planFeeds, tableStream, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
 import { addAgentsStack } from "./agents/stack";
 import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
 import { editorialChecks } from "./functions/editorial-checks/resource";
@@ -80,6 +80,7 @@ import { ConsoleChatResponderStack } from "./functions/console-chat-responder/re
 import { contentActions, contentActionsRequirements, setSiteFilesForContentActionsBundle } from "./functions/content-actions/resource";
 import { knowledgeQuery } from "./functions/knowledge-query/resource";
 import { wireReferenceWordIndex } from "./functions/reference-word-index/wire";
+import { allowSearchDocumentRead, allowSearchDocumentRelay, wireSearchDocument } from "./functions/search-document/wire";
 import { manageUserRole } from "./functions/manage-user-role/resource";
 import { tenantClaims } from "./functions/tenant-claims/resource";
 import { applyTenantSessionClaims } from "./auth/tenant-session-claims";
@@ -1075,6 +1076,25 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     }),
     bootstrapStage,
   );
+  // --- Ranked discovery (PPY-388a28): the search document ---
+  // `stories list/search` and `references list/search` read per-site derived objects under `search/v1/` in the storage bucket. A stream consumer keeps them current from the
+  // Item stream (a second reader there, with the Item change feed) and from the Reference stream (through the word index's consumer: no new reader). The tools function reads
+  // them. Only a site that runs the always-on feeds gets any of it (a dedicated site with a tenant id, not the first deploy); elsewhere the four tools are not offered.
+  if (itemStreamArn !== undefined) {
+    const referenceStreamArn = tableStream(backend, "Reference", FEED_STREAM_VIEW);
+    wireSearchDocument(backend, {
+      brandId: siteBackendIdentity.brandId,
+      tenantId: backendTenantId,
+      bucketName: storageBucket.bucketName,
+      bucketArn: storageBucket.bucketArn,
+      itemStreamArn,
+      apiId: backend.data.resources.graphqlApi.apiId as string,
+      graphqlUrl: backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string,
+    });
+    if (referenceStreamArn !== undefined) allowSearchDocumentRelay(referenceWordIndex.consumer, siteBackendIdentity.brandId, [referenceStreamArn]);
+    if (mcpTools) allowSearchDocumentRead(mcpTools.fn, storageBucket, { removeStories: true });
+  }
+  // --- end Ranked discovery ---
   // A signed-in admin reads the agent policy document's versions directly and changes it only through the agent-policy function, which refuses a credential that is not
   // a person's. A dedicated site only: both grants name every tenant's prefix, which a shared stack must not hold.
   if (tenancyMode !== "shared") {

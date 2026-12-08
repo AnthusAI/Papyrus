@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -43,37 +44,56 @@ def _run(context, function, flags):
 
 @given('the signed-in site has rated Stories "a" with 2 stars, "b" with 5 stars, "c" unrated and "d" with 4 stars')
 def _stories(context):
-    context.client = support.Client(*[support.story(name, stars, _date(name)) for name, stars in (("a", 2), ("b", 5), ("c", None), ("d", 4))])
+    rows = [support.story(name, stars, _date(name)) for name, stars in (("a", 2), ("b", 5), ("c", None), ("d", 4))]
+    context.client = support.Client(*rows)
+    # `stories list` reads the search document; the stream consumer puts each head row there.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from ranked_discovery_support import SearchSite
+
+    context.search_site = SearchSite()
+    context.search_site.built()
+    for row in rows:
+        context.search_site.stream("Item", None, {**row, "headStageKey": row["stage"]})
+
+
+def _ask(context, *flags):
+    context.status, context.out, context.err = context.search_site.cli("stories", "list", "--json", *flags)
+    context.listed = json.loads(context.out)["result"]["stories"] if context.status == 0 else []
 
 
 @when("an editor lists the Stories")
 def _list(context):
-    _run(context, story_commands.stories_list, [])
+    _ask(context)
 
 
 @when('an editor lists the Stories with "{flags}"')
 def _list_with(context, flags):
-    _run(context, story_commands.stories_list, flags.split())
+    _ask(context, *flags.split())
 
 
-def _row(context, lineage):
-    return next(row for row in context.rows if row[1] == "list" and row[2] == lineage)
+@then('the Story "{lineage}" is listed with {stars:d} stars')
+def _listed_with(context, lineage, stars):
+    assert next(story for story in context.listed if story["lineageId"] == lineage)["starRating"] == stars, context.listed
 
 
-@then('the Story "{lineage}" is listed with {stars:d} stars from the source "{source}" and {votes:d} vote')
-@then('the Story "{lineage}" is listed with {stars:d} stars from the source "{source}" and {votes:d} votes')
-def _listed_with(context, lineage, stars, source, votes):
-    assert _row(context, lineage)[6:9] == [str(stars), source, str(votes)], context.rows
+@then('the Story "{lineage}" is listed unrated')
+def _listed_unrated(context, lineage):
+    assert next(story for story in context.listed if story["lineageId"] == lineage)["starRating"] is None, context.listed
 
 
 @then('only the Stories "{names}" are listed')
 def _only(context, names):
-    assert sorted(row[2] for row in context.rows[:-1]) == sorted(names.split(", ")), context.rows
+    assert sorted(story["lineageId"] for story in context.listed) == sorted(names.split(", ")), context.listed
 
 
 @then('the Stories are listed in the order "{names}"')
 def _order(context, names):
-    assert [row[2] for row in context.rows[:-1]] == names.split(", "), context.rows
+    assert [story["lineageId"] for story in context.listed] == names.split(", "), context.listed
+
+
+@then('the list is refused saying "{text}"')
+def _refused(context, text):
+    assert context.status != 0 and text in json.loads(context.out)["error"]["message"], (context.status, context.out)
 
 
 @when('an editor shows the Story "{lineage}"')

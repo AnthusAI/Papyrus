@@ -23,6 +23,7 @@ HELP_USAGE = "papyrus help"
 GUIDE_USAGE = "papyrus guide [--list | <topic>]"
 TOPIC = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 INTEGER = re.compile(r"-?\d+")
+NUMBER = re.compile(r"-?\d+(\.\d+)?")
 
 
 class CommandLineError(ValueError):
@@ -73,7 +74,7 @@ def _placeholder(rule: dict, name: str) -> str:
         return "TEXT"
     if "enum" in rule:
         return "|".join(rule["enum"])
-    return {"integer": "N", "object": "JSON", "string": "VALUE"}.get(rule["type"], "VALUE")
+    return {"integer": "N", "number": "N", "object": "JSON", "string": "VALUE"}.get(rule["type"], "VALUE")
 
 
 def verb_schema(verb: Verb, cli: bool = False) -> dict[str, Any]:
@@ -222,6 +223,10 @@ def _convert(spelling: str, rule: dict, raw: str, usage: str) -> Any:
         if not INTEGER.fullmatch(raw) or int(raw) < rule.get("minimum", int(raw)) or int(raw) > rule.get("maximum", int(raw)):
             raise CommandLineError("invalid_argument", f"{spelling} must be {_range(rule)}.", usage)
         return int(raw)
+    if kind == "number":
+        if not NUMBER.fullmatch(raw) or float(raw) < rule.get("minimum", float(raw)) or float(raw) > rule.get("maximum", float(raw)):
+            raise CommandLineError("invalid_argument", f"{spelling} must be a number" + (f" from {rule['minimum']} to {rule['maximum']}." if "minimum" in rule and "maximum" in rule else "."), usage)
+        return float(raw)
     if kind == "object":
         try:
             value = json.loads(raw)
@@ -333,6 +338,12 @@ def _arguments(verb: Verb, tokens: list[str], body: str | None, cli: bool = Fals
             continue
         name, equals, inline = token.lstrip("-").partition("=")
         if not token.startswith("--") or name not in spellings:
+            # --- ranked discovery (PPY-388a28): a flag an old command had and the new one dropped says so ---
+            from .grammar.search_verbs import RETIRED_FLAGS
+
+            if (verb.words, name) in RETIRED_FLAGS:
+                raise CommandLineError("unknown_flag", f"'--{name}' {RETIRED_FLAGS[(verb.words, name)]}", usage)
+            # --- end ranked discovery ---
             close = difflib.get_close_matches(name, list(spellings), n=1, cutoff=0.6)
             hint = f" Did you mean '--{close[0]}'?" if close else ""
             raise CommandLineError("unknown_flag", f"Unknown flag '{token.split('=', 1)[0]}'.{hint}", usage)

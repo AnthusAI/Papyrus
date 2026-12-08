@@ -5,9 +5,6 @@ from ..command_registry import Former, Group, Positional, Verb, ID, QUERY, REV_F
 GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links"), cli_migrated=True)
 
 VERBS: tuple[Verb, ...] = (
-    Verb("references:search", "references", "search", "Discover", "Find References by a phrase in the title or address.",
-         f"Find current References whose title or source address contains the phrase, in any case. Each hit shows its id, version-id and revision, star rating, curation status and the Cyclotron's predicted accept probability. A search that runs out of time returns partial results with a next-token. {PAGE_HELP}",
-         ('papyrus references search "climate bill" --limit 10',), positionals=(QUERY,)),
     Verb("references:show", "references", "show", "Discover", "Read one Reference with its version-id and revision.",
          "Read a current Reference: its title, source address, star rating, curation status and the Cyclotron's prediction. The version-id and revision it prints are what approve, reject, set-rating, clear-rating and set-section must quote.",
          ("papyrus references show ref-123",), positionals=(ID,)),
@@ -49,10 +46,9 @@ VERBS: tuple[Verb, ...] = (
          ('papyrus references unlink-concept ref-123 --concept "city council" --note "Not about the council"',), positionals=(ID,)),
 )
 
-# The second words the old dispatch still serves for this group until their own slices move them. ``search`` and ``list`` belong to the search slice, which
-# removes them from here when it moves them.
+# The second words the old dispatch still serves for this group until their own slices move them.
 LEGACY_ROUTES = (
-    "list", "search", "register", "link", "check-links", "request-delegation", "capture-transcripts", "repair-titles", "capture-thumbnails",
+    "register", "link", "check-links", "request-delegation", "capture-transcripts", "repair-titles", "capture-thumbnails",
     "curate-recent", "summaries", "summarize", "summarize-batch", "summary-cleanup-legacy", "quality", "title-subtitle",
     "accept-linked", "audit", "auto-accept", "auto-section", "backfill-corpus-storage-paths", "backfill-feed-keys", "backfill-medium", "backfill-monitor-deliveries",
     "backfill-public-fields", "backfill-publication-dates", "backfill-reviewed-feed-key", "backfill-vote-details", "backfill-word-index",

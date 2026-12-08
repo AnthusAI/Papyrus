@@ -22,6 +22,17 @@ LINEAGE = {"lineageId": STRING}
 VERSION = {**LINEAGE, "expectedCurrentVersionId": STRING}
 REVISION = {**VERSION, "expectedRevision": STRING}
 PAGE = {"limit": LIMIT, "nextToken": STRING}
+# --- ranked discovery (PPY-388a28) ---
+from .content_item_lifecycle import CONTENT_ITEM_STAGES, RETIRED_STAGE  # noqa: E402
+
+STAGE = {"type": "string", "enum": [*CONTENT_ITEM_STAGES, RETIRED_STAGE]}
+STORY_DISCOVERY = {"stage": STAGE, "status": STRING, "type": {"type": "string", "enum": ["article", "post"]}, "section": STRING, "minStars": STARS,
+                   "since": STRING, "includeArchived": {"type": "boolean"}, "language": STRING,
+                   "sort": {"type": "string", "enum": ["quality", "recent", "stars"]}, **PAGE}
+REFERENCE_DISCOVERY = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "section": STRING, "minStars": STARS,
+                       "minPrediction": {"type": "number", "minimum": 0, "maximum": 1}, "since": STRING,
+                       "sort": {"type": "string", "enum": ["quality", "recent", "stars", "prediction"]}, **PAGE}
+# --- end ranked discovery ---
 
 STORY_FLAG = {"lineageId": "story"}
 PROPOSAL_ID = {"id": STRING}
@@ -79,12 +90,11 @@ def _command(group: str, command: str, audience: str, handler: str, description:
 
 
 REGISTRY: tuple[RegisteredCommand, ...] = (
-    _command("references", "search", STAFF, "reference_search", "Find current References whose title or source address contains a phrase (any case). Each hit carries lineageId, id (the expectedCurrentVersionId for references_decide and references_set-stars), updatedAt (also revision: the expectedRevision), starRating, curationStatus, sourceUri, title and the Cyclotron prediction (predictedAcceptProbability). A search that runs past its time budget returns partial: true and a nextToken; call again with it to keep searching.", {"query": STRING}, PAGE,
-             signed_in_only=True, operator_extra={"show": {"type": "string", "enum": ["unrated", "rated", "accepted", "rejected", "all"]}, "cursor": STRING}),
+    _command("references", "search", STAFF, "reference_search", "Find References by the words in their title, authors, address, summary or captured text, best first. Every word must appear; each hit says whether it matched in the title or the text. By default human star ratings, the Cyclotron's predicted accept probability and freshness count together; sort picks one order. Each hit carries lineageId, id (the expectedCurrentVersionId for references_decide and references_set-stars), updatedAt (the expectedRevision), starRating, status, sourceUri, title and the prediction. Served from the site's search document.", {"query": STRING}, REFERENCE_DISCOVERY),
     _command("references", "show", STAFF, "reference_get", "Read a current Reference: lineageId, id (the expectedCurrentVersionId for references_decide and references_set-stars), updatedAt (also revision: the expectedRevision), starRating, curationStatus, sourceUri, title and the Cyclotron prediction (predictedAcceptProbability, predictionDecidedAt).", LINEAGE),
     _command("references", "concept-search", STAFF, "concept_search", "Find concepts matching a phrase, or list them all.", {}, {"query": STRING, "list": {"type": "boolean"}, **PAGE}),
     _command("references", "concept-get", STAFF, "concept_get", "Read a concept.", {"id": STRING}),
-    _command("stories", "search", STAFF, "story_search", "Find current Stories whose title, headline, subtitle, blurb or text contain a phrase (any case), newest first. Spiked and retired Stories are left out unless includeInactive is true. Translations are left out unless language names their language (for example es-419) or is all. A search that runs past its time budget returns the matches so far with partial: true and a nextToken; call again with it to keep searching older Stories.", {"query": STRING}, {**PAGE, "includeInactive": {"type": "boolean"}, "language": STRING}),
+    _command("stories", "search", STAFF, "story_search", "Find Stories by the words in their title, headline, dek, subtitle, blurb, address or text, best first. Every word must appear; each hit says whether it matched in the title or the text. By default human star ratings and freshness count together; sort picks one order. Spiked and retired Stories are left out unless includeArchived is true. Translations are left out unless language names their language (for example es-419) or is all. Served from the site's search document.", {"query": STRING}, STORY_DISCOVERY),
     _command("stories", "show", STAFF, "story_get", "Read the current version of a Story with its editorial metadata, linked References and Concepts. Pass version to read one saved version's text instead.", LINEAGE, {"version": {"type": "integer", "minimum": 1}}, cli_flag_aliases=STORY_FLAG,
              operator_extra={"bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
     _command("stories", "versions", STAFF, "story_versions", "List a Story's saved versions: who saved each, when, why and where it stood, without the text (read a version's text with stories_show and version).", LINEAGE, cli_flag_aliases=STORY_FLAG),
@@ -150,6 +160,10 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("knowledge", "relations-list", STAFF, "knowledge_relations_list", "List relations between Concepts.", {},
              {"state": {"type": "string", "enum": ["proposed", "accepted", "rejected", "all"]}, "concept": STRING, **PAGE}, operator_extra={"all": {"type": "boolean"}}, named_tool=False),
     # --- end references and knowledge ---
+    # --- ranked discovery (PPY-388a28): reached only through the grammar ---
+    _command("stories", "list", STAFF, "story_list", "List Stories best first, from the site's search document.", None, STORY_DISCOVERY, named_tool=False),
+    _command("references", "list", STAFF, "reference_list", "List References best first, from the site's search document.", None, REFERENCE_DISCOVERY, named_tool=False),
+    # --- end ranked discovery ---
     _command("reader", "comment", READER, "reader_comment", "Comment on a subject under the site's reader policy.",
              {"subject": STRING, "body": STRING}, {"parent": STRING, "ratingContext": {"type": "object"}}, cli_available=False, writes="writes"),
     _command("reader", "submit", READER, "reader_submit", "Submit a link under the site's reader policy.",
@@ -281,12 +295,23 @@ STALE = "Quote the --version-id and --revision that show printed for it; a stale
 # One module per group under papyrus_content/grammar; a new group is a new file and one line here. The order is the display order of Layer 1 within a job.
 from .grammar import (  # noqa: E402
     today as _today, references as _references, reviews as _reviews, stories as _stories, assignments as _assignments, knowledge as _knowledge,
-    sites as _sites,
+    sites as _sites, search_verbs as _search_verbs,
+    system as _system,
 )
 
 # today leads Daily & Discovery; sites sits under System & Navigation, ahead of help and guide.
-_GROUP_MODULES = (_today, _references, _reviews, _stories, _assignments, _knowledge, _sites)
-GROUPS: tuple[Group, ...] = tuple(module.GROUP for module in _GROUP_MODULES)
+_GROUP_MODULES = (
+    _today,
+    _references,
+    _reviews,
+    _stories,
+    _assignments,
+    _knowledge,
+    _sites,
+    _system,
+    _search_verbs,   # verbs only (no GROUP): stories list/search, references list/search (PPY-388a28)
+)
+GROUPS: tuple[Group, ...] = tuple(module.GROUP for module in _GROUP_MODULES if hasattr(module, "GROUP"))   # a verbs-only module has no GROUP
 GRAMMAR: tuple[Verb, ...] = tuple(verb for module in _GROUP_MODULES for verb in module.VERBS)
 
 GROUPS_BY_NAME = {group.name: group for group in GROUPS}
@@ -305,10 +330,12 @@ CLI_GROUPS = frozenset(group.name for group in GROUPS if group.cli_migrated)
 FORMER_BY_WORDS = {tuple(former.old.split()): former for module in _GROUP_MODULES for former in getattr(module, "FORMER", ())}
 FORMER_FIRST_WORDS = frozenset(words[0] for words in FORMER_BY_WORDS)
 TEXT_RENDERERS = {words: render for module in _GROUP_MODULES for words, render in getattr(module, "TEXT_RENDERERS", {}).items()}
-GRAMMAR_CLI_ROUTES = frozenset(verb.route for verb in GRAMMAR if verb.route and GROUPS_BY_NAME[verb.noun].cli_migrated)
+# Verbs the CLI runs through the grammar although their group has not moved yet: a module lists them in CLI_VERBS (the ranked list and search verbs).
+CLI_VERB_PATHS = frozenset(verb.path for module in _GROUP_MODULES for verb in getattr(module, "CLI_VERBS", ()))
+GRAMMAR_CLI_ROUTES = frozenset(verb.route for verb in GRAMMAR if verb.route and (GROUPS_BY_NAME[verb.noun].cli_migrated or verb.path in CLI_VERB_PATHS))
 # Second words a migrated group still serves through the old dispatch until they are migrated: {group: ("pull", "suggest-links")}.
 LEGACY_ROUTES: dict[str, tuple[str, ...]] = {module.GROUP.name: tuple(getattr(module, "LEGACY_ROUTES", ())) for module in _GROUP_MODULES
-                                             if module.GROUP.cli_migrated and getattr(module, "LEGACY_ROUTES", ())}
+                                             if hasattr(module, "GROUP") and module.GROUP.cli_migrated and getattr(module, "LEGACY_ROUTES", ())}
 LEGACY_ROUTE_WORDS = frozenset((group, word) for group, words in LEGACY_ROUTES.items() for word in words)
 
 GENERATED_CLI_COMMANDS = tuple(command for command in REGISTRY if command.cli_available and not command.cli_native and command.route not in GRAMMAR_CLI_ROUTES)

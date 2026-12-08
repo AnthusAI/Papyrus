@@ -174,8 +174,8 @@ For routine reference curation, use the operator runbook:
 Common curation command recipes:
 
 ```bash
-# List candidate references (newest first)
-poetry run papyrus references list --corpus-key <key> --status accepted --limit 25
+# List candidate references, best first (from the site's search document)
+poetry run papyrus references list --status accepted --limit 25
 
 # Curate one specific reference (dry-run)
 poetry run papyrus references curate-recent --corpus-key <key> --reference <reference-lineage-id> --dry-run --json

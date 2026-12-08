@@ -63,13 +63,7 @@ def render_story_next(command: RegisteredCommand, result: dict[str, Any]) -> lis
     return story_next_rows(result)
 
 
-def render_reference_search(command: RegisteredCommand, result: dict[str, Any]) -> list[str]:
-    from .references_search_cli import summarize
-
-    return [summarize(result)]
-
-
-TAB_RENDERERS = {"references:search": render_reference_search, "stories:versions": render_story_versions, "stories:next": render_story_next, "stories:set-stars": render_story_stars, "assignments:list": render_assignments_list, "assignments:show": render_assignment_show, "reviews:list": render_reviews_list,
+TAB_RENDERERS = {"stories:versions": render_story_versions, "stories:next": render_story_next, "stories:set-stars": render_story_stars, "assignments:list": render_assignments_list, "assignments:show": render_assignment_show, "reviews:list": render_reviews_list,
                  "reviews:show": render_review, "stories:show": render_story_show, "reviews:answer": render_review}
 
 
@@ -94,6 +88,13 @@ def arguments_from_options(command: RegisteredCommand, options: dict[str, Any]) 
                     raise ValueError
             except (TypeError, ValueError) as error:
                 raise ValueError(f"--{flag} must be a whole number" + (f" from {rule['minimum']} to {rule['maximum']}." if "minimum" in rule and "maximum" in rule else ".")) from error
+        elif rule["type"] == "number":
+            try:
+                value = float(value)
+                if "minimum" in rule and "maximum" in rule and not rule["minimum"] <= value <= rule["maximum"]:
+                    raise ValueError
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"--{flag} must be a number" + (f" from {rule['minimum']} to {rule['maximum']}." if "minimum" in rule and "maximum" in rule else ".")) from error
         elif rule["type"] == "object":
             value = json.loads(value)
         elif rule["type"] == "boolean":

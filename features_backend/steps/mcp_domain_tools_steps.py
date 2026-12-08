@@ -137,10 +137,10 @@ def declared_other_tenant_site(context):
 def tenant_handler(context, declared):
     import os
     context.handler = private_handler()
-    context.saved_environment = {key: os.environ.get(key) for key in ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")}
+    context.saved_environment = {key: os.environ.get(key) for key in ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_SEARCH_DOCUMENT_BUCKET")}
     saved = dict(context.saved_environment)
     context.add_cleanup(lambda: [os.environ.pop(key, None) if value is None else os.environ.__setitem__(key, value) for key, value in saved.items()])
-    os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_TENANT_ID": "account", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT": "true"})
+    os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_TENANT_ID": "account", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT": "true", "PAPYRUS_SEARCH_DOCUMENT_BUCKET": "search-bucket"})
     if declared:
         os.environ["PAPYRUS_SINGLE_PUBLICATION_BACKEND"] = "true"
     else:
@@ -363,9 +363,27 @@ def connect(context, site):
     context.staff = StaffReads(site)
 
 
+def connect_document(context, rows=(), references=(), tenant=""):
+    """The search document those rows would produce, read through the real reader; the Stories and References are written by the stream consumer."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from ranked_discovery_support import SearchSite
+
+    site = SearchSite(tenant=tenant)
+    for row in rows:
+        site.stream("Item", None, {**row, "headStageKey": row["stage"]})
+    for row in references:
+        site.stream("Reference", None, {**row, "feedStateKey": "feed#pending"})
+    site.built()
+    context.search_site = site
+    context.principal = Principal("staff", "editor")
+    context.staff = site.staff()
+
+
 @given('an editor connected to a site with a searchable Story')
 def searchable_story(context):
-    connect(context, StoryTable([story_row(1, title="Example"), story_row(2, title="Example two"), story_row(3, title="Example three")]))
+    connect_document(context, [story_row(1, title="Example"), story_row(2, title="Example two"), story_row(3, title="Example three")])
 
 
 @when('the editor searches for the Story with a page size of two')
@@ -561,7 +579,7 @@ def pending_publish_request(context):
 def oldest_match(context):
     rows = [story_row(n) for n in range(1, 121)]
     rows[-1]["title"] = "An AGENT story"
-    connect(context, StoryTable(rows))
+    connect_document(context, rows)
 
 
 @when('the editor searches for a word in any letter case')
@@ -577,7 +595,7 @@ def match_without_token(context):
 
 @given('an editor connected to a site with a published, a spiked and a retired Story that match')
 def inactive_stories(context):
-    connect(context, StoryTable([story_row(1), story_row(2, stage="spiked"), story_row(3, stage="retired")]))
+    connect_document(context, [story_row(1), story_row(2, stage="spiked"), story_row(3, stage="retired")])
 
 
 @when('the editor searches for the Stories')
@@ -590,9 +608,9 @@ def only_published(context):
     assert [row["lineageId"] for row in context.result["stories"]] == ["s1"]
 
 
-@when('the editor searches for the Stories including inactive ones')
+@when('the editor searches for the Stories including archived ones')
 def search_inactive(context):
-    context.result = call_tool(context.principal, "stories_search", {"query": "story", "includeInactive": True}, staff=context.staff)
+    context.result = call_tool(context.principal, "stories_search", {"query": "story", "includeArchived": True}, staff=context.staff)
 
 
 @then('all three Stories are listed')
@@ -739,51 +757,28 @@ def search_nothing(context):
 
 @then('the result holds no Stories and no continuation token')
 def nothing_found(context):
-    assert context.result == {"stories": [], "nextToken": None}
+    assert context.result["stories"] == [] and context.result["nextToken"] is None and context.result["total"] == 0
 
 
-class Ticks:
-    """A clock that moves one second each time it is read."""
-
-    def __init__(self):
-        self.now = 0.0
-
-    def __call__(self):
-        self.now += 1.0
-        return self.now
-
-
-@given('an editor connected to a site of many Stories whose search budget is spent after one page')
-def budget_site(context):
+@given('an editor connected to a site of many Stories whose oldest two match')
+def many_stories(context):
     rows = [story_row(n) for n in range(1, 61)]
     rows[-1]["title"] = "An AGENT story"
     rows[-2]["title"] = "Another AGENT story"
-    connect(context, StoryTable(rows))
-    context.staff.clock = Ticks()
-    context.staff.scan_budget = 20.0
+    connect_document(context, rows)
 
 
-@when('the editor searches for a phrase that only the oldest Stories contain')
+@when('the editor searches for a phrase that only the oldest Stories contain with a page size of one until it is done')
 def search_oldest(context):
-    context.result = call_tool(context.principal, "stories_search", {"query": "agent"}, staff=context.staff)
-
-
-@then('the result is partial with a continuation token and a note')
-def partial_result(context):
-    assert context.result["partial"] is True and context.result["nextToken"] and context.result["note"]
-    assert context.result["stories"] == []
-
-
-@when('the editor searches again with that continuation token until it is done')
-def search_until_done(context):
-    context.found = []
-    result = context.result
-    for _ in range(20):
+    context.found, token = [], None
+    while True:
+        arguments = {"query": "agent", "limit": 1, **({"nextToken": token} if token else {})}
+        result = call_tool(context.principal, "stories_search", arguments, staff=context.staff)
+        assert result["stories"], "a page was empty while a token was offered"
         context.found += [row["lineageId"] for row in result["stories"]]
-        if not result["nextToken"]:
+        token = result["nextToken"]
+        if not token:
             break
-        context.staff.clock = Ticks()
-        result = call_tool(context.principal, "stories_search", {"query": "agent", "nextToken": result["nextToken"]}, staff=context.staff)
 
 
 @then('the oldest Stories are found')
@@ -793,9 +788,9 @@ def oldest_found(context):
 
 @given('an editor connected to a site with an original Story and a Spanish and a Chinese translation of it')
 def translated_site(context):
-    connect(context, StoryTable([story_row(1, title="Translated story", language="en"),
-                                 story_row(2, title="Historia traducida story", language="es-419", sourceLineageId="s1"),
-                                 story_row(3, title="Translated story zh", language="zh-Hans", sourceLineageId="s1")]))
+    connect_document(context, [story_row(1, title="Translated story", language="en"),
+                                story_row(2, title="Historia traducida story", language="es-419", sourceLineageId="s1"),
+                                story_row(3, title="Translated story zh", language="zh-Hans", sourceLineageId="s1")])
 
 
 @then('only the original is listed')
@@ -824,28 +819,19 @@ def reference_row(n, **fields):
             "predictionDecidedAt": "2026-12-01T00:00:00.000Z", "tenantId": "account", **fields}
 
 
-class ReferenceList:
-    tenant_id = "account"
-
-    def __init__(self, rows):
-        self.rows = rows
-
-    def graphql(self, query, variables):
-        assert "SearchReferences" in query
-        return {"listReferences": {"items": self.rows, "nextToken": None}}
-
-
 @when('the editor searches References for the title in another letter case')
 def search_references(context):
-    context.staff = StaffReads(ReferenceList([reference_row(7, title="Zebra Migration"), reference_row(8, title="Zebra elsewhere", tenantId="another-account")]), single_publication=True)
+    connect_document(context, references=[reference_row(7, title="Zebra Migration"), reference_row(8, title="Zebra elsewhere", tenantId="another-account")], tenant="account")
+    context.staff.single_publication = True
+    context.staff.client.tenant_id = "account"
     context.result = call_tool(context.principal, "references_search", {"query": "ZEBRA"}, staff=context.staff)
 
 
 @then('the Reference hit carries its version, revision, rating, curation status, source address and prediction')
 def reference_hit(context):
     hit = context.result["references"][0]
-    assert (hit["lineageId"], hit["id"], hit["updatedAt"], hit["revision"]) == ("r7", "r7-v1", "2026-12-01T00:07:00.000Z", "2026-12-01T00:07:00.000Z")
-    assert (hit["starRating"], hit["curationStatus"], hit["sourceUri"], hit["predictedAcceptProbability"]) == (2, "pending", "https://example.org/7", 0.8)
+    assert (hit["lineageId"], hit["id"], hit["updatedAt"]) == ("r7", "r7-v1", "2026-12-01T00:07:00.000Z")
+    assert (hit["starRating"], hit["status"], hit["sourceUri"], hit["prediction"]) == (2, "pending", "https://example.org/7", 0.8)
 
 
 @then('a Reference stamped for another publication is not in the results')
@@ -853,27 +839,18 @@ def other_tenant_reference_absent(context):
     assert [hit["lineageId"] for hit in context.result["references"]] == ["r7"]
 
 
-class PagedReferences:
-    tenant_id = "account"
-
-    def graphql(self, query, variables):
-        number = int(variables["nextToken"] or 0)
-        return {"listReferences": {"items": [reference_row(number % 50 + 1, title="Unrelated")], "nextToken": str(number + 1)}}
-
-
-@given('an editor connected to a tenant-scoped site that declares one publication with many References and no time left')
-def many_references(context):
-    context.principal = Principal("staff", "editor")
-    context.staff = StaffReads(PagedReferences(), single_publication=True)
-    context.staff.clock = Ticks()
-    context.staff.scan_budget = 0.5
+@given('an editor connected to a tenant-scoped site that declares one publication with three matching References')
+def three_references(context):
+    connect_document(context, references=[reference_row(n, title=f"Match {n}") for n in (1, 2, 3)], tenant="account")
+    context.staff.single_publication = True
+    context.staff.client.tenant_id = "account"
 
 
-@when('the editor searches References for a phrase none contains')
-def search_references_none(context):
-    context.result = call_tool(context.principal, "references_search", {"query": "no such phrase"}, staff=context.staff)
+@when('the editor searches References with a page size of two')
+def search_references_paged(context):
+    context.result = call_tool(context.principal, "references_search", {"query": "match", "limit": 2}, staff=context.staff)
 
 
-@then('the search is partial with a continuation token')
-def reference_partial(context):
-    assert context.result["partial"] is True and context.result["nextToken"] and context.result["references"] == []
+@then('the result holds two References and a continuation token')
+def reference_page(context):
+    assert len(context.result["references"]) == 2 and context.result["nextToken"] and context.result["total"] == 3

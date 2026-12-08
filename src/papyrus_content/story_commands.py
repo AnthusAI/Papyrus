@@ -753,33 +753,6 @@ def story_show_rows(result: dict) -> list[str]:
     return rows
 
 
-def stories_list(flags: list[str]) -> None:
-    """papyrus stories list [--stage <stage>] [--section <id|slug|name>] [--type article|post] [--stars N | --min-stars N | --max-stars N]
-    [--sort updated|stars|rank] [--bucket day|week|none] [--limit N]
-
-    Read only. Every Story of the stage (or of every board stage), one line each, whether it is still a draft or already published: the same Stories the Stories
-    board shows (a replaced, superseded version is never a Story of its own). The last line is `stories list N of TOTAL`: --limit N (default 50) prints the
-    first N, so a TOTAL above N means more exist; raise --limit to see them. One line per Story: stories, list, lineage id (the id `stories show --story` takes), stage, section, title, then the signals the layouts use:
-    stars (the effective quality rating, 0 unrated), source (editor|none), votes, bucket (the rolling window, week:0 is the last seven days), type, words,
-    published (last-published date). Without --stage it lists every board stage except spiked and held. --sort updated (default) is newest change first;
-    --sort stars is rated high to low, unrated last; --sort rank is what the Articles and Posts page shows first (newest bucket first, rated Stories first
-    inside it): it uses the projection's own ranking code with the site's default bucket, or --bucket. --stars 0 finds unrated Stories; --min-stars and
-    --max-stars match rated Stories only. Ratings are private newsroom data."""
-    from .story_signals import list_stories, optional_stars
-
-    options = parse_options(flags)
-    limit = int(normalize_string(options.get("limit")) or 50)
-    client, _ = create_authoring_client()
-    stories, total = list_stories(
-        client, stage=normalize_string(options.get("stage")), section=normalize_string(options.get("section")), story_type=normalize_string(options.get("type")),
-        stars=optional_stars(options, "stars"), min_stars=optional_stars(options, "min-stars"), max_stars=optional_stars(options, "max-stars"),
-        sort=normalize_string(options.get("sort")) or "updated", bucket=normalize_string(options.get("bucket")), limit=limit)
-    for story in stories:
-        print("\t".join(["stories", "list", str(story["lineageId"]), story["stage"], story["section"], story["title"], str(story["stars"]), story["source"],
-                         str(story["votes"]), story["bucket"], story["type"], str(story["words"]), story["published"]]))
-    print(f"stories\tlist\t{len(stories)} of {total}")
-
-
 def operator_story_next(client, lineage_id: str) -> dict:
     from .newsroom_process import Procedure, resolve
     from .story_checklist import progress_text, read_steps, steps_for_display, summary_of

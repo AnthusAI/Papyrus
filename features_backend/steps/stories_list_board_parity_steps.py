@@ -1,35 +1,35 @@
-"""Steps for features_backend/stories/stories-list-board-parity.feature. The client is an in-memory fake; nothing leaves the process."""
+"""Steps for features_backend/stories/stories-list-board-parity.feature. The search document is in memory, written by the real stream consumer; nothing leaves the process."""
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
-from unittest import mock
 
 from behave import given, then, when
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom" / "tests"):
-    if str(entry) not in sys.path:
-        sys.path.insert(0, str(entry))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ranked_discovery_support import SearchSite  # noqa: E402
 
-import test_cli_reads as support  # noqa: E402
-from papyrus_content import story_commands  # noqa: E402
+from papyrus_content.search_document.fakes import story_row  # noqa: E402
 
 
 def row(lineage, version, state, stage, updated):
-    made = support.story(lineage, stage, updated=updated, type="article")
-    made.update(id=f"{lineage}-v{version}", versionNumber=version, versionState=state, title=f"Title {lineage} v{version}")
-    return made
+    """A stored version: the head carries the head stage key (current or draft); a replaced version does not."""
+    return story_row(lineage, version=version, stage=stage, head=state != "superseded", versionState=state, title=f"Title {lineage} v{version}", updatedAt=f"{updated}T10:00:00Z")
 
 
 def _use(context, *rows):
-    context.client = support.Client({"Item": list(rows), "NewsroomSection": [{"id": "news", "title": "News Desk"}]})
+    site = context.search_site = SearchSite()
+    site.built()
+    for stored in rows:
+        site.stream("Item", None, stored)
 
 
 def _list(context, *flags):
-    with mock.patch.object(story_commands, "create_authoring_client", return_value=(context.client, {})):
-        context.lines = [line.split("\t") for line in support.run(story_commands.stories_list, list(flags)).splitlines()]
+    status, out, err = context.search_site.cli("stories", "list", "--json", *flags)
+    assert status == 0, err
+    context.result = json.loads(out)["result"]
 
 
 @given("a newsroom with a draft Story in the idea stage and a published Story")
@@ -45,6 +45,9 @@ def _(context):
 @given("a newsroom with a Story that has a published version and a newer draft in the same stage")
 def _(context):
     _use(context, row("a", 1, "current", "copywriting", "2026-11-01"), row("a", 2, "draft", "copywriting", "2026-11-02"))
+    # The older version was the head until the draft was saved: the stream carries its loss of the head key.
+    older = row("a", 1, "current", "copywriting", "2026-11-01")
+    context.search_site.stream("Item", {**older, "headStageKey": "copywriting"}, older)
 
 
 @given("a newsroom with three draft Stories in the idea stage")
@@ -72,35 +75,31 @@ def _(context):
     _list(context, "--stage", "idea", "--limit", "2")
 
 
-def _stories(context):
-    return [line for line in context.lines if len(line) > 3]
-
-
 @then("the draft Story is listed once")
 def _(context):
-    assert [line[2] for line in _stories(context)] == ["fresh"], context.lines
+    assert [story["lineageId"] for story in context.result["stories"]] == ["fresh"], context.result
 
 
 @then("the total says one of one")
 def _(context):
-    assert context.lines[-1] == ["stories", "list", "1 of 1"], context.lines
+    assert len(context.result["stories"]) == 1 and context.result["total"] == 1 and context.result["nextToken"] is None, context.result
 
 
 @then("the Story is listed once, as its second version")
 def _(context):
-    assert [(line[2], line[5]) for line in _stories(context)] == [("a", "Title a v2")], context.lines
+    assert [(story["lineageId"], story["title"]) for story in context.result["stories"]] == [("a", "Title a v2")], context.result
 
 
 @then("its first version is not listed")
 def _(context):
-    assert all(line[5] != "Title a v1" for line in _stories(context))
+    assert all(story["title"] != "Title a v1" for story in context.result["stories"])
 
 
 @then("the Story is listed once, as the newer draft")
 def _(context):
-    assert [(line[2], line[5]) for line in _stories(context)] == [("a", "Title a v2")], context.lines
+    assert [(story["lineageId"], story["title"], story["id"]) for story in context.result["stories"]] == [("a", "Title a v2", "a-v2")], context.result
 
 
 @then("two Stories are listed and the total says two of three")
 def _(context):
-    assert len(_stories(context)) == 2 and context.lines[-1] == ["stories", "list", "2 of 3"], context.lines
+    assert len(context.result["stories"]) == 2 and context.result["total"] == 3 and context.result["nextToken"], context.result

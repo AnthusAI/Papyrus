@@ -117,6 +117,7 @@ def test_publish_request_needs_deployed_capability_and_unscoped_backend(monkeypa
 def _tenant_tools(monkeypatch, *, decisions, declared):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
+    monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")   # the search tools are offered only on a site that has the document
     for name, on in (("PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", decisions), ("PAPYRUS_SINGLE_PUBLICATION_BACKEND", declared)):
         monkeypatch.setenv(name, "true") if on else monkeypatch.delenv(name, raising=False)
     result = module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
@@ -315,3 +316,77 @@ def test_site_names_come_from_the_environment(monkeypatch):
     monkeypatch.delenv("PAPYRUS_SITE_HOST")
     monkeypatch.delenv("PAPYRUS_SITE_ID")
     assert unified_call("papyrus", command="help", site="news.example")["structuredContent"]["error"]["message"] == "This server serves one site; omit --site."
+
+
+# --- ranked discovery (PPY-388a28) ---------------------------------------------------------------------------------------------------------------
+
+def _jwt(claims):
+    import base64
+    import json
+
+    encode = lambda value: base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip("=")
+    return f"{encode({'alg': 'none'})}.{encode(claims)}.signature"
+
+
+def test_discovery_tools_need_the_search_document_bucket(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+    monkeypatch.delenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", raising=False)
+    assert not {"stories_search", "references_search"} & set(listed())
+    for command in ("stories list", "stories search school", "references list", "references search school"):
+        assert unified_call("papyrus", command=command)["structuredContent"]["error"]["code"] == "unavailable"
+    monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
+    assert {"stories_search", "references_search"} <= set(listed())
+
+
+def test_groups_come_from_the_id_token(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+    assert module.id_token_groups(_jwt({"cognito:groups": ["editor", "reader"]})) == {"editor", "reader"}
+    assert module.id_token_groups(_jwt({"cognito:groups": "[admin]"})) == {"admin"}
+    assert module.id_token_groups(_jwt({})) == frozenset() and module.id_token_groups("not a token") == frozenset()
+    seen = []
+    monkeypatch.setattr(module.StaffReads, "story_list", lambda self, principal, **arguments: seen.append(set(self.groups)) or {"stories": []})
+    event = {"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": _jwt({"cognito:groups": ["editor"]})}, "name": "papyrus",
+             "arguments": {"command": "stories list"}}
+    assert module.handler(event, None)["structuredContent"] == {"ok": True, "result": {"stories": []}} and seen == [{"editor"}]
+
+
+def test_a_caller_without_the_editor_or_admin_group_is_refused(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+
+    class Reader:
+        def built(self):
+            return {"counts": {}}
+
+        def entries(self, kind):
+            return []
+
+        def document_updated_at(self, kind):
+            return None
+    monkeypatch.setattr(module, "reader_from_environment", lambda: Reader())
+    monkeypatch.setattr(module.StaffReads, "_reference_scope", lambda self: None)
+    import papyrus_content.mcp_discovery as discovery
+    monkeypatch.setattr(discovery, "primary_language_of", lambda client: "en")
+    event = {"operation": "call", "principal": {"kind": "staff", "subject": "someone", "idToken": _jwt({"cognito:groups": ["reader"]})}, "name": "papyrus",
+             "arguments": {"command": "stories list"}}
+    answer = module.handler(event, None)
+    assert answer["isError"] and answer["structuredContent"]["error"]["code"] == "forbidden" and "editors and admins" in answer["structuredContent"]["error"]["message"]
+
+
+def test_tenant_gating_covers_references_list(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
+    monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
+    monkeypatch.delenv("PAPYRUS_SINGLE_PUBLICATION_BACKEND", raising=False)
+    monkeypatch.setattr(module.StaffReads, "reference_list", lambda self, principal, **arguments: {"references": []})
+    assert unified_call("papyrus", command="references list")["structuredContent"]["error"]["code"] == "unavailable"
+    monkeypatch.setenv("PAPYRUS_SINGLE_PUBLICATION_BACKEND", "true")
+    assert unified_call("papyrus", command="references list")["structuredContent"] == {"ok": True, "result": {"references": []}}

@@ -74,10 +74,6 @@ _ENTRIES = dict([
      "[--json]", "both", "reads", ""),
   _e("automations acknowledge", "Take one run off the attention list (clears its attention key; the run stays as history).",
      "--run RUN_ID [--dry-run] [--json]", "both", _DRY, ""),
-  _e("references list", "List References, newest first (no stars filter: use `references search` or `stories list --min-stars`).",
-     "[--status pending|accepted|rejected] [--order newest] [--limit N] [--corpus-key KEY] [--backend local|cloud]", "both", "reads", "find"),
-  _e("references search", "Find References by words and meaning, rated or not, accepted or not.",
-     "\"plain words\" [--show unrated|rated|accepted|rejected|all] [--limit N] [--cursor CURSOR] [--site HOST] [--json]", "editor", "reads", "find"),
   _e("references register", "Register a Reference in the local pod only (a developer's Kanbus pod; it does not touch a site).",
      "[--url URL] [--title TEXT] [--status pending] [--why TEXT] [--story ID] [--corpus-key KEY] [--id ID] [--backend local|cloud]", "operator", "writes", ""),
   # ---- references: file from URLs ---------------------------------------------------------------------------------
@@ -108,9 +104,6 @@ _ENTRIES = dict([
   _e("references queue-predictions", "Queue a Cyclotron prediction for every pending Reference that has none.", "(--site KEY | --corpus-key KEY[,KEY...]) [--dry-run]", "operator", _DRY, ""),
   _e("references list-predictions", "List Cyclotron predictions for a corpus's References.", "--corpus-key KEY [--status STATUS] [--limit N] [--category-set ID] [--config STEERING.yml]", "operator", "reads", ""),
   # ---- stories ----------------------------------------------------------------------------------------------------
-  _e("stories list", "List the Stories (each one's newest version, drafts included) of a stage, newest change first; the first column is the lineage id every other `stories` command takes.",
-     "[--stage STAGE] [--section ID|SLUG|NAME] [--type article|post] [--stars N | --min-stars N | --max-stars N] [--sort updated|stars|rank] [--bucket day|week|none] [--limit N]",
-     "both", "reads", "find"),
   _e("stories show", "Show one Story: headline, signals, stage moves, its References and notes.",
      "--story LINEAGE [--bucket day|week|none] [--json]", "both", "reads", "find"),
   _e("stories versions", "List a Story's saved versions (`LINEAGE-vN`); `ops content publish --id` takes one of these.", "--story LINEAGE", "both", "reads", "write-story"),

@@ -3,8 +3,9 @@ Feature: `papyrus stories list` lists the same Stories the Stories board shows
   An editor or an AI agent asks `papyrus stories list --stage <stage>` what is in a column before filing something new or moving it. The list
   must answer for every Story of that stage, however it was filed, and show one line per Story. A Story's newest version is its head: it is
   `current` once it has been published and `draft` until then, so every Story filed from the CLI or the console and not yet published is a
-  draft. An older version that was replaced is `superseded` and is never a Story of its own. The Stories board filters the same way. Nothing
-  here reaches a real site.
+  draft. An older version that was replaced is `superseded` and is never a Story of its own. The Stories board filters the same way. The list is
+  read from the site's search document, which holds one entry for each Story: its head version, put there by the stream. Held Stories are listed
+  by default; only spiked and retired ones wait for --include-archived. Nothing here reaches a real site.
 
   Scenario: A Story that was never published is listed in its stage
     Given a newsroom with a draft Story in the idea stage and a published Story

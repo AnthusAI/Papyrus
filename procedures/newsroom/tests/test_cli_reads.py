@@ -174,20 +174,6 @@ def list_stories(*flags):
         return run(story_commands.stories_list, list(flags))
 
 
-def test_stories_list_prints_lineage_ids_newest_first_without_spiked_or_system_pages():
-    lines = [line.split("\t") for line in list_stories().splitlines()]
-    assert [line[2] for line in lines[:-1]] == ["b", "a", "d"] and lines[0][3] == "reporting"
-
-
-def test_stories_list_filters_by_stage_and_by_section_name():
-    assert [line.split("\t")[2] for line in list_stories("--stage", "idea", "--section", "News Desk").splitlines()[:-1]] == ["a"]
-
-
-def test_stories_list_of_an_unknown_section_is_an_error():
-    with pytest.raises(ValueError, match="Unknown NewsroomSection"):
-        list_stories("--section", "nonsense")
-
-
 def test_assignments_show_prints_the_fields_and_the_events():
     client = Client({"Assignment": [{"id": "as-1", "status": "open", "assignmentTypeKey": "research.multi", "title": "Look", "queueKey": "q",
                                      "sectionKey": "news", "itemLineageId": "a", "assigneeKey": "someone"}],

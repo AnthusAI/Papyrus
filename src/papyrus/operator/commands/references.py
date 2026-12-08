@@ -11,23 +11,6 @@ REFERENCE_LIST_COLUMNS = ("kind", "status", "id", "title", "corpus", "url")
 ASSIGNMENT_LIST_COLUMNS = ("kind", "status", "id", "type", "title")
 
 
-def run_references_list(config: OperatorConfig, flags: list[str]) -> int:
-  options, _ = parse_operator_flags(flags)
-  backend_name = str(options.get("backend") or config.backend)
-  active_config = _with_overrides(config, options)
-  backend = create_backend(active_config)
-
-  limit = int(options.get("limit") or 25)
-  status = str(options.get("status") or "")
-  order = str(options.get("order") or "newest")
-  corpus_key = normalize_corpus_key(str(options.get("corpus-key") or resolve_default_corpus_key(active_config)))
-
-  rows = backend.list_references(corpus_key=corpus_key, limit=limit, status=status, order=order)
-  print(format_meta_line(backend=backend_name, corpusKey=corpus_key))
-  print_tabular(rows, columns=REFERENCE_LIST_COLUMNS)
-  return 0
-
-
 def run_assignments_list(config: OperatorConfig, flags: list[str]) -> int:
   options, _ = parse_operator_flags(flags)
   backend_name = str(options.get("backend") or config.backend)
@@ -80,8 +63,6 @@ def run_references_register(config: OperatorConfig, flags: list[str]) -> int:
 
 
 def accepted_flags_for(command: str) -> set[str]:
-  if command == "papyrus references list":
-    return {"--limit", "--status", "--order", "--corpus-key", "--backend"}
   if command == "papyrus references register":
     return {"--url", "--title", "--status", "--why", "--story", "--corpus-key", "--backend", "--id"}
   if command == "papyrus assignments list":

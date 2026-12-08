@@ -36,7 +36,7 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
   ]);
   const fn = new LambdaFunction(stack, 'ToolsFunction', {
     runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, handler: 'handler.handler', code,
-    timeout: Duration.seconds(25), memorySize: 256,
+    timeout: Duration.seconds(25), memorySize: 1024,   // the search document's entries (about 30,000 References) are held in memory
     environment: {
       ...siteApiEnvironment(options.endpoint),
       // The same site backend provisions the conditional draft mutation and Item transaction grant.
@@ -54,5 +54,5 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
   });
   fn.addPermission('SiteComputeInvoke', { principal: new ArnPrincipal(plan.invokerRoleArn), action: 'lambda:InvokeFunction' });
   if (options.reader && options.publication) options.reader.grantInvoke(fn);
-  return { functionArn: fn.functionArn };
+  return { functionArn: fn.functionArn, fn };
 }
