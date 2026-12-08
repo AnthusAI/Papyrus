@@ -1,0 +1,20 @@
+{
+  "id": "PPY-ca5d858f-c197-441b-9bae-cd4b8a3631dc",
+  "title": "Cut the time from a merged fix to live on Machines on Machines",
+  "description": "A one-line fix took about an hour to reach MoM on 2026-12-08. Done: release chains wait only for required checks; #2242 reuses green tests; #2241 caches pip bundles; #2245 renders only when render code changed; #2246 adds backend-synth and bump auto-merge; MoM ruleset 29050597 requires ci. Remaining: MoM #445 and #447 after the next bump; add synth to the MoM ruleset when #447 lands; measure the next releases against the 60-minute baseline. No larger build instances (Ryan: we can't spend a lot more on builds).",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T21:13:29.495930Z",
+  "updated_at": "2026-12-08T21:13:29.673401Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
