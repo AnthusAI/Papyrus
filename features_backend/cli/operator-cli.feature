@@ -173,7 +173,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     And every listed reference should have status "accepted"
 
   # ---------------------------------------------------------------------------
-  # references show and references text moved to the papyrus grammar (PPY-617c64):
+  # references show and references text moved to the papyrus grammar:
   # features_backend/references/reference-curation-grammar.feature and cli/cli-grammar-front-end.feature
   # ---------------------------------------------------------------------------
 
