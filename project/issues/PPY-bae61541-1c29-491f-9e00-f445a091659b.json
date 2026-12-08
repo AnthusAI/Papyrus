@@ -3,7 +3,7 @@
   "title": "01 · Add the complete additive schema",
   "description": "First implementation. Specify old clients and legacy records in Gherkin first. Add optional provenance and only the event and disclosure storage required by the approved design. Match both schema definitions and input contracts, tenant authorization and backend grants. Prove previous clients can create/read during rollout, private data remains inaccessible to guests, history lookup is bounded, and no unneeded index ships.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -51,10 +51,17 @@
         "model": "GPT-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "e1a08f14-34ba-41db-baf1-726afab98995",
+      "author": "ryan",
+      "text": "Ryan approved the schema-first release. Implementation branch feature/PPY-bae615-spime-schema.",
+      "created_at": "2026-12-08T17:36:53.835632Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T17:22:38.420039Z",
-  "updated_at": "2026-12-08T17:33:01.845191Z",
+  "updated_at": "2026-12-08T17:36:53.836165Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
