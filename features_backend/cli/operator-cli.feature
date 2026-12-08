@@ -75,7 +75,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
 
   @backend
   Scenario: Invalid backend values fail with operator guidance
-    When I run `papyrus assignments list --backend nowhere`
+    When I run `papyrus references register --backend nowhere`
     Then the exit code should be 2
     And stderr should contain "unknown backend"
     And stderr should mention `local` and `cloud`
@@ -109,7 +109,8 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   Scenario: Cloud authoring with no sign-in and no lane named says to log in, not to set up AWS
     Given operator CLI config selects backend "cloud"
     And no operator CLI fixtures are loaded
-    When I run `papyrus references list --limit 1`
+    And a site's GraphQL endpoint is named with PAPYRUS_GRAPHQL_ENDPOINT
+    When I run `papyrus references audit`
     Then the exit code should be 2
     And stderr should contain "papyrus login <site>"
     And stderr should contain "papyrus --auth iam"
@@ -121,7 +122,8 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     And no operator CLI fixtures are loaded
     And the operator lane is named on purpose with PAPYRUS_GRAPHQL_AUTH=iam
     And no AWS credentials are available
-    When I run `papyrus references list --limit 1`
+    And a site's GraphQL endpoint is named with PAPYRUS_GRAPHQL_ENDPOINT
+    When I run `papyrus references audit`
     Then the exit code should be 2
     And stderr should mention `AWS_PROFILE`
     And stderr should not contain "Traceback"
@@ -132,7 +134,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     And no operator CLI fixtures are loaded
     And the operator lane is named on purpose with PAPYRUS_GRAPHQL_AUTH=iam
     And a GraphQL endpoint that rejects credentials with status 401
-    When I run `papyrus references list --limit 1`
+    When I run `papyrus references audit`
     Then the exit code should be 2
     And stderr should contain "GraphQL request failed: 401"
     And stderr should contain "aws sso login"
@@ -142,7 +144,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   Scenario: A dangling --backend flag is an operator error, not an IndexError
     Given operator CLI config selects backend "local"
     And the local pod fixture "anthus-blog" is configured
-    When I run `papyrus assignments list --backend`
+    When I run `papyrus references register --backend`
     Then the exit code should be 2
     And stderr should contain "--backend requires a value"
     And stderr should not contain "Traceback"
