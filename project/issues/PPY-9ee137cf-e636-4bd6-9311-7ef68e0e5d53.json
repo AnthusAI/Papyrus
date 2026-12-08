@@ -13,9 +13,17 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "54a00af9-ef52-424d-8f1d-2b3777a878cb",
+      "author": "home",
+      "text": "2026-12-08: automation and distribution groups on the unified grammar in PR #2208 (assignments, procedures, monitors read-only, announcements incl. list-scheduled, reviews incl. handoffs and publish approvals). Not done here: today/sites (in #2205), images/figures/guidelines (visuals slice), stories publishing (stories slice). Not released.",
+      "created_at": "2026-12-08T05:32:51.275842Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-08T03:30:55.494198Z",
-  "updated_at": "2026-12-08T04:37:11.873845Z",
+  "updated_at": "2026-12-08T05:32:51.276122Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

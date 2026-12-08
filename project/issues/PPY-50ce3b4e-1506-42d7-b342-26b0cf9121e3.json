@@ -27,10 +27,17 @@
       "text": "Today part: PR https://github.com/AnthusAI/Papyrus/pull/2205. papyrus today is now a grammar verb (--day, --time-zone, --runs), the same words run on the hosted papyrus tool through StaffNavigation.today. CLI --json is now {ok, result}; runs only with --runs.",
       "created_at": "2026-12-08T04:32:13.222885Z",
       "comment_type": "default"
+    },
+    {
+      "id": "00afd38c-e554-4f91-8637-59c6b23c6ed4",
+      "author": "home",
+      "text": "2026-12-08: automation and distribution groups on the unified grammar in PR #2208 (assignments, procedures, monitors read-only, announcements incl. list-scheduled, reviews incl. handoffs and publish approvals). Not done here: today/sites (in #2205), images/figures/guidelines (visuals slice), stories publishing (stories slice). Not released.",
+      "created_at": "2026-12-08T05:32:50.731051Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:58.879932Z",
-  "updated_at": "2026-12-08T04:37:11.576674Z",
+  "updated_at": "2026-12-08T05:32:50.731340Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
