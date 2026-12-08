@@ -1,4 +1,5 @@
 import { Duration, Stack } from "aws-cdk-lib";
+import type { ITable } from "aws-cdk-lib/aws-dynamodb";
 import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { Architecture, CfnEventSourceMapping, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import type { Construct } from "constructs";
@@ -47,10 +48,12 @@ export function changeFeedFunctionName(brandId: string): string {
  * The mapping's filter for each table: the stream records the feed can act on, so a record that cannot be a change never starts the function. The feed's own
  * normalizer decides again (a relayed batch is not filtered), so a filter only saves invocations and never decides what a change is.
  */
+export const STORY_SOURCE_TABLES = ["ModelAttachment", "ItemTag", "MediaAsset"] as const;
+export const STORY_MESSAGE_KINDS = ["comment", "note", "research_packet", "reporting_context_packet", "draft_note", "editor_note"];
 export const CHANGE_FEED_FILTERS: Record<FeedTable, Record<string, unknown>> = {
   Reference: { eventName: ["INSERT", "MODIFY"] },
   ReviewRequest: { eventName: ["MODIFY"], dynamodb: { NewImage: { state: { S: ["answered"] } } } },
-  Message: { eventName: ["INSERT"], dynamodb: { NewImage: { messageKind: { S: ["comment"] } } } },
+  Message: { eventName: ["INSERT"], dynamodb: { NewImage: { messageKind: { S: STORY_MESSAGE_KINDS } } } },
   LocalizationRequest: { eventName: ["INSERT", "MODIFY"], dynamodb: { NewImage: { state: { S: ["wanted"] } } } },
   Delivery: { eventName: ["INSERT", "MODIFY"] },
   // Only the Assignments that are requests between responsibilities (type `responsibility.<agent>`, src/papyrus_content/handoff_records.py); the other kinds run by their own executors.
@@ -63,6 +66,7 @@ export type FeedStreams = Partial<Record<FeedTable, string>>;
 export type ChangeFeedsSource = {
   streams: FeedStreams;
   placements: Record<FeedTable, FeedPlacement>;
+  storySources?: { table: ITable; streams: Record<string, string> };
   graphqlUrl: string;
   apiId: string;
   tenantId: string;
@@ -145,6 +149,23 @@ export function changeFeedsPiece(brandId: string, source: ChangeFeedsSource): Ag
       feed.addToRolePolicy(
         new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${source.bucketArn}/tenants/${source.tenantId}/site/${LISTENER_INDEX_KIND}/*`] }),
       );
+      if (source.storySources) {
+        const history = source.storySources;
+        feed.addEnvironment("PAPYRUS_STORY_ACTIVITY_TABLE", history.table.tableName);
+        history.table.grant(feed, "dynamodb:PutItem");
+        const streamNames = Object.entries(history.streams);
+        feed.addEnvironment("PAPYRUS_STORY_SOURCE_STREAMS", stack.toJsonString(streamNames.map(([table, stream]) => ({ table, stream }))));
+        feed.addToRolePolicy(new PolicyStatement({
+          actions: ["appsync:GraphQL"], resources: [`arn:${stack.partition}:appsync:${stack.region}:${stack.account}:apis/${source.apiId}/types/Query/fields/getItem`],
+        }));
+        for (const [table, arn] of streamNames) {
+          feed.addToRolePolicy(new PolicyStatement({ actions: STREAM_READ_ACTIONS, resources: [arn] }));
+          new CfnEventSourceMapping(scope, `${table}SpimeMapping`, {
+            eventSourceArn: arn, functionName: feed.functionArn, startingPosition: "LATEST",
+            batchSize: 25, maximumBatchingWindowInSeconds: 2, functionResponseTypes: ["ReportBatchItemFailures"],
+          });
+        }
+      }
       allowWakeSending(feed, brandId);
       for (const table of tables.filter((candidate) => source.placements[candidate].mode === "own")) {
         const streamArn = source.streams[table]!;

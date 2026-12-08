@@ -19,7 +19,7 @@ from .components import esc, shown_date
 
 STYLESHEET = "css/papyrus-spime.css"
 DEFAULTS = {
-    "editor": "Edited by {actor}",
+    "editor": "Edited by {actor}", "publisher": "Published by {actor}",
     "heading": "Story history", "first_publication": "First published", "revision_published": "Revision published",
     "correction": "Correction", "public_metadata_changed": "Story details updated", "withdrawal": "Withdrawal",
     "before": "Before", "after": "After", "version": "Version {number}", "updated": "Updated {date}",
@@ -167,7 +167,10 @@ class SpimePresentation:
         def attribution(actor):
             return " · ".join(value for value in (self.label(actor.category), actor.display_name, actor.vendor,
                               actor.product, actor.model, actor.version, self.label("modelUnavailable") if actor.version_unavailable else "") if value)
-        notes = [f'<p class="spime-attribution">{esc(attribution(event.actor))}</p>']
+        actor = attribution(event.actor)
+        if event.version_actor:
+            actor = self.label("publisher").format(actor=actor)
+        notes = [f'<p class="spime-attribution">{esc(actor)}</p>']
         if event.version_actor:
             editor = self.label("editor").format(actor=attribution(event.version_actor))
             notes.append(f'<p class="spime-attribution">{esc(editor)}</p>')

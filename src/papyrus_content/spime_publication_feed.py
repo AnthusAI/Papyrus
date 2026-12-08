@@ -113,7 +113,12 @@ def process_publication_stream(records, *, client_for, schedule, projects):
             if record.get("eventSource") != "aws:dynamodb":
                 raise ValueError("Unexpected stream envelope.")
             table_name = record["eventSourceARN"].partition(":table/")[2].partition("/stream/")[0]
-            if table_name != os.environ["PAPYRUS_PUBLISHED_ITEM_TABLE"]:
+            from .spime_public_relations import capture_relation
+            if table_name == os.environ["PAPYRUS_PUBLISHED_ITEM_TABLE"]:
+                capture = capture_publication_record
+            elif table_name == os.environ.get("PAPYRUS_STORY_RELATION_TABLE"):
+                capture = capture_relation
+            else:
                 raise ValueError("Unexpected publication stream.")
             source = record["dynamodb"].get("NewImage") or record["dynamodb"]["OldImage"]
             tenant = (source.get("tenantId") or {}).get("S")
@@ -122,7 +127,7 @@ def process_publication_stream(records, *, client_for, schedule, projects):
                 def refresh(item_id, unpublished):
                     if projects() and not schedule({"task": "item", "itemId": item_id, "unpublished": unpublished}, "published history changed"):
                         raise RuntimeError("The changed publication's page refresh was not queued.")
-                capture_publication_record(record, db=db, table=table, client=client, rollout_at=spime_rollout_at(client), refresh=refresh)
+                capture(record, db=db, table=table, client=client, rollout_at=spime_rollout_at(client), refresh=refresh)
         except Exception:
             import logging
             logging.getLogger(__name__).exception("A public history record will be retried")

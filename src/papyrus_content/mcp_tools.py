@@ -693,7 +693,7 @@ class StaffReads(
             def get_record(self, model: str, record_id: str):
                 return client.get_record(model, record_id)
 
-            def update_record(self, model: str, payload: dict):
+            def update_record_if(self, model: str, payload: dict, condition: dict):
                 if model != "ReviewRequest" or payload.get("id") != id:
                     raise ValueError("Unexpected review update.")
                 operation = """mutation ConditionalReview($input: UpdateReviewRequestInput!, $condition: ModelReviewRequestConditionInput) {
@@ -701,13 +701,14 @@ class StaffReads(
                 }"""
                 try:
                     result = client.graphql(operation, {"input": payload, "condition": {
-                        "state": {"eq": "open"}, "updatedAt": {"eq": expectedRevision}}})
+                        **condition, "updatedAt": {"eq": expectedRevision}}})
                 except GraphQLRequestError as error:
                     if "ConditionalCheckFailed" in str(error):
                         raise StaleRevision("The review changed. Read it again and retry.") from error
                     raise
                 if not result.get("updateReviewRequest"):
                     raise StaleRevision("The review changed. Read it again and retry.")
+                return True
 
         row = client.get_record("ReviewRequest", id)
         if not row or row.get("state") != "open" or row.get("updatedAt") != expectedRevision:

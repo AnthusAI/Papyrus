@@ -1109,6 +1109,7 @@ def add_story_agent_note_action(arguments: dict, person: str | None) -> dict:
     """An AI agent's note on a Story, saved as a ModelAttachment owned by the Story (``story_agent_notes``), never as a Message.
     The backend stamps who ran the agent from the signed-in identity; the agent's name is only a label. Callers are editors and admins (the schema's groups)."""
     from papyrus_content.story_agent_notes import save_agent_note
+    from papyrus_content.story_provenance import declaration
 
     if not person:
         return {"ok": False, "errors": [{"code": "not-signed-in", "message": "Sign in as an editor to add an agent note.", "line": None}]}
@@ -1119,6 +1120,7 @@ def add_story_agent_note_action(arguments: dict, person: str | None) -> dict:
             client, arguments["lineageId"], agent=arguments.get("agent"), body=arguments.get("body"), summary=arguments.get("summary") or None,
             reference_lineage_id=arguments.get("referenceLineageId") or None, version_number=int(version) if version not in (None, "") else None,
             by_sub=person, by_kind="user",
+            provenance=declaration(arguments["provenance"], agent_only=True) if arguments.get("provenance") is not None else None,
         )
     except (KeyError, ValueError) as error:
         return {"ok": False, "errors": [{"code": "agent-note-rejected", "message": str(error), "line": None}]}

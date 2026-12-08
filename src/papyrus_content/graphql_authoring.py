@@ -418,6 +418,8 @@ query PapyrusSchemaCheck($type: String!) {
 
 COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION = f"""
 mutation CompleteModelAttachmentUpload(
+  $provenance: StoryActorProvenanceInput
+  $operationId: String
   $uploadId: String!
   $ownerKind: String!
   $ownerId: ID!
@@ -434,6 +436,8 @@ mutation CompleteModelAttachmentUpload(
   $status: String
 ) {{
   completeModelAttachmentUpload(
+    provenance: $provenance
+    operationId: $operationId
     uploadId: $uploadId
     ownerKind: $ownerKind
     ownerId: $ownerId
@@ -1650,7 +1654,8 @@ class PapyrusGraphQLAuthoringClient:
         return slot
 
     def complete_model_attachment_upload(self, upload_id: str, attachment: dict[str, Any]) -> dict[str, Any]:
-        variables = {"uploadId": upload_id, **model_attachment_upload_variables(attachment)}
+        variables = {"uploadId": upload_id, **model_attachment_upload_variables(attachment),
+                     **{key: attachment[key] for key in ("provenance", "operationId") if attachment.get(key)}}
         result = self.graphql(COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION, variables)
         return result.get("completeModelAttachmentUpload") or {}
 

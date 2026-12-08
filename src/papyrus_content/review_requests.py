@@ -340,10 +340,14 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
         raise ReviewError("only a flag is acknowledged; a soft review or hard gate is approved or rejected.")
     at = now_iso(moment)
     answer = {"decision": decision, "feedback": note, "steer": steer, "by": _text(by, "by", required=True, limit=200), "at": at}
-    client.update_record("ReviewRequest", {
-        "id": request_id, **state_fields("answered"), "answer": json.dumps(answer), "updatedAt": at,
+    from .story_provenance import current_provenance
+    tracking = {"operationId": str(uuid.uuid4()), "provenance": current_provenance()} if request["subject"].get("type") == "story" else {}
+    saved = client.update_record_if("ReviewRequest", {
+        **tracking, "id": request_id, **state_fields("answered"), "answer": json.dumps(answer), "updatedAt": at,
         "history": json.dumps(_history(request["history"], "answered", by=answer["by"], at=at, note=decision)),
-    })
+    }, {"state": {"eq": "open"}})
+    if not saved:
+        raise ReviewError(f"review request {request_id} is no longer open.")
     _clear_deadline(deadline_timers, request)
     return get_review(client, request_id)
 

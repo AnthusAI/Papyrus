@@ -148,6 +148,15 @@ async function completeModelAttachmentUpload(event: Parameters<CompleteUploadHan
   assertNoDataErrors(current.errors, "get ModelAttachment");
   const record = {
     id: input.id,
+    ...(event.arguments.provenance && input.role === "agent_note" ? {
+      provenance: {
+        actorKind: "agent", executionMode: event.arguments.provenance.executionMode,
+        agentVendor: event.arguments.provenance.agentVendor, agentProduct: event.arguments.provenance.agentProduct,
+        modelName: event.arguments.provenance.modelName, modelVersion: event.arguments.provenance.modelVersion,
+        modelVersionStatus: event.arguments.provenance.modelVersionStatus,
+      },
+    } : {}),
+    ...(event.arguments.operationId ? { operationId: event.arguments.operationId } : {}),
     ownerKind: input.ownerKind,
     ownerId: input.ownerId,
     ownerLineageId: input.ownerLineageId,

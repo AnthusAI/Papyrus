@@ -79,6 +79,10 @@ export async function loadReviews(): Promise<ReviewLoad> {
 /** Records an answer. Throws an Error with a sentence for the page when the request is closed or the write loses a race. */
 export async function answerReviewRequest(request: ReviewRequest, input: AnswerInput, by: string, now: Date = new Date()): Promise<ReviewRequest> {
   const update = answerUpdate(request, input, by, now);
+  if (request.subject.type === "story") {
+    update.operationId = crypto.randomUUID();
+    update.provenance = { actorKind: "person" };
+  }
   const result = await run(
     `mutation Answer($input: UpdateReviewRequestInput!, $condition: ModelReviewRequestConditionInput) { updateReviewRequest(input: $input, condition: $condition) { ${FIELDS} } }`,
     { input: update, condition: { state: { eq: "open" } } },

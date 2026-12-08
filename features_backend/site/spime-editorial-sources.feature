@@ -22,3 +22,14 @@ Feature: A private story timeline follows its committed newsroom records
       | published       | public     |
       | still a draft   | private    |
       | withdrawn       | private    |
+
+  Scenario Outline: A cleared source link can change a published story's public details
+    Given a publication ledger and a published town budget story
+    And its related story was published at the instant the two were linked
+    And the related external source has <status> curation
+    When the trusted relation stream delivers the same symmetric link twice
+    Then only the story partition keeps one <visibility> source change
+    Examples:
+      | status   | visibility |
+      | accepted | public     |
+      | pending  | private    |

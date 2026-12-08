@@ -42,15 +42,47 @@ def listener_index(site) -> Any:
     return _INDEX
 
 
-def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None, environment=None, thread_of=None) -> dict[str, Any]:
+def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None, environment=None, thread_of=None, item_of=None, dynamo=None) -> dict[str, Any]:
     from papyrus_content import change_feeds, item_change_feed
     from papyrus_content.agent_wakes import wake_sender
     from papyrus_content.localize.dispatch import decode_image
 
     env = environment if environment is not None else os.environ
     site = item_change_feed.Site.from_environment(env)
-    result = change_feeds.handle(event.get("Records", []), streams=change_feeds.Streams.from_environment(env), decode=decode_image,
+    streams = change_feeds.Streams.from_environment(env)
+    threads = thread_of or (lambda thread_id: _client(site).get_record("MessageThread", thread_id))
+    records = event.get("Records", [])
+    history_failure = None
+    if env.get("PAPYRUS_STORY_ACTIVITY_TABLE"):
+        import boto3
+        from papyrus_content.spime_editorial_sources import capture
+
+        extras = {pair["stream"]: pair["table"] for pair in json.loads(env["PAPYRUS_STORY_SOURCE_STREAMS"])}
+        for record in records:
+            arn = record["eventSourceARN"]
+            table = extras.get(arn) or streams.table_of(record)
+            if table in {"Message", "ModelAttachment", "ReviewRequest", "SemanticRelation", "ItemTag", "MediaAsset"}:
+                try:
+                    dynamo = dynamo or boto3.client("dynamodb")
+                    capture(record, table, tenant_id=site.tenant_id, thread_of=threads, dynamo=dynamo,
+                            item_of=item_of or (lambda key: _client(site).get_record("Item", key)),
+                            activity_table=env["PAPYRUS_STORY_ACTIVITY_TABLE"])
+                except Exception as error:
+                    print(json.dumps({"event": "papyrus_story_source_failed", "table": table, "errorType": type(error).__name__}))
+                    history_failure = record["dynamodb"]["SequenceNumber"]
+                    break
+        records = [record for record in records if record["eventSourceARN"] not in extras]
+    result = change_feeds.handle(records, streams=streams, decode=decode_image,
                                  listeners=lambda: (index or listener_index(site)).document(), send=send or wake_sender(), site=site,
-                                 thread_of=thread_of or (lambda thread_id: _client(site).get_record("MessageThread", thread_id)))
+                                 thread_of=threads)
     print(json.dumps({"event": "papyrus_change_feed", "records": len(event.get("Records", [])), "wakesSent": result["wakesSent"], "failed": len(result["batchItemFailures"])}))
-    return {"batchItemFailures": result["batchItemFailures"]}
+    failures = {entry["itemIdentifier"] for entry in result["batchItemFailures"]}
+    if history_failure is not None:
+        failures.add(history_failure)
+    if not failures:
+        return {"batchItemFailures": []}
+    for record in event.get("Records", []):
+        sequence = record["dynamodb"]["SequenceNumber"]
+        if sequence in failures:
+            return {"batchItemFailures": [{"itemIdentifier": sequence}]}
+    return {"batchItemFailures": []}
