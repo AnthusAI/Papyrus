@@ -1,4 +1,7 @@
 Feature: A story revision identifies the editor that made it
+  Editors need to know who changed a story even when a tool saves the revision. A saved draft
+  keeps the agent's execution context and records which model details the provider disclosed.
+
   Scenario: An interactive AI saves a draft with an undisclosed model version
     Given an authenticated story editing agent with a current draft
     When the agent saves a revision declaring its product and unavailable model version

@@ -1,4 +1,8 @@
 Feature: A reader can inspect a story's public provenance
+  Readers following a correction can see when it was published, which version it affected, who
+  made the change and how the published words and pictures changed. An editor can protect
+  confidential material while keeping the correction on record.
+
   Scenario: A reader follows a dated correction and sees the two published versions
     Given an existing article whose project cost was corrected after history rollout
     When its publisher projects the detailed history and updated date on the article

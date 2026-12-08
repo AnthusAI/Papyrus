@@ -1,4 +1,8 @@
 Feature: An editor suppresses earlier comparisons after publishing a correction
+  When an earlier version contains confidential reporting, editors can suppress it throughout
+  the public comparisons and retain the dated correction. They can safely repeat a suppression
+  request and see whether the public cache has finished updating.
+
   Scenario: The cache purge fails and the editor repeats the request
     Given an authenticated editor and a story with two earlier public versions and a dated correction
     When the editor suppresses history for that correction and a story refresh fails
