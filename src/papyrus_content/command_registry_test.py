@@ -639,7 +639,13 @@ def test_new_story_commands_are_not_named_tools():
     assert named == OLD_STORY_TOOLS
     for command in REGISTRY:
         if command.group == "stories" and command.tool_name not in OLD_STORY_TOOLS and command.command != "list":   # list is the search slice's
-            assert command.named_tool is False and command.signed_in_only, command.route
+            assert command.named_tool is False, command.route
+            if command.operation:
+                # Operation-table commands (suggest-rating, confirm-rating) take their caller rules from the operation table, which
+                # lets an agent suggest and refuses an agent's confirmation; they are not limited to a signed-in person.
+                assert command.handler == "run_operation", command.route
+            else:
+                assert command.signed_in_only, command.route
 
 
 def test_the_new_story_commands_run_only_through_the_grammar():
@@ -666,7 +672,9 @@ def test_operator_write_stories_verbs_are_cli_only():
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
     assert [verb.words for verb in operator_only] == ["stories save-revision-from-files", "stories backfill-reference-links"]
     assert not any(_runnable(verb, staff) for verb in operator_only)
-    assert all(_runnable(verb, staff) for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE)
+    wrapped = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE and verb.cli_function]
+    assert not any(_runnable(verb, staff) for verb in wrapped)   # command-line wrappers (raise-rating-review) never run on the hosted tools
+    assert all(_runnable(verb, staff) for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE and not verb.cli_function)
 
 
 def test_clear_rating_is_an_editorial_write_that_quotes_the_version_and_revision():
