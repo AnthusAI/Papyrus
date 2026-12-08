@@ -17,9 +17,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b537ac9c-eeb3-41d3-b66c-ada62d532249",
+      "author": "home",
+      "text": "2026-12-08 board review: title/body mismatch. Title says 'throwaway-prefix proof ... and staging'; the body is the DNS cutover of threat-intelligence.anth.us and its staging host with rollback (the P6-12 work). Not verifiable from the repo; left open under the Phase 6 decision with Ryan.",
+      "created_at": "2026-12-08T21:44:12.435987Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-10T17:17:53.096046Z",
-  "updated_at": "2026-10-10T17:19:34.434088Z",
+  "updated_at": "2026-12-08T21:44:12.436241Z",
   "closed_at": null,
   "right_now_summary": "The cutover awaits PPY-52d455, P6-10, and baseline recapture before DNS changes.",
   "right_now_updated_at": "2026-10-10T17:19:36.567364Z",
