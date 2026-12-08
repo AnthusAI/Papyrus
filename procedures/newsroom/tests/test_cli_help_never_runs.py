@@ -93,7 +93,8 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references register", "knowledge entities rename", "stories create", "analysis test", "site google-secrets", "editorial check"} <= routes
+    assert {"references register", "knowledge entities rename", "stories create", "analysis test", "site google-secrets", "editorial pack"} <= routes
+    assert not {"ops", "images", "figures", "guidelines", "editorial check"} & routes   # moved to the grammar (PPY-9ee137, PPY-7f1d9e)
 
 
 @pytest.mark.parametrize("flag", HELP_FLAGS)
@@ -119,8 +120,8 @@ def test_every_route_answers_help_with_usage_and_touches_nothing(forbidden_world
 @pytest.mark.parametrize("flag", HELP_FLAGS)
 def test_help_after_other_arguments_is_still_help(forbidden_world, flag):
     for args in (
-        ["system", "content", "list", "articles", flag],
-        ["system", "content", "list", "articles", "--limit", "5", flag],
+        ["system", "content", "list-published", "articles", flag],
+        ["system", "content", "list-published", "articles", "--limit", "5", flag],
         ["references", "backfill-feed-keys", "--site", "a.anth.us", flag],
         ["references", "show", "--backend", "cloud", flag],
         ["--site", "a.anth.us", "stories", "move", "--story", "x", "--stage", "idea", flag],
@@ -132,20 +133,27 @@ def test_help_after_other_arguments_is_still_help(forbidden_world, flag):
 
 
 def test_the_reported_cases(forbidden_world):
-    status, out, _ = run(cli.main, ["system", "content", "list", "articles", "--help"])
+    status, out, _ = run(cli.main, ["system", "content", "list-published", "articles", "--help"])
     assert status == 0 and out.startswith("Usage: papyrus system content list-published")
-    status, out, _ = run(cli.main, ["system", "content", "--help"])
-    assert status == 0 and "Commands:" in out and "list" in out and "publish" in out
+    status, out, _ = run(cli.main, ["system", "pages", "--help"])
+    assert status == 0 and "rerender" in out and "update-live" in out
     assert forbidden_world == []
 
 
 def test_a_group_lists_its_commands(forbidden_world):
-    for group, expected in (("ops", ["content", "corpora", "site"]), ("knowledge", ["entities", "wiki", "query"]),
+    for group, expected in (("knowledge", ["entities", "wiki", "query"]),
                             ("references", ["show", "text", "approve"])):
         status, out, _ = run(cli.main, [group, "--help"])
         assert status == 0
         for name in expected:
             assert name in out, (group, name)
+
+
+def test_the_grammar_groups_say_so_for_a_command_they_do_not_have(forbidden_world):
+    for args in (["system", "content", "bogus", "-h"], ["ops", "nonsense", "--help"]):
+        status, out, err = run(cli.main, args)
+        assert status == 2 and "Usage:" in err and ("Unknown command" in err or "is gone" in err), args
+    assert forbidden_world == []
 
 
 def test_monitors_answer_help_without_running(forbidden_world):
@@ -160,8 +168,7 @@ def test_help_needs_no_checkout_root(forbidden_world):
     assert status == 0 and out.startswith("papyrus stories list")
 
 
-@pytest.mark.parametrize("args", [["analysis", "bogus", "--help"], ["system", "content", "bogus", "-h"], ["nonsense", "--help"],
-                                  ["ops", "nonsense", "--help"]])
+@pytest.mark.parametrize("args", [["references", "bogus", "--help"], ["nonsense", "--help"]])
 def test_unknown_commands_still_say_so_with_the_group_usage(forbidden_world, args):
     status, out, err = run(cli.main, args)
     assert status != 0

@@ -355,8 +355,8 @@
  ],
  [
   "papyrus",
-  "ops",
-  "content",
+  "system",
+  "pages",
   "project",
   "--all",
   "--static-dir",
