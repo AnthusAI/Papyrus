@@ -6,7 +6,7 @@
     "modelCases": 505,
     "indexCases": 232,
     "subscriptionCases": 9,
-    "operationCases": 148,
+    "operationCases": 149,
     "functionCases": 82,
     "surfaceCases": 9
   },
@@ -7081,6 +7081,14 @@
       "subject": "startNewsroomProcedureRun",
       "operation": "call-with-foreign-ids",
       "probe": "alpha calls startNewsroomProcedureRun with \"beta\"'s ids for procedureId, procedureKey, procedureVersionId, wakeKey",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:storyCommand",
+      "kind": "operation",
+      "subject": "storyCommand",
+      "operation": "call-scope",
+      "probe": "alpha calls storyCommand with input chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {

@@ -1,7 +1,7 @@
 Feature: The CLI publish commands say honestly whether a page went live
   An operator publishes a story from the command line. Publishing has two halves: the published records in the data,
   and the page that the projection writes to the site. The command must never report success when only the first half
-  happened, must not let a story go live at a throwaway address, and must not let a board move pass for a publish.
+  happened, must not let a story go live at a throwaway address, and must not let a board move pass for a publish: `stories move-stage` refuses the published stage and names `stories publish`.
 
   Scenario: A signed-in publish triggers the projection through the newsroom's own publish mutation
     Given a site that projects its pages
@@ -60,7 +60,7 @@ Feature: The CLI publish commands say honestly whether a page went live
     And a saved draft story with the slug "draft-unsectioned-1a2b3c4d5e6f7a8b"
     When the operator publishes the story
     Then the command exits with an error
-    And the output names "stories set-slug"
+    And the output names "stories update"
     And the publish wrote nothing
     And no projection was requested for the story
 
@@ -69,21 +69,16 @@ Feature: The CLI publish commands say honestly whether a page went live
     And a saved draft story with the slug "draft-unsectioned-1a2b3c4d5e6f7a8b"
     When the operator previews publishing the story
     Then the command exits with an error
-    And the output names "stories set-slug"
+    And the output names "stories update"
 
-  Scenario: Moving a story to the published stage warns that no page is published
+  Scenario: Moving a story to the published stage is refused and points to the publish command
     Given a story on the board
     When the operator moves the story to the "published" stage
-    Then the warning says no page is published and names "papyrus stories publish"
-    And the story's stage is "published"
-
-  Scenario: The warning also appears in a dry run, which writes nothing
-    Given a story on the board
-    When the operator previews moving the story to the "published" stage
-    Then the warning says no page is published and names "papyrus stories publish"
+    Then the move is refused saying "papyrus stories publish"
     And the story's stage is unchanged
 
-  Scenario: Moving a story to another stage prints no such warning
+  Scenario: Moving a story to another stage works and prints no such warning
     Given a story on the board
     When the operator moves the story to the "reporting" stage
-    Then no publish warning is printed
+    Then the story's stage is "reporting"
+    And no publish warning is printed

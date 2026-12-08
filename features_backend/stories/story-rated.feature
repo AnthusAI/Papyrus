@@ -12,9 +12,7 @@ Feature: Rating is part of publishing
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     Then the checklist has no item for "rated"
-    When I run "stories next" with "--story story-1"
-    Then the procedure output has a "step" line for "rated" showing "not_applicable"
-    And the procedure output has no "remaining" line for "rated"
+    Then the procedure step "rated" reads "not_applicable" for the Story
 
   Scenario: An unrated Story publishes on a site that does not require a rating
     Given a Story at the "copywriting" stage
@@ -27,9 +25,9 @@ Feature: Rating is part of publishing
     And the site requires a rating before publishing
     And the Story's checklist exists
     Then the checklist item "rated" is "open"
-    When I run "stories next" with "--story story-1"
+    When I run "stories next-steps" with "story-1"
     Then the procedure output has a "step" line for "rated" showing "not_done"
-    And the procedure output has a "remaining" line for "rated"
+    And the procedure output suggests a command for "rated"
 
   Scenario: A person's rating closes the step by itself
     Given a Story at the "copywriting" stage
@@ -95,7 +93,7 @@ Feature: Rating is part of publishing
     Given a Story at the "copywriting" stage
     And the site requires a rating before publishing
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step rated --state done --note 'Seems fine'"
+    When I run "stories complete-step" with "story-1 --step rated --state done --note 'Seems fine'"
     Then the procedure command was refused saying "cannot be marked done by hand"
     And the procedure command was refused saying "papyrus stories set-rating story-1 --version-id <version-id> --revision <revision> --stars N"
     And the checklist item "rated" is "open"
@@ -130,6 +128,6 @@ Feature: Rating is part of publishing
     Given a Story at the "published" stage
     And the site requires a rating before publishing
     And the Story's checklist exists
-    When I run "stories next" with "--story story-1"
+    When I run "stories next-steps" with "story-1"
     Then the checklist has no item for "rated"
-    And the procedure output has no "remaining" line for "rated"
+    And the procedure output says no step is next

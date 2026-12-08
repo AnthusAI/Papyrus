@@ -208,6 +208,18 @@ class PlaceholderSlugTests(unittest.TestCase):
         for real in ("hello", "draft-horse-diaries", "my-draft-unsectioned-story", "", None):
             self.assertFalse(is_placeholder_slug(real), real)
 
+    def test_publish_refuses_and_writes_nothing(self) -> None:
+        client = saved(MutationClient(), slug=PLACEHOLDER)
+        client.calls.clear()
+        out, err, code, invoke = run(content_publish, client, ["--id", ITEM], USER_LANE)
+        self.assertEqual(code, 1)
+        self.assertIn("stories update", out)
+        self.assertIn("--slug", out)
+        self.assertIn(PLACEHOLDER, out)
+        self.assertEqual(client.write_calls(), [])
+        self.assertEqual(client.mutations, [])
+        invoke.assert_not_called()
+
     def test_dry_run_and_json_refuse_too(self) -> None:
         client = saved(FakeAuthoringClient(), slug=PLACEHOLDER)
         _out, _err, code, _ = run(content_publish, client, ["--id", ITEM, "--dry-run"], IAM_LANE)
@@ -222,11 +234,6 @@ class PlaceholderSlugTests(unittest.TestCase):
         _out, _err, code, _ = run(content_unpublish, client, ["--id", ITEM], IAM_LANE)
         self.assertEqual(code, 0)
 
-
-class StoriesMoveWarningTests(unittest.TestCase):
-    pass
-class SetSlugProjectionTests(unittest.TestCase):
-    """A slug change republishes the page under its new path, a full build like a publish, so it uses the same background job and must not time out."""
 
 if __name__ == "__main__":
     unittest.main()

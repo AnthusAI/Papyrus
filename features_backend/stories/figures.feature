@@ -158,26 +158,24 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
 
   Scenario: Saving a figure with only a light picture warns
     Given a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save went ahead
     And the output warns that "chart.png" is a figure with no dark picture
 
   Scenario: A site or an editor can refuse a figure with only a light picture
     Given a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run, requiring dark figures
-    Then the save was refused naming "chart.png" and saying dark pictures are required
-    When a story version is saved with those pictures as a dry run, with PAPYRUS_REQUIRE_DARK_FIGURES set
+    When a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set
     Then the save was refused naming "chart.png" and saying dark pictures are required
 
   Scenario: A complete figure saves without a warning
     Given a pictures folder holding the figure "chart" with both pictures
-    When a story version is saved with those pictures as a dry run, requiring dark figures
+    When a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set
     Then the save went ahead
     And the output has no figure warning
 
   Scenario: An ordinary photograph with no dark picture is not a figure and is not warned about
     Given a pictures folder holding the photograph "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save went ahead
     And the output has no figure warning
 

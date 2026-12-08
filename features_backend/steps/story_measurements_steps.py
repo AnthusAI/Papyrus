@@ -138,18 +138,22 @@ def step_measure_language(context, tag):
     run(context, story_commands.stories_measure, [*draft_flags(context), "--language", tag])
 
 
-def save_flags(context, *extra: str) -> list[str]:
-    return ["--story", lineage(context), *draft_flags(context), "--reason", "measure", "--author-label", "t", "--no-check", *extra]
-
-
 @when("the draft is saved as the next version")
 def step_save(context):
-    run(context, story_commands.stories_save_version, save_flags(context))
+    from papyrus_content.story_measure import measurement_rows
+    from stories_bridge import SiteOverFake, save_revision_from_files
 
+    extra = "--json"
+    if context.front_text is not None:
+        import shlex
 
-@when("the draft is saved as the next version as a dry run")
-def step_save_dry(context):
-    run(context, story_commands.stories_save_version, save_flags(context, "--dry-run"))
+        extra += f" --front-matter {shlex.quote(context.front_text)}"
+    with mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", lambda item_id, execute=None: {"itemId": item_id, "notChecked": "test"}):
+        ran = save_revision_from_files(SiteOverFake(context.client), lineage(context), context.draft_text, "measure", extra=extra)
+    output = ran.out
+    if ran.status == 0:
+        output += "\n" + "\n".join(measurement_rows("stories", "save-revision-from-files", lineage(context), json.loads(ran.out)["result"]["measurements"]))
+    context.result = {"output": output, "error": None if ran.status == 0 else ran.text}
 
 
 @when("another version is saved by a path that records none")
@@ -225,7 +229,7 @@ def step_json(context):
 @then("the version is saved with its measurements")
 def step_save_succeeds(context):
     assert context.result["error"] is None, context.result["error"]
-    assert "\tsaved\t" in context.result["output"], context.result["output"]
+    assert '"versionId"' in context.result["output"], context.result["output"]
 
 
 @then("the new version record stores the same measurements and the change against version 1")
@@ -243,12 +247,8 @@ def step_stored_none(context):
     assert "measurements" not in json.loads(current(context)["metadata"])
 
 
+
+
 @then("the measuring wrote nothing to the backend")
 def step_nothing_written(context):
     assert json.dumps(context.client.tables, sort_keys=True, default=str) == context.before_rows
-
-
-@then("the output is the dry-run line only")
-def step_dry_run_only(context):
-    assert context.result["error"] is None, context.result["error"]
-    assert context.result["output"].strip().endswith("dry run") and "\tsize\t" not in context.result["output"], context.result["output"]

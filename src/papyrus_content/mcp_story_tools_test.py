@@ -329,3 +329,11 @@ def test_reference_tool_descriptions_name_the_write_arguments():
     from .command_registry import BY_TOOL_NAME
     for name in ("references_show", "references_search"):
         assert "expectedCurrentVersionId" in BY_TOOL_NAME[name].description and "expectedRevision" in BY_TOOL_NAME[name].description
+
+
+@pytest.fixture(autouse=True)
+def default_procedure(monkeypatch):
+    """A fake site saved no procedure of its own, so the default list applies (the procedure read is exercised in the behave specs)."""
+    from . import newsroom_process
+
+    monkeypatch.setattr(newsroom_process, "procedure_of", lambda client: newsroom_process.DEFAULT_PROCEDURE)

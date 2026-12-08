@@ -206,3 +206,19 @@ def test_a_site_that_does_not_project_pages_only_changes_the_data():
         result = withdraw(client, Site(), run=False)
     assert result["status"] == "withdrawn" and result["plan"] is None and item(client)["stage"] == "spiked"
 
+
+
+def restore_command(client, site, *flags):
+    with mock.patch.object(story_commands, "create_authoring_client", return_value=(client, {})), mock.patch.object(story_withdrawal, "lane_call", site.lane), \
+            mock.patch.object(story_withdrawal, "projection_trigger", site.trigger):
+        return support.run(story_commands.stories_restore, ["--story", LINEAGE, *flags])
+
+
+def test_the_restore_command_writes_by_default_and_a_dry_run_writes_nothing():
+    client, site = published_client(), Site()
+    withdraw(client, site)
+    assert item(client)["stage"] == "spiked"
+    dry = restore_command(client, site, "--dry-run")
+    assert "dry run" in dry and item(client)["stage"] == "spiked"
+    back = restore_command(client, site, "--run")
+    assert "restored" in back and item(client)["status"] == "published"

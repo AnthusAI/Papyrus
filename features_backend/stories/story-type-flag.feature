@@ -1,11 +1,9 @@
 @backend @story-type
 Feature: An editor chooses a story's type from the CLI
   A story is an article, a post, or another type the site offers. `papyrus stories create --type post` makes the story with that type, and
-  `papyrus stories update <lineage --version-id <version-id> --revision <revision>> --type post` changes the type of a story that is not published yet. The type is a lowercase name that
-  is not a system type and not `untyped`; when the site's own list of types is known (a `projection.json` in PAPYRUS_SITE_STATIC_DIR, or in ./web) the
-  type must be one the site offers, and with no list the name is accepted with a note and never guessed. A story with no type is `untyped`
-  and cannot be published until it has one, so `create` warns when it made one. A published story cannot change type from the CLI, because the address
-  of its page depends on the type. A dry run writes nothing. Nothing here reaches a real site, login or AWS.
+  `papyrus stories update <lineage> --version-id <version-id> --revision <revision> --type post` changes the type of a story. The type is a lowercase name that
+  is not a system type and not `untyped`. A story with no type is `untyped` and cannot be published until it has one. A published story that changes type gets a new
+  draft and says so: the address of its page moves only when that draft is published. Nothing here reaches a real site, login or AWS.
 
   Scenario: A new story is made a post
     Given a site that offers the types "article" and "post"
@@ -17,15 +15,21 @@ Feature: An editor chooses a story's type from the CLI
     When an editor creates a story "No type" with no type
     Then the story is stored as an "untyped"
 
-  Scenario: A type the site does not offer is refused
+  Scenario: A name that is not a Story type is refused
     Given a site that offers the types "article" and "post"
-    When an editor asks for the type "guide"
-    Then the command refuses it, naming the types "article, post"
+    When an editor asks for the type "untyped"
+    Then the command refuses it saying the value is not a type to choose
+    When an editor asks for the type "Not A Type"
+    Then the command refuses it saying the type is a lowercase name
 
-  Scenario: An unpublished story changes type and a published one does not
+  Scenario: An unpublished story changes type
     Given a site that offers the types "article" and "post"
     And a story "Switch me" with no type
     When an editor sets its type to "post"
     Then the story is stored as a "post" with the type status "post#draft"
+
+  Scenario: A published story changes type in a new draft and its address waits for publication
+    Given a site that offers the types "article" and "post"
+    And a story "Switch me" with no type
     When the story is published and an editor sets its type to "article"
-    Then the command refuses because the story is published
+    Then the new draft has the type "article" and the answer says the address moves only when it is published

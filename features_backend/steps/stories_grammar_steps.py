@@ -26,6 +26,14 @@ def reading_site(context):
     context.site = Site(scheduleItem=json.dumps({"ok": True, "timeZone": "UTC", "schedules": [{"state": "scheduled", "versionNumber": 1, "scheduledPublishAt": "2099-01-01T09:00:00Z"}]}),
                         agentSetItemStars=lambda variables: {"ok": True, "itemId": "story-1-v1", "lineageId": "story-1", "stars": 4})
     context.staff = Staff(context.site)
+    from unittest.mock import patch
+
+    from papyrus_content import newsroom_process
+
+    # This site saved no procedure of its own, so the default list applies.
+    default = patch.object(newsroom_process, "procedure_of", lambda client: newsroom_process.DEFAULT_PROCEDURE)
+    default.start()
+    context.add_cleanup(default.stop)
 
 
 @when('the editor reads "{command}" through papyrus')

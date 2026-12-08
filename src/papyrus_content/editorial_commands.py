@@ -346,7 +346,7 @@ def next_commands(tags: list[str]) -> list[str]:
         lines.append(f"papyrus guidelines save-version --kind glossary --language {tag} --body-file "
                      + (str(starter) if starter.exists() else "GLOSSARY.json")
                      + f" --reason \"Starter glossary\" --version-id none")
-        lines.append(f"papyrus stories localize LINEAGE --language {tag} --dry-run   # the plan for one Story")
+        lines.append(f"papyrus stories localize LINEAGE --language {tag}   # ask for one published Story's translation")
         lines.append(f"papyrus guidelines set-languages --revision REVISION --set-public {tag}   # when its interface strings are complete and translations are ready for readers")
     return lines
 

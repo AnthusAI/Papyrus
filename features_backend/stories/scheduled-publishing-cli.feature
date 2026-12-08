@@ -13,11 +13,6 @@ Feature: The command line and the agents' tools schedule Stories and read the sc
     Then the output says the Story is scheduled for "Fri 13 Nov 2026, 09:00 EST" by Sam
     And version 3 carries the schedule: scheduled for 13 November 2026 at 14:00 UTC by Sam
 
-  Scenario: A dry run checks and writes nothing
-    When an agent types "papyrus stories schedule-publish LINEAGE --version-id <version-id> --at '2026-11-13 09:00' --dry-run"
-    Then the output says it would schedule the Story
-    And nothing is scheduled
-
   Scenario: Clearing a schedule from the command line
     Given Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
     When an agent types "papyrus stories cancel-schedule LINEAGE"

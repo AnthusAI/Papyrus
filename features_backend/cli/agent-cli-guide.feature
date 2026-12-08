@@ -44,7 +44,7 @@ Feature: An agent can use the Papyrus CLI without guessing
     When an agent runs "papyrus stories create" with no site and no arguments
     Then the command failed
     And the printed error has the usage of "papyrus stories create" before the error
-    And the printed error contains "--title is required"
+    And the printed error contains "Missing --title"
 
   Scenario: Every command in the guide exists and every flag it uses is in its usage
     When the guide's fenced commands are checked against the CLI
@@ -71,7 +71,7 @@ Feature: An agent can use the Papyrus CLI without guessing
     And the printed text contains "--type"
     When an agent runs "papyrus guide write-story"
     Then the printed text contains "stories create --type TYPE"
-    And the printed text contains "stories set-type --story LINEAGE --type article"
+    And the printed text contains "stories update LINEAGE --version-id <version-id> --revision <revision> --type article"
 
   Scenario: The help and the guide name the citation key of a Reference link
     A link from a Story to a Reference it cites carries the key the body cites it by only when the agent gives one.

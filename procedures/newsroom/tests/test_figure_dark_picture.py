@@ -105,21 +105,80 @@ def site_records(tmp_path: Path, settings: dict | None):
     return lambda _client: store
 
 
-
-
-# Helpers the step definitions import; they drive commands that moved to the site (story_operations) and are no longer run here.
-def save_dry_run(tmp_path: Path, *flags: str, environment: dict | None = None, records=None):
-    out, failure = io.StringIO(), None
+def save(tmp_path: Path, *, environment: dict | None = None, records=None):
+    """``stories save-revision-from-files --images`` as the library runs it: the pictures are uploaded to a stand-in store, nothing leaves the process."""
     body = tmp_path / "body.md"
     body.write_text(BODY)
-    with contextlib.redirect_stdout(out), \
-            mock.patch.dict(os.environ, environment or {}), \
-            mock.patch.object(story_commands, "create_authoring_client", return_value=(fresh_client(), {})), \
-            mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=False), \
+    client, failure, answer = fresh_client(), None, None
+    with mock.patch.dict(os.environ, environment or {}), \
+            mock.patch("papyrus_content.story_images.open_media_store", return_value=object()), \
+            mock.patch("papyrus_content.story_images.upload_planned_images", side_effect=lambda plan, store: [(image, "uploaded") for image in plan.images]), \
+            mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"notChecked": "test"}), \
+            mock.patch("papyrus_content.story_triggers.deliver_from_environment"), \
             (mock.patch("papyrus_content.figures.records.DesignSystemRecords", records) if records else contextlib.nullcontext()):
         try:
-            story_commands.stories_save_version(["--story", LINEAGE, "--body-file", str(body), "--reason", "r", "--author-label", "ops",
-                                                 "--images", str(tmp_path / "pictures"), "--dry-run", *flags])
+            answer = story_commands.save_version(client, LINEAGE, expected=f"{LINEAGE}-v1", body=body.read_text(), reason="r", images=str(tmp_path / "pictures"))
         except BaseException as error:  # noqa: BLE001
             failure = error
-    return out.getvalue(), failure
+    return answer, failure, client
+
+
+def test_a_save_warns_and_still_saves_by_default(tmp_path):
+    make_figure(tmp_path / "pictures", dark=False)
+    answer, failure, client = save(tmp_path)
+    assert failure is None and any("figure-light-only" in warning for warning in answer["warnings"]) and len(client.tables["Item"]) == 2
+
+
+def test_a_save_refuses_when_the_environment_asks_and_writes_nothing(tmp_path):
+    make_figure(tmp_path / "pictures", dark=False)
+    _answer, failure, client = save(tmp_path, environment={"PAPYRUS_REQUIRE_DARK_FIGURES": "1"})
+    assert isinstance(failure, ValueError) and "no dark picture" in str(failure) and "chart.png" in str(failure) and len(client.tables["Item"]) == 1
+
+
+def test_a_complete_figure_saves_without_a_warning_even_when_dark_is_required(tmp_path):
+    make_figure(tmp_path / "pictures")
+    for environment in ({"PAPYRUS_REQUIRE_DARK_FIGURES": "1"}, {}):
+        answer, failure, _client = save(tmp_path, environment=environment)
+        assert failure is None and answer["warnings"] == []
+
+
+def test_the_site_setting_refuses_a_light_only_figure(tmp_path):
+    make_figure(tmp_path / "pictures", dark=False)
+    _answer, failure, client = save(tmp_path, records=site_records(tmp_path, {"requireDarkFigures": True}))
+    assert isinstance(failure, ValueError) and "chart.png" in str(failure) and "dark pictures are required" in str(failure)
+    assert "this site's requireDarkFigures setting" in str(failure) and len(client.tables["Item"]) == 1
+
+
+@pytest.mark.parametrize("settings", [None, {}, {"requireDarkFigures": False}])
+def test_a_site_that_does_not_require_dark_figures_only_warns(tmp_path, settings):
+    make_figure(tmp_path / "pictures", dark=False)
+    answer, failure, _client = save(tmp_path, records=site_records(tmp_path, settings))
+    assert failure is None and any("figure-light-only" in warning for warning in answer["warnings"])
+
+
+def test_the_environment_variable_overrides_the_site_setting_both_ways(tmp_path):
+    make_figure(tmp_path / "pictures", dark=False)
+    answer, failure, _client = save(tmp_path, environment={"PAPYRUS_REQUIRE_DARK_FIGURES": "0"}, records=site_records(tmp_path, {"requireDarkFigures": True}))
+    assert failure is None and answer["warnings"]
+    _answer, failure, _client = save(tmp_path, environment={"PAPYRUS_REQUIRE_DARK_FIGURES": "1"}, records=site_records(tmp_path, {"requireDarkFigures": False}))
+    assert isinstance(failure, ValueError) and "PAPYRUS_REQUIRE_DARK_FIGURES" in str(failure)
+
+
+def test_a_setting_that_cannot_be_read_is_not_guessed(tmp_path):
+    make_figure(tmp_path / "pictures", dark=False)
+
+    def broken(_client):
+        raise RuntimeError("index unavailable")
+
+    _answer, failure, _client = save(tmp_path, records=broken)
+    assert isinstance(failure, ValueError) and "Could not read the site's requireDarkFigures setting" in str(failure) and "PAPYRUS_REQUIRE_DARK_FIGURES=0" in str(failure)
+
+
+def test_the_site_is_not_asked_when_every_figure_has_a_dark_picture(tmp_path):
+    make_figure(tmp_path / "pictures")
+
+    def never(_client):
+        raise AssertionError("the site setting was read")
+
+    answer, failure, _client = save(tmp_path, records=never)
+    assert failure is None and answer["warnings"] == []

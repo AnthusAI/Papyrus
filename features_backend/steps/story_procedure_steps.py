@@ -23,7 +23,7 @@ from fake_client import FakeAuthoringClient  # noqa: E402
 from papyrus_content import newsroom_process as process  # noqa: E402
 from papyrus_content import story_commands  # noqa: E402
 from papyrus_content.story_reporting import current_story_version  # noqa: E402
-from papyrus_content.registered_commands import run_registered_command  # noqa: E402
+from stories_bridge import SiteOverFake, run_as_agent, run_stories  # noqa: E402
 
 LINEAGE = "story-1"
 NOW = "2026-11-03T09:00:00.000000Z"
@@ -212,39 +212,88 @@ def procedure_assessed(context):
     context.assessment = assessment_of(context)
 
 
+@when("the next lines are printed")
+def next_lines_printed(context):
+    context.assessment = assessment_of(context)
+    context.output = "\n".join(process.next_lines(context.assessment)) + "\n"
+
+
 @when("the next lines are written")
 def next_lines_written(context):
     context.assessment = assessment_of(context)
     context.lines = process.next_lines(context.assessment)
 
 
+LEGACY_COMMANDS = {
+    "stories assign-research": lambda flags: story_commands.stories_assign_research(flags),
+    "stories checklist-backfill": lambda flags: story_commands.stories_checklist_backfill(flags),
+    "stories fact-check": lambda flags: story_commands.stories_fact_check(flags),
+}
+
+
+def site_of(context) -> SiteOverFake:
+    """The site over the scenario's fake client: signed in as the editor, so a step or a stage move is recorded as "Editor"."""
+    client = client_of(context)
+    site = getattr(context, "site", None)
+    if site is None or site.client is not client:
+        site = context.site = SiteOverFake(client, lane=getattr(context, "lane", "newsroom-session"))
+    return site
+
+
 @when('I run "{command}" with "{flags}"')
 def run_command(context, command, flags):
-    handlers = {
-        "stories next": lambda flags: run_registered_command("stories:next", flags),
-        "stories save-version": story_commands.stories_save_version,
-        "stories move": story_commands.stories_move,
-        "stories link-reference": story_commands.stories_link_reference,
-        "stories assign-research": story_commands.stories_assign_research,
-        "stories create": story_commands.stories_create,
-        "stories step": story_commands.stories_step,
-        "stories checklist-backfill": story_commands.stories_checklist_backfill,
-        "stories fact-check": story_commands.stories_fact_check,
-    }
     out, err = io.StringIO(), io.StringIO()
     context.succeeded, context.error = True, None
     with ExitStack() as stack:
         stack.enter_context(patched(context))
         client = client_of(context)
-        stack.enter_context(patch.object(story_commands, "link_reference_to_story", lambda *a, **k: {"outcome": "linked", "relationId": "r1", "referenceLineageId": "ref-1"}))
         stack.enter_context(patch("papyrus_content.assignments_workflow.create_research_assignment", assign_research_fake(client)))
         stack.enter_context(redirect_stdout(out))
         stack.enter_context(redirect_stderr(err))
-        try:
-            handlers[command](shlex.split(flags))
-        except Exception as error:
-            context.succeeded, context.error = False, error
+        if command in LEGACY_COMMANDS:
+            try:
+                LEGACY_COMMANDS[command](shlex.split(flags))
+            except Exception as error:
+                context.succeeded, context.error = False, error
+        else:
+            ran = run_stories(site_of(context), f"{command} {flags}", operator=command == "stories save-revision-from-files")
+            out.write(ran.out)
+            err.write(ran.err)
+            if ran.status != 0:
+                context.succeeded, context.error = False, ran.text
     context.output, context.errors = out.getvalue(), err.getvalue()
+
+
+def read_full_view(context):
+    """The operator's full view of a Story's procedure (the stored checklist beside the records), at the library level: the logic behind the rows
+    `papyrus stories next-steps` leaves out because the grammar answers an editor's view only."""
+    with patched(context):
+        client = client_of(context)
+        before = len(client.write_calls())
+        context.full_view = story_commands.operator_story_next(client, LINEAGE)
+        context.view_wrote = len(client.write_calls()) - before
+
+
+@when("the full procedure view of the Story is read")
+def full_view_read(context):
+    read_full_view(context)
+    context.succeeded, context.error = True, None
+    context.output = "\n".join(story_commands.story_next_rows(context.full_view)) + "\n"
+    context.errors = ""
+
+
+@when("the full procedure view of the Story is read as JSON")
+def full_view_json(context):
+    read_full_view(context)
+    context.succeeded, context.error = True, None
+    context.output, context.errors = json.dumps(context.full_view, default=str), ""
+
+
+@when('the editor\'s agent runs "{line}"')
+def agent_runs(context, line):
+    ran = run_as_agent(site_of(context), line)
+    context.succeeded, context.error = ran.status == 0, ran.err or None
+    context.output, context.errors = ran.out, ran.err
 
 
 def assign_research_fake(client):

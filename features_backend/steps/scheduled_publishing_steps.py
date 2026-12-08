@@ -21,7 +21,9 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content import story_commands, story_retire, story_schedule_commands  # noqa: E402
+from papyrus_content import grammar_cli, story_commands, story_retire, story_schedule_commands  # noqa: E402
+from papyrus_content.mcp_tools import StaffReads  # noqa: E402
+from papyrus_content.story_reporting import story_versions  # noqa: E402
 from papyrus_content import story_schedule  # noqa: E402
 from papyrus_content.story_reporting import save_story_version  # noqa: E402
 from papyrus_content.story_schedule import BLOCKED_MESSAGE, Caller  # noqa: E402
@@ -294,15 +296,23 @@ def _take_down(context) -> None:
 
 @when("an editor retires \"{old}\" into \"{new}\"")
 def _retire(context, old, new) -> None:
+    from papyrus_content.mcp_tools import _revision
+    from papyrus_content.story_operations import Caller as OperationCaller, Services, run_story_operation
+
     w = world(context)
-    session = SiteClient(w.client, w.service)
-    context.retire_session = session
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(session, {"sub": "ed-sub"})), \
-            mock.patch.dict(os.environ, {"PAPYRUS_SITE_PROJECTOR": "site.projector"}), \
-            mock.patch("papyrus_content.projection.runtime.load_projector", lambda *args, **kwargs: w.retire_site.projector):
-        story_retire.stories_retire(["--story", "item-old", "--redirect-to", "item-new", "--no-trigger"])
-    context.retire_output = out.getvalue()
+    service, stage_when_cleared = w.service, []
+    real_clear = service.clear_through
+
+    def clear_through(lineage, version=None):
+        stage_when_cleared.append(next(row["stage"] for row in story_versions(w.client, lineage) if row.get("versionState") == "current"))
+        return real_clear(lineage, version)
+
+    service.clear_through = clear_through
+    current = next(row for row in story_versions(w.client, "item-old") if row.get("versionState") == "current")
+    services = Services(schedule=lambda client: service, projector=lambda client: w.retire_site.projector, clock=lambda: "2026-11-10T15:00:00Z")
+    context.retire_stages = stage_when_cleared
+    context.retire_answer = run_story_operation("retire", {"lineageId": "item-old", "expectedCurrentVersionId": current["id"], "expectedRevision": _revision(current),
+                                                            "redirectTo": "item-new"}, w.client, OperationCaller("ed", "ed-sub", "newsroom-session"), services)
 
 
 @when("Sam schedules version {number:d} for {day:d} {month} {year:d} at {hour:d}:{minute:d} New York time")
@@ -461,10 +471,10 @@ def _removed(context) -> None:
 @then('the schedule of "{old}" is removed before the Story is retired')
 def _retired_after_unschedule(context, old) -> None:
     w = world(context)
-    out = context.retire_output
-    assert out.index("unscheduled") < out.index("saved"), out
+    assert context.retire_answer["ok"] is True and context.retire_answer["unscheduled"] == ["item-old-v2"], context.retire_answer
+    assert context.retire_stages and "retired" not in context.retire_stages, context.retire_stages   # cleared while the Story was still not retired
+    assert next(row["stage"] for row in story_versions(w.client, "item-old") if row.get("versionState") == "current") == "retired"
     assert w.scheduler.schedules == {} and not [row for row in w.client.tables["Item"].values() if row.get("scheduleState")]
-    assert [m["arguments"] for m in context.retire_session.mutations] == [{"storyLineageId": "item-old", "clear": True}]
 
 
 @then("the Story's published time is still {day:d} {month} {year:d}")
@@ -542,6 +552,16 @@ def _choose(context, first, second) -> None:
 # --- the command line and the tools --------------------------------------------------------------------------------------------------------------------------
 
 
+class _Staff(StaffReads):
+    """The staff adapter reading the fake's rows directly; the schedule is read through the site's own operation, as in the product."""
+
+    def _story_versions(self, lineage_id):
+        return [dict(row) for row in story_versions(self.client._client, lineage_id)]
+
+    def _story_links(self, lineage_id):
+        return {"links": None}
+
+
 @when('an agent types "{command}"')
 def _agent_runs(context, command) -> None:
     w = world(context)
@@ -550,34 +570,40 @@ def _agent_runs(context, command) -> None:
     assert tokens[:2] == ["papyrus", "stories"], tokens
     verb, flags = tokens[2], tokens[3:]
     session = SiteClient(w.client, w.service)
-    context.session, context.error, out = session, None, io.StringIO()
-    entry = {"schedule": story_schedule_commands.stories_schedule, "schedule-list": story_schedule_commands.stories_schedule_list,
-             "schedule-suggest": story_schedule_commands.stories_schedule_suggest, "show": story_commands.stories_show}[verb]
+    context.session, context.error, out, err = session, None, io.StringIO(), io.StringIO()
     real_effective = story_schedule.effective_state
-    with contextlib.redirect_stdout(out), mock.patch("papyrus_content.story_schedule_commands.create_authoring_client", return_value=(session, {})), \
-            mock.patch("papyrus_content.story_commands.create_authoring_client", return_value=(session, {})), \
+    current = next(row["id"] for row in story_versions(w.client, LINEAGE) if row.get("versionState") == "current")
+    flags = [current if token == "<version-id>" else token for token in flags]
+    legacy = {"schedule-list": story_schedule_commands.stories_schedule_list, "schedule-suggest": story_schedule_commands.stories_schedule_suggest}
+    with mock.patch("papyrus_content.story_schedule_commands.create_authoring_client", return_value=(session, {})), \
             mock.patch("papyrus_content.story_schedule.effective_state", side_effect=lambda row, now: real_effective(row, w.clock.moment)):
-        try:
-            entry(flags)
-        except ValueError as error:
-            context.error = str(error)
+        if verb in legacy:
+            try:
+                with contextlib.redirect_stdout(out):
+                    legacy[verb](flags)
+            except ValueError as error:
+                context.error = str(error)
+        else:
+            with mock.patch.dict(os.environ, {"PAPYRUS_GRAPHQL_AUTH": "user"}), mock.patch.object(grammar_cli, "_staff", lambda client, verb: _Staff(client)):
+                status = grammar_cli.run(["stories", verb, *(LINEAGE if flag == "LINEAGE" else flag for flag in flags)] if verb != "show" else ["stories", "show", LINEAGE, "--json"],
+                                         client=session, out=out, err=err)
+            context.error = err.getvalue() if status else None
+            if status == 0 and verb == "show":
+                context.shown = json.loads(out.getvalue())["result"]
+            if status == 0 and verb != "show":
+                context.answer = json.loads(out.getvalue()) if out.getvalue().lstrip().startswith("{") else None
     context.output = [line.split("\t") for line in out.getvalue().splitlines()]
 
 
 @then('the output says the Story is scheduled for "{label}" by {who}')
 def _out_scheduled(context, label, who) -> None:
-    line = next(columns for columns in context.output if columns[:3] == ["stories", "schedule", "scheduled"])
-    assert line[6].startswith(label) and line[7] == f"by {who.lower()}", line
-
-
-@then("the output says it would schedule the Story")
-def _out_would(context) -> None:
-    assert context.output[0][2] == "would schedule" and context.output[0][-1] == "dry run", context.output
+    answer = context.answer
+    assert answer and answer["scheduled"] is True and answer["label"] == label and answer["scheduledBy"] == who.lower(), (context.error, answer)
 
 
 @then("the output says the schedule was cleared")
 def _out_cleared(context) -> None:
-    assert context.output[0][2] == "cleared", context.output
+    assert context.answer and context.answer["cleared"] is True and context.answer["itemIds"], (context.error, context.answer)
 
 
 @then('the schedule command fails with "{message}"')
@@ -587,14 +613,14 @@ def _command_fails(context, message) -> None:
 
 @then('the output has a schedule line: scheduled, version {number:d}, "{utc}", by {who}')
 def _show_scheduled(context, number, utc, who) -> None:
-    line = next(columns for columns in context.output if columns[:3] == ["stories", "show", "schedule"])
-    assert line[3:7] == ["scheduled", f"version {number}", f"publish at {utc} (UTC)", f"by {who.lower()}"], line
+    row = context.shown["schedule"][0]
+    assert (row["state"], row["versionNumber"], row["scheduledPublishAt"], row["scheduledBy"]) == ("scheduled", number, utc, who.lower()), row
 
 
 @then('the output has a schedule line: blocked, version {number:d}, "{message}"')
 def _show_blocked(context, number, message) -> None:
-    line = next(columns for columns in context.output if columns[:3] == ["stories", "show", "schedule"])
-    assert line[3:5] == ["blocked", f"version {number}"] and line[-1] == message, line
+    row = context.shown["schedule"][0]
+    assert (row["state"], row["versionNumber"]) == ("blocked", number) and message in json.dumps(row), row
 
 
 @then('the list has one line: "{title}", version {number:d}, scheduled, "{label}", by {who}')

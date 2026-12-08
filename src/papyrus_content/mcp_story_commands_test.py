@@ -197,3 +197,11 @@ def call_tool_unified(staff_instance, command, body=None):
 def test_the_new_commands_refuse_to_run_as_named_tools():
     with pytest.raises(ToolForbidden):
         call_tool(EDITOR, "stories_delete", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "reason": "x"}, staff=staff(Site()))
+
+
+@pytest.fixture(autouse=True)
+def default_procedure(monkeypatch):
+    """A fake site saved no procedure of its own, so the default list applies (the procedure read is exercised in the behave specs)."""
+    from . import newsroom_process
+
+    monkeypatch.setattr(newsroom_process, "procedure_of", lambda client: newsroom_process.DEFAULT_PROCEDURE)

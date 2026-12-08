@@ -145,6 +145,26 @@ def _cell(value) -> str:
     return " ".join(str(value if value is not None else "").split())
 
 
+def _console_rows(command: str, lineage: str, version_id: str, note: str) -> list[str]:
+    """The console link of the version a command worked on, or one row saying the console address is unknown (never a guess, never a lost result)."""
+    from ..console_links import console_row_lines, story_links
+
+    return console_row_lines("stories", command, lambda base: story_links(base, lineage, version_id, note))
+
+
+def _create_lines(result: dict, arguments: dict) -> list[str]:
+    lineage, version = result["lineageId"], result["versionId"]
+    return ["\t".join(["stories", "create", "created", version]), "\t".join(["stories", "create", "lineage", lineage]),
+            *_console_rows("create", lineage, version, "editor page of the first version")]
+
+
+def _save_from_files_lines(result: dict, arguments: dict) -> list[str]:
+    lineage = result["lineageId"]
+    return ["\t".join(["stories", "save-revision-from-files", lineage, f"version {result['versionNumber']}", result["versionId"]]),
+            *_console_rows("save-revision-from-files", lineage, result["versionId"], f"editor page of the version just saved (version {result['versionNumber']})"),
+            *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or [])]
+
+
 def _show_lines(result: dict, arguments: dict) -> list[str]:
     story = result["story"]
     lineage = story.get("lineageId") or arguments.get("lineageId", "")
@@ -162,6 +182,7 @@ def _show_lines(result: dict, arguments: dict) -> list[str]:
                                 _cell(row.get("note") or row.get("notes") or "")]))
     if result.get("scheduleNote"):
         lines.append(f"stories\tshow\tschedule\tunavailable\t{_cell(result['scheduleNote'])}")
+    lines += _console_rows("show", lineage, story["id"], f"editor page of the current version (version {story.get('versionNumber')})")
     links = story.get("links") or {}
     for reference in links.get("references") or []:
         lines.append("\t".join(["stories", "show", "reference", _cell(reference.get("referenceLineageId")), _cell(reference.get("role")), _cell(reference.get("citationKey")), _cell(reference.get("title"))]))
@@ -200,6 +221,8 @@ def _rating_lines(result: dict, arguments: dict) -> list[str]:
 
 
 TEXT_RENDERERS = {
+    "stories create": _create_lines,
+    "stories save-revision-from-files": _save_from_files_lines,
     "stories show": _show_lines,
     "stories list-versions": _versions_lines,
     "stories next-steps": _next_lines,

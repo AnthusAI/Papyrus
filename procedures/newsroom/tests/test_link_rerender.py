@@ -106,7 +106,26 @@ class ToolTests(WithRecorder):
 
 
 class AfterMergeTests(WithRecorder):
-    """The --reference path and the suggest-links ready commands still work with the re-render in place."""
+    """The suggest-links ready commands parse in the grammar and run as printed, with the re-render in place."""
+
+    def test_suggest_links_ready_commands_run_as_printed(self):
+        import test_link_suggestions as suggestions
+        from papyrus_content.command_grammar import Run, parse_command, tokenize
+        from papyrus_content.link_suggestions import suggest_links
+        from papyrus_content.story_operations import Caller, Services, run_story_operation
+
+        client = suggestions.site()
+        client.endpoint = "https://fake.example/graphql"
+        asked = []
+        services = Services(clock=lambda: "2026-12-07T10:00:00Z", rerender=lambda _client, lineages: asked.append(list(lineages)))
+        found = suggest_links(client, "s0")["candidates"]
+        for command, operation in ((found["articles"][0]["command"], "link_story"), (found["references"][0]["command"], "link_reference")):
+            parsed = parse_command(tokenize(command))
+            self.assertIsInstance(parsed, Run)
+            self.assertEqual(parsed.verb.command.command, operation.replace("_", "-"))
+            answer = run_story_operation(operation, dict(parsed.arguments), client, Caller("Ada Example via cli", None, "cli-session"), services)
+            self.assertTrue(answer["ok"], answer)
+        self.assertTrue(any("s0" in lineages for lineages in asked))
 
 class TimeoutEnvTests(unittest.TestCase):
     def test_the_operator_lane_waits_as_long_as_the_timeout_variable_says(self):

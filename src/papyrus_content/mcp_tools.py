@@ -514,6 +514,12 @@ class StaffReads(
                  "versionNumber": int(current.get("versionNumber") or 1), "body": current.get("bodyMarkus") or "",
                  "metadata": _metadata_of(current), "assignments": [], "assignmentsUnknown": True,
                  "checkRun": None, "checkRunError": True, "rating": rating}
+        from .newsroom_process import procedure_of
+
+        try:   # the site's own procedure decides which steps exist; a document that cannot be read is never guessed
+            facts["procedureSpec"] = procedure_of(self.client).spec()
+        except Exception as error:   # noqa: BLE001 - say why, rather than judge the Story against the default list
+            raise InvalidArgument(f"The site's Story procedure could not be read: {str(error)[:300]}") from error
         assessment = assess(facts)
         stored = self._story_checklist(lineageId)
         if stored:   # the Story's own checklist decides every step it has an item for (a step marked done by complete-step reads done here)

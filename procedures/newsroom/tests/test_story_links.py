@@ -62,9 +62,60 @@ class LinkStoryTests(unittest.TestCase):
         self.assertEqual(again["links"][0]["outcome"], "exists")
         self.assertNotIn("relation", inspect.signature(tactus_tools.papyrus_link_stories).parameters)
 
+    def link(self, client, story_lineage, other, note=None):
+        from papyrus_content.story_links import link_story_set, resolve_link_targets
+
+        story_row, others = resolve_link_targets(client, story_lineage, [other])
+        return link_story_set(client, story_row, others, actor="Grace Editor", note=note)
+
+    def operator_rows(self, client, lineage, as_json=False):
+        from papyrus_content.story_commands import operator_story_show, story_show_rows
+
+        result = operator_story_show(client, lineage)
+        return result if as_json else [line.split("\t") for line in story_show_rows(result)]
+
+    def test_the_operator_show_lists_related_stories_from_both_ends(self):
+        client = site()
+        self.link(client, "item-big", "item-post-2", note="goes deeper")
+        for lineage, other in (("item-big", "Second post"), ("item-post-2", "A big story")):
+            related = [line for line in self.operator_rows(client, lineage) if line[:3] == ["stories", "show", "related"]]
+            self.assertEqual(len(related), 1)
+            self.assertEqual(related[0][4], other)
+        self.assertEqual(related[0][-1], "goes deeper")
+        self.assertEqual(len(links_of_story(client, "item-big")), 1)
+
+    def test_a_hand_written_link_under_another_name_is_listed_not_shown(self):
+        client = site()
+        self.link(client, "item-big", "item-post-1")
+        good = next(iter(client.tables["SemanticRelation"].values()))
+        for relation_id, predicate in (("hand-1", "relatedto"), ("hand-2", "supersedes")):
+            client.tables["SemanticRelation"][relation_id] = {**good, "id": relation_id, "predicate": predicate, "objectLineageId": "item-post-2",
+                                                              "objectStateKey": "item#item-post-2#current"}
+        rows = self.operator_rows(client, "item-big")
+        self.assertEqual(len([line for line in rows if line[:3] == ["stories", "show", "related"]]), 1)
+        odd = {line[4]: line[6] for line in rows if line[:3] == ["stories", "show", "unofficial-relation"]}
+        self.assertEqual(odd["relatedto"], "unknown name")
+        self.assertIn("supersedes", odd)
+        result = self.operator_rows(client, "item-post-2", as_json=True)
+        self.assertEqual(result["related"], [])
+        self.assertEqual(sorted(entry["predicate"] for entry in result["unofficialRelations"]), ["relatedto", "supersedes"])
+
+    def test_the_operator_show_lists_the_see_also_references(self):
+        from papyrus_content.reference_links import link_item_reference_see_also
+
+        client = site()
+        client.tables.setdefault("Reference", {})["ref-a"] = {"id": "ref-a", "lineageId": "lin-ref-a", "versionNumber": 1, "versionState": "current", "curationStatus": "accepted",
+                                                            "title": "Title ref-a", "sourceUri": "https://www.example.org/ref-a"}
+        link_item_reference_see_also(client, "item-big", "ref-a", "human", actor="Grace Editor", note="primary filing")
+        lines = [line for line in self.operator_rows(client, "item-big") if line[:3] == ["stories", "show", "see-also-reference"]]
+        self.assertEqual(lines, [["stories", "show", "see-also-reference", "ref-a", "Title ref-a", "host example.org", "status accepted", "primary filing"]])
+        result = self.operator_rows(client, "item-big", as_json=True)
+        self.assertEqual([entry["referenceId"] for entry in result["relatedReferences"]], ["ref-a"])
+        self.assertEqual(result["related"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
-
 
 
 # Helpers the step definitions import; they drive commands that moved to the site (story_operations) and are no longer run here.

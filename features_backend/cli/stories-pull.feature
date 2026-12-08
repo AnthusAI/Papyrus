@@ -2,7 +2,7 @@ Feature: Pull a Story's stored text with papyrus stories pull
   An editing agent that owns a Story needs the text exactly as it is stored: the body and the front matter of the current version,
   with the picture paths the version stores and the citation data the live page loses. `papyrus stories pull --story LINEAGE --body-file B
   --front-matter-file F` writes those two files. `--version N` pulls that exact, immutable version instead of the current one. The two
-  files are what `stories save-revision --body-file --front-matter-file` takes back. `save-version` never skips a save, so saving the
+  files are what `stories save-revision-from-files --body-file --front-matter` takes back. `save-revision-from-files` never skips a save, so saving the
   pulled files unchanged makes one new version whose text equals the one pulled. Pulling is a read: it writes two local files and
   nothing to the Story. An unknown Story or version is a clear error and no file is written.
 

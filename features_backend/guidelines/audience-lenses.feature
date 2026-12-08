@@ -71,21 +71,21 @@ Feature: One definition of the four lenses a Story is reviewed through
     When the editor's context pack is built for the section alone
     Then the pack holds no audience lenses layer
 
-  Scenario: Stories next shows a lens line for each lens step that is not done
+  Scenario: The full procedure view shows a lens line for each lens step that is not done
     Given a Story at the "copywriting" stage
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a lens line for each of the four steps
     And each lens line says it is not checked yet
     And the procedure command wrote no records
 
-  Scenario: Stories next in JSON carries the lenses
+  Scenario: The full procedure view in JSON carries the lenses
     Given a Story at the "copywriting" stage
-    When I run "stories next" with "--story story-1 --json"
+    When the full procedure view of the Story is read as JSON
     Then the JSON result lists the four lenses with their audiences
 
   Scenario: A lens step the checklist records as done is not listed again
     Given a Story at the "copywriting" stage
     And the checklist records the step "review_people" as done
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has no lens line for "review_people"
     And the procedure output has a lens line for "review_search"

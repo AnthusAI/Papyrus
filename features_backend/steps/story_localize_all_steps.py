@@ -903,7 +903,7 @@ def _command(context, words, *, iam: bool):
     from papyrus_content import story_commands
 
     flags = shlex.split(words)[3:]
-    assert shlex.split(words)[:3] == ["papyrus", "stories", "localize"], words
+    assert shlex.split(words)[:3] == ["papyrus", "stories", "localize-all"], words
     context.failing = getattr(context, "failing", {})
     context.outcomes = getattr(context, "outcomes", {})
     context.client.endpoint = "https://mom.example.test/graphql"
@@ -931,7 +931,7 @@ def _command(context, words, *, iam: bool):
             mock.patch("papyrus_content.publishing.publish_item", _publish_stub(context)), \
             contextlib.redirect_stdout(out):
         try:
-            story_commands.stories_localize(flags)
+            story_commands.stories_localize_all_command(flags)
         except ValueError as error:
             context.refusal = str(error)
     context.output_lines = out.getvalue().splitlines()

@@ -2,8 +2,8 @@ Feature: Pictures saved on a tenant site can be published
   A site that serves one publication from a tenant of its backend saves its story pictures exactly where every other site
   saves them. A picture's address in the text, "assets/<slug>/<file>", is also the name its renditions are made and looked up
   under, and its stored file is always "media/assets/<slug>/<file>": the tenant is told apart by the rows it owns and by its
-  own backend and site bucket, never by a folder in the file's key. So the picture a signed-in editor or agent saves with
-  "papyrus stories save-revision --images" is the picture the site's image function finds when the bucket announces it, and
+  own backend and site bucket, never by a folder in the file's key. So the picture an operator saves with
+  "papyrus stories save-revision-from-files --images" is the picture the site's image function finds when the bucket announces it, and
   the picture the publish check finds when the story is published.
   A story saved before this rule, whose pictures sit under "media/<tenant>/assets/...", is repaired without uploading anything
   again: "papyrus stories repair-image-paths" copies each stored file to the one key inside the bucket and points the story's
@@ -17,7 +17,7 @@ Feature: Pictures saved on a tenant site can be published
     And a folder of pictures
     And the folder holds "chart.png" at 800 by 400 pixels
     And the new text is an image line for "chart.png"
-    And the CLI uses the signed-in user lane
+    And the CLI uses the IAM lane
     And an identity pool is configured
 
   Scenario: A tenant story's picture is stored at the same key as on any other site

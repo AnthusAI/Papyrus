@@ -147,7 +147,7 @@ Feature: Site tools act with the authority of the person behind them
   Scenario: The next-step answer is brief, offers only what the tools can do and sees the Story's rating
     Given an editor connected to a site with a published Story that has a star rating
     When the editor asks for the next Story procedure steps
-    Then the answer names no command line or local file
+    Then the answer names no command line or local file outside its suggestions
     And the answer is short and shows the Story as rated
 
   Scenario: A tool refusal says what was wrong

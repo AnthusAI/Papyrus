@@ -33,6 +33,7 @@ from procedures.newsroom.tests.renditions_fixtures import LEGACY_IMAGE_SETTINGS,
 from papyrus_content.markus_import import media_id_for  # noqa: E402
 from papyrus_content.publishing import ItemFields, PublishError, publish_item, save_item  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
+from stories_bridge import SiteOverFake, save_revision_from_files  # noqa: E402
 
 LINEAGE = "story-hello"
 NOW = "2026-10-05T12:00:00Z"
@@ -204,43 +205,28 @@ def fake_boto_client(context):
     return factory
 
 
-def run_save(context, dry_run: bool = False) -> None:
-    body_path = Path(context.tmp) / "body.md"
-    body_path.write_text(context.body_text, encoding="utf-8")
-    flags = ["--story", LINEAGE, "--body-file", str(body_path), "--reason", "pictures", "--images", str(context.folder), "--no-check"]
+def run_save(context) -> None:
+    import shlex
+
+    extra = "--json"
     front_text = getattr(context, "front_text", None)
     if front_text is not None:
-        front_path = Path(context.tmp) / "front.yml"
-        front_path.write_text(front_text, encoding="utf-8")
-        flags += ["--front-matter-file", str(front_path)]
-    if context.lane == "iam":
-        flags += ["--author-label", "t"]   # signed in, the session names the author
-    if dry_run:
-        flags.append("--dry-run")
-    environment = {"PAPYRUS_GRAPHQL_AUTH": context.lane, "PAPYRUS_MEDIA_BUCKET": "media-bucket"}
-    if context.lane == "user" and not context.no_pool:
-        environment["PAPYRUS_IDENTITY_POOL_ID"] = POOL
+        extra += f" --front-matter {shlex.quote(front_text)}"
+    environment = {"PAPYRUS_MEDIA_BUCKET": "media-bucket"}
     patches = [
         mock.patch.dict(os.environ, environment),
-        mock.patch.object(story_commands, "create_authoring_client", lambda: (context.client, {})),
         mock.patch("boto3.client", fake_boto_client(context)),
-        mock.patch.object(story_images, "user_identity", lambda: (ID_TOKEN, ISSUER)),
-        mock.patch("papyrus_content.cli_user_auth.signed_in_label", lambda endpoint: "Ada Example"),
+        mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", lambda item_id, execute=None: {"itemId": item_id, "notChecked": "test"}),
         mock.patch("papyrus_content.env.amplify_outputs_path", lambda: Path(context.tmp) / "no-amplify-outputs.json"),
     ]
-    output = io.StringIO()
-    error = None
     with contextlib.ExitStack() as stack:
         for patch in patches:
             stack.enter_context(patch)
-        if context.no_pool:
-            os.environ.pop("PAPYRUS_IDENTITY_POOL_ID", None)
-        with contextlib.redirect_stdout(output):
-            try:
-                story_commands.stories_save_version(flags)
-            except ValueError as raised:
-                error = str(raised)
-    context.results.append({"output": output.getvalue(), "error": error})
+        site = getattr(context, "site", None)
+        if site is None or site.client is not context.client:
+            site = context.site = SiteOverFake(context.client)
+        ran = save_revision_from_files(site, LINEAGE, context.body_text, "pictures", images=str(context.folder), extra=extra)
+    context.results.append({"output": ran.out, "error": None if ran.status == 0 else ran.text})
     context.result = context.results[-1]
 
 
@@ -249,9 +235,13 @@ def step_save(context):
     run_save(context)
 
 
-@when("the story is saved with the folder of pictures as a dry run")
-def step_dry_run(context):
-    run_save(context, dry_run=True)
+@when("the save of the folder of pictures is planned")
+def step_plan(context):
+    from papyrus_content.story_images import plan_lines, plan_story_images, existing_assets
+
+    plan = plan_story_images(context.body_text, Path(context.folder), slug=context.slug, existing=existing_assets([]), front_matter=FRONT)
+    context.result = {"output": "\n".join(plan_lines(plan, f"{LINEAGE}-v2")), "error": None}
+    context.planned = plan
 
 
 @when("the story is saved again with the same text and the same folder")
@@ -278,7 +268,7 @@ def src_paths(rows):
 @then("the save succeeds")
 def step_succeeds(context):
     assert context.result["error"] is None, context.result["error"]
-    assert "saved" in context.result["output"]
+    assert '"versionId"' in context.result["output"], context.result["output"]
 
 
 @then("the second save succeeds")
@@ -413,7 +403,7 @@ def step_first_only(context):
 @then("the second save found the stored files already in place")
 def step_second_unchanged(context):
     output = context.results[1]["output"]
-    assert "image-unchanged" in output and "image-uploaded" not in output, output
+    assert "unchanged:" in output and "uploaded:" not in output, output
 
 
 @then('each version has exactly one media row for each of "{first}" and "{second}"')

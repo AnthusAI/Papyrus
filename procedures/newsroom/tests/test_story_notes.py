@@ -207,5 +207,17 @@ class AgentNoteTests(unittest.TestCase):
         self.assertEqual(out.getvalue(), "")
         self.assertEqual(str(raised.exception), "The agent note was not saved: Story nope has no version 9.")
 
+    def test_the_operator_rows_list_the_agent_notes_labelled_as_ai(self):
+        from papyrus_content.story_commands import operator_story_show, story_show_rows
+
+        client = story_client()
+        stored = StoredBodies(client)
+        self.save(client, stored)
+        with mock.patch("papyrus_content.story_agent_notes.download_attachment_buffer", side_effect=lambda _client, attachment: stored.read(attachment)):
+            rows = story_show_rows(operator_story_show(client, LINEAGE))
+        line = next(line for line in rows if "\tagent-note\t" in line)
+        self.assertEqual(line.split("\t")[3:], [NOW, "AI agent ChatGPT", "Vercel corroborates the disclosure."])
+
+
 if __name__ == "__main__":
     unittest.main()
