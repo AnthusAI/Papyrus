@@ -35,10 +35,12 @@ export type AnnouncementSettings = {
   rules: AnnouncementRule[];
   /** Site-wide; the page does not edit it and sends it back unchanged. */
   requireReviewedSource?: boolean;
+  /** Fail closed unless an automated single-Story announcement has a validated native X cover. */
+  requireNativeImage?: boolean;
   budget: number | null;
   billingCycleDay?: number | null;
   opportunities?: OpportunitySettings;
-  prices: { createPost: number; createPostWithUrl: number; deletePost: number; readPost: number; asOf: string };
+  prices: { createPost: number; createPostWithUrl: number; deletePost: number; readPost: number; mediaUpload?: number | null; asOf: string };
   labelConfirmed: boolean;
   /** How long a Delivery stays a draft that people edit, and how long before its release it locks (src/papyrus_content/announcements/edit_windows.py). */
   editWindows?: EditWindow[];

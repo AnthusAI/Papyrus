@@ -4,7 +4,7 @@ No network, no AWS, and never a real post.
 from __future__ import annotations
 
 import copy
-from typing import Any
+from typing import Any, Mapping
 
 from .channel import FAILED, QUEUED, REFUSED, SENT, WITHDRAWN, DeliveryView
 from .records_fakes import RecordsBackend
@@ -93,12 +93,14 @@ class FakeX:
         self.guard: Any = None
         self.log: list[tuple[str, str]] = []
 
-    def submit(self, *, account_id: str, event_id: str, text: str, url: str) -> None:
+    def submit(self, *, account_id: str, event_id: str, text: str, url: str,
+               image: Mapping[str, Any] | None = None, image_required: bool = False) -> None:
         self.submissions.append(event_id)
         self.log.append(("submit", event_id))
         if event_id in self.events:
             return
-        self.events[event_id] = {"account": account_id, "text": text, "url": url}
+        self.events[event_id] = {"account": account_id, "text": text, "url": url,
+                                 "image": dict(image) if image is not None else None, "imageRequired": image_required}
         self.deliveries[event_id] = {"status": QUEUED, "attempts": 0}
 
     def deliver(self, event_id: str, *, refusal: str | None = None) -> None:

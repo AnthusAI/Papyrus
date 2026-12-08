@@ -43,6 +43,15 @@ def test_the_channel_reads_caducus_records_as_answers():
     assert (channel.delivery("e4").code, channel.delivery("e4").wait_until) == (PAUSED_CODE, None)
 
 
+def test_the_verified_cover_descriptor_and_requirement_reach_caducus():
+    descriptor = {"url": "https://news.example/cover.png", "sha256": "a" * 64, "contentType": "image/png", "size": 1200}
+    x = FakeX()
+    channel = XChannel(x)
+    channel.submit({**ROW, "shareImage": descriptor, "shareImageRequired": True}, POST, "with-cover")
+    assert x.events["with-cover"]["image"] == descriptor
+    assert x.events["with-cover"]["imageRequired"] is True
+
+
 def test_a_post_is_deleted_once_and_its_record_is_read_again():
     x = FakeX()
     channel = XChannel(x)
