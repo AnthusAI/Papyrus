@@ -1,0 +1,40 @@
+{
+  "id": "PPY-a1aaf61d-5149-4115-bb28-d808891a08a3",
+  "title": "Attach validated Story covers to single-Story X announcements",
+  "description": "Carry a verified Story cover image through Papyrus scheduled and manual single-Story announcements into Caducus, upload via X media.write, attach the media ID, and fail closed when cover/auth/billing validation fails. No text-only fallback when required. Reuse the existing settings JSON with requireNativeImage default off; preserve the shared-collector transient descriptor contract. Cross-repo implementation: Caducus PR #26 and Papyrus PR #2203; Papyrus PR depends on Caducus support. Before enabling: both releases available, existing account has media.write, owner has explicitly configured checked upload price. No live X call or production writes in local verification.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "announcements"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5854729f-7833-463f-843e-e5609950cb06",
+      "author": "home",
+      "text": "Implementation is ready for review: Caducus PR #26 and Papyrus PR #2203 (depends on the Caducus capability). Local fake-boundary tests verify upload then media-ID attachment and fail-closed behavior, including shared Lambda payload transit. No live X API call, production setting write, deploy, or release. We have not verified the existing account’s media.write grant or an actual upload price; requireNativeImage remains off by default and must stay off until both releases are available and an explicit checked price is configured.",
+      "created_at": "2026-12-08T04:31:55.564470Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2-sol",
+        "name": "x-cover"
+      }
+    }
+  ],
+  "created_at": "2026-12-08T04:31:44.791698Z",
+  "updated_at": "2026-12-08T04:31:55.564742Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "gpt-6.2-sol",
+    "name": "x-cover"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
