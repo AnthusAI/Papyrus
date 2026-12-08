@@ -7,7 +7,7 @@ Epic PPY-0758a1. Status: plan, nothing built, no AWS call made while writing it.
 This is infrastructure as code, not a pipeline and not a better runbook. Ryan: "We cannot expect any customer to manually do all this setup. It needs to be encoded and repeatable."
 
 - **One definition.** A customer's entire account setup is one checked-in, declarative definition (`infra/account.yaml`): the execution policies, the permissions boundary, the service roles, the CDK bootstrap with its parameters (for example `FileAssetsBucketKmsKeyId=AWS_MANAGED_KEY`), the budget, CloudTrail, SES, and the ordering and dependencies between them.
-- **One command applies it.** `papyrus account up`.
+- **One command applies it.** `papyrus system account apply`.
 - **Inputs are code.** Discovery of run-time inputs (the zone, the product's distributions and pools) is code that runs from the definition, never shell exports.
 - **No hand steps.** Nothing a customer copies from a runbook: no hand-built change sets, no hand-deleted failed stacks, no per-stack commands.
 - **The customer's part is four things:** sign in, run one command, approve once per stage (a short code, or a passkey tap), and type secrets when prompted.
@@ -44,7 +44,7 @@ Nothing below is replaced. The plan adds a front door and fills gaps.
 | Account stacks | `infra/account/stacks/*.yaml` (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`) | Applied through `stack_deploy.py`. | Unchanged. |
 | Budget address | PPY-f412bb | `NoEcho` parameter, `keepPrevious`, `UsePreviousValue`. | A prompt instead of an exported variable; removal of the value from the process arguments (section 7). |
 | Person-only credential | PPY-2345db, `credential_is_person` (console AI budget control) | A token issued to a person-only Cognito client is checked server-side. | One approval option (section 6, option C). |
-| `papyrus site google-secrets set` | `src/papyrus/operator/site_google_secrets.py` | The CLI's existing no-echo secret prompt (`getpass`, terminal required). | The same pattern for account secrets. |
+| `papyrus system site set-google-secrets` | `src/papyrus/operator/site_google_secrets.py` | The CLI's existing no-echo secret prompt (`getpass`, terminal required). | The same pattern for account secrets. |
 | Humorus (GitHub mode) | `AnthusAI/Humorus` `infra/stacks.json`, `account-stacks.yml` | Pipeline-managed account: plan on a pull request, apply on merge, Remove/Replace gate, no approval beyond the reviewed merge. | Left as is. It adopts the config for plan, status and docs only. |
 
 Two modes, one engine. In **GitHub mode** the human approval is the reviewed pull request, and the record is the merge commit and the run. In **local mode** (private repository, no Actions minutes) the approval is the person at the terminal, so local mode needs the strong confirmation and the record this plan designs.
@@ -60,20 +60,20 @@ Ryan's rule: a customer never copies a step. So the following stop being things 
 | `aws cloudformation deploy` with `--parameter-overrides`, `--no-execute-changeset`, `describe-change-set` | **Internal** to the engine (`stack_deploy.py`), which makes the change set, shows it, and executes it on approval | No per-stack command exists for a customer. |
 | `npx aws-cdk bootstrap` | **Internal**: the pinned CDK's bootstrap template is vendored and applied as the `CDKToolkit` stack with its parameters written in the definition | The CDK CLI is not run by a customer for the account. |
 | The `export` block, `dp-env.sh`, `PAPYRUS_AWS_ACCOUNT_ID` typed in a shell | **Replaced** by discovery code and the SSO profile's own configuration | No shell state. |
-| `stack_deploy.py local-apply` and `plan --local` called by path | **Internal**: `papyrus account` wraps them; the script path keeps working for GitHub mode | One entry point. |
+| `stack_deploy.py local-apply` and `plan --local` called by path | **Internal**: `papyrus system account` wraps them; the script path keeps working for GitHub mode | One entry point. |
 
 ## 3. The command surface
 
 ```
-papyrus account plan     read-only. Reads the definition and the live account; reports what would change and what has drifted. --explain prints the plain-English account description.
-papyrus account up       applies the definition. Staged, approved by a person once per stage, resumable. On a set-up account it is a no-op that reports drift.
-papyrus account status   read-only. Live state, drift, last record, person-only steps still waiting. --json for agents.
-papyrus account docs     writes docs/account.md from the definition; --check fails when stale.
-papyrus account render   writes the generated infra/stacks.json for GitHub mode; --check fails when stale.
-papyrus account approver add|list   enrols the person-proof approval key (S10).
+papyrus system account plan     read-only. Reads the definition and the live account; reports what would change and what has drifted. --explain prints the plain-English account description.
+papyrus system account apply       applies the definition. Staged, approved by a person once per stage, resumable. On a set-up account it is a no-op that reports drift.
+papyrus system account status   read-only. Live state, drift, last record, person-only steps still waiting. --json for agents.
+papyrus system account docs     writes docs/account.md from the definition; --check fails when stale.
+papyrus system account write-stacks-file   writes the generated infra/stacks.json for GitHub mode; --check fails when stale.
+papyrus system account approver add|list   enrols the person-proof approval key (S10).
 ```
 
-There is no per-stack command and no way to run a stage by hand. The customer's part is: sign in (`aws sso login`, which the command prints when needed), run `papyrus account up`, approve once per stage, type a secret when asked.
+There is no per-stack command and no way to run a stage by hand. The customer's part is: sign in (`aws sso login`, which the command prints when needed), run `papyrus system account apply`, approve once per stage, type a secret when asked.
 
 Lanes: an agent (no terminal) can run `plan`, `status`, `docs`, `render`; `up` refuses with exit 3 and names the person step. Exit codes: 0 done or no changes, 1 an apply failed, 2 a check refused (nothing executed), 3 waiting for a person (an approval, a secret or a login), 4 `plan --check` found drift or pending changes.
 
@@ -265,7 +265,7 @@ A record holds: run id, UTC start and end, Papyrus version, site commit, the def
 ## 10. Packaging, versions, compatibility
 
 - The deployer, the `infra/account` templates and the vendored CDK bootstrap template ship inside `papyrus-newsroom` (a test keeps the copy equal to `infra/`), so the installed version's templates are what is applied and the definition pins the version. "A clean checkout of the release tag" disappears from the customer's steps.
-- `python infra/pipeline/stack_deploy.py ...` keeps working with the same arguments, for GitHub mode and for the engine's own tests; `papyrus account` wraps it and is the only documented entry.
+- `python infra/pipeline/stack_deploy.py ...` keeps working with the same arguments, for GitHub mode and for the engine's own tests; `papyrus system account` wraps it and is the only documented entry.
 - M1 is being applied now with the 5.159.0 runbook. Nothing here changes that: every slice is additive. The first slice writes DataParade's definition and checks it against what M1 produced; it runs against the live account only after M1 has finished, with read-only calls.
 - Humorus (GitHub mode) keeps its pipeline; it adopts the definition for `plan`, `status` and `docs` (task T2), and its hand-written `stacks.json` is replaced by the generated one when the owner chooses.
 
@@ -277,12 +277,12 @@ Each is a Kanbus story under the epic, with Gherkin in `features/account-operato
 | --- | --- | --- | --- | --- |
 | S1 | **DataParade M1 as one definition, and a re-run that reports "no changes"**: `infra/account.yaml` for every M1 stack (execution policy and boundary, roles, CDK bootstrap with its parameters, budget, CloudTrail, SES), discovery code, `plan` and `up` as read-only diff, drift report, `render` | PPY-29a172 | See below | none |
 | S2 | A fresh account: `up` creates the seeds and the CDK bootstrap through the same engine | PPY-b9eb86 | Fake-cloud fresh account: every seed and the bootstrap get a shown, approved change set; the bootstrap parameters are the written ones; vendored template equals the CDK's | S1 |
-| S3 | `papyrus account` in the installed package at the pinned version | PPY-48f191 | Wheel carries the templates, deployer and bootstrap template; version pin enforced; agent lane read-only; the script path unchanged | S1 |
+| S3 | `papyrus system account` in the installed package at the pinned version | PPY-48f191 | Wheel carries the templates, deployer and bootstrap template; version pin enforced; agent lane read-only; the script path unchanged | S1 |
 | S4 | Approve once per stage with a short code | PPY-276f34 | One question per stage covering every change set in it; the M1 mistake replays as a re-ask; piped input refused before any change set; the Remove/Replace gate still first | none |
 | S5 | CLI-prompted secrets, no secrets in process arguments | PPY-c162ad | Sentinel secret absent from argv, output, journal and record; `UsePreviousValue` kept; no terminal gives exit 3 | none |
 | S6 | Create-time pre-flight: rendered-template IAM lint, permission and collision checks | PPY-8d643f | The pre-#1988 template fails with the right message; size checks use real values; the report lists what is not checked | none |
 | S7 | Failed first create cleanup with approval | PPY-466733 | `ROLLBACK_COMPLETE` with no resources offered and deleted on approval; every other failed state stays a person's repair | none |
-| S8 | `papyrus account up`: stages, journal, SSO checks, resume | PPY-849f7e | Resume after a stop and after an expiry never executes twice; a changed plan needs a new approval; rehearsal in a throwaway account | S1, S2, S5, S6, S7 |
+| S8 | `papyrus system account apply`: stages, journal, SSO checks, resume | PPY-849f7e | Resume after a stop and after an expiry never executes twice; a changed plan needs a new approval; rehearsal in a throwaway account | S1, S2, S5, S6, S7 |
 | S9 | Apply record on `account-records` | PPY-86b39c | Record per run, including no-change and failed runs; no ids, ARNs, emails or secrets; append-only | S8 |
 | S10 | Person-proof approval: passkey on a loopback page, approver enrolment | PPY-ff23d5 | Fixture assertions verified (signature, challenge, origin, user verification, counter); replay and made-up posts refused; a changed plan invalidates | S4, S8 |
 | S11 | Generated documentation: `plan --explain`, `docs`, `status --json`, person-only checklist | PPY-4a55bf | Golden `docs/account.md` for DataParade; `--check` fails when stale | S1 |
@@ -294,7 +294,7 @@ Each is a Kanbus story under the epic, with Gherkin in `features/account-operato
 This is the acceptance test of the whole epic in miniature, in three steps.
 
 1. **The definition reproduces M1.** DataParade's `infra/account.yaml` renders, for each M1 stack, exactly the template and parameters the M1 runbook applied (steps 1, 4, 8, 11 to 13): same `Prefix`, `BrandId`, record patterns, SES domain, product name patterns, the discovered zone, distribution and pool ids, the bootstrap qualifier, execution policy ARNs and `FileAssetsBucketKmsKeyId=AWS_MANAGED_KEY`. Checked offline against a fake cloud holding the stacks M1 creates (a golden test), so it needs no account.
-2. **A re-run on the live account reports no changes.** After the operator has finished M1, `papyrus account plan` (and `up`) in the DataParade site repo, signed in to the DataParade account, reads the live stacks and reports for every stack "no changes", exits 0, creates no change set and asks nothing. This is the real acceptance check; it uses read-only calls and is run by the operator.
+2. **A re-run on the live account reports no changes.** After the operator has finished M1, `papyrus system account plan` (and `up`) in the DataParade site repo, signed in to the DataParade account, reads the live stacks and reports for every stack "no changes", exits 0, creates no change set and asks nothing. This is the real acceptance check; it uses read-only calls and is run by the operator.
 3. **Drift is reported, not hidden.** With one input changed in a copy of the definition (a record pattern, a pinned CDK version, a new product distribution in the fake cloud) the same command names the stack, the field and the kind of drift, and exits 4 under `--check`.
 
 Known risks to settle inside S1: the live `CDKToolkit` was not made by the CDK CLI. In M1 it was created as a CloudFormation change set from `npx aws-cdk@2.1146.0 bootstrap --show-template` output (bootstrap version 32), with `CloudFormationExecutionPolicies` set to the execution-policy stack's five ARNs and `FileAssetsBucketKmsKeyId=AWS_MANAGED_KEY`; every other parameter is the template's own default. Its parameters (and the defaulted ones) must equal what the definition writes, or `plan` reports drift; reading them from the live stack is the oracle, and a difference is a finding, not something to paper over. Result (S1, PPY-29a172): the live stack equals the definition, the defaulted parameters included, and its template is byte-equal to the vendored 2.1146.0 file. The same holds for stacks made by raw `aws cloudformation deploy`: template text and parameters must match what the engine would send.

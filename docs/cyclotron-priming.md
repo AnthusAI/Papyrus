@@ -395,7 +395,7 @@ source pin follows publication approval.
 
 ## Exporting a publication's labels for a new Cyclotron
 
-`papyrus cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]` writes a
+`papyrus system cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]` writes a
 publication's editor decisions as JSON Lines, one item per line, in the shape the lab's priming import takes. It only
 reads: use `PAPYRUS_GRAPHQL_AUTH=iam` and `PAPYRUS_GRAPHQL_ENDPOINT` for the site's backend (any credentials that can
 read it). The code is `papyrus_content.priming_export`; the behaviour is specified in

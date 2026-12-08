@@ -93,8 +93,8 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references register", "knowledge entities rename", "stories pull", "analysis test", "site google-secrets", "editorial pack"} <= routes
-    assert not {"ops", "images", "figures", "guidelines", "editorial check"} & routes   # moved to the grammar (PPY-9ee137, PPY-7f1d9e)
+    assert {"references register", "knowledge entities rename", "stories pull", "editorial pack"} <= routes
+    assert not {"ops", "images", "figures", "guidelines", "editorial check", "analysis", "cyclotron", "site", "pod", "account", "design-system", "login", "whoami", "doctor", "links", "auth"} & routes   # moved to the grammar (PPY-9ee137, PPY-7f1d9e)
 
 
 @pytest.mark.parametrize("flag", HELP_FLAGS)
@@ -168,7 +168,7 @@ def test_help_needs_no_checkout_root(forbidden_world):
     assert status == 0 and out.startswith("papyrus stories list")
 
 
-@pytest.mark.parametrize("args", [["analysis", "bogus", "--help"], ["nonsense", "--help"]])
+@pytest.mark.parametrize("args", [["editions", "bogus", "--help"], ["nonsense", "--help"]])
 def test_unknown_commands_still_say_so_with_the_group_usage(forbidden_world, args):
     status, out, err = run(cli.main, args)
     assert status != 0
@@ -208,5 +208,5 @@ def test_without_help_the_command_still_runs(forbidden_world, monkeypatch):
 
 def test_the_tree_names_every_ported_route_reachable_through_papyrus():
     tree = route_tree()
-    for group in ("stories", "cyclotron"):
+    for group in ("stories",):
         assert set(tree[group]) == {r.split(":", 1)[1] for r in content_cli.PORTED_COMMANDS if r.startswith(group + ":")}

@@ -227,8 +227,8 @@ build time. Without them the backend build fails.
 Standard way, from the site repository (per app, one time, and again whenever the client changes):
 
 ```bash
-papyrus site google-secrets set      # client id (visible prompt), secret (hidden prompt)
-papyrus site google-secrets check    # after the redeploy: parameters, fingerprints, deployed client id
+papyrus system site set-google-secrets      # client id (visible prompt), secret (hidden prompt)
+papyrus system site check-google-secrets    # after the redeploy: parameters, fingerprints, deployed client id
 ```
 
 `set` reads `infra/site.json`, asserts the AWS account with STS before it writes anything (the expected account is `--account`, else `PAPYRUS_AWS_ACCOUNT_ID`, else `aws.accountId` in `site.json`), finds the CMS app from the stack's `CmsAppId` output (or by app name), computes the SSM path below, writes both SecureStrings and confirms by fingerprint only. It prints the Authorized JavaScript origin and redirect URI to register in Google and the redeploy step. Flags: `--site`, `--profile`, `--account`, `--region`, `--app-id`, `--branch`, `--client-id`, `--secret-stdin`. It does not enable or disable Google OAuth (`PAPYRUS_DISABLE_GOOGLE_OAUTH` is separate).

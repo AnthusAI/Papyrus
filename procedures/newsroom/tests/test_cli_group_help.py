@@ -13,7 +13,7 @@ PARSER_GROUPS = {
     "knowledge": help_text.build_knowledge_parser,
     "editorial": help_text.build_editorial_parser,
 }
-GENERIC_GROUPS = ["stories", "analysis", "site"]
+GENERIC_GROUPS = ["stories"]
 
 
 def run(args):

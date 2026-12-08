@@ -395,13 +395,13 @@ One pattern:
 | --- | --- | --- |
 | GitHub Actions workflows | repository **variables** (Settings, Secrets and variables, Actions, Variables). Variables, not secrets: they only need to stay out of Git | `AWS_ACCOUNT_ID`, `AMPLIFY_APP_ID` |
 | Amplify builds and backend synthesis (`amplify.yml`, `postinstall`, `papyrus.config.ts`, `ampx`) | Amplify **branch environment variables** | `PAPYRUS_AMPLIFY_APP_ID`, `PAPYRUS_COMPUTE_ROLE_ARN` (both set by the app-shell stack), `PAPYRUS_EDGE_DISTRIBUTION_ARN` |
-| Operator tooling and the app-shell CDK app (`cdk synth -c site=`, `papyrus-infra`, `papyrus site google-secrets`, the knowledge-run stack) | the shell or CI environment | `PAPYRUS_AWS_ACCOUNT_ID`, `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` |
+| Operator tooling and the app-shell CDK app (`cdk synth -c site=`, `papyrus-infra`, `papyrus system site set-google-secrets`, the knowledge-run stack) | the shell or CI environment | `PAPYRUS_AWS_ACCOUNT_ID`, `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` |
 
 None of these reaches a browser bundle: they are read at deploy, build and synth time only, and none is `NEXT_PUBLIC_`.
 
 | Variable | Read by | Replaces |
 | --- | --- | --- |
-| `PAPYRUS_AWS_ACCOUNT_ID` | `resolveDeployEnvironment` (`bin/app-shell.ts`, the knowledge-run app), `papyrus-infra synth` and `deploy` (verified against the credentials before `deploy` starts: a mismatch deploys nothing), `papyrus site google-secrets` (asserted with STS before any read or write; `--account` still wins) | `aws.accountId` in `infra/site.json`, and `--account` in a `postinstall` |
+| `PAPYRUS_AWS_ACCOUNT_ID` | `resolveDeployEnvironment` (`bin/app-shell.ts`, the knowledge-run app), `papyrus-infra synth` and `deploy` (verified against the credentials before `deploy` starts: a mismatch deploys nothing), `papyrus system site set-google-secrets` (asserted with STS before any read or write; `--account` still wins) | `aws.accountId` in `infra/site.json`, and `--account` in a `postinstall` |
 | `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` | `parseSiteConfig` | `cms.prospectusAccountsApiStageArn` |
 | `PAPYRUS_AMPLIFY_APP_ID` | the `deploy` and `deploy-edge` guards of `papyrus-infra`; an `amplify.yml` guard such as `test "$AWS_APP_ID" = "${PAPYRUS_AMPLIFY_APP_ID:?...}"` | the literal after `--only-app-id`, and the literal in an `amplify.yml` guard. The app-shell stack sets it on its own production and staging branches, so it needs no manual step on a site that redeploys the stack |
 | `PAPYRUS_COMPUTE_ROLE_ARN` | the `reader-steering` and `newsletter` plugins | `computeRoleArn` in `papyrus.config.ts`. Set by the app-shell stack on its branches |
@@ -423,14 +423,14 @@ Every step is additive until the last one, so the build never breaks: **set the 
 1. **Variables (no code change).**
    - GitHub repository variables `AWS_ACCOUNT_ID` and `AMPLIFY_APP_ID` (`CmsAppId` output).
    - Amplify branch variables on the owning app's production branch (and on any other app that builds the repository): `PAPYRUS_AMPLIFY_APP_ID`. Redeploying the app-shell stack sets this and `PAPYRUS_COMPUTE_ROLE_ARN` on its own branches, and replaces the branch's variables with the stack's, so do it in the one deploy that carries the version bump. Add `PAPYRUS_EDGE_DISTRIBUTION_ARN` by hand before that deploy (and export it in the shell if you deploy the stack from a checkout), because it is the one value the stack cannot derive but does carry through.
-   - Your shell or CI: `PAPYRUS_AWS_ACCOUNT_ID` (and `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` for a site with reader features) wherever you run `cdk`, `papyrus-infra` or `papyrus site google-secrets`.
+   - Your shell or CI: `PAPYRUS_AWS_ACCOUNT_ID` (and `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` for a site with reader features) wherever you run `cdk`, `papyrus-infra` or `papyrus system site set-google-secrets`.
 2. **Code that reads them** (one pull request per site, with the version bump):
    - `.github/workflows/deploy.yml`: replace `app-id: <literal>` and `role-to-assume: <literal arn>` with `app-id: ${{ vars.AMPLIFY_APP_ID }}`, `aws-account-id: ${{ vars.AWS_ACCOUNT_ID }}` and `role-name: <siteId>-github-deploy`.
    - `amplify.yml`: replace `test "$AWS_APP_ID" = "<literal>"` with `test "$AWS_APP_ID" = "${PAPYRUS_AMPLIFY_APP_ID:?set PAPYRUS_AMPLIFY_APP_ID on this Amplify branch}"`.
    - `package.json` `postinstall`: replace `--only-app-id <literal>` with `--only-app-id "$PAPYRUS_AMPLIFY_APP_ID"` and delete `--account <literal>`.
    - `papyrus.config.ts`: delete `computeRoleArn` (plugins read `PAPYRUS_COMPUTE_ROLE_ARN`) and `edgeDistributionArn` (read from `PAPYRUS_EDGE_DISTRIBUTION_ARN`) once the branch variables exist. If `computeRoleArn` is the only setting a plugin still needs, keep the plugin entry as the plain name.
    - `infra/site.json`: delete `aws.accountId` and, for Shipped, `cms.prospectusAccountsApiStageArn`. Keep `aws.region`, `aws.profile`.
-3. **Verify**, then delete literals you kept as insurance (GitHub variables are visible in the workflow run; Amplify shows the branch variables in the console). Check the next merge: the workflow started a job, the build ran the guard (`papyrus-infra deploy: ... does not own the stack, skipping` in a non-owning app, a deploy in the owner), and `papyrus site google-secrets check` still asserts the account.
+3. **Verify**, then delete literals you kept as insurance (GitHub variables are visible in the workflow run; Amplify shows the branch variables in the console). Check the next merge: the workflow started a job, the build ran the guard (`papyrus-infra deploy: ... does not own the stack, skipping` in a non-owning app, a deploy in the owner), and `papyrus system site check-google-secrets` still asserts the account.
 4. **Roll back** by putting the literal back; it wins only when the variable is unset.
 
 Per site:
@@ -688,11 +688,11 @@ predictable; without it Amplify generates the domain (see
 2. From the site repository, store the client id and secret as the CMS app's Amplify secrets:
 
    ```bash
-   papyrus site google-secrets set      # prompts: client id (visible), secret (hidden)
+   papyrus system site set-google-secrets      # prompts: client id (visible), secret (hidden)
    ```
 
    It reads `infra/site.json`, asserts the AWS account with STS before writing, and prints the exact origin and redirect URI for step 1. For automation: `--client-id <id> --secret-stdin` and pipe the secret in (there is no `--secret` argument, so it cannot reach shell history). Which account, profile and region to use comes from the optional `aws` block of `infra/site.json` (`{"profile": "...", "accountId": "...", "region": "us-east-1"}`) or `--profile`, `--account`, `--region`.
-3. Redeploy the CMS `main` branch so the Cognito Google provider picks up the values, then run `papyrus site google-secrets check`: it reports whether both parameters exist (name, last modified, fingerprint) and whether the deployed Cognito provider uses the same client id. Details: [`google-oauth-setup.md`](google-oauth-setup.md).
+3. Redeploy the CMS `main` branch so the Cognito Google provider picks up the values, then run `papyrus system site check-google-secrets`: it reports whether both parameters exist (name, last modified, fingerprint) and whether the deployed Cognito provider uses the same client id. Details: [`google-oauth-setup.md`](google-oauth-setup.md).
 
 The command never enables or disables Google OAuth. If the CMS branch sets `PAPYRUS_DISABLE_GOOGLE_OAUTH=1`, the backend ignores the secrets and builds no Google provider; `check` reports the variable's state.
 
@@ -705,7 +705,7 @@ Give each site its own Google Cloud project and OAuth client rather than sharing
 1. Create the project and the OAuth client ([`google-oauth-setup.md`](google-oauth-setup.md) Part A).
 2. Choose the **consent screen user type** by who will sign in: **Internal** only when every editor's Google account belongs to the Google Cloud project's own organization. When the editor's Google account is **not** in that organization (a personal Gmail, or another company's Workspace), the consent screen must be **External**; with Internal, Google refuses the sign-in with an `org_internal` error. An External app in Testing needs each editor listed as a test user until the app is published.
 3. Pick a distinct `cms.cognitoDomainPrefix` per site; the Cognito hosted-UI domain, `https://<prefix>.auth.us-east-1.amazoncognito.com`, is region-global and the prefix is what you register in Google.
-4. Put the client id and secret in the Amplify backend secrets of that site's CMS app only (`papyrus site google-secrets set`; never in `site.json`, Git, or a branch variable).
+4. Put the client id and secret in the Amplify backend secrets of that site's CMS app only (`papyrus system site set-google-secrets`; never in `site.json`, Git, or a branch variable).
 
 ### Roles are Cognito groups
 
@@ -746,7 +746,7 @@ After a publish refreshes the reader, `content-actions` invalidates the paths th
 
 | Secret | Where it lives | Set by |
 | --- | --- | --- |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Amplify backend secrets (SSM) | human, `papyrus site google-secrets set` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Amplify backend secrets (SSM) | human, `papyrus system site set-google-secrets` |
 | Revalidate secret | SSM SecureString `/papyrus/<siteId>/revalidate-secret` | the app-shell stack, generated |
 | Prospectus session sealing secret | SSM SecureString `/papyrus/<siteId>/prospectus-session-sealing` | the app-shell stack, generated |
 | Reader poll secret (public-reader sites that set `cms.readerRetirementPoll`) | SSM SecureString `/papyrus/<siteId>/reader-poll-secret` | the app-shell stack, generated |

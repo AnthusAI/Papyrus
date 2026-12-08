@@ -1,6 +1,6 @@
 """Steps for pod-check-guidelines.feature: a pod's guidelines folder is checked by the guideline checker's own validation (PPY-58f931).
 
-The pod steps (``pod_steps.py``) run ``papyrus pod check`` through the real CLI with the network closed. The guideline steps write the files and run
+The pod steps (``pod_steps.py``) run ``papyrus pods check`` through the real CLI with the network closed. The guideline steps write the files and run
 ``papyrus guidelines check-files`` (``guidelines_cli.check_command``) on the same folder, so both verdicts come from the same code. Ids are ``sample-NNNN``.
 """
 from __future__ import annotations

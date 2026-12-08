@@ -128,7 +128,7 @@ Absent, the templates are unchanged.
 
 Optional `aws` (`profile`, `region`, and the legacy `accountId`) tells operator tooling where the site
 lives. The account is better kept out of Git: set `PAPYRUS_AWS_ACCOUNT_ID` in the deploy environment
-and it wins over `aws.accountId`, which stays a working fallback. `papyrus site google-secrets` asserts the
+and it wins over `aws.accountId`, which stays a working fallback. `papyrus system site set-google-secrets` asserts the
 account with STS before it writes, and `papyrus-infra deploy` checks it against the credentials. See
 [AWS identifiers outside Git](../../docs/site-hosting.md#aws-identifiers-outside-git). The stack's template
 does not depend on it, apart from the account it deploys to. The stack sets `PAPYRUS_AMPLIFY_APP_ID` and

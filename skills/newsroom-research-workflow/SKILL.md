@@ -122,7 +122,7 @@ taken over by another worker.
 For analysis assignments, two canonical execution modes are supported:
 
 - explicit mode: create assignment -> claim -> execute -> verify -> complete;
-- immediate mode: `analysis run-now` does create/claim/execute/complete in one
+- immediate mode: `system analysis run-profile` does create/claim/execute/complete in one
   command while still writing full assignment and event records.
 
 Queue worker mode is also supported through

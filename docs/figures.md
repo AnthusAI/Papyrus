@@ -42,9 +42,9 @@ A site's design system is one more guideline document (kind `design-system`), st
 The content hash covers the fonts through their hashes, and a font that does not match its hash is refused when read. No new table, index or subscription is used: a read is a query on the slug index, a query on the attachment owner index and the downloads. Saving a design system that gives a color no dark value, names a missing font, or has an unknown setting is refused and stores nothing; an unchanged folder makes no new version; every change is a new version and the old ones stay readable.
 
 ```sh
-papyrus design-system show [--version N] [--json]      # version, roles, fonts, examples, settings, or that the site has none
-papyrus design-system pull ./design-system             # write the stored files back as a folder
-papyrus design-system push ./design-system --reason "..."   # publish a folder as the next version (--dry-run previews)
+papyrus figures show-design-system [--version N] [--json]      # version, roles, fonts, examples, settings, or that the site has none
+papyrus figures download-design-system ./design-system             # write the stored files back as a folder
+papyrus figures publish-design-system ./design-system --reason "..."   # publish a folder as the next version (--dry-run previews)
 ```
 
 The site's repository stays the place where the design system is edited, and runs `push` as part of its deploy. A folder is `mapping.json`, its tokens file, the fonts it names, `examples/NAME/figure.svg` + `figure.json`, and an optional `settings.json`. A folder with no `settings.json` keeps the site's current settings; `{"requireDarkFigures": false}` turns the setting off. The editorial context (`papyrus editorial context`) carries a short pointer to the design system, built from the catalog row alone, so an agent knows it exists and how to read it.

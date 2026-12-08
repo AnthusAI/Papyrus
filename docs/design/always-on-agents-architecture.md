@@ -1978,7 +1978,7 @@ One page. Written last, after the filing and the adversarial review.
 | E1 (PPY-51ea61) | The agent policy document | Sonnet |
 | I1 (PPY-624dab) | The runner deploys through the pipeline | Sonnet |
 | I4 (PPY-e06835) | Agent resources in one deferred stack, counted | Sonnet |
-| PPY-58f931 | `pod check` validates guideline files | Haiku |
+| PPY-58f931 | `pods check` validates guideline files | Haiku |
 | PPY-1d5c43 | Guideline files in the cloud (schema version 2) | Sonnet |
 | PPY-e4fd0c | Lifecycle keys in the pod profile | Sonnet |
 | PPY-3792dd | Finish PR #1618: get CI green; fold the review findings into PPY-3e0a8a and PPY-a570e8, not into this PR | Sonnet (already running) |
@@ -2150,4 +2150,4 @@ What I would not cut: the wake key, the outcome, the queue, the policy document,
 | O4 | PPY-a7174b | The learner proposes guideline changes, tested against history |
 | O5 | PPY-e705a8 | Undo and health for what was learned |
 | O6 | PPY-c1cbf1 | A later edit against a learned rule proposes narrowing it |
-| (announcement follow-up) | PPY-58f931 | `papyrus pod check` validates guideline files |
+| (announcement follow-up) | PPY-58f931 | `papyrus pods check` validates guideline files |

@@ -200,10 +200,10 @@ def groups_by_job(context):
     assert out.index("Daily & Discovery") < out.index("  today ") < out.index("System & Navigation") < out.index("  sites ")
 
 
-@then("the CLI output then lists the groups not yet in the new grammar, such as analysis")
+@then("the CLI output then lists the groups not yet in the new grammar, such as editions")
 def groups_not_yet(context):
     out = context.grammar_cli.out
-    assert "Not yet in the new grammar (each answers --help):" in out and "  analysis " in out.split("Not yet in the new grammar")[1] and "  references " not in out.split("Not yet in the new grammar")[1]
+    assert "Not yet in the new grammar (each answers --help):" in out and "  editions " in out.split("Not yet in the new grammar")[1] and "  references " not in out.split("Not yet in the new grammar")[1]
 
 
 @then('the CLI output lists "{word}" under the stage "{stage}" tagged read')

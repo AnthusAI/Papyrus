@@ -135,7 +135,7 @@ modeling, extraction, graph builds) and the results must land in the cloud CMS:
    - Corpus accession: `system corpora sync-to-cloud` → CMS S3 bucket.
    - Taxonomy / graph / reference state: `ops categories import-config`,
      `knowledge concepts import-types`, `references ...` → CMS AppSync.
-   - Analysis artifacts: `analysis execute-assignment` records the snapshot
+   - Analysis artifacts: `system analysis run-assignment` records the snapshot
      path in GraphQL; the artifact stays in S3.
 
 The local volume is a scratchpad; the deployed CMS app (AppSync + its S3

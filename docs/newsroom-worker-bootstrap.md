@@ -64,7 +64,7 @@ reference state agree, and accepted references have extracted text attachments.
 Only after this should the worker claim or execute `analysis.reindex`
 assignments.
 
-`analysis run-now` and `analysis execute-assignment` also pull from S3
+`system analysis run-profile` and `system analysis run-assignment` also pull from S3
 automatically when the local `metadata/catalog.json` is missing or does not
 match the configured `s3Prefix` catalog. That step uses the same semantics as
 `corpora sync-from-cloud` (no `--delete`, `analysis/` excluded unless

@@ -62,7 +62,7 @@ def _write_folder(folder: Path, font: bytes = FONT) -> None:
 def _push(context, name: str, reason: str, *, dry_run: bool = False) -> None:
     out, err = io.StringIO(), io.StringIO()
     context.push_error, context.push_output = None, ""
-    arguments = ["design-system", "push", str(_work(context) / name), "--reason", reason, *(["--dry-run"] if dry_run else [])]
+    arguments = ["figures", "publish-design-system", str(_work(context) / name), "--reason", reason, *(["--dry-run"] if dry_run else [])]
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), patch.object(records, "open_records", lambda *_: context.ds_store), \
             patch("papyrus_content.story_commands._version_author", return_value="Ada Admin"):
         try:
@@ -73,6 +73,16 @@ def _push(context, name: str, reason: str, *, dry_run: bool = False) -> None:
     if status != 0:
         context.push_error = err.getvalue() or "the command failed"
     context.push_output = out.getvalue()
+
+
+def _run_grammar(context, arguments: list[str]) -> None:
+    """A typed read, run through the papyrus grammar against the in-memory site: the same words and handler the hosted papyrus tool serves."""
+    from papyrus_content import grammar_cli
+
+    out, err = io.StringIO(), io.StringIO()
+    with patch.object(records, "open_records", lambda *_: context.ds_store):
+        context.status = grammar_cli.run(arguments, client=context.ds_backend, out=out, err=err)
+    context.guide_output, context.guide_error = out.getvalue(), err.getvalue()
 
 
 def _run(context, arguments: list[str]) -> None:
@@ -253,28 +263,28 @@ def same_loaded(context):
 
 @when("an agent shows the site's design system")
 def show(context):
-    _run(context, ["design-system", "show"])
+    _run_grammar(context, ["figures", "show-design-system"])
 
 
 @when("an agent shows the site's design system as JSON")
 def show_json(context):
-    _run(context, ["design-system", "show", "--json"])
+    _run_grammar(context, ["figures", "show-design-system", "--json"])
 
 
 @then('the printed JSON has version {number:d}, the setting requireDarkFigures true and the figure role "{role}"')
 def show_json_fields(context, number, role):
-    data = json.loads(context.guide_output)
+    data = json.loads(context.guide_output)["result"]["designSystem"]
     assert data["version"] == number and data["settings"] == {"requireDarkFigures": True} and role in data["figureRoles"], data
 
 
 @when('an agent pulls the design system into the new folder "{name}"')
 def pull(context, name):
-    _run(context, ["design-system", "pull", str(_work(context) / name)])
+    _run(context, ["figures", "download-design-system", str(_work(context) / name)])
 
 
 @when('an agent pulls the design system into the new folder "{name}" again')
 def pull_again(context, name):
-    _run(context, ["design-system", "pull", str(_work(context) / name)])
+    _run(context, ["figures", "download-design-system", str(_work(context) / name)])
 
 
 @then('the folder "{pulled}" holds exactly the files of "{original}", with the same bytes')

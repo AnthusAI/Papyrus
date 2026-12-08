@@ -100,7 +100,7 @@ Papyrus-visible registration contract.
    open `curation.reference-intake` assignment per pending reference.
 8. Curate an initial accepted evidence set.
 9. Export accepted-only analysis and scope-training manifests.
-10. Preview analysis command plans with `analysis reindex-plan`.
+10. Preview analysis command plans with `system analysis preview-reindex`.
 11. Create `analysis.reindex` assignments with `analysis create-reindex-assignment`.
 12. Claim and execute those assignments explicitly in later worker/operator
     steps; assignment creation must not execute Biblicus.
@@ -156,13 +156,13 @@ poetry run papyrus references export-scope-training \
 Preview and create re-index work:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
   --override targetTopicRange=10:20
 
-poetry run papyrus analysis create-reindex-assignment \
+poetry run papyrus --auth iam system analysis create-reindex-assignment \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
@@ -173,14 +173,14 @@ poetry run papyrus analysis create-reindex-assignment \
 Execute from claimed assignment metadata:
 
 ```bash
-poetry run papyrus analysis execute-assignment \
+poetry run papyrus --auth iam system analysis run-assignment \
   --assignment <analysis-assignment-id>
 ```
 
 Immediate assignment-backed run (create, claim, execute, complete):
 
 ```bash
-poetry run papyrus analysis run-now \
+poetry run papyrus --auth iam system analysis run-profile \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
@@ -258,7 +258,7 @@ poetry run papyrus knowledge topics export-classifier-seed-manifest \
 Use that manifest in `canonical-topic-classifier` retraining:
 
 ```bash
-poetry run papyrus analysis preview-reindex \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile canonical-topic-classifier \
   --corpus-key <corpus-key> \
