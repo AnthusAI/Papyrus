@@ -3,7 +3,7 @@ Feature: A reader can follow a correction after an editor withdraws the old comp
   The same public page retains that dated correction after an editor suppresses the earlier text.
 
   Scenario: Publish, read and suppress one town budget correction
-    Given a published budget article and a revised draft for the same page
+    Given a budget article whose sixth published version came from its twelfth private draft before rollout
     When an authenticated interactive agent publishes the correction with the council minutes
     Then the reader page compares the two amounts and identifies the version, agent and public source
     When an authenticated editor suppresses the old material for that correction

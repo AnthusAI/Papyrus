@@ -38,12 +38,12 @@ def town_budget_ledger(context):
     state = context.published_spime = SimpleNamespace(db=db, handler=module, refreshes=[])
     state.client = SimpleNamespace(tenant_id="town",
         get_record=lambda model, key: {"spimesRolloutAt": "2026-12-01T00:00:00Z"} if model == "EditorialCheckSettings"
-            else {"lineageId": "budget", "versionNumber": 2, "tenantId": "town"},
+            else {"id": key, "lineageId": "budget", "versionNumber": 12, "tenantId": "town"},
         get_record_with_fields=lambda *a: {}, _prepared_payload=lambda model, row: dict(row))
-    state.original = {"id": "published-budget", "itemLineageId": "budget", "sourceItemId": "v1", "bodyMarkus": "The council meets.",
+    state.original = {"id": "published-budget", "itemLineageId": "budget", "sourceItemId": "v1", "versionNumber": 1, "bodyMarkus": "The council meets.",
                       "tenantId": "town", "publishedAt": "2026-12-01T12:00:00Z", "createdAt": "2026-12-01T12:00:00Z",
                       "updatedAt": "2026-12-01T12:00:00Z", "versionPublishedAt": "2026-12-01T12:00:00Z"}
-    state.revision = {**state.original, "sourceItemId": "v2", "bodyMarkus": "The council approved $1.5 million.",
+    state.revision = {**state.original, "sourceItemId": "v2", "versionNumber": 2, "bodyMarkus": "The council approved $1.5 million.",
                       "updatedAt": "2026-12-02T12:00:00Z", "versionPublishedAt": "2026-12-02T12:00:00Z"}
     db.put_item(TableName="Published", Item=encoded(state.revision))
 
@@ -80,7 +80,7 @@ def one_direct_revision(context):
 def protected_correction(context):
     s = context.published_spime
     time = "2026-12-03T12:00:00Z"
-    after = {**s.revision, "sourceItemId": "v3", "versionPublishedAt": time, "bodyMarkus": "The council approved $150,000."}
+    after = {**s.revision, "sourceItemId": "v3", "versionNumber": 3, "versionPublishedAt": time, "bodyMarkus": "The council approved $150,000."}
     writer = PublicationActivity(s.db, "Published", "Activity")
     s.correction_id = writer.commit(s.client, s.revision, after, at=time,
                                     correction={"publicReason": "The council minutes give $150,000.",
@@ -93,7 +93,7 @@ def protected_correction(context):
 def one_protected_correction(context):
     s = context.published_spime
     correction, earlier = events(s)
-    assert correction["operationId"] == s.correction_id and correction["affectedVersionNumbers"] == [2]
+    assert correction["operationId"] == s.correction_id and correction["affectedPublishedVersionNumbers"] == [2]
     assert correction["publicEvidence"] == [{"label": "Minutes", "url": "/minutes/"}]
     assert earlier["operationId"] == "direct-event" and all(task["itemId"] == "v2" for task in s.refreshes)
 
@@ -115,6 +115,7 @@ def immutable_direct_snapshots(context):
     latest, earlier = events(context.published_spime)
     assert earlier["publishedVersionId"] == latest["publishedVersionId"] == "v2"
     assert earlier["publishedSnapshotId"] == latest["previousSnapshotId"]
+    assert load_snapshot("town", "budget", "v2", earlier["publishedSnapshotId"]).number == 2
     assert load_snapshot("town", "budget", "v2", earlier["previousSnapshotId"]).body_markus == "The council approved $1.5 million."
     assert load_snapshot("town", "budget", "v2", earlier["publishedSnapshotId"]).body_markus == "The council approved $150,000."
     assert load_snapshot("town", "budget", "v2", latest["publishedSnapshotId"]).body_markus == "The council published the final minutes."
@@ -167,10 +168,33 @@ def check_dated_correction_and_reinstated_text(context):
     from papyrus_content.projection.spimes import build_public_spime
     from papyrus_content.spime_snapshots import load_snapshot
     s = context.published_spime
-    def reject_mutable_source(_):
-        raise AssertionError("Every captured version must read its private immutable snapshot.")
     history = build_public_spime(SimpleNamespace(published_at="2026-12-01T12:00:00Z"), events(s), rollout_at="2026-12-01T00:00:00Z",
-                                 load_version=reject_mutable_source, load_snapshot=lambda version, digest: load_snapshot("town", "budget", version, digest))
+                                 load_snapshot=lambda version, digest: load_snapshot("town", "budget", version, digest))
     for identifier in (s.correction_id, "newer-draft-now-public"):
         entry, = [event for event in history.events if event.identifier == identifier]
         assert entry.withheld and entry.before is None and entry.after is None
+
+
+@when("its {field} changes directly before the dated correction commits")
+def concurrent_publication(context, field):
+    from botocore.exceptions import ClientError
+    state = context.published_spime
+    changed = {"reader version": {"versionNumber": 6}, "public body": {"bodyMarkus": "Published more recently."}}[field]
+    state.db.put_item(TableName="Published", Item=encoded({**state.revision, **changed}))
+    revised = {**state.revision, "sourceItemId": "next", "versionNumber": 3, "bodyMarkus": "The corrected amount."}
+    writer = PublicationActivity(state.db, "Published", "Activity")
+    try:
+        writer.commit(state.client, state.revision, revised, at="2026-12-06T12:00:00Z", correction={"publicReason": "Council minutes"})
+    except ClientError as error:
+        assert error.response["Error"]["Code"] == "TransactionCanceledException"
+        assert error.response["CancellationReasons"][0]["Code"] == "ConditionalCheckFailed"
+    else:
+        raise AssertionError("The publication changed before this correction committed.")
+
+
+@then("the stale correction is refused and no correction entry is published")
+def no_stale_correction(context):
+    state = context.published_spime
+    assert not events(state)
+    row = state.db.get_item(TableName="Published", Key={"id": {"S": state.revision["id"]}})["Item"]
+    assert row["sourceItemId"] == {"S": state.revision["sourceItemId"]}

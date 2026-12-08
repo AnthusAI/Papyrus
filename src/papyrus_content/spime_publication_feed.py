@@ -19,8 +19,8 @@ def _state(row):
     if not row:
         return None
     metadata = _metadata(row)
-    return [row.get(k) for k in ("sourceItemId", "versionPublishedAt", "createdAt", "updatedAt")] + [
-        metadata.get("sourceContentHash"), metadata.get("reviewedBy")]
+    return [row.get(k) for k in ("sourceItemId", "versionNumber", "versionPublishedAt", "createdAt", "updatedAt")] + [
+        metadata.get("sourceContentHash"), metadata.get("reviewedBy"), hashlib.sha256((row.get("bodyMarkus") or "").encode()).hexdigest()]
 
 
 def publication_receipt(previous, following):

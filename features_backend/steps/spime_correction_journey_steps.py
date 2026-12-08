@@ -10,6 +10,7 @@ from behave import given, then, when
 from papyrus_content.spime_query import _JsonDeserializer
 from lxml import html
 from moto import mock_aws
+from boto3.dynamodb.types import TypeSerializer
 
 from features_backend.fixtures.tool_session import AGENT
 from papyrus_content.page_refresh.service import RefreshService
@@ -36,7 +37,7 @@ def action(state, field, arguments, app):
     return result
 
 
-@given("a published budget article and a revised draft for the same page")
+@given("a budget article whose sixth published version came from its twelfth private draft before rollout")
 def budget_story(context):
     stack = ExitStack()
     context.add_cleanup(stack.close)
@@ -58,12 +59,17 @@ def budget_story(context):
             image = db.get_item(TableName="Published", Key={"id": {"S": key}}, ConsistentRead=True).get("Item")
             return {k: _JsonDeserializer().deserialize(v) for k, v in image.items()} if image else None
 
+        def upsert(self, model, row):
+            if model != "PublishedItem":
+                return super().upsert(model, row)
+            # The pre-rollout AppSync mutation and the later native transaction share this table.
+            db.put_item(TableName="Published", Item={k: TypeSerializer().serialize(v) for k, v in row.items() if v is not None})
+
         def list_published_item_summaries(self):
             published = self.get_record("PublishedItem", "published-budget")
             return [published] if published else []
 
     client = Newsroom()
-    client.create_record("EditorialCheckSettings", {"id": "settings", "spimesRolloutAt": "2020-01-01T00:00:00Z"})
     handler_file = Path(__file__).resolve().parents[2] / "amplify/functions/content-actions/handler.py"
     spec = spec_from_file_location("budget_editor", handler_file)
     handler = module_from_spec(spec)
@@ -84,11 +90,17 @@ def budget_story(context):
     stack.enter_context(patch.object(handler, "story_command_services", return_value=services))
     state = context.budget_journey = SimpleNamespace(handler=handler, client=client, site=site, refresh=refresh)
     front = "title: Town budget\n"
-    save_item(client, ItemFields("article", "town-budget", "posts", front, "The council approved **$1.5 million**.", [], id="budget"), actor="Reporter")
-    first = action(state, "publishItem", {"id": "budget"}, "web")
-    assert first["projected"], first
-    state.page_key, = [key for key in first["itemPaths"] if key.endswith(".html")]
+    version = save_item(client, ItemFields("article", "town-budget", "posts", front, "Private outline.", [], id="budget"), actor="Reporter")
+    for number in range(2, 13):
+        body = "The council approved **$1.5 million**." if number == 12 else f"Budget working text {number}."
+        version = save_story_version(client, "budget", front_matter_yaml=front, body_markus=body, actor="Desk", change_reason="Editing")
+        if number % 2 == 0:
+            with patch("papyrus_content.publishing.utc_now_iso", return_value=f"2025-12-{number:02}T12:00:00Z"):
+                baseline = action(state, "publishItem", {"id": version["id"]}, "web")
+    assert baseline["projected"] and baseline["versionNumber"] == 6 and version["versionNumber"] == 12, baseline
+    state.page_key, = [key for key in baseline["itemPaths"] if key.endswith(".html")]
     assert "$1.5 million" in site.text(state.page_key)
+    client.create_record("EditorialCheckSettings", {"id": "settings", "spimesRolloutAt": "2026-01-01T00:00:00Z"})
     state.draft = save_story_version(client, "budget", front_matter_yaml=front, body_markus="The council approved **$150,000**.", actor="Desk",
                                      change_reason="Private editorial note")
 
@@ -111,8 +123,9 @@ def corrected_page(context):
     assert detail.xpath('.//strong[text()="$1.5 million"]') and detail.xpath('.//strong[text()="$150,000"]')
     assert detail.xpath('.//a[@href="https://town.example/minutes" and text()="Council minutes"]')
     assert page.xpath('//a[@href=$anchor]', anchor="#" + state.anchor), page.text_content()
-    for label in ("Version 1", "Fixture client", "Fixture model", "Model version unavailable", "We corrected the appropriation."):
+    for label in ("Before · Version 6", "After · Version 7", "Fixture client", "Fixture model", "Model version unavailable", "We corrected the appropriation."):
         assert label in detail.text_content(), (label, detail.text_content())
+    assert all(text not in detail.text_content() for text in ("Version 12", "Version 13", "working text", "Private outline"))
     assert "staff-account" not in page.text_content() and "Private editorial note" not in page.text_content()
 
 
@@ -130,7 +143,8 @@ def read_after_suppression(context):
     detail, = page.xpath('//*[@id=$id]', id=state.anchor)
     assert page.xpath('//a[@href=$anchor]', anchor="#" + state.anchor), page.text_content()
     assert detail.xpath(".//time/@datetime") == [state.correction_date]
-    assert all(text in detail.text_content() for text in ("Correction", "Version 1", "Historical material withheld.")), detail.text_content()
+    assert all(text in detail.text_content() for text in ("Correction", "Version 6", "Historical material withheld.")), detail.text_content()
+    assert "Version 12" not in detail.text_content() and "Version 13" not in detail.text_content()
     invalidations = [path for call in state.refresh.cloudfront.calls for path in call["InvalidationBatch"]["Paths"]["Items"]]
     assert "/" + state.page_key in invalidations and all("*" not in path for path in invalidations), invalidations
     assert "$150,000" in page.text_content(), page.text_content()

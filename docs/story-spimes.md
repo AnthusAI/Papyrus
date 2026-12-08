@@ -39,7 +39,7 @@ papyrus stories publish STORY --version-id VERSION \
   --public-evidence-label "Approved meeting minutes"
 ```
 
-The correction’s link identifies its dated entry and affected published version. A recorded approval can accompany it. For AI edits, the entry identifies the vendor, product, model and version when disclosed. Interactive edits can also show the human’s approved public name. A provider withholding the version is reported as such. Earlier activity with no provenance stays unattributed. See `papyrus guide provenance` for session setup.
+The correction’s link identifies its dated entry and affected published version. Reader-facing version numbers come from the published record. Private draft saves do not advance them. A historical comparison requires retained snapshots, and a snapshot without a verified publication number has an unnumbered Before or After label. A recorded approval can accompany it. For AI edits, the entry identifies the vendor, product, model and version when disclosed. Interactive edits can also show the human’s approved public name. A provider withholding the version is reported as such. Earlier activity with no provenance stays unattributed. See `papyrus guide provenance` for session setup.
 
 ## Suppress sensitive material
 

@@ -68,3 +68,9 @@ Feature: A reader can inspect a story's public provenance
     When a public history event queues the same item for projection
     Then the article gets its dated entry and content-versioned history stylesheet
     And the next build picks up a changed history stylesheet without a story edit
+
+  Scenario: An exact comparison has an unnumbered earlier publication
+    Given an existing article whose project cost was corrected after history rollout
+    And the old publication's snapshot has no verified public version number
+    When its publisher projects the detailed history and updated date on the article
+    Then the reader sees the earlier words under an unnumbered Before heading

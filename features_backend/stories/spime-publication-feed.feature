@@ -23,3 +23,13 @@ Feature: A story published outside the console still has a public history
     Then the withdrawal records the old paragraph fingerprint and exact snapshot IDs
     When another publisher reintroduces the withdrawn paragraph on that story
     Then a reader can still find the dated correction and neither affected comparison can reveal the paragraph
+
+  Scenario Outline: A correction cannot target a publication that changed after the editor read it
+    Given a publication ledger and a published town budget story
+    When its <field> changes directly before the dated correction commits
+    Then the stale correction is refused and no correction entry is published
+
+    Examples:
+      | field          |
+      | reader version |
+      | public body    |

@@ -155,7 +155,9 @@ class SpimePresentation:
                 continue
             columns = []
             for label, version, parts in (("before", event.before, sides[0][lo:hi]), ("after", event.after, sides[1][lo2:hi2])):
-                heading = f'{self.label(label)} · {self.label("version").format(number=version.number)}'
+                heading = self.label(label)
+                if version.number is not None:
+                    heading += " · " + self.label("version").format(number=version.number)
                 columns.append(f'<section class="spime-{label}"><h4>{esc(heading)}</h4>{"".join(parts)}</section>')
             groups.append(f'<div class="spime-comparison">{"".join(columns)}</div>')
         return "".join(groups)

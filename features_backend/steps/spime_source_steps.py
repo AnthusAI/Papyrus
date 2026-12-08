@@ -22,7 +22,7 @@ def spime_bad_ref(context):
     context.spime_cms.get_record.side_effect = lambda model, key: context.spime_source_rows.get((model, key))
     context.spime_cms.graphql.return_value = {"storyActivityPage": {"items": [{
         "kind": "correction", "operationId": "fix-3", "visibility": "public", "occurredAt": base["versionPublishedAt"],
-        "previousPublishedVersionId": "foreign", "publishedVersionId": "version-3",
+        "previousPublishedVersionId": "foreign", "publishedVersionId": "version-3", "affectedVersionNumbers": [12],
     }], "cursor": None}}
     context.spime_source = PublishedContentSource(context.spime_cms)
     context.spime_summary = SimpleNamespace(lineage_id="local", item_id="version-3", published_at=base["publishedAt"], type="article")
@@ -33,11 +33,11 @@ def load_spime_source(context):
     context.spime_view = context.spime_source.load_spime(context.spime_summary)
 
 
-@then("the corrected version is available and the other publication's draft is withheld")
+@then("both unverified comparisons and their version labels are withheld")
 def assert_scoped_spime(context):
     event = context.spime_view.events[0]
-    assert event.after.number == 3
-    assert event.before is None
+    assert event.after is None and event.before is None and event.affected_versions == ()
+    assert all(call.args != ("Item", "foreign") for call in context.spime_cms.get_record.call_args_list)
 
 
 @then("a withdrawn story no longer has a public spime")
@@ -103,3 +103,44 @@ def read_archive(context):
         red, green, blue = picture.convert("RGB").getpixel((0, 0))
         assert red > 200 and green < 30 and blue < 30
     assert len(context.spime_s3.list_objects_v2(Bucket="spime-pictures", Prefix="newsroom/spimes/")["Contents"]) == 1
+
+
+@given("a legacy snapshot with an editorial number and a mutable copy of its story")
+def unnumbered_source(context):
+    import hashlib
+    import json
+    from contextlib import ExitStack
+    from unittest.mock import patch
+
+    import boto3
+    from moto import mock_aws
+    from papyrus_content.spime_snapshots import _key
+
+    spime_bad_ref(context)
+    stack = ExitStack()
+    context.add_cleanup(stack.close)
+    stack.enter_context(mock_aws())
+    stack.enter_context(patch.dict("os.environ", {"AWS_DEFAULT_REGION": "us-east-1", "PAPYRUS_STORY_ACTIVITY_TABLE": "",
+                                                 "PAPYRUS_MEDIA_BUCKET_NAME": "legacy-archive"}))
+    s3 = boto3.client("s3")
+    s3.create_bucket(Bucket="legacy-archive")
+    source = context.spime_source_rows[("Item", "version-3")]
+    source.update(versionNumber=12, bodyMarkus="A later private draft.")
+    old = {"number": 12, "title": "Budget", "body": "Exactly as it appeared.", "cover": "", "deck": "", "coverDark": "", "media": {}}
+    archive = json.dumps(old).encode()
+    digest = hashlib.sha256(archive).hexdigest()
+    s3.put_object(Bucket="legacy-archive", Key=_key("north", "local", "version-3", digest), Body=archive)
+    event = context.spime_cms.graphql.return_value["storyActivityPage"]["items"][0]
+    event.update(previousPublishedVersionId="foreign", publishedSnapshotId=digest, previousSnapshotId=digest)
+
+
+@when("the CMS prepares the older comparison from its retained bytes")
+def older_comparison(context):
+    load_spime_source(context)
+
+
+@then("the original words are available without an editorial version label")
+def verify_older_snapshot(context):
+    event = context.spime_view.events[0]
+    assert event.after.body_markus == "Exactly as it appeared." and event.after.number is None
+    assert event.before is None and not event.affected_versions

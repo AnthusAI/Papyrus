@@ -42,13 +42,18 @@ class SpimeMedia:
 
 @dataclass(frozen=True)
 class SpimeVersion:
-    number: int
+    number: int | None
     title: str
     body_markus: str
     media: Mapping[str, SpimeMedia] = field(default_factory=dict)
     cover_src: str = ""
     deck: str = ""
     cover_dark_src: str = ""
+
+
+def publication_number(value) -> int | None:
+    """A numbered PublishedItem image is the authority for its reader-facing ordinal."""
+    return value if type(value) is int and value > 0 else None
 
 
 def published_spime_version(row: Mapping, *, media: Mapping[str, SpimeMedia]) -> SpimeVersion:
@@ -60,7 +65,7 @@ def published_spime_version(row: Mapping, *, media: Mapping[str, SpimeMedia]) ->
     front = projection_metadata(metadata.get("frontMatterYaml"), body)["frontMatter"]
     def first_path(keys):
         return next((front[key] for key in keys if isinstance(front.get(key), str) and front[key]), "")
-    return SpimeVersion(int(row["versionNumber"]), row.get("headline") or row.get("title") or "", body,
+    return SpimeVersion(publication_number(row.get("versionNumber")), row.get("headline") or row.get("title") or "", body,
                         media, first_path(CARD_IMAGE_KEYS), row.get("deck") or "", first_path(NIGHT_IMAGE_KEYS))
 
 
@@ -153,7 +158,6 @@ def withdrawn_text_hashes(before: SpimeVersion, after: SpimeVersion) -> set[str]
 
 
 def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollout_at: str | None,
-                       load_version: Callable[[str], SpimeVersion | None],
                        load_snapshot: Callable[[str, str], SpimeVersion | None] | None = None) -> PublicStorySpime | None:
     """Materialize one authorized lineage. Check every suppression before loading or exposing a snapshot."""
     if not summary.published_at or not rollout_at:
@@ -174,15 +178,12 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
         if hold_comparisons or ref in hidden_versions or snapshot_id in hidden_snapshots:
             withheld_keys.add(key)
             return None
-        if not ref:
+        if not ref or not snapshot_id:
             return None
         if key not in snapshots:
-            if snapshot_id:
-                if load_snapshot is None:
-                    raise ValueError("The publication snapshot loader is required.")
-                value = load_snapshot(ref, snapshot_id)
-            else:
-                value = load_version(ref)
+            if load_snapshot is None:
+                raise ValueError("The publication snapshot loader is required.")
+            value = load_snapshot(ref, snapshot_id)
             if value:
                 missing = any(asset.asset_id in hidden_assets or source in hidden_assets or asset.url in hidden_assets
                               for source, asset in value.media.items())
@@ -211,7 +212,7 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
         before, after = None, None
         if kind in {"correction", "revision_published"}:
             before, after = (version(*key) for key in sides)
-        affected = tuple(dict.fromkeys(row.get("affectedVersionNumbers") or ()))
+        affected = tuple(dict.fromkeys(n for n in row.get("affectedPublishedVersionNumbers") or () if publication_number(n) is not None))
         withheld = bool(hidden_versions.intersection(references) or withheld_keys.intersection(sides) or hold_comparisons)
         evidence = tuple((e["label"], e["url"]) for e in row.get("publicEvidence") or ()
                          if isinstance(e, dict) and e.get("label") and safe_link(e.get("url") or ""))

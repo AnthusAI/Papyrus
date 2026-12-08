@@ -16,7 +16,7 @@ def given_story(context):
     context.spime_rows = [
         dict(kind="correction", occurredAt="2026-12-10T09:00:00.000Z", eventKey="2026-12-10T09:00:00.000Z#correct-1",
              operationId="correct-1", visibility="public", previousPublishedVersionId="v1", publishedVersionId="v4",
-             affectedVersionIds=["v1"], affectedVersionNumbers=[1], publicReason="The approved expenditure was verified.", publicApprovalLabel=None,
+             affectedVersionIds=["v1"], affectedPublishedVersionNumbers=[1], publicReason="The approved expenditure was verified.", publicApprovalLabel=None,
              publicEvidence=[{"label": "Town budget", "url": "https://town.example/budget"}],
              provenance={"actorKind": "agent", "executionMode": "autonomous", "agentProduct": "Recorder", "agentVendor": "Studio",
                          "modelName": "Editor", "modelVersionStatus": "unavailable", "actorSub": "private-principal"}),
@@ -81,18 +81,24 @@ def project(context, *, include):
     if getattr(context, "table_alignment", False):
         for version_id, alignment in (("v1", ":---"), ("v4", "---:")):
             versions[version_id] = dataclasses.replace(versions[version_id], body_markus=f"|Authorized expenditure|\n|{alignment}|\n|$20|")
-    snapshots = {}
+    if getattr(context, "unnumbered_before", False):
+        versions["v1"] = dataclasses.replace(versions["v1"], number=None)
+    snapshots = {(ref, "snapshot-" + ref): version for ref, version in versions.items()}
+    for row in context.spime_rows:
+        for source_key, snapshot_key in (("previousPublishedVersionId", "previousSnapshotId"), ("publishedVersionId", "publishedSnapshotId")):
+            if row.get(source_key) in versions:
+                row[snapshot_key] = "snapshot-" + row[source_key]
     if getattr(context, "same_item_id", False):
         snapshots = {("one", "old-snapshot"): versions["v1"], ("one", "new-snapshot"): versions["v4"]}
         row = context.spime_rows[0]
         row.update(previousPublishedVersionId="one", publishedVersionId="one", previousSnapshotId="old-snapshot", publishedSnapshotId="new-snapshot",
                    versionProvenance=row["provenance"], provenance={"actorKind": "person", "publicDisplayName": "Town desk"})
     reads = []
-    def load_version(version_id):
-        reads.append(version_id)
-        return versions[version_id]
+    def load_snapshot(ref, digest):
+        reads.append((ref, digest))
+        return snapshots[(ref, digest)]
     def load_spime(story):
-        return build_public_spime(story, context.spime_rows, rollout_at="2026-12-08T10:00:00.000Z", load_version=load_version, load_snapshot=lambda ref, snap: snapshots[(ref, snap)])
+        return build_public_spime(story, context.spime_rows, rollout_at="2026-12-08T10:00:00.000Z", load_snapshot=load_snapshot)
     index = dataclasses.replace(index, items=(summary,), load_spime=load_spime)
     live = dataclasses.replace(source.load_item(summary.item_id), summary=summary)
     result = StandardMarkusProjector.from_static_directory(site.static, environ=site.environ).item_pages(live, index)
@@ -142,7 +148,7 @@ def redacted(context):
     assert context.spime_page.xpath('//*[@id="spime-correct-1"]')
     for secret in ("$1.5 million", "old.webp", "Old estimate"):
         assert secret not in context.public_html
-    assert "v1" not in context.spime_reads
+    assert all(ref != "v1" for ref, _ in context.spime_reads)
     assert "Affected: Version 1" in context.spime_page.text_content()
 
 
@@ -217,7 +223,7 @@ def has_edit_credit(context):
     has_comparison(context)
     assert "Human editor · Town desk" in context.spime_page.text_content()
     assert "Edited by Autonomous AI · Studio · Recorder" in context.spime_page.text_content()
-    assert "one" not in context.spime_reads
+    assert set(context.spime_reads) == {("one", "old-snapshot"), ("one", "new-snapshot")}
 
 @given("the editor only changes the table's number column from left to right alignment")
 def aligned_table(context):
@@ -297,3 +303,17 @@ def history_delta_stylesheet_refresh(context):
     assert not report.errors and site.text(key) != original
     assert (site.out / "css" / asset).read_bytes() == newer
     history_delta_style(context)
+
+
+@given("the old publication's snapshot has no verified public version number")
+def unnumbered_before(context):
+    context.unnumbered_before = True
+    context.spime_rows[0].pop("affectedPublishedVersionNumbers")
+
+
+@then("the reader sees the earlier words under an unnumbered Before heading")
+def has_unnumbered_heading(context):
+    p = context.spime_page
+    assert p.xpath('//section[@class="spime-before"]/h4/text()') == ["Before"]
+    assert p.xpath('//section[@class="spime-after"]/h4/text()') == ["After · Version 4"]
+    assert p.xpath('//section[@class="spime-before"]//strong[text()="$1.5 million"]')

@@ -47,6 +47,10 @@ class PublicationActivity:
         if not row:
             raise ValueError("A publication transition needs a previous or next published row.")
         tenant = client.tenant_id
+        if previous and (previous.get("tenantId") != tenant or previous["itemLineageId"] != row["itemLineageId"] or previous["id"] != row["id"]):
+            raise ValueError("The previous publication belongs to another tenant or story.")
+        if following and following.get("tenantId") not in (None, tenant):
+            raise ValueError("The publication belongs to another tenant.")
         prior_id = previous and previous["sourceItemId"]
         version_id = following and following["sourceItemId"]
         if correction and (not prior_id or not version_id or prior_id == version_id):
@@ -63,9 +67,10 @@ class PublicationActivity:
         elif correction:
             kind = "correction"
             details["affectedVersionIds"] = [prior_id]
-            prior = client.get_record("Item", prior_id)
-            if prior and prior.get("versionNumber") and prior.get("lineageId") == row["itemLineageId"] and prior.get("tenantId") == tenant:
-                details["affectedVersionNumbers"] = [int(prior["versionNumber"])]
+            from .projection.spimes import publication_number
+            prior_number = publication_number(previous.get("versionNumber"))
+            if prior_number is not None:
+                details["affectedPublishedVersionNumbers"] = [prior_number]
             details.update(correction)
         elif prior_id == version_id:
             kind = "public_metadata_changed"
@@ -89,6 +94,19 @@ class PublicationActivity:
             names = {"#prev": "sourceItemId", "#at": "versionPublishedAt", "#tenant": "tenantId"}
             values = {":previous": prior_id}
             condition = "#prev = :previous"
+            names["#body"] = "bodyMarkus"
+            if previous.get("bodyMarkus") is None:
+                condition += " AND (attribute_not_exists(#body) OR attribute_type(#body, :null))"
+                values[":null"] = "NULL"
+            else:
+                condition += " AND #body = :body"
+                values[":body"] = previous["bodyMarkus"]
+            names["#ordinal"] = "versionNumber"
+            if previous.get("versionNumber") is not None:
+                condition += " AND #ordinal = :ordinal"
+                values[":ordinal"] = previous["versionNumber"]
+            else:
+                condition += " AND attribute_not_exists(#ordinal)"
             previous_at = previous.get("versionPublishedAt")
             if previous_at:
                 condition += " AND #at = :at"

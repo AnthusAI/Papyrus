@@ -151,7 +151,7 @@ def two_changes(context, visibility):
         row, = [r for r in events if r.get("sourceId") == "link"]
         assert row["visibility"] == visibility and row["occurredAt"] == "2026-12-08T16:15:00.000Z"
         history = build_public_spime(SimpleNamespace(published_at="2026-11-02T10:00:00Z"), [row],
-                                    rollout_at="2026-12-01T00:00:00Z", load_version=lambda _: None)
+                                    rollout_at="2026-12-01T00:00:00Z")
         assert history.updated_at == (row["occurredAt"] if visibility == "public" else None)
     assert {task["itemId"] for task in s.refreshes} == ({"a-item", "b-item"} if visibility == "public" else set())
 
