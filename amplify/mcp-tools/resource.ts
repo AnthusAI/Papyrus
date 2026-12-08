@@ -26,6 +26,11 @@ export function mcpBrowserOptions(env: Record<string, string | undefined>) {
   return { appsEnabled, allowedOrigins: [...new Set(origins)] };
 }
 
+/** The `custom.mcpTools` entry in amplify_outputs.json: plain values only. The function itself is a construct, which cannot be written as JSON. */
+export function mcpToolsOutput(tools: { functionArn: string }, env: Record<string, string | undefined>) {
+  return { functionArn: tools.functionArn, ...mcpBrowserOptions(env) };
+}
+
 /** Only the site's compute role can hand a verified principal to this function. */
 export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; siteId?: string; publicationName?: string; storyPublishRequests?: boolean; storyDrafts?: boolean; systemReads?: SystemReadInput }, bundledCode?: Code) {
   const code = bundledCode ?? pythonLambdaCode({ functionDir: 'mcp-tools', modules: ['papyrus_content'], checkoutExtras: outputDir => {
