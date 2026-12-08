@@ -35,7 +35,11 @@ def terminal_is_interactive() -> bool:
 
 
 def actor_kind(environ: Mapping[str, str] | None = None, *, interactive: bool | None = None) -> str:
+    from .story_provenance import current_provenance
+
     environment = os.environ if environ is None else environ
+    if (current_provenance() or {}).get("actorKind") == AGENT:
+        return AGENT
     if str(environment.get(ACTOR_KIND_VARIABLE, "")).strip().lower() == AGENT:
         return AGENT
     if any(str(environment.get(marker, "")).strip() for marker in AGENT_RUNTIME_MARKERS):
