@@ -1,3 +1,4 @@
+import { storyActorProvenance } from "./story-provenance";
 import { type ClientSchema, a } from "@aws-amplify/backend";
 import { assignmentAction } from "../functions/assignment-action/resource";
 import { categoryAction } from "../functions/category-action/resource";
@@ -608,6 +609,8 @@ const definitions = {
   agentSetItemStars: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       itemId: a.id().required(), lineageId: a.id().required(), stars: a.integer().required(),
       expectedUpdatedAt: a.string().required(), expectedStarRevision: a.string(), agentLabel: a.string(), clear: a.boolean(),
     })
@@ -618,6 +621,8 @@ const definitions = {
   setItemStars: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       itemId: a.id().required(),
       stars: a.integer(),
       actorSub: a.string(),
@@ -864,6 +869,8 @@ const definitions = {
   createReferenceLink: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       subjectLineageId: a.id().required(),
       objectKind: a.string().required(),
       objectLineageId: a.id().required(),
@@ -906,6 +913,8 @@ const definitions = {
   createConceptLink: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       subjectLineageId: a.id().required(),
       objectLineageId: a.id().required(),
       note: a.string().required(),
@@ -930,6 +939,8 @@ const definitions = {
   decideReferenceLink: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       relationId: a.id().required(),
       decision: a.string().required(),
       reasonCode: a.string(),
@@ -951,6 +962,8 @@ const definitions = {
   setStoryReferenceRole: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       relationId: a.id().required(),
       role: a.string().required(),
       citationKey: a.string(),
@@ -977,6 +990,14 @@ const definitions = {
   scheduleItem: a
     .mutation()
     .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .handler(functionHandler("contentActions", contentActions)),
+
+  StoryActorProvenance: storyActorProvenance,
+  storyActivityPage: a
+    .query()
+    .arguments({ lineageId: a.id().required(), limit: a.integer(), cursor: a.string() })
     .returns(a.json())
     .authorization((allow) => [allow.groups(contentWriteGroups)])
     .handler(functionHandler("contentActions", contentActions)),
@@ -1095,6 +1116,8 @@ const definitions = {
   completeModelAttachmentUpload: a
     .mutation()
     .arguments({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       uploadId: a.string().required(),
       ownerKind: a.string().required(),
       ownerId: a.id().required(),
@@ -1481,6 +1504,8 @@ const definitions = {
     ]),
 
   AssignmentEvent: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       assignmentId: a.id().required(),
@@ -1649,6 +1674,8 @@ const definitions = {
 
   /** A human review point raised by a step on any item (PPY-ab6a50). Review is not a story state. */
   ReviewRequest: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       subject: a.json().required(),
@@ -2316,6 +2343,8 @@ const definitions = {
     ]),
 
   Message: realtimeModel({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       messageKind: a.string().required(),
@@ -2414,6 +2443,8 @@ const definitions = {
     ]),
 
   ModelAttachment: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       ownerKind: a.string().required(),
@@ -2474,6 +2505,8 @@ const definitions = {
     ]),
 
   SemanticRelation: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       relationState: a.string().required(),
@@ -2526,6 +2559,8 @@ const definitions = {
     ]),
 
   Item: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       lineageId: a.id().required(),
       tenantId: a.string(),
@@ -2666,6 +2701,8 @@ const definitions = {
     ]),
 
   ItemTag: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       tenantId: a.string(),
       itemId: a.id().required(),
@@ -2687,6 +2724,8 @@ const definitions = {
     ]),
 
   MediaAsset: modelWithoutSubscriptions({
+      provenance: a.ref("StoryActorProvenance"),
+      operationId: a.string(),
       id: a.id().required(),
       itemId: a.id().required(),
       tenantId: a.string(),
