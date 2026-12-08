@@ -11,6 +11,8 @@ import pytest
 from behave import given, then, when
 from moto import mock_aws
 
+from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
+
 ISSUER = "https://example.test/pool"
 
 
@@ -29,7 +31,7 @@ def event_store(context):
     context.add_cleanup(stack.close)
     stack.enter_context(mock_aws())
     stack.enter_context(patch.dict(os.environ, {
-        "AWS_DEFAULT_REGION": "us-east-1", "PAPYRUS_TENANCY_MODE": "shared",
+        "AWS_DEFAULT_REGION": "us-east-1", TENANCY_MODE_ENVIRONMENT_VARIABLE: "shared",
         "PAPYRUS_USER_POOL_ISSUER": ISSUER, "PAPYRUS_STORY_ACTIVITY_TABLE": "StoryActivity",
     }))
     dynamo = boto3.client("dynamodb", region_name="us-east-1")
