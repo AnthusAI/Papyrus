@@ -912,6 +912,9 @@ A new site therefore deploys its backend twice:
    semantic, review, procedures, editorial checks, steering, story variations, tenancy and localization. Nothing else depends on those models, so the schema
    stays valid. A minimal site synthesizes to about 1,700 resources (a site with the `home-page` plugin: 1,678), well
    under the limit. `scripts/test-bootstrap-stage.ts` holds the figure under 2,000. Plugins add their own models (reader-steering plus signup: 2,030), so a site with many plugins has less headroom; check it with `npx tsx scripts/synth-site-backend.mts <dir> '<backend json>'` under `PAPYRUS_BOOTSTRAP_STAGE=1`.
+   The production build spec's registration steps (procedures, agent definitions, schedules, listener index) need the
+   procedure models, so in this stage each one logs that the second deploy runs it and is skipped; the backend deploy itself
+   still has to succeed.
 2. **Second deploy, normal.** Remove the variable and deploy again. This is an ordinary update that adds the deferred
    models (about 1,000 resources, created in the one update).
 
