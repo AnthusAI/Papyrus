@@ -44,8 +44,10 @@ class RemoteBroadcaster:
             raise refusal(answer)
         return answer
 
-    def submit(self, *, account_id: str, event_id: str, text: str, url: str) -> None:
-        self._call("submit", accountId=account_id, eventId=event_id, text=text, url=url)
+    def submit(self, *, account_id: str, event_id: str, text: str, url: str,
+               image: Mapping[str, Any] | None = None, image_required: bool = False) -> None:
+        self._call("submit", accountId=account_id, eventId=event_id, text=text, url=url,
+                   image=dict(image) if image is not None else None, shareImageRequired=image_required)
 
     def delivery(self, event_id: str) -> DeliveryView | None:
         return view_from(self._call("delivery", eventId=event_id).get("delivery"))

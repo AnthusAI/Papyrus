@@ -621,6 +621,18 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           </tbody>
         </table>
         <label className="announcements__field announcements__field--narrow">
+          <span>Media upload price (US dollars, only if confirmed)</span>
+          <input aria-label="Media upload price" type="number" min="0" step="any" inputMode="decimal" value={draft.prices.mediaUpload ?? ""} disabled={disabled}
+            onChange={(event) => patch({ prices: { ...draft.prices, mediaUpload: event.target.value === "" ? null : Number(event.target.value) } })} data-price="mediaUpload" />
+        </label>
+        <p className="announcements__quiet">X&apos;s published price list does not state a separate upload price. Leave this blank until you confirm billing; native-cover announcements stay blocked without a configured price.</p>
+        <label className="announcements__field">
+          <input type="checkbox" checked={Boolean(draft.requireNativeImage)} disabled={disabled}
+            onChange={(event) => patch({ requireNativeImage: event.target.checked })} data-announcements-require-native-image />
+          <span>Require the validated Story cover as a native X image</span>
+        </label>
+        {draft.requireNativeImage && !status?.scopes?.includes("media.write") ? <p className="announcements__problem" role="alert">Reconnect the X account and grant media.write before enabling native covers. No existing connection is changed automatically.</p> : null}
+        <label className="announcements__field announcements__field--narrow">
           <span>Date you copied the prices from X</span>
           <input type="date" value={draft.prices.asOf} disabled={disabled} onChange={(event) => patch({ prices: { ...draft.prices, asOf: event.target.value } })} data-announcements-prices-date />
         </label>

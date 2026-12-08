@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
-SCOPES = ("tweet.write", "tweet.read", "users.read", "offline.access")
+SCOPES = ("tweet.write", "tweet.read", "users.read", "media.write", "offline.access")
 REFERENCE_READ_SCOPES = ("bookmark.read", "like.read")
 CONNECTION_ID = "x"
 CONNECTED = "connected"

@@ -40,6 +40,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # No rule announces nothing: the owner adds the rules (``validate`` asks for one before Dry run or On).
     "rules": [],
     "requireReviewedSource": False,
+    # Optional opt-in. When enabled, single-Story X deliveries must carry a verified cover.
+    "requireNativeImage": False,
     "budget": None,
     # The day of the month the owner's X billing cycle starts (1 to 31): the budget is per cycle, so the spend counter needs to know where a cycle begins.
     "billingCycleDay": None,
@@ -148,6 +150,9 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     require_reviewed = proposed.get("requireReviewedSource", False)
     if not isinstance(require_reviewed, bool):
         raise _fail("require_reviewed_source_invalid", "Reviewed only is on or off.")
+    require_native_image = proposed.get("requireNativeImage", False)
+    if not isinstance(require_native_image, bool):
+        raise _fail("native_image_setting_invalid", "Require a native cover image is on or off.")
     spacing = _spacing(proposed.get("spacing"))
     from .opportunity_search import validated_settings
 
@@ -166,6 +171,11 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     count_price = prices.get("countRecent")
     if count_price is not None and (isinstance(count_price, bool) or not isinstance(count_price, (int, float)) or count_price < 0):
         raise _fail("price_invalid", "Each price is an amount of money, zero or more.")
+    media_upload_price = prices.get("mediaUpload")
+    if media_upload_price is not None and (isinstance(media_upload_price, bool) or not isinstance(media_upload_price, (int, float)) or media_upload_price < 0):
+        raise _fail("price_invalid", "Each price is an amount of money, zero or more.")
+    if require_native_image and media_upload_price is None:
+        raise _fail("native_image_price_needed", "Set a checked media-upload price before requiring native cover images.")
     if not isinstance(prices.get("asOf"), str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", prices["asOf"]):
         raise _fail("price_date_invalid", "Give the date you copied the prices from X, as year-month-day.")
     label = bool(proposed.get("labelConfirmed"))
@@ -185,9 +195,10 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
         "mode": mode,
         "rules": rules,
         "requireReviewedSource": require_reviewed,
+        "requireNativeImage": require_native_image,
         "budget": budget,
         "billingCycleDay": cycle_day,
-        "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "countRecent", "asOf") if name in prices},
+        "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "countRecent", "mediaUpload", "asOf") if name in prices},
         "labelConfirmed": label,
         edit_windows.KEY: windows,
         "spacing": spacing,

@@ -44,11 +44,16 @@ class SettingsPrices:
         amount, note = prices_from_settings(self._read())[name]
         return Price(str(amount), "USD", note)
 
+    def _optional_price(self, name: str) -> Price | None:
+        value = prices_from_settings(self._read()).get(name)
+        return Price(str(value[0]), "USD", value[1]) if value else None
+
     post = property(lambda self: self._price("post"))
     post_with_url = property(lambda self: self._price("post_with_url"))
     delete = property(lambda self: self._price("delete"))
     read_per_post = property(lambda self: self._price("read_per_post"))
     count_recent = property(lambda self: self._price("count_recent"))
+    media_upload = property(lambda self: self._optional_price("media_upload"))
 
 
 class SiteAccounts(Directory):
@@ -80,10 +85,14 @@ class CaducusBroadcaster:
     def __init__(self, router: Any, log: Any, channel: Any, site_id: str, clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
         self.router, self.log, self.channel, self.site_id, self.clock = router, log, channel, site_id, clock
 
-    def submit(self, *, account_id: str, event_id: str, text: str, url: str) -> None:
+    def submit(self, *, account_id: str, event_id: str, text: str, url: str,
+               image: Mapping[str, Any] | None = None, image_required: bool = False) -> None:
+        facts: dict[str, Any] = {"title": "Story announcement", "text": text, "url": url, "imageRequired": image_required}
+        if image is not None:
+            facts["image"] = dict(image)
         result = self.router.handle_detail({
             "schema": 1, "eventId": event_id, "kind": KIND, "product": PRODUCT, "site": self.site_id, "severity": "info",
-            "occurredAt": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "audience": account_key(CHANNEL, account_id), "facts": {"title": "Story announcement", "text": text, "url": url},
+            "occurredAt": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "audience": account_key(CHANNEL, account_id), "facts": facts,
         })
         if result.outcome == "refused":
             raise SubmitRefused(f"Caducus refused the announcement {event_id}: {result.reason}.")
