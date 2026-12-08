@@ -133,7 +133,8 @@ def list_tools(principal: Principal, *, staff: Any = None, reader: Callable[[dic
         return _unified_definitions(staff)
     if reader is None:
         return []
-    return [{"name": name, "description": command.description, "inputSchema": command.input_schema} for name, command in READER_TOOLS.items()]
+    return [{"name": name, "description": command.description + " " + SESSION_HELP,
+             "inputSchema": {**command.input_schema, "properties": {**command.input_schema["properties"], "provenance": UNIFIED_SCHEMA["properties"]["provenance"]}}} for name, command in READER_TOOLS.items()]
 
 
 def _identity(principal: Principal) -> None:
@@ -187,6 +188,14 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any = 
     command = READER_TOOLS.get(name)
     if command is None:
         raise ToolForbidden("Tool is unavailable to this identity.")
+    if not isinstance(arguments, dict):
+        raise InvalidArgument("Call this tool with named arguments.")
+    from .story_provenance import declaration
+    try:
+        declaration(arguments.get("provenance"), agent_only=principal.is_agent)
+    except ValueError as error:
+        raise InvalidArgument(str(error), field="provenance") from error
+    arguments = {key: value for key, value in arguments.items() if key != "provenance"}
     _validate(command.schema_for(principal.is_operator), arguments)
     if reader is None:
         raise RuntimeError("Reader Steering is unavailable.")
@@ -808,11 +817,13 @@ class ReaderSteeringInvoke:
 # --- The papyrus and papyrus_write tools (PPY-b46a52) ------------------------------------------------------------------------------------------------
 
 UNIFIED_TOOLS = ("papyrus", "papyrus_write")
+SESSION_HELP = ("Supply provenance on reads and writes, or configure the X-Papyrus-Provenance HTTP header for this connection. "
+                "For setup examples call papyrus guide provenance.")
 
 UNIFIED_SCHEMA = {"type": "object",
                   "properties": {"command": {"type": "string", "maxLength": 4000}, "argv": {"type": "array", "items": {"type": "string"}, "maxItems": 64},
                                  "body": {"type": "string"}, "site": {"type": "string", "minLength": 1},
-                                 "provenance": {"type": "object", "description": "Editorial actor declaration for this call.",
+                                 "provenance": {"type": "object", "description": "Declare the actor for this call when the connection has no X-Papyrus-Provenance header.",
                                                 "properties": {"actorKind": {"enum": ["agent", "person"]},
                                                                "executionMode": {"enum": ["interactive", "autonomous"]},
                                                                "agentVendor": {"type": "string"}, "agentProduct": {"type": "string"},
@@ -832,7 +843,7 @@ PAPYRUS_DESCRIPTION = (
 PAPYRUS_WRITE_DESCRIPTION = (
     "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (approve, reject, set-rating, save-revision, request-publish, answer). "
     "Read first with papyrus: `show` returns the `--version-id` and `--revision` every write must quote, and a stale one is refused with `stale_revision`. "
-    "Provide provenance when editing stories. AI must declare actorKind agent, executionMode interactive or autonomous, agentVendor, agentProduct, "
+    "Configure X-Papyrus-Provenance on your connection or provide provenance for each command, including reads. AI must declare actorKind agent, executionMode interactive or autonomous, agentVendor, agentProduct, "
     "modelName and modelVersionStatus. Send modelVersion for a reported version. Use unavailable if the provider withholds it. "
     "An AI acting for a person still declares itself an agent. "
     "Pass `command` or `argv`; put Story Markdown in `body`, never in the command line. Run `<group> <verb> --help` on papyrus for flags. "
@@ -871,7 +882,7 @@ def _unified_input(arguments: Any) -> tuple[str | None, list[str] | None, str | 
         raise CommandLineError("invalid_request", "Expected an object with command or argv.", usage)
     unknown = sorted(set(arguments) - set(UNIFIED_SCHEMA["properties"]))
     if unknown:
-        raise CommandLineError("invalid_request", f"Unknown input {_shown(unknown[0])}. This tool accepts command, argv, body and site.", usage)
+        raise CommandLineError("invalid_request", f"Unknown input {_shown(unknown[0])}. This tool accepts command, argv, body, site and provenance.", usage)
     command, argv, body, site = (arguments.get(key) for key in ("command", "argv", "body", "site"))
     if ((command is not None and not isinstance(command, str)) or (body is not None and not isinstance(body, str))
             or (site is not None and (not isinstance(site, str) or not site.strip()))
@@ -924,12 +935,14 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
         return error.envelope()
     try:
         from .story_provenance import declaration, editing_as
-        actor = None
-        if "provenance" in arguments or (verb.noun == "stories" and verb.access == "write"):
-            try:
-                actor = declaration(arguments.get("provenance"), agent_only=principal.is_agent)
-            except ValueError as error:
-                return CommandLineError("invalid_provenance", str(error), usage_line(verb)).envelope()
+        try:
+            actor = declaration(arguments.get("provenance"), agent_only=principal.is_agent)
+        except ValueError as error:
+            return CommandLineError("invalid_provenance", str(error), usage_line(verb)).envelope()
+        if actor["actorKind"] == "agent" and not principal.is_agent:
+            from dataclasses import replace
+
+            principal = replace(principal, is_agent=True)
         with editing_as(actor):
             result = run_command(principal, verb, parsed.arguments, staff=staff)
     except Exception as error:

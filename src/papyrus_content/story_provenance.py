@@ -13,7 +13,7 @@ AI_FIELDS = ("executionMode", "agentVendor", "agentProduct", "modelName", "model
 
 def declaration(raw, *, agent_only: bool = False) -> dict:
     if not isinstance(raw, dict) or raw.get("actorKind") not in ("agent", "person"):
-        raise ValueError("Declare provenance with actorKind person or agent before editing a story.")
+        raise ValueError("Declare provenance with actorKind person or agent before running a Papyrus command. See papyrus guide provenance.")
     if set(raw) - {"actorKind", *AI_FIELDS}:
         raise ValueError("Only actorKind, executionMode, agentVendor, agentProduct, modelName, modelVersion and modelVersionStatus may be declared.")
     if raw["actorKind"] == "person":

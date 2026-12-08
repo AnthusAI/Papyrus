@@ -53,6 +53,7 @@ def _a_person_at_a_terminal_by_default(monkeypatch):
     agent runtime in it; a test about the fail-closed rule sets what it needs."""
     from papyrus_content import actor_identity
 
+    monkeypatch.setenv("PAPYRUS_PROVENANCE", '{"actorKind":"person"}')
     monkeypatch.setattr(actor_identity, "terminal_is_interactive", lambda: True)
     for name in (actor_identity.ACTOR_KIND_VARIABLE, *actor_identity.AGENT_RUNTIME_MARKERS):
         monkeypatch.delenv(name, raising=False)

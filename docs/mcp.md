@@ -2,6 +2,18 @@
 
 MCP is off by default. A site may opt in with `backend.features.mcp: true` or `PAPYRUS_ENABLE_MCP=true` in its backend build. This provisions a private grant store and tools Lambda for that site. It does not change a shared stack. Enable a site only after its backend and CMS runtime have all the configuration below; do not use a deployment to test the feature.
 
+## Identify the calling client
+
+Send a JSON actor declaration as the `X-Papyrus-Provenance` request header when configuring the MCP connection. The transport is stateless and forwards the declaration to the tool Lambda on each call. A host without request-header support can send the same object as a `provenance` tool argument. Setup help and tool discovery work before the declaration is supplied.
+
+For example, an interactive AI client identifies its vendor, product and model and explicitly records that its provider withholds the version. Replace the example identity with the actual running client's values.
+
+```json
+{"actorKind":"agent","executionMode":"interactive","agentVendor":"Example vendor","agentProduct":"Example assistant","modelName":"Example model","modelVersionStatus":"unavailable"}
+```
+
+Use `autonomous` for unattended work. Supply `modelVersionStatus: "reported"` and `modelVersion` for known versions. The authenticated principal supplies permissions and the delegated account identity. Calling a tool on a person's behalf still requires an agent declaration. Read-only tools record no story activity. Run `papyrus guide provenance` for direct human CLI invocation.
+
 ## Turn it on for a site
 
 A site on the app shell turns MCP on in the `cms` block of its `site.json`, the same way `cms.cliRemoteLogin` turns on CLI remote login:
