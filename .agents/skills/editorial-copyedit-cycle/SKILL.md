@@ -174,8 +174,7 @@ article editor.
   never publishes as a side effect:
 
   ```bash
-  papyrus ops content publish --id <lineage>-vN --dry-run
-  papyrus ops content publish --id <lineage>-vN
+  papyrus stories publish <lineage> --version-id <version id of vN>
   ```
 
   Publishing re-renders the site's pages for that item. `image-missing` means

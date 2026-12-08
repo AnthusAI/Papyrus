@@ -308,7 +308,7 @@ def step_version(context, key, version):
     assert stored_policy(context, key)["version"] == version
 
 
-# --- papyrus editorial (CLI) ------------------------------------------------------
+# --- papyrus guidelines (CLI) ------------------------------------------------------
 
 
 @when('an operator imports the style profile "{profile}"')

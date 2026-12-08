@@ -543,26 +543,43 @@ def test_operator_verbs_name_an_importable_function():
         assert callable(getattr(importlib.import_module(target), name)), verb.words
 
 
+# Files that name a removed command on purpose, and why: the operation table's own sources keep nothing removed (they are regenerated), so they are not listed.
+REMOVED_ROUTE_EXCLUDED = {
+    "docs/releasing.md",                                  # the release-note table says what each removed command became
+    "docs/distinctive-bump-plan.md", "docs/release-5-130-plan.md",   # dated release plans, written for the CLI of that release
+    "src/papyrus/pod/context.py",                         # the generated context a pod carries says "by papyrus pod init"; a pod's copy must match it byte for byte
+    "src/papyrus_content/story_commands.py", "src/papyrus_content/story_withdrawal.py",   # the withdraw/restore pair awaits a decision to delete it
+    "procedures/newsroom/tests/test_proposals_cli.py",    # a test that maps each removed proposals command to its readers verb
+}
+REMOVED_ROUTE_EXCLUDED_FOLDERS = ("docs/plans/", "features_backend/cli/", "features_backend/fixtures/", "project/")   # plans, the scenarios that type a removed command to see the hint, stored fixtures
+REMOVED_ROUTE_FOLDERS = ("src", "lib", "components", "amplify", "docs", "skills", "infra", "scripts", ".agents", "procedures", "features", "features_backend", ".github", "app", "config")
+REMOVED_ROUTE_FILES = ("AGENTS.md", "README.md", "package.json", "CONTRIBUTING_AGENT.md")
+
+
 def test_no_product_text_names_a_removed_route():
     from pathlib import Path
 
+    from .command_registry import BY_PATH, FORMER_BY_WORDS
+
     root = Path(__file__).resolve().parents[2]
-    generated = {"src/papyrus_content/images/operations.py", "src/papyrus_content/images/cli_generated.py", "src/papyrus_content/images/mcp_tools.generated.json",
-                 "lib/images/operations.generated.ts"}   # the operation table keeps its own command words, which the doors that serve a row still use
-    routes = sorted({former.old for former in [*_automation_formers(), *_legacy_slice_formers()]}, key=len, reverse=True)
+    # Every command word a migrated group removed, from the registry (a word the grammar serves again is not removed). The operation table is regenerated from the grammar words, so it is checked too.
+    routes = sorted({" ".join(words) for words in FORMER_BY_WORDS if words not in BY_PATH}, key=len, reverse=True)
     pattern = re.compile(r"papyrus(?: --(?:auth|site|backend)(?:=\S+| \S+))* (" + "|".join(re.escape(route) for route in routes) + r")(?![\w-])")
+    suffixes = (".py", ".ts", ".tsx", ".md", ".tac", ".json", ".feature", ".mjs", ".cjs", ".sh", ".yml", ".yaml", ".txt")
+    paths = [path for folder in REMOVED_ROUTE_FOLDERS if (root / folder).is_dir() for path in (root / folder).rglob("*")] + [root / name for name in REMOVED_ROUTE_FILES]
     found = []
-    for folder in ("src", "lib", "components", "amplify", "docs", "skills", "infra", "scripts"):
-        for path in (root / folder).rglob("*"):
-            relative = path.relative_to(root).as_posix()
-            if (not path.is_file() or path.suffix not in (".py", ".ts", ".tsx", ".md", ".tac", ".json", ".feature", ".mjs", ".sh") or relative in generated
-                    or "__pycache__" in relative or "node_modules" in relative or "/grammar/" in relative or relative.startswith("docs/plans/")
-                    or relative.endswith(("_test.py", ".test.ts", ".test.tsx"))):
-                continue
-            for number, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
-                if pattern.search(line):
-                    found.append(f"{relative}:{number}: {line.strip()[:120]}")
+    for path in paths:
+        relative = path.relative_to(root).as_posix()
+        if (not path.is_file() or path.suffix not in suffixes or relative in REMOVED_ROUTE_EXCLUDED or relative.startswith(REMOVED_ROUTE_EXCLUDED_FOLDERS)
+                or "__pycache__" in relative or "node_modules" in relative or "CHANGELOG" in relative or "/vendor/" in relative or "mermaid" in relative
+                or relative.endswith(("_test.py", ".test.ts", ".test.tsx"))):
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+            if pattern.search(line):
+                found.append(f"{relative}:{number}: {line.strip()[:120]}")
     assert not found, "\n".join(found[:20])
+
+
 # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) -------------------------------------------------------------------------------
 
 def test_the_images_figures_guidelines_and_system_groups_are_in_the_grammar():

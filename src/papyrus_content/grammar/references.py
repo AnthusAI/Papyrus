@@ -191,7 +191,7 @@ def _show(result: dict, arguments: dict) -> list[str]:
 
 @tolerant
 def _read_text(result: dict, arguments: dict) -> list[str]:
-    """The captured text, preceded by what a reviewer needs to trust it (the lines `papyrus references text` printed)."""
+    """The captured text, preceded by what a reviewer needs to trust it (the lines references read-text prints)."""
     found = result["text"]
     if found is None:
         return [f"reference: {result.get('referenceId')}", f"url: {result.get('url')}",
@@ -207,7 +207,7 @@ def _read_text(result: dict, arguments: dict) -> list[str]:
 
 @tolerant
 def _link_reference(result: dict, arguments: dict) -> list[str]:
-    """The two rows `papyrus references link` printed for a link between two References, under the new words."""
+    """The two rows a link between two References prints."""
     return [f"references\tlink-reference\t{result['reference']}\t{result['predicate']}\t{result['to']}\twrite",
             f"references\tlink-reference\t{result.get('outcome')}\t{result.get('relationId')}"]
 

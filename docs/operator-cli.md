@@ -189,7 +189,7 @@ check itself is unchanged.
 
 ### images, figures, guidelines and system
 
-These four moved to the grammar (PPY-9ee137, PPY-7f1d9e), and `papyrus ops` is gone. An old route answers with its new words and runs nothing.
+These four moved to the grammar (PPY-9ee137, PPY-7f1d9e), and the `ops` group is gone. An old route answers with its new words and runs nothing.
 
 | Was | Now |
 |---|---|
@@ -234,7 +234,6 @@ Four groups moved whole to the grammar: `ideas`, `editions`, `videos` and a new 
 
 - **An agent suggests and a person confirms.** `stories suggest-rating` and `stories confirm-rating` run on the hosted `papyrus_write` tool too (they run the rating operations): an agent's suggestion is recorded beside the rating and never in it, and an agent's `confirm-rating` is refused as a person's decision.
 - **`--site` after one of these commands** is the command's own flag (`ideas generate-from-monitors --site shipped` names a publication, `stories backfill-reference-links --site KEY` a corpus); only a leading `papyrus --site SITE` chooses the signed-in site.
-- The generated operation table (`lib/images/operations.generated.ts`, `images/cli_generated.py`) still carries the old `papyrus ratings ...` words; regenerating it is a follow-up.
 
 ## Creating stories and discovering commands
 
