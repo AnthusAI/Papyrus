@@ -8,6 +8,7 @@
     "roleArn": "${CyclotronInvokerRoleArn}",
     "runId": "${Ssm:/papyrus/monitoring/cyclotron/run-id}"
   },
+  "decisions": "hold",
   "enabled": true,
   "holdDecisions": false,
   "mode": "live",
