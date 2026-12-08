@@ -39,10 +39,22 @@
         "model": "gpt-6",
         "name": "spimes"
       }
+    },
+    {
+      "id": "aeff75d2-2d6f-4a83-b1ae-5c48ee49026d",
+      "author": "ryan",
+      "text": "Final review candidate through d25bb7038: full engine suite 12,316 passed, 180 skipped, one known figure localization CLI wording failure also present on the schema baseline. Known pre-feature assertion remains outside this epic. Verified the production article is public revision 6 sourced from editorial draft 12; its version-owned image matches the recorded checksum. Local controlled versions 6→7 and withdrawal retain only the public ordinal. Full read-only production-backed local projection: 2,685 pages, zero errors. Site suites with the feature engine: 361 unit tests, 607 BDD scenarios. Ryan’s reader review and the second release remain pending.",
+      "created_at": "2026-12-08T19:34:17.889741Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "spimes"
+      }
     }
   ],
   "created_at": "2026-12-08T17:22:41.934662Z",
-  "updated_at": "2026-12-08T18:40:46.887066Z",
+  "updated_at": "2026-12-08T19:34:17.890444Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
