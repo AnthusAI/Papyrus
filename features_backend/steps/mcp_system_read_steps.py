@@ -13,7 +13,7 @@ from behave import given, then, when
 
 from papyrus_content.staff_system import SystemSources
 
-ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_MCP_UNIFIED_TOOLS", "PAPYRUS_SITE_HOST", "PAPYRUS_CMS_AMPLIFY_APP_ID",
+ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_SITE_HOST", "PAPYRUS_CMS_AMPLIFY_APP_ID",
                "PAPYRUS_CMS_BRANCH", "PAPYRUS_STAGING_BRANCH", "PAPYRUS_READER_AMPLIFY_APP_ID", "PAPYRUS_MONITORING_TABLE_PARAMETER", "PAPYRUS_SITE_CONFIG")
 
 
@@ -40,7 +40,7 @@ class Amplify:
                                   "startTime": datetime(2026, 12, 8, 1, tzinfo=timezone.utc)}]}
 
 
-@given("a site that has turned on the unified tools and has its builds configured")
+@given("a site with MCP and its builds configured")
 def site(context):
     saved = {key: os.environ.get(key) for key in ENVIRONMENT}
 
@@ -51,7 +51,7 @@ def site(context):
     context.add_cleanup(restore)
     for key in ENVIRONMENT:
         os.environ.pop(key, None)
-    os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_MCP_UNIFIED_TOOLS": "true", "PAPYRUS_SITE_HOST": "news.example",
+    os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_SITE_HOST": "news.example",
                        "PAPYRUS_CMS_AMPLIFY_APP_ID": "app-cms", "PAPYRUS_CMS_BRANCH": "main"})
     context.handler, context.claims, context.amplify, context.table_reads = _handler(), {}, Amplify(), []
 

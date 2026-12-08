@@ -18,7 +18,7 @@ from papyrus_content.images.generation import generation_handlers
 from papyrus_content.images.profile_fakes import FakeBackend
 from papyrus_content.mcp_tools import StaffReads
 
-ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_MCP_UNIFIED_TOOLS", "PAPYRUS_SITE_HOST")
+ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_SITE_HOST")
 
 
 class Backend(FakeBackend):
@@ -44,7 +44,7 @@ def connect(context):
     context.add_cleanup(restore)
     for key in ENVIRONMENT:
         os.environ.pop(key, None)
-    os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_MCP_UNIFIED_TOOLS": "true", "PAPYRUS_SITE_HOST": "news.example"})
+    os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_SITE_HOST": "news.example"})
     context.backend, context.store, context.saved_stories = Backend("ours"), InMemoryCandidateStore(), []
     context.handler = _handler()
     context.handler.UserPoolClient = lambda endpoint, token, tenant: context.backend
@@ -64,7 +64,7 @@ def ask(context, tool, command, **arguments):
     context.answer = context.result["structuredContent"]
 
 
-@given("a site on the unified tools with a finished round of two pictures")
+@given("a site with MCP with a finished round of two pictures")
 def round_of_two(context):
     connect(context)
     context.store.save_round({"roundId": "round-1", "use": "cover", "imageType": "cover-illustration", "brief": "A cabinet", "target": {"kind": "story", "lineageId": "story-1"}})
@@ -112,7 +112,7 @@ def help_lists(context, first, second, third, fourth):
 
 # --- figures -----------------------------------------------------------------------------------------------------------------------------------
 
-@given("a site on the unified tools that stores the neutral design system")
+@given("a site with MCP that stores the neutral design system")
 def neutral_site(context):
     from papyrus_content.figures.neutral import neutral_design_system
     from papyrus_content.guidelines import figure_rules
@@ -161,7 +161,7 @@ Say what happened, plainly.
 """
 
 
-@given('a site on the unified tools whose writing guidelines avoid "{word}"')
+@given('a site with MCP whose writing guidelines avoid "{word}"')
 def guidelines_site(context, word):
     from papyrus_content.mcp_tools import Principal
 
@@ -198,7 +198,7 @@ class SiteStore:
         self.puts.append(values)
 
 
-@given('a site on the unified tools whose language settings have the revision "{revision}"')
+@given('a site with MCP whose language settings have the revision "{revision}"')
 def languages_site(context, revision):
     connect(context)
     context.settings_store = SiteStore(revision)

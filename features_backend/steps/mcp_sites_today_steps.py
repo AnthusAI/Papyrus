@@ -58,11 +58,6 @@ def today_without_runs(context):
     assert context.answer["result"]["rows"] == [{"title": "Editing"}], context.answer
 
 
-@then("no tool is named sites_list or today_show")
-def no_named_tools(context):
-    assert not {"sites_list", "today_show"} & set(context.tools)
-
-
 @then("asking for sites_list by name is refused")
 def named_refused(context):
     ask(context, "sites_list")

@@ -179,7 +179,7 @@ def _one(context):
 @when("the editor tries to merge a Concept through the hosted tools")
 def _merge(context):
     handlers = staff(context)
-    handlers.unified_tools = True
+    handlers.available_commands = handlers.available_commands - {"knowledge concepts merge"}   # the hosted function never offers it
     handlers.site_names = frozenset({"x"})
     context.answer = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus_write",
                                          {"command": "knowledge concepts merge model--tern --into maker--lab --revision r"}, staff=handlers)

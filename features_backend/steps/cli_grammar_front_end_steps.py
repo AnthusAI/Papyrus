@@ -230,7 +230,6 @@ def lists_guides(context):
 @then('the CLI output is the envelope the papyrus tool returns for "{command}"')
 def same_envelope(context, command):
     staff = mcp_tools.StaffReads(Backend())
-    staff.unified_tools = True
     expected = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": command}, staff=staff)
     assert json.loads(context.grammar_cli.out) == expected
 

@@ -149,7 +149,6 @@ def run_as_agent(site: SiteOverFake, line: str, tool: str = "papyrus_write") -> 
     from papyrus_content.mcp_tools import Principal, ToolError, call_unified_tool
 
     staff = StaffOverFake(site)
-    staff.unified_tools = True
     staff.site_names = frozenset({"x"})
     principal = Principal("staff", "editor", is_agent=True)
     try:

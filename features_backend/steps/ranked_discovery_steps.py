@@ -262,7 +262,7 @@ def _(context, command):
 @when("a reader of the hosted tool lists the Stories")
 def _(context):
     try:
-        context.search_site.call("stories_search", groups=("reader",), query="private")
+        context.search_site.call("stories search", groups=("reader",), query="private")
         context.refusal = None
     except ToolForbidden as error:
         context.refusal = str(error)
