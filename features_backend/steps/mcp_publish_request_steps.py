@@ -5,8 +5,46 @@ from papyrus_content import mcp_publish_request_test as checks
 @given("a site does not require publication approval")
 def step(context): pass
 
+@given("a tenant-scoped site that declares one publication requires human publication approval")
+def tenant_declared(context):
+    tenant_site(context, declared=True)
+
+
+@given("a tenant-scoped site that does not declare one publication requires human publication approval")
+def tenant_undeclared(context):
+    tenant_site(context, declared=False)
+
+
+def tenant_site(context, *, declared):
+    from papyrus_content import publish_gate
+    client = checks.setup()
+    client.tenant_id = "tenant-a"
+    publish_gate.set_publish_approval(client, "required", by="admin")
+    client.update_record("Item", {"id": "story-v1", "tenantId": "tenant-a"})
+    context.tenant_client, context.tenant_db, context.declared = client, checks.Dynamo(client), declared
+
+
 @when("an agent requests publication of its current draft")
-def step(context): pass
+def step(context):
+    if not hasattr(context, "tenant_client"):
+        return
+    try:
+        context.requested = checks.request_publish(context.tenant_client, context.tenant_db, "item-table", "review-table", lineage="story", expected="story-v1",
+                                                   actor="agent:person", single_publication=context.declared)
+    except PermissionError as error:
+        context.refused = error
+
+
+@then("the version-bound review is opened on the condition that the Story belongs to the site's tenant")
+def tenant_review(context):
+    check = context.tenant_db.calls[0]["TransactItems"][0]["ConditionCheck"]
+    assert context.requested["status"] == "pending" and check["ConditionExpression"].endswith("#tenant = :tenant"), context.requested
+    assert check["ExpressionAttributeValues"][":tenant"] == {"S": "tenant-a"}
+
+
+@then("the request is refused as unavailable on a tenant-scoped backend and nothing is written")
+def tenant_refused(context):
+    assert "tenant-scoped backends" in str(context.refused) and not context.tenant_db.calls
 
 @then("the version-bound review is opened or reused and the Story stays unpublished")
 def step(context): checks.test_gate_opens_and_reuses_exact_version_request_without_publishing()

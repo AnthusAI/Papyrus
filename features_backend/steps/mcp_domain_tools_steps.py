@@ -178,9 +178,10 @@ def list_staff_tools(context):
     context.result = context.handler.handler({"operation": "list", "principal": principal}, None)
     context.available = set(seen[0].available_commands)
     context.help = {}
-    for group in ("references", "assignments", "reviews"):   # the help the agent reads lists only the commands the site runs
+    for group in ("references", "assignments", "reviews", "knowledge", "stories"):   # the help the agent reads lists only the commands the site runs
         answer = context.handler.handler({"operation": "call", "principal": principal, "name": "papyrus", "arguments": {"command": f"{group} --help"}}, None)
         context.help[group] = answer["structuredContent"]
+    context.guides = context.handler.handler({"operation": "call", "principal": principal, "name": "papyrus", "arguments": {"command": "guide --list"}}, None)["structuredContent"]
     for key, value in context.saved_environment.items():
         if value is None:
             os.environ.pop(key, None)
@@ -188,21 +189,32 @@ def list_staff_tools(context):
             os.environ[key] = value
 
 
-@then('the Reference read, decision and rating commands are offered and no assignment, review, evidence or Concept command is')
-def reference_tools_offered(context):
+@then('the Reference, assignment, review, evidence, Concept, knowledge and Story link commands are offered and the help of each group lists them')
+def declared_tools_offered(context):
     assert {tool["name"] for tool in context.result["tools"]} == {"papyrus", "papyrus_write"}
-    offered = {"references show", "references search", "references approve", "references reject", "references set-rating"}
-    assert offered <= context.available
-    assert not {words for words in context.available if words.startswith(("assignments ", "reviews "))}
-    assert not context.available & {"stories list-evidence", "knowledge concepts show", "knowledge concepts search"}
-    assert context.help["references"]["ok"] is True and "approve" in context.help["references"]["result"]["text"]
-    assert context.help["assignments"]["ok"] is False and context.help["reviews"]["ok"] is False
+    offered = {"references show", "references search", "references approve", "references reject", "references set-rating", "assignments list", "assignments show",
+               "reviews list", "reviews show", "reviews answer", "stories list-evidence", "knowledge concepts show", "knowledge concepts search",
+               "knowledge proposals list", "stories link-concept", "stories link-reference"}
+    assert offered <= context.available, offered - context.available
+    for group in ("references", "assignments", "reviews", "knowledge"):
+        assert context.help[group]["ok"] is True, context.help[group]
+    assert "link-concept" in context.help["stories"]["result"]["text"] and "approve" in context.help["references"]["result"]["text"]
 
 
 @then('no Reference command is offered')
 def no_reference_tool(context):
     assert not {words for words in context.available if words.startswith("references ")}
     assert context.help["references"]["ok"] is False
+
+
+@then('no assignment, review, evidence, Concept, knowledge or Story link command is offered, and the help and guides stop naming them')
+def no_unkeyed_tools(context):
+    assert not {words for words in context.available if words.startswith(("assignments ", "reviews ", "knowledge "))}
+    assert not context.available & {"stories list-evidence", "stories link-concept", "stories link-reference"}
+    assert context.help["assignments"]["ok"] is False and context.help["reviews"]["ok"] is False and context.help["knowledge"]["ok"] is False
+    assert "link-concept" not in context.help["stories"]["result"]["text"]
+    topics = {topic["name"] for topic in context.guides["result"]["topics"]}
+    assert not topics & {"answer-reviews", "curate-knowledge"} and "getting-started" in topics, topics
 
 
 @when('the editor opens the Reference by its lineage')
@@ -340,12 +352,30 @@ def foreign_assignment(context):
     context.staff = StaffReads(SharedSite())
 
 
+@given("an editor connected to a tenant-scoped site that declares one publication with an Assignment for its own Story")
+def own_assignment(context):
+    class DeclaredSite(Site):
+        tenant_id = "account-one"
+        def get_record(self, model, id):
+            return {"id": id, "itemLineageId": "story", "title": "Report", "status": "open"} if model == "Assignment" else None
+        def graphql(self, query, variables):
+            return {"listItemsByLineageAndVersion": {"items": [{"id": "story-v1", "lineageId": variables["lineageId"], "versionNumber": 1, "versionState": "current", "tenantId": "account-one"}], "nextToken": None}}
+    context.principal = Principal("staff", "editor")
+    context.staff = StaffReads(DeclaredSite(), single_publication=True)
+
+
 @when('the editor opens that Assignment')
 def open_foreign_assignment(context):
     try:
-        papyrus(context, 'assignments', 'show', 'assignment')
+        context.result = papyrus(context, 'assignments', 'show', 'assignment')
     except (ValueError, PermissionError) as error:
         context.error = error
+
+
+@then("the Assignment is shown")
+def assignment_shown(context):
+    assert not getattr(context, "error", None), context.error
+    assert context.result["assignment"]["id"] == "assignment"
 
 
 @then('the Assignment read is refused')

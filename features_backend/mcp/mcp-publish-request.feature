@@ -8,6 +8,16 @@ Feature: An agent asks a person to approve publishing a Story
     When an agent requests publication of its current draft
     Then the version-bound review is opened or reused and the Story stays unpublished
 
+  Scenario: A backend that declares one publication under a tenant asks for approval of its own Story
+    Given a tenant-scoped site that declares one publication requires human publication approval
+    When an agent requests publication of its current draft
+    Then the version-bound review is opened on the condition that the Story belongs to the site's tenant
+
+  Scenario: A tenant-scoped backend without the declaration refuses the request
+    Given a tenant-scoped site that does not declare one publication requires human publication approval
+    When an agent requests publication of its current draft
+    Then the request is refused as unavailable on a tenant-scoped backend and nothing is written
+
   Scenario: A changed draft cannot receive an outdated request
     Given a site requires human publication approval
     When the Story changes before the request is recorded
