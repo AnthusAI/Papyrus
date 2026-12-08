@@ -44,6 +44,11 @@ def staff_upstream():
     return StaffUpstream(provider, jwks=_jwks, directory=CognitoDirectory(boto3.client("cognito-idp", region_name=provider.region), provider.user_pool_id))
 
 
+# The operations that reach the staff provider: renewing or checking a staff grant, and redeeming the provider's code, which pending_approve does
+# for the renewable staff sign-in (Grants.pending_approve calls issue_staff_code). Without the provider an approval is refused as if expired.
+STAFF_OPERATIONS = ("verify", "refresh", "revoke", "issue_staff", "pending_approve")
+
+
 def handler(event, _context):
     origin = os.environ["MCP_ORIGIN"]
     store = DynamoGrantStore(boto3.client("dynamodb"), boto3.client("kms"), os.environ["MCP_GRANT_TABLE"],
@@ -51,7 +56,7 @@ def handler(event, _context):
     if not isinstance(event, dict):
         return {"error": "invalid_request"}
     operation = event.get("operation")
-    grants = Grants(store, origin, audit=audit_line, staff=staff_upstream() if operation in ("verify", "refresh", "revoke", "issue_staff") else None)
+    grants = Grants(store, origin, audit=audit_line, staff=staff_upstream() if operation in STAFF_OPERATIONS else None)
     fields = {
         "verify": ("token", "resource"),
         "exchange": ("code", "client", "redirect", "resource", "verifier"),

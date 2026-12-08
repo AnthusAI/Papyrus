@@ -113,3 +113,9 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     When the cfn-exec role creates them under the narrowed execution policy
     Then the policy allows layer *AwsCliLayer*, stateMachine AmplifyTableWaiterStateMachine*, role *-NONE and log-group amplify-<app>-*
     And the model roles are still created only with the permissions boundary and passed only to a listed service
+
+  Scenario: A newsroom's event source mapping can be created with its tags
+    Given the reference word stream's mapping, which CloudFormation creates with the Amplify backend's tags
+    When the cfn-exec role creates it under the narrowed execution policy
+    Then tagging, untagging and listing the tags of a mapping is allowed when the request or the mapping carries the newsroom's amplify:app-id tag
+    And creating, changing and deleting a mapping is still allowed only for the newsroom's functions
