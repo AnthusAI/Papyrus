@@ -20,7 +20,7 @@ def _state(row):
         return None
     metadata = _metadata(row)
     return [row.get(k) for k in ("sourceItemId", "versionNumber", "versionPublishedAt", "createdAt", "updatedAt")] + [
-        metadata.get("sourceContentHash"), metadata.get("reviewedBy"), hashlib.sha256((row.get("bodyMarkus") or "").encode()).hexdigest()]
+        metadata.get("sourceContentHash"), public_fields(row)]
 
 
 def publication_receipt(previous, following):
@@ -31,13 +31,34 @@ def publication_receipt(previous, following):
 
 
 def public_fields(row):
-    fields = ("bodyMarkus", "headline", "title", "deck", "byline", "dateline", "slug", "shortSlug", "aliases", "section", "language", "type")
+    from .projection.spimes import published_spime_version
+    view = published_spime_version(row, media={})
     metadata = _metadata(row)
     projected = metadata.get("projection") or {}
     front = projected.get("frontMatter") or {}
-    public_keys = ("title", "subtitle", "dek", "deck", "description", "summary", "byline", "authors", "author", "date", "tags", "categories",
-                   "image", "imageDark", "cover", "coverDark", "thumbnail", "thumbnailDark", "ogImage", "ogImageDark")
-    return [row.get(k) for k in fields] + [projected.get("pageTitle"), [front.get(k) for k in public_keys], metadata.get("reviewedBy")]
+    review = metadata.get("reviewedBy")
+    if not isinstance(review, dict):
+        review = {}
+    content = (hashlib.sha256(view.body_markus.encode()).hexdigest(), view.cover_src, view.cover_dark_src)
+    front_copy = tuple((key, front[key]) for key in ("title", "subtitle", "dek", "deck", "description", "summary", "date") if isinstance(front.get(key), str))
+    categories = front.get("categories")
+    if isinstance(categories, list):
+        categories = tuple(value for value in categories if isinstance(value, str))
+    elif not isinstance(categories, str):
+        categories = None
+    public_metadata = (view.title, view.deck, view.byline, view.section, view.tags, row.get("title"), row.get("dateline"),
+                       row.get("slug"), row.get("shortSlug"), row.get("aliases"), row.get("language"), row.get("type"),
+                       projected.get("pageTitle"), front_copy, categories, review.get("name"), review.get("at"))
+    return content, public_metadata
+
+
+def public_change_kind(previous, following, previous_images, following_images):
+    before_content, before_metadata = public_fields(previous)
+    after_content, after_metadata = public_fields(following)
+    replaced = any(previous_images[path].asset_id != following_images[path].asset_id for path in previous_images.keys() & following_images.keys())
+    if before_content != after_content or replaced:
+        return "revision_published"
+    return "public_metadata_changed" if before_metadata != after_metadata else None
 
 
 def verified_version_actor(client, db, table, lineage, version_id):
@@ -78,21 +99,24 @@ def capture_publication_record(record, *, db, table, client, rollout_at, refresh
     marker = publication_receipt(old, new)
     if db.get_item(TableName=table, Key=marker, ConsistentRead=True).get("Item"):
         return  # The synchronous publisher committed both the dated event and its receipt with this public change.
-    if old and new and public_fields(old) == public_fields(new):
-        return
     prior_id = (old or {}).get("sourceItemId")
     next_id = (new or {}).get("sourceItemId")
+    from .spime_snapshots import capture_snapshot, previously_published_images
+    received = images.get("ApproximateCreationDateTime")
+    proof_time = datetime.fromtimestamp(float(received), timezone.utc).isoformat() if received is not None else at
+    previous_images, following_images = (previously_published_images(client, db, table, side, proof_time) for side in (old, new))
     if not new:
         kind = "withdrawal"
     elif not old:
         kind = "first_publication" if row.get("publishedAt") == row.get("versionPublishedAt") else "revision_published"
     else:
-        kind = "revision_published" if next_id != prior_id or old.get("bodyMarkus") != new.get("bodyMarkus") else "public_metadata_changed"
-    from .spime_snapshots import capture_snapshot
+        kind = public_change_kind(old, new, previous_images, following_images)
+        if kind is None:
+            return
     actor = verified_version_actor(client, db, table, lineage, next_id) if kind in ("revision_published", "first_publication") else None
     event = make_event(tenant_id=tenant, lineage_id=lineage, operation_id=record["eventID"], at=at, kind=kind,
                        version_id=next_id or prior_id, source_id=row["id"], source_kind="PublishedItem", provenance=None, versionProvenance=actor,
-                       previousSnapshotId=capture_snapshot(client, old), publishedSnapshotId=capture_snapshot(client, new),
+                       previousSnapshotId=capture_snapshot(client, old, images=previous_images), publishedSnapshotId=capture_snapshot(client, new, images=following_images),
                        previousPublishedVersionId=prior_id, publishedVersionId=next_id, visibility="public")
     try:
         db.put_item(**event_put(table, event)["Put"])

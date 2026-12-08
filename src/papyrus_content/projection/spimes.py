@@ -49,6 +49,9 @@ class SpimeVersion:
     cover_src: str = ""
     deck: str = ""
     cover_dark_src: str = ""
+    byline: str | None = None
+    section: str | None = None
+    tags: tuple[str, ...] | None = None
 
 
 def publication_number(value) -> int | None:
@@ -62,11 +65,30 @@ def published_spime_version(row: Mapping, *, media: Mapping[str, SpimeMedia]) ->
     if isinstance(metadata, str):
         metadata = json.loads(metadata)
     body = row.get("bodyMarkus") or ""
-    front = projection_metadata(metadata.get("frontMatterYaml"), body)["frontMatter"]
-    def first_path(keys):
-        return next((front[key] for key in keys if isinstance(front.get(key), str) and front[key]), "")
-    return SpimeVersion(publication_number(row.get("versionNumber")), row.get("headline") or row.get("title") or "", body,
-                        media, first_path(CARD_IMAGE_KEYS), row.get("deck") or "", first_path(NIGHT_IMAGE_KEYS))
+    projected = metadata.get("projection") or {}
+    front = projected.get("frontMatter")
+    if not isinstance(front, dict):
+        front = projection_metadata(metadata.get("frontMatterYaml"), body)["frontMatter"]
+
+    def text(*values):
+        return next((value.strip() for value in values if isinstance(value, str) and value.strip()), "")
+
+    from ..authors import author_names
+    from .public_data import tags_of
+
+    raw_tags = front.get("tags")
+    if isinstance(raw_tags, list):
+        raw_tags = [t for t in raw_tags if isinstance(t, str)]
+    tags = tags_of(raw_tags) if isinstance(raw_tags, (str, list)) else ()
+    raw_authors = front.get("authors", front.get("author"))
+    records = raw_authors if isinstance(raw_authors, list) else [raw_authors]
+    names = author_names([a for a in records if isinstance(a, str) or (isinstance(a, dict) and isinstance(a.get("name"), str))])
+    return SpimeVersion(publication_number(row.get("versionNumber")), text(row.get("headline"), front.get("title"), row.get("title")), body,
+                        media, text(*(front.get(k) for k in CARD_IMAGE_KEYS)),
+                        text(row.get("deck"), front.get("dek"), front.get("deck"), front.get("subtitle"), front.get("description"), front.get("summary")),
+                        text(*(front.get(k) for k in NIGHT_IMAGE_KEYS)), text(row.get("byline"), front.get("byline"), ", ".join(names)),
+                        text(row.get("section")), tags)
+
 
 
 
@@ -95,6 +117,7 @@ class PublicEvent:
     affected_versions: tuple[int, ...] = ()
     withheld: bool = False
     version_actor: PublicActor | None = None
+    related_link: tuple[bool, bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -142,15 +165,15 @@ def _text_hashes(version: SpimeVersion) -> set[str]:
     from ..markus_renderer.convert import convert_text_in_process
     from .standard.spimes import _snapshot_blocks
 
-    hashes = set()
-    for fragment in _snapshot_blocks(version, convert_text_in_process, ""):
+    from ..authors import author_names
+    values = [version.byline, *author_names(version.byline), version.section, *(version.tags or ())]
+    for fragment in _snapshot_blocks(version, convert_text_in_process, "", image_text=values):
         root = html.fragment_fromstring(fragment, create_parent="div")
         for node in root.xpath(".//p|.//li|.//dd|.//dt|.//td|.//th|.//blockquote|.//h1|.//h2|.//h3|.//h4|.//h5|.//h6|.//figcaption|.//pre|.//img"):
             text = node.get("alt") if node.tag == "img" else node.text_content()
-            canonical = " ".join(unicodedata.normalize("NFKC", text or "").casefold().split())
-            if canonical:
-                hashes.add(hashlib.sha256(canonical.encode()).hexdigest())
-    return hashes
+            values.append(text)
+    normalized = (" ".join(unicodedata.normalize("NFKC", value).casefold().split()) for value in values if value)
+    return {hashlib.sha256(value.encode()).hexdigest() for value in normalized if value}
 
 
 def withdrawn_text_hashes(before: SpimeVersion, after: SpimeVersion) -> set[str]:
@@ -171,7 +194,8 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
     hidden_assets = {ref for row in holds for ref in row.get("suppressedAssetIds") or ()}
     hidden_snapshots = {ref for row in holds for ref in row.get("suppressedSnapshotIds") or ()}
     hidden_text = {digest for row in holds for digest in row.get("suppressedTextHashes") or ()}
-    hold_comparisons = any(row.get("withholdFutureComparisons") for row in holds)
+    hold_comparisons = any(row.get("withholdFutureComparisons") or
+                           ("withholdFutureComparisons" in row and not row.get("publicMetadataChecked")) for row in holds)
     snapshots = {}
     withheld_keys = set()
 
@@ -212,7 +236,7 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
         previous, following = row.get("previousPublishedVersionId"), row.get("publishedVersionId")
         sides = (previous, row.get("previousSnapshotId")), (following, row.get("publishedSnapshotId"))
         before, after = None, None
-        if kind in {"correction", "revision_published"}:
+        if kind in {"correction", "revision_published", "public_metadata_changed"}:
             before, after = (version(*key) for key in sides)
         affected = tuple(dict.fromkeys(n for n in row.get("affectedPublishedVersionNumbers") or () if publication_number(n) is not None))
         withheld = bool(hidden_versions.intersection(references) or withheld_keys.intersection(sides) or hold_comparisons)
@@ -220,10 +244,15 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
                          if isinstance(e, dict) and e.get("label") and safe_link(e.get("url") or ""))
         actor = _actor(row.get("provenance"))
         editor = _actor(row["versionProvenance"]) if row.get("versionProvenance") else None
+        link = None
+        if kind == "public_metadata_changed" and row.get("sourceKind") == "SemanticRelation" and row.get("predicate") == "see_also":
+            states = row.get("publicLinkBefore"), row.get("publicLinkAfter")
+            if all(type(value) is bool for value in states) and states[0] != states[1] and not withheld:
+                link = states
         public.append(PublicEvent(kind, row["occurredAt"], str(row["operationId"]), actor,
                                   "" if withheld else row.get("publicReason") or "", () if withheld else evidence,
                                   row.get("publicApprovalLabel") or "", None if withheld else before, None if withheld else after,
-                                  affected, withheld, editor if editor != actor else None))
+                                  affected, withheld, editor if editor != actor else None, link))
     public.sort(key=lambda e: (_instant(e.at), e.identifier), reverse=True)
     updated_at = next((e.at for e in public if _instant(e.at) > publication), None)
     return PublicStorySpime(summary.published_at, rollout_at if publication < rollout else None, (*public, initial), updated_at,

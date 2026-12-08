@@ -198,3 +198,163 @@ def no_stale_correction(context):
     assert not events(state)
     row = state.db.get_item(TableName="Published", Key={"id": {"S": state.revision["id"]}})["Item"]
     assert row["sourceItemId"] == {"S": state.revision["sourceItemId"]}
+
+
+@when("a publisher changes the public headline, deck, desk, byline and tags without changing the body")
+def direct_metadata(context):
+    import json
+    s = context.published_spime
+    def details(headline, deck, section, byline, tags):
+        return {**s.revision, "headline": headline, "deck": deck, "section": section, "byline": byline,
+                "metadata": {"projection": {"frontMatter": {"tags": tags, "privateKey": "red-folder"}}}}
+    before = details("Town plan", "First estimate", "news", "Jordan Pine", ["Civic", "Planning"])
+    after = details("Council plan", "Approved estimate", "council", "", ["Civic", "Finance", {"secret":"unpublished-tag"}])
+    deliver(s, encoded(before), encoded(after), "public-metadata")
+    private = json.loads(json.dumps(after))
+    private["metadata"]["projection"]["frontMatter"]["privateKey"] = "sealed-case"
+    private["metadata"]["reviewedBy"] = "malformed-private-label"
+    deliver(s, encoded(after), encoded(private), "internal-only")
+
+
+@then("the reader sees both published metadata states and the removed byline without any private fields")
+def direct_metadata_reader(context):
+    from papyrus_content.projection.spimes import build_public_spime
+    from papyrus_content.projection.standard.spimes import SpimePresentation
+    from papyrus_content.markus_renderer.convert import convert_text_in_process
+    from papyrus_content.spime_snapshots import load_snapshot
+    from types import SimpleNamespace
+    from lxml import html
+    s = context.published_spime
+    rows = events(s)
+    assert [r["operationId"] for r in rows] == ["public-metadata"]
+    history = build_public_spime(SimpleNamespace(published_at="2026-12-01T00:00:00Z"), rows, rollout_at="2026-12-01T00:00:00Z",
+                                 load_snapshot=lambda version, digest: load_snapshot("town", "budget", version, digest))
+    event = history.events[0]
+    assert event.kind == "public_metadata_changed"
+    output = SpimePresentation(lambda: history, convert_text_in_process, {}, "en", "iso", "en").comparison(event)
+    for side, expected in (("before", ["Town plan", "First estimate", "news", "Jordan Pine", "Planning"]),
+                           ("after", ["Council plan", "Approved estimate", "council", "Finance"])):
+        text = " ".join(node.text_content() for node in html.fragments_fromstring("<div>"+output+"</div>")[0].xpath(f'.//section[@class="spime-{side}"]'))
+        assert all(value in text for value in expected), text
+        if side == "after":
+            assert "Jordan Pine" not in text and "Absent" in text
+    assert all(secret not in output for secret in ("red-folder", "sealed-case", "unpublished-tag", "privateKey", "The council approved"))
+
+
+@when("the native publisher replaces an illustration without changing its markup or byline")
+def unchanged_image_path(context):
+    import hashlib
+    import io
+    from PIL import Image
+    from papyrus_content.spime_media import archive_published_images
+    from papyrus_content.spime_publication import PublicationActivity
+    s = context.published_spime
+    path = "assets/town/budget.png"
+    read = s.client.get_record
+    s.client.get_record = lambda model, key: dict(read(model, key), contentHash=key) if model == "Item" else read(model, key)
+    rows = []
+    for source, color in (("v2", "green"), ("v3", "blue")):
+        data = io.BytesIO()
+        Image.new("RGB", (12, 12), color).save(data, "PNG")
+        blob = data.getvalue()
+        boto3.client("s3").put_object(Bucket="town-media-fixture", Key=f"media/{path}", Body=blob)
+        row = {**s.revision, "sourceItemId": source, "versionNumber": int(source[1]), "bodyMarkus": "The plan.",
+               "metadata": {"frontMatterYaml": f"image: {path}", "sourceContentHash": source}}
+        archive_published_images({**row, "id": source, "lineageId": "budget"}, [
+            {"itemId": source, "tenantId": "town", "storagePath": f"media/{path}",
+             "metadata": {"srcPath": path, "sha256": hashlib.sha256(blob).hexdigest()}}])
+        rows.append(row)
+    before, after = rows
+    s.picture_publications = rows
+    s.db.put_item(TableName="Published", Item=encoded(before))
+    PublicationActivity(s.db, "Published", "Activity").commit(s.client, before, after, at="2026-12-03T12:00:00Z")
+
+
+@then("the public revision compares the two different retained images")
+def verify_changed_media(context):
+    from papyrus_content.spime_snapshots import load_snapshot
+    from papyrus_content.projection.spimes import build_public_spime
+    from papyrus_content.projection.standard.spimes import SpimePresentation
+    from papyrus_content.markus_renderer.convert import convert_text_in_process
+    from lxml import html
+    row, = events(context.published_spime)
+    assert row["kind"] == "revision_published" and row["visibility"] == "public"
+    view = build_public_spime(SimpleNamespace(published_at="2026-12-01T00:00:00Z"), [row], rollout_at="2026-12-01T00:00:00Z",
+                              load_snapshot=lambda version, digest: load_snapshot("town", "budget", version, digest))
+    result = SpimePresentation(lambda: view, convert_text_in_process, {}, "en", "iso", "en").comparison(view.events[0])
+    images = html.fromstring(result).xpath(".//img/@src")
+    assert len(set(images)) == 2 and all(src.startswith("data:image/webp;base64,") for src in images)
+
+
+@when("a direct correction removes a source's {field} and a later byline reuses it")
+def sensitive_metadata(context, field):
+    from papyrus_content.spime_suppression import suppression_evidence
+    from papyrus_content.spime_snapshots import load_snapshot
+    from papyrus_content.projection.spimes import build_public_spime
+    s = context.published_spime
+    name = "Rae Gray"
+    before = dict(s.revision)
+    if field == "tag":
+        before["metadata"] = {"projection": {"frontMatter": {"tags": [name]}}}
+    elif field == "byline":
+        before["byline"] = name
+    else:
+        before["bodyMarkus"] = f'::image{{src="assets/unavailable.png" {field}="{name}"}}'
+    after = dict(s.revision, sourceItemId="v3", updatedAt="2026-12-03T12:00:00Z")
+    deliver(s, encoded(before), encoded(after), "withdraw")
+    correction, = events(s)
+    correction.update(kind="correction", affectedVersionIds=["v2"])
+    hold = suppression_evidence("town", "budget", [correction], correction, None)
+    assert not hold["withholdFutureComparisons"]
+    new = dict(after, sourceItemId="v4", byline="A. Lopez, Rae Gray", updatedAt="2026-12-04T12:00:00Z")
+    deliver(s, encoded(after), encoded(new), "later")
+    latest = next(e for e in events(s) if e["operationId"] == "later")
+    assert latest["kind"] == "public_metadata_changed"
+    s.held_view = build_public_spime(SimpleNamespace(published_at="2026-12-01T00:00:00Z"), [correction, latest, dict(hold, kind="suppression")],
+                                      rollout_at="2026-12-01T00:00:00Z", load_snapshot=lambda version, digest: load_snapshot("town", "budget", version, digest))
+
+
+@then("the later metadata comparison withholds the source's identity")
+def verify_hidden_metadata(context):
+    from papyrus_content.projection.standard.spimes import SpimePresentation
+    from papyrus_content.markus_renderer.convert import convert_text_in_process
+    public = context.published_spime.held_view
+    event = public.events[0]
+    assert event.kind == "public_metadata_changed" and event.withheld
+    result = SpimePresentation(lambda: public, convert_text_in_process, {}, "en", "iso", "en").comparison(event)
+    assert "withheld" in result and "Rae Gray" not in result
+
+
+@when("an independent publisher switches back to the previously verified illustration")
+def switch_picture(context):
+    s = context.published_spime
+    native_before, native_after = s.picture_publications
+    following = dict(native_before, updatedAt="2026-12-05T13:00:00Z")
+    deliver(s, encoded(native_after), encoded(following), "direct-picture-change")
+
+
+@then("its stream revision also compares the retained images in the order published")
+def verify_direct_picture(context):
+    from papyrus_content.spime_snapshots import load_snapshot
+    s = context.published_spime
+    direct, native = events(s)
+    assert direct["kind"] == "revision_published" and direct["operationId"] == "direct-picture-change"
+    def images(event, version, digest):
+        view = load_snapshot("town", "budget", event[version], event[digest])
+        return [image.asset_id for image in view.media.values()]
+    earlier = images(native, "previousPublishedVersionId", "previousSnapshotId")
+    later = images(native, "publishedVersionId", "publishedSnapshotId")
+    assert earlier and later and earlier != later
+    assert images(direct, "previousPublishedVersionId", "previousSnapshotId") == later
+    assert images(direct, "publishedVersionId", "publishedSnapshotId") == earlier
+
+
+@then("a suppression without historical metadata evidence withholds later comparisons")
+def metadata_evidence_gap(context):
+    from papyrus_content.projection.spimes import build_public_spime
+    older_hold = {"kind": "suppression", "visibility": "private", "withholdFutureComparisons": False,
+                  "suppressedVersionIds": ["old"], "suppressedTextHashes": []}
+    history = build_public_spime(SimpleNamespace(published_at="2026-12-01T00:00:00Z"),
+                                 [older_hold, *events(context.published_spime)], rollout_at="2026-12-01T00:00:00Z")
+    entry = history.events[0]
+    assert entry.kind == "public_metadata_changed" and entry.withheld and entry.before is None and entry.after is None

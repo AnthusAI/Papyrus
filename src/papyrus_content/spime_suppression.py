@@ -38,12 +38,12 @@ def suppression_evidence(tenant, lineage, events, correction, asset_digest):
             # A missing or inaccessible retained object must not prevent the editor's order from taking effect.
             return None
     after = resolved(*after_key)
-    held = after is None
+    held = after is None or after.tags is None
     for version, snapshot in earlier:
         if held:
             break
         before = resolved(version, snapshot)
-        if before is None:
+        if before is None or before.tags is None:
             held = True
             break
         try:
@@ -52,7 +52,8 @@ def suppression_evidence(tenant, lineage, events, correction, asset_digest):
         except Exception:
             held = True
     result = {"suppressedVersionIds": sorted(version_ids), "suppressedSnapshotIds": sorted(snapshot_ids),
-              "suppressedAssetIds": sorted(assets), "suppressedTextHashes": sorted(text), "withholdFutureComparisons": held}
+              "suppressedAssetIds": sorted(assets), "suppressedTextHashes": sorted(text), "withholdFutureComparisons": held,
+              "publicMetadataChecked": not held}
     # A long history can exceed DynamoDB's item size. Withhold every comparison instead of failing to record the takedown.
     if len(json.dumps(result).encode()) > 300_000:
         return {"withholdFutureComparisons": True, "suppressedAssetIds": [asset_digest] if asset_digest else []}

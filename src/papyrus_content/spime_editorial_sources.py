@@ -97,6 +97,8 @@ def capture(record, table, *, tenant_id, thread_of, item_of, dynamo, activity_ta
         actor = details.pop("provenance", None) or (new.get("provenance") if fresh_operation else None)
         if public is None:
             public = bool(relation_is_public and relation_is_public(old, new))
+        if public and table == "SemanticRelation":
+            details.update(publicLinkBefore=old.get("relationState") == "current", publicLinkAfter=new.get("relationState") == "current")
         if public and actor:
             details["declaredProvenance"], actor = actor, None
         event_fields = dict(tenant_id=tenant_id, at=at, kind="public_metadata_changed" if public else kind,

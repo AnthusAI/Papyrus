@@ -19,6 +19,9 @@ from .components import esc, shown_date
 
 STYLESHEET = "css/papyrus-spime.css"
 DEFAULTS = {
+    "comparisonUnavailable": "Before and after details are unavailable.",
+    "relatedLink": "Related link", "present": "Present", "absent": "Absent",
+    "byline": "Byline", "section": "Section", "tags": "Tags",
     "editor": "Edited by {actor}", "publisher": "Published by {actor}",
     "heading": "Story history", "first_publication": "First published", "revision_published": "Revision published",
     "correction": "Correction", "public_metadata_changed": "Story details updated", "withdrawal": "Withdrawal",
@@ -50,14 +53,17 @@ class HistoricalImages:
     """Resolve both Markus and ordinary Markdown pictures exclusively from retained public renditions."""
     pipeline = ImagePipeline()
 
-    def __init__(self, version: SpimeVersion, unavailable: str):
+    def __init__(self, version: SpimeVersion, unavailable: str, image_text: list | None = None):
         self.version = version
+        self.image_text = image_text
         self.unavailable = unavailable
 
     def start_page(self):
         pass
 
     def render(self, request: ImageRequest, *, depth: int) -> str:
+        if self.image_text is not None:
+            self.image_text.extend([request.alt, request.caption, request.credit])
         asset = self.version.media.get(request.src)
         if not asset or not asset.renderable():
             return f'<span class="spime-missing-image">{esc(self.unavailable)}</span>'
@@ -73,8 +79,8 @@ class HistoricalImages:
         return f'<figure>{picture}' + (f'<figcaption>{caption}</figcaption>' if caption else "") + "</figure>"
 
 
-def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str) -> list[str]:
-    images = HistoricalImages(version, unavailable)
+def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str, *, image_text=None) -> list[str]:
+    images = HistoricalImages(version, unavailable, image_text)
     def render_part(source):
         return render_fragment_text(source, convert=convert, images=images.pipeline, image_builder=images,
                                     citations=CitationRendering(strict=False), videos=VideoRendering(tuple(REGISTRY)))
@@ -147,9 +153,27 @@ class SpimePresentation:
     def comparison(self, event: PublicEvent) -> str:
         if event.withheld:
             return f'<p>{esc(self.label("withheld"))}</p>'
+        if event.related_link:
+            sides = []
+            for side, present in zip(("before", "after"), event.related_link):
+                value = self.label("present" if present else "absent")
+                sides.append(f'<section class="spime-{side}"><h4>{esc(self.label(side))}</h4><dl><dt>{esc(self.label("relatedLink"))}</dt><dd>{esc(value)}</dd></dl></section>')
+            return f'<div class="spime-comparison">{"".join(sides)}</div>'
         if not event.before or not event.after:
+            if event.kind == "public_metadata_changed":
+                return f'<p>{esc(self.label("comparisonUnavailable"))}</p>'
             return f'<p>{esc(self.label("unavailableVersion"))}</p>' if event.kind in {"revision_published", "correction"} else ""
         sides = [_snapshot_blocks(version, self.convert, self.label("unavailable")) for version in (event.before, event.after)]
+        for field in ("byline", "section", "tags"):
+            previous, following = getattr(event.before, field), getattr(event.after, field)
+            if previous is None or following is None or previous == following:
+                continue
+            for blocks, value in zip(sides, (previous, following)):
+                values = value if field == "tags" else (value,)
+                rows = "".join(f"<dd>{esc(text)}</dd>" for text in values if text)
+                if not rows:
+                    rows = f'<dd>{esc(self.label("absent"))}</dd>'
+                blocks.append(f"<dl><dt>{esc(self.label(field))}</dt>{rows}</dl>")
         groups = []
         for tag, lo, hi, lo2, hi2 in SequenceMatcher(None, *sides, autojunk=False).get_opcodes():
             if tag == "equal":
@@ -161,6 +185,8 @@ class SpimePresentation:
                     heading += " · " + self.label("version").format(number=version.number)
                 columns.append(f'<section class="spime-{label}"><h4>{esc(heading)}</h4>{"".join(parts)}</section>')
             groups.append(f'<div class="spime-comparison">{"".join(columns)}</div>')
+        if not groups and event.kind == "public_metadata_changed":
+            return f'<p>{esc(self.label("comparisonUnavailable"))}</p>'
         return "".join(groups)
 
     def entry(self, event: PublicEvent, *, detailed: bool) -> str:

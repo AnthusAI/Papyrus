@@ -33,3 +33,31 @@ Feature: A story published outside the console still has a public history
       | field          |
       | reader version |
       | public body    |
+
+  Scenario: An importer corrects only publicly visible metadata
+    Given a publication ledger and a published town budget story
+    When a publisher changes the public headline, deck, desk, byline and tags without changing the body
+    Then the reader sees both published metadata states and the removed byline without any private fields
+
+  Scenario: An editor replaces a retained illustration at the same public path
+    Given a publication ledger and a published town budget story
+    When the native publisher replaces an illustration without changing its markup or byline
+    Then the public revision compares the two different retained images
+    When an independent publisher switches back to the previously verified illustration
+    Then its stream revision also compares the retained images in the order published
+
+  Scenario Outline: Previously withdrawn source information reappears in public metadata
+    Given a publication ledger and a published town budget story
+    When a direct correction removes a source's <field> and a later byline reuses it
+    Then the later metadata comparison withholds the source's identity
+    Examples:
+      | field   |
+      | byline  |
+      | tag     |
+      | caption |
+      | alt     |
+
+  Scenario: A prior suppression could not check the story's public metadata
+    Given a publication ledger and a published town budget story
+    When a publisher changes the public headline, deck, desk, byline and tags without changing the body
+    Then a suppression without historical metadata evidence withholds later comparisons

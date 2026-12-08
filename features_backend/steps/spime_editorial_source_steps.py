@@ -153,6 +153,12 @@ def two_changes(context, visibility):
         history = build_public_spime(SimpleNamespace(published_at="2026-11-02T10:00:00Z"), [row],
                                     rollout_at="2026-12-01T00:00:00Z")
         assert history.updated_at == (row["occurredAt"] if visibility == "public" else None)
+        if visibility == "public":
+            from papyrus_content.projection.standard.spimes import SpimePresentation
+            from papyrus_content.markus_renderer.convert import convert_text_in_process
+            changes = SpimePresentation(lambda: history, convert_text_in_process, {}, "en", "iso", "en").comparison(history.events[0])
+            assert "Related link" in changes and "Absent" in changes and "Present" in changes
+            assert "subjectLineageId" not in changes and "a-item" not in changes and "b-item" not in changes
     assert {task["itemId"] for task in s.refreshes} == ({"a-item", "b-item"} if visibility == "public" else set())
 
 @given("the related external source has {status} curation")

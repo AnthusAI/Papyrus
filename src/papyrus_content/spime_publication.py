@@ -56,8 +56,10 @@ class PublicationActivity:
         if correction and (not prior_id or not version_id or prior_id == version_id):
             raise ValueError("Publish a distinct revised version to correct an earlier publication.")
         details = {"previousPublishedVersionId": prior_id, "publishedVersionId": version_id}
-        from .spime_publication_feed import public_fields, publication_receipt, verified_version_actor
+        from .spime_publication_feed import public_change_kind, publication_receipt, verified_version_actor
         version_author = verified_version_actor(client, self.dynamo, self.activity_table, row["itemLineageId"], version_id) if version_id != prior_id else None
+        from .spime_snapshots import capture_snapshot, native_images
+        previous_images, following_images = (native_images(client, side) for side in (previous, following))
         if previous is None:
             from .spime_events import event_time
 
@@ -72,17 +74,15 @@ class PublicationActivity:
             if prior_number is not None:
                 details["affectedPublishedVersionNumbers"] = [prior_number]
             details.update(correction)
-        elif prior_id == version_id:
-            kind = "public_metadata_changed"
         else:
-            kind = "revision_published"
-        visibility = "public"
-        if previous and following and not correction and public_fields(previous) == public_fields(following):
-            kind, visibility = "published_version_linked", "private"
+            kind = public_change_kind(previous, following, previous_images, following_images)
+        visibility = "public" if kind else "private"
+        kind = kind or "published_version_linked"
         if visibility == "public":
-            from .spime_snapshots import capture_snapshot
-            details["previousSnapshotId"] = capture_snapshot(client, previous, verified_media=True)
-            details["publishedSnapshotId"] = capture_snapshot(client, following, verified_media=True)
+            if previous_images or following_images:
+                details["verifiedMediaCapture"] = True
+            details["previousSnapshotId"] = capture_snapshot(client, previous, images=previous_images)
+            details["publishedSnapshotId"] = capture_snapshot(client, following, images=following_images)
         if approved_label:
             details["publicApprovalLabel"] = approved_label
         event = make_event(tenant_id=tenant, lineage_id=row["itemLineageId"], operation_id=str(uuid4()), at=at,

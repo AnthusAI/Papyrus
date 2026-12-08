@@ -19,7 +19,55 @@ def _key(tenant, lineage, version, digest):
     return f"newsroom/spimes/snapshots/{_identity(tenant, lineage, version)}/{digest}.json"
 
 
-def capture_snapshot(client, row, *, verified_media=False):
+def native_images(client, row):
+    """Images retained at this publication operation, for this exact authored version."""
+    from .spime_media import _sources
+    if not row or not _sources(row):
+        return {}
+    version = row["sourceItemId"]
+    item = client.get_record("Item", version)
+    metadata = row.get("metadata") or {}
+    metadata = json.loads(metadata) if isinstance(metadata, str) else metadata
+    if (not item or item.get("tenantId") != client.tenant_id or item.get("lineageId") != row["itemLineageId"]
+            or not item.get("contentHash") or item["contentHash"] != metadata.get("sourceContentHash")):
+        return {}
+    return retained_images({**row, "tenantId": client.tenant_id, "lineageId": row["itemLineageId"], "id": version})
+
+
+def previously_published_images(client, db, table, row, at):
+    """A direct write carries no image proof itself. Match its version and exact media-bearing markup to an earlier verified publication."""
+    from .spime_query import story_activity_page
+    from .spime_events import event_time
+    from .spime_media import _sources
+    if not row or not _sources(row):
+        return {}
+    tenant, lineage, version = client.tenant_id, row["itemLineageId"], row["sourceItemId"]
+    expected = published_spime_version(row, media={})
+    cursor = None
+    seen = set()
+    while True:
+        page = story_activity_page(tenant, lineage, cursor=cursor, dynamodb=db, table_name=table)
+        for event in page["items"]:
+            if (event.get("sourceKind") != "PublishedItem" or event.get("visibility") != "public"
+                    or event_time(event["occurredAt"])[:19] >= event_time(at)[:19]):
+                continue
+            # Only the synchronous publishing transaction can attest to a capture of the bytes when this version went live.
+            for side in ("published", "previous"):
+                ref = event.get("publishedVersionId" if side == "published" else "previousPublishedVersionId")
+                digest = event.get(side + "SnapshotId")
+                if ref != version or not digest or digest in seen or not event.get("verifiedMediaCapture"):
+                    continue
+                seen.add(digest)
+                saved = load_snapshot(tenant, lineage, version, digest)
+                if (saved and saved.media and saved.body_markus == expected.body_markus
+                        and (saved.cover_src, saved.cover_dark_src) == (expected.cover_src, expected.cover_dark_src)):
+                    return saved.media
+        cursor = page["cursor"]
+        if not cursor:
+            return {}
+
+
+def capture_snapshot(client, row, *, images):
     if not row:
         return None
     tenant, lineage, version_id = client.tenant_id, row["itemLineageId"], row["sourceItemId"]
@@ -29,13 +77,9 @@ def capture_snapshot(client, row, *, verified_media=False):
     if not item or item.get("tenantId") != tenant or item.get("lineageId") != lineage:
         return "unavailable"
     view = published_spime_version(row, media={})
-    # The native publisher retained these exact image references before committing. A direct write supplies no such proof.
-    metadata = row.get("metadata") or {}
-    metadata = json.loads(metadata) if isinstance(metadata, str) else metadata
-    verified_media = verified_media and item.get("contentHash") and item["contentHash"] == metadata.get("sourceContentHash")
-    images = retained_images({**row, "tenantId": tenant, "lineageId": lineage, "id": version_id}) if verified_media else {}
     document = {"publishedVersionNumber": view.number, "title": view.title, "deck": view.deck, "body": view.body_markus, "cover": view.cover_src,
-                "coverDark": view.cover_dark_src, "media": {source: image.asset_id for source, image in images.items()}}
+                "coverDark": view.cover_dark_src, "byline": view.byline, "section": view.section, "tags": view.tags,
+                "media": {source: image.asset_id for source, image in images.items()}}
     data = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     digest = hashlib.sha256(data).hexdigest()
     bucket, s3 = _bucket_client()
@@ -67,4 +111,5 @@ def load_snapshot(tenant, lineage, version, digest):
             with obj["Body"] as stream:
                 if obj.get("Metadata", {}).get("source-sha256") == expected:
                     images[source] = SpimeMedia.from_webp(expected, stream.read())
-    return SpimeVersion(publication_number(snapshot.get("publishedVersionNumber")), snapshot["title"], snapshot["body"], images, snapshot["cover"], snapshot["deck"], snapshot["coverDark"])
+    return SpimeVersion(publication_number(snapshot.get("publishedVersionNumber")), snapshot["title"], snapshot["body"], images, snapshot["cover"], snapshot["deck"], snapshot["coverDark"],
+                        snapshot.get("byline"), snapshot.get("section"), tuple(snapshot["tags"]) if "tags" in snapshot else None)
