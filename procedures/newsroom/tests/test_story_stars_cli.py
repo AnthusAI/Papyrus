@@ -54,29 +54,6 @@ def fleet():
                   story("d", 4, "2026-10-01T10:00:00Z"), story("p", 3, type="post"))
 
 
-def test_list_appends_the_signal_columns_after_the_existing_six():
-    rows = lines(fleet(), story_commands.stories_list)
-    first = next(row for row in rows if row[2] == "b")
-    assert first[:6] == ["stories", "list", "b", "published", "news", "Title b"]
-    assert first[6:] == ["5", "editor", "1", first[9], "article", "3", "2026-11-01T10:00:00Z"] and first[9].startswith("week:")
-    unrated = next(row for row in rows if row[2] == "c")
-    assert unrated[6:9] == ["0", "none", "0"]
-
-
-def test_stars_filters():
-    assert {row[2] for row in lines(fleet(), story_commands.stories_list, "--stars", "5")[:-1]} == {"b"}
-    assert {row[2] for row in lines(fleet(), story_commands.stories_list, "--min-stars", "4")[:-1]} == {"b", "d"}
-    assert {row[2] for row in lines(fleet(), story_commands.stories_list, "--max-stars", "3")[:-1]} == {"a", "p"}
-    assert {row[2] for row in lines(fleet(), story_commands.stories_list, "--stars", "0")[:-1]} == {"c"}
-    assert {row[2] for row in lines(fleet(), story_commands.stories_list, "--type", "post")[:-1]} == {"p"}
-
-
-def test_sort_stars_is_high_to_low_with_unrated_last_and_limit_keeps_its_meaning():
-    rows = lines(fleet(), story_commands.stories_list, "--sort", "stars", "--limit", "3")
-    assert [row[2] for row in rows[:-1]] == ["b", "d", "p"] and rows[-1][2] == "3 of 5"
-    assert [row[2] for row in lines(fleet(), story_commands.stories_list, "--sort", "stars")[:-1]][-1] == "c"
-
-
 def test_sort_rank_is_the_pages_ranking():
     from papyrus_content.projection.standard.story_order import rank_entries  # the code the page uses; list_stories calls it
     rows, _ = story_signals.list_stories(fleet(), sort="rank", as_of=TODAY, story_type="article")
@@ -84,12 +61,6 @@ def test_sort_rank_is_the_pages_ranking():
     assert [row["lineageId"] for row in rows] == ["c", "a", "b", "d"]
     assert [row["bucket"] for row in rows] == ["week:0", "week:0", "week:1", "week:5"]
     assert rank_entries is not None
-
-
-@pytest.mark.parametrize("flag,value", [("--stars", "6"), ("--min-stars", "-1"), ("--sort", "best")])
-def test_list_rejects_bad_values(flag, value):
-    with pytest.raises(ValueError):
-        lines(fleet(), story_commands.stories_list, flag, value)
 
 
 def test_show_prints_signals_and_the_editor_rating():

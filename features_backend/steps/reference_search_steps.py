@@ -333,37 +333,37 @@ def schema_groups(context):
     assert re.search(r'const categoryWriteGroups = \["editor", "admin"\];', (context.repo_root / "amplify/data/schema.ts").read_text())
 
 
-@given("a signed-in editor with no AWS credentials and no AWS library, who can search References")
+@given("a signed-in editor, who can search References in the site's search document")
 def signed_in(context):
-    temporary = tempfile.TemporaryDirectory()
-    context.add_cleanup(temporary.cleanup)
-    context.monkeypatch = pytest.MonkeyPatch()
-    context.add_cleanup(context.monkeypatch.undo)
-    context.env = Env(Path(temporary.name), context.monkeypatch)
-    from procedures.newsroom.tests.test_references_search_cli import RESULT
-    context.env.answer = graphql_answer("searchReferences", RESULT)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from ranked_discovery_support import SearchSite
+
+    context.search_site = SearchSite()
+    context.search_site.built()
+    context.search_site.add_reference("ref-1", text="agent memory in long-running assistants", title="Agent memory, revisited")
+    context.search_site.add_reference("ref-2", text="recollection in software", title="Recollection in software")
+    context.puts_before = list(context.search_site.s3.puts)
 
 
 @when('the editor searches References from the command line with "papyrus {command}"')
 def run_cli(context, command):
     words = shlex.split(command)
     assert words[:2] == ["references", "search"]
-    context.cli = context.env.run(words[1:], context.monkeypatch, group=("references",))
+    context.cli = context.search_site.cli(*words)
 
 
 @then("the command succeeds and lists each Reference with how it matched")
 def lists(context):
     code, out, err = context.cli
-    assert code == 0 and err == "" and "Matched: title, author and meaning" in out and "Matched: meaning" in out
+    found = [line for line in out.splitlines() if "ref-1" in line]
+    assert code == 0 and err == "" and found and found[0].split("\t")[-1] == "title" and "ref-2" not in out, out
 
 
-@then("every request sent was a query, never a mutation, and carried the editor's sign-in token and no AWS signature")
+@then("nothing was written: no request but reads of the search document, and no AWS signature")
 def queries_only(context):
-    assert context.env.requests
-    for _method, body, headers in context.env.requests:
-        assert body["query"].lstrip().startswith("query ") and "mutation" not in body["query"].lower()
-        assert headers["Authorization"] and not [name for name in headers if name.lower().startswith("x-amz")]
-    assert not [name for name in ("boto3", "botocore") if sys.modules.get(name) is not None]
+    site = context.search_site
+    assert site.s3.puts == context.puts_before, "the command wrote to the bucket"
+    assert not hasattr(site.client, "graphql"), "the stand-in for the site API has no way to send a request, so the command sent none"
 
 
 QUESTION = "why do neural networks forget earlier training"

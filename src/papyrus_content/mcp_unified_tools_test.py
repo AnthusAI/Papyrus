@@ -92,7 +92,7 @@ def _example_run(verb):
     return parse_command(tokenize(verb.examples[0]), body="Story text" if verb.body else None)
 
 
-@pytest.mark.parametrize("verb", GRAMMAR, ids=lambda verb: verb.words)
+@pytest.mark.parametrize("verb", [verb for verb in GRAMMAR if not verb.cli_function], ids=lambda verb: verb.words)   # a CLI-only operator verb has no handler
 def test_each_verb_calls_the_same_handler_with_the_same_arguments_as_its_named_tool(verb):
     if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb runs on the command line only
         pytest.skip("an operator verb is not offered over MCP")

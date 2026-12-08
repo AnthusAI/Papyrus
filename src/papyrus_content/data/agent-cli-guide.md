@@ -71,25 +71,18 @@ Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`
 ## Find things
 <!-- guide:find -->
 
-### Search the knowledge base by words and meaning
-**Lane:** editor. **Version:** 5.97+ (verified 5.100.0). Read only.
+### Search and list References
+**Lane:** editor. **Version:** the release after 5.174 (PPY-388a28). Read only.
 
 ```sh
-papyrus references search "plate reader stalking" --show all --limit 10
-papyrus references search "plate reader stalking" --limit 10 --cursor CURSOR_FROM_PREVIOUS_PAGE
-```
-
-Prints `N References`, then one row per hit (id shortened with `...`, `unrated` or its stars, `Matched: title, link`, title) and `Next page: --cursor ...`. Use `--json` for full ids. `--show` is `unrated`, `rated` or `all` (default `all`).
-
-### List References
-**Lane:** both. **Version:** any. Read only.
-
-```sh
+papyrus references search agent memory --limit 10
+papyrus references search "plate reader" --status pending --min-prediction 0.5 --since 7d
 papyrus references list --status pending --limit 10
+papyrus references list --sort prediction --limit 10 --next-token TOKEN_FROM_PREVIOUS_PAGE
 papyrus references show REFERENCE_ID
 ```
 
-`list` prints `backend=cloud corpusKey=KEY`, then `kind status id title corpus url` rows. `--status` is `pending`, `accepted` or `rejected`; `--order` defaults to `newest`. There is **no stars filter** on `references list` (use `references search`, or `stories list --min-stars`). `show` takes the record id (`...-v1`) or the lineage id.
+Both read the site's search document and rank best first: star ratings, the Cyclotron's predicted accept probability and freshness count together, and References rated 1 or 2 stars come after unrated ones. `--sort` is `quality` (default), `recent`, `stars` or `prediction`. `search` needs every word and says whether each hit matched in the `title` or the `text`. Filters: `--status pending|accepted|rejected`, `--section`, `--min-stars`, `--min-prediction` (0 to 1), `--since` (a date such as `2026-12-01`, or `7d`, `36h`, `2w`). Each line is stars, status, prediction, date, title, lineage id and address; the last line is `total N` and, while more remain, `more: add --next-token T`. `--json` prints every field, including `id` and `updatedAt`, which are the `--version-id` and `--revision` that `approve`, `reject` and `set-rating` quote. If the site answers that search is not built, an operator runs `papyrus --auth iam system search-document rebuild --write`. Search by meaning is not part of this command yet. `show` takes the record id (`...-v1`) or the lineage id.
 
 ### Read a Reference's captured text
 **Lane:** both. Read only.
@@ -102,17 +95,18 @@ papyrus references read-text REFERENCE_ID --json
 
 Prints `reference`, `url`, `source` (how it was captured, or `edited by editor`), `captured-at`, `total-characters`, `offset` and `returned`, `truncated`, any `note:` completeness warnings, `next: --offset N` (or `end of text`), then `---` and the text slice. **Read the captured text instead of fetching the page again.** The default slice is 20000 characters and `--length` takes 1 to 50000; read on with the `next:` offset. `--json` prints the same facts with `text`, `nextOffset` and `flags`. `truncated: yes` means the capture itself was cut: the reader takes about 400 KB of a page's HTML (PDFs up to 8 MB, a larger one fails as `too_large`), so a very long filing or a script-heavy page can arrive incomplete. When it is `yes`, or a `note:` says the text stops mid-sentence, do not rely on the end of the text: use the SEC JSON endpoints below, or ask for the page to be pasted. `No captured text is stored` means nothing was captured (a block page, a 403, or the router has not run yet: wait about five minutes after filing).
 
-### List and read Stories
-**Lane:** both. **Version:** any. Read only.
+### List, search and read Stories
+**Lane:** editor. **Version:** the release after 5.174 (PPY-388a28) for `list` and `search`; `show` any. Read only.
 
 ```sh
-papyrus stories list --stage reporting --limit 10
-papyrus stories list --type post --min-stars 3 --sort stars --limit 10
+papyrus stories list --type post --min-stars 3 --since 7d
+papyrus stories list --stage reporting --sort recent --limit 10
+papyrus stories search "school board" --sort recent
 papyrus stories show --story LINEAGE
 papyrus stories versions --story LINEAGE
 ```
 
-`list` prints every Story of the stage, drafts included (the Stories board shows the same ones), one line per Story, newest change first, then `stories list N of TOTAL`: `--limit` (default 50) prints the first N, so when TOTAL is larger than N, raise `--limit`. Each line is `stories list LINEAGE stage section title stars source votes bucket type words published`. The first column is the lineage id every other `stories` command takes. `type` is `article`, `post` or `untyped`. `show` prints the headline, a `signals` line, each stage move, its References by lineage id and its agent notes; `--json` prints the Story and its related Stories only.
+`list` and `search` read the site's search document and rank best first: star ratings and freshness count together (a Story loses half its freshness every 7 days) and Stories rated 1 or 2 stars come after unrated ones. `--sort` is `quality` (default), `recent` or `stars`. Spiked and retired Stories are left out unless `--include-archived` (or `--stage` names one); held Stories are listed. Only originals in the site's main language are listed unless `--language es-419` (or `all`) is given. Filters: `--stage`, `--status`, `--type article|post`, `--section`, `--min-stars`, `--since`. Each line is stars, stage, status, date, title, lineage id and, for a search, where it matched; the last line is `total N` and `more: add --next-token T`. The lineage id is what every other `stories` command takes. The old `--sort rank`, `--bucket`, `--stars` and `--max-stars` are gone. `show` prints the headline, a `signals` line, each stage move, its References by lineage id and its agent notes; `--json` prints the Story and its related Stories only.
 
 ### Concepts
 **Lane:** both. Read only.
@@ -829,7 +823,6 @@ Honest rough edges. Board story **PPY-b3032b** ("Editor-session rough edges from
 | Longer default timeout or may-have-completed reporting | `PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300` and re-run | PPY-b3032b (3) |
 | `references suggest-links` for editors; concept search without a local key | Operator only (`stories suggest-links` and `concepts related` cover editors; free-text `concepts search` needs `OPENAI_API_KEY` in the shell) | PPY-b3032b (4) |
 | Searching `knowledge proposals list` | Lists by status, no search; use `knowledge concepts search --list` | PPY-b3032b (5) |
-| `references list --stars/--min-stars/--sort rank` | Use `references search` or `stories list` | PPY-b3032b (6) |
 | Source kind (`Reference.type`) and same-story grouping | Only `references link` with `related_to`, `cites`, `supports`, `contradicts` | PPY-b3032b (7), PPY-0cd359 |
 | `references link --create` makes concepts with the legacy `related_to` | Migration of legacy `related_to` concept tags to `tagged_with` is in flight; `check-links` reports the rest | PPY-b3032b (8) |
 | `ideas digest` groups by concept cluster or Reference link | Groups by section and label | PPY-b3032b (9) |

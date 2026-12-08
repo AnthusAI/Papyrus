@@ -1,0 +1,352 @@
+"""Read and write the search document's shards in S3 (PPY-388a28).
+
+A shard is gzipped JSON, ``{"schema": 1, "kind": "stories", "shard": 3, "entries": {lineageId: entry}}``. The writer changes a shard with a conditional
+put (``IfMatch`` the ETag it read, ``IfNoneMatch: *`` for a new object) and, on a conflict, reads and merges again, so two writers never lose each
+other's entries. The reader keeps every shard for a short time and asks S3 whether it changed (``IfNoneMatch``), so a repeat read downloads nothing.
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import logging
+import os
+import random
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from typing import Any, Callable, Mapping
+
+from . import BUCKET_ENV, KINDS, PREFIX, SHARDS
+from .entries import SCHEMA, shard_of
+
+LOGGER = logging.getLogger(__name__)
+LOGGER.setLevel(logging.INFO)
+
+MAX_SHARD_BYTES = 8 * 1024 * 1024   # uncompressed; a shard over it is refused so the record fails visibly
+MAX_ATTEMPTS = 8
+READ_TTL_SECONDS = 20.0
+BUILT_KEY = f"{PREFIX}built.json"
+
+
+class ShardTooLarge(RuntimeError):
+    pass
+
+
+def shard_key(kind: str, shard: int) -> str:
+    return f"{PREFIX}{kind}/{shard:02d}.json.gz"
+
+
+def _code(error: Exception) -> str:
+    return str(((getattr(error, "response", None) or {}).get("Error") or {}).get("Code") or "")
+
+
+def _is_missing(error: Exception) -> bool:
+    return _code(error) in ("NoSuchKey", "404", "NotFound")
+
+
+def _is_not_modified(error: Exception) -> bool:
+    return _code(error) in ("304", "NotModified")
+
+
+def _is_conflict(error: Exception) -> bool:
+    return _code(error) in ("412", "409", "PreconditionFailed", "ConditionalRequestConflict")
+
+
+def encode(kind: str, shard: int, entries: Mapping[str, Any]) -> bytes:
+    raw = json.dumps({"schema": SCHEMA, "kind": kind, "shard": shard, "entries": entries}, separators=(",", ":"), sort_keys=True, ensure_ascii=False).encode("utf-8")
+    if len(raw) > MAX_SHARD_BYTES:
+        raise ShardTooLarge(f"search shard {kind}/{shard:02d} would be {len(raw)} bytes; the limit is {MAX_SHARD_BYTES}.")
+    return gzip.compress(raw, mtime=0)
+
+
+def decode(body: bytes) -> dict[str, dict]:
+    document = json.loads(gzip.decompress(body))
+    return dict(document.get("entries") or {})
+
+
+def _stamp(entry: Mapping[str, Any]) -> tuple[int, str]:
+    return int(entry.get("versionNumber") or 0), str(entry.get("updatedAt") or "")
+
+
+def merge(entries: dict[str, dict], change: Mapping[str, Any]) -> bool:
+    """Apply one change to a shard's entries in place; True when something changed.
+
+    An upsert wins only when its ``(versionNumber, updatedAt)`` is at least the stored entry's, so an older event never replaces a newer one. A removal
+    takes effect only while the stored entry still names the row that is going away (``removeIfRowId``); with no row named it is unconditional."""
+    lineage_id, entry = change["lineageId"], change.get("entry")
+    stored = entries.get(lineage_id)
+    if entry is None:
+        wanted = change.get("removeIfRowId")
+        if stored is None or (wanted is not None and stored.get("id") != wanted):
+            return False
+        del entries[lineage_id]
+        return True
+    if stored is not None and _stamp(entry) < _stamp(stored):
+        return False
+    if stored == entry:
+        return False
+    entries[lineage_id] = entry
+    return True
+
+
+class SearchDocumentWriter:
+    def __init__(self, s3: Any, bucket: str, *, sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None):
+        self.s3, self.bucket, self._sleep, self._rng = s3, bucket, sleep, rng or random.Random()
+        self._assert_conditional_writes()
+
+    def _assert_conditional_writes(self) -> None:
+        """Fail at startup, not at the first conflict, when this boto3 cannot make a conditional put."""
+        try:
+            members = self.s3.meta.service_model.operation_model("PutObject").input_shape.members
+        except AttributeError:
+            return   # a stand-in client in a test
+        if "IfMatch" not in members or "IfNoneMatch" not in members:
+            raise RuntimeError("This boto3 cannot put an S3 object conditionally (IfMatch); the search document needs a newer boto3.")
+
+    @classmethod
+    def from_environment(cls) -> "SearchDocumentWriter":
+        import boto3
+
+        bucket = os.environ.get(BUCKET_ENV, "")
+        if not bucket:
+            raise RuntimeError(f"{BUCKET_ENV} is not set; the search document is not deployed to this site.")
+        return cls(boto3.client("s3"), bucket)
+
+    @classmethod
+    def available(cls) -> "SearchDocumentWriter | None":
+        """A writer where this process has credentials that may write the document: the deployed function (its bucket is in the environment) or an
+        operator on the AWS lane. The signed-in editor lane's storage rule is read-only, so it has none."""
+        bucket = os.environ.get(BUCKET_ENV, "")
+        if not bucket:
+            from ..env import storage_bucket_from_amplify_outputs
+            from ..user_auth_mode import user_auth_requested
+
+            if user_auth_requested():
+                return None
+            bucket = storage_bucket_from_amplify_outputs() or ""
+        if not bucket:
+            return None
+        import boto3
+
+        return cls(boto3.client("s3"), bucket)
+
+    def _read(self, key: str) -> tuple[bytes | None, str | None]:
+        try:
+            answer = self.s3.get_object(Bucket=self.bucket, Key=key)
+        except Exception as error:   # noqa: BLE001 - botocore's ClientError, told apart by its code
+            if _is_missing(error):
+                return None, None
+            raise
+        return answer["Body"].read(), answer.get("ETag")
+
+    def _write(self, key: str, body: bytes, etag: str | None) -> None:
+        condition = {"IfMatch": etag} if etag else {"IfNoneMatch": "*"}
+        self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, ContentType="application/gzip", **condition)
+
+    def _apply_shard(self, kind: str, shard: int, changes: list[Mapping[str, Any]]) -> int:
+        """Merge ``changes`` into one shard and write it. Returns how many entries changed. Retries a conflicting write after reading again."""
+        key = shard_key(kind, shard)
+        for attempt in range(MAX_ATTEMPTS):
+            body, etag = self._read(key)
+            entries = decode(body) if body is not None else {}
+            changed = sum(1 for change in changes if merge(entries, change))
+            if not changed:
+                return 0
+            try:
+                self._write(key, encode(kind, shard, entries), etag)
+                return changed
+            except ShardTooLarge:
+                raise
+            except Exception as error:   # noqa: BLE001
+                if not _is_conflict(error) or attempt == MAX_ATTEMPTS - 1:
+                    raise
+                self._sleep(self._rng.uniform(0, 0.05 * (2 ** attempt)))
+        return 0
+
+    def apply(self, kind: str, changes: list[Mapping[str, Any]]) -> dict[int, list[str]]:
+        """Write ``changes`` (``{lineageId, entry | None, rowId, versionNumber, updatedAt, removeIfRowId, sequence}``), one write per shard.
+
+        Returns the shards that failed, each with the ``sequence`` numbers of its changes, which the caller reports for a retry. The writes are idempotent."""
+        by_shard: dict[int, list[Mapping[str, Any]]] = {}
+        for change in changes:
+            by_shard.setdefault(shard_of(kind, change["lineageId"]), []).append(change)
+        failed: dict[int, list[str]] = {}
+        for shard, group in sorted(by_shard.items()):
+            try:
+                self._apply_shard(kind, shard, group)
+            except Exception:   # noqa: BLE001 - the shard's records are retried; the others are not held up
+                LOGGER.exception("search document: shard %s/%02d failed", kind, shard)
+                failed[shard] = [str(change["sequence"]) for change in group if change.get("sequence") is not None]
+        return failed
+
+    def remove(self, kind: str, lineage_id: str) -> bool:
+        """Take one lineage out of its shard, whatever row the entry names. True when it was there."""
+        key = shard_key(kind, shard_of(kind, lineage_id))
+        for attempt in range(MAX_ATTEMPTS):
+            body, etag = self._read(key)
+            entries = decode(body) if body is not None else {}
+            if lineage_id not in entries:
+                return False
+            del entries[lineage_id]
+            try:
+                self._write(key, encode(kind, shard_of(kind, lineage_id), entries), etag)
+                return True
+            except Exception as error:   # noqa: BLE001
+                if not _is_conflict(error) or attempt == MAX_ATTEMPTS - 1:
+                    raise
+                self._sleep(self._rng.uniform(0, 0.05 * (2 ** attempt)))
+        return False
+
+    def stored(self, kind: str, shard: int) -> dict[str, dict]:
+        """The entries a shard holds now (for the rebuild's preview and for tests)."""
+        body, _ = self._read(shard_key(kind, shard))
+        return decode(body) if body is not None else {}
+
+    def write_built_marker(self, counts: Mapping[str, int]) -> None:
+        marker = {"schema": SCHEMA, "builtAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"), "counts": dict(counts)}
+        self.s3.put_object(Bucket=self.bucket, Key=BUILT_KEY, Body=json.dumps(marker).encode("utf-8"), ContentType="application/json")
+
+
+class _Cached:
+    __slots__ = ("etag", "entries", "modified")
+
+    def __init__(self, etag: str | None, entries: dict[str, dict], modified: Any):
+        self.etag, self.entries, self.modified = etag, entries, modified
+
+
+class SearchDocumentReader:
+    """Every entry of a kind, kept for ``ttl`` seconds. After that each shard is asked for again with ``IfNoneMatch``, and a shard that did not change
+    costs a 304 and no download."""
+
+    def __init__(self, s3: Any, bucket: str, ttl: float = READ_TTL_SECONDS, clock: Callable[[], float] = time.monotonic):
+        self.s3, self.bucket, self.ttl, self._clock = s3, bucket, ttl, clock
+        self._shards: dict[str, dict[int, _Cached]] = {}
+        self._flat: dict[str, list[dict]] = {}
+        self._loaded: dict[str, float] = {}
+        self._built: tuple[float, dict | None] | None = None
+        self._lock = threading.Lock()
+
+    def _fetch(self, kind: str, shard: int) -> tuple[int, _Cached | None]:
+        """One shard: the cached copy when S3 says it did not change (None), else the new one. A missing shard is empty."""
+        cached = (self._shards.get(kind) or {}).get(shard)
+        extra = {"IfNoneMatch": cached.etag} if cached and cached.etag else {}
+        try:
+            answer = self.s3.get_object(Bucket=self.bucket, Key=shard_key(kind, shard), **extra)
+        except Exception as error:   # noqa: BLE001
+            if _is_not_modified(error):
+                return shard, None
+            if _is_missing(error):
+                return shard, _Cached(None, {}, None)
+            raise
+        return shard, _Cached(answer.get("ETag"), decode(answer["Body"].read()), answer.get("LastModified"))
+
+    def entries(self, kind: str) -> list[dict]:
+        with self._lock:
+            now = self._clock()
+            if kind in self._flat and now - self._loaded[kind] < self.ttl:
+                return self._flat[kind]
+            held = self._shards.setdefault(kind, {})
+            with ThreadPoolExecutor(min(16, SHARDS[kind])) as pool:
+                fetched = list(pool.map(lambda shard: self._fetch(kind, shard), range(SHARDS[kind])))
+            changed = False
+            for shard, found in fetched:
+                if found is not None:
+                    held[shard] = found
+                    changed = True
+            if changed or kind not in self._flat:
+                self._flat[kind] = [entry for shard in sorted(held) for entry in held[shard].entries.values()]
+            self._loaded[kind] = now
+            return self._flat[kind]
+
+    def built(self) -> dict | None:
+        """The marker the rebuild writes, or None when the document was never built. Kept for the same time as the shards."""
+        with self._lock:
+            now = self._clock()
+            if self._built is not None and now - self._built[0] < self.ttl and self._built[1] is not None:
+                return self._built[1]
+            try:
+                marker = json.loads(self.s3.get_object(Bucket=self.bucket, Key=BUILT_KEY)["Body"].read())
+            except Exception as error:   # noqa: BLE001
+                if not _is_missing(error):
+                    raise
+                marker = None
+            self._built = (now, marker if isinstance(marker, dict) else None)
+            return self._built[1]
+
+    def document_updated_at(self, kind: str) -> str | None:
+        """When the newest shard of this kind was written (an ISO time), from what the last read saw."""
+        self.entries(kind)
+        stamps = [cached.modified for cached in (self._shards.get(kind) or {}).values() if cached.modified is not None]
+        if not stamps:
+            return None
+        newest = max(stamps)
+        if isinstance(newest, datetime):
+            return newest.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        return str(newest)
+
+    def forget(self, kind: str, lineage_id: str) -> None:
+        """Drop one lineage from what this reader holds, so a removal is seen before the next refresh."""
+        with self._lock:
+            held = (self._shards.get(kind) or {}).get(shard_of(kind, lineage_id))
+            if held is not None and lineage_id in held.entries:
+                del held.entries[lineage_id]
+                self._flat[kind] = [entry for shard in sorted(self._shards[kind]) for entry in self._shards[kind][shard].entries.values()]
+
+
+_READER: SearchDocumentReader | None = None
+
+
+def reader_from_environment() -> SearchDocumentReader | None:
+    """The tools function's reader, held for the life of the container; None when the site has no search document bucket."""
+    global _READER
+    bucket = os.environ.get(BUCKET_ENV, "")
+    if not bucket:
+        return None
+    if _READER is None or _READER.bucket != bucket:
+        import boto3
+
+        _READER = SearchDocumentReader(boto3.client("s3"), bucket)
+    return _READER
+
+
+def reader_for_cli() -> SearchDocumentReader:
+    """The command line's reader: the site's storage bucket, read with the signed-in person's identity-pool credentials (or AWS credentials on the operator lane)."""
+    from ..env import storage_bucket_from_amplify_outputs
+    from ..user_auth_mode import user_auth_requested
+
+    bucket = os.environ.get(BUCKET_ENV, "") or storage_bucket_from_amplify_outputs() or ""
+    if not bucket:
+        from ..mcp_tools import Unavailable
+
+        raise Unavailable("This site's storage bucket is not known here; sign in to the site with papyrus login.")
+    if user_auth_requested():
+        from ..story_images import user_lane_s3_client
+
+        return _AccessChecked(SearchDocumentReader(user_lane_s3_client(), bucket))
+    import boto3
+
+    return _AccessChecked(SearchDocumentReader(boto3.client("s3"), bucket))
+
+
+class _AccessChecked:
+    """Turns S3's refusal into the sentence a person should read."""
+
+    def __init__(self, reader: SearchDocumentReader):
+        self._reader = reader
+
+    def __getattr__(self, name: str) -> Any:
+        target = getattr(self._reader, name)
+        if not callable(target):
+            return target
+
+        def call(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return target(*args, **kwargs)
+            except Exception as error:   # noqa: BLE001
+                if _code(error) in ("AccessDenied", "403", "Forbidden"):
+                    from ..mcp_tools import ToolForbidden
+
+                    raise ToolForbidden("Finding Stories and References is for editors and admins.") from None
+                raise
+        return call

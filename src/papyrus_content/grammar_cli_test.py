@@ -58,7 +58,10 @@ def with_verb(monkeypatch, verb):
 
 def test_the_grammar_claims_help_guide_and_migrated_groups_only():
     assert all(grammar_cli.claims(line) for line in ([], ["help"], ["--help"], ["-h"], ["guide", "--list"], ["today"], ["sites", "list"], ["help", "references"]))
-    assert not any(grammar_cli.claims(line) for line in (["references", "list"], ["--version"], ["doctor"], ["login", "x"], ["stories", "pull"]))
+    assert not any(grammar_cli.claims(line) for line in (["references", "show"], ["--version"], ["doctor"], ["login", "x"], ["stories", "pull"]))
+    # The ranked list and search verbs run through the grammar although their groups have not moved (PPY-388a28).
+    assert all(grammar_cli.claims(line) for line in (["stories", "list"], ["stories", "search", "school", "board"], ["references", "list", "--json"], ["references", "search", "x"]))
+    assert not grammar_cli.claims(["stories", "pull"])
     assert grammar_cli.claims(["--json", "today"]) and grammar_cli.claims(["today", "--body-file", "x.md"])
 
 

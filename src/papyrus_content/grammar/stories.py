@@ -4,9 +4,6 @@ from ..command_registry import Group, Verb, ID, QUERY, REV_FLAGS, PAGE_HELP, STA
 GROUP = Group("stories", "Editorial & Visuals", "Stories: read, revise, rate and send for publication.", ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle"))
 
 VERBS: tuple[Verb, ...] = (
-    Verb("stories:search", "stories", "search", "Discover", "Find Stories by a phrase in any text field.",
-         f"Find current Stories whose title, headline, subtitle, blurb or text contains the phrase, newest first. Spiked and retired Stories are left out unless --include-inactive is given. Translations are left out unless --language names one (es-419) or is all. A search that runs out of time returns the matches so far with a next-token; call again with it to search older Stories. {PAGE_HELP}",
-         ('papyrus stories search "school board" --limit 5', "papyrus stories search budget --include-inactive --language es-419"), positionals=(QUERY,)),
     Verb("stories:show", "stories", "show", "Discover", "Read a Story's current version, or one saved version.",
          "Read the current version of a Story with its editorial metadata, linked References and Concepts. --version N reads the text of saved version N instead. The version-id and revision it prints are what the write commands must quote.",
          ("papyrus stories show story-1", "papyrus stories show story-1 --version 3"), positionals=(ID,)),

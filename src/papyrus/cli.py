@@ -171,9 +171,6 @@ def _map_assignments(command: str, flags: list[str]) -> int:
 
 
 def _map_references(command: str, flags: list[str]) -> int:
-    if command == "search":
-        from papyrus_content.references_search_cli import command as search_command
-        return search_command(flags)
     if command == "capture-transcripts":
         from papyrus_content.references_transcripts import command as transcripts_command
         return transcripts_command(flags)
@@ -183,7 +180,7 @@ def _map_references(command: str, flags: list[str]) -> int:
     if command == "capture-thumbnails":
         from papyrus_content.references_thumbnails import command as thumbnails_command
         return thumbnails_command(flags)
-    if command in {"list", "register"}:
+    if command == "register":
         return dispatch_operator_command("references", command, flags)
     newsroom_reference_commands = {
         "curate-recent",

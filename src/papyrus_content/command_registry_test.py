@@ -102,9 +102,9 @@ def test_cli_options_become_the_same_arguments_the_tool_takes(command):
     options = {}
     expected = {}
     for name, rule in {**command.required, **command.optional}.items():
-        value = {"integer": "3", "object": '{"a": 1}', "boolean": "true"}.get(rule["type"], rule.get("enum", ["text"])[0])
+        value = {"integer": "3", "number": "0.5", "object": '{"a": 1}', "boolean": "true"}.get(rule["type"], rule.get("enum", ["text"])[0])
         options[option_name(name)] = value
-        expected[name] = {"integer": 3, "object": {"a": 1}, "boolean": True}.get(rule["type"], value)
+        expected[name] = {"integer": 3, "number": 0.5, "object": {"a": 1}, "boolean": True}.get(rule["type"], value)
     assert arguments_from_options(command, options) == expected
 
 
@@ -294,37 +294,6 @@ def test_story_show_gives_the_operator_the_signals_view_and_an_external_principa
         call_tool(STAFF_PRINCIPAL, "stories_show", {"lineageId": "story-1", "bucket": "week"}, staff=staff)
 
 
-def test_references_search_gives_the_operator_word_and_meaning_search_and_an_external_principal_only_the_title_match(monkeypatch):
-    import papyrus_content.references_search_cli as references_search_cli
-    from .mcp_tools import call_tool
-
-    operator_calls = []
-    monkeypatch.setattr(references_search_cli, "operator_reference_search",
-                        lambda client, **arguments: operator_calls.append(arguments) or {"items": [], "lanes": {}, "nextCursor": None})
-
-    class TitleMatchOnlyStaff(StaffReads):
-        def _reference_scope(self):
-            return None
-
-    staff = TitleMatchOnlyStaff(client=type("Client", (), {"graphql": lambda self, operation, variables: {"listReferences": {"items": [{"id": "r1", "title": "Memory"}], "nextToken": None}}})())
-    operator = Principal("staff", "cli", is_operator=True)
-    call_tool(operator, "references_search", {"query": "memory", "show": "rated", "cursor": "c-1"}, staff=staff)
-    assert operator_calls == [{"query": "memory", "show": "rated", "limit": None, "cursor": "c-1"}]
-    assert call_tool(STAFF_PRINCIPAL, "references_search", {"query": "memory"}, staff=staff) == {"references": [{"id": "r1", "title": "Memory"}], "nextToken": None}
-    for operator_only in ({"show": "rated"}, {"cursor": "c-1"}):
-        with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-            call_tool(STAFF_PRINCIPAL, "references_search", {"query": "memory", **operator_only}, staff=staff)
-    with pytest.raises(ValueError, match="cursor"):
-        call_tool(operator, "references_search", {"query": "memory", "nextToken": "t"}, staff=staff)
-
-
-def test_a_search_given_as_plain_words_becomes_the_registry_query_option():
-    from .references_search_cli import registry_flags_from_words
-
-    assert registry_flags_from_words(["agent", "memory", "--limit", "5", "--json"]) == ["--query", "agent memory", "--limit", "5", "--json"]
-    assert registry_flags_from_words(["--query", "agent"]) == ["--query", "agent"]
-
-
 NAMED_EXCEPTIONS_TO_THE_SHARED_HANDLER = {
     "reader:comment": "reader steering is MCP-only: the reader is a site visitor, never the operator CLI",
     "reader:submit": "reader steering is MCP-only: the reader is a site visitor, never the operator CLI",
@@ -385,6 +354,7 @@ NEW_NAMES = {
     "knowledge:sections-list": ["knowledge sections list"], "knowledge:sections-show": ["knowledge sections show"], "knowledge:sections-create": ["knowledge sections create"],
     "knowledge:relations-list": ["knowledge relations list"],
     # --- end references and knowledge ---
+    "stories:list": ["stories list"], "references:list": ["references list"],   # ranked discovery (PPY-388a28)
 }
 
 
@@ -393,7 +363,7 @@ def test_every_staff_command_has_a_grammar_verb_and_reader_commands_have_none():
 
     assert {command.route for command in REGISTRY if command.audience == "staff"} == set(VERBS_BY_ROUTE)
     assert not {"reader:comment", "reader:submit"} & set(VERBS_BY_ROUTE)
-    assert len(GRAMMAR) == 39   # 22 from step (a) and the CLI front end, plus 17 from references and knowledge (PPY-617c64, PPY-08bb30)
+    assert len(GRAMMAR) == 42   # 39 with references and knowledge (PPY-617c64, PPY-08bb30), the two list verbs, and one CLI-only operator verb (system search-document rebuild)
 
 
 def test_the_new_name_table():
@@ -419,11 +389,11 @@ def test_grammar_words_are_unique_plain_english_and_use_declared_groups_stages_a
 def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
     from .command_registry import EDITORIAL, GRAMMAR, OPERATOR_WRITE
 
-    for verb in GRAMMAR:
-        assert verb.lane in (EDITORIAL, OPERATOR_WRITE)   # references and knowledge (PPY-617c64, PPY-08bb30): knowledge concepts merge is an operator write
+    assert {verb.words for verb in GRAMMAR if verb.lane != EDITORIAL} == {"knowledge concepts merge", "system search-document rebuild"}   # operator-only verbs: a write, and the CLI-only rebuild
+    for verb in (verb for verb in GRAMMAR if not verb.cli_function):
+        assert verb.lane in (EDITORIAL, OPERATOR_WRITE)
         assert verb.access == ("read" if verb.command.writes == "reads" else "write")
-    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE} == {"knowledge concepts merge"}
-    assert {verb.words for verb in GRAMMAR if verb.access == "write"} == {
+    assert {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function} == {
         "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
         # --- references and knowledge (PPY-617c64, PPY-08bb30) ---
         "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept",
@@ -435,7 +405,7 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
 def test_every_tool_argument_is_a_positional_a_fixed_value_or_exactly_one_flag():
     from .command_registry import GRAMMAR
 
-    for verb in GRAMMAR:
+    for verb in (verb for verb in GRAMMAR if not verb.cli_function):
         properties = verb.command.schema_for(False)["properties"]
         flags = verb.flag_spellings()
         positional = {item.name for item in verb.positionals}
@@ -467,7 +437,7 @@ def test_every_example_guide_and_skill_command_parses():
         parsed = parse_command(tokenize(line), body=body)
         return parsed
 
-    for verb in GRAMMAR:
+    for verb in (verb for verb in GRAMMAR if not verb.cli_function):   # a CLI-only operator verb passes its flags through unparsed
         for example in verb.examples:
             parsed = parses(example, "Text" if verb.body else None)
             assert isinstance(parsed, Run) and parsed.verb is verb, example
@@ -478,3 +448,12 @@ def test_every_example_guide_and_skill_command_parses():
     for line in fenced:
         parsed = parses(line, "Text" if "save-revision" in line else None)
         assert isinstance(parsed, Run) or parsed is not None, line
+
+
+def test_list_commands_have_no_named_tool():
+    """stories list and references list are reached only through the grammar; stories search and references search keep their named tools until step (d)."""
+    assert not BY_ROUTE["stories:list"].named_tool and not BY_ROUTE["references:list"].named_tool
+    assert BY_ROUTE["stories:search"].named_tool and BY_ROUTE["references:search"].named_tool
+    staff = StaffReads(client=object())
+    names = tool_names_the_service_lists(STAFF_PRINCIPAL, staff=staff)
+    assert {"stories_search", "references_search"} <= names and not {"stories_list", "references_list"} & names

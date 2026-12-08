@@ -67,12 +67,6 @@ def build_references_parser() -> argparse.ArgumentParser:
   parser = argparse.ArgumentParser(prog="papyrus references", add_help=False)
   subparsers = parser.add_subparsers(dest="command")
 
-  list_parser = subparsers.add_parser("list", help="List references for the active backend")
-  list_parser.add_argument("--limit", type=int, default=25)
-  list_parser.add_argument("--status", default="")
-  list_parser.add_argument("--order", default="newest")
-  list_parser.add_argument("--corpus-key", default="")
-  list_parser.add_argument("--backend", choices=["local", "cloud"], default="")
 
   search_parser = subparsers.add_parser("search", help="Find References by words and meaning, rated or not (signed in, read-only)")
   search_parser.add_argument("query", nargs="+")

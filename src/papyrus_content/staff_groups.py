@@ -30,3 +30,22 @@ def claim_groups(value: Any) -> list[str]:
 def has_editor_rights(groups: Iterable[Any] | str | None) -> bool:
     """True when any group is ``editor`` or ``admin`` (any case)."""
     return any(group.lower() in STAFF_GROUPS for group in claim_groups(groups))
+
+
+def id_token_claims(token: Any) -> dict[str, Any]:
+    """The claims of an ID token the caller already verified (a leading ``Bearer `` is allowed), or ``{}`` when it is not a token.
+
+    It reads the payload and checks no signature: the site's authentication service verified the token before it reached this code, and a
+    caller of this function uses the claims only to describe who is asking, never to prove it."""
+    import base64
+    import json
+
+    try:
+        text = str(token).strip()
+        if text.lower().startswith("bearer "):
+            text = text[7:].strip()
+        payload = text.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except (IndexError, ValueError):
+        return {}
+    return claims if isinstance(claims, dict) else {}

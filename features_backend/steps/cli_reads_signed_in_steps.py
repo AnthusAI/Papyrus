@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -160,11 +161,20 @@ def _stories(context):
 
 
 def _list_stories(context, flags):
-    with mock.patch.object(story_commands, "create_authoring_client", return_value=(context.client, {})):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            _call(context, lambda: story_commands.stories_list(flags))
-    context.listed = [line.split("\t")[2] for line in out.getvalue().splitlines()[:-1]]
+    """``papyrus stories list`` over the search document the stream consumer would have written for the site's Stories."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from ranked_discovery_support import SearchSite
+
+    site = SearchSite()
+    site.built()
+    for row in context.client.tables["Item"].values():
+        if row.get("type") not in ("wiki_page", "doctrine", "page", "sub-task"):
+            site.stream("Item", None, {**row, "headStageKey": row["stage"]})
+    context.client.primary_language = lambda: "en"
+    site.client = context.client
+    status, out, err = site.cli("stories", "list", "--json", *flags)
+    assert status == 0, err
+    context.listed = [story["lineageId"] for story in json.loads(out)["result"]["stories"]]
 
 
 @when("a signed-in person lists the Stories")

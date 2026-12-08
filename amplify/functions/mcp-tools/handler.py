@@ -17,6 +17,17 @@ from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
 from papyrus_content.mcp_tools import UNIFIED_TOOLS, Principal, ReaderSteeringInvoke, StaffReads, ToolError, ToolForbidden, call_tool, list_tools
 from papyrus_content.navigation_commands import server_site_names, site_entry_for_server
 from papyrus_content.operator_errors import GraphQLRequestError
+from papyrus_content.search_document.store import reader_from_environment
+from papyrus_content.staff_groups import claim_groups, id_token_claims
+
+#: The tools served from the search document (PPY-388a28); offered only where the site has the document's bucket.
+DISCOVERY_TOOLS = frozenset({"stories_list", "stories_search", "references_list", "references_search"})
+
+
+def id_token_groups(token: str) -> frozenset[str]:
+    """The ``cognito:groups`` of the caller's ID token. The CMS verified the token before it reached this function, and only the site's compute role can
+    invoke it, so the claims are read, not checked again. A token that is not a token has no groups."""
+    return frozenset(claim_groups(id_token_claims(token).get("cognito:groups")))
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -96,9 +107,9 @@ def handler(event: dict, context: Any) -> dict:
                 # A tenant-scoped backend offers the Reference tools (read, decide, rate) only when it declares one publication, and decisions also
                 # need the switch (PPY-427b05, PPY-f02343). Nothing else that has no tenant key is offered.
                 reference_decisions = reference_decisions and single_publication
-                available -= {"references_show", "references_search", "references_decide", "references_set-stars", "references_concept-get", "references_concept-search", "stories_evidence", "assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer"}
+                available -= {"references_show", "references_search", "references_list", "references_decide", "references_set-stars", "references_concept-get", "references_concept-search", "stories_evidence", "assignments_list", "assignments_show", "reviews_list", "reviews_show", "reviews_answer"}
                 if single_publication:
-                    available |= {"references_show", "references_search"}
+                    available |= {"references_show", "references_search", "references_list"}
             if not reference_decisions:
                 available -= {"references_decide", "references_set-stars"}
             elif tenant:
@@ -117,6 +128,12 @@ def handler(event: dict, context: Any) -> dict:
             elif tenant:
                 available |= reference_writes
             # --- end references and knowledge ---
+            # --- ranked discovery (PPY-388a28): the four tools read the site's search document; a site without its bucket offers none of them ---
+            if not os.environ.get("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "").strip():
+                available -= DISCOVERY_TOOLS
+            staff.groups = id_token_groups(raw["idToken"])
+            staff.search_store = reader_from_environment()
+            # --- end ranked discovery ---
             staff.available_tools = frozenset(available)
             staff.unified_tools = os.environ.get("PAPYRUS_MCP_UNIFIED_TOOLS") == "true"
             # --- CLI front end (PPY-6326a5 slice): the one site this server serves, for `sites list` and the names --site may use (its id and host) ---

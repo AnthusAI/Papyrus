@@ -24,7 +24,7 @@ resolves the publication from the backend's single canonical corpus, so
 `--corpus-key` is optional (if given it must match), and catalog items without an
 `item_id` get one computed from their source URL, as `references make-catalog` does.
 A signed-in editor needs no `--backend` flag and no outputs file for the operator
-commands (`references list`, `references show`): with no endpoint variable the
+commands (`references show`, `assignments list`): with no endpoint variable the
 signed-in site chosen by [site selection](../cli-login.md#picking-the-site-for-a-command)
 selects the cloud backend, even when a local pod is configured. An IAM operator is
 unchanged. A stored `papyrus login` session for another publication is not used for a different
