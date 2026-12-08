@@ -59,12 +59,14 @@ async function main() {
   const writes: Array<{ model: string; operation: string; input: Row }> = [];
   let conflict = false;
   const history: Record<string, unknown>[] = [];
+  const transactions: TransactWriteItemsCommandInput[] = [];
   const receipts = new Map<string, Record<string, AttributeValue>>();
   class Transaction { constructor(readonly input: TransactWriteItemsCommandInput) {} }
   class ReadReceipt { constructor(readonly input: GetItemCommandInput) {} }
   class Database {
     async send(command: Transaction | ReadReceipt) {
       if (command instanceof ReadReceipt) return { Item: receipts.get(command.input.Key!.storyKey.S!) };
+      transactions.push(clone(command.input));
       const [change, ...puts] = command.input.TransactItems!;
       const mutation = change.Update ?? change.ConditionCheck!;
       const row = rows.get(mutation.Key!.id.S!)!;
@@ -190,6 +192,7 @@ async function main() {
   const protectedHistory = history.slice();
   writes.length = 0;
   history.length = 0;
+  transactions.length = 0;
   await assert.rejects(handler({ info: { fieldName: "setItemStars" }, identity: editor,
     arguments: { itemId: "story-v2", stars: 5, provenance: { ...ai, publicDisplayName: "A different person" } } }), /Unexpected Story provenance field/);
   await assert.rejects(handler({ info: { fieldName: "setItemStars" }, identity: editor,
@@ -222,6 +225,7 @@ async function main() {
   assert.equal(row().starRating, 2, "replaying an earlier successful request cannot overwrite a later rating");
   await stars("story-v2", 2);
   assert.equal(history.length, 5, "neither a replay nor a no-op adds an event");
+  const ratingTransactions = transactions.slice();
   const beforeForeign = history.length;
   rows.set("foreign", { ...row(), id: "foreign", tenantId: "other" });
   await assert.rejects(stars("foreign", 4), /outside this site/);
@@ -255,7 +259,7 @@ async function main() {
   rows.set("cli-v1", { id: "cli-v1", lineageId: "cli-lineage", versionNumber: 1, versionState: "current", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "copywriting", updatedAt: "2026-11-01T09:00:00Z" });
   const cliRated = await handler({ info: { fieldName: "setItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { provenance: person, itemId: "cli-v1", stars: 4 } });
   assert.equal(cliRated.ok, true, "the CLI federation client rates as the person");
-  if (process.env.PAPYRUS_SHOW_RATING_HISTORY === "1") console.log(JSON.stringify({ protectedHistory, history }));
+  if (process.env.PAPYRUS_SHOW_RATING_HISTORY === "1") console.log(JSON.stringify({ protectedHistory, history, ratingTransactions }));
   console.log("Story ratings preserve private history, authority, concurrency and retry semantics.");
 }
 

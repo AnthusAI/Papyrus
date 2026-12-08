@@ -15,8 +15,36 @@ def receive_ratings(context):
         env={**os.environ, "PAPYRUS_SHOW_RATING_HISTORY": "1"}, capture_output=True, text=True,
     )
     events = json.loads(next(line for line in response.stdout.splitlines() if line.startswith("{")))
+    from boto3 import client
+    from boto3.dynamodb.types import TypeDeserializer
+    from botocore.exceptions import ClientError
+    from moto import mock_aws
+
     context.protected_ratings = events["protectedHistory"]
-    context.spime_rows = [entry for entry in events["history"] if entry["storyKey"] == '[null,"story"]']
+    with mock_aws():
+        db = client("dynamodb", region_name="us-east-1")
+        for name, keys in (("Item", ("id",)), ("StoryActivity", ("storyKey", "eventKey"))):
+            db.create_table(TableName=name, BillingMode="PAY_PER_REQUEST",
+                            AttributeDefinitions=[{"AttributeName": key, "AttributeType": "S"} for key in keys],
+                            KeySchema=[{"AttributeName": key, "KeyType": kind} for key, kind in zip(keys, ("HASH", "RANGE"))])
+        db.put_item(TableName="Item", Item={key: {"S": value} for key, value in {
+            "id": "story-v2", "lineageId": "story", "versionState": "current", "updatedAt": "2026-11-01T10:00:00Z"
+        }.items()})
+        replay_conflicts = []
+        for transaction in events["ratingTransactions"]:
+            try:
+                db.transact_write_items(**transaction)
+            except ClientError as error:
+                if error.response["Error"]["Code"] != "TransactionCanceledException":
+                    raise
+                replay_conflicts.append(error.response["CancellationReasons"])
+        assert len(replay_conflicts) == 1 and replay_conflicts[0][-1]["Code"] == "ConditionalCheckFailed"
+        stored = db.query(TableName="StoryActivity", KeyConditionExpression="storyKey = :story",
+                          ExpressionAttributeValues={":story": {"S": '[null,"story"]'}}, ConsistentRead=True)["Items"]
+        decode = TypeDeserializer().deserialize
+        by_id = {row["operationId"]["S"]: {key: decode(value) for key, value in row.items()} for row in stored}
+        assert len(by_id) == 5
+        context.spime_rows = [by_id[row["operationId"]] for row in events["history"] if row["operationId"] in by_id]
 
 
 @then("the private story history retains the old and new rating including the clearing editor")

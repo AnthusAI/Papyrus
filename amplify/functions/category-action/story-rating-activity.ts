@@ -31,7 +31,7 @@ export function verifiedStoryActor(caller: CurationCaller, value: Declaration | 
     fields.actorSub = caller.sub;
     if (fields.executionMode === "interactive") fields.onBehalfOfSub = caller.sub;
   }
-  return fields;
+  return { ...fields, actorKind: fields.actorKind };
 }
 
 const encode = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, marshalValue(v)]));
@@ -87,7 +87,7 @@ export async function commitRating(item: Story, lineageId: string, stars: number
   }
   // Receipts are keyed separately from history so they never occupy a page of editorial events.
   const receiptKey = encode({ storyKey: JSON.stringify(["ratingOperation", tenant, lineageId, operationId]), eventKey: "receipt" });
-  const fingerprint = JSON.stringify([item.id, stars, provenance]);
+  const fingerprint = JSON.stringify([item.id, stars, ratedBy, provenance]);
   if (args.operationId) writes.push({ Put: { TableName: activity, ConditionExpression: "attribute_not_exists(storyKey)",
     Item: { ...receiptKey, fingerprint: { S: fingerprint } } } });
   try {
