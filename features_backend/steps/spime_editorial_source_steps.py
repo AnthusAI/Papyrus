@@ -224,3 +224,65 @@ def unrelated_owner(context):
     db = context.published_spime.db
     assert not story_activity_page("news-b", "story", dynamodb=db, table_name="Activity")["items"]
     assert not story_activity_page(None, "story", dynamodb=db, table_name="Activity")["items"]
+
+
+def trusted_record(model, number, row):
+    data = record(model, number, new=row)
+    data.update(eventSource="aws:dynamodb", eventSourceARN=f"arn:aws:dynamodb:us-east-1:123456789012:table/{model}/stream/2026-12-01")
+    return data
+
+
+def source_client(context):
+    from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
+    from papyrus_content.tenant_context import current_tenant_context
+    client = PapyrusGraphQLAuthoringClient(endpoint="https://news.example/graphql", tenant_id=current_tenant_context().tenant_id)
+    def graphql(query, variables):
+        assert "tenantId" in query
+        if "getMessageThread" in query:
+            thread = variables["id"]
+            return {"getMessageThread": {"id": thread, "tenantId": "town" if thread == "local" else "other", "threadKind": "story_reporting",
+                                         "primaryAnchorKind": "item", "primaryAnchorLineageId": "a"}}
+        assert "listItemsByLineageAndVersion" in query
+        lineage = variables["lineageId"]
+        return {"listItemsByLineageAndVersion": {"items": [{"lineageId": lineage, "tenantId": "town" if lineage == "a" else "other"}]}}
+    client.graphql = graphql
+    return client
+
+
+def deliver_source(context, model, records, mode):
+    from unittest.mock import patch
+    env = {"PAPYRUS_TENANCY_MODE": mode, "PAPYRUS_TENANT_ID": "town",
+           "PAPYRUS_PRIVATE_SOURCE_TABLES": json.dumps([{"name": model, "model": model}])}
+    handler = context.published_spime.handler
+    with patch.dict("os.environ", env), patch.object(handler, "authoring_client", side_effect=lambda: source_client(context)):
+        assert handler.handler({"Records": records}, None) == {"batchItemFailures": []}
+
+
+@when("a shared editor posts one note in their own thread and another names a foreign thread")
+def shared_notes(context):
+    deliver_source(context, "Message", [
+        trusted_record("Message", n, {"id": thread, "tenantId": "town", "threadId": thread, "authorSub": "editor", "authorKind": "staff"})
+        for n, thread in enumerate(("local", "foreign"), 1)], "shared")
+
+
+@when("a dedicated feed receives legacy review requests about an owned and a foreign lineage")
+def dedicated_reviews(context):
+    deliver_source(context, "ReviewRequest", [
+        trusted_record("ReviewRequest", n, {"id": lineage, "state": "open", "subject": {"type": "story", "id": lineage}})
+        for n, lineage in enumerate(("a", "b"), 1)], "dedicated")
+
+
+def private_sources(context, lineage):
+    from papyrus_content.spime_query import story_activity_page
+    return [(r["kind"], r["sourceId"]) for r in story_activity_page("town", lineage, dynamodb=context.published_spime.db, table_name="Activity")["items"]]
+
+
+@then("the owned story keeps just the note posted in its thread")
+def shared_owned_note(context):
+    assert private_sources(context, "a") == [("story_note", "local")]
+
+
+@then("the owned story keeps just its private review request")
+def dedicated_owned_review(context):
+    assert private_sources(context, "a") == [("review_requested", "a")]
+    assert not private_sources(context, "b")

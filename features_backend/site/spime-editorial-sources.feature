@@ -50,3 +50,13 @@ Feature: A private story timeline follows its committed newsroom records
       | order  |
       | before |
       | after  |
+
+  Scenario: The shared handler resolves a note only inside its publication's story thread
+    Given a publication ledger and a published town budget story
+    When a shared editor posts one note in their own thread and another names a foreign thread
+    Then the owned story keeps just the note posted in its thread
+
+  Scenario: A tenantless review on a dedicated backend needs an Item in the site's tenant
+    Given a publication ledger and a published town budget story
+    When a dedicated feed receives legacy review requests about an owned and a foreign lineage
+    Then the owned story keeps just its private review request
