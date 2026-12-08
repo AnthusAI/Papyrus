@@ -3,7 +3,7 @@
   "title": "Assignments, reporting/research workflows, and agent operations via CLI & MCP",
   "description": "## User story\nAs a newsroom editor managing automated reporters and agents, I want to create and run reporting and research assignments, inspect what agents have done today, and handle review requests and handoffs through the same unified CLI/MCP interface.\n\n## Requirements & acceptance criteria\n1. **Assignments lifecycle**:\n   - `assignments list` (filterable by `--story`, `--status`, `--type`, `--queue`, `--section`)\n   - `assignments show <id>` (including direction/instructions and stored research packet)\n   - `assignments create` (e.g., research or reporting assignment on a story with direction via `body`/`stdin` or `--direction`)\n   - `assignments run` / trigger (kick off the responsible reporting/research agent workflow cleanly)\n2. **Agent visibility & daily triage**:\n   - `today` (what needs a person, what agents did, runs needing attention, cost summary)\n   - `agents list / status` and `handoffs` / `reviews list / show / answer`\n3. **Executable procedure guidance**: `stories next` returns compact, actionable next steps whose suggested commands are valid commands in the unified CLI/MCP grammar.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -30,7 +30,7 @@
     }
   ],
   "created_at": "2026-12-07T22:51:58.879932Z",
-  "updated_at": "2026-12-08T04:32:13.223123Z",
+  "updated_at": "2026-12-08T04:37:11.576674Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
