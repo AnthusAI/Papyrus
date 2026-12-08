@@ -81,6 +81,16 @@ def test_tenant_is_denied_and_wrong_staff_cannot_open_request(monkeypatch):
     assert not db.calls
 
 
+def test_a_single_publication_tenant_backend_requests_approval_conditioned_on_its_tenant():
+    client = setup(); client.tenant_id = "tenant-a"; publish_gate.set_publish_approval(client, "required", by="admin"); db = Dynamo(client)
+    client.update_record("Item", {"id": "story-v1", "tenantId": "tenant-a"})
+    result = request_publish(client, db, "item-table", "review-table", lineage="story", expected="story-v1", actor="agent:person", single_publication=True)
+    assert result["status"] == "pending"
+    check = db.calls[0]["TransactItems"][0]["ConditionCheck"]
+    assert check["ConditionExpression"].endswith("#tenant = :tenant") and "attribute_not_exists" not in check["ConditionExpression"]
+    assert check["ExpressionAttributeValues"][":tenant"] == {"S": "tenant-a"}
+
+
 def test_agent_approval_cannot_satisfy_person_gate():
     client = setup(); publish_gate.set_publish_approval(client, "required", by="admin"); db = Dynamo(client)
     first = request(client, db)

@@ -297,3 +297,14 @@ def test_the_card_commands_list_only_what_the_site_runs():
     offered = meta["papyrus"]["availableCommands"]
     assert "references approve" not in offered and "reviews answer" not in offered and "stories list-evidence" not in offered
     assert {"stories show", "references reject", "stories set-rating"} <= set(offered)
+
+
+def test_a_guide_is_listed_and_served_only_where_the_site_offers_the_commands_it_teaches():
+    staff = Recorder()
+    staff.available_commands = frozenset(words for words in staff.available_commands if not words.startswith("reviews "))
+    listed = {topic["name"] for topic in run(staff, "papyrus", command="guide --list")["result"]["topics"]}
+    assert "answer-reviews" not in listed and {"getting-started", "curate-references", "revise-story"} <= listed
+    refused = run(staff, "papyrus", command="guide answer-reviews")
+    assert refused["error"]["code"] == "unavailable" and refused["error"]["usage"] == "papyrus guide --list"
+    assert run(staff, "papyrus", command="guide curate-references")["result"]["topic"] == "curate-references"
+    assert run(Recorder(), "papyrus", command="guide answer-reviews")["result"]["topic"] == "answer-reviews"
