@@ -166,7 +166,7 @@ Feature: A site's design system is backend data, published from the site's repos
     And the folder "site-design" has the setting file {"requireDarkFigures": true}
     And the folder "site-design" has been pushed with the reason "First design system"
     And a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save was refused naming "chart.png" and saying dark pictures are required
     And the refusal names this site's requireDarkFigures setting
 
@@ -174,7 +174,7 @@ Feature: A site's design system is backend data, published from the site's repos
     Given a design system folder "site-design" with two fonts and one worked example
     And the folder "site-design" has been pushed with the reason "First design system"
     And a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save went ahead
     And the output warns that "chart.png" is a figure with no dark picture
 
@@ -183,23 +183,23 @@ Feature: A site's design system is backend data, published from the site's repos
     And the folder "site-design" has the setting file {"requireDarkFigures": true}
     And the folder "site-design" has been pushed with the reason "First design system"
     And a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run, with PAPYRUS_REQUIRE_DARK_FIGURES set to "0"
+    When a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set to "0"
     Then the save went ahead
     And the output warns that "chart.png" is a figure with no dark picture
-    When a story version is saved with those pictures as a dry run, requiring dark figures
+    When a story version is saved with those pictures, with PAPYRUS_REQUIRE_DARK_FIGURES set
     Then the save was refused naming "chart.png" and saying dark pictures are required
 
   Scenario: A site's setting is not read when every figure has both pictures
     Given the site cannot be read because the session is not signed in
     And a pictures folder holding the figure "chart" with both pictures
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save went ahead
     And the output has no figure warning
 
   Scenario: A setting that cannot be read is reported, not guessed
     Given the site cannot be read because the session is not signed in
     And a pictures folder holding the figure "chart" with a light picture only
-    When a story version is saved with those pictures as a dry run
+    When a story version is saved with those pictures
     Then the save was refused saying the site's requireDarkFigures setting could not be read
 
   Scenario: The commands document themselves
