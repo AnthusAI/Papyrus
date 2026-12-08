@@ -998,7 +998,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     custom: {
       publicForms: { endpoint: publicFormsEndpoint },
       ...(mcpOAuth ? { mcpOAuth: { ...mcpOAuth, ...(mcpStaffProvider && mcpStaffClient ? { staff: { clientId: mcpStaffProvider.clientId, redirectUri: mcpStaffProvider.redirectUri, authorizeEndpoint: cognitoAuthorizeEndpoint(backend.auth.stack) } } : {}) } } : {}),
-      ...(mcpTools ? { mcpTools: { ...mcpTools, ...mcpBrowserOptions(process.env) } } : {}),
+      ...(mcpTools ? { mcpTools: { functionArn: mcpTools.functionArn, ...mcpBrowserOptions(process.env) } } : {}),
       // Lets the operator CLI re-project on publish without PAPYRUS_PUBLICATION_KIND / PAPYRUS_CONTENT_ACTIONS_FUNCTION (PPY-0c0b75).
       publication:
         s3ProjectionPublication !== undefined

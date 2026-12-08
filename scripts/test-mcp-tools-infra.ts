@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { App, Stack } from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
@@ -76,3 +77,5 @@ const off = systemStack(false);
 assert.equal(toolsVariables(off).PAPYRUS_CMS_AMPLIFY_APP_ID, undefined);
 assert.equal(toolsVariables(off).PAPYRUS_SITE_CONFIG, undefined);
 assert.equal(policyActions(off).some((action: string) => ['amplify:ListJobs', 'dynamodb:GetItem', 's3:GetObject', 'ssm:GetParameter'].includes(action)), false);
+const siteBackendSource = readFileSync(new URL('../amplify/site-backend.ts', import.meta.url), 'utf8');
+assert.equal(/\.\.\.mcpTools\b/.test(siteBackendSource), false, 'the MCP tools construct must never be spread into the backend output, which is serialized to JSON');
