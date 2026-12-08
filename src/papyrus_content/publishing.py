@@ -263,13 +263,17 @@ def save_item(
         "metadata": to_aws_json(metadata),
         "contentHash": _source_content_hash(fields),
     }
-    if existing is None or existing.get("contentHash") != record["contentHash"]:
-        from .story_provenance import version_authorship
-        record.pop("provenance", None)
-        record.update(version_authorship())
     record.update(head_stage_fields(record))   # a save in place keeps the row in the head stage index while it is the head
-    client.upsert("Item", compact_dict(record))
-    return record
+    payload = compact_dict(record)
+    if existing is None or existing.get("contentHash") != record["contentHash"]:
+        from .story_provenance import current_provenance, version_authorship
+        if current_provenance() is not None:
+            payload.update(version_authorship())
+        elif existing is not None:
+            # An unattributed in-place edit must clear the previous writer. The stream identifies its own operation.
+            payload.update(provenance=None, operationId=None)
+    client.upsert("Item", payload)
+    return {**record, **payload}
 
 
 def _media_src_paths(media: list[dict]) -> set[str]:

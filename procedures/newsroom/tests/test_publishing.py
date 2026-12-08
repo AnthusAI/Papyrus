@@ -114,6 +114,21 @@ class SaveItemTests(unittest.TestCase):
         self.assertEqual(client.tables["Item"][ITEM_ID]["versionNumber"], 1)
         self.assertEqual(client.tables["Item"][ITEM_ID]["status"], "draft")
 
+    def test_in_place_edit_without_a_declared_writer_clears_the_previous_attribution(self) -> None:
+        from papyrus_content.story_provenance import editing_as
+
+        client = FakeAuthoringClient()
+        actor = {"actorKind": "person", "actorSub": "editor"}
+        with editing_as(actor):
+            first = save_item(client, fields(), actor="editor", now=NOW)
+        self.assertEqual(first["provenance"], actor)
+        repeated = save_item(client, fields(), actor="import", now=LATER)
+        self.assertEqual(repeated["operationId"], first["operationId"])
+        save_item(client, fields(body_markus="New source text."), actor="import", now=LATER)
+        stored = client.tables["Item"][ITEM_ID]
+        self.assertIsNone(stored.get("operationId"))
+        self.assertIsNone(stored.get("provenance"))
+
     def test_invalid_body_raises_without_writing(self) -> None:
         client = FakeAuthoringClient()
         with self.assertRaises(PublishError) as raised:
