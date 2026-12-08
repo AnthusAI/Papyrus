@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "209a755e-1f97-45e7-815c-82beb59406b4",
+  "issue_id": "PPY-a82df4d2-23d1-4213-8294-49b8fb9856eb",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-08T17:25:12.213Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Compare the authorized previous and next snapshots with the regular Markus renderer. Cover changed headlines, paragraphs, headings, formatting, cover, inline media and captions. Prove replace/remove and same-name replacements resolve the correct historical bytes, permissions and takedowns apply to both sides, and unavailable historical assets render honestly. Test denied, external and deleted media.",
+        "to": "Compare the authorized previous and next snapshots with the regular Markus renderer. Cover changed headlines, paragraphs, headings, formatting, cover, inline media and captions. Prove replace/remove and same-name replacements resolve the correct historical bytes, permissions and takedowns apply to both sides, and unavailable historical assets render honestly. Test denied, external and deleted media. Keep a dated correction while suppressing the prior sensitive content everywhere in public history."
+      }
+    }
+  }
+}

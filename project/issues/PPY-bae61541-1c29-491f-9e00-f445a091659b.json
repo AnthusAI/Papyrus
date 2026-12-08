@@ -1,0 +1,30 @@
+{
+  "id": "PPY-bae61541-1c29-491f-9e00-f445a091659b",
+  "title": "01 · Add the complete additive schema",
+  "description": "First implementation. Specify old clients and legacy records in Gherkin first. Add optional provenance and only the event and disclosure storage required by the approved design. Match both schema definitions and input contracts, tenant authorization and backend grants. Prove previous clients can create/read during rollout, private data remains inaccessible to guests, history lookup is bounded, and no unneeded index ships.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-d7f34b13-5413-4446-b30d-0b0a22877733",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-08T17:22:38.420039Z",
+  "updated_at": "2026-12-08T17:22:38.558439Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

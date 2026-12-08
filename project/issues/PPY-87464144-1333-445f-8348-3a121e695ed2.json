@@ -1,0 +1,25 @@
+{
+  "id": "PPY-87464144-1333-445f-8348-3a121e695ed2",
+  "title": "Readers can trace a published story and its corrections",
+  "description": "Feature: Read a public Spime\nScenario: Follow an edit to a published story\nGiven a published story with private earlier drafts and a later published correction\nWhen a reader opens its Spime and expands the correction\nThen the timeline starts at first publication and compares eligible rendered versions\nAnd the earlier private copy stays private\nScenario: Remove sensitive past content\nGiven a public comparison contains an image an editor subsequently suppresses\nWhen a reader opens any historical entry on the site\nThen a dated correction is shown and the suppressed image and its public history renditions are unavailable",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T17:24:14.763458Z",
+  "updated_at": "2026-12-08T17:25:11.930856Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,25 @@
+{
+  "id": "PPY-d7f34b13-5413-4446-b30d-0b0a22877733",
+  "title": "00 · Confirm disclosure, mutation coverage and the schema contract",
+  "description": "Review findings on the epic. Inventory each writer (console, CLI, hosted MCP, imports, agents, publish/withdraw, media, approvals), its durable source, actor, visibility and missing before/after. Resolve disclosure, retention, missing model information and date rules with Ryan. Accept when the mapping and storage/access patterns are signed off, before implementation.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T17:22:38.285868Z",
+  "updated_at": "2026-12-08T17:24:14.544850Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

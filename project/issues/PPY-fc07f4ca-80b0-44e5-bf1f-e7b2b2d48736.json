@@ -1,0 +1,30 @@
+{
+  "id": "PPY-fc07f4ca-80b0-44e5-bf1f-e7b2b2d48736",
+  "title": "06 · Assemble an authorized chronological Spime",
+  "description": "Read a tenant and lineage using bounded queries. Merge versions with existing durable trail and new events. Group only records of the same operation, keep repeated independent edits, stabilize ordering for ties and page boundaries. Apply approved disclosure before public serialization. Test legacy gaps, unpublished and withdrawn stories, alternate-language lineages, private notes, cross-tenant IDs and repeated publish cycles. Start public history at first publication. Exclude unpublished drafts, private notes and private rating changes even after publication.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-bae61541-1c29-491f-9e00-f445a091659b",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-08T17:22:39.896694Z",
+  "updated_at": "2026-12-08T17:25:13.003059Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

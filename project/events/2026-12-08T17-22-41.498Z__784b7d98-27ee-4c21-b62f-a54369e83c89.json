@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "784b7d98-27ee-4c21-b62f-a54369e83c89",
+  "issue_id": "PPY-ed39d4ae-fb08-452e-a36f-ceacaa1fcbc4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:41.498Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "11 · Integrate with Machines on Machines story pages",
+    "description": "Use the standard component and date in the publication’s story hook for posts and articles. Strong original publication date, horizontal space, secondary updated date, site typography, localized labels. Verify feature on/off and test with fixtures. Work on site fixtures and styling can start once the schema contract is frozen.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

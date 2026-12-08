@@ -1,0 +1,30 @@
+{
+  "id": "PPY-852c9efe-2244-4e82-ba9a-bea719a434cc",
+  "title": "02 · Release and verify the schema on Machines on Machines",
+  "description": "After schema review, identify exact engine release contents, site pins and target backend. Obtain release approval, run normal engine/site promotion, verify deployed fields, permissions and pre-feature client behavior with a controlled story. Record release SHA, site deployment and checks. This is production cycle one.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-bae61541-1c29-491f-9e00-f445a091659b",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-08T17:22:38.688159Z",
+  "updated_at": "2026-12-08T17:22:38.827940Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
