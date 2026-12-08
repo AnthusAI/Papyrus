@@ -3,7 +3,7 @@
   "title": "Machine-written Items record the run that wrote them",
   "description": "All 1,388 Machines on Machines Items had empty createdBy and source, so cleanup had to select on type, stage and status. Every machine write records its run id. Undoing a run is one reversible step. Ties into who-wrote-what on the Chatticus channel record. Holds knowledge-run rollouts with the preview story. Gherkin specs.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Implemented on feature/PPY-5b5a5d-run-id-on-machine-items, PR https://github.com/AnthusAI/Papyrus/pull/1058. Item has no createdBy or source column, so the run is recorded in Item.metadata.machineWrite (runId, createdByRunId, writer, at): no schema change. Covers the wiki sync (--run-id) and the idea pipeline (knowledge-<publication>-<execution>). New: papyrus knowledge run undo|restore --run-id (dry run unless --apply; retired stage; never deletes). Tests: test_machine_writes.py (14), features_backend/knowledge-run-undo.feature (10 scenarios), knowledge_cloud tests. Not deployed: needs a release and a rebuilt knowledge-run image.",
       "created_at": "2026-11-02T21:49:33.060674Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e2e96617-5680-467a-ab77-aafa1363113c",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1058 from AnthusAI/feature/PPY-5b5a5d-run-id-on-machine-items (3ef7dad84).",
+      "created_at": "2026-12-08T21:30:57.497188Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-02T18:00:33.304501Z",
-  "updated_at": "2026-11-02T21:49:33.061250Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:30:57.626557Z",
+  "closed_at": "2026-12-08T21:30:57.626514Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

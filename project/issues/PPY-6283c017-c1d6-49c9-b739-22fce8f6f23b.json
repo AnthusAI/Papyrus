@@ -3,17 +3,25 @@
   "title": "Procedure tool: fetch a PDF and return its text (court and TTAB opinions)",
   "description": "reference_fetch_url_text handles HTML; TTAB and court opinions are PDFs on ttabvue.uspto.gov and court sites. Add a PDF fetch that returns page-numbered text so agents can pin-cite (slip op. at N).",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-6f55cc96-c9a3-4dda-bb22-58eb6a875cae",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "60673a07-df36-4263-8d05-d79c84b705a0",
+      "author": "home",
+      "text": "Done on develop: feat(procedures): ship Tactus tools in the package for story work and opinions (PPY-8e6734, PPY-6283c0) (0c89b3ea0).",
+      "created_at": "2026-12-08T21:31:02.306688Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-21T12:12:49.600481Z",
-  "updated_at": "2026-10-21T12:12:49.600522Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:02.431769Z",
+  "closed_at": "2026-12-08T21:31:02.431725Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -3,7 +3,7 @@
   "title": "Retire a story and redirect its address to another story",
   "description": "Merging two Stories into one article leaves the retired Stories' public addresses with no redirect. Add papyrus stories retire --story X --redirect-to Y [--dry-run] [--undo].",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,13 +15,20 @@
       "id": "3ada39e4-5878-4dfe-92eb-a7819c99b976",
       "author": "claude",
       "text": "Moved back from in progress in the sweep: work not merged and not being worked on today (last activity 2026-11-11); back to the queue.",
-      "created_at": "2026-11-20T14:03:43.000000Z",
+      "created_at": "2026-11-20T14:03:43Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a03374a0-b832-4e1a-9673-45e454857f7b",
+      "author": "home",
+      "text": "Done on develop: feat: retire a story and redirect its address to another story (#1410) (6cd4a0d54).",
+      "created_at": "2026-12-08T21:31:06.869691Z",
       "comment_type": "default"
     }
   ],
   "created_at": "2026-11-11T23:00:16.100909Z",
-  "updated_at": "2026-11-20T14:03:43.000000Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:06.995728Z",
+  "closed_at": "2026-12-08T21:31:06.995689Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
