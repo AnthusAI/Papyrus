@@ -15,8 +15,10 @@ permissions: {}
 
 jobs:
   smoke:
+    # actions: read lets the smoke test look up an earlier green run on the same tree (infra/pipeline/reuse_green_tests.py --kind smoke).
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/package-smoke.yml
 
   # A package release waits for the full test suite on this commit, not only the smoke test. An earlier green run of a byte-identical tree
@@ -44,9 +46,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The npm download cache only (each package is checked against the lockfile's integrity hash), never node_modules: this job holds the publish credentials.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm install -g npm@^11.5.1
       - uses: actions/setup-python@v5
         with:
