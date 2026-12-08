@@ -1,7 +1,7 @@
 """A list carries its cadence, time, time zone and rule as data (features_backend/announcements/list-cadence.feature).
 
 A fake site (its API, its site store, its schedule group, its wake queue and its Announcement and Delivery records); no network, no AWS, nothing is sent. The
-schedules are reconciled by the command a deploy runs (``papyrus agents schedules``), a tick is the message the entry sends, and the wake is handled by the
+schedules are reconciled by the command a deploy runs (``papyrus procedures sync-schedules``), a tick is the message the entry sends, and the wake is handled by the
 function a list's agent calls (``list_cadence.wake``)."""
 from __future__ import annotations
 

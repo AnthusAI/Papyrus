@@ -59,7 +59,7 @@ Rules for the names: no newspaper or newsprint metaphors; "section", never "desk
 
 **Not.** A bot never publishes and never decides that a human is not needed: where a person is wanted, the engine raises a Review Request. Human input is never a stage.
 
-**Where.** `papyrus automations create --on-stage ...` (`src/papyrus_content/story_triggers.py`); [automations.md](automations.md#story-state-triggers). Specs: `features_backend/agents/story-state-triggers.feature`.
+**Where.** `papyrus procedures create-automation --on-stage ...` (`src/papyrus_content/story_triggers.py`); [automations.md](automations.md#story-state-triggers). Specs: `features_backend/agents/story-state-triggers.feature`.
 
 **Demo.** [Distinctive Mark](https://distinctive-mark.com): TTAB ruling analysis, then fact-check, then copy-edit (which runs the Editorial Checks), then typesetting, where an editor publishes. The procedures are in the open repository.
 

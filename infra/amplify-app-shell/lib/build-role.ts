@@ -60,7 +60,7 @@ export function scopedBuildRoleStatements(stack: Stack, config: AmplifyAppShellS
       actions: ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"],
       resources: [`arn:${partition}:ssm:${region}:${account}:parameter/papyrus/${config.siteId}/*`],
     }),
-    // `papyrus agents schedules` finds the monitoring table through its name parameter (monitoring_view.default_store_factory) before it reads anything,
+    // `papyrus procedures sync-schedules` finds the monitoring table through its name parameter (monitoring_view.default_store_factory) before it reads anything,
     // then reads each agent's router publication from it (automations.MonitoringReader: GetItem and a key-range Query on the base table, nothing else).
     new iam.PolicyStatement({
       sid: "ReadMonitoringTableName",

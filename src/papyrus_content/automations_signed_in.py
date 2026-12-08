@@ -1,4 +1,4 @@
-"""`papyrus automations list|show|runs|run` on the signed-in lane (PPY-544564).
+"""`papyrus procedures list|show|runs|run` on the signed-in lane (PPY-544564).
 
 They ask the site's own editor/admin API (`automationOverview` and `runAutomation`, the operations the console
 Automation page uses) with the `papyrus login` session. No Lambda invoke, no monitoring-table read, no boto3, no IAM.

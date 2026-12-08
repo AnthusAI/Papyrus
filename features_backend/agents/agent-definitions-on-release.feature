@@ -1,6 +1,6 @@
 Feature: A site's deploy applies its agent definitions and never moves what a person set
   The agent definitions are files in Git: the core ones in the Papyrus wheel and a site's own, or its additions to a core one, in the site's
-  folder of definitions. A site's Amplify build applies them right after it registers the procedures (`papyrus agents apply`), as the build
+  folder of definitions. A site's Amplify build applies them right after it registers the procedures (`papyrus procedures apply-definitions`), as the build
   role, so the site's backend holds the registered copy of every definition with no step done by hand. Applying checks every definition first
   and stops with a plain error, before anything is written, when one is invalid, names a procedure that is not registered, or would land on an
   automation that is something else. Each definition is the registered copy on an Automation record named for it: the record is created

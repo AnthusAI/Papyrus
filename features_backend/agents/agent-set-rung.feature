@@ -1,6 +1,6 @@
-Feature: An admin sets an agent's rung with papyrus agents set-rung
+Feature: An admin sets an agent's rung with papyrus procedures set-rung
   How far an always-on agent may go on a site is one line of the site's agent policy document, and a person raises or lowers it with
-  "papyrus agents set-rung". The rung is a decision that belongs to a person: only an admin who is a person may set one, always with a reason, and an
+  "papyrus procedures set-rung". The rung is a decision that belongs to a person: only an admin who is a person may set one, always with a reason, and an
   agent is blocked from it at every rung. The command is a dry run unless it is given --apply, and prints the agent's policy entry before and after and
   the version the change is. Applying it saves a new version of the policy, so the old versions stay as the history. It refuses a rung that is not on the
   ladder, a rung above the highest one the agent's definition needs (a higher rung would allow it nothing more), and publish_auto while a hard floor

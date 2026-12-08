@@ -203,8 +203,23 @@ def test_an_operator_write_verb_needs_auth_iam(monkeypatch):
     assert status == 1 and "papyrus sites tidy is an operator command. Run it with AWS credentials: papyrus --auth iam sites tidy" in err
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
     wrapped.seen.clear()
-    assert run("sites", "tidy", "--dry-run", "x", "--help", client=Client())[0] == 3
-    assert wrapped.seen == [["--dry-run", "x", "--help"]]
+    assert run("sites", "tidy", "--dry-run", "x", client=Client())[0] == 3
+    assert wrapped.seen == [["--dry-run", "x"]]
+    # --help answers with the verb's help before sign-in and never reaches the function (mutations write by default, and most functions do not read --help)  (PPY-50ce3b)
+    wrapped.seen.clear()
+    status, out, _ = run("sites", "tidy", "--dry-run", "--help", client=Client())
+    assert status == 0 and "Tidies the runs." in out and wrapped.seen == []
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH")
+    assert "Tidies the runs." in run("sites", "tidy", "--help", client=Client())[1]
+
+
+def test_a_command_line_command_keeps_json_and_body_file_as_its_own_words(monkeypatch):
+    verb = Verb("", "sites", "tidy", "Discover", "Tidy up.", "Tidies the runs.", ("papyrus sites tidy",), lane=OPERATOR_WRITE, cli_function="papyrus_content.grammar_cli_test:wrapped")
+    with_verb(monkeypatch, verb)
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    wrapped.seen.clear()
+    assert run("sites", "tidy", "--json", "--body-file", "words.txt", "--file", "x", client=Client())[0] == 3
+    assert wrapped.seen == [["--json", "--body-file", "words.txt", "--file", "x"]]
 
 
 def wrapped(argv):
@@ -316,19 +331,24 @@ def test_former_cli_names_point_to_the_new_words(monkeypatch):
 
 
 @pytest.mark.parametrize("route", sorted(GRAMMAR_CLI_ROUTES))
-def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, route):
+def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, tmp_path, route):
+    import shlex
+
     verb = next(item for item in GRAMMAR if item.route == route)
     if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb is not offered over MCP
         pytest.skip("an operator verb runs on the command line only")
     calls = []
-    monkeypatch.setattr(mcp_tools.StaffReads, verb.command.handler, lambda self, principal, **arguments: calls.append(arguments) or {"sites": [], "count": 0, **OVERVIEW})
-    import shlex
-
-    run(*shlex.split(verb.examples[0])[1:], client=Client())
+    # a command that runs a row of the operation table is handed (principal, the operation's name, the arguments)  (PPY-50ce3b)
+    monkeypatch.setattr(mcp_tools.StaffReads, verb.command.handler,
+                        lambda self, principal, *operation, **arguments: calls.append(operation[1] if operation else arguments) or {"sites": [], "count": 0, **OVERVIEW})
+    body_file = tmp_path / "body.txt"
+    body_file.write_text("Text", encoding="utf-8")
+    run(*shlex.split(verb.examples[0])[1:], *(["--body-file", str(body_file)] if verb.body else []), client=Client())
     staff = mcp_tools.StaffReads(Client())
     staff.unified_tools = True
     staff.site_names = frozenset({"x"})
-    mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus" if verb.access == "read" else "papyrus_write", {"command": verb.examples[0]}, staff=staff)
+    mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus" if verb.access == "read" else "papyrus_write",
+                        {"command": verb.examples[0], **({"body": "Text"} if verb.body else {})}, staff=staff)
     assert len(calls) == 2 and calls[0] == calls[1]
 
 
@@ -370,3 +390,49 @@ def test_a_site_error_is_reported_with_exit_1(monkeypatch):
     assert status == 1 and err.startswith("The site API request failed.\nUsage: papyrus today")
     status, out, _ = run("today", "--json", client=Broken())
     assert json.loads(out)["error"]["code"] == "site_error"
+
+
+def _local_listing(monkeypatch, tmp_path):
+    from papyrus.operator.commands import references
+
+    monkeypatch.delenv("PAPYRUS_OPERATOR_FIXTURE_ROOT", raising=False)
+    monkeypatch.delenv("PAPYRUS_BACKEND", raising=False)
+    monkeypatch.setenv("PAPYRUS_OPERATOR_CONFIG", str(tmp_path / "missing.yaml"))
+    listed = []
+    monkeypatch.setattr(references, "list_assignments_from_backend", lambda config, **options: listed.append((config.backend, options)))
+    return listed
+
+
+def test_assignments_list_backend_local_lists_the_pod_without_a_site(monkeypatch, tmp_path):
+    listed = _local_listing(monkeypatch, tmp_path)
+    monkeypatch.setattr(grammar_cli, "_site_for", lambda *a, **k: pytest.fail("the local backend needs no site"))
+    assert run("assignments", "list", "--backend", "local", "--limit", "3", "--status", "open")[0] == 0
+    assert listed == [("local", {"limit": 3, "status": "open", "assignment_type": ""})]
+
+
+def test_assignments_list_backend_cloud_runs_the_grammar_verb(monkeypatch, tmp_path):
+    listed = _local_listing(monkeypatch, tmp_path)
+
+    class Chosen(Exception):
+        pass
+
+    def choose(*args, **kwargs):
+        raise Chosen
+
+    monkeypatch.setattr(grammar_cli, "_site_for", choose)
+    with pytest.raises(Chosen):
+        run("assignments", "list", "--backend", "cloud")
+    assert listed == []
+
+
+def test_assignments_list_an_unknown_backend_is_an_operator_error(monkeypatch, tmp_path):
+    _local_listing(monkeypatch, tmp_path)
+    with pytest.raises(ValueError, match="unknown backend"):
+        run("assignments", "list", "--backend", "nowhere")
+
+
+def test_backend_is_never_a_tool_argument(monkeypatch):
+    with pytest.raises(mcp_tools.InvalidArgument, match="only available on the command line"):
+        mcp_tools.StaffReads(None).assignments_list(mcp_tools.Principal("staff", "someone", is_operator=True), backend="local")
+    with pytest.raises(CommandLineError):
+        parse_command(["assignments", "list", "--backend", "local"], runnable=lambda verb: True)

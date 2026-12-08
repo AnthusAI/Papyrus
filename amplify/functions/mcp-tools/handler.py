@@ -134,6 +134,12 @@ def handler(event: dict, context: Any) -> dict:
             staff.groups = id_token_groups(raw["idToken"])
             staff.search_store = reader_from_environment()
             # --- end ranked discovery ---
+            # --- PPY-50ce3b: the automation and distribution commands this function cannot serve ---
+            # The pauses are read from S3 through the signed-in identity pool, and a Story's draft post needs the site's origin and a model key; neither is in this function.
+            available -= {"procedures_list-pauses", "announcements_preview"}
+            if tenant:
+                available.discard("assignments_create")   # an Assignment has no tenant ownership key
+            # --- end PPY-50ce3b ---
             staff.available_tools = frozenset(available)
             staff.unified_tools = os.environ.get("PAPYRUS_MCP_UNIFIED_TOOLS") == "true"
             # --- CLI front end (PPY-6326a5 slice): the one site this server serves, for `sites list` and the names --site may use (its id and host) ---

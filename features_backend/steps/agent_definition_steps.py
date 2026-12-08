@@ -1,4 +1,4 @@
-"""Agent definition files and papyrus agents validate (features_backend/agents/agent-definition.feature). Files in a temporary folder; the network is closed."""
+"""Agent definition files and papyrus procedures validate-definitions (features_backend/agents/agent-definition.feature). Files in a temporary folder; the network is closed."""
 from __future__ import annotations
 
 import contextlib
@@ -165,7 +165,7 @@ def step_validate_core(context):
     context.loaded = agent_definition.load_sets(agent_definition.CORE_DIRECTORY)
 
 
-@when("papyrus agents validate is run on the folder with the network closed")
+@when("papyrus procedures validate-definitions is run on the folder with the network closed")
 def step_cli(context):
     out = io.StringIO()
 
@@ -289,7 +289,7 @@ def step_no_policy(context, name):
     assert data["tier"] in agent_definition.TIERS
 
 
-@when("papyrus agents validate is run on the engine's core definitions with the network closed")
+@when("papyrus procedures validate-definitions is run on the engine's core definitions with the network closed")
 def step_cli_core(context):
     out = io.StringIO()
 

@@ -37,40 +37,6 @@ from .batch_commands import register_catalog_batches, run_post_ingestion_enrichm
 from .analysis_profiles import analysis_profiles, validate_analysis_profiles
 from .assignments import apply_assignment_action
 from .story_commands import stories_link_reference, stories_link_story, stories_note, stories_save_version
-from .assignments_commands import (
-    assignments_apply_reporting_packet,
-    assignments_apply_research_packet,
-    assignments_backfill_content_items,
-    assignments_backfill_section_indexes,
-    assignments_demote_undrafted_content_items,
-    assignments_migrate_content_item_stages,
-    assignments_build_context,
-    assignments_cancel,
-    assignments_cleanup_automatic,
-    assignments_claim,
-    assignments_complete,
-    assignments_copywriting_output,
-    assignments_create_research,
-    assignments_create_reporting,
-    assignments_events,
-    assignments_for_object,
-    assignments_intake_proposals,
-    assignments_orphan_research_packets,
-    assignments_process_queue,
-    assignments_release,
-    assignments_reopen,
-    assignments_research_intake_now,
-    assignments_research_packets,
-    assignments_review_reporting_packet,
-    assignments_run_copywriting,
-    assignments_run_reporting,
-    assignments_run_research,
-    assignments_research_multi,
-    assignments_run_tavily_deep_research,
-    assignments_poll_tavily_deep_research,
-    assignments_run_story_cycle,
-    assignments_story_cycle_output,
-)
 from .editions_commands import (
     editions_dispatch_reporting,
     editions_dispatch_research,
@@ -114,7 +80,6 @@ from .item_content_commands import (
     content_scrub_item_inline_body,
 )
 from .dev_tests import run_category_mapper_tests, run_identifier_backfill_tests
-from .form_submissions_commands import messages_handle, messages_list
 from .ideas.commands import ideas_command
 from .proposals_commands import proposals_command
 from .reader_commands import reader_feedback
@@ -190,14 +155,12 @@ from .newsroom_commands import (
     newsroom_prune_attachments,
     newsroom_repair_message_status,
     newsroom_recount_summary,
-    newsroom_seed_required_procedures,
 )
 from .newsroom_summary import (
     update_newsroom_summary_after_assignment_creates,
     update_newsroom_summary_after_reference_registration,
 )
 from .options import normalize_non_negative_integer, normalize_string, parse_boolean_option, parse_options, resolve_mutation_apply
-from .policy_checks import check_backend_node_scripts, check_reference_action_contract
 from .records import apply_record_changes, build_record_changes
 from .reference_policy import (
     normalize_reference_curation_status,
@@ -336,23 +299,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "references:queue-enrichment",
         "references:retire-citation-stubs",
         "references:backfill-corpus-storage-paths",
-        "assignments:create-research",
-        "assignments:create-reporting",
-        "assignments:run-research",
-        "assignments:research-multi",
-        "assignments:context-pack",
-        "assignments:fact-check",
-        "assignments:run-tavily-deep-research",
-        "assignments:poll-tavily-deep-research",
-        "assignments:run-reporting",
-        "assignments:apply-research-packet",
-        "assignments:apply-reporting-packet",
-        "assignments:process-proposals",
-        "assignments:process-research-now",
-        "assignments:run-story-cycle",
-        "assignments:story-cycle-output",
-        "assignments:orphan-research-packets",
-        "assignments:backfill-section-indexes",
         "items:link-references",
         "stories:save-version",
         "stories:pull",
@@ -391,23 +337,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "stories:schedule-list",
         "stories:schedule-suggest",
         "stories:set-type",
-        "assignments:backfill-content-items",
-        "assignments:demote-undrafted-content-items",
-        "assignments:cleanup-automatic",
-        "assignments:migrate-content-item-stages",
-        "assignments:for-object",
-        "assignments:build-context",
-        "assignments:research-packets",
-        "assignments:review-reporting-packet",
-        "assignments:run-copywriting",
-        "assignments:copywriting-output",
-        "assignments:events",
-        "assignments:process-queue",
-        "assignments:claim",
-        "assignments:release",
-        "assignments:complete",
-        "assignments:cancel",
-        "assignments:reopen",
         "editions:plan",
         "editions:dispatch-research",
         "editions:dispatch-reporting",
@@ -435,26 +364,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "newsroom:update-section",
         "newsroom:section-concepts",
         "newsroom:section-labels",
-        "newsroom:seed-required-procedures",
-        "newsroom:register-procedure",
-        "newsroom:check-wake-guard",
-        "newsroom:convert-run-bodies",
-        "automations:list",
-        "automations:show",
-        "automations:runs",
-        "automations:create",
-        "automations:update",
-        "automations:adopt",
-        "automations:attention",
-        "automations:acknowledge",
-        "automations:run",
-        "reviews:raise",
-        "reviews:withdraw",
-        "reviews:wait",
-        "reviews:steering",
-        "reviews:applied",
-        "reviews:recipients",
-        "reviews:index-backfill",
         "relations:import-types",
         "relations:backfill",
         "relations:migrate-concept-tags",
@@ -497,8 +406,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "proposals:undo-exclusion",
         "proposals:needs-a-look",
         "proposals:publish",
-        "messages:list",
-        "messages:handle",
         "messages:export-legacy-comments",
         "messages:import-legacy-comments",
         "messages:backfill-message-body",
@@ -529,8 +436,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "test:category-mappers",
         "test:doi-backfill",
         "test:identifier-backfill",
-        "policy:check-backend-node-scripts",
-        "policy:check-reference-action-contract",
         "videos:render",
         "videos:seed",
         "videos:attach",
@@ -579,7 +484,13 @@ def main(argv: list[str] | None = None) -> int:
         uninstall_site_selection()
 
 
+# --- PPY-50ce3b: routes that moved to the papyrus grammar; the old words say where they went ---
+MOVED_TO = {"messages:list": "reviews list-submissions", "messages:handle": "reviews mark-submission-handled"}
+
+
 def dispatch(group: str, command: str, flags: list[str]) -> None:
+    if f"{group}:{command}" in MOVED_TO and not wants_help(flags):
+        raise ValueError(f"'papyrus {group} {command}' is now 'papyrus {MOVED_TO[f'{group}:{command}']}'.")
     if command in HELP_FLAGS or wants_help(flags):
         # The one place every delegated command passes through: none of them sees `--help`, and mutations write by default.
         content_command_help([group] if command in HELP_FLAGS else [group, command])
@@ -829,44 +740,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         references_retire_citation_stubs(flags)
     elif route == "references:backfill-corpus-storage-paths":
         references_backfill_corpus_storage_paths(flags)
-    elif route == "assignments:create-research":
-        assignments_create_research(flags)
-    elif route == "assignments:create-reporting":
-        assignments_create_reporting(flags)
-    elif route == "assignments:run-research":
-        assignments_run_research(flags)
-    elif route == "assignments:research-multi":
-        assignments_research_multi(flags)
-    elif route == "assignments:fact-check":
-        from .multi_search_research import fact_check_command
-
-        fact_check_command(flags)
-    elif route == "assignments:context-pack":
-        from .newsroom_context_pack import context_pack_command
-
-        context_pack_command(flags)
-    elif route == "assignments:run-tavily-deep-research":
-        assignments_run_tavily_deep_research(flags)
-    elif route == "assignments:poll-tavily-deep-research":
-        assignments_poll_tavily_deep_research(flags)
-    elif route == "assignments:run-reporting":
-        assignments_run_reporting(flags)
-    elif route == "assignments:apply-research-packet":
-        assignments_apply_research_packet(flags)
-    elif route == "assignments:apply-reporting-packet":
-        assignments_apply_reporting_packet(flags)
-    elif route == "assignments:process-proposals":
-        assignments_intake_proposals(flags)
-    elif route == "assignments:process-research-now":
-        assignments_research_intake_now(flags)
-    elif route == "assignments:run-story-cycle":
-        assignments_run_story_cycle(flags)
-    elif route == "assignments:story-cycle-output":
-        assignments_story_cycle_output(flags)
-    elif route == "assignments:orphan-research-packets":
-        assignments_orphan_research_packets(flags)
-    elif route == "assignments:backfill-section-indexes":
-        assignments_backfill_section_indexes(flags)
     elif route == "items:link-references":
         from .items_commands import items_link_references
 
@@ -1003,40 +876,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         from .story_commands import stories_create
 
         stories_create(flags)
-    elif route == "assignments:backfill-content-items":
-        assignments_backfill_content_items(flags)
-    elif route == "assignments:demote-undrafted-content-items":
-        assignments_demote_undrafted_content_items(flags)
-    elif route == "assignments:cleanup-automatic":
-        assignments_cleanup_automatic(flags)
-    elif route == "assignments:migrate-content-item-stages":
-        assignments_migrate_content_item_stages(flags)
-    elif route == "assignments:for-object":
-        assignments_for_object(flags)
-    elif route == "assignments:build-context":
-        assignments_build_context(flags)
-    elif route == "assignments:research-packets":
-        assignments_research_packets(flags)
-    elif route == "assignments:review-reporting-packet":
-        assignments_review_reporting_packet(flags)
-    elif route == "assignments:run-copywriting":
-        assignments_run_copywriting(flags)
-    elif route == "assignments:copywriting-output":
-        assignments_copywriting_output(flags)
-    elif route == "assignments:events":
-        assignments_events(flags)
-    elif route == "assignments:process-queue":
-        assignments_process_queue(flags)
-    elif route == "assignments:claim":
-        assignments_claim(flags)
-    elif route == "assignments:release":
-        assignments_release(flags)
-    elif route == "assignments:complete":
-        assignments_complete(flags)
-    elif route == "assignments:cancel":
-        assignments_cancel(flags)
-    elif route == "assignments:reopen":
-        assignments_reopen(flags)
     elif route == "editions:plan":
         editions_plan(flags)
     elif route == "editions:dispatch-research":
@@ -1094,23 +933,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
     elif route == "newsroom:section-concepts":
         from .section_concepts import sections_concepts
         sections_concepts(flags)
-    elif route == "newsroom:seed-required-procedures":
-        newsroom_seed_required_procedures(flags)
-    elif route == "newsroom:check-wake-guard":
-        from .wake_guard_check import procedures_check_wake_guard
-        procedures_check_wake_guard(flags)
-    elif route == "newsroom:convert-run-bodies":
-        from .run_body_conversion import procedures_convert_run_bodies
-        procedures_convert_run_bodies(flags)
-    elif route == "newsroom:register-procedure":
-        from .site_procedures import procedures_register
-        procedures_register(flags)
-    elif group == "automations":
-        from .automations import run_command as automations_command
-        automations_command(command, flags)
-    elif group == "reviews":
-        from .review_requests import run_command as reviews_command
-        reviews_command(command, flags)
     elif route == "relations:import-types":
         relations_import_types(flags)
     elif route == "relations:backfill":
@@ -1176,10 +998,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         ideas_command(command, flags)
     elif route.startswith("proposals:"):
         proposals_command(command, flags)
-    elif route == "messages:list":
-        messages_list(flags)
-    elif route == "messages:handle":
-        messages_handle(flags)
     elif route == "messages:export-legacy-comments":
         messages_export_legacy_comments(flags)
     elif route == "messages:import-legacy-comments":
@@ -1238,10 +1056,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         run_category_mapper_tests(flags)
     elif route in {"test:doi-backfill", "test:identifier-backfill"}:
         run_identifier_backfill_tests(flags)
-    elif route == "policy:check-backend-node-scripts":
-        check_backend_node_scripts(flags)
-    elif route == "policy:check-reference-action-contract":
-        check_reference_action_contract(flags)
     elif route == "videos:render":
         from papyrus_content.videoml.commands import videos_render
 

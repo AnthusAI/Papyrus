@@ -198,3 +198,13 @@ def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> d
         page.append(entry)
     overdue = [delivery_line(row, now) for row in deliveries.due(now) if is_overdue(row, now)]
     return {"announcements": page, "overdue": overdue, "next": page[-1]["releaseAt"] if more else None}
+
+
+def scheduled(client: Any, now: str, *, limit: int, before: str | None = None, after: str | None = None) -> dict[str, Any]:
+    """The Deliveries waiting for a time, soonest first: each one's line, the Stories it announces and its words. ``next`` is the due time of the last one shown when more wait
+    (pass it as ``after``); None on the last page. The due index holds only a Delivery with something pending, so no table is listed."""
+    deliveries = Deliveries(client)
+    rows = [row for row in deliveries.upcoming(now, after=after, before=before) if row.get("state") in LIVE_STATES]
+    page = rows[:limit]
+    scheduled_lines = [{**delivery_line(row, now), "stories": _titles(client, row["announcementId"]), "text": deliveries.text(row)} for row in page]
+    return {"scheduled": scheduled_lines, "next": str(page[-1]["dueAt"]) if len(rows) > limit else None}

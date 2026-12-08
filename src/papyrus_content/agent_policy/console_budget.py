@@ -1,6 +1,6 @@
 """The newsroom's AI budget control: what paid agent work may spend in a cycle, read and set from the console with a person's ordinary admin sign-in.
 
-Setting the budget is a person's decision. Until now only ``papyrus agents set-budget --apply`` did it, and that command's login is deliberately not a person-only
+Setting the budget is a person's decision. Until now only ``papyrus procedures set-budget --apply`` did it, and that command's login is deliberately not a person-only
 client, so the site's agent-policy function refused it (``human_required``) and nobody could raise the budget. The console sends the same request to the function,
 behind the same two checks as the rung board, pause and resume: an admin whose token the console's own app client issued.
 

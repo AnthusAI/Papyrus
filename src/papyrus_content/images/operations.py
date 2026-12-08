@@ -778,6 +778,15 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         notes="A person only: an agent is told human_required, because a failed post may be failing for a reason a person should read first. Only a failed Delivery is retried; any other state is refused as "
               "constraint_conflict with the state named. A Delivery whose draft was blocked by a failed check is not retried: change its words or answer its review request.",
     ),
+    Operation(
+        "announcements_scheduled", ("list-scheduled",), "The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words.", "read",
+        obj({"limit": whole("The size of a page, 1 to 100; 25 when left out.") | {"maximum": 100}, "before": text("Only Deliveries due before this time."),
+             "after": text("Only Deliveries due after this time: pass the `next` of the last page to continue.")}),
+        record({"scheduled": many({"type": "object"}), "next": {"type": ["string", "null"], "description": "Pass as after for the next page; null on the last page."}}, ("scheduled",)), (),
+        (Example({}, {"scheduled": [], "next": None}),), group="announcements",
+        notes="Read from the sparse due index, so only a Delivery with something pending is listed; one that is already overdue is on `history`. Each line is the Delivery's own line "
+              "with the Stories it announces and its words.",
+    ),
 )
 
 OPERATIONS = OPERATIONS + ANNOUNCEMENT_OPERATIONS

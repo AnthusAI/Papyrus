@@ -43,6 +43,14 @@ def recent(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStor
     return Outcome(read_recent(client, clock(), limit=limit, before=arguments.get("before") or None), _publication(client))
 
 
+def scheduled(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any, stamps: Callable[[Any], Any] | None) -> Outcome:
+    """The Deliveries waiting for a time, soonest first, a page at a time."""
+    from .lines import scheduled as read_scheduled
+
+    limit = int(arguments.get("limit") or DEFAULT_PAGE)
+    return Outcome(read_scheduled(client, clock(), limit=limit, before=arguments.get("before") or None, after=arguments.get("after") or None), _publication(client))
+
+
 def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any, stamps: Callable[[Any], Any] | None) -> Outcome:
     """Why a Story was or was not announced, for each channel. Reads the rules and writes nothing."""
     from . import rules
@@ -78,7 +86,7 @@ def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     return Outcome(answer, _publication(client))
 
 
-LIST_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_where": where, "announcements_recent": recent, "announcements_explain": explain}
+LIST_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_where": where, "announcements_recent": recent, "announcements_scheduled": scheduled, "announcements_explain": explain}
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None,

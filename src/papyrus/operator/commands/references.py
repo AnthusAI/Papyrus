@@ -11,22 +11,13 @@ REFERENCE_LIST_COLUMNS = ("kind", "status", "id", "title", "corpus", "url")
 ASSIGNMENT_LIST_COLUMNS = ("kind", "status", "id", "type", "title")
 
 
-def run_assignments_list(config: OperatorConfig, flags: list[str]) -> int:
-  options, _ = parse_operator_flags(flags)
-  backend_name = str(options.get("backend") or config.backend)
-  active_config = _with_overrides(config, options)
-  backend = create_backend(active_config)
-
-  limit = int(options.get("limit") or 25)
-  status = str(options.get("status") or "")
-  assignment_type = str(options.get("type") or "")
-
-  rows = backend.list_assignments(limit=limit, status=status, assignment_type=assignment_type)
-  print(format_meta_line(backend=backend_name))
-  if backend_name == "local":
+def list_assignments_from_backend(config: OperatorConfig, *, limit: int, status: str, assignment_type: str) -> None:
+  """Print the Assignment rows of the configured operator backend (the local pod, or the operator fixture) after the backend line."""
+  rows = create_backend(config).list_assignments(limit=limit, status=status, assignment_type=assignment_type)
+  print(format_meta_line(backend=config.backend))
+  if config.backend == "local":
     print("hint=Use kbs for board columns and transitions")
   print_tabular(rows, columns=ASSIGNMENT_LIST_COLUMNS)
-  return 0
 
 
 def run_references_register(config: OperatorConfig, flags: list[str]) -> int:

@@ -205,9 +205,9 @@ A definition never sets how far the agent may go. The rung, a pause, a budget an
 
 Core definitions ship in the engine (`src/papyrus_content/agent_definitions/core/`). A site adds its own complete definitions, or extends a core one with a file named for it that holds `extends`, `instructions` and further `mustNever` rules. A site can add and can do nothing else: it cannot change another field and it cannot remove a must-never rule.
 
-`papyrus agents validate --dir DIR [--core DIR]` checks a folder with no network, sign-in or model, and exits 2 with every problem named by definition and line. Specified in `agent-definition.feature`.
+`papyrus procedures validate-definitions --dir DIR [--core DIR]` checks a folder with no network, sign-in or model, and exits 2 with every problem named by definition and line. Specified in `agent-definition.feature`.
 
-A site's deploy applies the definitions (`papyrus agents apply`, slice D2): each becomes the registered copy on an automation named for it, created disabled, and one gone from Git is retired. It never writes the agent policy document, so a new agent arrives at `off`. See [Automations](automations.md#applying-the-definitions-the-deploy-does-it); specified in `agent-definitions-on-release.feature`.
+A site's deploy applies the definitions (`papyrus procedures apply-definitions`, slice D2): each becomes the registered copy on an automation named for it, created disabled, and one gone from Git is retired. It never writes the agent policy document, so a new agent arrives at `off`. See [Automations](automations.md#applying-the-definitions-the-deploy-does-it); specified in `agent-definitions-on-release.feature`.
 
 ## Restoring newsroom data
 

@@ -13,12 +13,12 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 
 | Operation | Today | Home |
 |---|---|---|
-| Read runs, queue, routing state and decision counts | `papyrus monitors overview` and `page` | Existing CLI |
+| Read runs, queue, routing state and decision counts | `papyrus monitors list` and `page` | Existing CLI |
 | Waiting jobs, job ages, router failures | DynamoDB and CloudWatch | New CLI and server API (PPY-1cb311) |
 | Pause, resume or sweep a router; seed router and web monitor config | `infra/monitoring/seed_*.py`, `aws lambda invoke` | New CLI and server API (PPY-2df137) |
-| Draft and store web-search queries | `papyrus monitors web-queries` (reads SSM and DynamoDB) | New CLI and server API |
-| Decision-relation and history backfills | `papyrus monitors backfill*` | Break-glass: one-off repairs over raw rows |
-| Local monitor worker | `papyrus monitors run --auth iam` | Pipeline: a scheduled job |
+| Draft and store web-search queries | `papyrus monitors draft-web-queries` (reads SSM and DynamoDB) | New CLI and server API |
+| Decision-relation and history backfills | `papyrus monitors backfill-history*` | Break-glass: one-off repairs over raw rows |
+| Local monitor worker | `papyrus monitors run-worker --auth iam` | Pipeline: a scheduled job |
 | Stack changes and Lambda bundles | Change sets, `build.py --upload` | Pipeline |
 
 ## Knowledge runs
@@ -39,7 +39,7 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 |---|---|---|
 | Publish, unpublish, set a slug, upload story images | `papyrus ops content`, `stories` | Existing CLI |
 | Re-project a site, home-page snapshot, reader snapshot | `ops content project`, `home-page snapshot`, `proposals publish` | New CLI and server API (PPY-029a99) |
-| Automations | `papyrus automations list\|show\|runs\|run` | Existing CLI. Signed in, it asks the site's `automationOverview` and `runAutomation`; `run --dry-run` and `runs --limit` above the site's default are refused there (PPY-544564) |
+| Automations | `papyrus procedures list\|show\|runs\|run` | Existing CLI. Signed in, it asks the site's `automationOverview` and `runAutomation`; `run --dry-run` and `runs --limit` above the site's default are refused there (PPY-544564) |
 | Markus import and export, procedure registration, reference text and corpora sync | Direct S3 from the laptop | New CLI and server API, with signed URLs |
 | Renditions backfill | `ops content renditions` | New CLI and server API, or a job |
 | App rebuild, preview upload | `ops content rebuild`, `upload-preview` | Pipeline |

@@ -62,7 +62,7 @@ papyrus stories localize --story LINEAGE --language es-419 --automation SITE.sto
   `--auth iam`. The command waits for the run and prints the run id, status, cost and the procedure's output. A failed run exits non-zero; the same command
   again continues from its finished stages.
 - **With `--automation ID`** the site's runner starts the run, as it does any procedure of a monitor automation (`docs/automations.md`), and
-  `papyrus automations runs --id ID` follows it.
+  `papyrus procedures list-runs --id ID` follows it.
 - `--procedure KEY` names the registered procedure when it is not `SITE.story-localize`. The procedure's earlier ProcedureRuns, found through that key (or the
   automation's `procedureKey`), give the cost prediction; a `--dry-run` with neither names no procedure and predicts from no history.
 
@@ -138,7 +138,7 @@ papyrus editorial languages --auto off                                          
 ```
 
 `languages.auto` is `{"enabled": true, "automation": "SITE.story-localize", "publish": true}`. It needs the site's translation procedure registered and an
-Automation that runs it (`papyrus automations create --id SITE.story-localize --title "Translate a Story" --monitor MONITOR --publication PUBLICATION
+Automation that runs it (`papyrus procedures create-automation --id SITE.story-localize --title "Translate a Story" --monitor MONITOR --publication PUBLICATION
 --procedure SITE.story-localize`, [automations](automations.md); the router publication supplies the endpoint and model key), exactly as `--automation` needs.
 
 The mechanism, once per change and without a table read per change:

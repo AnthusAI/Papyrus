@@ -53,7 +53,7 @@ minimum or maximum. A section's query is drafted by gpt-6-luna from that section
 drafted (from its policy and guidance, or from its title alone) and flagged, so the count stays exact and an editor can check it.
 A site with no mission and no policy cannot get a site query: the command refuses it.
 
-`papyrus monitors web-queries --publication <id> | --all` is a dry run: per site it prints the old queries to retire and the new ones
+`papyrus monitors draft-web-queries --publication <id> | --all` is a dry run: per site it prints the old queries to retire and the new ones
 to add, the queries kept, and the paid searches a day that result (one per active query). `--execute` writes: retired queries get
 `status: retired` and a history entry and keep every field including `highWater` (nothing is deleted); new queries are written
 without an approver, so they are **not searched until approved**: pass `--approved-by NAME` with `--execute` to approve the new

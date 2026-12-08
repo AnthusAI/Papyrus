@@ -70,7 +70,7 @@ Agents run newsroom operations through the same surfaces a person has.
 ```bash
 papyrus procedures register --file procedures/newsroom/editor_review.tac --key <site>.editor-review --dry-run --json   # validates, writes nothing
 papyrus procedures register --file procedures/newsroom/editor_review.tac --key <site>.editor-review
-papyrus automations create --id <site>.editor-review --title "Editor review of a draft" \
+papyrus procedures create-automation --id <site>.editor-review --title "Editor review of a draft" \
   --on-stage copywriting --next-stage typesetting --monitor <monitor> --publication <site> \
   --procedure <site>.editor-review --max-hops 5 --dry-run
 ```

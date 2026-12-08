@@ -108,9 +108,9 @@ def every_route(context):
     assert context.failures == [], context.failures
 
 
-@then("the error says the command is unsupported and lists the group's commands")
+@then("the error says the command is unknown and lists the group's commands")
 def unsupported(context):
-    assert "Unsupported papyrus" in context.error and "Usage" in context.error and "list" in context.error, context.error
+    assert "Unknown command" in context.error and "Usage" in context.error and "list" in context.error, context.error
 
 
 @then("nothing was touched")

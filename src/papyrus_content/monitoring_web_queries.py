@@ -1,6 +1,6 @@
 """Draft a publication's web-search queries: one per enabled newsroom section, plus one for the whole site.
 
-`papyrus monitors web-queries --publication <id>` (or `--all`) reads each enabled `NewsroomSection` of the publication's backend
+`papyrus monitors draft-web-queries --publication <id>` (or `--all`) reads each enabled `NewsroomSection` of the publication's backend
 (its `editorialMission`, `editorialPolicy`, `assignmentGuidance` and `killCriteria`; read-only AppSync, IAM) and the publication's own
 mission and policy, asks gpt-6-luna for one query per section and one for the site, and prints what it would change: the old
 queries to retire and the new ones to add. Nothing is written without `--execute`.
@@ -21,7 +21,7 @@ from typing import Callable
 from .monitoring_web_publications import DISTINCTIVE_ENTRY, ROUTER_PUBLICATION, WEB_PUBLICATIONS, monitor_id
 
 MODEL = "gpt-6-luna"
-ACTOR = "papyrus monitors web-queries"
+ACTOR = "papyrus monitors draft-web-queries"
 RETIRED_LEGACY = "Replaced by one query per section and one for the site (Ryan, 2026-11-02)."
 RETIRED_ORPHAN = "Its section is no longer enabled."
 SECTION_TEXTS = (("Mission", "editorialMission"), ("Editorial policy", "editorialPolicy"),

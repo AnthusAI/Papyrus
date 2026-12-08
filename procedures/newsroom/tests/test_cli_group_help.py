@@ -10,11 +10,10 @@ from papyrus.operator.group_commands import group_subcommands
 
 PARSER_GROUPS = {
     "references": help_text.build_references_parser,
-    "assignments": help_text.build_assignments_parser,
     "knowledge": help_text.build_knowledge_parser,
     "editorial": help_text.build_editorial_parser,
 }
-GENERIC_GROUPS = ["reporting", "research", "sections", "procedures", "stories", "editions", "batch", "videos", "analysis", "ops", "publication", "site"]
+GENERIC_GROUPS = ["sections", "stories", "editions", "batch", "videos", "analysis", "ops", "publication", "site"]
 
 
 def run(args):

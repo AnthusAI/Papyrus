@@ -1,10 +1,10 @@
 Feature: A person sees the evidence before raising an agent's rung
-  A site starts quiet and is promoted by a person, on evidence. For an agent, `papyrus agents evidence --id` counts the decisions people recorded on
+  A site starts quiet and is promoted by a person, on evidence. For an agent, `papyrus procedures show-evidence --id` counts the decisions people recorded on
   what it proposed since its current rung began: a review it raised that a person approved or acknowledged was accepted, one answered with
   feedback was changed, and one rejected was rejected (a review that timed out was decided by nobody and is not counted). Agreement is the share
   accepted with its 95% interval. The agent is ready to promote when the lower bound meets the target, the way automatic acceptance learns its
   threshold, so there is no fixed count: a handful of decisions leaves the interval too wide and the answer says so. The command only reads. It
-  never changes a rung; a person does that with `papyrus agents set-rung`, and a demotion is the same one operation, read at the agent's next wake.
+  never changes a rung; a person does that with `papyrus procedures set-rung`, and a demotion is the same one operation, read at the agent's next wake.
 
   Background:
     Given a site where "announce" was set to "draft" with the command

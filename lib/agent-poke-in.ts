@@ -1,5 +1,5 @@
 /**
- * The console's door to the poke-in operations (PPY-e6f31e; src/papyrus_content/agent_poke_in.py), the same rows of the operation table `papyrus agents pause|resume|pauses|wake`
+ * The console's door to the poke-in operations (PPY-e6f31e; src/papyrus_content/agent_poke_in.py), the same rows of the operation table `papyrus procedures pause|resume|pauses|wake`
  * runs. Pausing, resuming and reading the pauses go to the site's agent-policy function (`agentPolicyChange`), which admits only an admin signed in to the console
  * and catches up the wakes a pause stopped when it resumes. Wake now, redirect and undo go to the Automation page's function (`agentWake`), which admits editors and admins. The
  * browser sends the operation and its input; who is asking comes from the signed-in session.

@@ -390,3 +390,27 @@ def test_tenant_gating_covers_references_list(monkeypatch):
     assert unified_call("papyrus", command="references list")["structuredContent"]["error"]["code"] == "unavailable"
     monkeypatch.setenv("PAPYRUS_SINGLE_PUBLICATION_BACKEND", "true")
     assert unified_call("papyrus", command="references list")["structuredContent"] == {"ok": True, "result": {"references": []}}
+# --- automation and distribution commands (PPY-50ce3b) ---
+
+def test_list_pauses_and_story_preview_are_not_offered_over_mcp(monkeypatch):
+    """The pauses are read from S3 through the signed-in identity pool and a Story's preview needs the site's origin and a model key: this function has neither."""
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+    refused = unified_call("papyrus", command="procedures list-pauses")["structuredContent"]["error"]
+    assert refused["code"] == "unavailable" and refused["usage"].startswith("papyrus procedures list-pauses")
+    assert unified_call("papyrus", command="announcements preview story-1")["structuredContent"]["error"]["code"] == "unavailable"
+    procedures = unified_call("papyrus", command="procedures --help")["structuredContent"]["result"]["text"]
+    announcements = unified_call("papyrus", command="announcements --help")["structuredContent"]["result"]["text"]
+    assert "list-runs" in procedures and "list-pauses" not in procedures
+    assert "preview-delivery" in announcements and "list-scheduled" in announcements and not any(line.strip().startswith("preview ") for line in announcements.splitlines())
+
+
+def test_assignment_create_is_not_offered_on_a_tenant_site(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
+    assert unified_call("papyrus_write", command="assignments create story-1 --kind research --title Mill")["structuredContent"]["error"]["code"] == "unavailable"
+    monkeypatch.delenv("PAPYRUS_TENANT_ID")
+    help_text = unified_call("papyrus", command="assignments --help")["structuredContent"]["result"]["text"]
+    assert "create" in help_text

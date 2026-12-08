@@ -27,7 +27,7 @@ from papyrus_content.operator_errors import (  # noqa: E402
     run_with_operator_error_handling,
 )
 from papyrus_newsroom import cli as newsroom_cli  # noqa: E402
-from papyrus.operator.group_commands import REPORTING_COMMANDS, RESEARCH_COMMANDS, SECTIONS_COMMANDS  # noqa: E402
+from papyrus.operator.group_commands import SECTIONS_COMMANDS  # noqa: E402
 from papyrus.operator.help_dispatch import answer_help  # noqa: E402
 from papyrus.operator.help_text import TOP_LEVEL_HELP, print_group_help  # noqa: E402
 from papyrus.operator.runtime import (  # noqa: E402
@@ -51,7 +51,7 @@ def _delegate_newsroom(argv: list[str]) -> int:
 
 
 def _operator_groups_with_help() -> set[str]:
-    return {"references", "assignments", "knowledge"}
+    return {"references", "knowledge"}
 
 
 def _leading_flag(args: list[str], name: str) -> tuple[str, list[str]] | None:
@@ -113,61 +113,11 @@ def _consume_global_flags(args: list[str]) -> tuple[list[str], list[str]]:
     return remaining, passthrough
 
 
-def _map_reporting(command: str, flags: list[str]) -> None:
-    mapped = REPORTING_COMMANDS.get(command)
-    if not mapped:
-        raise ValueError(f"Unsupported papyrus reporting command: {command}")
-    _delegate_content("assignments", mapped, flags)
-
-
-def _map_research(command: str, flags: list[str]) -> None:
-    mapped = RESEARCH_COMMANDS.get(command)
-    if not mapped:
-        raise ValueError(f"Unsupported papyrus research command: {command}")
-    _delegate_content("assignments", mapped, flags)
-
-
 def _map_sections(command: str, flags: list[str]) -> None:
     mapped = SECTIONS_COMMANDS.get(command)
     if not mapped:
         raise ValueError(f"Unsupported papyrus sections command: {command}")
     _delegate_content("newsroom", mapped, flags)
-
-
-def _map_procedures(command: str, flags: list[str]) -> int:
-    if command == "seed-required":
-        _delegate_content("newsroom", "seed-required-procedures", flags)
-        return 0
-    if command == "register":
-        _delegate_content("newsroom", "register-procedure", flags)
-        return 0
-    if command == "check-wake-guard":
-        _delegate_content("newsroom", "check-wake-guard", flags)
-        return 0
-    if command == "convert-run-bodies":
-        _delegate_content("newsroom", "convert-run-bodies", flags)
-        return 0
-    if command == "execute-tactus":
-        return _delegate_newsroom(["execute-tactus", *flags])
-    if command == "policy":
-        if not flags:
-            raise ValueError("papyrus procedures policy requires <command>.")
-        _delegate_content("policy", flags[0], flags[1:])
-        return 0
-    raise ValueError(f"Unsupported papyrus procedures command: {command}")
-
-
-def _map_assignments(command: str, flags: list[str]) -> int:
-    if command == "list":
-        return dispatch_operator_command("assignments", "list", flags)
-    if command == "run-story-cycle":
-        return _delegate_newsroom(["assignments", "run-story-cycle", *flags])
-    if command == "story-cycle-output":
-        return _delegate_newsroom(["assignments", "story-cycle-output", *flags])
-    if command == "build-assignment-agent-context":
-        return _delegate_newsroom(["build-assignment-agent-context", *flags])
-    _delegate_content("assignments", command, flags)
-    return 0
 
 
 def _map_references(command: str, flags: list[str]) -> int:
@@ -392,9 +342,6 @@ def _run_with_arguments(argv: list[str] | None) -> int:
     if not allow_cross_root:
         _enforce_root_guard(args)
     group = args[0]
-    if group == "monitors":
-        from papyrus_content.monitoring_commands import command as monitor_command
-        return monitor_command(args[1:])
     if group == "images":
         if len(args) == 1:
             print_group_help(group)
@@ -407,30 +354,12 @@ def _run_with_arguments(argv: list[str] | None) -> int:
             return 0
         from papyrus_content.guidelines.cli import command as guidelines_command
         return guidelines_command(args[1:])
-    if group == "agents":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus_content.agent_definitions.cli import command as agents_command
-        return agents_command(args[1:])
-    if group == "announcements":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus_content.announcements.cli import command as announcements_command
-        return announcements_command(args[1:])
     if group == "ratings":
         if len(args) == 1:
             print_group_help(group)
             return 0
         from papyrus_content.rating_cli import command as ratings_command
         return ratings_command(args[1:])
-    if group == "handoffs":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus_content.handoff_cli import command as handoffs_command
-        return handoffs_command(args[1:])
     if group == "account":
         if len(args) == 1:
             print_group_help(group)
@@ -466,11 +395,6 @@ def _run_with_arguments(argv: list[str] | None) -> int:
         print_group_help(group)
         return 0
 
-    if group == "assignments":
-        if command is None:
-            print_group_help(group)
-            return 0
-        return _map_assignments(command, flags)
     if group == "stories":
         if command is None:
             print_group_help(group)
@@ -493,40 +417,11 @@ def _run_with_arguments(argv: list[str] | None) -> int:
             return 0
         _delegate_content(group, command, flags)
         return 0
-    if group == "reporting":
-        if command is None:
-            print_group_help(group)
-            return 0
-        _map_reporting(command, flags)
-        return 0
-    if group == "research":
-        if command is None:
-            print_group_help(group)
-            return 0
-        _map_research(command, flags)
-        return 0
     if group == "sections":
         if command is None:
             print_group_help(group)
             return 0
         _map_sections(command, flags)
-        return 0
-    if group == "procedures":
-        if command is None:
-            print_group_help(group)
-            return 0
-        return _map_procedures(command, flags)
-    if group == "automations":
-        if command is None:
-            print_group_help(group)
-            return 0
-        _delegate_content("automations", command, flags)
-        return 0
-    if group == "reviews":
-        if command is None:
-            print_group_help(group)
-            return 0
-        _delegate_content("reviews", command, flags)
         return 0
     if group == "knowledge":
         if command is None:

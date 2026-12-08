@@ -15,7 +15,7 @@ its registered definition, on the Automation records Today already reads) and a 
 
 Every read is an index: the open partition of the review request state index, the attention index, the Delivery due index and the Story schedule
 index. Nothing here writes; acknowledging and settling are `run_attention.acknowledge`, behind the `acknowledgeRun` mutation and
-`papyrus automations acknowledge`.
+`papyrus procedures acknowledge-run`.
 """
 from __future__ import annotations
 
@@ -148,7 +148,7 @@ def attention_run_line(run: Mapping[str, Any], time_zone: str, day: str) -> dict
         "subject": subject, "subjectWords": _subject_words(subject) if subject else None,
         "neededAt": run.get("dueAt") or run.get("finishedAt"), "neededLocal": local_time(run.get("dueAt") or run.get("finishedAt"), time_zone, day),
         "error": str(run["errorSummary"])[:300] if run.get("errorSummary") else None,
-        "action": {"kind": action, "words": ACTIONS[action], "runId": run["id"], "command": f"papyrus automations acknowledge --run {run['id']}",
+        "action": {"kind": action, "words": ACTIONS[action], "runId": run["id"], "command": f"papyrus procedures acknowledge-run --run {run['id']}",
                    "note": SETTLE_NOTE if action == "settle" else None},
     }
 
@@ -157,7 +157,7 @@ def overdue_line(entry: Mapping[str, Any], time_zone: str, day: str) -> dict[str
     """An Overdue record (`overdue.read`), with its due time in the site's zone. Its action is Wake now: its own timer's wake sent again (`agents_wake_overdue`)."""
     return {**entry, "kind": "overdue", "record": entry["kind"], "dueLocal": local_time(entry["dueAt"], time_zone, day),
             "action": {"kind": "wake_now", "words": ACTIONS["wake_now"], "record": entry["kind"], "recordId": entry["id"], "available": True, "note": WAKE_NOW_NOTE,
-                       "command": f"papyrus agents wake-overdue --record {entry['kind']} --id {entry['id']} --reason TEXT"}}
+                       "command": f"papyrus procedures wake-overdue --record {entry['kind']} --id {entry['id']} --reason TEXT"}}
 
 
 def needs_attention(attention_runs: Iterable[Mapping[str, Any]], overdue_entries: Iterable[Mapping[str, Any]], open_requests: Iterable[Mapping[str, Any]],

@@ -17,12 +17,10 @@ from papyrus_content.command_help import HELP_FLAGS, ported_commands, wants_help
 
 Tree = dict[str, "Tree"]
 
-CONTENT_GROUPS = ("stories", "editions", "batch", "messages", "reader", "proposals", "ideas", "cyclotron", "items", "home-page",
-                  "automations", "reviews", "videos")
+CONTENT_GROUPS = ("stories", "editions", "batch", "messages", "reader", "proposals", "ideas", "cyclotron", "items", "home-page", "videos")
 LEAF_GROUPS = ("doctor", "links", "login", "logout", "whoami", "auth")
 REFERENCE_EXTRAS = ("register", "capture-transcripts", "repair-titles", "capture-thumbnails",
                     "curate-recent", "summaries", "summarize", "summarize-batch", "summary-cleanup-legacy", "quality", "title-subtitle")
-ASSIGNMENT_EXTRAS = ("list", "run-story-cycle", "story-cycle-output", "build-assignment-agent-context")
 KNOWLEDGE_EXTRAS = ("query", "vector-index", "signals", "publish-run", "snapshot", "archive", "topic-config", "extract-entities",
                     "cloud-run", "runs")
 KNOWLEDGE_PREFIXED = ("entities", "clusters", "run", "wiki")
@@ -33,13 +31,10 @@ def _leaves(names) -> Tree:
 
 
 def route_tree() -> Tree:
-    from papyrus.operator.group_commands import PROCEDURES_COMMANDS, REPORTING_COMMANDS, RESEARCH_COMMANDS, SECTIONS_COMMANDS
+    from papyrus.operator.group_commands import SECTIONS_COMMANDS
     from papyrus_content.figures.cli import route_tree as figures_route_tree
     from papyrus_content.guidelines.cli import route_tree as guidelines_route_tree
-    from papyrus_content.announcements.cli import route_tree as announcements_route_tree
-    from papyrus_content.agent_definitions.cli import route_tree as agents_route_tree
     from papyrus_content.rating_cli import route_tree as ratings_route_tree
-    from papyrus_content.handoff_cli import route_tree as handoffs_route_tree
     from papyrus_content.figures.design_system_cli import route_tree as design_system_route_tree
     from papyrus_content.images.cli import route_tree as images_route_tree
     from papyrus.pod.cli import route_tree as pod_route_tree
@@ -55,12 +50,8 @@ def route_tree() -> Tree:
         knowledge[prefix] = _leaves(name[len(prefix) + 1:] for name in knowledge_names if name.startswith(prefix + "-"))
     tree: Tree = {
         "references": _leaves({*REFERENCE_EXTRAS, *ported_commands("references")}),
-        "assignments": _leaves({*ASSIGNMENT_EXTRAS, *ported_commands("assignments")}),
         "knowledge": knowledge,
-        "reporting": _leaves(REPORTING_COMMANDS),
-        "research": _leaves(RESEARCH_COMMANDS),
         "sections": _leaves(SECTIONS_COMMANDS),
-        "procedures": {**_leaves(PROCEDURES_COMMANDS), "policy": _leaves(ported_commands("policy"))},
         "analysis": {**_leaves(ported_commands("analysis")), "test": _leaves(ported_commands("test"))},
         "ops": {
             "content": _leaves(ported_commands("content")),
@@ -73,13 +64,9 @@ def route_tree() -> Tree:
         "site": {"google-secrets": {}},
         "publication": {"init": {}},
         "editorial": _leaves({*ported_commands("editorial"), "context"}),
-        "monitors": {},
         "images": images_route_tree(),
         "guidelines": guidelines_route_tree(),
-        "agents": agents_route_tree(),
-        "announcements": announcements_route_tree(),
         "ratings": ratings_route_tree(),
-        "handoffs": handoffs_route_tree(),
         "figures": figures_route_tree(),
         "design-system": design_system_route_tree(),
         "pod": pod_route_tree(),
@@ -187,7 +174,7 @@ def _print_parser_command_help(path: list[str]) -> bool:
     """The argparse usage of `references list` and friends, where the group has a parser."""
     from papyrus.operator import help_text
 
-    builders = {"references": help_text.build_references_parser, "assignments": help_text.build_assignments_parser,
+    builders = {"references": help_text.build_references_parser,
                 "knowledge": help_text.build_knowledge_parser, "editorial": help_text.build_editorial_parser}
     builder = builders.get(path[0])
     if builder is None or len(path) != 2:
@@ -211,14 +198,6 @@ def answer_help(args: list[str]) -> int | None:
     if not words:
         print(TOP_LEVEL_HELP)
         return 0
-    if words[0] == "monitors":
-        # argparse owns monitors: its --help prints and exits before any command runs.
-        from papyrus_content.monitoring_commands import command as monitor_command
-
-        try:
-            return monitor_command([*words[1:], "--help"])
-        except SystemExit as stop:
-            return int(stop.code or 0)
     resolved, unknown = _resolve(words)
     if unknown is not None:
         if resolved:

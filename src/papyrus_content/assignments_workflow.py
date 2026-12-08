@@ -286,11 +286,11 @@ def create_research_assignment(client: PapyrusGraphQLAuthoringClient, options: d
                 if tavily_deep
                 else f"poetry run papyrus assignments research-multi {assignment_id}"
                 if multi_search
-                else f"poetry run papyrus assignments run-research --assignment {assignment_id} "
+                else f"poetry run papyrus assignments run --assignment {assignment_id} "
                 f"--corpus-key {corpus_key} --research-mode {research_mode}"
             )
             if apply
-            else f"poetry run papyrus assignments create-research --title {json.dumps(title)} "
+            else f"poetry run papyrus assignments create <story> --kind research --title {json.dumps(title)} "
             f"--type {assignment_type_key} "
             f"--section {section_key or '<section-key>'} --corpus-key {corpus_key} "
             f"--research-mode {research_mode}"
@@ -425,10 +425,10 @@ def create_reporting_assignment(client: PapyrusGraphQLAuthoringClient, options: 
         "corpusKey": corpus_key,
         "changes": _count_delta(changes, "action"),
         "next": (
-            f"poetry run papyrus assignments run-reporting --assignment {assignment_id} "
+            f"poetry run papyrus assignments run --assignment {assignment_id} "
             f"--corpus-key {corpus_key}"
             if apply
-            else f"poetry run papyrus assignments create-reporting --title {json.dumps(title)} "
+            else f"poetry run papyrus assignments create <story> --kind reporting --title {json.dumps(title)} "
             f"--section {section_key or '<section-key>'} --corpus-key {corpus_key}"
         ),
     }
@@ -1290,7 +1290,7 @@ def intake_research_packet_proposals(client: PapyrusGraphQLAuthoringClient, opti
             "blockedReason": blocked_reason,
             "next": f"Review blocked reason on research packet {selected['message']['id']}"
             if blocked_reason
-            else f"poetry run papyrus assignments run-research --assignment {assignment_id} --research-mode source_discovery --max-evidence-items 20",
+            else f"poetry run papyrus assignments run --assignment {assignment_id} --research-mode source_discovery --max-evidence-items 20",
         }
     corpus_config, classifier_id = intake_corpus(client, corpus_key, options.get("config"))
     catalog_payload = json.loads(catalog_path.read_text(encoding="utf-8"))
