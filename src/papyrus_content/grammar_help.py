@@ -64,6 +64,8 @@ def _describe(verb: Verb, name: str, rule: dict, required: bool, surface: str = 
         kind = "true or false"
     elif rule["type"] == "integer":
         kind = _range(rule)
+    elif rule["type"] == "number":   # ranked discovery (PPY-388a28): --min-prediction
+        kind = f"a number from {rule['minimum']} to {rule['maximum']}" if "minimum" in rule and "maximum" in rule else "a number"
     elif "enum" in rule:
         kind = "one of " + ", ".join(rule["enum"])
     else:

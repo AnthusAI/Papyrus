@@ -11,7 +11,7 @@ Agents: run `papyrus guide` (or `papyrus guide --list`) for task-first recipes w
 
 Operator groups:
   guide         Print the agent CLI guide (papyrus guide --list; papyrus guide TASK)
-  references    List or show references (local pod or cloud GraphQL); search them by words and meaning (signed in)
+  references    Show references (local pod or cloud GraphQL) and curate them; list and search them with `references list` and `references search` (signed in)
   monitors      Monitoring state (overview, page; signed in, read-only) and Hacker News worker checkpoints
   assignments   List newsroom assignments (cloud) or pod stories (local)
   knowledge     Knowledge query and steering utilities

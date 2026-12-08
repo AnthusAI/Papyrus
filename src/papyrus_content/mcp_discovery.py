@@ -29,7 +29,7 @@ class StaffDiscovery:
     #: The caller's Cognito groups, set by the hosted tools function from the verified ID token. The hosted path refuses a caller with neither ``editor``
     #: nor ``admin``; the command line has no groups to check, because the storage bucket's own access rule decides there.
     groups: frozenset[str] = frozenset()
-    #: A ``SearchDocumentReader`` (or a stand-in); None reads the document the function's environment names, else the signed-in person's bucket.
+    #: A ``SearchDocumentReader`` (or a stand-in), set by the hosted tools function; None reads the signed-in person's storage bucket (the command line).
     search_store: Any = None
 
     def story_list(self, principal, *, stage=None, status=None, type=None, section=None, minStars=None, since=None, includeArchived=False, language=None,
@@ -56,9 +56,9 @@ class StaffDiscovery:
         from .editorial_context import find_section
         from .mcp_tools import InvalidArgument, SearchNotBuilt, ToolForbidden
         from .search_document.query import discover
-        from .search_document.store import reader_for_cli, reader_from_environment
+        from .search_document.store import reader_for_cli
 
-        store = self.search_store or reader_from_environment()
+        store = self.search_store   # the hosted tools function sets it (its environment's reader) and the caller's groups
         if store is None:
             store = reader_for_cli()   # the command line: the storage bucket's access rule decides who may read
         elif not principal.is_operator and not ({group.lower() for group in claim_groups(self.groups)} & STAFF_GROUPS):
