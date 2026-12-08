@@ -146,6 +146,11 @@ export function ciReceiptGateCommands(config: AmplifyAppShellSiteConfig): string
   ];
 }
 
+// The pip trees the backend's Python functions are bundled from (amplify/functions/shared/python-bundle.ts). Every build installs the same pinned
+// Papyrus wheel for 30-odd functions; with this directory kept in the build cache the installs run once per Papyrus version, not once per function per build.
+export const BUNDLE_CACHE_DIRECTORY = ".papyrus-bundle-cache";
+const BUNDLE_CACHE_EXPORT = `export PAPYRUS_BUNDLE_CACHE_DIR="$PWD/${BUNDLE_CACHE_DIRECTORY}"`;
+
 const DEPLOY_STACK_IN_BUILD = "npx papyrus-infra deploy --site infra/site.json --only-branch main";
 
 export function cmsProductionBuildSpec(config: AmplifyAppShellSiteConfig): string {
@@ -161,6 +166,7 @@ export function cmsProductionBuildSpec(config: AmplifyAppShellSiteConfig): strin
         ...ciReceiptGateCommands(config),
         NPM_CLEAN_INSTALL,
         ...deployStackCommands,
+        BUNDLE_CACHE_EXPORT,
         // One pass per cost tag wave until the tags are complete (amplify/cost-tag-waves.ts); one pass after that.
         "npx papyrus-infra backend-deploy",
         ...procedureSyncCommands(config),
@@ -176,7 +182,7 @@ export function cmsProductionBuildSpec(config: AmplifyAppShellSiteConfig): strin
         ...(config.frontend === "pretext" ? [RUNTIME_OUTPUTS_COPY] : []),
       ],
       ".next",
-      [".next/cache/**/*", ".npm/**/*"],
+      [".next/cache/**/*", ".npm/**/*", `${BUNDLE_CACHE_DIRECTORY}/**/*`],
     ),
   ].join("\n") + "\n";
 }
