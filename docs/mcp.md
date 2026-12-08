@@ -16,12 +16,12 @@ A site on the app shell turns MCP on in the `cms` block of its `site.json`, the 
 }
 ```
 
-Optional `"apps": true` sets `PAPYRUS_MCP_APPS` and `"referenceSingleTenant": true` sets `PAPYRUS_MCP_REFERENCE_SINGLE_TENANT` (see below; leave both off unless needed). The app-shell stack then sets these on the production branch:
+Optional `"apps": true` sets `PAPYRUS_MCP_APPS`, `"referenceSingleTenant": true` sets `PAPYRUS_MCP_REFERENCE_SINGLE_TENANT` and `"unifiedTools": true` sets `PAPYRUS_MCP_UNIFIED_TOOLS` (see below; leave all three off unless needed). The app-shell stack then sets these on the production branch:
 
 - `PAPYRUS_ENABLE_MCP=true`
 - `PAPYRUS_MCP_INVOKER_ROLE_ARN`: this app's own compute role, resolved by the stack, exactly like the CLI invoker. Nobody types an ARN or an account ID, and none is stored in Git.
 - `PAPYRUS_MCP_OAUTH_CLIENTS`: the JSON of `oauthClients`.
-- `PAPYRUS_MCP_APPS` and `PAPYRUS_MCP_REFERENCE_SINGLE_TENANT`, only when their flags are true.
+- `PAPYRUS_MCP_APPS`, `PAPYRUS_MCP_REFERENCE_SINGLE_TENANT` and `PAPYRUS_MCP_UNIFIED_TOOLS`, only when their flags are true.
 
 These keys are managed by the template, so they cannot also be set in `cms.environment`. Validation refuses: an empty client ID, a client with no redirect, a redirect that is not an exact HTTPS URL (or HTTP on `127.0.0.1`, `[::1]` or `localhost`), any wildcard, credentials or fragment in a redirect, and `enabled: true` with no console origin. MCP is served from `<console origin>/api/mcp`, so the site must set `cms.consoleOrigin` (a console on its own host, which also needs `cms.siteOrigin`), or, when the console is served from the site host, `cms.siteOrigin` or `cms.domainName`. The session sealing secret (`PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER`) is already set by the stack for sites with Prospectus accounts.
 
@@ -94,6 +94,30 @@ The implementation is stateless Streamable HTTP: POST requests and notifications
 With both, the site backend passes the switch and the declaration to the tools function, and the switch plus the declaration to the category-action function, which takes the tenant and the one-publication fact from the request's tenant context (`currentTenantContext().singlePublication`, built from the declaration by the shared tenant-context builder, true only on a dedicated stack that carries a tenant); the tools function then offers `references_show`, `references_search`, `references_decide` and `references_set-stars` (and no other Reference tool; a backend that declares one publication but has no switch offers only the two reads) and the function scopes each decision to the backend's tenant: a Reference stamped for another tenant is refused, the write is conditioned on the backend's tenant, and a row written before rows were stamped is the one publication's own. `references_show` and `references_search` return, for each Reference, `lineageId`, `id` (the `expectedCurrentVersionId` of the write tools), `updatedAt` (also `revision`: the `expectedRevision`), `starRating`, `curationStatus`, `sourceUri`, `title` and the Cyclotron's prediction (`predictedAcceptProbability`, `predictionDecidedAt`). `references_search` matches the phrase in any letter case in the title and the source address, reads pages until `limit` matches are found (an empty page does not end it), leaves out rows stamped for another tenant, and, like `stories_search`, returns `partial: true` with a `nextToken` when its 10-second budget runs out. Without the declaration the site backend stops the build (`MCP Reference decisions on a backend with PAPYRUS_TENANT_ID need PAPYRUS_SINGLE_PUBLICATION_BACKEND=true`) and the tools function offers no Reference tool. A shared stack is refused. Whoever adds a second publication to the backend removes both the declaration and the switch first.
 
 **Lineage guard.** A Reference version is made by writing the next version's row (`<lineage>-v<n+1>`, current) and then marking the old row superseded, so for a moment the old row still reads current. The decision therefore commits as one DynamoDB transaction: the conditional update of the row the card showed (current, same lineage, same revision, the backend's tenant) together with a check that the next version's row does not exist. A creator that wrote the next version first makes the decision fail as `stale_revision`; the function's role may use only `UpdateItem` and `ConditionCheckItem` on the Reference table, and only inside `TransactWriteItems`. A creator that writes the next version after the decision leaves the old row superseded; the read-back after the write finds the decided row is no longer the lineage's one current version and reports `stale_revision`, so the agent re-reads and decides again from the new card. A function with no Reference table configured refuses the decision; there is no unguarded path. Code: `amplify/functions/category-action/reference-lineage-guard.ts`; tests: `scripts/test-reference-review-api.ts`.
+
+## Unified tools (papyrus, papyrus_write)
+
+With `"unifiedTools": true` the tools service lists two more tools beside the named ones. Both speak one command grammar, `<group> [<sub-noun>] <verb> [<id>] [--flag value]`: `papyrus` runs the commands that read and `papyrus_write` runs the commands that change something. The named tools and the CLI are unchanged, and with the flag off the tool list is exactly what it was.
+
+Input, on both tools: `command` (one line, split with shell quoting rules but never run by a shell, at most 4000 characters) or `argv` (a list of words), never both; `body` for Markdown, which fills the command's text argument (`stories save-revision` takes it); and an optional `site`, equal to `--site`. With no `command` or `argv` the tool answers `help`.
+
+Every answer is an envelope. Success is `{ok: true, result}`. Failure is `{ok: false, error: {code, message, usage}}` with `isError` set, where `usage` is the exact line to correct the call. Codes: `invalid_command`, `unknown_command`, `unknown_flag`, `missing_argument`, `invalid_argument`, `unknown_topic`, `unavailable`, `wrong_tool`, `unknown_site`, `invalid_request` and `forbidden`, plus the named tools' `not_found` and `stale_revision`.
+
+- A command that reads, sent to `papyrus_write`, or the reverse, is refused with `wrong_tool` naming the right tool. `papyrus_write` is listed only if some write command is available.
+- A command runs the same handler, with the same arguments, as its named tool, so a command is offered only where its named tool is: tenant gating and the story and Reference switches apply unchanged, and help hides what the site does not offer. A hidden command answers `unavailable`.
+- `help`, `<group> --help` and `<group> <verb> --help` give three layers of help; `guide --list` and `guide <topic>` serve the workflow guides in `src/papyrus_content/data/guides`. Both work on either tool.
+- `--site` may name the site's host (`PAPYRUS_SITE_HOST`) or its id (`PAPYRUS_SITE_ID`); the deployment sets both. Any other value is refused with `unknown_site`.
+- A command's old name (`references decide`) is answered with a hint to the new one and is never run.
+- Reader identities do not get these tools; they keep `reader_comment` and `reader_submit`.
+
+The companion skill, [`src/papyrus_content/data/skills/papyrus/SKILL.md`](../src/papyrus_content/data/skills/papyrus/SKILL.md), tells an agent how to use them.
+
+### Sites
+
+`sites list` and `today` are words of the grammar on `papyrus`, and neither is a named tool: the commands are registered with `named_tool=False`, so they never appear in the tool list and `call_tool` refuses them by name. Both stay offered on every backend, including a tenant-scoped one.
+
+- `sites list` answers from what the server already holds and reads nothing from the site. A server is bound to one site, so the list holds that one site: `id` (the tenant, else the site's host, else its site id), `name` (the publication name, else the host), `domain`, the caller's `role` (the highest of admin, editor, curator and member, read from the verified token's tenant claims or Cognito groups; it describes access and never grants it), and `default: true`. Another `--site` is `unknown_site`. A shared server, once it serves a grant per site, will list the grant's one site the same way; one connection across many sites is a later milestone.
+- `today` runs the site's `todayOverview` with the caller's own token, so only editors and admins get it. `--day`, `--time-zone` and `--runs` are the arguments; the runs of each responsibility are left out unless `--runs` is given. The server answers `forbidden` for a caller who is not on staff and `unavailable` when Today cannot be read.
 
 ## One command registry for the CLI and the MCP server
 

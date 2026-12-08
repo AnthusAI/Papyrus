@@ -26,7 +26,7 @@ def tool_names_the_service_lists(principal, **adapters):
 
 def test_the_tool_list_is_exactly_the_registry_for_each_audience():
     staff = StaffReads(client=object())
-    assert tool_names_the_service_lists(STAFF_PRINCIPAL, staff=staff) == {command.tool_name for command in REGISTRY if command.audience == "staff"}
+    assert tool_names_the_service_lists(STAFF_PRINCIPAL, staff=staff) == {command.tool_name for command in REGISTRY if command.audience == "staff" and command.named_tool}
     assert tool_names_the_service_lists(READER_PRINCIPAL, reader=lambda event: {}) == {command.tool_name for command in REGISTRY if command.audience == "reader"}
 
 
@@ -64,8 +64,13 @@ def test_every_registered_operator_command_is_a_cli_command():
     from papyrus.operator.help_dispatch import route_tree
 
     tree = route_tree()
+    from .command_registry import BY_PATH, GRAMMAR_CLI_ROUTES
+
     for command in REGISTRY:
         if command.route in COMMANDS_THAT_ARE_NOT_OPERATOR_COMMANDS:
+            continue
+        if command.route in GRAMMAR_CLI_ROUTES:   # a migrated group's commands are grammar verbs, not routes of the old dispatch
+            assert any(verb.route == command.route for verb in BY_PATH.values())
             continue
         assert command.command in tree.get(command.group, {}), f"{command.route} is an MCP tool with no CLI command"
 
@@ -81,7 +86,9 @@ def test_a_command_without_a_native_cli_implementation_is_run_through_the_regist
         group, command = route.split(":", 1)
         cli.dispatch(group, command, ["--example", "value"])
     assert [route for route, _ in ran] == sorted(GENERATED_CLI_ROUTES)
-    assert GENERATED_CLI_ROUTES == {command.route for command in REGISTRY if command.cli_available and not command.cli_native}
+    from .command_registry import GRAMMAR_CLI_ROUTES
+
+    assert GENERATED_CLI_ROUTES == {command.route for command in REGISTRY if command.cli_available and not command.cli_native and command.route not in GRAMMAR_CLI_ROUTES}
 
 
 def test_every_tool_argument_is_a_cli_option_and_back():
@@ -355,3 +362,105 @@ def test_no_mcp_tool_is_defined_outside_the_registry_except_the_shrink_only_list
         if re.search(r"^def (\w+_tools|call_\w+_tool)\(", text, re.MULTILINE) or '"inputSchema"' in text:
             defining_tools.add(relative)
     assert defining_tools <= set(UNWIRED_TOOL_TABLES_THAT_ONLY_TESTS_AND_DOCS_USE), sorted(defining_tools - set(UNWIRED_TOOL_TABLES_THAT_ONLY_TESTS_AND_DOCS_USE))
+
+
+# --- the papyrus grammar (PPY-b46a52) ---------------------------------------------------------------------------------------------------------------
+
+NEW_NAMES = {
+    "references:search": ["references search"], "references:show": ["references show"],
+    "references:concept-search": ["knowledge concepts search"], "references:concept-get": ["knowledge concepts show"],
+    "stories:search": ["stories search"], "stories:show": ["stories show"], "stories:versions": ["stories list-versions"],
+    "stories:evidence": ["stories list-evidence"], "stories:next": ["stories next-steps"],
+    "assignments:list": ["assignments list"], "assignments:show": ["assignments show"],
+    "stories:save-draft": ["stories save-revision"], "references:decide": ["references approve", "references reject"],
+    "references:set-stars": ["references set-rating"], "stories:set-stars": ["stories set-rating"],
+    "reviews:list": ["reviews list"], "reviews:show": ["reviews show"], "reviews:answer": ["reviews answer"],
+    "stories:request-publish": ["stories request-publish"],
+    "today:show": ["today"], "sites:list": ["sites list"],
+}
+
+
+def test_every_staff_command_has_a_grammar_verb_and_reader_commands_have_none():
+    from .command_registry import GRAMMAR, VERBS_BY_ROUTE
+
+    assert {command.route for command in REGISTRY if command.audience == "staff"} == set(VERBS_BY_ROUTE)
+    assert not {"reader:comment", "reader:submit"} & set(VERBS_BY_ROUTE)
+    assert len(GRAMMAR) == 22
+
+
+def test_the_new_name_table():
+    from .command_registry import VERBS_BY_ROUTE
+
+    assert {route: [verb.words for verb in verbs] for route, verbs in VERBS_BY_ROUTE.items()} == NEW_NAMES
+
+
+def test_grammar_words_are_unique_plain_english_and_use_declared_groups_stages_and_sub_nouns():
+    from .command_registry import BY_PATH, GRAMMAR, GROUPS, GROUPS_BY_NAME, JOBS
+
+    assert len(BY_PATH) == len(GRAMMAR)
+    assert len({group.name for group in GROUPS}) == len(GROUPS) and all(group.job in JOBS for group in GROUPS)
+    for group in GROUPS:
+        assert len(group.summary) <= 72 and re.fullmatch(r"[a-z]+", group.name)
+    for verb in GRAMMAR:
+        group = GROUPS_BY_NAME[verb.noun]
+        assert all(re.fullmatch(r"[a-z]+(-[a-z]+)*", word) for word in verb.path), verb.words
+        assert verb.stage in group.stages and (verb.sub_noun == "" or verb.sub_noun in group.sub_nouns)
+        assert len(verb.summary) <= 72 and verb.examples
+
+
+def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
+    from .command_registry import EDITORIAL, GRAMMAR
+
+    for verb in GRAMMAR:
+        assert verb.lane == EDITORIAL
+        assert verb.access == ("read" if verb.command.writes == "reads" else "write")
+    assert {verb.words for verb in GRAMMAR if verb.access == "write"} == {
+        "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish"}
+
+
+def test_every_tool_argument_is_a_positional_a_fixed_value_or_exactly_one_flag():
+    from .command_registry import GRAMMAR
+
+    for verb in GRAMMAR:
+        properties = verb.command.schema_for(False)["properties"]
+        flags = verb.flag_spellings()
+        positional = {item.name for item in verb.positionals}
+        for name in properties:
+            owners = (name in positional) + (name in verb.fixed) + sum(1 for target in flags.values() if target == name and name not in positional)
+            assert owners == 1, (verb.words, name)
+        for name in verb.required:
+            assert name in properties
+        assert set(verb.fixed) <= set(properties)
+        assert len(set(flags)) == len(flags)
+
+
+def test_help_and_summaries_use_the_new_vocabulary():
+    from .command_registry import GRAMMAR
+
+    for verb in GRAMMAR:
+        for text in (verb.summary, verb.help):
+            assert not re.search(r"\b[a-z]+_[a-z-]+\b", text), (verb.words, text)
+            assert not re.search(r"\b[a-z]+[A-Z]\w*\b", text), (verb.words, text)
+
+
+def test_every_example_guide_and_skill_command_parses():
+    from importlib import resources
+
+    from .command_grammar import Run, parse_command, tokenize
+    from .command_registry import GRAMMAR
+
+    def parses(line, body=None):
+        parsed = parse_command(tokenize(line), body=body)
+        return parsed
+
+    for verb in GRAMMAR:
+        for example in verb.examples:
+            parsed = parses(example, "Text" if verb.body else None)
+            assert isinstance(parsed, Run) and parsed.verb is verb, example
+    data = resources.files("papyrus_content").joinpath("data")
+    texts = [entry.read_text(encoding="utf-8") for entry in data.joinpath("guides").iterdir()] + [data.joinpath("skills", "papyrus", "SKILL.md").read_text(encoding="utf-8")]
+    fenced = [line for text in texts for block in re.findall(r"```\n(.*?)```", text, re.S) for line in block.splitlines() if line.startswith("papyrus ")]
+    assert len(fenced) >= 15
+    for line in fenced:
+        parsed = parses(line, "Text" if "save-revision" in line else None)
+        assert isinstance(parsed, Run) or parsed is not None, line

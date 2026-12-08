@@ -1,0 +1,191 @@
+import pytest
+
+from .command_grammar import parse_command, tokenize
+from .command_registry import BY_TOOL_NAME, GRAMMAR, REGISTRY, STAFF
+from .mcp_tools import Principal, StaffReads, ToolForbidden, call_tool, list_tools
+
+PRINCIPAL = Principal("staff", "someone", is_agent=True)
+READER = Principal("reader", "someone", site_subject="reader-1")
+
+
+class Recorder(StaffReads):
+    """A staff adapter whose handlers only record the call they receive."""
+
+    def __init__(self, unified=True):
+        super().__init__(client=object())
+        self.calls = []
+        self.unified_tools = unified
+        self.site_names = frozenset({"news.example", "news-site"})
+
+
+def _handler(name):
+    def record(self, principal, **arguments):
+        self.calls.append((name, arguments))
+        return {"handled": name}
+    return record
+
+
+for _command in REGISTRY:
+    if _command.audience == STAFF:
+        setattr(Recorder, _command.handler, _handler(_command.handler))
+
+
+def run(staff, tool, **arguments):
+    return call_tool(PRINCIPAL, tool, arguments, staff=staff)
+
+
+def names(staff):
+    return [tool["name"] for tool in list_tools(PRINCIPAL, staff=staff)]
+
+
+def test_unified_tools_are_listed_only_when_the_flag_is_on():
+    assert "papyrus" not in names(Recorder(unified=False))
+    assert names(Recorder())[-2:] == ["papyrus", "papyrus_write"]
+    assert names(Recorder(unified=False)) == [command.tool_name for command in REGISTRY if command.audience == STAFF and command.named_tool]
+    with pytest.raises(ToolForbidden):
+        run(Recorder(unified=False), "papyrus", command="help")
+    with pytest.raises(ToolForbidden):
+        call_tool(READER, "papyrus", {"command": "help"}, staff=None, reader=lambda event: {})
+    assert "papyrus" not in [tool["name"] for tool in list_tools(READER, reader=lambda event: {})]
+
+
+def test_papyrus_is_read_only_annotated_and_papyrus_write_is_not():
+    tools = {tool["name"]: tool for tool in list_tools(PRINCIPAL, staff=Recorder())}
+    assert tools["papyrus"]["annotations"] == {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
+    assert tools["papyrus_write"]["annotations"]["readOnlyHint"] is False
+    assert tools["papyrus_write"]["annotations"]["destructiveHint"] is True
+    assert tools["papyrus"]["inputSchema"]["additionalProperties"] is False
+
+
+def test_papyrus_write_is_not_listed_when_no_write_command_is_available():
+    staff = Recorder()
+    staff.available_tools = frozenset(command.tool_name for command in REGISTRY if command.audience == STAFF and command.writes == "reads")
+    assert names(staff)[-1] == "papyrus"
+    assert "papyrus_write" not in names(staff)
+
+
+def test_papyrus_refuses_a_write_and_names_papyrus_write():
+    staff = Recorder()
+    answer = run(staff, "papyrus", command="references approve r1 --version-id v --revision t")
+    assert answer["ok"] is False
+    assert answer["error"]["code"] == "wrong_tool"
+    assert answer["error"]["message"] == "papyrus references approve writes. Run it with papyrus_write."
+    assert answer["error"]["usage"].startswith("papyrus references approve <id>")
+    assert staff.calls == []
+
+
+def test_papyrus_write_refuses_a_read_and_names_papyrus():
+    answer = run(Recorder(), "papyrus_write", command="stories show s1")
+    assert (answer["error"]["code"], answer["error"]["message"]) == ("wrong_tool", "papyrus stories show reads. Run it with papyrus.")
+
+
+def test_help_and_guide_answer_on_both_tools():
+    for tool in ("papyrus", "papyrus_write"):
+        assert run(Recorder(), tool, command="help")["result"]["text"].startswith("Papyrus: one command per call.")
+        assert run(Recorder(), tool)["ok"] is True
+        assert {topic["name"] for topic in run(Recorder(), tool, command="guide --list")["result"]["topics"]} >= {"getting-started"}
+        assert run(Recorder(), tool, argv=["guide", "getting-started"])["result"]["topic"] == "getting-started"
+        assert run(Recorder(), tool, command="stories show --help")["result"]["text"].startswith("papyrus stories show <id>")
+
+
+def _example_run(verb):
+    return parse_command(tokenize(verb.examples[0]), body="Story text" if verb.body else None)
+
+
+@pytest.mark.parametrize("verb", GRAMMAR, ids=lambda verb: verb.words)
+def test_each_verb_calls_the_same_handler_with_the_same_arguments_as_its_named_tool(verb):
+    arguments = _example_run(verb).arguments
+    unified, named = Recorder(), Recorder()
+    tool = "papyrus" if verb.access == "read" else "papyrus_write"
+    answer = run(unified, tool, command=verb.examples[0], **({"body": "Story text"} if verb.body else {}))
+    call_tool(PRINCIPAL, verb.command.tool_name, arguments, staff=named, via_grammar=True)
+    assert answer == {"ok": True, "result": {"handled": verb.command.handler}}
+    assert unified.calls == named.calls == [(verb.command.handler, arguments)]
+
+
+def test_approve_and_reject_send_accept_and_reject_to_the_decide_handler():
+    staff = Recorder()
+    run(staff, "papyrus_write", command="references approve r1 --version-id v --revision t")
+    run(staff, "papyrus_write", argv=["references", "reject", "r1", "--version-id", "v", "--revision", "t", "--note", "no"])
+    assert [(name, arguments["decision"]) for name, arguments in staff.calls] == [("reference_decide", "accept"), ("reference_decide", "reject")]
+
+
+def test_a_command_not_offered_as_a_named_tool_is_not_runnable_through_either_tool():
+    staff = Recorder()
+    staff.available_tools = frozenset(staff.available_tools - {"stories_save-draft", "references_search"})
+    answer = run(staff, "papyrus_write", command="stories save-revision s1 --version-id v --reason r", body="x")
+    assert (answer["error"]["code"], answer["error"]["message"]) == ("unavailable", "papyrus stories save-revision is not available on this site.")
+    assert run(staff, "papyrus", command="references search x")["error"]["code"] == "unavailable"
+    text = run(staff, "papyrus", command="stories --help")["result"]["text"]
+    assert "save-revision" not in text and "request-publish" in text
+    assert "search" not in run(staff, "papyrus", command="references --help")["result"]["text"]
+    assert staff.calls == []
+
+
+def test_parse_errors_use_the_envelope_with_usage():
+    answer = run(Recorder(), "papyrus", command="stories shw s1")
+    assert answer["ok"] is False and set(answer["error"]) == {"code", "message", "usage"}
+    assert answer["error"]["code"] == "unknown_command" and answer["error"]["usage"].startswith("papyrus stories <")
+    assert run(Recorder(), "papyrus", command="stories show")["error"]["message"] == "Missing <id>."
+
+
+def test_command_and_argv_together_and_unknown_input_keys_are_invalid_requests():
+    for arguments in ({"command": "help", "argv": ["help"]}, {"command": "help", "tenant": "x"}, {"command": 3}, {"argv": [1]}, {"site": ""}, {"body": 5}):
+        answer = run(Recorder(), "papyrus", **arguments)
+        assert answer["error"]["code"] == "invalid_request", arguments
+        assert answer["error"]["usage"] == "papyrus help"
+    assert call_tool(PRINCIPAL, "papyrus", [], staff=Recorder())["error"]["code"] == "invalid_request"
+
+
+def test_site_must_match_the_server_site():
+    staff = Recorder()
+    assert run(staff, "papyrus", command="stories show s1", site="News.Example.")["ok"] is True
+    assert run(staff, "papyrus", command="stories show s1 --site news-site")["ok"] is True
+    other = run(staff, "papyrus", command="stories show s1", site="other.example")
+    assert (other["error"]["code"], other["error"]["message"]) == ("unknown_site", "This server serves news-site only; omit --site.")
+    staff.site_names = frozenset()
+    assert run(staff, "papyrus", command="help --site x")["error"]["message"] == "This server serves one site; omit --site."
+
+
+def test_a_failure_from_the_site_carries_the_commands_usage_line():
+    class Stale(Recorder):
+        def reference_decide(self, principal, **arguments):
+            raise ValueError("stale_revision: changed")
+
+    with pytest.raises(ValueError) as raised:
+        run(Stale(), "papyrus_write", command="references approve r1 --version-id v --revision t")
+    assert raised.value.papyrus_usage.startswith("papyrus references approve <id> --version-id VALUE")
+
+
+def test_tool_descriptions_stay_within_the_layer_0_budget():
+    for tool in list_tools(PRINCIPAL, staff=Recorder()):
+        if tool["name"] in ("papyrus", "papyrus_write"):
+            assert len(tool["description"].split()) <= 200, tool["name"]
+    papyrus = next(tool for tool in list_tools(PRINCIPAL, staff=Recorder()) if tool["name"] == "papyrus")
+    assert "knowledge (The newsroom's shared knowledge)" in papyrus["description"]
+
+
+# --- sites list and today (PPY-ad528a) ---------------------------------------------------------------------------------------------------------
+
+def test_sites_list_returns_the_one_server_site():
+    from .navigation_commands import SiteEntry
+
+    staff = Recorder()
+    staff.sites_list = lambda principal: {"sites": [SiteEntry("news", "The News", "news.example", "editor", True).card()], "count": 1}
+    answer = run(staff, "papyrus", command="sites list")
+    assert answer == {"ok": True, "result": {"count": 1, "sites": [{"id": "news", "name": "The News", "domain": "news.example", "role": "editor", "default": True, "signedIn": True}]}}
+    assert run(staff, "papyrus", command="sites list", site="other.example")["error"]["code"] == "unknown_site"
+
+
+def test_today_runs_through_the_read_tool():
+    staff = Recorder()
+    assert run(staff, "papyrus", argv=["today", "--day", "2026-12-07", "--time-zone", "UTC", "--runs"])["result"] == {"handled": "today"}
+    assert staff.calls == [("today", {"day": "2026-12-07", "timeZone": "UTC", "runs": True})]
+    assert run(staff, "papyrus_write", command="today")["error"]["code"] == "wrong_tool"
+
+
+def test_new_commands_are_not_listed_as_named_tools():
+    listed = names(Recorder())
+    assert "sites_list" not in listed and "today_show" not in listed
+    text = run(Recorder(), "papyrus", command="help")["result"]["text"]
+    assert "  today " in text and "  sites " in text

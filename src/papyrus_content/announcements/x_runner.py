@@ -23,7 +23,7 @@ from .attempts import AccountWorker, HandoffBlocked, NotReleasable
 from .deliveries import Deliveries
 from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
 from .rules import OFF, ON, PAUSE_BUDGET, SYSTEM, post_price, view
-from .settings import spacing_minutes
+from .pacing import for_delivery
 from .spend import SpendLedger
 from .withdrawals import Withdrawals
 from .x_channel import CHANNEL, XChannel
@@ -149,9 +149,9 @@ class XRunner:
         if row is None or row["channel"] != CHANNEL:
             raise RecordError(f"There is no X Delivery {delivery}.")
         now = now or now_iso()
-        return self._after(self._worker(row, now).settle(delivery, by=self.by, now=now))
+        return self._after(self._worker(row, now, new_attempt=False).settle(delivery, by=self.by, now=now))
 
-    def _worker(self, row: Mapping[str, Any], now: str) -> AccountWorker:
+    def _worker(self, row: Mapping[str, Any], now: str, *, new_attempt: bool = True) -> AccountWorker:
         def before_submit(locked_row: Mapping[str, Any]) -> None:
             if supersedes := locked_row.get("supersedes"):
                 old = self.deliveries.get(supersedes)
@@ -160,8 +160,9 @@ class XRunner:
 
         transport = _GuardedTransport(self.channel, guard=self.link_guard, before_submit=before_submit,
                                       require_image=lambda: self.control.settings.read().get("requireNativeImage") is True)
-        return AccountWorker(self.deliveries, transport, CHANNEL, row["accountId"],
-                             spacing_minutes=spacing_minutes(self.control.settings.read(), CHANNEL, row["accountId"]), posts=self.control.ledger)
+        pacing = for_delivery(self.control.settings.read(), CHANNEL, row["accountId"], row, self.deliveries.client) if new_attempt else None
+        return AccountWorker(self.deliveries, transport, CHANNEL, row["accountId"], posts=self.control.ledger,
+                             spacing_minutes=pacing.minutes if pacing else None, pacing_groups=pacing.groups if pacing else None)
 
     def _after(self, written: dict[str, Any]) -> dict[str, Any]:
         """A refusal for the budget also pauses announcements, with the reason, and tells the editors."""

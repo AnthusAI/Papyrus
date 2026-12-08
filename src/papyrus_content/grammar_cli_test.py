@@ -1,0 +1,356 @@
+import dataclasses
+import io
+import json
+import sys
+
+import pytest
+
+from . import grammar_cli, grammar_help, mcp_tools, navigation_commands, site_selection
+from .cli_user_auth import SiteRequired
+from .command_grammar import CommandLineError, Run, parse_command, usage_line
+from .command_registry import (
+    BY_PATH, CLI_GROUPS, FORMER_BY_WORDS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, LEGACY_ROUTES, OPERATOR_WRITE, Former, Positional, Verb,
+)
+from .navigation_commands import SiteEntry
+
+OVERVIEW = {
+    "state": "ready", "asOf": "2026-12-07T09:00:00Z", "day": "2026-12-07", "timeZone": "UTC", "timeZoneNote": None, "waiting": [], "goingOut": [],
+    "attention": [], "due": [], "overdue": [], "didNotRun": [], "sends": [],
+    "rows": [{"key": "responsibility:edit", "kind": "responsibility", "title": "Editing", "automationIds": [], "reasons": {}, "costUsd": 0.5, "costKnownRuns": 1,
+              "costUnknownRuns": 0, "counts": {"acted": 1, "nothing": 0, "asked": 0, "failed": 0, "unknown": 0, "notFinished": 0, "beforeOutcomes": 0},
+              "runs": [{"runId": "run-1", "requestedAt": "2026-12-07T08:00:00Z", "outcomeShown": "Did it", "costUsd": 0.5, "error": None}]}],
+    "totals": {"runs": 1, "counts": {"acted": 1, "nothing": 0, "asked": 0, "failed": 0, "unknown": 0, "notFinished": 0, "beforeOutcomes": 0}, "costUsd": 0.5,
+               "costKnownRuns": 1, "costUnknownRuns": 0},
+}
+
+
+class Client:
+    def __init__(self, overview=OVERVIEW):
+        self.overview = overview
+        self.queries = []
+
+    def graphql(self, query, variables=None):
+        self.queries.append(variables)
+        return {"todayOverview": json.dumps(self.overview)}
+
+
+@pytest.fixture(autouse=True)
+def _clean_environment(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_SITE", "")       # restored (removed) after the test, whatever the front end sets
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH", raising=False)
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_ENDPOINT", raising=False)
+
+
+def run(*args, client=None, **options):
+    out, err = io.StringIO(), io.StringIO()
+    status = grammar_cli.run(list(args), client=client, out=out, err=err, **options)
+    return status, out.getvalue(), err.getvalue()
+
+
+def with_verb(monkeypatch, verb):
+    """Offer a made-up verb to the parser, the help and the hosted tool."""
+    from . import command_grammar
+
+    monkeypatch.setitem(BY_PATH, verb.path, verb)
+    for module in (command_grammar, grammar_help, mcp_tools):
+        monkeypatch.setattr(module, "GRAMMAR", (*GRAMMAR, verb))
+
+
+def test_the_grammar_claims_help_guide_and_migrated_groups_only():
+    assert all(grammar_cli.claims(line) for line in ([], ["help"], ["--help"], ["-h"], ["guide", "--list"], ["today"], ["sites", "list"], ["help", "references"]))
+    assert not any(grammar_cli.claims(line) for line in (["references", "list"], ["--version"], ["doctor"], ["login", "x"], ["stories", "pull"]))
+    assert grammar_cli.claims(["--json", "today"]) and grammar_cli.claims(["today", "--body-file", "x.md"])
+
+
+def test_bare_papyrus_prints_layer_1_then_the_groups_not_yet_moved():
+    status, out, _ = run()
+    lines = out.splitlines()
+    assert status == 0 and lines[0].startswith("Papyrus: one command per line: papyrus <group>")
+    assert "  today " in out and "  sites " in out
+    assert "Not yet in the new grammar (each answers --help):" in out
+    after = out.split("Not yet in the new grammar (each answers --help):")[1]
+    assert "  references " in after and "  today " not in after and "  guide " not in after
+    assert "Signing in (which lane a command calls the site with):" in after and "Backend selection:" in after
+
+
+def test_help_for_a_group_not_yet_moved_is_the_legacy_help(capsys):
+    assert run("help", "references")[0] == 0
+    assert capsys.readouterr().out.startswith("Usage: papyrus references <command>")
+
+
+def test_group_and_command_help_use_the_cli_surface_wording():
+    status, out, _ = run("sites", "--help")
+    assert status == 0 and "list  [read]" in out
+    status, out, _ = run("today", "--help")
+    assert out.splitlines()[0] == "papyrus today [--day VALUE] [--time-zone VALUE] [--runs]"
+    assert out.splitlines()[1] == "[read] Reads only. Lane: editorial."
+    assert "Run with papyrus." not in out and "--time-zone" in out
+    assert "Papyrus: one command per call" not in run("help")[1]
+    mcp = grammar_help.render_help(("today",), lambda verb: True)
+    assert "[read] Run with papyrus. Lane: editorial." in mcp
+
+
+def test_the_body_argument_is_worded_for_a_shell_on_the_cli_and_for_the_tool_on_mcp():
+    verb = BY_PATH[("stories", "save-revision")]
+    assert "(or --body-file PATH; - reads standard input)" in grammar_help.render_help(verb.path, lambda v: True, surface="cli")
+    assert "(or the tool's body field)" in grammar_help.render_help(verb.path, lambda v: True)
+    assert "Changes the site. Lane: editorial." in grammar_help.render_help(verb.path, lambda v: True, surface="cli")
+
+
+def test_guide_lists_new_topics_and_older_tasks_and_prints_either():
+    status, out, _ = run("guide")
+    assert status == 0 and "Workflow guides" in out and "getting-started" in out and "Older task recipes" in out and "file-reference" in out
+    assert run("guide", "--list")[1] == out
+    assert run("guide", "getting-started")[1].startswith("# ")
+    assert run("guide", "tag-and-link")[1].startswith("## Tag and link")
+    status, _, err = run("guide", "no-such-task")
+    assert status == 2 and "No guide named 'no-such-task'" in err and "file-reference" in err
+
+
+def test_guide_topic_names_do_not_collide():
+    from . import agent_guide
+
+    assert {topic["name"] for topic in grammar_help.guide_topics()}.isdisjoint(name for name, _, _ in agent_guide.sections())
+
+
+def test_json_prints_the_same_envelope_as_the_papyrus_tool():
+    status, out, _ = run("today", "--json", client=Client())
+    assert status == 0
+    staff = mcp_tools.StaffReads(Client())
+    staff.unified_tools = True
+    tool = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "today"}, staff=staff)
+    assert json.loads(out) == tool == {"ok": True, "result": {**OVERVIEW, "rows": [{k: v for k, v in OVERVIEW["rows"][0].items() if k != "runs"}]}}
+    status, out, _ = run("help", "--json")
+    assert json.loads(out)["result"]["text"].startswith("Papyrus: one command per line")
+    assert "topics" in json.loads(run("guide", "--json")[1])["result"]
+
+
+def test_text_output_uses_the_verb_renderer_or_json(monkeypatch):
+    status, out, _ = run("today", client=Client())
+    assert status == 0 and out.startswith("TODAY · 2026-12-07 (UTC)") and "run\t" not in out
+    assert "run\tEditing" in run("today", "--runs", client=Client())[1]
+    monkeypatch.setattr(grammar_cli, "TEXT_RENDERERS", {})
+    assert json.loads(run("today", client=Client())[1])["state"] == "ready"
+
+
+def test_parse_errors_exit_2_with_the_usage_line():
+    status, out, err = run("today", "--dya", "2026-12-07", client=Client())
+    assert status == 2 and out == "" and "Unknown flag '--dya'. Did you mean '--day'?" in err and "Usage: papyrus today [--day VALUE]" in err
+    status, out, _ = run("today", "--dya", "x", "--json", client=Client())
+    assert status == 2 and json.loads(out)["error"]["code"] == "unknown_flag"
+    assert run("today", "--body-file", client=Client())[0] == 2
+
+
+def test_site_flag_after_the_command_conflicting_with_PAPYRUS_SITE_is_refused(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_SITE", "a.example")
+    status, _, err = run("today", "--site", "b.example", client=Client())
+    assert status == 2 and "name different sites" in err
+
+
+def _entries(*names):
+    return [SiteEntry(name, name, f"{name}.example", "editor", index == 0) for index, name in enumerate(names)]
+
+
+def test_several_signed_in_sites_and_no_site_is_refused_with_the_list(monkeypatch):
+    def choose():
+        raise SiteRequired("Several sites are signed in", ["a.example", "b.example"])
+
+    monkeypatch.setattr(site_selection, "choose", choose)
+    status, _, err = run("today")
+    assert status == 2 and "You can work on 2 sites; name one with --site: a.example, b.example." in err and "papyrus today [--day VALUE]" in err and "--site <site>" in err
+    status, out, _ = run("today", "--json")
+    assert json.loads(out)["error"]["code"] == "site_required"
+
+
+def test_site_may_be_named_by_id_or_domain(monkeypatch):
+    from . import graphql_authoring
+
+    monkeypatch.setattr(navigation_commands, "cli_site_entries", lambda: _entries("alpha", "beta"))
+    monkeypatch.setattr(site_selection, "choose", lambda: None)
+    client = Client()
+    monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (client, {}))
+    import os
+
+    for name in ("beta", "beta.example", "https://beta.example"):
+        monkeypatch.setenv("PAPYRUS_SITE", "")
+        assert run("today", "--site", name)[0] == 0
+        assert os.environ["PAPYRUS_SITE"] == "beta.example"
+
+
+def test_unknown_site_names_the_signed_in_sites(monkeypatch):
+    monkeypatch.setattr(navigation_commands, "cli_site_entries", lambda: _entries("alpha", "beta"))
+    status, _, err = run("today", "--site", "gamma")
+    assert status == 2 and "You are not signed in to gamma. Signed in: alpha.example, beta.example. Run papyrus login gamma." in err and "papyrus sites list" in err
+
+
+@pytest.mark.parametrize("lane", ["user", "iam"])
+def test_editorial_verbs_run_with_a_non_operator_principal_on_either_lane(monkeypatch, lane):
+    seen = []
+    monkeypatch.setattr(mcp_tools.StaffReads, "today", lambda self, principal, **arguments: seen.append(principal) or OVERVIEW)
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", lane)
+    assert run("today", client=Client())[0] == 0
+    assert seen[0].is_operator is False and seen[0].kind == "staff"
+
+
+def test_an_operator_write_verb_needs_auth_iam(monkeypatch):
+    verb = Verb("", "sites", "tidy", "Discover", "Tidy up.", "Tidies the runs.", ("papyrus sites tidy",), lane=OPERATOR_WRITE,
+                cli_function="papyrus_content.grammar_cli_test:wrapped")
+    with_verb(monkeypatch, verb)
+    status, _, err = run("sites", "tidy", client=Client())
+    assert status == 1 and "papyrus sites tidy is an operator command. Run it with AWS credentials: papyrus --auth iam sites tidy" in err
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    wrapped.seen.clear()
+    assert run("sites", "tidy", "--dry-run", "x", "--help", client=Client())[0] == 3
+    assert wrapped.seen == [["--dry-run", "x", "--help"]]
+
+
+def wrapped(argv):
+    wrapped.seen.append(argv)
+    return 3
+
+
+wrapped.seen = []
+
+
+def test_a_cli_function_verb_has_help_and_is_never_a_hosted_command(monkeypatch):
+    verb = Verb("", "sites", "tidy", "Discover", "Tidy up.", "Tidies the runs.", ("papyrus sites tidy --all",), lane=OPERATOR_WRITE,
+                cli_function="grammar_cli_test:wrapped")
+    with_verb(monkeypatch, verb)
+    assert verb.access == "write" and usage_line(verb) == "papyrus sites tidy [FLAGS...]"
+    text = grammar_help.render_help(verb.path, lambda v: True, surface="cli")
+    assert "Lane: operator-write (AWS credentials: papyrus --auth iam)." in text and "Flags: run with --help." in text and "papyrus sites tidy --all" in text
+    parsed = parse_command(["sites", "tidy", "--help", "-x"], cli=True)
+    assert isinstance(parsed, Run) and parsed.arguments == {"argv": ["--help", "-x"]}
+    staff = mcp_tools.StaffReads(object())
+    staff.unified_tools = True
+    assert not mcp_tools._runnable(verb, staff)
+    answer = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus_write", {"command": "sites tidy"}, staff=staff)
+    assert answer["ok"] is False and answer["error"]["code"] == "unavailable"
+    assert "tidy" not in mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "sites --help"}, staff=staff)["result"]["text"]
+
+
+def test_a_cli_function_runs_with_the_module_relative_to_papyrus_content(monkeypatch):
+    verb = Verb("", "sites", "tidy", "Discover", "Tidy up.", "Tidies.", ("papyrus sites tidy",), lane=OPERATOR_WRITE, cli_function="grammar_cli_test:wrapped")
+    with_verb(monkeypatch, verb)
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    monkeypatch.setitem(sys.modules, "papyrus_content.grammar_cli_test", sys.modules[__name__])
+    assert run("sites", "tidy", "a", client=Client())[0] == 3
+
+
+def test_cli_flags_are_accepted_on_the_cli_only(monkeypatch):
+    real = BY_PATH[("stories", "set-rating")]
+    verb = dataclasses.replace(real, cli_flags={"dryRun": "dry-run"})
+    with_verb(monkeypatch, verb)
+    line = ["stories", "set-rating", "s1", "--version-id", "v", "--revision", "r", "--stars", "3", "--dry-run"]
+    assert parse_command(line, cli=True).arguments["dryRun"] is True
+    with pytest.raises(CommandLineError) as refused:
+        parse_command(line)
+    assert refused.value.code == "unknown_flag"
+    assert "[--dry-run]" in usage_line(verb, cli=True) and "--dry-run" not in usage_line(verb)
+    assert "--dry-run  true or false, optional (command line only, never the hosted tools)" in grammar_help.render_help(verb.path, lambda v: True, surface="cli")
+    assert "--dry-run" not in grammar_help.render_help(verb.path, lambda v: True)
+    assert "agent" not in verb.cli_flags and "--agent" not in usage_line(verb, cli=True)
+
+
+def test_an_optional_variadic_positional_is_bracketed_and_may_be_left_out(monkeypatch):
+    verb = dataclasses.replace(BY_PATH[("today",)], positionals=(Positional("day", "when", variadic=True),))
+    with_verb(monkeypatch, verb)
+    assert usage_line(verb) == "papyrus today [<when...>] [--time-zone VALUE] [--runs]"
+    assert parse_command(["today"]).arguments == {}
+    assert parse_command(["today", "2026-12-07"]).arguments == {"day": "2026-12-07"}
+
+
+def test_legacy_routes_of_a_migrated_group_fall_through(monkeypatch):
+    monkeypatch.setattr(grammar_cli, "LEGACY_ROUTE_WORDS", frozenset({("today", "pull")}))
+    monkeypatch.setattr(grammar_help, "LEGACY_ROUTES", {"today": ("pull", "suggest-links")})
+    assert not grammar_cli.claims(["today", "pull", "--x"]) and grammar_cli.claims(["today", "--runs"])
+    text = grammar_help.render_help(("sites",), lambda verb: True, surface="cli")
+    assert "Not yet in the new grammar" not in text
+    monkeypatch.setattr(grammar_help, "LEGACY_ROUTES", {"sites": ("pull", "suggest-links")})
+    text = grammar_help.render_help(("sites",), lambda verb: True, surface="cli")
+    assert text.endswith("Not yet in the new grammar (each answers --help):\n  papyrus sites pull\n  papyrus sites suggest-links")
+    assert "Not yet in the new grammar" not in grammar_help.render_help(("sites",), lambda verb: True)
+
+
+@pytest.mark.parametrize("group, word", [(group, word) for group, words in LEGACY_ROUTES.items() for word in words] or [pytest.param("", "", marks=pytest.mark.skip("no group lists legacy routes yet"))])
+def test_every_legacy_route_still_resolves_in_the_old_dispatch_and_is_not_a_grammar_verb(group, word):
+    from papyrus.operator.help_dispatch import route_tree
+
+    assert word in route_tree().get(group, {}), f"papyrus {group} {word} is listed as legacy but the old dispatch does not know it"
+    assert not any(verb.noun == group and word in (verb.verb, verb.sub_noun) for verb in GRAMMAR)
+
+
+def test_body_file_and_stdin_fill_the_body(monkeypatch, tmp_path):
+    # A group that has moved offers no verb with a body yet, so a moved group's verb stands in for one.
+    with_verb(monkeypatch, dataclasses.replace(BY_PATH[("stories", "save-revision")], noun="sites", sub_noun="", verb="save", examples=("papyrus sites save s1",)))
+    seen = []
+    monkeypatch.setattr(mcp_tools.StaffReads, "story_save_draft", lambda self, principal, **arguments: seen.append(arguments) or {"saved": True})
+    path = tmp_path / "story.md"
+    path.write_text("# Story\n\ntext", encoding="utf-8")
+    base = ["sites", "save", "s1", "--version-id", "v", "--reason", "why"]
+    assert run(*base, "--body-file", str(path), client=Client())[0] == 0
+    monkeypatch.setattr(sys, "stdin", io.StringIO("from stdin"))
+    assert run(*base, "--body-file", "-", client=Client())[0] == 0
+    assert [call["body"] for call in seen] == ["# Story\n\ntext", "from stdin"]
+    status, _, err = run(*base, "--body-file", str(tmp_path / "missing.md"), client=Client())
+    assert status == 2 and "Could not read the body" in err
+
+
+def test_former_cli_names_point_to_the_new_words(monkeypatch):
+    monkeypatch.setitem(FORMER_BY_WORDS, ("sites", "all"), Former("sites all", ("sites list",)))
+    monkeypatch.setitem(FORMER_BY_WORDS, ("old", "thing"), Former("old thing", note="was removed; nothing replaces it."))
+    monkeypatch.setattr(grammar_cli, "FORMER_FIRST_WORDS", frozenset({"sites", "old"}))
+    assert grammar_cli.claims(["old", "thing"])
+    status, _, err = run("sites", "all")
+    assert status == 2 and "'sites all' is now 'sites list'." in err and "Usage: papyrus sites list" in err
+    status, _, err = run("old", "thing")
+    assert "'old thing' was removed; nothing replaces it." in err and "Usage: papyrus help" in err
+
+
+@pytest.mark.parametrize("route", sorted(GRAMMAR_CLI_ROUTES))
+def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, route):
+    verb = next(item for item in GRAMMAR if item.route == route)
+    calls = []
+    monkeypatch.setattr(mcp_tools.StaffReads, verb.command.handler, lambda self, principal, **arguments: calls.append(arguments) or {"sites": [], "count": 0, **OVERVIEW})
+    run(*verb.examples[0].split()[1:], client=Client())
+    staff = mcp_tools.StaffReads(Client())
+    staff.unified_tools = True
+    staff.site_names = frozenset({"x"})
+    mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": verb.examples[0]}, staff=staff)
+    assert len(calls) == 2 and calls[0] == calls[1]
+
+
+def test_no_legacy_route_remains_for_a_migrated_group():
+    from papyrus.operator.help_dispatch import route_tree
+    from . import cli as content_cli
+
+    tree = route_tree()
+    for group in CLI_GROUPS:
+        allowed = set(LEGACY_ROUTES.get(group, ()))
+        assert set(tree.get(group, {})) <= allowed, f"{group} still has old routes: {sorted(set(tree.get(group, {})) - allowed)}"
+        assert {route.split(":", 1)[1] for route in content_cli.PORTED_COMMANDS if route.startswith(f"{group}:")} <= allowed
+    assert not GENERATED_CLI_ROUTES & GRAMMAR_CLI_ROUTES
+
+
+def test_every_former_name_is_valid():
+    from papyrus.operator.help_dispatch import route_tree
+
+    for words, former in FORMER_BY_WORDS.items():
+        assert len(words) >= 2, former.old
+        assert not any(path[:len(words)] == words for path in BY_PATH), f"{former.old} is still a verb"
+        assert all(tuple(new.split()) in BY_PATH for new in former.new), former.old
+        assert former.new or former.note, former.old
+        assert words[0] in CLI_GROUPS or words[0] not in route_tree(), former.old
+
+
+def test_a_site_error_is_reported_with_exit_1(monkeypatch):
+    from .operator_errors import GraphQLRequestError
+
+    class Broken:
+        def graphql(self, query, variables=None):
+            raise GraphQLRequestError("The site API request failed.\nsecond line")
+
+    status, _, err = run("today", client=Broken())
+    assert status == 1 and err.startswith("The site API request failed.\nUsage: papyrus today")
+    status, out, _ = run("today", "--json", client=Broken())
+    assert json.loads(out)["error"]["code"] == "site_error"

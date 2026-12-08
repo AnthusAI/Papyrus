@@ -355,6 +355,11 @@ def _run_with_arguments(argv: list[str] | None) -> int:
     args = list(argv if argv is not None else sys.argv[1:])
     allow_cross_root, args = _consume_cross_root_override(args)
     args = _consume_leading_flags(args)
+    # The papyrus grammar owns bare papyrus, help, guide and every group that has moved to it (today, sites).
+    from papyrus_content import grammar_cli
+
+    if grammar_cli.claims(args):
+        return grammar_cli.run(args, enforce_root_guard=None if allow_cross_root else _enforce_root_guard)
     args, global_flags = _consume_global_flags(args)
 
     if not args or args == ["--help"] or (len(args) == 1 and args[0] in {"--help", "-h"}):
@@ -375,21 +380,9 @@ def _run_with_arguments(argv: list[str] | None) -> int:
         print(__version__)
         return 0
 
-    if args[0] == "guide":
-        from papyrus_content.agent_guide import guide_command
-        guide_command(args[1:])
-        return 0
-
     if args[0] == "doctor":
         from papyrus_content.cli_doctor import run as doctor_run
         return doctor_run(args[1:])
-
-    if args[0] == "today":
-        from papyrus_content.options import parse_boolean_option, parse_options
-        from papyrus_content.today import command as today_command
-        flags = [*global_flags, *args[1:]]
-        options = parse_options(flags)
-        return today_command(options, as_json=parse_boolean_option(options.get("json"), False, "--json"))
 
     if args[0] == "links":
         from papyrus_content.console_links import links_command
@@ -550,9 +543,6 @@ def _run_with_arguments(argv: list[str] | None) -> int:
         from papyrus.operator.site_google_secrets import site_command
 
         return site_command(command, flags)
-    if group == "help":
-        _usage()
-        return 0
     if group == "ops":
         if command is None:
             print_group_help(group)

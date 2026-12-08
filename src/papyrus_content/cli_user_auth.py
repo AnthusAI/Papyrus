@@ -104,6 +104,14 @@ def selection_path() -> Path:
     return state_dir()/'user-session.json'
 
 
+class SiteRequired(AuthError):
+    """Several sites are signed in and nothing names one. ``hosts`` lists them."""
+
+    def __init__(self, message: str, hosts: list[str]):
+        super().__init__(message)
+        self.hosts = hosts
+
+
 def site_host(config: AuthConfig) -> str:
     return urllib.parse.urlsplit(config.publication).netloc
 

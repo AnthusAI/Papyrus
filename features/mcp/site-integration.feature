@@ -28,3 +28,8 @@ Feature: Site MCP integration
     Given a configured site with a seeded staff story
     When a verified staff client saves a draft
     Then the authorized tool list is reused for the response
+
+  Scenario: Tool annotations from the tools service reach the client unchanged
+    Given a configured site whose tools service lists a read-only tool
+    When a verified staff client lists the site's tools
+    Then the listed tool keeps its read-only annotation

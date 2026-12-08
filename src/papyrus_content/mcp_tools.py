@@ -21,7 +21,9 @@ class Principal:
     is_operator: bool = False
 
 
-from .command_registry import BY_TOOL_NAME, REGISTRY, STAFF
+from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, tokenize, usage_line
+from .command_registry import BY_TOOL_NAME, EDITORIAL, GRAMMAR, GROUPS, REGISTRY, STAFF, Verb
+from .grammar_help import guide_topic, guide_topics, render_help
 
 
 class ToolError(ValueError):
@@ -42,6 +44,10 @@ class InvalidArgument(ToolError):
 
 class NotFound(ToolError):
     code = "not_found"
+
+
+class Unavailable(ToolError):
+    code = "unavailable"
 
 
 class StaleRevision(ToolError):
@@ -132,10 +138,13 @@ def _story_summary(row: dict, matched: list[str]) -> dict:
 
 def list_tools(principal: Principal, *, staff: Any = None, reader: Callable[[dict], dict] | None = None) -> list[dict[str, Any]]:
     _identity(principal)
-    return [{"name": command.tool_name, "description": command.description, "inputSchema": command.input_schema}
-            for command in REGISTRY if command.audience == principal.kind
-            and ((command.audience == "reader" and reader is not None)
-                 or (command.audience == STAFF and callable(getattr(staff, command.handler, None)) and command.tool_name in getattr(staff, "available_tools", ())))]
+    tools = [{"name": command.tool_name, "description": command.description, "inputSchema": command.input_schema}
+             for command in REGISTRY if command.audience == principal.kind and command.named_tool  # CLI front end: grammar-only commands are no named tools
+             and ((command.audience == "reader" and reader is not None)
+                  or (command.audience == STAFF and callable(getattr(staff, command.handler, None)) and command.tool_name in getattr(staff, "available_tools", ())))]
+    if principal.kind == "staff" and getattr(staff, "unified_tools", False):
+        tools += _unified_definitions(staff)
+    return tools
 
 
 def _identity(principal: Principal) -> None:
@@ -172,7 +181,7 @@ def _validate(schema: dict, args: Any) -> None:
 
 
 def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
-              reader: Callable[[dict], dict] | None = None) -> dict:
+              reader: Callable[[dict], dict] | None = None, via_grammar: bool = False) -> dict:
     """Dispatch to authenticated site operations; writes must enforce their own conditions.
 
     ``staff`` implements named operations, including atomic conditional writes and the
@@ -180,8 +189,12 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
     ``reader`` invokes the site's existing Reader Steering handler, including its policy.
     """
     _identity(principal)
+    if name in UNIFIED_TOOLS:
+        if principal.kind != "staff" or not getattr(staff, "unified_tools", False):
+            raise ToolForbidden("Tool is unavailable to this identity.")
+        return call_unified_tool(principal, name, arguments, staff=staff)
     command = BY_TOOL_NAME.get(name)
-    if command is None or command.audience != principal.kind:
+    if command is None or command.audience != principal.kind or not (command.named_tool or via_grammar):   # CLI front end: grammar-only commands run by verb only
         raise ToolForbidden("Tool is unavailable to this identity.")
     _validate(command.schema_for(principal.is_operator), arguments)
     if principal.kind == "reader":
@@ -196,12 +209,16 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
 
 
 from .mcp_story_writes import StaffStoryWrites
+from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
 
 
-class StaffReads(StaffStoryWrites):
+class StaffReads(StaffStoryWrites, StaffNavigation):
     """Read through the same scoped GraphQL client used by the operator library."""
 
     available_tools = frozenset(command.tool_name for command in REGISTRY if command.audience == STAFF)
+    # The papyrus and papyrus_write tools are offered only when the site turns them on (PAPYRUS_MCP_UNIFIED_TOOLS); site_names are the names --site may use.
+    unified_tools = False
+    site_names: frozenset[str] = frozenset()
 
     def __init__(self, client: Any, *, single_publication: bool = False):
         self.client = client
@@ -753,3 +770,101 @@ class ReaderSteeringInvoke:
         if not isinstance(result, dict) or not isinstance(result.get("statusCode"), int):
             raise RuntimeError("Reader Steering returned an invalid response.")
         return result
+
+
+# --- The papyrus and papyrus_write tools (PPY-b46a52) ------------------------------------------------------------------------------------------------
+
+UNIFIED_TOOLS = ("papyrus", "papyrus_write")
+
+UNIFIED_SCHEMA = {"type": "object",
+                  "properties": {"command": {"type": "string", "maxLength": 4000}, "argv": {"type": "array", "items": {"type": "string"}, "maxItems": 64},
+                                 "body": {"type": "string"}, "site": {"type": "string", "minLength": 1}},
+                  "additionalProperties": False}
+
+PAPYRUS_DESCRIPTION = (
+    "Papyrus newsroom, read side. Runs one Papyrus command per call, in the papyrus CLI grammar: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. "
+    "Pass `command` as one line (quoted like a shell line but never run by a shell) or `argv` as a list of words. Long Markdown goes in `body`. "
+    "This tool runs [read] commands; [write] commands use the same words on papyrus_write. Groups: {groups}. "
+    "Start with `help`, then `<group> --help`, then `<group> <verb> --help` for flags and examples; `guide --list` lists workflow recipes. "
+    "Writes quote the `--version-id` and `--revision` that `show` returns, so read before you write. This server serves one site; `--site` is optional. "
+    "Errors return `{{ok:false, error:{{code, message, usage}}}}`; `usage` is the exact line to fix the call.")
+
+PAPYRUS_WRITE_DESCRIPTION = (
+    "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (approve, reject, set-rating, save-revision, request-publish, answer). "
+    "Read first with papyrus: `show` returns the `--version-id` and `--revision` every write must quote, and a stale one is refused with `stale_revision`. "
+    "Pass `command` or `argv`; put Story Markdown in `body`, never in the command line. Run `<group> <verb> --help` on papyrus for flags. "
+    "Errors return `{{ok:false, error:{{code, message, usage}}}}`.")
+
+
+def _runnable(verb: Verb, staff: Any) -> bool:
+    """A verb is offered where its named tool is: not available as a named tool means not runnable, listed or shown in help."""
+    if verb.lane != EDITORIAL or verb.cli_function:
+        return False
+    command = verb.command
+    return (verb.lane == EDITORIAL and command.audience == STAFF and command.tool_name in getattr(staff, "available_tools", ())
+            and callable(getattr(staff, command.handler, None)))
+
+
+def _unified_definitions(staff: Any) -> list[dict]:
+    runnable = [verb for verb in GRAMMAR if _runnable(verb, staff)]
+    groups = ", ".join(f"{group.name} ({group.summary.rstrip('.')})" for group in GROUPS if any(verb.noun == group.name for verb in runnable))
+    tools = [{"name": "papyrus", "title": "Papyrus (read)", "description": PAPYRUS_DESCRIPTION.format(groups=groups or "none"), "inputSchema": UNIFIED_SCHEMA,
+              "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}}]
+    if any(verb.access == "write" for verb in runnable):
+        tools.append({"name": "papyrus_write", "title": "Papyrus (write)", "description": PAPYRUS_WRITE_DESCRIPTION.format(), "inputSchema": UNIFIED_SCHEMA,
+                      "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}})
+    return tools
+
+
+def _unified_input(arguments: Any) -> tuple[str | None, list[str] | None, str | None, str | None]:
+    usage = "papyrus help"
+    if not isinstance(arguments, dict):
+        raise CommandLineError("invalid_request", "Expected an object with command or argv.", usage)
+    unknown = sorted(set(arguments) - set(UNIFIED_SCHEMA["properties"]))
+    if unknown:
+        raise CommandLineError("invalid_request", f"Unknown input {_shown(unknown[0])}. This tool accepts command, argv, body and site.", usage)
+    command, argv, body, site = (arguments.get(key) for key in ("command", "argv", "body", "site"))
+    if ((command is not None and not isinstance(command, str)) or (body is not None and not isinstance(body, str))
+            or (site is not None and (not isinstance(site, str) or not site.strip()))
+            or (argv is not None and (not isinstance(argv, list) or len(argv) > 64 or not all(isinstance(word, str) for word in argv)))):
+        raise CommandLineError("invalid_request", "command, body and site are text, and argv is a list of at most 64 words.", usage)
+    if command is not None and argv is not None:
+        raise CommandLineError("invalid_request", "Give command or argv, not both.", usage)
+    return command, argv, body, site
+
+
+def _normal_site(name: str) -> str:
+    return name.strip().lower().rstrip(".")
+
+
+def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff: Any) -> dict:
+    """Run one papyrus command through the named tool it belongs to. Every outcome the grammar can explain is an envelope; a failure from the site itself
+    is raised as it is, carrying the command's usage line for the service to return."""
+    try:
+        command, argv, body, site = _unified_input(arguments)
+        tokens = argv if argv is not None else tokenize(command or "")
+        parsed = parse_command(tokens, body=body, site=site, runnable=lambda verb: _runnable(verb, staff))
+        if parsed.site is not None and _normal_site(parsed.site) not in staff.site_names:
+            names = sorted(staff.site_names)
+            raise CommandLineError("unknown_site", f"This server serves {names[0]} only; omit --site." if names else "This server serves one site; omit --site.", "papyrus help")
+        if isinstance(parsed, Help):
+            return {"ok": True, "result": {"text": render_help(parsed.path, lambda verb: _runnable(verb, staff))}}
+        if isinstance(parsed, Guide):
+            return {"ok": True, "result": {"topics": guide_topics()} if parsed.topic is None else guide_topic(parsed.topic)}
+        verb = parsed.verb
+        if verb.lane != EDITORIAL:
+            raise CommandLineError("forbidden", "CLI-only command.", usage_line(verb))
+        if (name == "papyrus") != (verb.access == "read"):
+            other = "papyrus_write" if verb.access == "write" else "papyrus"
+            raise CommandLineError("wrong_tool", f"papyrus {verb.words} {'writes' if verb.access == 'write' else 'reads'}. Run it with {other}.", usage_line(verb))
+    except CommandLineError as error:
+        return error.envelope()
+    try:
+        result = call_tool(principal, verb.command.tool_name, parsed.arguments, staff=staff, via_grammar=True)
+    except Exception as error:
+        try:
+            error.papyrus_usage = usage_line(verb)
+        except AttributeError:
+            pass
+        raise
+    return {"ok": True, "result": result}

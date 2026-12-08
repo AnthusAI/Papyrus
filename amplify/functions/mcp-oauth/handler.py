@@ -16,6 +16,15 @@ MAX_FIELD = 2048
 MAX_PRINCIPAL = 32768
 
 
+AUDIT_FIELDS = ("stage", "outcome", "grant", "kind", "expires")
+
+
+def audit_line(event: dict) -> None:
+    """One JSON line per grant decision in the function log. Only the whitelisted fields are written: the stage, the outcome, the one-way
+    grant identifier the service computes, and for an issue the grant kind and expiry time. Never a token, code, verifier or credential."""
+    print(json.dumps({"event": "papyrus_mcp_grant", **{key: event[key] for key in AUDIT_FIELDS if key in event}}, sort_keys=True, separators=(",", ":")))
+
+
 _JWKS: dict[str, tuple[float, dict]] = {}
 
 
@@ -42,7 +51,7 @@ def handler(event, _context):
     if not isinstance(event, dict):
         return {"error": "invalid_request"}
     operation = event.get("operation")
-    grants = Grants(store, origin, staff=staff_upstream() if operation in ("verify", "refresh", "revoke", "issue_staff") else None)
+    grants = Grants(store, origin, audit=audit_line, staff=staff_upstream() if operation in ("verify", "refresh", "revoke", "issue_staff") else None)
     fields = {
         "verify": ("token", "resource"),
         "exchange": ("code", "client", "redirect", "resource", "verifier"),

@@ -40,3 +40,18 @@ guardTemplate.hasResourceProperties('AWS::IAM::Policy', { PolicyDocument: { Stat
   Action: ['dynamodb:UpdateItem', 'dynamodb:ConditionCheckItem'], Condition: { 'ForAnyValue:StringEquals': { 'dynamodb:EnclosingOperation': ['TransactWriteItems'] } },
 })]) } });
 assert.throws(() => wireMcpReferenceDecisionTable(guarded, {}), /Reference table/);
+
+// The unified papyrus tools are a separate opt-in: off by default, and on they also carry the names --site may use.
+const unifiedEnvironment = (unified: boolean) => {
+  const stack = new Stack(new App(), 'Unified', { env: { account: '123456789012', region: 'us-east-1' } });
+  addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: '', publication: readerPublication('https://public.example'), unifiedTools: unified, siteId: 'public-site', publicationName: 'Public Times' }, Code.fromInline('def handler(event, context): pass'));
+  const functions = Object.values(Template.fromStack(stack).findResources('AWS::Lambda::Function')) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
+  return functions[0].Properties.Environment.Variables;
+};
+assert.equal(unifiedEnvironment(false).PAPYRUS_MCP_UNIFIED_TOOLS, undefined);
+assert.equal(unifiedEnvironment(false).PAPYRUS_SITE_HOST, undefined);
+assert.equal(unifiedEnvironment(true).PAPYRUS_MCP_UNIFIED_TOOLS, 'true');
+assert.equal(unifiedEnvironment(true).PAPYRUS_SITE_HOST, 'public.example');
+assert.equal(unifiedEnvironment(true).PAPYRUS_SITE_ID, 'public-site');
+assert.equal(unifiedEnvironment(true).PAPYRUS_PUBLICATION_NAME, 'Public Times');
+assert.equal(unifiedEnvironment(false).PAPYRUS_PUBLICATION_NAME, undefined);
