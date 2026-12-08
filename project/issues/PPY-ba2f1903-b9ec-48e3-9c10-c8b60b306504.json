@@ -3,17 +3,25 @@
   "title": "Show an accepted Reference's star rating on public pages",
   "description": "Ryan, 2026-11-04: lists of accepted References on public pages must show the star rating. This reverses the 11-03 decision that stars change the order but stay private, and the rule in docs/home-page.md that the star count never appears on a page. Pending References keep showing Cyclotron confidence instead.\n\nNeeded: publish the star count in _data/home-page/references.json and on the Reference tile, and remove that field from EXCLUDED_REFERENCE_FIELDS. Keep private who rated it, when, and any note. A row with no rating shows no stars, with Cyclotron confidence if it has one. Use marks that don't depend on color, with text such as 4 of 5 stars for screen readers. Update docs/home-page.md and the specs. Machines on Machines is the first site; its hooks rebuild the tile, so it needs a matching change to read the stars.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-97e016ea-6af5-49f6-978a-f9bbd46c68f7",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "00f596f4-071b-4c06-b59b-35797d8014e9",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1206 from AnthusAI/stars-rank-and-show (72ee1aded).",
+      "created_at": "2026-12-08T21:24:40.365240Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-04T18:02:28.951817Z",
-  "updated_at": "2026-11-04T18:02:28.951902Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:24:40.481016Z",
+  "closed_at": "2026-12-08T21:24:40.480983Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
