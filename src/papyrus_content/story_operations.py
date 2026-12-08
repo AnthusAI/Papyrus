@@ -43,7 +43,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("update", _REVISION, ("title", "subtitle", "blurb", "slug", "section", "type", "reason")),
     _operation("move_stage", (*_REVISION, "stage"), ("reason",)),
     _operation("spike", (*_REVISION, "reason")),
-    _operation("retire", (*_REVISION, "redirectTo"), ("reason",)),
+    _operation("retire", (*_REVISION, "redirectTo"), ("reason", "dryRun")),
     _operation("delete", (*_REVISION, "reason")),
     _operation("publish", ("expectedCurrentVersionId",)),
     _operation("unpublish", ("expectedCurrentVersionId", "reason")),
@@ -161,6 +161,8 @@ def _validate(operation: StoryOperation, arguments: Any) -> None:
         if name not in arguments:
             raise Refused("invalid-input", f"Missing argument: {name}.")
     for key, value in arguments.items():
+        if key == "dryRun" and isinstance(value, bool):
+            continue
         if not isinstance(value, str) or not value.strip():
             raise Refused("invalid-input", f"Invalid argument: {key} is a non-empty text.")
 
@@ -460,6 +462,10 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     if plan.unchanged:
         return {"unchanged": True, "lineageId": lineage, "redirectTo": plan.target_lineage}
     plan.redirects = public_redirects(plan, services.projector(client))
+    if arguments.get("dryRun"):
+        return {"lineageId": lineage, "redirectTo": plan.target_lineage, "applied": False, "scheduled": plan.scheduled,
+                "changes": [{"label": label, "text": text} for label, text in plan.changes],
+                "redirects": [{"from": source, "to": destination} for source, destination in plan.redirects]}
     if plan.scheduled:
         services.schedule(client).clear_through(plan.lineage_id, None)
     apply_retire(client, plan, actor=caller.actor, now=_now(services))

@@ -170,9 +170,9 @@ class StaffStoryCommands:
         return self._story_operation(principal, "spike", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
                                                           "expectedRevision": expectedRevision, "reason": reason})
 
-    def story_retire(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, redirectTo, reason=None) -> dict:
+    def story_retire(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, redirectTo, reason=None, dryRun=None) -> dict:
         return self._story_operation(principal, "retire", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
-                                                           "expectedRevision": expectedRevision, "redirectTo": redirectTo, "reason": reason})
+                                                           "expectedRevision": expectedRevision, "redirectTo": redirectTo, "reason": reason, "dryRun": dryRun})
 
     def story_delete(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason) -> dict:
         return self._story_operation(principal, "delete", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,

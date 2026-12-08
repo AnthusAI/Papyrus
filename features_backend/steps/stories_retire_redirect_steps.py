@@ -170,7 +170,9 @@ def command_run(context, command: str) -> None:
         answer = run_story_operation("retire", dict(parsed.arguments), client, Caller("tester", "tester-sub", "cli-session"),
                                      Services(projector=lambda _client: context.site.projector, clock=lambda: "2026-12-07T10:00:00Z"))
     assert answer.get("ok"), answer
-    lines = [f"stories\tretire\tredirect\t{row['from']}\t-> {row['to']}\t301" for row in answer.get("redirects") or []]
+    would = "" if answer.get("applied", True) else "would "
+    lines = [f"stories\tretire\t{would}{row['label']}\t{row['text']}" for row in answer.get("changes") or []]
+    lines += [f"stories\tretire\t{would}redirect\t{row['from']}\t-> {row['to']}\t301" for row in answer.get("redirects") or []]
     context.printed = lines
 
 

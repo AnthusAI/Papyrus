@@ -162,7 +162,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "refresh-page", STAFF, "story_refresh_page", "Make a Story's page show its latest text now.", LINEAGE, {"confirm": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "spike", STAFF, "story_spike", "Spike a Story that is not published.", {**REVISION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "retire", STAFF, "story_retire", "Take a published Story down and redirect its address to another Story.", {**REVISION, "redirectTo": STRING},
-             {"reason": REASON}, **_STORY_NEW),
+             {"reason": REASON, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "delete", STAFF, "story_delete", "Delete a Story that is not published, with its versions and records.", {**REVISION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "clear-rating", STAFF, "story_clear_rating", "Remove a Story's star rating.", REVISION, **_STORY_NEW),
     # --- end stories group ---
