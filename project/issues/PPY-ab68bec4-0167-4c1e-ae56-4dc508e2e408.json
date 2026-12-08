@@ -3,17 +3,25 @@
   "title": "X announcement hashtags carry real activity, checked with X's recent counts",
   "description": "As the owner of a publication's X account, I want announcement posts to carry only hashtags that readers actually use on X, so that the posts can reach people searching those tags instead of carrying CamelCased internal concept names that nobody follows.\n\nDesign: the drafting model proposes up to 8 short searchable hashtags grounded in the Story's concepts and text; each is checked with one X recent-count lookup (last 7 days, through the Caducus X channel, same pause and budget as a post); at most 2 are kept, only those at or above a named volume threshold, more specific and shorter first; none when none qualify or when the lookup fails or is refused (the post is never blocked). Candidates, counts and the choice are recorded on the Delivery checks and shown by announcements explain and dry runs.\n\nOut of scope: trending topics, hashtag suggestions from X, any other channel.\n\nFeature: X announcement hashtags\n  Scenario: A hashtag with real activity is used\n    Given a Story whose drafted candidates include a hashtag with 1200 posts in the last 7 days\n    When the announcement is drafted\n    Then the post carries that hashtag and the Delivery checks list every candidate with its count\n  Scenario: No candidate has activity\n    Given every candidate has fewer posts than the threshold\n    When the announcement is drafted\n    Then the post carries no hashtag\n  Scenario: The lookup fails\n    Given X refuses or the budget is reached\n    When the announcement is drafted\n    Then the post is drafted with no hashtags and is not blocked",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "08b9b351-857a-4de1-8939-cf8deb228b08",
+      "author": "home",
+      "text": "Done on develop: feat: X announcement hashtags are chosen by their recent activity on X (PPY-ab68be) (#2047) (21f34ca99).",
+      "created_at": "2026-12-08T21:24:32.229126Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-04T17:40:54.663107Z",
-  "updated_at": "2026-12-04T17:40:54.663188Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:24:32.346683Z",
+  "closed_at": "2026-12-08T21:24:32.346643Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
