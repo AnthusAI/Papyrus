@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from . import budget as budget_module
-from .attempts import AccountWorker, NotReleasable
+from .attempts import AccountWorker, HandoffBlocked, NotReleasable
 from .deliveries import Deliveries
 from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
 from .rules import OFF, ON, PAUSE_BUDGET, SYSTEM, post_price, view
@@ -27,6 +27,34 @@ from .pacing import for_delivery
 from .spend import SpendLedger
 from .withdrawals import Withdrawals
 from .x_channel import CHANNEL, XChannel
+from .link_guard import LINK_BLOCKED_CODE, LinkGuardRejected, VerifiedShare
+
+
+class _GuardedTransport:
+    """Verify exactly what the locked attempt is handing over, on both send and re-submit."""
+
+    def __init__(self, transport: Any, *, guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None,
+                 require_image: Callable[[], bool], before_submit: Callable[[Mapping[str, Any]], None]):
+        self.transport, self.guard = transport, guard
+        self.require_image, self.before_submit = require_image, before_submit
+
+    def submit(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
+        if self.guard is not None:
+            try:
+                verified = self.guard(row, text)
+            except Exception as error:
+                reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and share image could not be verified"
+                raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: {reason}") from error
+            # These fields are only attached to this handoff, never written to a Delivery.
+            row = {**row, "shareImage": dict(verified.image), "shareImageRequired": self.require_image()}
+        elif self.require_image():
+            raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: no share-image guard is configured")
+        self.before_submit(row)
+        self.transport.submit(row, text, event_id)
+
+    def delivery(self, event_id: str) -> Any:
+        return self.transport.delivery(event_id)
+
 
 BUDGET_PAUSE_REASON = "Budget reached for this cycle"
 #: The blocked Deliveries ``resume_blocked`` puts back: those a pause or the budget stopped.
@@ -98,8 +126,10 @@ class SpendControl:
 
 
 class XRunner:
-    def __init__(self, deliveries: Deliveries, withdrawals: Withdrawals, channel: XChannel, control: SpendControl, *, by: str = "deliver"):
+    def __init__(self, deliveries: Deliveries, withdrawals: Withdrawals, channel: XChannel, control: SpendControl, *, by: str = "deliver",
+                 link_guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None = None):
         self.deliveries, self.withdrawals, self.channel, self.control, self.by = deliveries, withdrawals, channel, control, by
+        self.link_guard = link_guard
 
     def send(self, delivery: str, *, now: str | None = None) -> dict[str, Any]:
         """Send one X Delivery through its account's worker. Nothing is sent, and no attempt opens, when X is not ready (``NotSendable``) or the Delivery may not go yet
@@ -109,13 +139,7 @@ class XRunner:
         row = self.deliveries.get(delivery)
         if row is None or row["channel"] != CHANNEL:
             raise RecordError(f"There is no X Delivery {delivery}.")
-        if row.get("supersedes"):
-            old = self.deliveries.get(row["supersedes"])
-            if old is not None:
-                self.withdrawals.delete_superseded(old, by=self.by, now=now)
-        pacing = for_delivery(self.control.settings.read(), CHANNEL, row["accountId"], row, self.deliveries.client)
-        worker = AccountWorker(self.deliveries, self.channel, CHANNEL, row["accountId"],
-                               spacing_minutes=pacing.minutes, posts=self.control.ledger, pacing_groups=pacing.groups)
+        worker = self._worker(row, now)
         return self._after(worker.send(delivery, by=self.by, now=now))
 
     def settle(self, delivery: str, *, now: str | None = None) -> dict[str, Any]:
@@ -124,8 +148,21 @@ class XRunner:
         row = self.deliveries.get(delivery)
         if row is None or row["channel"] != CHANNEL:
             raise RecordError(f"There is no X Delivery {delivery}.")
-        worker = AccountWorker(self.deliveries, self.channel, CHANNEL, row["accountId"], posts=self.control.ledger)
-        return self._after(worker.settle(delivery, by=self.by, now=now or now_iso()))
+        now = now or now_iso()
+        return self._after(self._worker(row, now, new_attempt=False).settle(delivery, by=self.by, now=now))
+
+    def _worker(self, row: Mapping[str, Any], now: str, *, new_attempt: bool = True) -> AccountWorker:
+        def before_submit(locked_row: Mapping[str, Any]) -> None:
+            if supersedes := locked_row.get("supersedes"):
+                old = self.deliveries.get(supersedes)
+                if old is not None:
+                    self.withdrawals.delete_superseded(old, by=self.by, now=now)
+
+        transport = _GuardedTransport(self.channel, guard=self.link_guard, before_submit=before_submit,
+                                      require_image=lambda: self.control.settings.read().get("requireNativeImage") is True)
+        pacing = for_delivery(self.control.settings.read(), CHANNEL, row["accountId"], row, self.deliveries.client) if new_attempt else None
+        return AccountWorker(self.deliveries, transport, CHANNEL, row["accountId"], posts=self.control.ledger,
+                             spacing_minutes=pacing.minutes if pacing else None, pacing_groups=pacing.groups if pacing else None)
 
     def _after(self, written: dict[str, Any]) -> dict[str, Any]:
         """A refusal for the budget also pauses announcements, with the reason, and tells the editors."""

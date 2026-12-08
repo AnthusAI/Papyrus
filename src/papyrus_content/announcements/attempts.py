@@ -75,6 +75,10 @@ class WrongConsumer(RecordError):
     """The Delivery belongs to another channel account. All attempts for one account pass through that account's worker."""
 
 
+class HandoffBlocked(RecordError):
+    """The transport preflight rejected the exact outgoing payload before making any provider write."""
+
+
 class RateLimited(Exception):
     """The provider asked to wait. ``until`` is when it may be tried again (UTC)."""
 
@@ -293,7 +297,7 @@ class Attempts:
     # --- close ------------------------------------------------------------------------------------------------------------------------------------
 
     def close(self, delivery: str, number: int, outcome: str, *, by: str, now: str | None = None, code: str | None = None, provider_id: str | None = None,
-              cost: str | None = None, wait: Wait | None = None) -> dict[str, Any]:
+              cost: str | None = None, wait: Wait | None = None, block: bool = False) -> dict[str, Any]:
         """Close attempt ``number`` as ``sent``, ``refused`` or ``unknown``.
 
         ``started`` closes to any of the three; ``unknown`` closes to ``sent`` or ``refused`` once the provider's record says which; a ``sent`` or ``refused`` entry
@@ -327,7 +331,7 @@ class Attempts:
                 entry["closedAt"] = now
             entry["by"] = by
             closed = [*log[:index], entry, *log[index + 1:]]
-            changes = {"attempts": closed, **self._after(row, outcome, code, provider_id, cost, wait)}
+            changes = {"attempts": closed, **self._after(row, outcome, code, provider_id, cost, wait, block=block)}
             try:
                 written = self.deliveries._change(row, changes, by=by, note=f"attempt {number} {outcome}" + (f" ({code})" if code else ""), now=now)
             except Conflict:
@@ -336,7 +340,7 @@ class Attempts:
                 self.posts.release_post(row["accountId"], entry["eventId"])   # a refused attempt made no post, so it does not hold the account's next one
             return written
 
-    def _after(self, row: Mapping[str, Any], outcome: str, code: str | None, provider_id: str | None, cost: str | None, wait: Wait | None) -> dict[str, Any]:
+    def _after(self, row: Mapping[str, Any], outcome: str, code: str | None, provider_id: str | None, cost: str | None, wait: Wait | None, *, block: bool = False) -> dict[str, Any]:
         """What the Delivery itself becomes when an attempt closes. A superseded Delivery keeps its state: only the facts the provider recorded are written."""
         facts: dict[str, Any] = {}
         if provider_id:
@@ -347,6 +351,8 @@ class Attempts:
             return facts   # superseded, withdrawn or already moved on: the log is the record. An unknown outcome leaves the Delivery sending.
         if outcome == ATTEMPT_SENT:
             return {**facts, "state": SENT, "blockedReason": None, "nextAttemptAt": None, "waitingFor": None}
+        if block:
+            return {**facts, "state": BLOCKED, "blockedReason": code, "nextAttemptAt": None, "waitingFor": None}
         if code == PAUSED_CODE:
             return {**facts, "state": BLOCKED, "blockedReason": PAUSED_CODE, "nextAttemptAt": None, "waitingFor": None}
         if code == BUDGET_REACHED_CODE:
@@ -436,6 +442,10 @@ class Attempts:
         text = self.deliveries.sent_text(row)
         try:
             transport.submit(row, text or "", entry["eventId"])
+        except HandoffBlocked as rejected:
+            reason = str(rejected)
+            self.close(row["id"], entry["number"], ATTEMPT_REFUSED, by=by, now=now, code=reason, block=True)
+            self._flag(row, reason, now)
         except RateLimited as limited:
             self.close(row["id"], entry["number"], ATTEMPT_REFUSED, by=by, now=now, code=RATE_LIMIT_CODE, wait=Wait(RATE_LIMIT, limited.until))
         except Exception:
