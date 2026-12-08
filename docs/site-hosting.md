@@ -958,6 +958,12 @@ is off creates none of that feature's resources. Set all four explicitly in `sit
 anyway, so a site's choice is readable (see
 `examples/p-apyr-us.site.json`).
 
+`agents` (`PAPYRUS_ENABLE_AGENTS`) is the one switch that is **on unless a site turns it off**: every existing site
+has the always-on agents stack (wake queue, schedule group, change feeds; `amplify/agents/stack.ts`), and turning it
+off removes it. The wake queue's mapping targets the shared `papyrus-procedure-runner` function, so a site in an
+account that does not run that function (DataParade's own account) sets `features: { agents: false }`. Its agent
+definitions still apply in the build; with no wake queue none of them can run.
+
 A feature that is on must carry what it needs, and the build and `papyrus-infra synth`
 both fail, naming the flag and each missing variable, when it does not (nothing is
 defaulted or skipped): the console responder needs `PAPYRUS_CONSOLE_RESPONDER_IMAGE_URI`,

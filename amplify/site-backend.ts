@@ -1072,7 +1072,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // The Item change feed (slice B2) reads the Item table's stream, so the stream is switched on with the stack that reads it, never in the first deploy. A dedicated site
   // with a tenant id only: a shared stack's rows carry tenants it does not act for, and the listener index is one site's document.
   const bootstrapStage = isBootstrapStage(process.env);
-  const feedsRun = tenancyMode !== "shared" && backendTenantId !== "" && !bootstrapStage;
+  const agentsEnabled = featureFlags.agents;
+  const feedsRun = agentsEnabled && tenancyMode !== "shared" && backendTenantId !== "" && !bootstrapStage;
   const itemStreamArn = feedsRun ? enableItemStream(backend) : undefined;
   // The change feeds of the other tables (slice B3) follow the same rule, and no table gets a third stream reader: the readers that exist on each stream are counted
   // here (amplify/agents/stream-readers.ts), a table with fewer than two gets a feed of its own, and one with two gets the feed behind a reader that stays on the stream.
@@ -1089,7 +1090,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   const feedPlacements = planFeeds(streamReaders);
   addAgentsStack(
     (name) => backend.createStack(name),
-    agentPieces(siteBackendIdentity.brandId, {
+    // A site with agents off has no piece, so no agents stack (features.agents, amplify/site-backend-names.ts).
+    !agentsEnabled ? [] : agentPieces(siteBackendIdentity.brandId, {
       itemChangeFeed:
         itemStreamArn === undefined
           ? undefined

@@ -37,6 +37,13 @@ Feature: A brand-new site can create its backend in two deploys
     And that stack is not created when the variable is 1
     And a site with no agent piece has no agents stack, because CloudFormation accepts no empty stack
 
+  Scenario: A site whose account has no shared procedure runner turns agents off
+    Given a site sets features.agents to false (or the branch variable PAPYRUS_ENABLE_AGENTS=false)
+    When the backend is synthesized without the bootstrap variable
+    Then it has no agents stack, so no wake-queue mapping targets the runner the account does not have
+    And a site that says nothing keeps the agents stack, because every existing site has it
+    And the site's config wins over the branch variable
+
   Scenario: Every agent piece's resource count is printed before it merges
     Given the agent pieces of the site backend
     When the agents stack is priced
