@@ -19,10 +19,17 @@
       "text": "PR https://github.com/AnthusAI/Papyrus/pull/2189 (fix/mcp-round2): implemented with Gherkin and pytest coverage; see the PR for the per-bug change summary.",
       "created_at": "2026-12-08T02:04:47.677646Z",
       "comment_type": "default"
+    },
+    {
+      "id": "49395e15-4da4-41a7-9c9a-00cc01124002",
+      "author": "home",
+      "text": "Released 2026-12-08 in Papyrus 5.174.6 (#2189), live on MoM (Amplify job 198, 03:14 UTC). Awaiting live verification.",
+      "created_at": "2026-12-08T03:15:00.997893Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T01:54:48.707272Z",
-  "updated_at": "2026-12-08T02:04:47.678079Z",
+  "updated_at": "2026-12-08T03:15:00.998256Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
