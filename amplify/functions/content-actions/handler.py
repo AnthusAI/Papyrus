@@ -1274,6 +1274,16 @@ def _handle(event, context=None):
 
 def _handle_field(event):
     field = event["fieldName"]
+    if field == "storyActivityPage":
+        from papyrus_content.spime_query import story_activity_page
+        from papyrus_content.staff_groups import has_editor_rights
+
+        _require_agent_staff(event.get("identity") or {})
+        tenant = current_tenant_context()
+        if tenant.mode == "shared" and not has_editor_rights(tenant.roles):
+            raise PermissionError("An editor of this publication is required.")
+        args = event["arguments"]
+        return story_activity_page(tenant.tenant_id, args["lineageId"], limit=args.get("limit"), cursor=args.get("cursor"))
     arguments = {key: value for key, value in parse_input(event["arguments"]["input"]).items() if key != "tenantId"}   # the tenant is never taken from the body (an IAM caller's is in the context)
     actor = actor_from_event(event)
     try:
