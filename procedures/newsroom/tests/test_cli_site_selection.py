@@ -232,7 +232,7 @@ def test_the_leading_site_flag_sets_the_site_and_is_removed(monkeypatch):
 
 
 def test_a_site_option_after_the_command_is_left_for_the_command(monkeypatch):
-    arguments = ['items', 'link-references', '--site', 'some-key']
+    arguments = ['stories', 'backfill-reference-links', '--site', 'some-key']
     assert _consume_leading_flags(arguments) == arguments
     assert 'PAPYRUS_SITE' not in __import__('os').environ
 

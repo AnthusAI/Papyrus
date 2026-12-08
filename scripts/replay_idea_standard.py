@@ -9,7 +9,7 @@ and no retry memory is used, so every Reference is tried. The only files written
 It spends real money on the model, so it will not start without ``--max-cost-usd``; the ceiling is checked before every call against the cost the API reports
 for the calls already made.
 
-Run it from the site's repository root (where ``amplify_outputs.json`` is), signed in the way ``papyrus ideas monitor-stories`` needs:
+Run it from the site's repository root (where ``amplify_outputs.json`` is), signed in the way ``papyrus ideas generate-from-monitors`` needs:
 
     OPENAI_API_KEY=... \\
     python3 <engine checkout>/scripts/replay_idea_standard.py --site <site key> [--corpus-key <corpus key>] --max-cost-usd 1.00 [--sample 20] [--references N]

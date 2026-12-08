@@ -1,4 +1,4 @@
-"""``papyrus ideas digest|synthesize|trends|monitor-stories``: the first version of the idea pipeline (docs/idea-pipeline.md).
+"""``papyrus ideas write-digest|generate-from-digest|generate-from-trends|generate-from-monitors``: the first version of the idea pipeline (docs/idea-pipeline.md).
 
 Both run on this machine against the site named by PAPYRUS_GRAPHQL_ENDPOINT, with the operator's IAM credentials
 (PAPYRUS_GRAPHQL_AUTH=iam) or a `papyrus login` session. Generated ideas are filed as Items at the ``idea``
@@ -31,21 +31,21 @@ from .store import ITEMS, STORES, JsonStore, assert_private, default_root, legac
 
 USAGE = (
     "Usage:\n"
-    "  papyrus ideas digest --publication KEY [--since 7d] [--status accepted[,pending]] [--max-references N] [--excerpts]\n"
+    "  papyrus ideas write-digest --publication KEY [--since 7d] [--status accepted[,pending]] [--max-references N] [--excerpts]\n"
     "      [--out DIR] [--json]\n"
-    "  papyrus ideas synthesize --publication KEY [--digest ID|PATH | --since 7d [--status ...] [--excerpts]] [--max 5]\n"
+    "  papyrus ideas generate-from-digest --publication KEY [--digest ID|PATH | --since 7d [--status ...] [--excerpts]] [--max 5]\n"
     "      [--store items|json (default items)] [--feedback FILE (manual override of review steering)] [--model gpt-6-luna] [--dedupe-threshold X (default: learned from editors' duplicate decisions)] [--max-cost-usd 0.50]\n"
     "      [--story-days N (default: every story the site has)] [--out DIR] [--report FILE] [--json]\n"
-    "  papyrus ideas trends --site KEY --snapshot PATH|URL [--store items|json (default items)] [--dry-run] [--max 3] [--trend-config FILE] [--model gpt-6-luna]\n"
+    "  papyrus ideas generate-from-trends --site KEY --snapshot PATH|URL [--store items|json (default items)] [--dry-run] [--max 3] [--trend-config FILE] [--model gpt-6-luna]\n"
     "      [--dedupe-threshold X (default: learned from editors' duplicate decisions)] [--max-cost-usd 0.50] [--story-days N (default: every story the site has)] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json]\n"
     "      (--snapshot: a weekly archive entry history/<asOf>.json, an index.json, or the _data/knowledge/ directory or address)\n"
-    "  papyrus ideas monitor-stories --site KEY [--corpus-key KEY (default: the site key)] [--limit 3] [--since 7d (optional; default: every undrafted item)] [--status accepted[,pending] (default: accepted only)] [--store items|json (default items)] [--dry-run] [--model gpt-6-luna]\n"
+    "  papyrus ideas generate-from-monitors --site KEY [--corpus-key KEY (default: the site key)] [--limit 3] [--since 7d (optional; default: every undrafted item)] [--status accepted[,pending] (default: accepted only)] [--store items|json (default items)] [--dry-run] [--model gpt-6-luna]\n"
     "      [--dedupe-threshold X (default: learned from editors' duplicate decisions)] [--max-cost-usd 0.50] [--story-days N (default: every story the site has)] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json]\n"
     "      [--packs-only | --single-only]\n"
     "      (with --store items, one queue of context packs and single items ranked by the newsroom's own signals; --packs-only drafts only theme ideas from packs,\n"
     "       --single-only is the single-item path ranked by the relevance Cyclotron's verdict, with no packs; --dry-run prints the packs and writes nothing)\n"
-    "  papyrus ideas migrate-proposals [--write] [--json]   (open story_draft Proposals to Items at the idea stage; a dry run unless --write; needs an editor session)\n"
-    "  papyrus ideas labels [--out FILE]   (editors' accept and decline decisions on generated ideas as JSON Lines for a Cyclotron; read-only)\n"
+    "  papyrus ideas convert-old-proposals [--write] [--json]   (open story_draft Proposals to Items at the idea stage; a dry run unless --write; needs an editor session)\n"
+    "  papyrus ideas export-decisions [--out FILE]   (editors' accept and decline decisions on generated ideas as JSON Lines for a Cyclotron; read-only)\n"
     "Ideas are private: JSON files under --out (default ~/.papyrus/ideas/KEY), or Items at the idea stage with --store items, the default (the editors accept an idea by moving it forward and decline it by spiking it with a reason)."
 )
 
@@ -210,7 +210,7 @@ def trends_command(flags: list[str]) -> None:
     site = normalize_string(options.get("site"))
     source = normalize_string(options.get("snapshot"))
     if not site or not source:
-        raise ValueError("ideas trends needs --site KEY and --snapshot PATH|URL.")
+        raise ValueError("ideas generate-from-trends needs --site KEY and --snapshot PATH|URL.")
     store_name = normalize_string(options.get("store")) or ITEMS
     if store_name not in STORES:
         raise ValueError(f"--store must be {' or '.join(STORES)}.")
@@ -280,7 +280,7 @@ def monitor_stories_command(flags: list[str]) -> None:
     options = parse_options(flags)
     site = normalize_string(options.get("site"))
     if not site:
-        raise ValueError("ideas monitor-stories needs --site KEY.")
+        raise ValueError("ideas generate-from-monitors needs --site KEY.")
     store_name = normalize_string(options.get("store")) or ITEMS
     if store_name not in STORES:
         raise ValueError(f"--store must be {' or '.join(STORES)}.")
@@ -375,7 +375,7 @@ def monitor_stories_command(flags: list[str]) -> None:
 
 
 def migrate_proposals_command(flags: list[str]) -> None:
-    """``ideas migrate-proposals [--write] [--json]``: open story draft Proposals to Items at the idea stage. A dry run unless ``--write``."""
+    """``ideas convert-old-proposals [--write] [--json]``: open story draft Proposals to Items at the idea stage. A dry run unless ``--write``."""
     from ..proposals_commands import list_proposals
     from .migrate import migrate
 
@@ -391,7 +391,7 @@ def migrate_proposals_command(flags: list[str]) -> None:
 
 
 def labels_command(flags: list[str]) -> None:
-    """``ideas labels [--out FILE]``: the editors' decisions on generated ideas as JSON Lines for a Cyclotron's import (read-only)."""
+    """``ideas export-decisions [--out FILE]``: the editors' decisions on generated ideas as JSON Lines for a Cyclotron's import (read-only)."""
     from ..priming_export import encode_lines, summary_of
     from .labels import export_rows
 

@@ -189,6 +189,11 @@ from .command_sets import system as _cs_system  # noqa: E402
 
 REGISTRY = REGISTRY + _cs_images.COMMANDS + _cs_figures.COMMANDS + _cs_guidelines.COMMANDS + _cs_system.COMMANDS
 # --- end images, figures, guidelines and system command sets ---
+# --- remaining editorial groups (PPY-e509d3): the two rating commands that run rows of the operation table ---
+from .registry_automation import operation_command  # noqa: E402
+
+REGISTRY = REGISTRY + (operation_command("stories", "suggest-rating", "ratings_suggest"), operation_command("stories", "confirm-rating", "ratings_confirm"))
+# --- end remaining editorial groups ---
 
 BY_TOOL_NAME = {command.tool_name: command for command in REGISTRY}
 BY_ROUTE = {command.route: command for command in REGISTRY}
@@ -330,6 +335,13 @@ from .grammar import (  # noqa: E402
     announcements as _announcements,
 )
 from .grammar import images as _images, figures as _figures, guidelines as _guidelines  # noqa: E402
+# --- remaining editorial groups (PPY-e509d3) ---
+from .grammar import ideas as _ideas  # noqa: E402
+from .grammar import editions as _editions  # noqa: E402
+from .grammar import videos as _videos  # noqa: E402
+from .grammar import readers as _readers  # noqa: E402
+from .grammar import stories_extra as _stories_extra  # noqa: E402
+# --- end remaining editorial groups ---
 
 # today leads Daily & Discovery; sites sits under System & Navigation, ahead of help and guide.
 _GROUP_MODULES = (
@@ -348,6 +360,11 @@ _GROUP_MODULES = (
     _sites,
     _system,
     _search_verbs,   # verbs only (no GROUP): stories list/search, references list/search (PPY-388a28)
+    _stories_extra,  # verbs only (no GROUP): stories suggest-rating, confirm-rating, raise-rating-review, backfill-reference-links (PPY-e509d3)
+    _ideas,
+    _editions,
+    _videos,
+    _readers,
 )
 GROUPS: tuple[Group, ...] = tuple(module.GROUP for module in _GROUP_MODULES if hasattr(module, "GROUP"))   # a verbs-only module has no GROUP
 GRAMMAR: tuple[Verb, ...] = tuple(verb for module in _GROUP_MODULES for verb in module.VERBS)

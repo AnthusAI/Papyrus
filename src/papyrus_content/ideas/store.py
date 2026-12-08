@@ -3,7 +3,7 @@
 ``JsonStore`` keeps digests, ideas and run ledgers as JSON files under a directory on this machine (default
 ``~/.papyrus/ideas/<publication>``), and refuses a directory that looks like a site's public output. Generated ideas on a site are Items at
 the ``idea`` stage (``ideas/items.py``); ``legacy_story_drafts`` only *reads* the ``story_draft`` Proposals that were filed before ideas became
-Items, so a site that has not run ``papyrus ideas migrate-proposals`` yet still dedupes against them.
+Items, so a site that has not run ``papyrus ideas convert-old-proposals`` yet still dedupes against them.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ class JsonStore:
         if not path.is_file():
             path = self.root / "digests" / f"{reference}.json"
         if not path.is_file():
-            raise ValueError(f"No digest {reference!r} in {self.root / 'digests'}. Run `papyrus ideas digest` first.")
+            raise ValueError(f"No digest {reference!r} in {self.root / 'digests'}. Run `papyrus ideas write-digest` first.")
         digest = json.loads(path.read_text(encoding="utf-8"))
         if digest.get("kind") != "ideas-digest":
             raise ValueError(f"{path} is not an ideas digest.")

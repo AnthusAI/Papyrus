@@ -1,4 +1,4 @@
-"""`papyrus sections labels`: the names of the site's sections in each language it writes in (docs/multilingual-labels.md).
+"""`papyrus knowledge sections translate-labels`: the names of the site's sections in each language it writes in (docs/multilingual-labels.md).
 
 A section's name is its ``title`` and its short description comes from the site's sections file (``--descriptions-file web/sections.json``: a list of
 ``{"id", "label", "description"}``, where it already is for the home page; the file also names the sections to do). Each is translated by the label procedure (``entity_labels.translate``), checked
@@ -101,13 +101,13 @@ def save_approved_sections(client: Any, approved: dict[str, dict[str, Any]], *, 
 
 
 def sections_labels(flags: list[str], *, client: Any = None) -> None:
-    """papyrus sections labels (--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]
+    """papyrus knowledge sections translate-labels (--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]
 
     Translate the name and short description of each enabled section into each language and save them as that language's section labels (clean ones are
     current and the next projection reads them; a held one raises a review request and is never published). Needs a model key (OPENAI_API_KEY) and the
     operator lane (`papyrus --auth iam`). A label made from the current words is skipped, a person's wording is never overwritten, and --dry-run
     makes the labels (and pays for them) without saving anything."""
-    parser = argparse.ArgumentParser(prog="papyrus sections labels", description=sections_labels.__doc__)
+    parser = argparse.ArgumentParser(prog="papyrus knowledge sections translate-labels", description=sections_labels.__doc__)
     parser.add_argument("--language", action="append", default=[])
     parser.add_argument("--approved-file", help="JSON {section: {language: {name, description}}} of wording a person has read and approved; saved as the labels instead of translating")
     parser.add_argument("--reviewed-by", default="a person's review")

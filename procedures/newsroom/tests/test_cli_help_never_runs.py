@@ -208,5 +208,5 @@ def test_without_help_the_command_still_runs(forbidden_world, monkeypatch):
 
 def test_the_tree_names_every_ported_route_reachable_through_papyrus():
     tree = route_tree()
-    for group in ("stories", "editions", "proposals", "videos", "cyclotron"):
+    for group in ("stories", "cyclotron"):
         assert set(tree[group]) == {r.split(":", 1)[1] for r in content_cli.PORTED_COMMANDS if r.startswith(group + ":")}

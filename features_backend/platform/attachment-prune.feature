@@ -1,7 +1,7 @@
 @backend @attachment-prune
 Feature: Pruning attachments deletes only what nothing owns
   Large bodies in the newsroom (a Reference's metadata, a Message's text, a procedure's source) are stored as files, each with an attachment record
-  that names its owner. When an owner is deleted its attachments can be left behind. `papyrus newsroom prune-attachments` cleans them up, and because
+  that names its owner. When an owner is deleted its attachments can be left behind. `papyrus system content prune-attachments` cleans them up, and because
   it deletes files it is written to err towards keeping.
 
   Two things are pruned: an attachment record whose owner no longer exists, together with its file, and a file under the payload prefix that no
@@ -49,4 +49,4 @@ Feature: Pruning attachments deletes only what nothing owns
     When the attachments are pruned with "--dry-run"
     Then the prune counts 1 orphaned attachment records and 1 orphaned files
     And no attachment record and no file is deleted
-    And the prune names "poetry run papyrus sections prune-attachments" as the next command
+    And the prune names "poetry run papyrus system content prune-attachments" as the next command

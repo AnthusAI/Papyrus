@@ -28,7 +28,7 @@ Rules for the names: no newspaper or newsprint metaphors; "section", never "desk
 
 **Not.** It is not a story that publishes itself, and the check does not prove a sentence reads its evidence correctly, so an editor reads every idea. It is not "AI summaries of the news": it only writes about movement in the publication's own weekly counts.
 
-**Where.** `papyrus ideas trends` (`src/papyrus_content/ideas/trends.py`); [idea-pipeline.md](idea-pipeline.md#trend-stories); the weekly job step in [knowledge-cloud-run.md](knowledge-cloud-run.md#trend-drafts-optional-off-by-default). Specs: `features_backend/ideas/idea-trend-stories.feature`.
+**Where.** `papyrus ideas generate-from-trends` (`src/papyrus_content/ideas/trends.py`); [idea-pipeline.md](idea-pipeline.md#trend-stories); the weekly job step in [knowledge-cloud-run.md](knowledge-cloud-run.md#trend-drafts-optional-off-by-default). Specs: `features_backend/ideas/idea-trend-stories.feature`.
 
 **Demo.** The Idea column of the Stories board on Shipped holds the generated trend ideas. Worked example: the Shipped recipe in the p.apyr.us cookbook.
 
@@ -83,7 +83,7 @@ Rules for the names: no newspaper or newsprint metaphors; "section", never "desk
 
 **Not.** Not a poll that decides. Votes rank the queue and advise editors; the editor decides, and when an editor overrides the readers, both results stay visible with the reason.
 
-**Where.** The `reader-steering` plugin (`amplify/plugins/reader-steering/`, `src/papyrus_content/reader_steering/`), `papyrus proposals ...`; [reader-steering.md](reader-steering.md#proposals), [reader-steering.md](reader-steering.md#the-editor-tier). Specs: `features_backend/proposals*.feature`, `reader-*.feature`.
+**Where.** The `reader-steering` plugin (`amplify/plugins/reader-steering/`, `src/papyrus_content/reader_steering/`), `papyrus readers ...`; [reader-steering.md](reader-steering.md#proposals), [reader-steering.md](reader-steering.md#the-editor-tier). Specs: `features_backend/proposals*.feature`, `reader-*.feature`.
 
 **Demo.** [Shipped](https://shipped.anth.us/proposals/): "AI proposes. You steer. Editors decide."
 

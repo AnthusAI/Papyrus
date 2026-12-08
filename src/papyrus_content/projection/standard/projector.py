@@ -829,7 +829,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def home_page_reader_keys(self) -> frozenset[str]:
         """The keys of the listing pages whose authored source places a home-page include (``kind="references"`` or ``kind="threads"``).
 
-        Only these pages read the home-page snapshot, so only these are rewritten when it changes (``papyrus home-page snapshot``)."""
+        Only these pages read the home-page snapshot, so only these are rewritten when it changes (``papyrus system pages write-home-page-snapshot``)."""
         keys: set[str] = set()
         for custom in self.standard.pages:
             if custom.source and self._reads_home_page(custom.source, f"pages.{custom.id}"):

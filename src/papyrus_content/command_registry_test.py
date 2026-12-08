@@ -367,6 +367,7 @@ NEW_NAMES = {
     "system:deployments-status": ["system deployments status"], "system:costs-summary": ["system costs summary"], "system:corpora-status": ["system corpora status"],
     "system:config-show": ["system config show"],
     "stories:list": ["stories list"], "references:list": ["references list"],   # ranked discovery (PPY-388a28)
+    "stories:suggest-rating": ["stories suggest-rating"], "stories:confirm-rating": ["stories confirm-rating"],   # the old ratings group (PPY-e509d3)
 }
 # PPY-50ce3b: the automation and distribution commands are each named by their route's own words
 from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
@@ -613,3 +614,26 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
     assert len(operators) == 27 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
     assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild"}
+
+
+# --- the remaining editorial groups (PPY-e509d3) -----------------------------------------------------------------------------------------------------
+
+def test_every_remaining_editorial_former_points_to_a_verb():
+    from papyrus.operator.help_dispatch import route_tree
+    from .command_registry import BY_PATH, FORMER_BY_WORDS, GROUPS_BY_NAME
+
+    first_words = {"ratings", "items", "ideas", "proposals", "reader", "sections", "messages", "home-page", "batch", "publication", "videos"}
+    old_groups = {"ratings", "items", "proposals", "reader", "sections", "messages", "home-page", "batch", "publication"}
+    mine = {words: former for words, former in FORMER_BY_WORDS.items() if words[0] in first_words and words not in {("videos", "render")}}
+    assert len(mine) >= 50
+    tree = route_tree()
+    for words, former in mine.items():
+        assert not any(path[:len(words)] == words for path in BY_PATH), former.old
+        assert all(tuple(name.split()) in BY_PATH for name in former.new), former.old
+        assert former.new or former.note, former.old
+    assert not old_groups & set(tree) and not old_groups & {verb.noun for verb in BY_PATH.values()}
+    for group in ("ideas", "editions", "videos", "readers"):
+        assert group not in tree and group in GROUPS_BY_NAME
+    from . import cli as content_cli
+
+    assert not {route for route in content_cli.PORTED_COMMANDS if route.split(":")[0] in old_groups | {"ideas", "editions", "videos", "newsroom"}}

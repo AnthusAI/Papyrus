@@ -76,14 +76,14 @@ and `background_props_for_theme(theme)`.
 
 ```bash
 # Render all 14 MP4s (7 dark + 7 light) — default, 3 parallel jobs
-poetry run papyrus videos seed
+poetry run papyrus videos render-lead-stories
 
 # Render with more parallelism (each job spawns a headless Chromium)
-poetry run papyrus videos seed --jobs 4
+poetry run papyrus videos render-lead-stories --jobs 4
 
 # Render only one theme
-poetry run papyrus videos seed --theme dark
-poetry run papyrus videos seed --theme light
+poetry run papyrus videos render-lead-stories --theme dark
+poetry run papyrus videos render-lead-stories --theme light
 
 # Render one article in both themes
 poetry run papyrus videos render --article <slug> --theme both
@@ -111,7 +111,7 @@ Every article video scene should show the article **React pictogram** (same comp
 
 Edition overview spotlights use the same slug-based pictogram per featured article.
 
-Build the browser bundle before rendering (automatic when using `poetry run papyrus videos seed`):
+Build the browser bundle before rendering (automatic when using `poetry run papyrus videos render-lead-stories`):
 
 ```bash
 npm run videoml:bundle
@@ -195,7 +195,7 @@ Edition date comes from seed `publishDate` (formatted as `July 4, 2026` on slide
 export PAPYRUS_CONFIG=/path/to/.papyrus/config.yaml
 
 # Render edition overview + all six lead article videos
-poetry run papyrus videos seed
+poetry run papyrus videos render-lead-stories
 
 # Render only edition overview
 poetry run papyrus videos render --edition-overview
@@ -227,7 +227,7 @@ Upload during Amplify seed: `PAPYRUS_SEED_VIDEOS=1 npm run seed:amplify`
 
 1. Read this skill and `publications/threat_intelligence/docs/video-pipeline.md`.
 2. Update `publications/threat_intelligence/videoml/video_pipeline.py` (single source for theme + DSL).
-3. Re-render with `poetry run papyrus videos seed`.
+3. Re-render with `poetry run papyrus videos render-lead-stories`.
 4. Verify a extracted frame is not solid black and pictograms are visible.
 5. Update tests in `publications/threat_intelligence/tests/test_video_pipeline.py` if DSL shape changes.
 

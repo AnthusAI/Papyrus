@@ -1,6 +1,6 @@
 """The ``home-page-snapshot`` projection task: read the References, write the public file when it changed, re-render what reads it.
 
-``run_home_page_snapshot`` is also what ``papyrus home-page snapshot`` runs, against a local directory or a site bucket.
+``run_home_page_snapshot`` is also what ``papyrus system pages write-home-page-snapshot`` runs, against a local directory or a site bucket.
 """
 
 from __future__ import annotations

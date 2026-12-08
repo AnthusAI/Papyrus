@@ -32,16 +32,9 @@ from .analysis_commands import (
     analysis_reindex_plan,
     analysis_run_now,
 )
-from .batch_commands import register_catalog_batches, run_post_ingestion_enrichment_batches
 from .analysis_profiles import analysis_profiles, validate_analysis_profiles
 from .assignments import apply_assignment_action
 from .story_commands import stories_link_reference, stories_link_story, stories_note, stories_save_version
-from .editions_commands import (
-    editions_dispatch_reporting,
-    editions_dispatch_research,
-    editions_plan,
-    editions_purge,
-)
 from .editorial_commands import (
     editorial_check_drafts,
     editorial_import,
@@ -75,17 +68,6 @@ from .item_content_commands import (
     content_scrub_item_inline_body,
 )
 from .dev_tests import run_category_mapper_tests, run_identifier_backfill_tests
-from .ideas.commands import ideas_command
-from .proposals_commands import proposals_command
-from .reader_commands import reader_feedback
-from .messages_commands import (
-    messages_backfill_message_body,
-    messages_backfill_note_message_body,
-    messages_export_legacy_comments,
-    messages_import_legacy_comments,
-    messages_migrate_insights_to_notes,
-    messages_scrub_inline_content,
-)
 from .relations_commands import relations_backfill, relations_import_types
 from .reference_reads import attachments_for_references, reference_by_token
 from .references_commands import (
@@ -142,15 +124,6 @@ from .cli_body_features import install as install_cli_body_features, uninstall a
 from .site_selection import install as install_site_selection, uninstall as uninstall_site_selection, unsupported_command
 from .graphql_authoring import create_authoring_client
 from .ids import knowledge_corpus_id
-from .newsroom_commands import (
-    newsroom_backfill_feed_fields,
-    newsroom_backfill_operational_indexes,
-    newsroom_import_doctrine,
-    newsroom_import_sections,
-    newsroom_prune_attachments,
-    newsroom_repair_message_status,
-    newsroom_recount_summary,
-)
 from .newsroom_summary import (
     update_newsroom_summary_after_assignment_creates,
     update_newsroom_summary_after_reference_registration,
@@ -294,7 +267,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "references:queue-enrichment",
         "references:retire-citation-stubs",
         "references:backfill-corpus-storage-paths",
-        "items:link-references",
         "stories:save-version",
         "stories:pull",
         "stories:link-reference",
@@ -332,10 +304,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "stories:schedule-list",
         "stories:schedule-suggest",
         "stories:set-type",
-        "editions:plan",
-        "editions:dispatch-research",
-        "editions:dispatch-reporting",
-        "editions:purge",
         "analysis:profiles",
         "analysis:validate-profiles",
         "analysis:reindex-plan",
@@ -348,17 +316,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "analysis:publish-graph-snapshot",
         "analysis:import-graph-artifact",
         "analysis:doctor-entity-graph",
-        "newsroom:recount-summary",
-        "newsroom:repair-message-status",
-        "newsroom:prune-attachments",
-        "newsroom:backfill-feed-fields",
-        "newsroom:backfill-operational-indexes",
-        "newsroom:import-sections",
-        "newsroom:import-doctrine",
-        "newsroom:set-doctrine",
-        "newsroom:update-section",
-        "newsroom:section-concepts",
-        "newsroom:section-labels",
         "relations:import-types",
         "relations:backfill",
         "relations:migrate-concept-tags",
@@ -374,39 +331,9 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "ontology:dedupe",
         "ontology:recompute-authority",
         "ontology:doctor",
-        "reader:feedback",
-        "home-page:snapshot",
         "cyclotron:export-priming",
         "cyclotron:export-examples",
         "cyclotron:evaluate-promotion",
-        "ideas:digest",
-        "ideas:synthesize",
-        "ideas:trends",
-        "ideas:monitor-stories",
-        "ideas:migrate-proposals",
-        "ideas:labels",
-        "ideas:select",
-        "proposals:create",
-        "proposals:list",
-        "proposals:show",
-        "proposals:transition",
-        "proposals:approve",
-        "proposals:decline",
-        "proposals:override",
-        "proposals:pin",
-        "proposals:unpin",
-        "proposals:hold",
-        "proposals:release",
-        "proposals:exclude-votes",
-        "proposals:undo-exclusion",
-        "proposals:needs-a-look",
-        "proposals:publish",
-        "messages:export-legacy-comments",
-        "messages:import-legacy-comments",
-        "messages:backfill-message-body",
-        "messages:backfill-note-message-body",
-        "messages:migrate-insights-to-notes",
-        "messages:scrub-inline-content",
         "categories:import-steering",
         "categories:import-config",
         "categories:sandbox-steering-config",
@@ -426,14 +353,9 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "categories:review-proposal",
         "categories:reset",
         "categories:run-curation-cycle",
-        "batch:register-catalog",
-        "batch:enrich-references",
         "test:category-mappers",
         "test:doi-backfill",
         "test:identifier-backfill",
-        "videos:render",
-        "videos:seed",
-        "videos:attach",
         "editorial:pack",
         "editorial:import",
         "editorial:policies",
@@ -475,13 +397,7 @@ def main(argv: list[str] | None = None) -> int:
         uninstall_site_selection()
 
 
-# --- PPY-50ce3b: routes that moved to the papyrus grammar; the old words say where they went ---
-MOVED_TO = {"messages:list": "reviews list-submissions", "messages:handle": "reviews mark-submission-handled"}
-
-
 def dispatch(group: str, command: str, flags: list[str]) -> None:
-    if f"{group}:{command}" in MOVED_TO and not wants_help(flags):
-        raise ValueError(f"'papyrus {group} {command}' is now 'papyrus {MOVED_TO[f'{group}:{command}']}'.")
     if command in HELP_FLAGS or wants_help(flags):
         # The one place every delegated command passes through: none of them sees `--help`, and mutations write by default.
         content_command_help([group] if command in HELP_FLAGS else [group, command])
@@ -731,10 +647,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         references_retire_citation_stubs(flags)
     elif route == "references:backfill-corpus-storage-paths":
         references_backfill_corpus_storage_paths(flags)
-    elif route == "items:link-references":
-        from .items_commands import items_link_references
-
-        items_link_references(flags)
     elif route == "stories:save-version":
         stories_save_version(flags)
     elif route == "stories:pull":
@@ -867,14 +779,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         from .story_commands import stories_create
 
         stories_create(flags)
-    elif route == "editions:plan":
-        editions_plan(flags)
-    elif route == "editions:dispatch-research":
-        editions_dispatch_research(flags)
-    elif route == "editions:dispatch-reporting":
-        editions_dispatch_reporting(flags)
-    elif route == "editions:purge":
-        editions_purge(flags)
     elif route == "analysis:profiles":
         analysis_profiles(flags)
     elif route == "analysis:validate-profiles":
@@ -897,33 +801,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         analysis_import_graph_artifact(flags)
     elif route == "analysis:doctor-entity-graph":
         analysis_doctor_entity_graph(flags)
-    elif route == "newsroom:recount-summary":
-        newsroom_recount_summary(flags)
-    elif route == "newsroom:repair-message-status":
-        newsroom_repair_message_status(flags)
-    elif route == "newsroom:prune-attachments":
-        newsroom_prune_attachments(flags)
-    elif route == "newsroom:backfill-feed-fields":
-        newsroom_backfill_feed_fields(flags)
-    elif route == "newsroom:backfill-operational-indexes":
-        newsroom_backfill_operational_indexes(flags)
-    elif route == "newsroom:import-sections":
-        newsroom_import_sections(flags)
-    elif route == "newsroom:import-doctrine":
-        newsroom_import_doctrine(flags)
-    elif route == "newsroom:set-doctrine":
-        from .section_editing import sections_doctrine_set
-        sections_doctrine_set(flags)
-    elif route == "newsroom:update-section":
-        from .section_editing import sections_update
-        sections_update(flags)
-    elif route == "newsroom:section-labels":
-        from .section_labels import sections_labels
-
-        sections_labels(flags)
-    elif route == "newsroom:section-concepts":
-        from .section_concepts import sections_concepts
-        sections_concepts(flags)
     elif route == "relations:import-types":
         relations_import_types(flags)
     elif route == "relations:backfill":
@@ -970,12 +847,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
             ontology_doctor(flags)
         else:
             raise ValueError(f"Unsupported ontology command: {route}")
-    elif route == "reader:feedback":
-        reader_feedback(flags)
-    elif group == "home-page":
-        from .home_page.commands import HOME_PAGE_COMMANDS
-
-        HOME_PAGE_COMMANDS[command](flags)
     elif route == "cyclotron:export-priming":
         from .priming_export import cyclotron_export_priming
         cyclotron_export_priming(flags)
@@ -985,22 +856,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
     elif route == "cyclotron:evaluate-promotion":
         from .learning_classifiers_commands import cyclotron_evaluate_promotion
         cyclotron_evaluate_promotion(flags)
-    elif route.startswith("ideas:"):
-        ideas_command(command, flags)
-    elif route.startswith("proposals:"):
-        proposals_command(command, flags)
-    elif route == "messages:export-legacy-comments":
-        messages_export_legacy_comments(flags)
-    elif route == "messages:import-legacy-comments":
-        messages_import_legacy_comments(flags)
-    elif route == "messages:backfill-message-body":
-        messages_backfill_message_body(flags)
-    elif route == "messages:backfill-note-message-body":
-        messages_backfill_note_message_body(flags)
-    elif route == "messages:migrate-insights-to-notes":
-        messages_migrate_insights_to_notes(flags)
-    elif route == "messages:scrub-inline-content":
-        messages_scrub_inline_content(flags)
     elif route == "categories:import-steering":
         categories_import_steering(flags)
     elif route == "categories:import-config":
@@ -1039,26 +894,10 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         categories_reset(flags)
     elif route == "categories:run-curation-cycle":
         categories_run_curation_cycle(flags)
-    elif route == "batch:register-catalog":
-        register_catalog_batches(flags)
-    elif route == "batch:enrich-references":
-        run_post_ingestion_enrichment_batches(flags)
     elif route == "test:category-mappers":
         run_category_mapper_tests(flags)
     elif route in {"test:doi-backfill", "test:identifier-backfill"}:
         run_identifier_backfill_tests(flags)
-    elif route == "videos:render":
-        from papyrus_content.videoml.commands import videos_render
-
-        videos_render(flags)
-    elif route == "videos:seed":
-        from papyrus_content.videoml.commands import videos_seed
-
-        videos_seed(flags)
-    elif route == "videos:attach":
-        from papyrus_content.videoml.commands import videos_attach
-
-        videos_attach(flags)
     elif route == "editorial:pack":
         editorial_pack(flags)
     elif route == "editorial:policies":
@@ -1711,14 +1550,10 @@ def print_usage() -> None:
     print("  --skip-sync-from-cloud/--sync-from-cloud)/entity-graph-preflight/graph-artifacts/publish-graph-snapshot/import-graph-artifact/doctor-entity-graph,")
     print("  reviews list|show|raise|answer|withdraw|wait|steering|applied|recipients [--id ID] [--mode flag|soft_review|hard_gate] [--decision approve|acknowledge|reject|feedback] [--feedback T] [--steer adjust|not_this_kind] [--json],")
     print("  automations list|show|runs [--id ID] [--limit N] [--json] / run --id ID [--input JSON] [--dry-run] / create|update --id ID [--title T] [--kind monitor --monitor M --publication P | --on-stage S [--next-stage T] --monitor M --publication P [--max-hops N]] [--procedure KEY] [--input JSON] [--enabled true|false] [--dry-run],")
-    print("  newsroom recount-summary/repair-message-status/prune-attachments/backfill-feed-fields/")
-    print("  backfill-operational-indexes/import-sections,")
     print("  relations import-types/backfill, ontology preflight/rank/status/explain/profile/associate/dedupe/recompute-authority/doctor,")
-    print("  messages export/import-legacy-comments/migrate-insights-to-notes [--dry-run],")
     print("  categories import/export/draft/review/curation-cycle/rebuild-roots commands,")
     print("    note: rebuild-roots + taxonomy discovery run BERTopic clustering;")
     print("    semi-supervised classifier behavior lives in Biblicus topic-classifier train/project,")
-    print("  batch register-catalog/enrich-references,")
     print("  content convert-bodies [--models Item,PublishedItem] [--dry-run | --apply] [--json],")
     print("  content export-published --out DIR [--tenant ID] [--drafts] [--clean] [--allow-empty] [--bucket B] [--auth guest] [--json],")
     print("  content upload-preview --dir DIR [--bucket B] [--prefix preview/] [--json],")
@@ -1737,7 +1572,5 @@ def print_usage() -> None:
     print("  cyclotron export-priming --publication ID --corpus-key KEY [--include-unlabeled] [--out FILE]  (read-only: a publication's editor labels as JSON Lines for a Cyclotron's priming import),")
     print("  cyclotron export-examples --classifier reference-link-fit|idea-pack-fit --corpus-id ID [--split train|held-out|all] [--held-out-share 0.3] [--out FILE]  (read-only: decisions people made as labeled examples, with their reasons, for the site Cyclotron's retraining round),")
     print("  cyclotron evaluate-promotion --classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR  (compares the trained version's held-out probabilities with the statistical rule and records the promotion flag),")
-    print("  home-page snapshot [--site KEY] [--site-bucket B | --out DIR] [--static-dir DIR] [--auth user|iam] [--amplify-outputs FILE] [--dry-run] [--json]  (writes _data/home-page/references.json: the accepted and recommended References, public fields only; --dry-run prints counts, size and the exact keys it would write and rewrite; needs --static-dir with the site's projection.json),")
-    print("  reader feedback export [--since ISO_TIME] [--out FILE]  (reader comments and the ratings they explain, as JSON Lines for the Cyclotron loop),")
     print("  renderers markus-build (--content web/content --out web/dist --theme hackerman),")
     print("  and test category-mappers/doi-backfill/identifier-backfill")

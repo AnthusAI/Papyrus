@@ -24,7 +24,7 @@ Feature: An operator runs a publication whose configuration lives in its backend
   Scenario: A missing publication error names the fix
     Given a fresh backend with no canonical corpus
     When editorial context is requested
-    Then the error mentions "papyrus publication init"
+    Then the error mentions "papyrus system site create-publication"
 
   Scenario: A deploy creates the publication from the brand's corpus key
     Given a fresh backend with no canonical corpus

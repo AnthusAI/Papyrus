@@ -1,10 +1,10 @@
 # Choosing which ideas become Stories
 
-Many ideas arrive every day, and a Story an editor picks runs through every stage to just before publishing. So the first step has to be picky. `papyrus ideas select` is that step: the editor agent reads a section's ideas and picks only the best, and picking none is a normal result.
+Many ideas arrive every day, and a Story an editor picks runs through every stage to just before publishing. So the first step has to be picky. `papyrus ideas choose-for-sections` is that step: the editor agent reads a section's ideas and picks only the best, and picking none is a normal result.
 
 ```bash
-papyrus ideas select --section SECTION --dry-run
-papyrus ideas select --all-sections --recent-section 30d --recent-site 5s --max-new-stories 1 --per-days 1
+papyrus ideas choose-for-sections --section SECTION --dry-run
+papyrus ideas choose-for-sections --all-sections --recent-section 30d --recent-site 5s --max-new-stories 1 --per-days 1
 ```
 
 `--dry-run` calls the model and writes nothing.

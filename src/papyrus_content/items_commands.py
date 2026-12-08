@@ -1,4 +1,4 @@
-"""`papyrus items ...`: commands over the stories (Items) of a site."""
+"""`papyrus stories backfill-reference-links`: an operator backfill over the stories (Items) of a site."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .story_reporting import STORY_REFERENCE_ROLES, link_reference_to_story
 
 
 def items_link_references(flags: list[str]) -> None:
-    """papyrus items link-references --site KEY [--role consulted|cited|based_on] [--json] [--dry-run]
+    """papyrus stories backfill-reference-links --site KEY [--role consulted|cited|based_on] [--json] [--dry-run]
 
     Finds the stories whose text links to the ``sourceUri`` of a Reference of the site (addresses match after the tracking
     parameters, fragment, ``www.`` and trailing slash are dropped) and writes the missing links. A story that matches one
@@ -20,11 +20,11 @@ def items_link_references(flags: list[str]) -> None:
     options = parse_options(flags)
     site = normalize_string(options.get("site"))
     if not site:
-        raise ValueError("items link-references requires --site <key>.")
+        raise ValueError("stories backfill-reference-links requires --site <key>.")
     role = normalize_string(options.get("role"))
     if role and role not in STORY_REFERENCE_ROLES:
         raise ValueError(f"--role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
-    apply = resolve_mutation_apply(options, "items link-references")
+    apply = resolve_mutation_apply(options, "stories backfill-reference-links")
     client, _ = create_authoring_client()
     plan = plan_reference_links(client, role=role)
     wanted = [row for row in plan if not row["exists"]]

@@ -15,12 +15,12 @@ Status words used here: Live, Beta, Not built yet.
 From the command line:
 
 ```bash
-papyrus sections doctrine set --kind mission --file mission.md --dry-run
-papyrus sections doctrine set --kind policy --file policy.md
-papyrus sections update --id <section id> --editorial-policy-file policy.md
+papyrus knowledge doctrine update --kind mission --file mission.md --dry-run
+papyrus knowledge doctrine update --kind policy --file policy.md
+papyrus knowledge sections update --id <section id> --editorial-policy-file policy.md
 ```
 
-`papyrus sections doctrine set` takes `--kind mission|policy` and `--file`. `papyrus sections update` takes `--id` and any of `--editorial-mission-file`, `--editorial-policy-file`, `--assignment-guidance-file`, `--kill-criteria-file` and `--enabled true|false`. Both accept `--dry-run`.
+`papyrus knowledge doctrine update` takes `--kind mission|policy` and `--file`. `papyrus knowledge sections update` takes `--id` and any of `--editorial-mission-file`, `--editorial-policy-file`, `--assignment-guidance-file`, `--kill-criteria-file` and `--enabled true|false`. Both accept `--dry-run`.
 
 ## Include and exclude decisions on references (Live, with a Beta classifier)
 

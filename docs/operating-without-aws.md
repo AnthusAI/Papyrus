@@ -38,7 +38,7 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 | Operation | Today | Home |
 |---|---|---|
 | Publish, unpublish, set a slug, upload story images | `papyrus system content`, `stories` | Existing CLI |
-| Re-project a site, home-page snapshot, reader snapshot | `system pages project`, `home-page snapshot`, `proposals publish` | New CLI and server API (PPY-029a99) |
+| Re-project a site, home-page snapshot, reader snapshot | `system pages project`, `system pages write-home-page-snapshot`, `readers publish-proposals` | New CLI and server API (PPY-029a99) |
 | Automations | `papyrus procedures list\|show\|runs\|run` | Existing CLI. Signed in, it asks the site's `automationOverview` and `runAutomation`; `run --dry-run` and `runs --limit` above the site's default are refused there (PPY-544564) |
 | Markus import and export, procedure registration, reference text and corpora sync | Direct S3 from the laptop | New CLI and server API, with signed URLs |
 | Renditions backfill | `system pages create-renditions` | New CLI and server API, or a job |
@@ -65,7 +65,7 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 Remove these first, because they contradict the sign-in rule:
 
 - `knowledge runs` ignores the user session.
-- `proposals publish` calls Lambda or the monitoring table directly. `papyrus automations` (list, show, runs, run) and `knowledge query` (remote) no longer do when signed in (PPY-544564); `automations create` and `update` already use the authoring client.
-- `knowledge snapshot`, `archive` and `home-page snapshot --auth user` take a user session for GraphQL but still write S3, CloudFront and the key-value store with AWS credentials.
+- `readers publish-proposals` calls Lambda or the monitoring table directly. `papyrus automations` (list, show, runs, run) and `knowledge query` (remote) no longer do when signed in (PPY-544564); `automations create` and `update` already use the authoring client.
+- `knowledge snapshot`, `archive` and `system pages write-home-page-snapshot --auth user` take a user session for GraphQL but still write S3, CloudFront and the key-value store with AWS credentials.
 
 The final step, in PPY-ba1f31, is updating the manuals and proposing reduced operator permissions. That IAM change is Ryan's decision.

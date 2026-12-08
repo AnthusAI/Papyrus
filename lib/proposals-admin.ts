@@ -62,7 +62,7 @@ export const LIST_PROPOSALS = `query Proposals($nextToken: String) { listProposa
 export const EDIT_PROPOSAL = `mutation Edit($proposalId: String!, $action: String!) { editProposal(proposalId: $proposalId, action: $action) { status id error message } }`;
 export const TRANSITION_PROPOSAL = `mutation Move($proposalId: String!, $state: String!, $reason: String) { transitionProposal(proposalId: $proposalId, state: $state, reason: $reason) { status id error message } }`;
 
-/** Generated story ideas are Items at the idea stage, not Proposals. A `story_draft` Proposal filed before that is converted by `papyrus ideas migrate-proposals`; until then it stays out of this panel. */
+/** Generated story ideas are Items at the idea stage, not Proposals. A `story_draft` Proposal filed before that is converted by `papyrus ideas convert-old-proposals`; until then it stays out of this panel. */
 export function withoutStoryDrafts<T extends { kind: string }>(rows: readonly T[]): T[] {
   return rows.filter((row) => row.kind !== "story_draft");
 }

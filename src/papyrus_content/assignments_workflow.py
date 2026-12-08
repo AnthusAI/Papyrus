@@ -183,7 +183,7 @@ def create_research_assignment(client: PapyrusGraphQLAuthoringClient, options: d
     if section_key and not section:
         raise ValueError(
             f"Unknown NewsroomSection for --section {section_key}. "
-            "Run: poetry run papyrus sections import --config corpora/example-newsroom-sections.yml"
+            "Run: poetry run papyrus knowledge sections import-from-file --config corpora/example-newsroom-sections.yml"
         )
     queue_key = normalize_string(options.get("queue")) or f"research:{section_key or 'unsectioned'}:exploratory"
     assignment_id = normalize_string(options.get("id")) or (
@@ -340,7 +340,7 @@ def create_reporting_assignment(client: PapyrusGraphQLAuthoringClient, options: 
     if section_key and not section:
         raise ValueError(
             f"Unknown NewsroomSection for --section {section_key}. "
-            "Run: poetry run papyrus sections import --config corpora/example-newsroom-sections.yml"
+            "Run: poetry run papyrus knowledge sections import-from-file --config corpora/example-newsroom-sections.yml"
         )
     queue_key = normalize_string(options.get("queue")) or f"reporting:{section_key or 'unsectioned'}:exploratory"
     assignment_id = normalize_string(options.get("id")) or (
@@ -2391,14 +2391,14 @@ def backfill_section_indexes(client: PapyrusGraphQLAuthoringClient, options: dic
         print(f"assignments\tbackfill-section-indexes\tpreview-truncated\t{len(changes) - 25} more")
     if not apply:
         print("assignments\tbackfill-section-indexes\tapply\tskipped\tuse --dry-run to preview without writes")
-        print("assignments\tbackfill-section-indexes\tnext\tpoetry run papyrus sections recount-summary")
+        print("assignments\tbackfill-section-indexes\tnext\tpoetry run papyrus system content recount-newsroom-summary")
         return
     for index, change in enumerate(changes, start=1):
         client.upsert("Assignment", change["expected"])
         if index == len(changes) or index % 100 == 0:
             print(f"assignments\tbackfill-section-indexes\tprogress\t{index}/{len(changes)}", flush=True)
     print(f"assignments\tbackfill-section-indexes\tupdated\t{len(changes)}")
-    print("assignments\tbackfill-section-indexes\tnext\tpoetry run papyrus sections recount-summary")
+    print("assignments\tbackfill-section-indexes\tnext\tpoetry run papyrus system content recount-newsroom-summary")
 
 
 def backfill_content_items(client: PapyrusGraphQLAuthoringClient, options: dict[str, Any]) -> None:

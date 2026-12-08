@@ -1,7 +1,7 @@
 """Daily monitor stories, run by the monitoring router (docs/monitoring-cloud.md#monitor-stories).
 
 The router task ``{"task": "monitor-stories"}`` writes a short cited story draft for every accepted, monitored Reference of each publication
-that has none yet: the library behind ``papyrus ideas monitor-stories`` (``ideas/monitor_stories.py``), run in process with
+that has none yet: the library behind ``papyrus ideas generate-from-monitors`` (``ideas/monitor_stories.py``), run in process with
 ``limit=None``, so nothing but a real constraint stops it. A draft is a private Item at the ``idea`` stage; one soft review request per
 publication and run asks the editors to look, and links the Idea column of the Stories board. Nothing is published, and a Reference is never drafted twice.
 
@@ -357,7 +357,7 @@ def run_publication(client: Any, publication: dict[str, Any], *, transport: Call
         return {**EMPTY_LINE, **vector_summary(vectors), "publicationId": publication["publicationId"], "status": "stopped" if vectors["stoppedBy"] else "complete",
                 "costUsd": vectors["costUsd"], "stoppedBy": vectors["stoppedBy"], "spending": [index_spend(f"{run_id}#index", vectors).as_dict()]}
 
-    # Each idea passes the same Humanus gate as `ideas monitor-stories --store items`, through this publication's own API.
+    # Each idea passes the same Humanus gate as `ideas generate-from-monitors --store items`, through this publication's own API.
     gate = gate if gate is not None else HumanusGate.for_client(client, judgment_key=lambda_judgment_key())
     mark = time.monotonic()
     context = load_context(client, now=now)

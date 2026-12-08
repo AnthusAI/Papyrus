@@ -1,5 +1,5 @@
 # This file is the Anthus Threat Intelligence publication's section definitions. It is not a default: import it with
-# `papyrus sections import --config corpora/threat-intelligence-newsroom-sections.yml`.
+# `papyrus knowledge sections import-from-file --config corpora/threat-intelligence-newsroom-sections.yml`.
 # A site's live doctrine is data in its own backend: read it with `papyrus --site <site> editorial context`.
 schemaVersion: 1
 sections:

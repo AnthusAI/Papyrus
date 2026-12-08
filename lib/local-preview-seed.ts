@@ -65,7 +65,7 @@ const PREVIEW_STORY_STARS: Readonly<Record<string, number>> = {
 
 /** The template, as the preview shows it: the live steps of the Story procedure (src/papyrus_content/newsroom_process.py), in order. */
 export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; command: string; required: boolean }[] = [
-  { key: "choose", title: "Choose the idea", command: "papyrus ideas select --section <section>", required: true },
+  { key: "choose", title: "Choose the idea", command: "papyrus ideas choose-for-sections --section <section>", required: true },
   { key: "direction", title: "Give the research direction", command: "papyrus stories assign-research --story {story} --direction-file direction.md", required: true },
   { key: "research", title: "Research the Story", command: "papyrus assignments research-multi <assignment id>", required: true },
   { key: "outline", title: "Write the outline after the research", command: "papyrus stories outline --story {story}", required: true },

@@ -21,8 +21,8 @@ Feature: A backfill that only an operator can run says so before it does anythin
       | references backfill-feed-keys                |
       | references backfill-reviewed-feed-key        |
       | references backfill-corpus-storage-paths     |
-      | sections backfill-feed-fields                |
-      | sections backfill-operational-indexes        |
+      | system content backfill-feed-fields          |
+      | system content backfill-operational-indexes  |
 
   Scenario: A preview on the signed-in lane warns first
     The medium backfill previews by default, so the warning comes before the mode line.

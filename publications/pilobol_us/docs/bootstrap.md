@@ -112,7 +112,7 @@ AWS_PROFILE=<profile> PYTHONPATH=src python -m papyrus.cli system config check-a
 ```bash
 STEERING=.papyrus-runs/pilobol-us-cms/sandbox-steering.yml  # or updated pilobol-us-steering.yml
 
-PYTHONPATH=src python -m papyrus.cli sections import \
+PYTHONPATH=src python -m papyrus.cli knowledge sections import-from-file \
   --config corpora/pilobol-us-newsroom-sections.yml
 PYTHONPATH=src python -m papyrus.cli ops categories import-config --config "$STEERING"
 ```

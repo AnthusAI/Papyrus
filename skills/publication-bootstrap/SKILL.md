@@ -300,8 +300,8 @@ If a previous reset deleted rows but left S3 payloads behind, run a dry-run
 first, then apply:
 
 ```bash
-poetry run papyrus sections prune-attachments
-poetry run papyrus sections prune-attachments
+poetry run papyrus system content prune-attachments
+poetry run papyrus system content prune-attachments
 ```
 
 This cleanup is only for operational payload attachments. Do not use it for

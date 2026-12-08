@@ -5,6 +5,7 @@ credentials (``papyrus --auth iam system ...``) and hands its flags to the comma
 """
 from . import tolerant
 from ..command_registry import OPERATOR_WRITE, SYSTEM_READ, Former, Group, Verb
+from ._wrapped import wrapped
 
 GROUP = Group("system", "System & Navigation", "Deployments, costs and site settings.", ("Inspect", "Operate"), {
     "deployments": "Builds and deploys of the CMS, reader and staging sites.",
@@ -15,6 +16,7 @@ GROUP = Group("system", "System & Navigation", "Deployments, costs and site sett
     "content": "Content maintenance: imports, exports, conversions and backfills.",
     "site": "Copying a whole site.",
     "search-document": "The derived document that stories and references list and search read.",
+    "messages": "Message maintenance: imports, exports and backfills.",
 }, cli_migrated=True)
 
 ADMIN = "For the site's admin group over the hosted tools; on the command line it runs with whatever credentials you have."
@@ -76,8 +78,53 @@ VERBS: tuple[Verb, ...] = (
          sub_noun="search-document", lane=OPERATOR_WRITE, cli_function="search_document.cli:command"),
 )
 
+# --- remaining editorial groups (PPY-e509d3): maintenance that ran as the old sections, messages, home-page, batch and publication groups. Each passes the words after it,
+# unparsed, to the function it always ran, on either lane (signed in with papyrus login, or AWS credentials); backfill-feed-fields and backfill-operational-indexes need AWS credentials to write. ---
+def _maintenance(sub: str, verb: str, function: str, summary: str, help_text: str, example: str = "") -> Verb:
+    return wrapped("system", verb, function, "Operate", summary, help_text, example, sub_noun=sub)
+
+
+_NEWSROOM = "newsroom_commands:"
+_MESSAGES = "messages_commands:"
+_DRY_RUN = "It writes unless --dry-run is given."
+VERBS += (
+    _maintenance("content", "recount-newsroom-summary", f"{_NEWSROOM}newsroom_recount_summary", "Recount the newsroom summary from the records.",
+                 f"Usage: [--dry-run] [--json]. Recounts the newsroom summary record from the Corpora, Categories, Concepts, References and Messages the site holds. {_DRY_RUN}", "--dry-run"),
+    _maintenance("content", "backfill-feed-fields", f"{_NEWSROOM}newsroom_backfill_feed_fields", "Write the feed keys on records that predate them.",
+                 f"Usage: [--dry-run] [--json]. Run once after the deploy that adds the feeds. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run"),
+    _maintenance("content", "backfill-operational-indexes", f"{_NEWSROOM}newsroom_backfill_operational_indexes", "Write the operational index keys on Assignments and import runs.",
+                 f"Usage: [--dry-run] [--json]. Run once after the deploy that adds the indexes. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run"),
+    _maintenance("content", "prune-attachments", f"{_NEWSROOM}newsroom_prune_attachments", "Remove stored payloads whose owner record is gone.",
+                 f"Usage: [--bucket B] [--prefix newsroom/payloads/] [--dry-run] [--json]. {_DRY_RUN}", "--dry-run"),
+    _maintenance("messages", "repair-status", f"{_NEWSROOM}newsroom_repair_message_status", "Give Messages that have no status the active status.",
+                 f"Usage: [--status active] [--max-scan N] [--dry-run] [--json]. {_DRY_RUN}", "--dry-run"),
+    _maintenance("messages", "export-legacy-comments", f"{_MESSAGES}messages_export_legacy_comments", "Export the legacy knowledge comments to a file.",
+                 "Usage: --output FILE. It reads only.", "--output legacy-comments.json"),
+    _maintenance("messages", "import-legacy-comments", f"{_MESSAGES}messages_import_legacy_comments", "Import legacy knowledge comments as Messages.",
+                 f"Usage: --input FILE [--dry-run]. {_DRY_RUN}", "--input legacy-comments.json --dry-run"),
+    _maintenance("messages", "scrub-inline-content", f"{_MESSAGES}messages_scrub_inline_content", "Remove inline content from Messages whose body is stored.",
+                 f"Usage: [--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]. {_DRY_RUN}", "--dry-run"),
+    _maintenance("messages", "backfill-bodies", f"{_MESSAGES}messages_backfill_message_body", "Store the body of Messages that keep it inline.",
+                 f"Usage: [--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]. {_DRY_RUN}", "--dry-run"),
+    _maintenance("messages", "backfill-note-bodies", f"{_MESSAGES}messages_backfill_note_message_body", "Store the body of note Messages that keep it inline.",
+                 f"Usage: [--message-id ID] [--assignment-id ID] [--tavily-only true|false] [--dry-run]. {_DRY_RUN}", "--dry-run"),
+    _maintenance("messages", "convert-insights-to-notes", f"{_MESSAGES}messages_migrate_insights_to_notes", "Convert legacy insight Messages and relations to notes.",
+                 f"Usage: [--dry-run]. {_DRY_RUN}", "--dry-run"),
+    _maintenance("pages", "write-home-page-snapshot", "home_page.commands:home_page_snapshot", "Write the home page's data file of accepted and recommended References.",
+                 "Usage: [--site KEY] [--site-bucket B | --out DIR] [--static-dir DIR] [--auth user|iam] [--amplify-outputs FILE] [--dry-run] [--json]. Writes the file only when it changed and "
+                 "then re-renders the pages that read it; --dry-run prints the counts, the size and the exact keys it would write. A write needs --static-dir with the site's projection.json.",
+                 "--static-dir web/static --dry-run"),
+    _maintenance("corpora", "register-catalog-in-batches", "batch_commands:register_catalog_batches", "Register a catalog's References in batches.",
+                 f"Usage: --corpus-key KEY [--config FILE] [--dry-run] and the other flags it always took. {_DRY_RUN}", "--corpus-key mom --dry-run"),
+    _maintenance("corpora", "enrich-references-in-batches", "batch_commands:run_post_ingestion_enrichment_batches", "Run the post-ingestion enrichment over a corpus in batches.",
+                 f"Usage: --corpus-key KEY [--dry-run] and the other flags it always took. {_DRY_RUN}", "--corpus-key mom --dry-run"),
+    _maintenance("site", "create-publication", "publication:publication_init_command", "Create a publication's corpus if the site has none.",
+                 "Usage: --key KEY --name NAME. Creates the publication's canonical corpus, or says it exists.", "--key my-publication --name \"My Publication\""),
+)
+# --- end remaining editorial groups ---
+
 FORMER: tuple[Former, ...] = (
-    Former("ops", (), "is gone. Its commands moved to papyrus system, papyrus knowledge and papyrus messages; run papyrus system --help."),
+    Former("ops", (), "is gone. Its commands moved to papyrus system and papyrus knowledge; run papyrus system --help."),
     Former("ops content publish", ("stories publish",)), Former("ops content unpublish", ("stories unpublish",)), Former("ops content refresh", ("stories refresh-page",)),
     Former("ops content update-live", ("system pages update-live",)), Former("ops content rerender", ("system pages rerender",)),
     Former("ops content inspect-page", ("system pages inspect",)), Former("ops content project", ("system pages project",)),
@@ -93,7 +140,21 @@ FORMER: tuple[Former, ...] = (
     Former("ops corpora status", ("system corpora status", "system corpora check-local")), Former("ops corpora worker-bootstrap", ("system corpora bootstrap-worker",)),
     Former("ops corpora sync-from-cloud", ("system corpora sync-from-cloud",)), Former("ops corpora sync-to-cloud", ("system corpora sync-to-cloud",)),
     Former("ops site copy", ("system site copy",)),
-    Former("ops categories", ("knowledge topics",)), Former("ops relations", ("knowledge concepts import-types", "knowledge concepts backfill", "knowledge concepts labels", "knowledge concepts migrate-concept-tags")), Former("ops messages", ("messages",)),
+    Former("ops categories", ("knowledge topics",)), Former("ops relations", ("knowledge concepts import-types", "knowledge concepts backfill", "knowledge concepts labels", "knowledge concepts migrate-concept-tags")), Former("ops messages", ("system messages export-legacy-comments", "system messages import-legacy-comments", "system messages scrub-inline-content",
+                                                                                          "system messages backfill-bodies", "system messages backfill-note-bodies", "system messages convert-insights-to-notes")),
+    # --- remaining editorial groups (PPY-e509d3) ---
+    Former("sections recount-summary", ("system content recount-newsroom-summary",)), Former("sections backfill-feed-fields", ("system content backfill-feed-fields",)),
+    Former("sections backfill-operational-indexes", ("system content backfill-operational-indexes",)), Former("sections prune-attachments", ("system content prune-attachments",)),
+    Former("sections repair-message-status", ("system messages repair-status",)),
+    Former("messages", (), "is gone. Its maintenance commands are papyrus system messages; the form submission list and handled marks are papyrus reviews list-submissions and mark-submission-handled."),
+    Former("messages export-legacy-comments", ("system messages export-legacy-comments",)), Former("messages import-legacy-comments", ("system messages import-legacy-comments",)),
+    Former("messages scrub-inline-content", ("system messages scrub-inline-content",)), Former("messages backfill-message-body", ("system messages backfill-bodies",)),
+    Former("messages backfill-note-message-body", ("system messages backfill-note-bodies",)), Former("messages migrate-insights-to-notes", ("system messages convert-insights-to-notes",)),
+    Former("home-page", (), "is gone. Its one command is papyrus system pages write-home-page-snapshot."), Former("home-page snapshot", ("system pages write-home-page-snapshot",)),
+    Former("batch", (), "is gone. Its commands are papyrus system corpora register-catalog-in-batches and enrich-references-in-batches."),
+    Former("batch register-catalog", ("system corpora register-catalog-in-batches",)), Former("batch enrich-references", ("system corpora enrich-references-in-batches",)),
+    Former("publication", (), "is gone. Its one command is papyrus system site create-publication."), Former("publication init", ("system site create-publication",)),
+    # --- end remaining editorial groups ---
 )
 
 

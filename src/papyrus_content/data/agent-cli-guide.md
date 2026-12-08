@@ -45,7 +45,7 @@ When the operator lane fails with `Error when retrieving token from sso: Token h
 ### Write by default, and which commands cannot dry-run
 Mutation commands **write unless you pass `--dry-run`**. `--apply` is rejected ("no longer accepts --apply"). `--help` never writes: it is answered before anything runs.
 
-Commands that write with **no `--dry-run`** (their `--help` says `Writes: yes, immediately`): `papyrus knowledge concepts import-types`, `papyrus knowledge concepts import-types`, `papyrus system deployments start-rebuild`, `papyrus system deployments upload-preview`, `papyrus system pages project` (only `--reconcile` takes `--dry-run`), `papyrus stories fire-triggers`, `papyrus guidelines check-version` (it stores its result with the version), `papyrus ideas synthesize` (it files the ideas it makes), `papyrus references register`, `papyrus login` and `papyrus logout`. Never run one to see what it does. `--help` prints `Writes:` for every command; when it says `not stated`, assume the command writes immediately.
+Commands that write with **no `--dry-run`** (their `--help` says `Writes: yes, immediately`): `papyrus knowledge concepts import-types`, `papyrus knowledge concepts import-types`, `papyrus system deployments start-rebuild`, `papyrus system deployments upload-preview`, `papyrus system pages project` (only `--reconcile` takes `--dry-run`), `papyrus stories fire-triggers`, `papyrus guidelines check-version` (it stores its result with the version), `papyrus ideas generate-from-digest` (it files the ideas it makes), `papyrus references register`, `papyrus login` and `papyrus logout`. Never run one to see what it does. `--help` prints `Writes:` for every command; when it says `not stated`, assume the command writes immediately.
 
 `papyrus system pages rerender --no-invalidate --dry-run` was seen to re-render the story's pages anyway on 5.100.0 (the flag is sent to the site's function, which acted on it). Preview a re-render with `papyrus system pages update-live --story LINEAGE --dry-run` instead.
 
@@ -258,6 +258,8 @@ papyrus stories set-stars --story LINEAGE --stars 4 --agent "editor agent" --dry
 ```
 
 `--stars` is 1 to 5 (`0` for a Story); `references clear-rating` removes a Reference's rating. A Reference write quotes the `--version-id` and `--revision` that `references show` printed; a stale pair is refused. The rating is recorded as the signed-in person's, with a note that it came through the CLI. It does not accept or reject.
+
+An agent never rates a Story: it suggests stars for a Story nobody has rated with `papyrus stories suggest-rating STORY --stars 3` (three or four, or five for a five-star candidate), and a person decides with `papyrus stories confirm-rating STORY` (or `--stars N` for other stars). An agent's `confirm-rating` is refused. `papyrus stories raise-rating-review` raises the day's one review of the suggestions.
 
 ## Write and move a Story
 <!-- guide:write-story -->
@@ -765,14 +767,14 @@ papyrus announcements save-preferred-version 'announcement-1#x#handle#g1' --repl
 <!-- guide:ideas -->
 
 ### Digest recent References and synthesize ideas
-**Lane:** both in the code (`ideas` accepts a `papyrus login` session); `synthesize` needs a model key (`OPENAI_API_KEY`) and files the ideas it makes, with no `--dry-run`. Not run on the editor lane. **Version:** 5.100.0.
+**Lane:** both in the code (`ideas` accepts a `papyrus login` session); `generate-from-digest` needs a model key (`OPENAI_API_KEY`) and files the ideas it makes, with no `--dry-run`. Not run on the editor lane. **Version:** 5.100.0.
 
 ```sh
-papyrus ideas digest --publication ai-ml-research --since 7d
-papyrus ideas synthesize --publication ai-ml-research --since 7d --max 5
+papyrus ideas write-digest --publication ai-ml-research --since 7d
+papyrus ideas generate-from-digest --publication ai-ml-research --since 7d --max 5
 ```
 
-Both group by section and Cyclotron label, not by concept cluster or Reference link, and `synthesize` needs a model key, so an editor without one cannot run it. Until cluster-based idea generation exists, look at `references search` results and concept tags by hand.
+Both group by section and Cyclotron label, not by concept cluster or Reference link, and `generate-from-digest` needs a model key, so an editor without one cannot run it. Until cluster-based idea generation exists, look at `references search` results and concept tags by hand.
 
 ## Troubleshooting
 <!-- guide:troubleshooting -->
@@ -824,6 +826,6 @@ Honest rough edges. Board story **PPY-b3032b** ("Editor-session rough edges from
 | Searching `knowledge proposals list` | Lists by status, no search; use `knowledge concepts search --list` | PPY-b3032b (5) |
 | Source kind (`Reference.type`) and same-story grouping | Only `references link` with `related_to`, `cites`, `supports`, `contradicts` | PPY-b3032b (7), PPY-0cd359 |
 | `references link --create` makes concepts with the legacy `related_to` | Migration of legacy `related_to` concept tags to `tagged_with` is in flight; `check-links` reports the rest | PPY-b3032b (8) |
-| `ideas digest` groups by concept cluster or Reference link | Groups by section and label | PPY-b3032b (9) |
+| `ideas write-digest` groups by concept cluster or Reference link | Groups by section and label | PPY-b3032b (9) |
 | Editors updating relations | Editors can create relations, never update or remove them | PPY-b3032b |
 | Re-render after link writes | Run `rerender --no-invalidate` yourself; PR #1344 (open) makes the link commands do it and adds `--no-rerender` | PR #1344 |

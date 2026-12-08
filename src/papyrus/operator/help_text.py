@@ -13,23 +13,12 @@ Operator groups:
   guide         Print the agent CLI guide (papyrus guide --list; papyrus guide TASK)
   references    Show references (local pod or cloud GraphQL) and curate them; list and search them with `references list` and `references search` (signed in)
   knowledge     Knowledge query and steering utilities
-  sections      Newsroom section maintenance
-  editions      Edition planning
   analysis      Analysis and reindex tooling
-  videos        Video pipeline commands
-  reader        Reader steering exports (reader feedback export)
-  proposals     File, decide and publish map proposals (proposals create|list|show|transition|approve|decline|override|pin|hold|exclude-votes|needs-a-look|publish)
-  ideas         Digest recent references and synthesise private story ideas (ideas digest|synthesize)
-  items         Stories as a whole (items link-references)
-  home-page     Public data of the home page (home-page snapshot)
-  ratings       Rate a Story: a person gives 1 to 5 stars; an agent suggests and a person confirms (ratings set, suggest, confirm)
   pod           A folder of Markdown notes as a pod: start one, mint ids, check it (pod init|id|check; files only, no sign-in)
   account       A customer's AWS account as one checked-in definition: read it against the live account (account plan|up|render; plan and up only read)
   design-system The site's design system for figures, kept in the backend (design-system show|pull|push)
   editorial     Editorial context and quality loop commands
-  publication   Create the backend's canonical publication (publication init)
   site          Site repository operations (site google-secrets set|check)
-  batch         Batch registration and enrichment
   links         Console addresses of a Story, Reference, Concept, Assignment or review item (links --story|--reference|--concept|--assignment|--review)
   login         Google newsroom sign-in using a configured native OAuth client
   logout        Remove the local user session and attempt provider revocation

@@ -144,7 +144,7 @@ A superseded page: set `superseded_by: /wiki/new-page/` (a site path or an https
 
 ## Suggest an edit
 
-When `wiki.suggestForm` is set, the footer of every wiki page shows `Updated <date>`, a link to `/_data/knowledge/entities/<key>.json` (only when the snapshot has that entity), and the form behind a "Suggest an edit" disclosure. The form is a normal public form: it posts to the public form endpoint ([public-forms.md](public-forms.md)) with `?form=suggest-edit` and the page path, and the endpoint stores a private Message. Triage it with `papyrus messages list --kind form_submission`. The public page does not change when a suggestion is sent; an editor makes the change on the entity and publishes a revision. Without an endpoint, the form says it is not open yet and cannot be submitted.
+When `wiki.suggestForm` is set, the footer of every wiki page shows `Updated <date>`, a link to `/_data/knowledge/entities/<key>.json` (only when the snapshot has that entity), and the form behind a "Suggest an edit" disclosure. The form is a normal public form: it posts to the public form endpoint ([public-forms.md](public-forms.md)) with `?form=suggest-edit` and the page path, and the endpoint stores a private Message. Triage it with `papyrus reviews list-submissions --kind form_submission`. The public page does not change when a suggestion is sent; an editor makes the change on the entity and publishes a revision. Without an endpoint, the form says it is not open yet and cannot be submitted.
 
 ## Typical run
 
