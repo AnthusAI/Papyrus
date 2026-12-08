@@ -24,6 +24,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 OAUTH_DIR = ROOT / "amplify" / "functions" / "mcp-oauth"
@@ -109,7 +110,7 @@ class StandIns:
             os.environ["PAPYRUS_GRAPHQL_ENDPOINT"] = config.graphql_endpoint
         self.oauth = load(OAUTH_DIR / "handler.py", "mcp_oauth_handler")
         self.oauth.DynamoGrantStore = lambda *args: self.store          # the deployed handler, with memory for DynamoDB and KMS
-        self.oauth.boto3.client = lambda *args, **kwargs: None
+        self.oauth.boto3 = SimpleNamespace(client=lambda *args, **kwargs: None)   # this module's name only: never the shared boto3
         self.tools = load(TOOLS_DIR / "handler.py", "mcp_tools_handler")
         for key, value in {"MCP_ORIGIN": origin, "MCP_GRANT_TABLE": "local", "MCP_KMS_KEY": "local"}.items():
             os.environ.setdefault(key, value)

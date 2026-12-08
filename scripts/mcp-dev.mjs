@@ -7,7 +7,7 @@
  * "Developing the MCP server locally". Nothing is created or changed in AWS, and the process is given dummy AWS credentials on purpose.
  *
  *   npm run mcp:dev           start the server and leave it running
- *   npm run mcp:dev:check     start it, run scripts/test-mcp-local.ts against it, stop it (seconds)
+ *   npm run mcp:dev:check     start it, run scripts/mcp-local-check.ts against it, stop it (seconds)
  */
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -77,9 +77,9 @@ if (check) {
   const ready = async () => { try { const response = await fetch(`${origin}/.well-known/oauth-protected-resource/api/mcp`); return response.status === 200; } catch { return false; } };
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";   // this process only, to ask for readiness; the check itself trusts the certificate file
   while (!(await ready())) { if (Date.now() > deadline) { console.error("next dev did not become ready"); stop(1); await new Promise(() => {}); } await new Promise((r) => setTimeout(r, 500)); }
-  const run = spawnSync(path.join(root, "node_modules", ".bin", "tsx"), ["scripts/test-mcp-local.ts"], { cwd: root, env: { ...environment, PAPYRUS_MCP_DEV_ORIGIN: origin, PAPYRUS_MCP_DEV_STANDIN: `http://127.0.0.1:${standInPort}` }, stdio: "inherit" });
+  const run = spawnSync(path.join(root, "node_modules", ".bin", "tsx"), ["scripts/mcp-local-check.ts"], { cwd: root, env: { ...environment, PAPYRUS_MCP_DEV_ORIGIN: origin, PAPYRUS_MCP_DEV_STANDIN: `http://127.0.0.1:${standInPort}` }, stdio: "inherit" });
   stop(run.status ?? 1);
 } else {
   console.log(`\nMCP endpoint: ${origin}/api/mcp   (trust the certificate in ${cert}, or accept the browser warning once)`);
-  console.log(`A scripted check:  npm run mcp:dev:check   (or, against this running server: npx tsx scripts/test-mcp-local.ts)\n`);
+  console.log(`A scripted check:  npm run mcp:dev:check   (or, against this running server: npx tsx scripts/mcp-local-check.ts)\n`);
 }

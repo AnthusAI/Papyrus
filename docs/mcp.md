@@ -195,10 +195,10 @@ export PAPYRUS_PYTHON=$(poetry env info --executable)
 
 npm run mcp:dev:check   # starts everything, checks it, stops it: about 6 seconds once Next has compiled the routes
 npm run mcp:dev         # starts it and leaves it running; edit lib/mcp/*, app/api/mcp/*, src/papyrus_content/mcp_tools.py and call again
-npx tsx scripts/test-mcp-local.ts   # the same check against the running server
+npx tsx scripts/mcp-local-check.ts   # the same check against the running server
 ```
 
-The check (`scripts/test-mcp-local.ts`) fetches both discovery documents, shows that a call with no token is sent to sign in, starts an authorization (the grant stand-in records it and the consent page asks to sign in), then mints an agent's access token without a browser (`POST http://127.0.0.1:4599/dev/token`, a real grant issued and exchanged through the deployed `Grants` code) and runs `initialize`, `tools/list` (exactly `papyrus` and `papyrus_write`) and `papyrus help` over the real `/api/mcp` route. Python edits are picked up when `mcp:dev` is restarted (Next reloads on its own); the stand-ins forget every connection when they stop.
+The check (`scripts/mcp-local-check.ts`) fetches both discovery documents, shows that a call with no token is sent to sign in, starts an authorization (the grant stand-in records it and the consent page asks to sign in), then mints an agent's access token without a browser (`POST http://127.0.0.1:4599/dev/token`, a real grant issued and exchanged through the deployed `Grants` code) and runs `initialize`, `tools/list` (exactly `papyrus` and `papyrus_write`) and `papyrus help` over the real `/api/mcp` route. Python edits are picked up when `mcp:dev` is restarted (Next reloads on its own); the stand-ins forget every connection when they stop.
 
 Ports are `PAPYRUS_MCP_DEV_PORT` (3001) and `PAPYRUS_MCP_DEV_STANDIN_PORT` (4599). `PAPYRUS_MCP_OAUTH_CLIENTS` defaults to a `mcp-dev` client with `http://127.0.0.1:8976/callback`.
 
