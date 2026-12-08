@@ -1,0 +1,43 @@
+from __future__ import annotations
+
+from boto3.dynamodb.types import TypeDeserializer
+from papyrus_content.spime_publication import PublicationActivity
+
+
+class Client:
+    tenant_id = "example"
+    def _prepared_payload(self, model, row):
+        assert model == "PublishedItem"
+        return {**row, "tenantId": self.tenant_id}
+
+
+class Dynamo:
+    def transact_write_items(self, **kwargs):
+        self.writes = kwargs["TransactItems"]
+
+
+def test_publication_commits_dated_correction_with_the_matching_published_version():
+    db = Dynamo()
+    activity = PublicationActivity(db, "PublishedItem", "Activity")
+    previous = {"id": "published-story", "itemLineageId": "story", "sourceItemId": "v2", "tenantId": "example",
+                "versionPublishedAt": "2026-11-29T10:00:00Z", "createdAt": "2026-11-29T10:00:00Z"}
+    following = {**previous, "sourceItemId": "v4", "versionPublishedAt": "2026-12-08T18:00:00Z"}
+    activity.commit(Client(), previous, following, at=following["versionPublishedAt"],
+                    correction={"publicReason": "We misread the town budget."}, approved_label=None)
+    written, event = [request["Put"] for request in db.writes]
+    assert written["TableName"] == "PublishedItem" and ":previous" in written["ConditionExpression"]
+    decoded = {k: TypeDeserializer().deserialize(v) for k,v in event["Item"].items()}
+    assert event["TableName"] == "Activity" and decoded["kind"] == "correction"
+    assert decoded["affectedVersionIds"] == ["v2"] and decoded["publishedVersionId"] == "v4"
+    assert decoded["previousPublishedVersionId"] == "v2" and decoded["publicReason"] == "We misread the town budget."
+    assert "publicApprovalLabel" not in decoded
+
+
+def test_withdrawal_commits_public_removal_and_history_in_one_transaction():
+    db = Dynamo()
+    activity = PublicationActivity(db, "PublishedItem", "Activity")
+    existing = {"id": "published-story", "itemLineageId": "story", "sourceItemId": "v2", "versionPublishedAt": "2026-11-29T10:00:00Z"}
+    activity.commit(Client(), existing, None, at="2026-12-09T10:00:00Z")
+    remove,event = db.writes
+    assert remove["Delete"]["Key"] == {"id": {"S":"published-story"}}
+    assert event["Put"]["Item"]["kind"] == {"S":"withdrawal"}

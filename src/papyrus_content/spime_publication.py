@@ -1,0 +1,111 @@
+"""Commit a reader-facing publication row and its timeline entry in one transaction."""
+from __future__ import annotations
+
+import os
+from uuid import uuid4
+
+from .spime_events import event_put, make_event
+from .story_provenance import current_provenance
+
+
+class PublicationActivity:
+    def __init__(self, dynamo, published_table: str, activity_table: str):
+        if not published_table or not activity_table:
+            raise ValueError("A published story table and its activity table are required.")
+        self.dynamo = dynamo
+        self.published_table = published_table
+        self.activity_table = activity_table
+
+    @classmethod
+    def for_site(cls, client):
+        from .spime_settings import spime_rollout_at
+
+        if not spime_rollout_at(client):
+            return None
+        import boto3
+
+        return cls(boto3.client("dynamodb"), os.environ["PAPYRUS_PUBLISHED_ITEM_TABLE"], os.environ["PAPYRUS_STORY_ACTIVITY_TABLE"])
+
+    def commit(self, client, previous: dict | None, following: dict | None, *, at: str, correction: dict | None = None,
+               approved_label: str | None = None, version_author: dict | None = None) -> None:
+        from .story_operations import _encode
+
+        row = following or previous
+        if not row:
+            raise ValueError("A publication transition needs a previous or next published row.")
+        tenant = client.tenant_id
+        prior_id = previous and previous["sourceItemId"]
+        version_id = following and following["sourceItemId"]
+        if correction and (not prior_id or not version_id or prior_id == version_id):
+            raise ValueError("Publish a distinct revised version to correct an earlier publication.")
+        details = {"previousPublishedVersionId": prior_id, "publishedVersionId": version_id}
+        if previous is None:
+            from .spime_events import event_time
+
+            kind = "revision_published" if row.get("publishedAt") and event_time(row["publishedAt"]) != event_time(at) else "first_publication"
+        elif following is None:
+            kind = "withdrawal"
+        elif correction:
+            kind = "correction"
+            details["affectedVersionIds"] = [prior_id]
+            details.update(correction)
+        elif prior_id == version_id:
+            kind = "public_metadata_changed"
+        else:
+            kind = "revision_published"
+        if approved_label:
+            details["publicApprovalLabel"] = approved_label
+        event = make_event(tenant_id=tenant, lineage_id=row["itemLineageId"], operation_id=str(uuid4()), at=at,
+                           kind=kind, version_id=version_id or prior_id, source_kind="PublishedItem", source_id=row["id"],
+                           provenance=version_author or current_provenance(), visibility="public",
+                           publicationProvenance=current_provenance(), **details)
+        command = {"TableName": self.published_table}
+        if previous:
+            names = {"#prev": "sourceItemId", "#at": "versionPublishedAt", "#tenant": "tenantId"}
+            values = {":previous": prior_id}
+            condition = "#prev = :previous"
+            previous_at = previous.get("versionPublishedAt")
+            if previous_at:
+                condition += " AND #at = :at"
+                values[":at"] = previous_at
+            else:
+                condition += " AND attribute_not_exists(#at)"
+            if tenant:
+                condition += " AND #tenant = :tenant"
+                values[":tenant"] = tenant
+            else:
+                condition += " AND attribute_not_exists(#tenant)"
+            command.update(ConditionExpression=condition, ExpressionAttributeNames=names, ExpressionAttributeValues=_encode(values))
+        else:
+            command["ConditionExpression"] = "attribute_not_exists(id)"
+        if following is None:
+            command["Key"] = _encode({"id": row["id"]})
+            change = {"Delete": command}
+        else:
+            prepared = client._prepared_payload("PublishedItem", following)
+            prepared.update({"__typename": "PublishedItem", "createdAt": (previous or {}).get("createdAt") or row.get("publishedAt") or at,
+                             "updatedAt": at})
+            # AppSync AWSJSON arguments are JSON strings on the wire and native values in the table.
+            import json
+            for key in ("bodyIr", "metadata", "layout", "editorial"):
+                if isinstance(prepared.get(key), str):
+                    prepared[key] = json.loads(prepared[key])
+            command["Item"] = _encode(prepared)
+            change = {"Put": command}
+        self.dynamo.transact_write_items(TransactItems=[change, event_put(self.activity_table, event)])
+
+def correction_details(reason, evidence_url, evidence_label) -> dict | None:
+    if all(value is None for value in (reason, evidence_url, evidence_label)):
+        return None
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError("Supply a public correction statement.")
+    if bool(evidence_url) != bool(evidence_label):
+        raise ValueError("Provide both the public evidence label and its URL.")
+    record = {"publicReason": reason.strip()}
+    if evidence_url:
+        from .projection.spimes import safe_link
+
+        if not isinstance(evidence_label, str) or not evidence_label.strip() or not isinstance(evidence_url, str) or not safe_link(evidence_url):
+            raise ValueError("A public evidence link needs a label and a public HTTPS or site path.")
+        record["publicEvidence"] = [{"label": evidence_label.strip(), "url": evidence_url}]
+    return record

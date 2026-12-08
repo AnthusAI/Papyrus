@@ -45,8 +45,9 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("spike", (*_REVISION, "reason")),
     _operation("retire", (*_REVISION, "redirectTo"), ("reason", "dryRun")),
     _operation("delete", (*_REVISION, "reason")),
-    _operation("publish", ("expectedCurrentVersionId",)),
+    _operation("publish", ("expectedCurrentVersionId",), ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel")),
     _operation("unpublish", ("expectedCurrentVersionId", "reason")),
+    _operation("suppress_history", ("correctionId",), ("assetSha256",)),
     _operation("localize", ("language",)),
     _operation("list_localizations", (), writes=False),
     _operation("link_reference", ("reference", "role"), ("note", "citationKey")),
@@ -77,6 +78,8 @@ class Services:
     dynamodb: Any = None
     item_table: str = ""
     activity_table: str = ""
+    suppression_refresh: Callable[[str], dict] | None = None
+    invalidation_complete: Callable[[str, str], bool] | None = None
     media_bucket: str | None = None
     s3: Any = None
     rerender: Callable[[Any, list[str]], Any] | None = None
@@ -499,7 +502,9 @@ def _publish(client: Any, arguments: dict, caller: Caller, services: Services) -
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"])
     approver = caller.person if caller.lane == "newsroom-session" else None   # only a person at the Newsroom approves; a CLI or agent session never approves itself
     try:
-        result = services.publish({"id": row["id"], "async": True}, caller.actor, approver)
+        publish_arguments = {"id": row["id"], "async": True}
+        publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
+        result = services.publish(publish_arguments, caller.actor, approver)
     except PublishError as error:
         if error.code == APPROVAL_REQUIRED:
             raise Refused("approval-required", f"A person must approve this version: papyrus stories request-publish {lineage} --version-id {row['id']}") from error
@@ -753,7 +758,11 @@ def _delete(client: Any, arguments: dict, caller: Caller, services: Services) ->
     return {"lineageId": lineage, "deleted": counts, "projection": projection, "searchDocument": search, "audit": {"bucket": services.media_bucket, "key": audit_key}}   # 11
 
 
+from .spime_suppression import suppress_history
+
+
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
+    "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
     "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "link_reference": _link_reference,
     "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,

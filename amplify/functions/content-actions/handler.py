@@ -810,7 +810,8 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
         },
     }
     if record["status"] == "published" and projection_configured():
-        published = publish_item(client, record["id"], actor=actor, approved_by=approved_by)
+        from papyrus_content.spime_publication import PublicationActivity
+        published = publish_item(client, record["id"], actor=actor, approved_by=approved_by, publication_activity=PublicationActivity.for_site(client))
         response["item"]["versionNumber"] = published.version_number
         response.update(project_item_action(client, record["id"], unpublished=False))
     return response
@@ -905,6 +906,13 @@ def drain_publish_queue_action() -> dict:
     return {"ok": True, "scheduled": bool(schedule_projection_task({"task": "drain"}, "batch publish"))}
 
 
+def public_correction(arguments: dict) -> dict | None:
+    """Accept only a separately authored public statement and optional publishable source link."""
+    from papyrus_content.spime_publication import correction_details
+
+    return correction_details(arguments.get("publicCorrection"), arguments.get("publicEvidenceUrl"), arguments.get("publicEvidenceLabel"))
+
+
 def publish_item_action(arguments: dict, actor: str, approved_by: str | None = None) -> dict:
     if arguments.get("jobStatus"):
         return projection_status_action(arguments)
@@ -914,7 +922,9 @@ def publish_item_action(arguments: dict, actor: str, approved_by: str | None = N
     candidate = client.get_record("Item", arguments["id"]) or {}
     live = client.get_record("PublishedItem", published_item_id_for(candidate.get("lineageId") or arguments["id"]))
     render_preflight(client, arguments["id"])   # a page the site cannot render is refused before any published data is written
-    result = publish_item(client, arguments["id"], actor=actor, approved_by=approved_by)
+    from papyrus_content.spime_publication import PublicationActivity
+    result = publish_item(client, arguments["id"], actor=actor, approved_by=approved_by,
+                          publication_activity=PublicationActivity.for_site(client), correction=public_correction(arguments))
     response = {
         "ok": True,
         "changed": result.changed,
@@ -955,7 +965,8 @@ def remove_schedules(client, item: dict, version_number: int | None) -> dict:
 def unpublish_item_action(arguments: dict, actor: str) -> dict:
     client = authoring_client()
     candidate = client.get_record("Item", arguments["id"]) or {}
-    result = unpublish_item(client, arguments["id"], actor=actor)
+    from papyrus_content.spime_publication import PublicationActivity
+    result = unpublish_item(client, arguments["id"], actor=actor, publication_activity=PublicationActivity.for_site(client))
     response = {"ok": True, "changed": result.changed}
     if candidate:
         response.update(remove_schedules(client, candidate, None))
@@ -1224,6 +1235,9 @@ def story_command_services(client) -> "Services":
         publish=publish_item_action, unpublish=unpublish_item_action, project=lambda c, item_id: project_item_action(c, item_id, unpublished=True),
         schedule=schedule_service, projector=lambda c: load_projector(os.environ), dynamodb=boto3.client("dynamodb"), item_table=os.environ.get("PAPYRUS_ITEM_TABLE", ""),
         activity_table=os.environ.get("PAPYRUS_STORY_ACTIVITY_TABLE", ""),
+        suppression_refresh=lambda lineage: refresh_service(client).rerender("story", lineage=lineage, confirm=True),
+        invalidation_complete=lambda distribution, request: boto3.client("cloudfront").get_invalidation(
+            DistributionId=distribution, Id=request)["Invalidation"]["Status"] == "Completed",
         media_bucket=(os.environ.get("PAPYRUS_MEDIA_BUCKET_NAME") or "").strip() or None, s3=boto3.client("s3"), rerender=rerender,
         tenant_id=current_tenant_context().tenant_id,
     )
