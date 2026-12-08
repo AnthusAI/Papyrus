@@ -135,7 +135,8 @@ def _add(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
     info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
     info.external_attr = 0o644 << 16
     info.compress_type = zipfile.ZIP_DEFLATED
-    archive.writestr(info, data)
+    # Keep the deterministic deployment bundle within its size budget.
+    archive.writestr(info, data, compresslevel=9)
 
 
 def _canonical(name: str) -> str:
