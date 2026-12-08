@@ -642,6 +642,16 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }));
   const storyItemTable = backend.data.resources.tables.Item;
   if (storyItemTable) {
+    const ratingLambda = backend.categoryAction.resources.lambda as LambdaFunction;
+    ratingLambda.addEnvironment("PAPYRUS_ITEM_TABLE", storyItemTable.tableName);
+    ratingLambda.addToRolePolicy(new PolicyStatement({
+      actions: ["dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"], resources: [storyItemTable.tableArn],
+      conditions: { "ForAnyValue:StringEquals": { "dynamodb:EnclosingOperation": ["TransactWriteItems"] } },
+    }));
+    ratingLambda.addToRolePolicy(new PolicyStatement({
+      actions: ["dynamodb:GetItem"], resources: [storyActivityTable.tableArn],
+      conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ['["ratingOperation",*'] } },
+    }));
     contentActionsLambda.addToRolePolicy(new PolicyStatement({
       actions: ["dynamodb:DeleteItem"], resources: [storyItemTable.tableArn], conditions: { "ForAnyValue:StringEquals": { "dynamodb:EnclosingOperation": ["TransactWriteItems"] } },
     }));
