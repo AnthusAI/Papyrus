@@ -1,6 +1,9 @@
 Feature: A publication can require its Story cover on the X post
   An administrator can require each automated single-Story announcement to carry a validated cover as a native image. This stops a missing or broken cover from silently becoming text-only.
 
+  Background:
+    Given the installed Caducus transport supports native covers
+
   Scenario: Native covers stay disabled until upload permission and price are configured
     Given an X account connected without media upload permission
     When the administrator enables required native covers with a configured price

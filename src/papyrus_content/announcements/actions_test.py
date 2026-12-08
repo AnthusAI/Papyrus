@@ -152,7 +152,8 @@ def test_a_role_of_another_account_reads_nothing():
     assert answer["error"] == "forbidden"
 
 
-def test_native_cover_cannot_be_enabled_without_media_write_and_existing_scope_grant_is_unchanged():
+def test_native_cover_cannot_be_enabled_without_media_write_and_existing_scope_grant_is_unchanged(monkeypatch):
+    monkeypatch.setattr(actions, "native_image_upload_supported", lambda: True)
     settings = SettingsInMode("off")
     accounts = ConnectedAccounts(["tweet.write", "tweet.read"])
     event = amplify_function_event("Mutation", "announcementsSaveSettings",

@@ -1,4 +1,6 @@
 """Opt-in and X permission required for native cover images (native-cover-announcement.feature)."""
+from unittest.mock import patch
+
 from behave import given, then, when
 
 from papyrus_content.announcements import actions
@@ -61,3 +63,10 @@ def step_native_cover_enabled(context):
 @then("the configured upload price is saved")
 def step_upload_price_saved(context):
     assert context.settings.read()["prices"]["mediaUpload"] == 0.005
+
+
+@given("the installed Caducus transport supports native covers")
+def installed_transport_supports_native_covers(context):
+    capability = patch.object(actions, "native_image_upload_supported", return_value=True)
+    capability.start()
+    context.add_cleanup(capability.stop)
