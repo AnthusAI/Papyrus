@@ -597,7 +597,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["s3:GetObject"], resources: [mediaObjectArn] }));
   contentActionsLambda.addToRolePolicy(new PolicyStatement({
     actions: ["s3:ListBucket"], resources: [storageBucket.bucketArn],
-    conditions: { StringLike: { "s3:prefix": ["media/*", "newsroom/spimes/media/*"] } },
+    conditions: { StringLike: { "s3:prefix": ["media/*", "newsroom/spimes/media/*", "newsroom/spimes/snapshots/*"] } },
   }));
   // Missing optional model groups leave no corresponding DynamoDB table.
   wireMcpStoryTables(contentActionsLambda, backend.data.resources.tables);

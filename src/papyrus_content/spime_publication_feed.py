@@ -87,10 +87,12 @@ def capture_publication_record(record, *, db, table, client, rollout_at, refresh
     elif not old:
         kind = "first_publication" if row.get("publishedAt") == row.get("versionPublishedAt") else "revision_published"
     else:
-        kind = "revision_published" if next_id != prior_id else "public_metadata_changed"
+        kind = "revision_published" if next_id != prior_id or old.get("bodyMarkus") != new.get("bodyMarkus") else "public_metadata_changed"
+    from .spime_snapshots import capture_snapshot
     actor = verified_version_actor(client, db, table, lineage, next_id) if kind in ("revision_published", "first_publication") else None
     event = make_event(tenant_id=tenant, lineage_id=lineage, operation_id=record["eventID"], at=at, kind=kind,
-                       version_id=next_id or prior_id, source_id=row["id"], source_kind="PublishedItem", provenance=actor,
+                       version_id=next_id or prior_id, source_id=row["id"], source_kind="PublishedItem", provenance=None, versionProvenance=actor,
+                       previousSnapshotId=capture_snapshot(client, old), publishedSnapshotId=capture_snapshot(client, new),
                        previousPublishedVersionId=prior_id, publishedVersionId=next_id, visibility="public")
     try:
         db.put_item(**event_put(table, event)["Put"])

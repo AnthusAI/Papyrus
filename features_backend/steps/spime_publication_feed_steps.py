@@ -24,9 +24,10 @@ def town_budget_ledger(context):
     context.add_cleanup(aws.stop)
     env = patch.dict("os.environ", {TENANCY_MODE_ENVIRONMENT_VARIABLE: "dedicated", "PAPYRUS_TENANT_ID": "town",
                                     "AWS_DEFAULT_REGION": "us-east-1", "PAPYRUS_STORY_ACTIVITY_TABLE": "Activity",
-                                    "PAPYRUS_PUBLISHED_ITEM_TABLE": "Published"})
+                                    "PAPYRUS_PUBLISHED_ITEM_TABLE": "Published", "PAPYRUS_MEDIA_BUCKET_NAME": "town-media-fixture"})
     env.start()
     context.add_cleanup(env.stop)
+    boto3.client("s3").create_bucket(Bucket="town-media-fixture")
     db = boto3.client("dynamodb")
     for table, keys in [("Activity", ["storyKey", "eventKey"]), ("Published", ["id"])]:
         db.create_table(TableName=table, KeySchema=[{"AttributeName": k, "KeyType": "RANGE" if i else "HASH"} for i,k in enumerate(keys)],
@@ -95,3 +96,81 @@ def one_protected_correction(context):
     assert correction["operationId"] == s.correction_id and correction["affectedVersionNumbers"] == [2]
     assert correction["publicEvidence"] == [{"label": "Minutes", "url": "/minutes/"}]
     assert earlier["operationId"] == "direct-event" and all(task["itemId"] == "v2" for task in s.refreshes)
+
+
+@when("two direct public changes use the very same item ID")
+def mutable_direct_updates(context):
+    s = context.published_spime
+    before = s.revision
+    for day, text in [(3, "The council approved $150,000."), (4, "The council published the final minutes.")]:
+        now = f"2026-12-0{day}T12:00:00Z"
+        after = {**before, "bodyMarkus": text, "updatedAt": now, "versionPublishedAt": now}
+        deliver(s, encoded(before), encoded(after), f"changed-{day}")
+        before = after
+
+
+@then("each change resolves to the exact public text it showed")
+def immutable_direct_snapshots(context):
+    from papyrus_content.spime_snapshots import load_snapshot
+    latest, earlier = events(context.published_spime)
+    assert earlier["publishedVersionId"] == latest["publishedVersionId"] == "v2"
+    assert earlier["publishedSnapshotId"] == latest["previousSnapshotId"]
+    assert load_snapshot("town", "budget", "v2", earlier["previousSnapshotId"]).body_markus == "The council approved $1.5 million."
+    assert load_snapshot("town", "budget", "v2", earlier["publishedSnapshotId"]).body_markus == "The council approved $150,000."
+    assert load_snapshot("town", "budget", "v2", latest["publishedSnapshotId"]).body_markus == "The council published the final minutes."
+
+
+@then("another tenant and another story cannot open its snapshots")
+def scope_snapshots_to_town(context):
+    from papyrus_content.spime_snapshots import load_snapshot
+    latest, _ = events(context.published_spime)
+    digest = latest["publishedSnapshotId"]
+    assert load_snapshot("other", "budget", "v2", digest) is None
+    assert load_snapshot("town", "another-story", "v2", digest) is None
+
+
+@when("a signed-in editor withdraws the old budget text from the public history")
+def withdraw_budget_text(context):
+    from papyrus_content.story_operations import Services
+    s = context.published_spime
+    editor = {"issuer": "site", "sub": "editor", "claims": {"aud": "web", "sub": "editor", "cognito:groups": ["editor"]}}
+    s.client.list_by_index = lambda *args: []
+    services = Services(dynamodb=s.db, activity_table="Activity", suppression_refresh=lambda _: {"ok": False})
+    with patch.dict("os.environ", {"PAPYRUS_USER_POOL_ISSUER": "site", "CURATION_WEB_CLIENT_ID": "web", "CURATION_CLI_CLIENT_ID": "cli"}):
+        s.result = s.handler.story_command_action({"operation": "suppress_history", "arguments": {"lineageId": "budget", "correctionId": s.correction_id}},
+            {"identity": editor}, client=s.client, services=services)
+
+
+@then("the withdrawal records the old paragraph fingerprint and exact snapshot IDs")
+def removed_budget_wording(context):
+    import hashlib
+    s = context.published_spime
+    hold, = [event for event in events(s) if event["kind"] == "suppression"]
+    assert not hold["withholdFutureComparisons"]
+    assert hashlib.sha256("the council approved $1.5 million.".encode()).hexdigest() in hold["suppressedTextHashes"]
+    assert len(hold["suppressedSnapshotIds"]) == 2
+
+
+@when("another publisher reintroduces the withdrawn paragraph on that story")
+def restore_withdrawn_paragraph(context):
+    s = context.published_spime
+    stored = s.db.get_item(TableName="Published", Key={"id": {"S": s.revision["id"]}})["Item"]
+    from boto3.dynamodb.types import TypeDeserializer
+    before = {k: TypeDeserializer().deserialize(v) for k,v in stored.items()}
+    after = {**before, "sourceItemId": "v4", "updatedAt": "2026-12-09T12:00:00Z", "versionPublishedAt": "2026-12-09T12:00:00Z",
+             "bodyMarkus": "More details.\n\nThe council approved $1.5 million."}
+    deliver(s, stored, encoded(after), "newer-draft-now-public")
+
+
+@then("a reader can still find the dated correction and neither affected comparison can reveal the paragraph")
+def check_dated_correction_and_reinstated_text(context):
+    from papyrus_content.projection.spimes import build_public_spime
+    from papyrus_content.spime_snapshots import load_snapshot
+    s = context.published_spime
+    def reject_mutable_source(_):
+        raise AssertionError("Every captured version must read its private immutable snapshot.")
+    history = build_public_spime(SimpleNamespace(published_at="2026-12-01T12:00:00Z"), events(s), rollout_at="2026-12-01T00:00:00Z",
+                                 load_version=reject_mutable_source, load_snapshot=lambda version, digest: load_snapshot("town", "budget", version, digest))
+    for identifier in (s.correction_id, "newer-draft-now-public"):
+        entry, = [event for event in history.events if event.identifier == identifier]
+        assert entry.withheld and entry.before is None and entry.after is None

@@ -26,6 +26,19 @@ class PublicationActivity:
 
         return cls(boto3.client("dynamodb"), os.environ["PAPYRUS_PUBLISHED_ITEM_TABLE"], os.environ["PAPYRUS_STORY_ACTIVITY_TABLE"])
 
+    def existing_correction(self, client, lineage, version_id, requested):
+        from .spime_query import story_activity_page
+        cursor = None
+        while True:
+            page = story_activity_page(client.tenant_id, lineage, limit=100, cursor=cursor, dynamodb=self.dynamo, table_name=self.activity_table)
+            for event in page["items"]:
+                if (event.get("kind") == "correction" and event.get("visibility") == "public" and event.get("publishedVersionId") == version_id
+                        and all(event.get(key) == requested.get(key) for key in ("publicReason", "publicEvidence"))):
+                    return event["operationId"]
+            cursor = page["cursor"]
+            if cursor is None:
+                return None
+
     def commit(self, client, previous: dict | None, following: dict | None, *, at: str, correction: dict | None = None,
                approved_label: str | None = None) -> str:
         from .story_operations import _encode
@@ -61,12 +74,16 @@ class PublicationActivity:
         visibility = "public"
         if previous and following and not correction and public_fields(previous) == public_fields(following):
             kind, visibility = "published_version_linked", "private"
+        if visibility == "public":
+            from .spime_snapshots import capture_snapshot
+            details["previousSnapshotId"] = capture_snapshot(client, previous, verified_media=True)
+            details["publishedSnapshotId"] = capture_snapshot(client, following, verified_media=True)
         if approved_label:
             details["publicApprovalLabel"] = approved_label
         event = make_event(tenant_id=tenant, lineage_id=row["itemLineageId"], operation_id=str(uuid4()), at=at,
                            kind=kind, version_id=version_id or prior_id, source_kind="PublishedItem", source_id=row["id"],
-                           provenance=version_author or current_provenance(), visibility=visibility,
-                           publicationProvenance=current_provenance(), **details)
+                           provenance=current_provenance(), visibility=visibility,
+                           versionProvenance=version_author, **details)
         command = {"TableName": self.published_table}
         if previous:
             names = {"#prev": "sourceItemId", "#at": "versionPublishedAt", "#tenant": "tenantId"}

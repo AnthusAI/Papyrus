@@ -43,4 +43,6 @@ def load_public_spime(source, client, summary, *, rollout):
         from ..spime_media import retained_images
         return published_spime_version(row, media=retained_images(row))
 
-    return build_public_spime(summary, _events(client, tenant, summary.lineage_id), rollout_at=rollout, load_version=load_version)
+    from ..spime_snapshots import load_snapshot
+    return build_public_spime(summary, _events(client, tenant, summary.lineage_id), rollout_at=rollout, load_version=load_version,
+                              load_snapshot=lambda version, digest: load_snapshot(tenant, summary.lineage_id, version, digest))

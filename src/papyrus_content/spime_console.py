@@ -20,6 +20,11 @@ def save_console_revision(client, existing, fields: ItemFields, *, actor, reason
     if latest["id"] != existing["id"]:
         if latest.get("previousVersionId") != existing["id"] or latest.get("contentHash") != target_hash:
             raise PublishError("conflict", "The working version changed since this story was opened.")
+        from .spime_publication_feed import verified_version_actor
+        from .story_provenance import current_provenance
+        previous_actor = verified_version_actor(client, boto3.client("dynamodb"), os.environ["PAPYRUS_STORY_ACTIVITY_TABLE"], lineage, latest["id"])
+        if not previous_actor or previous_actor != current_provenance():
+            raise PublishError("conflict", "Another editor saved the working version. Reload the story before editing it.")
         # The transaction may already have committed. Finish copying its media before allowing republication.
         envelope = latest["bodyIr"]
         _carry_media_forward(client, latest["id"], json.loads(envelope) if isinstance(envelope, str) else envelope,

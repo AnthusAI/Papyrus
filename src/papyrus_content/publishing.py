@@ -304,6 +304,9 @@ def project_item_to_published(
     published_id = published_item_id_for(lineage_id)
     section = item.get("section")
     metadata = _parse_json_object(item.get("metadata"))
+    # A board move carries private reasons, signed-in subjects and delegated actor details.
+    from .story_reporting import STAGE_MOVES_KEY
+    metadata.pop(STAGE_MOVES_KEY, None)
     metadata["sourceContentHash"] = item.get("contentHash")
     # The person who reviewed this version (published_reviewer.py), or nothing: never carried over from an Item's own metadata.
     metadata.pop(REVIEWED_BY_KEY, None)
@@ -409,8 +412,16 @@ def publish_item(
     unchanged_publication = already_projected and existing_metadata.get(REVIEWED_BY_KEY) == reviewed_by
     if correction and publication_activity is None:
         raise PublishError("history-disabled", "Enable story history before publishing a dated correction.")
+    public_event_id = None
+    if correction:
+        if already_projected:
+            public_event_id = publication_activity.existing_correction(client, lineage_id, item_id, correction)
+            if public_event_id is None:
+                raise PublishError("correction-needs-revision", "Save a revised version to correct the current publication.")
+        elif not existing or existing.get("sourceItemId") == item_id:
+            raise PublishError("correction-needs-revision", "A correction publishes a new version of an earlier public version.")
     if unchanged_publication and item.get("status") == "published":
-        return PublishResult(False, item_id, published_id, existing.get("versionNumber"))
+        return PublishResult(False, item_id, published_id, existing.get("versionNumber"), public_event_id=public_event_id)
     from .localization_publish import original_of, require_publishable
     from .publish_gate import ensure_publish_approval
     from .story_checklist import ChecklistError, require_checklist_closed
@@ -460,7 +471,6 @@ def publish_item(
     deleted = _delete_published_media(
         client, lineage_id, [row for row in client.list_by_index("publishedMediaAssetsByItemAndSortKey", published_id) if row["id"] not in keep_ids]
     )
-    public_event_id = None
     if unchanged_publication:
         # The public transaction succeeded but the Item status update may have failed on a previous attempt.
         now = existing.get("versionPublishedAt") or now

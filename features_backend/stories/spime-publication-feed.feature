@@ -21,3 +21,5 @@ Feature: A story published outside the console still has a public history
     And a protected publisher corrects the amount and the stream delivers its transaction
     And a signed-in editor withdraws the old budget text from the public history
     Then the withdrawal records the old paragraph fingerprint and exact snapshot IDs
+    When another publisher reintroduces the withdrawn paragraph on that story
+    Then a reader can still find the dated correction and neither affected comparison can reveal the paragraph

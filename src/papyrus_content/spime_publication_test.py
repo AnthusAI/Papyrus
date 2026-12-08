@@ -1,6 +1,12 @@
 from __future__ import annotations
 
+import pytest
 from boto3.dynamodb.types import TypeDeserializer
+
+
+@pytest.fixture(autouse=True)
+def snapshots_stored_separately(monkeypatch):
+    monkeypatch.setattr("papyrus_content.spime_snapshots.capture_snapshot", lambda client, row, **options: None)
 from papyrus_content.spime_publication import PublicationActivity
 
 

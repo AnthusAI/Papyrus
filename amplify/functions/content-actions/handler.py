@@ -1002,7 +1002,17 @@ def schedule_item_action(arguments: dict, event: dict) -> dict:
         service = schedule_service(client)
     except ScheduleError as error:
         return error.to_response()
-    return run_schedule_operation(str(arguments.get("operation") or ""), arguments.get("arguments") or {}, service, caller_from_event(event))
+    operation = str(arguments.get("operation") or "")
+    caller = caller_from_event(event)
+    from papyrus_content.spime_settings import spime_rollout_at
+    if operation == "schedule" and spime_rollout_at(client):
+        from papyrus_content.story_provenance import verified_declaration
+        identity = event.get("identity") or {}
+        who = story_command_caller(identity, client)
+        provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity.get("sub"), client=client)
+        caller = Caller(actor=provenance.get("agentProduct") or who.actor, groups=caller.groups,
+                        person=who.person if provenance["actorKind"] == "person" else None)
+    return run_schedule_operation(operation, arguments.get("arguments") or {}, service, caller)
 
 
 def story_is_live(client, item_id: str, published_item_id: str | None) -> None:
@@ -1196,7 +1206,7 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
     who = story_command_caller(identity, client)
     actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
     with editing_as(actor):
-        record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor=who.draft_actor, change_reason=reason,
+        record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor="AI" if actor["actorKind"] == "agent" else who.draft_actor, change_reason=reason,
                                 expected_current_id=expected, atomic_persist=persist, skip_media=True)
     # A successful transaction must always be reported as saved even if the subsequent check fails.
     try:
@@ -1270,8 +1280,9 @@ def story_command_action(arguments: dict, event: dict, *, client=None, services=
     provenance = None
     if operation and operation.writes:
         provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
+    label = provenance["agentProduct"] if (provenance or {}).get("actorKind") == "agent" and who.lane != "mcp-session" else who.actor
     with editing_as(provenance):
-        return run_story_operation(name, arguments.get("arguments") or {}, client, Caller(who.actor, who.person if (provenance or {}).get("actorKind") == "person" else None, who.lane),
+        return run_story_operation(name, arguments.get("arguments") or {}, client, Caller(label, who.person if (provenance or {}).get("actorKind") == "person" else None, who.lane),
                                    services or story_command_services(client))
 # --- end stories group ----------------------------------------------------------------------------------------------------------------------
 
@@ -1363,7 +1374,7 @@ def _handle_field(event):
             return agent_request_story_publish_action(arguments, event.get("identity") or {})
         if field == "agentSaveStoryDraft":
             return agent_save_story_draft_action(arguments, event.get("identity") or {})
-        if field in {"saveItemDraft", "publishItem", "unpublishItem"}:
+        if field in {"saveItemDraft", "publishItem", "unpublishItem", "createStoryFromReference", "moveStoryStage"}:
             if field == "publishItem" and (arguments.get("jobStatus") or arguments.get("drain")):
                 return publish_item_action(arguments, actor)
             from papyrus_content.spime_settings import spime_rollout_at
@@ -1376,16 +1387,18 @@ def _handle_field(event):
                 who = story_command_caller(identity, client)
                 provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity.get("sub"), client=client)
                 approver = who.person if provenance["actorKind"] == "person" else None
+                if provenance["actorKind"] == "agent":
+                    actor = provenance["agentProduct"]
             with editing_as(provenance):
+                if field == "createStoryFromReference":
+                    return create_story_from_reference_action(arguments, actor)
+                if field == "moveStoryStage":
+                    return move_story_stage_action(arguments, actor)
                 if field == "saveItemDraft":
                     return save_item_draft_action(arguments, actor, approver)
                 if field == "publishItem":
                     return publish_item_action(arguments, actor, approver)
                 return unpublish_item_action(arguments, actor)
-        if field == "createStoryFromReference":
-            return create_story_from_reference_action(arguments, actor)
-        if field == "moveStoryStage":
-            return move_story_stage_action(arguments, actor)
         if field == "setStoryStep":
             return set_story_step_action(arguments, event)
         if field == "addStoryAgentNote":
