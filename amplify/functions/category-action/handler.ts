@@ -1,3 +1,4 @@
+import { commitRating } from "./story-rating-activity";
 import { DynamoDBClient, TransactWriteItemsCommand } from "@aws-sdk/client-dynamodb";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { guardedReferenceDecisionTransaction, isGuardCancellation } from "./reference-lineage-guard";
@@ -912,12 +913,14 @@ async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
   const item = await getRequiredRecord(client.models.Item, itemId, "Item");
   if (!isStoryItemType(normalizeOptionalString(item.type) ?? "")) throw new Error("Only Stories can be rated.");
   const lineageId = normalizeOptionalString(item.lineageId) ?? itemId;
+  const tenant = currentTenantContext().tenantId ?? null;
+  if ((item.tenantId ?? null) !== tenant) throw new Error("Story is outside this site's scope.");
   const versions: Array<{ id: string; versionNumber?: number | null; versionState?: string | null; versionCreatedAt?: string | null }> = [];
   let nextToken: string | null | undefined;
   do {
     const page = await client.models.Item.listItemsByLineageAndVersion({ lineageId }, { limit: 200, nextToken });
     if (page.errors?.length) throw new Error(page.errors[0]?.message ?? "Could not read the Story's versions.");
-    versions.push(...(page.data ?? []).filter(Boolean));
+    versions.push(...(page.data ?? []).filter(row => row && (row.tenantId ?? null) === tenant));
     nextToken = page.nextToken;
   } while (nextToken);
   // The working record, as `current_story_version` reads it: the row marked current (the most recently created if there are several), else the highest version.
@@ -926,16 +929,15 @@ async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
   const newest = pool.length
     ? pool.reduce((best, row) => (`${row.versionCreatedAt ?? ""}|${String(row.versionNumber ?? 0).padStart(9, "0")}` > `${best.versionCreatedAt ?? ""}|${String(best.versionNumber ?? 0).padStart(9, "0")}` ? row : best))
     : { id: itemId };
-  const now = new Date().toISOString();
+  const target = newest.id === item.id ? item : await getRequiredRecord(client.models.Item, newest.id, "Item");
+  if ((target.tenantId ?? null) !== tenant || (target.lineageId ?? target.id) !== lineageId) throw new Error("Story is outside this site's scope.");
+  if (newest.versionState && target.versionState !== newest.versionState) throw new Error("stale_revision: The Story changed. Refresh and try again.");
   const actor = withViaNote(
-    normalizeOptionalString(event.arguments.actorLabel) ?? getIdentityLabel(event) ?? normalizeOptionalString(event.arguments.actorSub) ?? getIdentitySub(event) ?? "Papyrus newsroom",
+    getIdentityLabel(event) ?? getIdentitySub(event) ?? "Papyrus newsroom",
     event,
     normalizeOptionalString((event.arguments as { agentLabel?: string | null }).agentLabel),
   );
-  await requireDataResult(
-    client.models.Item.update({ id: newest.id, ...referenceStarFields(stars, actor, now), starRevision: randomUUID() }),
-    "update Story stars",
-  );
+  await commitRating(target, lineageId, stars, actor, curationCaller(event), event.arguments);
   await requestStoryStarsProjection(newest.id);
   return { ok: true, itemId: newest.id, lineageId, stars };
 }
@@ -945,6 +947,7 @@ async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   const caller = curationCaller(event);
   if (caller.lane === "iam" || caller.lane === "unreadable-client-session")
     throw new Error("This session cannot rate Stories through this action.");
+  requireEditorGroups(event, "rate Stories");
   const sub = normalizeRequiredString(getIdentitySub(event), "identity.sub");
   const agentLabel = normalizeOptionalString((event.arguments as { agentLabel?: string | null }).agentLabel);
   const clear = (event.arguments as { clear?: boolean | null }).clear === true;
@@ -966,26 +969,9 @@ async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   const current = (page.data ?? []).filter((row) => row?.versionState === "current" && (normalizeOptionalString(row.tenantId) ?? null) === tenant);
   if (page.nextToken || current.length !== 1 || current[0].id !== itemId)
     throw new Error("stale_revision: The Story has moved or has ambiguous current versions.");
-  const now = new Date().toISOString();
   // An agent's own client rates as that agent; a person's session (the Newsroom, or the CLI an editor is signed in to) rates as the person, with a note on how.
   const ratedBy = caller.lane === "mcp-session" ? `agent:${sub}` : withViaNote(getIdentityLabel(event) ?? sub, event, agentLabel);
-  const input = { id: itemId, ...referenceStarFields(stars, ratedBy, now), starRevision: randomUUID() };
-  const condition = { lineageId: { eq: lineageId }, versionState: { eq: "current" }, updatedAt: { eq: updatedAt },
-    starRevision: starRevision === null ? { attributeExists: false } : { eq: starRevision },
-    tenantId: tenant === null ? { attributeExists: false } : { eq: tenant } };
-  const query = `mutation AgentConditionalStoryStars($input: UpdateItemInput!, $condition: ModelItemConditionInput) {
-    updateItem(input: $input, condition: $condition) { id }
-  }`;
-  let result;
-  try { result = await client.graphql({ query, variables: { input, condition } }); }
-  catch (error) {
-    if (String(error).includes("ConditionalCheckFailed")) throw new Error("stale_revision: The Story changed. Refresh the card and try again.");
-    throw error;
-  }
-  const response = result as { data?: { updateItem?: { id: string } }; errors?: { message?: string }[] };
-  if (response.errors?.some((error) => error.message?.includes("ConditionalCheckFailed"))) throw new Error("stale_revision: The Story changed. Refresh the card and try again.");
-  assertNoDataErrors(response.errors, "rate Story");
-  if (!response.data?.updateItem) throw new Error("The site did not confirm the Story rating.");
+  await commitRating(item, lineageId, stars, ratedBy, caller, event.arguments);
   await requestStoryStarsProjection(itemId);
   return { ok: true, itemId, lineageId, stars };
 }

@@ -452,13 +452,16 @@ class StaffReads(
         result = {"lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": stars, "applied": False}
         if dryRun:
             return result
-        query = """mutation AgentStoryStars($itemId: ID!, $lineageId: ID!, $stars: Int!, $expectedUpdatedAt: String!, $expectedStarRevision: String, $agentLabel: String) {
-          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: $stars, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision, agentLabel: $agentLabel) {
+        from .story_provenance import current_provenance
+        from uuid import uuid4
+
+        query = """mutation AgentStoryStars($itemId: ID!, $lineageId: ID!, $stars: Int!, $expectedUpdatedAt: String!, $expectedStarRevision: String, $agentLabel: String, $provenance: StoryActorProvenanceInput!, $operationId: String!) {
+          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: $stars, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision, agentLabel: $agentLabel, provenance: $provenance, operationId: $operationId) {
             ok itemId lineageId stars
           }
         }"""
         answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "stars": stars, "expectedUpdatedAt": revision[0],
-                                             "expectedStarRevision": revision[1], "agentLabel": agentLabel})
+                                             "expectedStarRevision": revision[1], "agentLabel": agentLabel, "provenance": current_provenance(), "operationId": str(uuid4())})
         if not (answer.get("agentSetItemStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Story rating.")
         return {**self._story_current(principal, lineageId=lineageId), **result, "applied": True}
@@ -466,12 +469,16 @@ class StaffReads(
     def story_clear_rating(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str) -> dict:
         """Remove the Story's rating through the same atomic conditional write as ``story_star``."""
         current, revision = self._checked_story(principal, lineageId, expectedCurrentVersionId, expectedRevision)
-        query = """mutation AgentStoryClearStars($itemId: ID!, $lineageId: ID!, $expectedUpdatedAt: String!, $expectedStarRevision: String) {
-          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: 0, clear: true, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision) {
+        from .story_provenance import current_provenance
+        from uuid import uuid4
+
+        query = """mutation AgentStoryClearStars($itemId: ID!, $lineageId: ID!, $expectedUpdatedAt: String!, $expectedStarRevision: String, $provenance: StoryActorProvenanceInput!, $operationId: String!) {
+          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: 0, clear: true, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision, provenance: $provenance, operationId: $operationId) {
             ok itemId lineageId stars
           }
         }"""
-        answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "expectedUpdatedAt": revision[0], "expectedStarRevision": revision[1]})
+        answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "expectedUpdatedAt": revision[0], "expectedStarRevision": revision[1],
+                                             "provenance": current_provenance(), "operationId": str(uuid4())})
         if not (answer.get("agentSetItemStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm clearing the Story rating.")
         return {**self._story_current(principal, lineageId=lineageId), "lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": 0, "applied": True}
