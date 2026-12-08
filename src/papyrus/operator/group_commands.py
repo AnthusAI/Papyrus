@@ -33,7 +33,6 @@ COMMAND_USAGE = {
   ("content", "update-live"): "--story LINEAGE [--run] [--force-paths N] [--verify-seconds N] [--dry-run] [--json]  (re-project one Story, purge exactly its pages and the index pages that list it, check the live page shows the new version)",
   ("content", "inspect-page"): "--path PATH | --story LINEAGE [--fix] [--run] [--force-paths N] [--json]  (read only unless --fix: the record, the stored page and what the edge serves, with one verdict)",
   ("content", "rerender"): "--story LINEAGE | --indexes [--under /PREFIX/ ...] | --all  [--no-invalidate] [--dry-run] [--json]  (rebuild pages from the deployed hooks, then purge what was written)",
-  ("stories", "show"): "--story LINEAGE  (read only; prints its References by lineage id, which references show accepts, and its related stories)",
   ("stories", "restore"): "--story LINEAGE [--author-label NAME] [--run] [--force-paths N] [--dry-run]  (republish the withdrawn version, stage back to published, clear the record, purge the same pages)",
   ("stories", "suggest-links"): "--story LINEAGE|SLUG [--kinds articles,posts,references] [--limit N] [--min-score S] [--json]  (read only; ranked related articles, posts and References from the story's concepts, with the shared concepts and the ready link command)",
   ("stories", "suggest-associations"): "(--story LINEAGE|SLUG | --reference ID) [--kinds articles,posts,references] [--limit N] [--json]  (read only, no embedding key needed; concepts named in the item's own text, then related articles, posts and References, each with its link command)",
