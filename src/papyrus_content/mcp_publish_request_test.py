@@ -130,3 +130,13 @@ def test_action_fails_closed_when_review_models_are_excluded(monkeypatch):
     with pytest.raises(ValueError, match="unavailable"):
         handler.agent_request_story_publish_action({"lineageId": "story", "expectedCurrentVersionId": "story-v1"}, {"issuer": "https://issuer.test", "sub": "user", "claims": {"cognito:groups": ["editor"]}}, client=client, dynamodb=db)
     assert not db.calls
+
+
+def test_a_story_created_and_never_saved_can_be_requested_as_publishing_it_is_allowed():
+    client = setup(); client.update_record("Item", {"id": "story-v1", "versionState": "draft"})   # create_story writes the first version as a draft until the first save
+    publish_gate.set_publish_approval(client, "required", by="admin"); db = Dynamo(client)
+    result = request(client, db)
+    assert result["status"] == "pending" and result["versionId"] == "story-v1"
+    check = db.calls[0]["TransactItems"][0]["ConditionCheck"]
+    assert check["ExpressionAttributeValues"][":current"] == {"S": "draft"}   # the guard names the state the row has, so a save in between still makes the request stale
+    with pytest.raises(ValueError, match="stale_version"): request(client, db, expected="old")
