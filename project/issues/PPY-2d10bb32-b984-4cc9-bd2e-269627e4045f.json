@@ -15,9 +15,22 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "fb72bba9-1fcb-45d9-87d7-6631997fd9f9",
+      "author": "ryan",
+      "text": "Use the Explainable Journalism example to verify the affected version, dated correction link, corrected amount, recorded reason, public evidence and approval. Check the rollout boundary on desktop and mobile.",
+      "created_at": "2026-12-08T17:27:46.289654Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    }
+  ],
   "created_at": "2026-12-08T17:22:42.666993Z",
-  "updated_at": "2026-12-08T17:22:42.808868Z",
+  "updated_at": "2026-12-08T17:27:46.289834Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

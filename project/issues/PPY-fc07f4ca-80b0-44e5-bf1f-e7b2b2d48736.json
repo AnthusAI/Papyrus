@@ -15,9 +15,22 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d5409a68-0e0a-4683-801d-ba76632cb4e0",
+      "author": "ryan",
+      "text": "Honor site rollout time for detailed comparisons. Provide stable public correction links and version identity. Retain the correction date and link after suppression. Filter evidence, reason and approval for public disclosure.",
+      "created_at": "2026-12-08T17:27:46.109955Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    }
+  ],
   "created_at": "2026-12-08T17:22:39.896694Z",
-  "updated_at": "2026-12-08T17:25:13.003059Z",
+  "updated_at": "2026-12-08T17:27:46.110113Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
