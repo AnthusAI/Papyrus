@@ -110,11 +110,11 @@ Papyrus-visible registration contract.
 Materialize config:
 
 ```bash
-poetry run papyrus ops categories sandbox-steering-config \
+poetry run papyrus knowledge topics sandbox-steering-config \
   --config corpora/papyrus-steering.yml \
   --output .papyrus-runs/<run-id>/sandbox-steering.yml
 
-poetry run papyrus ops corpora worker-bootstrap \
+poetry run papyrus system corpora bootstrap-worker \
   --config .papyrus-runs/<run-id>/sandbox-steering.yml \
   --json
 
@@ -124,7 +124,7 @@ poetry run papyrus references prepare-catalog \
   --catalog corpora/<corpus-key>/metadata/catalog.json \
   --output .papyrus-runs/<run-id>/<corpus-key>-prepared-catalog.json
 
-poetry run papyrus ops categories import-config --config <steering.yml>
+poetry run papyrus knowledge topics import-config --config <steering.yml>
 poetry run papyrus knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml
 ```
 
@@ -292,7 +292,7 @@ When rehearsing destructive sandbox rebuilds, GraphQL payload rows and S3
 payload objects must be kept together. Use:
 
 ```bash
-poetry run papyrus ops content delete all --yes --delete-attachments
+poetry run papyrus system content delete all --yes --delete-attachments
 ```
 
 to reset GraphQL records and delete associated `newsroom/payloads/` objects.

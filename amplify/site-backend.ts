@@ -43,6 +43,7 @@ import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
 import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
 import { addMcpTools, mcpBrowserOptions, readerPublication } from "./mcp-tools/resource";
+import { papyrusVersion } from "./functions/shared/python-bundle";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
 import { cognitoAuthorizeEndpoint, cognitoTokenEndpoint } from "./cli-login/cognito-endpoint";
 import { wireMcpReferenceDecisionTable } from "./mcp-tools/reference-availability";
@@ -303,6 +304,29 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     publicationName: (activeBrand?.publicationName ?? "").trim() || undefined,
     storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),
     storyDrafts: Boolean(backend.data.resources.tables.Item),
+    systemReads: {
+      cmsAppId: amplifyAppId,
+      cmsBranch: amplifyBranch,
+      reader: site.reader,
+      stagingEnabled: site.stagingBuild?.enabled === true,
+      tenant: (process.env.PAPYRUS_TENANT_ID ?? "").trim(),
+      siteBucketName: backend.storage.resources.bucket.bucketName,
+      siteBucketArn: backend.storage.resources.bucket.bucketArn,
+      siteConfig: {
+        publication: readerPublication((process.env.PAPYRUS_SITE_ORIGIN ?? "").trim()),
+        tenant: (process.env.PAPYRUS_TENANT_ID ?? "").trim(),
+        tenancyMode,
+        cmsAppId: amplifyAppId,
+        branch: amplifyBranch,
+        papyrusVersion: papyrusVersion(),
+        mcp: {
+          unifiedTools: (process.env.PAPYRUS_MCP_UNIFIED_TOOLS ?? "").trim() === "true",
+          referenceDecisions: (process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT ?? "").trim() === "true",
+          storyDrafts: Boolean(backend.data.resources.tables.Item),
+          storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),
+        },
+      },
+    },
   }) : undefined;
 
   const cliEnrollmentPlan = cliRemoteLoginPlan

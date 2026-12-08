@@ -1,5 +1,5 @@
 Feature: Editors take a published Story down safely and bring it back
-  `papyrus stories move --stage spiked` changes only the board: the page stays live. `papyrus ops content unpublish` removes the data but leaves the
+  `papyrus stories move --stage spiked` changes only the board: the page stays live. `papyrus stories unpublish` removes the data but leaves the
   Story in copywriting with no plan and no record of what happened. `papyrus stories withdraw` is the safe whole. It prints the exact plan first: the
   Story page and its Markdown twin, every index page that lists it, and the invalidation paths with their count and what they cost at most (the first
   1000 paths a month are free, then 0.005 USD each). It refuses a plan above the per-call cap of 25 paths unless the editor forces that one call, and

@@ -155,7 +155,7 @@ def ensure_publish_approval(client, item: dict[str, Any], *, approved_by: str | 
 
 
 def run_command(command: str, flags: list[str]) -> None:
-    """``papyrus ops content publish-gate show`` and ``set --approval required|not_required [--dry-run] [--json]``."""
+    """``papyrus system config show`` and ``set --approval required|not_required [--dry-run] [--json]``."""
     from .graphql_authoring import create_authoring_client
     from .options import normalize_string, parse_options, resolve_mutation_apply
 
@@ -169,7 +169,7 @@ def run_command(command: str, flags: list[str]) -> None:
               + (f"\tby {settings['updatedBy']} at {settings['updatedAt']}" if settings["updatedBy"] else ""))
         return
     if command != "set":
-        raise ValueError("Usage: papyrus ops content publish-gate show | set --approval required|not_required [--dry-run] [--json]")
+        raise ValueError("Usage: papyrus system config show | set --approval required|not_required [--dry-run] [--json]")
     apply = resolve_mutation_apply(options, "content publish-gate set")
     approval = normalize_string(options.get("approval"))
     if approval not in APPROVAL_VALUES:

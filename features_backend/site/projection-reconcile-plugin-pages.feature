@@ -2,7 +2,7 @@ Feature: A reconcile never deletes the pages a plugin projects
   A plugin such as the newsletter writes real pages into the site store, for
   example newsletter/confirm/index.html. The projector plans those pages only
   when it is told the plugin is enabled. The deployed backend tells it through
-  PAPYRUS_PLUGINS, and a run of papyrus ops content project from a workstation
+  PAPYRUS_PLUGINS, and a run of papyrus system pages project from a workstation
   reads the same list from custom.papyrusPlugins in amplify_outputs.json, with
   an explicit PAPYRUS_PLUGINS environment variable taking precedence. A run
   that was not told about the plugin would see its pages as pages that nothing

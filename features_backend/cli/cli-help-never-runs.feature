@@ -15,16 +15,16 @@ Feature: Asking any command for help never runs it
 
   Scenario: Help after other arguments is still help
     Given a world where touching a backend client, the network or a file fails the test
-    When the operator runs "papyrus ops content list articles --limit 5 -h"
+    When the operator runs "papyrus system content list-published articles --limit 5 -h"
     Then the exit code is 0
-    And the output starts with "Usage: papyrus ops content list"
+    And the output starts with "Usage: papyrus system content list-published"
     And nothing was touched
 
   Scenario: A nested group lists its commands
     Given a world where touching a backend client, the network or a file fails the test
-    When the operator runs "papyrus ops content --help"
+    When the operator runs "papyrus system pages --help"
     Then the exit code is 0
-    And the output lists the commands "list", "publish" and "unpublish"
+    And the output lists the commands "rerender", "project" and "update-live"
     And nothing was touched
 
   Scenario: Every route the CLI knows answers help without being run

@@ -178,7 +178,7 @@ def nothing_written(context) -> None:
 def json_facts(context) -> None:
     payload = json.loads(context.stdout)
     assert (payload["ok"], payload["dataPublished"], payload["pagePublished"]) == (False, True, False)
-    assert payload["retry"] == f"papyrus ops content publish --id {ITEM_ID}"
+    assert payload["retry"] == f"papyrus stories publish --id {ITEM_ID}"
 
 
 # -- stories move --

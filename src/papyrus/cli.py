@@ -29,10 +29,9 @@ from papyrus_content.operator_errors import (  # noqa: E402
 from papyrus_newsroom import cli as newsroom_cli  # noqa: E402
 from papyrus.operator.group_commands import SECTIONS_COMMANDS  # noqa: E402
 from papyrus.operator.help_dispatch import answer_help  # noqa: E402
-from papyrus.operator.help_text import TOP_LEVEL_HELP, print_group_help  # noqa: E402
+from papyrus.operator.help_text import print_group_help  # noqa: E402
 from papyrus.operator.runtime import (  # noqa: E402
     dispatch_operator_command,
-    is_operator_command,
     print_top_level_help,
 )
 
@@ -210,21 +209,6 @@ def _map_analysis(command: str, flags: list[str]) -> int:
     return 0
 
 
-def _map_ops(command: str, flags: list[str]) -> int:
-    if command == "site":
-        if not flags or flags[0] != "copy":
-            raise ValueError("papyrus ops site requires <command>: copy.")
-        from papyrus_content.site_copy_commands import site_copy
-
-        return site_copy(flags[1:])
-    if command not in {"content", "corpora", "categories", "relations", "messages"}:
-        raise ValueError(f"Unsupported papyrus ops group: {command}")
-    if not flags:
-        raise ValueError(f"papyrus ops {command} requires <command>.")
-    _delegate_content(command, flags[0], flags[1:])
-    return 0
-
-
 def _find_operator_repo_root(start: Path) -> Path | None:
     resolved = start.resolve()
     for candidate in [resolved, *resolved.parents]:
@@ -342,18 +326,6 @@ def _run_with_arguments(argv: list[str] | None) -> int:
     if not allow_cross_root:
         _enforce_root_guard(args)
     group = args[0]
-    if group == "images":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus_content.images.cli import command as images_command
-        return images_command(args[1:])
-    if group == "guidelines":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus_content.guidelines.cli import command as guidelines_command
-        return guidelines_command(args[1:])
     if group == "ratings":
         if len(args) == 1:
             print_group_help(group)
@@ -372,12 +344,6 @@ def _run_with_arguments(argv: list[str] | None) -> int:
             return 0
         from papyrus.pod.cli import command as pod_command
         return pod_command(args[1:])
-    if group == "figures":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus_content.figures.cli import command as figures_command
-        return figures_command(args[1:])
     if group == "design-system":
         if len(args) == 1:
             print_group_help(group)
@@ -435,11 +401,6 @@ def _run_with_arguments(argv: list[str] | None) -> int:
         from papyrus.operator.site_google_secrets import site_command
 
         return site_command(command, flags)
-    if group == "ops":
-        if command is None:
-            print_group_help(group)
-            return 0
-        return _map_ops(command, flags)
     if group == "videos":
         if command is None:
             print_group_help(group)

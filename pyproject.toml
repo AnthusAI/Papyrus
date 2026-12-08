@@ -15,7 +15,7 @@ dependencies = [
     # `papyrus stories save-version` (and every save that derives bodyIr) imports markusmd, so a plain
     # `pipx install papyrus-newsroom` needs it (PPY-a4ae21).
     "anthus-markus >=0.7.0,<1.0.0",
-    # Pictures: `stories save-version --images`, `stories repair-image-paths` and `ops content renditions` reach S3 through boto3
+    # Pictures: `stories save-version --images`, `stories repair-image-paths` and `system pages create-renditions` reach S3 through boto3
     # (the signed-in lane trades the sign-in for temporary credentials with it) and read image sizes with Pillow, so a plain
     # install needs both (PPY-a89c4d). About 27 MB for boto3 and botocore and 13 MB for Pillow, against 21 MB for numpy and
     # 19 MB for lxml that base already pulls in.

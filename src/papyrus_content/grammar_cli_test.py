@@ -9,7 +9,7 @@ from . import grammar_cli, grammar_help, mcp_tools, navigation_commands, site_se
 from .cli_user_auth import SiteRequired
 from .command_grammar import CommandLineError, Run, parse_command, usage_line
 from .command_registry import (
-    BY_PATH, CLI_GROUPS, FORMER_BY_WORDS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, LEGACY_ROUTES, OPERATOR_WRITE, Former, Positional, Verb,
+    BY_PATH, CLI_GROUPS, FORMER_BY_WORDS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, LEGACY_ROUTES, LEGACY_ROUTE_WORDS, OPERATOR_WRITE, Former, Positional, Verb,
 )
 from .navigation_commands import SiteEntry
 
@@ -346,6 +346,7 @@ def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, 
     run(*shlex.split(verb.examples[0])[1:], *(["--body-file", str(body_file)] if verb.body else []), client=Client())
     staff = mcp_tools.StaffReads(Client())
     staff.unified_tools = True
+    staff.site_admin = True
     staff.site_names = frozenset({"x"})
     mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus" if verb.access == "read" else "papyrus_write",
                         {"command": verb.examples[0], **({"body": "Text"} if verb.body else {})}, staff=staff)
@@ -368,15 +369,29 @@ def test_no_legacy_route_remains_for_a_migrated_group():
     assert not GENERATED_CLI_ROUTES & GRAMMAR_CLI_ROUTES
 
 
+def _old_route_exists(tree: dict, words: tuple[str, ...]) -> bool:
+    node = tree
+    for word in words:
+        if word not in node:
+            return False
+        node = node[word]
+    return True
+
+
 def test_every_former_name_is_valid():
     from papyrus.operator.help_dispatch import route_tree
 
+    tree = route_tree()
     for words, former in FORMER_BY_WORDS.items():
-        assert len(words) >= 2, former.old
+        assert len(words) >= 2 or words[0] not in tree, f"{former.old}: a one-word former names a group the old routes no longer have"
         assert not any(path[:len(words)] == words for path in BY_PATH), f"{former.old} is still a verb"
-        assert all(tuple(new.split()) in BY_PATH for new in former.new), former.old
+        # A new name in a group that has moved must be a verb; one in a group that has not moved yet (or an old route) names words another slice or the old CLI serves.
+        # (a legacy route of a moved group, such as knowledge topics, is a word the old dispatch serves)
+        assert all(tuple(new.split()) in BY_PATH or new.split()[0] not in CLI_GROUPS or (new.split()[0], " ".join(new.split()[1:])) in LEGACY_ROUTE_WORDS
+                   for new in former.new), former.old
         assert former.new or former.note, former.old
-        assert words[0] in CLI_GROUPS or words[0] not in route_tree(), former.old
+        # A former name may sit under a group that is only partly moved (editorial check) when that name is gone from the old routes.
+        assert words[0] in CLI_GROUPS or not _old_route_exists(tree, words), former.old
 
 
 def test_a_site_error_is_reported_with_exit_1(monkeypatch):
@@ -436,3 +451,65 @@ def test_backend_is_never_a_tool_argument(monkeypatch):
         mcp_tools.StaffReads(None).assignments_list(mcp_tools.Principal("staff", "someone", is_operator=True), backend="local")
     with pytest.raises(CommandLineError):
         parse_command(["assignments", "list", "--backend", "local"], runnable=lambda verb: True)
+
+
+# --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) ---------------------------------------------------------------------------------
+
+def test_a_removed_images_ops_or_editorial_name_points_to_its_new_words():
+    status, _, err = run("ops", "content", "project", "--all")
+    assert status == 2 and "'ops content project' is now 'system pages project'." in err
+    status, _, err = run("ops", "mystery")
+    assert status == 2 and "'ops' is gone" in err and "papyrus system --help" in err
+    status, _, err = run("images", "profile", "get")
+    assert status == 2 and "'images profile get' is now 'guidelines show'." in err
+    status, _, err = run("images", "retry")
+    assert status == 2 and "'images retry' is not built yet" in err
+    status, _, err = run("editorial", "languages", "--enable", "es-419")
+    assert status == 2 and "'editorial languages' is now 'guidelines list-languages' or 'guidelines set-languages'." in err
+
+
+def test_editorial_words_that_did_not_move_still_go_to_the_old_dispatch():
+    assert grammar_cli.claims(["editorial", "check", "--draft", "x"]) and grammar_cli.claims(["editorial", "languages"])
+    assert not grammar_cli.claims(["editorial", "pack"]) and not grammar_cli.claims(["editorial", "policies", "list"]) and not grammar_cli.claims(["editorial"])
+    assert grammar_cli.claims(["ops"]) and grammar_cli.claims(["ops", "corpora", "status"]) and grammar_cli.claims(["system", "config", "show"])
+
+
+def test_a_system_read_on_the_command_line_needs_the_admin_group_or_operator_credentials(monkeypatch):
+    monkeypatch.setattr(mcp_tools.StaffReads, "_sources", lambda self: type("Sources", (), {"environment": {}})())
+    monkeypatch.setattr("papyrus_content.publish_gate.publish_approval", lambda client: "required")
+    monkeypatch.setattr("papyrus_content.editorial_checks.settings_from", lambda store: {"enabled": True, "languages": {"primary": "en"}})
+    monkeypatch.setattr(grammar_cli, "_signed_in_admin", lambda client: False)
+    status, _, err = run("system", "config", "show", client=Client())
+    assert status == 1 and "site's admin group" in err
+    monkeypatch.setattr(grammar_cli, "_signed_in_admin", lambda client: True)
+    status, out, _ = run("system", "config", "show", "--json", client=Client())
+    assert status == 0 and json.loads(out)["result"]["publishApproval"] == "required"
+    monkeypatch.setattr(grammar_cli, "_signed_in_admin", lambda client: False)
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    assert run("system", "config", "show", client=Client())[0] == 0
+
+
+def test_an_operator_system_command_needs_auth_iam_and_passes_its_words_through(monkeypatch):
+    from . import system_cli
+
+    ran = []
+    monkeypatch.setattr(system_cli, "pages_project", lambda argv: ran.append(argv) or 0)
+    status, _, err = run("system", "pages", "project", "--all", client=Client())
+    assert status == 1 and "papyrus system pages project is an operator command" in err and "papyrus --auth iam system pages project" in err and ran == []
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    assert run("system", "pages", "project", "--all", "--bucket", "b", "--json", client=Client())[0] == 0   # --json is that command's own flag
+    assert ran == [["--all", "--bucket", "b", "--json"]]
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH")
+    ran.clear()
+    status, out, _ = run("system", "pages", "project", "--help")
+    assert status == 0 and ran == [] and out.startswith("Usage: papyrus system pages project")   # help needs no credentials and no site, and never runs the command
+    exported = []
+    monkeypatch.setattr(system_cli, "content_export_published", lambda argv: exported.append(argv) or 0)
+    assert run("system", "content", "export-published", "--auth", "guest", "--out", "x")[0] == 0 and exported == [["--auth", "guest", "--out", "x"]]   # it names its own lane
+
+
+def test_a_check_that_finds_problems_exits_1(monkeypatch):
+    monkeypatch.setattr(mcp_tools.StaffReads, "figure_check", lambda self, principal, **arguments: {"ok": False, "problems": ["figure.svg uses {nope}"], "warnings": []})
+    monkeypatch.setattr(sys, "stdin", io.StringIO("<svg/>"))
+    status, out, _ = run("figures", "check", "--metadata", '{"slug": "x"}', "--body-file", "-", client=Client())
+    assert status == 1 and "figure.svg uses {nope}" in out

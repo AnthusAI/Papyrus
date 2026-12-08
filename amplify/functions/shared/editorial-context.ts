@@ -113,7 +113,7 @@ const safeDoctrineKey = (value: string) => value.trim().toLowerCase().replace(/[
 export function guidelinePointer(label: string, scope: "publication" | "section", command: string, row: EditorialRecord, section: string | null) {
   const where = scope === "publication" ? `The publication's ${label}` : `This section's ${label} (laid over the publication's)`;
   const flag = section ? ` --section ${section}` : "";
-  const readWith = command === "image" ? "papyrus images profile resolve" : `papyrus guidelines resolve --kind ${command}${flag}`;
+  const readWith = command === "image" ? "papyrus images resolve-style" : `papyrus guidelines resolve --kind ${command}${flag}`;
   return `${where} are stored as versioned data: version ${row.versionNumber}, ${row.contentHash}. ` +
     `Read them resolved for this scope with \`${readWith}\`; an agent's context pack carries them in full.`;
 }

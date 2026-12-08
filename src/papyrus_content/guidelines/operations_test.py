@@ -10,7 +10,7 @@ from dataclasses import replace
 import pytest
 
 from papyrus.operator.command_usage import usage_for_path
-from papyrus_content.guidelines import cli as guidelines_cli
+from papyrus_content.images import cli as images_cli
 from papyrus_content.guidelines import register_kind, unregister_kind, KindSpec, Field
 from papyrus_content.guidelines.document import PROSE, texts
 from papyrus_content.guidelines.fakes import FakeBackend, FakeFiles
@@ -67,7 +67,7 @@ def save(backend, identity, document, *, reason="Change", kind="writing", sectio
 
 def test_the_table_has_the_five_guideline_operations_and_they_are_staff_operations_of_the_guidelines_group():
     assert NAMES == ["guidelines_get", "guidelines_resolve", "guidelines_diff", "guidelines_save", "guidelines_history"]
-    assert [item.command for item in GUIDELINES] == [f"papyrus guidelines {word}" for word in ("show", "resolve", "diff", "save", "history")]
+    assert [item.command for item in GUIDELINES] == [f"papyrus guidelines {word}" for word in ("show", "resolve", "diff", "save-version", "list-versions")]
     assert [item.effect for item in GUIDELINES] == ["read", "read", "read", "write", "read"]
     assert all(item.audience == "staff" and item.agent_allowed and item.summary.endswith(".") for item in GUIDELINES)
     assert set(GUIDELINE_HANDLERS) == set(NAMES)
@@ -95,13 +95,12 @@ def test_the_command_spec_the_mcp_tools_and_the_typescript_client_are_generated_
         assert flags | ({item.file_field} if item.file_field else set()) <= set(item.input["properties"])
 
 
-def test_the_hand_written_usage_names_every_flag_the_generated_spec_has():
+def test_every_guideline_operation_has_a_grammar_verb_that_runs_it():
+    from papyrus_content.command_registry import BY_PATH
+
     for entry in COMMANDS:
-        usage = usage_for_path(["guidelines", *entry["words"]])
-        assert usage is not None and usage.guide == "guidelines"
-        for flag in re.findall(r"--[a-z-]+", entry["usage"]):
-            assert flag in usage.usage, (entry["words"], flag)
-    assert usage_for_path(["guidelines", "save"]).writes == "dry-run"
+        assert ("guidelines", entry["words"][0]) in BY_PATH, entry["words"]
+    assert {entry["words"][0] for entry in COMMANDS} == {"show", "resolve", "diff", "save-version", "list-versions"}
 
 
 def argv_for(item, arguments, tmp_path):
@@ -126,7 +125,7 @@ def test_every_example_fits_its_schemas_and_the_cli_and_the_mcp_tool_give_identi
     assert check(item.input, example.input) is None and check(item.result, example.result) is None
     handlers = {item.name: lambda arguments, caller: (arguments == example.input or pytest.fail(str(arguments))) and Outcome(example.result, "ours")}
     out = io.StringIO()
-    status = guidelines_cli.command(argv_for(item, example.input, tmp_path), handlers=handlers, environ={}, stdout=out)
+    status = images_cli.command(argv_for(item, example.input, tmp_path), group="guidelines", handlers=handlers, environ={}, stdout=out)
     from_mcp = mcp.call_image_tool(item.name, example.input, Caller(), handlers)
     assert status == 0 and json.loads(out.getvalue()) == from_mcp == {"ok": True, "op": item.name, "publication": "ours", "result": example.result, "warnings": []}
 
@@ -288,62 +287,94 @@ def test_an_unexpected_failure_is_a_state_and_the_cause_is_not_returned():
 # --- the command line -------------------------------------------------------------------------------------------------------------------------
 
 def run(backend, files, argv, *, admin=True, environ=None):
-    handlers = with_client(backend, files, lambda caller: replace(caller, subject="Ada Admin" if admin else "Edie Editor", is_admin=admin))
-    out = io.StringIO()
-    status = guidelines_cli.command(argv, handlers=handlers, environ=environ or {}, stdout=out)
+    """Run one ``papyrus guidelines ...`` command line through the grammar CLI against the fake backend; ``(exit code, the --json envelope)``. ``environ`` is the shell's
+    environment (``PAPYRUS_ACTOR_KIND=agent`` makes an agent's session)."""
+    import os
+    from unittest import mock
+
+    from papyrus_content import grammar_cli
+    from papyrus_content.mcp_tools import StaffReads
+
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.dict(os.environ, {"PAPYRUS_SITE": "", **(environ or {})}), mock.patch.object(StaffReads, "document_files", files), \
+            mock.patch("papyrus_content.actor_identity.terminal_is_interactive", lambda: True), \
+            mock.patch.object(grammar_cli, "_signed_in_admin", lambda client: admin):
+        status = grammar_cli.run(["guidelines", *argv, "--json"], client=backend, out=out, err=err)
     return status, json.loads(out.getvalue())
 
 
-def test_save_writes_unless_dry_run_and_a_dry_run_shows_the_diff_and_stores_nothing(tmp_path):
+@pytest.fixture(autouse=True)
+def a_person_at_a_terminal(monkeypatch):
+    monkeypatch.setattr("papyrus_content.actor_identity.terminal_is_interactive", lambda: True)
+
+
+def staff(backend, files, *, admin=True):
+    """The staff adapter the command line and the hosted tools share, bound to the fake backend and its files."""
+    from papyrus_content.mcp_tools import StaffReads
+
+    adapter = StaffReads(backend)
+    adapter.site_admin = admin
+    adapter._bound = lambda: with_client(backend, files)
+    return adapter
+
+
+def principal(*, agent=False):
+    from papyrus_content.mcp_tools import Principal
+
+    return Principal("staff", "Ada Admin", is_agent=agent)
+
+
+def test_save_version_writes_and_diff_shows_the_change_and_stores_nothing():
     backend, files = world()
-    path = tmp_path / "writing.json"
-    path.write_text(json.dumps({**WRITING, "audience": "Engineers"}), encoding="utf-8")
+    adapter = staff(backend, files)
+    document = "audience: Engineers\nschemaVersion: 2\ntone: [Warm and plain.]\nconstraints:\n  - {id: no-hype, text: No hype.}\nlocked: [headline]\n"
     guard = read(backend)["result"]["expectedCurrentVersionId"]
-    flags = ["--kind", "writing", "--file", str(path), "--reason", "Narrowed", "--expected-current-version-id", guard]
     before = created(backend)
-    status, dry = run(backend, files, ["save", *flags, "--dry-run"])
-    assert status == 0 and dry["result"]["dryRun"] is True and dry["result"]["preview"]["changes"] == [{"path": "audience", "from": "General readers", "to": "Engineers"}]
-    assert created(backend) == before
-    status, written = run(backend, files, ["save", *flags])
-    assert status == 0 and written["result"]["versionNumber"] == 2 and created(backend) == before + 1
-    status, shown = run(backend, files, ["show", "--kind", "writing"])
-    assert shown["result"]["document"]["audience"] == "Engineers"
+    shown = adapter.guideline_diff(principal(), kind="writing", body=document)
+    assert shown["changes"] == [{"path": "audience", "from": "General readers", "to": "Engineers"}] and created(backend) == before
+    written = adapter.guideline_save_version(principal(), kind="writing", body=document, reason="Narrowed", expectedCurrentVersionId=guard)
+    assert written["versionNumber"] == 2 and created(backend) == before + 1
+    assert adapter.guideline_show(principal(), kind="writing")["document"]["audience"] == "Engineers"
 
 
-def test_the_command_line_refuses_an_editor_and_an_agent_changing_a_rule(tmp_path):
+def test_an_editor_and_an_agent_are_refused_a_rule_change():
+    from papyrus_content.mcp_tools import ToolForbidden
+
     backend, files = world()
-    path = tmp_path / "writing.json"
-    path.write_text(json.dumps({**WRITING, "constraints": []}), encoding="utf-8")
     guard = read(backend)["result"]["expectedCurrentVersionId"]
-    flags = ["save", "--kind", "writing", "--file", str(path), "--reason", "Drop", "--expected-current-version-id", guard]
-    assert run(backend, files, flags, admin=False)[1]["error"]["code"] == "not_authorized"
-    status, answer = run(backend, files, flags, environ={"PAPYRUS_ACTOR_KIND": "agent"})
-    assert status == 2 and answer["error"]["code"] == "human_required" and created(backend) == 1
-    assert run(backend, files, flags)[1]["ok"]
+    arguments = {"kind": "writing", "body": json.dumps({**WRITING, "constraints": []}), "reason": "Drop", "expectedCurrentVersionId": guard}
+    with pytest.raises(ToolForbidden, match="admin|person|authorized"):
+        staff(backend, files, admin=False).guideline_save_version(principal(), **arguments)
+    with pytest.raises(ToolForbidden, match="needs a person"):
+        staff(backend, files).guideline_save_version(principal(agent=True), **arguments)
+    assert created(backend) == 1
+    assert staff(backend, files).guideline_save_version(principal(), **arguments)["versionNumber"] == 2
 
 
-def test_diff_resolve_and_history_on_the_command_line_send_no_writes(tmp_path):
+def test_diff_resolve_and_list_versions_send_no_writes():
     backend, files = world()
-    path = tmp_path / "writing.json"
-    path.write_text(json.dumps({**WRITING, "tone": ["Brisk."]}), encoding="utf-8")
+    adapter = staff(backend, files)
     writes = len(backend.writes)
-    assert run(backend, files, ["diff", "--kind", "writing", "--file", str(path)])[1]["result"]["changes"][0]["path"] == "tone"
-    assert run(backend, files, ["resolve", "--kind", "writing"])[1]["result"]["fieldSources"]
-    assert run(backend, files, ["history", "--kind", "writing"])[1]["result"]["versions"][0]["versionNumber"] == 1
+    assert adapter.guideline_diff(principal(), kind="writing", body=json.dumps({**WRITING, "tone": ["Brisk."]}))["changes"][0]["path"] == "tone"
+    assert adapter.guideline_resolve(principal(), kind="writing")["fieldSources"]
+    assert adapter.guideline_list_versions(principal(), kind="writing")["versions"][0]["versionNumber"] == 1
     assert len(backend.writes) == writes
 
 
-def test_bad_flags_and_missing_flags_are_plain_errors():
-    backend, files = world()
-    assert run(backend, files, ["show"])[1]["error"]["code"] == "invalid_input"
-    status, answer = run(backend, files, ["show", "--kind", "writing", "--bogus", "1"])
-    assert status == 2 and "papyrus guidelines show" in answer["error"]["message"]
-    assert run(backend, files, ["nonsense"])[1]["error"]["code"] == "unknown_operation"
+def test_a_missing_or_doubled_document_and_an_unknown_kind_are_plain_errors():
+    from papyrus_content.mcp_tools import InvalidArgument, ToolError
 
-
-def test_image_commands_are_not_reachable_through_the_guidelines_group():
     backend, files = world()
-    assert run(backend, files, ["profile", "get"])[1]["error"]["code"] == "unknown_operation"
+    adapter = staff(backend, files)
+    with pytest.raises(InvalidArgument, match="body or --files"):
+        adapter.guideline_diff(principal(), kind="writing")
+    with pytest.raises(InvalidArgument, match="body or --files"):
+        adapter.guideline_diff(principal(), kind="writing", body="a: 1", files={"x": "y"})
+    with pytest.raises(InvalidArgument, match="YAML or JSON object"):
+        adapter.guideline_diff(principal(), kind="writing", body="- a\n- b")
+    with pytest.raises(ToolError) as unknown:
+        adapter.guideline_show(principal(), kind="poetry")
+    assert unknown.value.code == "unknown_kind"
 
 
 # --- the S3 files of the door -----------------------------------------------------------------------------------------------------------------

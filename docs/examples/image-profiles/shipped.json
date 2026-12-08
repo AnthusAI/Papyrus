@@ -19,7 +19,7 @@
       "negative": [{"name": "A card with small text in it", "note": "Link previews are shown small."}]
     }
   ],
-  "howToSave": "The profile is under the 'profile' key: jq .profile shipped.json > /tmp/shipped-profile.json; papyrus images profile diff --file /tmp/shipped-profile.json; papyrus images profile save --file /tmp/shipped-profile.json --reason '...' --expected-current-version-id none.",
+  "howToSave": "The profile is under the 'profile' key: jq .profile shipped.json > /tmp/shipped-profile.json; papyrus guidelines diff --kind image --body-file /tmp/shipped-profile.json; papyrus guidelines save-version --kind image --body-file /tmp/shipped-profile.json --reason '...' --version-id none.",
   "profile": {
     "schemaVersion": 2,
     "imageReview": "after_the_fact",

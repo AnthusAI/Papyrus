@@ -405,7 +405,7 @@ def stories_repair_image_paths(flags: list[str]) -> None:
     Objects are copied inside the bucket, not uploaded again (a row whose object is already at media/<srcPath> is only re-pointed), and the story's
     MediaAsset and PublishedMediaAsset rows are pointed at the new keys; objects are never deleted. Dry run unless --write is given (the usual --dry-run default does not apply: this command only plans until told).
     Writing to the bucket needs the same access `save-version --images` does (the editor's temporary credentials when signed in).
-    The copies make the bucket announce new objects, which is what makes the renditions; `papyrus ops content renditions --source
+    The copies make the bucket announce new objects, which is what makes the renditions; `papyrus system pages create-renditions --source
     assets/<slug>/<file>` asks for them again."""
     from .story_image_repair import apply_image_path_repair, plan_image_path_repair, plan_lines, story_media_rows, story_published_media_rows
     from .story_images import open_media_store
@@ -1079,7 +1079,7 @@ def stories_create(flags: list[str]) -> None:
 
 PUBLISHED_STAGE_WARNING = (
     "warning: moving a story to the published stage only changes its board stage. No page is published and nothing goes live. "
-    "To publish it, run: papyrus ops content publish --id <item-id>"
+    "To publish it, run: papyrus stories publish --id <item-id>"
 )
 
 
@@ -1087,7 +1087,7 @@ def stories_move(flags: list[str]) -> None:
     """papyrus stories move --story <lineage> --stage <stage> [--reason <text>] [--author-label <name>]
 
     Only the board stage changes (board-only). With --stage published it prints a warning on stderr: no page is published;
-    `papyrus ops content publish` does that. Likewise --stage spiked takes no page down: a published Story stays live.
+    `papyrus stories publish` does that. Likewise --stage spiked takes no page down: a published Story stays live.
     To take a published Story's page down, run `papyrus stories withdraw`; `stories restore` brings it back."""
     options = parse_options(flags)
     apply = resolve_mutation_apply(options, "stories move")
@@ -1340,7 +1340,7 @@ def stories_correct_translation(flags: list[str]) -> None:
     The approver is metadata only: it is never written into the page. A correction never changes a link target, a credit or another fixed part of a block.
 
     Writes by default; --dry-run prints each changed block before and after and writes nothing. --publish then publishes the new version exactly as
-    ``papyrus ops content publish --id VERSION_ID`` does; --verify, with --publish, waits for
+    ``papyrus stories publish --id VERSION_ID`` does; --verify, with --publish, waits for
     the public page. Without --publish the version stays a draft. See docs/story-translation-procedure.md, "A person's correction"."""
     from .localize.correct import correct_translation, edits_from
 
@@ -1399,7 +1399,7 @@ def stories_import_translation(flags: list[str]) -> None:
     nothing is held and no review request is raised. Other findings are printed as advice.
 
     The Story must be published, in a language the site writes in, and not itself a translation. The command also writes the Story's translation request
-    finished, so ``papyrus stories localize --all`` counts the language up to date. It never publishes: use ``papyrus ops content publish --id VERSION_ID``.
+    finished, so ``papyrus stories localize --all`` counts the language up to date. It never publishes: use ``papyrus stories publish --id VERSION_ID``.
 
     Writes by default; --dry-run prints the alignment and the findings and writes nothing. See docs/story-translation-procedure.md, "Finished copy"."""
     from .localize.import_copy import import_translation

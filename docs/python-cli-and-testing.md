@@ -38,7 +38,7 @@ module as a plugin toolset; every public function is a tool) include
 editorial checks on one saved version. Name the version with `version` (an item
 id) or with `story` (the lineage id) plus an optional `version_number` (0 means
 the newest). It calls the site's `checkItemVersion` mutation, the same call as
-`papyrus editorial check-version`, then reads the stored check back and returns
+`papyrus guidelines check-version`, then reads the stored check back and returns
 `status` (`checked`, `skipped` when editorial checks are off, or `pending` if
 no stored result appears within `wait_seconds`), `clean` (true only when
 checked with no violations and nothing for review), `versionId`, `lineageId`,
@@ -107,13 +107,13 @@ reproducible fixture layer for testing.
 For Amplify development, run `npm run sandbox` to provision a local cloud
 sandbox. After the sandbox has generated `amplify_outputs.json`, run
 `npm run seed:amplify` to seed users, sections, doctrine and procedures, then
-`poetry run papyrus ops content seed-edition` to seed the fixture edition, articles
+`poetry run papyrus system content seed-edition` to seed the fixture edition, articles
 (as Markus `bodyMarkus`/`bodyIr`) and media.
 
 Seed content supports optional profiles so one Papyrus-based site can keep
 custom fixture content without overwriting the base default fixture:
 
-- Set `PAPYRUS_SEED_PROFILE=<profile-id>` before `poetry run papyrus ops content seed-edition`
+- Set `PAPYRUS_SEED_PROFILE=<profile-id>` before `poetry run papyrus system content seed-edition`
 - Optional profile file path:
   `amplify/seed/profiles/<profile-id>/seed-edition-content.json`
 - Fallback path (always available):
@@ -122,15 +122,15 @@ custom fixture content without overwriting the base default fixture:
 For content inspection and admin against a deployed API:
 
 ```bash
-poetry run papyrus ops content inspect
-poetry run papyrus ops content list articles
-poetry run papyrus ops corpora worker-bootstrap --config corpora/papyrus-steering.yml --json
-poetry run papyrus ops corpora status --config corpora/papyrus-steering.yml --corpus-key <key> --json
-poetry run papyrus ops corpora sync-from-cloud --config corpora/papyrus-steering.yml --corpus-key <key> --dry-run
-poetry run papyrus ops corpora sync-to-cloud --config corpora/papyrus-steering.yml --corpus-key <key> --dry-run
-poetry run papyrus ops categories import-config --config corpora/papyrus-steering.yml
+poetry run papyrus system config check-access
+poetry run papyrus system content list-published articles
+poetry run papyrus system corpora bootstrap-worker --config corpora/papyrus-steering.yml --json
+poetry run papyrus system corpora check-local --config corpora/papyrus-steering.yml --corpus-key <key> --json
+poetry run papyrus system corpora sync-from-cloud --config corpora/papyrus-steering.yml --corpus-key <key> --dry-run
+poetry run papyrus system corpora sync-to-cloud --config corpora/papyrus-steering.yml --corpus-key <key> --dry-run
+poetry run papyrus knowledge topics import-config --config corpora/papyrus-steering.yml
 poetry run papyrus sections import --config corpora/example-newsroom-sections.yml
-poetry run papyrus ops categories import-steering --config corpora/papyrus-steering.yml --corpus-key <key>
+poetry run papyrus knowledge topics import-steering --config corpora/papyrus-steering.yml --corpus-key <key>
 poetry run papyrus assignments research-packets --assignment <assignment-id>
 poetry run papyrus knowledge signals trend-report --corpus-key <key> --topic "<topic>" --sections culture,methods --json
 poetry run papyrus assignments run-story-cycle --date YYYY-MM-DD --topic "<topic>" --category <category-key> --coverage-key <coverage.key> --sections culture,methods --section-budgets culture:2,methods:1 --through reporting --json
@@ -146,8 +146,8 @@ poetry run papyrus references register-catalog --config corpora/papyrus-steering
 poetry run papyrus references export-analysis-manifest --config corpora/papyrus-steering.yml --corpus-key <key> --output accepted-reference-manifest.json
 poetry run papyrus references export-scope-training --config corpora/papyrus-steering.yml --corpus-key <key> --output reference-scope-training.json
 poetry run papyrus knowledge topics export-category-set --category-set <id> --output accepted-category-set.json
-poetry run papyrus ops categories import-projection --config corpora/papyrus-steering.yml --target-corpus-key <key> --authority-corpus-key <key> --bundle projection-results.json
-poetry run papyrus ops content delete all --yes
+poetry run papyrus knowledge topics import-projection --config corpora/papyrus-steering.yml --target-corpus-key <key> --authority-corpus-key <key> --bundle projection-results.json
+poetry run papyrus system content delete all --yes
 ```
 
 `references curate-recent` is assignment-only for re-curation operations. A real
@@ -167,7 +167,7 @@ registration; pending references and assignments are.
 
 For routine reference curation, use the operator runbook:
 
-1. `poetry run papyrus ops content inspect`
+1. `poetry run papyrus system config check-access`
 2. `poetry run papyrus references curate-recent --corpus-key <key> --since-hours 48 --max-count 25 --dry-run --json`
 3. rerun without `--dry-run` once dry-run output looks correct.
 

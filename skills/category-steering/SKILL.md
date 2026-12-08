@@ -63,7 +63,7 @@ locally"). Nothing is stored in `.env`.
 Smoke-check the authoring credentials before mutating data:
 
 ```bash
-poetry run papyrus ops content inspect
+poetry run papyrus system config check-access
 ```
 
 ## Steering Config And S3 Corpus Rules
@@ -78,7 +78,7 @@ should be mirrored to S3 beside corpus data. CLI config resolution order is:
 Materialize configured corpora into GraphQL after changing config:
 
 ```bash
-poetry run papyrus ops categories import-config --config corpora/papyrus-steering.yml
+poetry run papyrus knowledge topics import-config --config corpora/papyrus-steering.yml
 ```
 
 The production Amplify Storage bucket owns private corpus prefixes:
@@ -98,11 +98,11 @@ Before a worker claims analysis work, verify that local corpus, S3 corpus, and
 GraphQL reference state agree:
 
 ```bash
-poetry run papyrus ops corpora worker-bootstrap \
+poetry run papyrus system corpora bootstrap-worker \
   --config <steering.yml> \
   --json
 
-poetry run papyrus ops corpora status \
+poetry run papyrus system corpora check-local \
   --config <steering.yml> \
   --corpus-key <corpus-key> \
   --json
@@ -131,7 +131,7 @@ can add more ignored terms from `/newsroom/topics`; export active rules before a
 new analysis cycle with:
 
 ```bash
-poetry run papyrus ops categories export-lexical-steering \
+poetry run papyrus knowledge topics export-lexical-steering \
   --output /tmp/papyrus-lexical-steering.json
 ```
 
@@ -300,7 +300,7 @@ Prefer the repeatable cycle command over hand-running every step:
 
 ```bash
 export BIBLICUS_WORKDIR="<path-to-directory-holding-corpora>"
-poetry run papyrus ops categories run-curation-cycle --config corpora/papyrus-steering.yml
+poetry run papyrus knowledge topics run-curation-cycle --config corpora/papyrus-steering.yml
 ```
 
 For a reference-ingest task, this cycle is the normal production GraphQL import
@@ -348,13 +348,13 @@ dependencies.
 Import the configured corpus records:
 
 ```bash
-poetry run papyrus ops categories import-config --config corpora/papyrus-steering.yml
+poetry run papyrus knowledge topics import-config --config corpora/papyrus-steering.yml
 ```
 
 Import steering artifacts for one configured corpus:
 
 ```bash
-poetry run papyrus ops categories import-steering \
+poetry run papyrus knowledge topics import-steering \
   --config corpora/papyrus-steering.yml \
   --corpus-key AI-ML-research
 ```
@@ -366,11 +366,11 @@ poetry run papyrus knowledge topics export-category-set \
   --category-set <category-set-id> \
   --output /tmp/accepted-category-set.json
 
-poetry run papyrus ops categories export-category-tree \
+poetry run papyrus knowledge topics export-category-tree \
   --category-set <category-set-id> \
   --output /tmp/accepted-category-tree.json
 
-poetry run papyrus ops categories export-steering-feedback \
+poetry run papyrus knowledge topics export-steering-feedback \
   --category-set <category-set-id> \
   --output /tmp/papyrus-steering-feedback.json
 ```
@@ -419,7 +419,7 @@ Import a projection with config-derived corpus ids:
 
 ```bash
 cd <papyrus-checkout>
-poetry run papyrus ops categories import-projection \
+poetry run papyrus knowledge topics import-projection \
   --config corpora/papyrus-steering.yml \
   --target-corpus-key AI-ML-history \
   --authority-corpus-key AI-ML-research \

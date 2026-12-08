@@ -1,4 +1,4 @@
-"""CLI entry for ``papyrus ops content project``: re-project published content onto the site store."""
+"""CLI entry for ``papyrus system pages project``: re-project published content onto the site store."""
 
 from __future__ import annotations
 

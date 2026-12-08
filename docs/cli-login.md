@@ -248,7 +248,7 @@ the process names another lane. The CLI never picks AWS credentials by itself (P
 `--auth` is read only in the leading position, like `--site` (they combine in either
 order: `papyrus --auth iam --site <site> <group> <command>`); a `--auth` after the command's
 name keeps that command's own meaning (`home-page snapshot --auth user|iam`,
-`ops content export-published --auth guest`).
+`system content export-published --auth guest`).
 
 **Who must declare the operator lane.** Anything that runs `papyrus`, or imports the engine
 and calls the site API, as its own AWS role: Lambdas, ECS tasks, scheduled jobs, and the

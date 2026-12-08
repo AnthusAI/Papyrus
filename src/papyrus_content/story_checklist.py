@@ -119,7 +119,7 @@ TRANSLATION_STEPS: tuple[Step, ...] = (
          "A person reads the translation and records the findings; this is the translation's human review stamp. An agent records it only on a person's instruction "
          "(--on-instruction-of and --quote). Done against one version: an edit afterwards drops it. Required where the site's procedure requires "
          "its readers' review (the review_people step).", True, versioned=True),
-    Step(PUBLISH_KEY, "published", "A person", "Publish the translation", "papyrus ops content publish --id <item id>", LIVE, False, "The only hard gate."),
+    Step(PUBLISH_KEY, "published", "A person", "Publish the translation", "papyrus stories publish --id <item id>", LIVE, False, "The only hard gate."),
 )
 
 

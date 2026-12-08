@@ -1,6 +1,6 @@
 """Withdraw a published Story and restore it: ``papyrus stories withdraw`` and ``stories restore``.
 
-``stories move --stage spiked`` changes only the board stage and the page stays live; ``ops content unpublish`` removes the data and leaves
+``stories move --stage spiked`` changes only the board stage and the page stays live; ``stories unpublish`` removes the data and leaves
 the Story in copywriting with no plan and no record. Withdrawal is the safe whole: it prints the exact plan first (the Story's pages and every
 index page that lists it, the invalidation paths, their count and cost), refuses above the per-call path cap, unpublishes the Story, has the
 site's function project the pages away, spikes the board card, records the withdrawal on the Story and purges exactly the planned paths.
@@ -48,7 +48,7 @@ class WithdrawalError(ValueError):
 
 
 def lane_call(client, name: str, arguments: dict) -> dict:
-    """A page-refresh operation through the signed-in mutation or the operator's content-actions function, as ``ops content refresh`` does."""
+    """A page-refresh operation through the signed-in mutation or the operator's content-actions function, as ``stories refresh-page`` does."""
     from .page_refresh.cli import run_operator, run_signed_in
     from .user_auth_mode import user_auth_requested
 
@@ -123,7 +123,7 @@ def _cost_text(cost: dict, count: int) -> str:
 
 
 def _plan_from_lane(client, lineage_id: str, force_paths: int | None, lane: Lane) -> dict:
-    """The Story's pages and the pages that list it, from the same dry run ``ops content refresh --story`` makes."""
+    """The Story's pages and the pages that list it, from the same dry run ``stories refresh-page --story`` makes."""
     arguments: dict[str, Any] = {"storyLineageId": lineage_id, "dryRun": True}
     if force_paths:
         arguments["forcePaths"] = force_paths

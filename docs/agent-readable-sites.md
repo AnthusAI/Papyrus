@@ -50,7 +50,7 @@ Whatever serves the Markdown of an article to a reader or an agent serves the Ma
 | RSS and Atom feeds | `feeds.py` | Front matter summary as plain text; no Markdown, no body | Same (nothing to change) | `test_feeds_carry_only_the_front_matter_summary` |
 | Markus docs sites | `markus_renderer/docs_site.py` `twin_text`, `write_agent_outputs` | The staged Markus page (MkDocs dialects already converted to directives) | Same | `test_markus_docs_site.py::test_twins_and_llms_full_carry_the_markus_source_with_directives_intact` |
 | Public data JSON (`search-index.json`, `latest.json`) | `projection/public_data.py` | Front matter summary text; no body | Same (nothing to change) | none (read-only audit; owned by Data Parade) |
-| `papyrus ops content export` | `markus_export.py` | Writes `bodyMarkus` as stored | Same | `test_markus_export.py::test_an_exported_body_keeps_its_image_directive_verbatim` |
+| `papyrus system content export` | `markus_export.py` | Writes `bodyMarkus` as stored | Same | `test_markus_export.py::test_an_exported_body_keeps_its_image_directive_verbatim` |
 | CMS app API routes (`app/api/*`) | `app/api` | None serves Markdown to readers | Same | none |
 
 Out of scope, listed: the plain-text excerpts the editorial checks and the console chat use internally (`lib/editorial-checks-demo.ts`, `components/topic-steering-workspace.tsx`) are for the editor's own UI, not reader output.

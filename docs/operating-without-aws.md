@@ -37,14 +37,14 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 
 | Operation | Today | Home |
 |---|---|---|
-| Publish, unpublish, set a slug, upload story images | `papyrus ops content`, `stories` | Existing CLI |
-| Re-project a site, home-page snapshot, reader snapshot | `ops content project`, `home-page snapshot`, `proposals publish` | New CLI and server API (PPY-029a99) |
+| Publish, unpublish, set a slug, upload story images | `papyrus system content`, `stories` | Existing CLI |
+| Re-project a site, home-page snapshot, reader snapshot | `system pages project`, `home-page snapshot`, `proposals publish` | New CLI and server API (PPY-029a99) |
 | Automations | `papyrus procedures list\|show\|runs\|run` | Existing CLI. Signed in, it asks the site's `automationOverview` and `runAutomation`; `run --dry-run` and `runs --limit` above the site's default are refused there (PPY-544564) |
 | Markus import and export, procedure registration, reference text and corpora sync | Direct S3 from the laptop | New CLI and server API, with signed URLs |
-| Renditions backfill | `ops content renditions` | New CLI and server API, or a job |
-| App rebuild, preview upload | `ops content rebuild`, `upload-preview` | Pipeline |
+| Renditions backfill | `system pages create-renditions` | New CLI and server API, or a job |
+| App rebuild, preview upload | `system content rebuild`, `upload-preview` | Pipeline |
 | Stuck projection lease | `aws dynamodb` | Break-glass, with a server command later |
-| Whole-site and cross-account copies | `ops site copy`, `ops content copy-backend` | Break-glass: they bypass the API across accounts |
+| Whole-site and cross-account copies | `system site copy`, `system content copy-backend` | Break-glass: they bypass the API across accounts |
 
 ## Secrets, identity, email and debugging
 

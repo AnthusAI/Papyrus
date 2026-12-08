@@ -83,7 +83,7 @@ STEPS: tuple[Step, ...] = (
          "marked done by hand; a person can record an exception with a reason.",
          versioned=True),
     Step("copy_edit", "copywriting", "Copywriter with Humanus", "Copy-edit the draft",
-         "papyrus editorial check-version --item <current version id>", LIVE, False,
+         "papyrus guidelines check-version --item <current version id>", LIVE, False,
          "A finished editorial check of the current version with no error-level violation. Share a review link: show the editor the console link of the version you checked (and of any version the copy edit saves) before asking to publish.",
          versioned=True),
     Step("editor_review", "copywriting", "Editor agent", "Editor review", "", OFF, False,
@@ -126,7 +126,7 @@ STEPS: tuple[Step, ...] = (
          "the Story has an editor's star rating of 1 to 5 recorded by a person (a rating of 0 or a model's prediction does not count). It cannot be marked done, skipped or not applicable by hand; "
          "an editor rates the Story with papyrus stories set-stars."),
     Step("typesetting", "typesetting", "Editor", "Typeset", "", NOT_BUILT, True, "Not built yet."),
-    Step("publish", "published", "A person", "Publish the Story", "papyrus ops content publish --id <item id>", LIVE, False,
+    Step("publish", "published", "A person", "Publish the Story", "papyrus stories publish --id <item id>", LIVE, False,
          "The only hard gate."),
 )
 

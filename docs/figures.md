@@ -6,8 +6,8 @@ A figure is a diagram, chart or editorial illustration for a Story, drawn as one
 
 | Belongs to Papyrus (the same for every site) | Belongs to a site (its *design system*) |
 | --- | --- |
-| The rules: `papyrus figures rules` (`src/papyrus_content/data/figures/rules.md`, or the site's own, see below). They name roles, never colors or fonts. | `mapping.json`: the role names (`ground`, `inset`, `ink`, `focal` ...), type roles (`head`, `label` ...) and canvas sizes. |
-| The shape library: `papyrus figures primitives` (glyphs, arrowhead, hatch and dot patterns). | The tokens: every color has a light and a dark value; type styles. Inline in `mapping.json` (`"tokens"`) or in a file it names (`"tokens_file"`). |
+| The rules: `papyrus figures show-rules` (`src/papyrus_content/data/figures/rules.md`, or the site's own, see below). They name roles, never colors or fonts. | `mapping.json`: the role names (`ground`, `inset`, `ink`, `focal` ...), type roles (`head`, `label` ...) and canvas sizes. |
+| The shape library: `papyrus figures show-primitives` (glyphs, arrowhead, hatch and dot patterns). | The tokens: every color has a light and a dark value; type styles. Inline in `mapping.json` (`"tokens"`) or in a file it names (`"tokens_file"`). |
 | The checks and the renderer (`src/papyrus_content/figures/`). | The font files it names, which are embedded in the picture. |
 | | Worked examples: `examples/NAME/figure.svg` and `figure.json`. |
 
@@ -53,7 +53,7 @@ The site settings are `requireDarkFigures`, `publishRequiresRating` (off unless 
 
 ## Saving into a Story
 
-`papyrus figures directive FOLDER` prints the `::image{}` line. Put the pictures and the sidecar in a folder and `papyrus stories save-version --story LINEAGE --body-file draft.md --images ./pictures --reason "..."`. The `.dark.png` next to `SLUG.png` is paired automatically. A picture with a `SLUG.figure.json` beside it is a figure; if its dark picture is missing, `save-version` prints `figure-light-only ... WARNING: ...` and still saves. The save is refused instead, before anything is uploaded, when the site's `requireDarkFigures` setting is on, or when `--require-dark-figures` or `PAPYRUS_REQUIRE_DARK_FIGURES=1` is given. The flag and the variable are overrides: `PAPYRUS_REQUIRE_DARK_FIGURES=0` saves a light-only figure even where the site refuses it. The setting is read (one index query and one download) only when a figure has no dark picture and nothing overrides it; if it cannot be read, the save stops and says so rather than guessing. An ordinary photograph with no dark picture is never warned about.
+`papyrus figures show-directive FOLDER` prints the `::image{}` line. Put the pictures and the sidecar in a folder and `papyrus stories save-version --story LINEAGE --body-file draft.md --images ./pictures --reason "..."`. The `.dark.png` next to `SLUG.png` is paired automatically. A picture with a `SLUG.figure.json` beside it is a figure; if its dark picture is missing, `save-version` prints `figure-light-only ... WARNING: ...` and still saves. The save is refused instead, before anything is uploaded, when the site's `requireDarkFigures` setting is on, or when `--require-dark-figures` or `PAPYRUS_REQUIRE_DARK_FIGURES=1` is given. The flag and the variable are overrides: `PAPYRUS_REQUIRE_DARK_FIGURES=0` saves a light-only figure even where the site refuses it. The setting is read (one index query and one download) only when a figure has no dark picture and nothing overrides it; if it cannot be read, the save stops and says so rather than guessing. An ordinary photograph with no dark picture is never warned about.
 
 ## Figures in other languages
 
@@ -77,7 +77,7 @@ A re-translation puts the variants back (the run works on the original's picture
 ```sh
 papyrus figures localize ./figures/hazard --story STORY --language es-419 --out ./figures          # translate the labels, alt and caption; render light and dark
 papyrus figures localize ./figures/hazard --story STORY --language es-419 --save --reason "Spanish labels"   # and store it as the translation's variant
-papyrus figures variant --story STORY --language es-419 --original assets/the-story/hazard.png --light hazard-es.png --dark hazard-es.dark.png --reason "..."   # the manual path: any picture, rasters included
+papyrus figures save-variant --story STORY --language es-419 --original assets/the-story/hazard.png --light hazard-es.png --dark hazard-es.dark.png --reason "..."   # the manual path: any picture, rasters included
 ```
 
 `localize` translates only the `<text>` content (the rest of the SVG is untouched), the alt text and the caption, with the Story's glossary and register notes and the same Humanus checks as the Story's translation (the language's copy-edit pack on each label, the bilingual judge on each pair); the findings are printed as notes. It then renders the language's figure folder (`SLUG-LANGUAGE`, `figure.json` carrying `localizedFrom`) with the usual figure checks, so a label that no longer fits, overlaps another or loses contrast fails there and the figure's source can be adjusted. It writes to the translation only, and only with `--save`. The figure's folder is the source of truth for its SVG (the backend stores pictures, not figure sources), so `localize` takes the folder. A figure with no text says so and does nothing.
@@ -97,4 +97,4 @@ papyrus figures variant --story STORY --language es-419 --original assets/the-st
 
 ## A site's own figure rules
 
-The general rules above are the default. A site that draws by different rules saves its own with `papyrus guidelines save --kind figure-rules --file rules.yml --reason "..." --expected-current-version-id none`, where the file is `{schemaVersion: 1, bodyMarkus: "<the complete text>"}`. The site's text replaces the general rules for that site (nothing is merged), is versioned like the other guidelines, and is what `papyrus figures rules` prints for that site. If the site cannot be read the command fails (it never prints the general rules in its place); `papyrus figures rules --packaged` prints the general rules.
+The general rules above are the default. A site that draws by different rules saves its own with `papyrus guidelines save-version --kind figure-rules --body-file rules.yml --reason "..." --version-id none`, where the file is `{schemaVersion: 1, bodyMarkus: "<the complete text>"}`. The site's text replaces the general rules for that site (nothing is merged), is versioned like the other guidelines, and is what `papyrus figures show-rules` prints for that site. If the site cannot be read the command fails (it never prints the general rules in its place); `papyrus figures show-rules --packaged` prints the general rules.

@@ -142,6 +142,18 @@ def handler(event: dict, context: Any) -> dict:
             # --- end PPY-50ce3b ---
             staff.available_tools = frozenset(available)
             staff.unified_tools = os.environ.get("PAPYRUS_MCP_UNIFIED_TOOLS") == "true"
+            # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e): who the site's admin is, and which of those commands this site can run ---
+            from papyrus_content.staff_groups import is_site_admin
+            from papyrus_content.staff_system import SYSTEM_TOOLS, configured_system_commands
+            from papyrus_content.staff_visuals import HOSTED_UNAVAILABLE_TOOLS, VISUAL_TOOLS
+
+            staff.site_admin = is_site_admin(id_token_claims(raw["idToken"]), tenant)
+            available -= HOSTED_UNAVAILABLE_TOOLS
+            if tenant and not single_publication:
+                available -= VISUAL_TOOLS   # guideline and candidate rows need a one-publication backend
+            available -= SYSTEM_TOOLS - configured_system_commands(os.environ)
+            staff.available_tools = frozenset(available)
+            # --- end images, figures, guidelines and system ---
             # --- CLI front end (PPY-6326a5 slice): the one site this server serves, for `sites list` and the names --site may use (its id and host) ---
             entry = site_entry_for_server(os.environ, raw["idToken"], tenant)
             staff.sites = (entry,)

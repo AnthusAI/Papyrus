@@ -1,6 +1,6 @@
 # Copying content between two Papyrus backends (`copy-backend`)
 
-`papyrus ops content copy-backend` copies model rows (AppSync) and S3 objects
+`papyrus system content copy-backend` copies model rows (AppSync) and S3 objects
 from a source Papyrus backend to a target Papyrus backend. It is generic: models,
 keys and writable fields come from AppSync introspection of both schemas, so it
 works for any Papyrus data schema. It was built for Threat Intelligence
@@ -11,7 +11,7 @@ copied by this tool and needs a rebuild or its own step).
 ## Interface
 
 ```bash
-papyrus ops content copy-backend \
+papyrus system content copy-backend \
   --source-outputs <amplify_outputs.json | stack:<cloudformation-stack>> \
   --target-outputs <amplify_outputs.json | stack:<cloudformation-stack>> \
   [--models Item,PublishedItem,... | all] \
@@ -82,7 +82,7 @@ Dry run, read-only (nothing is written; both accounts are asserted first):
 ```bash
 S=stack:amplify-dbsyytcm9drqa-main-branch-cb38ada667
 T=stack:amplify-ds6yswxui41yi-main-branch-23e5d23a59
-papyrus ops content copy-backend --source-outputs $S --target-outputs $T \
+papyrus system content copy-backend --source-outputs $S --target-outputs $T \
   --source-profile legacy --target-profile papyrus-production \
   --expect-source-account 335163751677 --expect-target-account 712236451410 \
   --models KnowledgeCorpus,CategorySet,Category,CategoryKeyword,NewsroomSection,ProcedureDefinition,ProcedureVersion,ProcedureRun,KnowledgeArtifact,KnowledgeImportRun,Reference,ReferenceAttachment,SemanticRelationType,SemanticNode,SemanticRelation,Assignment,AssignmentEvent,MessageThread,Message \

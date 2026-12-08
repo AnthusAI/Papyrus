@@ -213,7 +213,7 @@ def resolve_image_guidelines(store: GuidelineStore, section: str | None = None) 
     """The image guidelines of the publication, with a section's own image types and type preferences added when a section is named.
 
     The same shape as ``resolve_guidelines``. The effective guidance for one picture (a use, an image type, a Story) is the image resolver's
-    (``papyrus images profile resolve``); this is the layered document it starts from, with ``fieldSources`` saying which image types came from the section."""
+    (``papyrus images resolve-style``); this is the layered document it starts from, with ``fieldSources`` saying which image types came from the section."""
     from papyrus_content.images.visual_style import section_type_keys, with_section_types
 
     answer: dict[str, Any] = {"kind": "image", "section": section, "found": False, "document": {}, "fieldSources": {}, "layers": [], "warnings": []}

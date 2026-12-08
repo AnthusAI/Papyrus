@@ -25,7 +25,7 @@ PAPYRUS_GRAPHQL_ENDPOINT=<from amplify_outputs.json>
 Run the CLI with AWS credentials (no token to mint):
 
 ```bash
-AWS_PROFILE=<profile> PYTHONPATH=src python -m papyrus.cli ops content inspect
+AWS_PROFILE=<profile> PYTHONPATH=src python -m papyrus.cli system config check-access
 ```
 
 ## Materialize newsroom config
@@ -69,7 +69,7 @@ PYTHONPATH=src python -m papyrus.cli references create-from-catalog \
 Sync accession to S3:
 
 ```bash
-PYTHONPATH=src python -m papyrus.cli ops corpora sync-to-cloud \
+PYTHONPATH=src python -m papyrus.cli system corpora sync-to-cloud \
   --config corpora/papyrus-steering.yml \
   --corpus-key threat-intelligence
 ```

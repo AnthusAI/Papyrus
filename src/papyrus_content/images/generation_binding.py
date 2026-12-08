@@ -16,7 +16,8 @@ from .profile_handlers import identify
 from .providers import ImageProvider, openai_from_environment
 from .story_media import StoryMediaWriter, s3_put_object
 
-OPERATION_METHODS = {"image_capabilities": "capabilities", "image_generate": "generate", "image_round_get": "round_get", "image_discard": "discard", "image_apply": "apply"}
+OPERATION_METHODS = {"image_capabilities": "capabilities", "image_generate": "generate", "image_round_get": "round_get", "image_discard": "discard", "image_apply": "apply",
+                    "image_candidate_get": "candidate_get", "image_select": "select"}
 
 
 def _default_client():

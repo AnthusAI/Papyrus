@@ -414,3 +414,62 @@ def test_assignment_create_is_not_offered_on_a_tenant_site(monkeypatch):
     monkeypatch.delenv("PAPYRUS_TENANT_ID")
     help_text = unified_call("papyrus", command="assignments --help")["structuredContent"]["result"]["text"]
     assert "create" in help_text
+
+
+# --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) ------------------------------------------------------------------------------------
+
+def _token(claims):
+    import base64
+    import json
+
+    part = lambda value: base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip("=")   # noqa: E731
+    return f"{part({'alg': 'none'})}.{part(claims)}.signature"
+
+
+def _unified_with(monkeypatch, claims, command, *, tool="papyrus", **environment):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_CMS_AMPLIFY_APP_ID", "PAPYRUS_MONITORING_TABLE_PARAMETER"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value)
+    principal = {"kind": "staff", "subject": "someone", "idToken": _token(claims)}
+    return module.handler({"operation": "call", "principal": principal, "name": tool, "arguments": {"command": command}}, None)
+
+
+def test_site_admin_comes_from_the_id_token_groups(monkeypatch):
+    seen = []
+    monkeypatch.setattr(module.StaffReads, "system_config_show", lambda self, principal: seen.append(self.site_admin) or {"site": {}})
+    admin = _unified_with(monkeypatch, {"cognito:groups": ["admin"]}, "system config show")
+    assert admin["structuredContent"]["ok"] is True and seen == [True]
+    editor = _unified_with(monkeypatch, {"cognito:groups": ["editor"]}, "system config show")
+    assert editor["structuredContent"]["error"]["code"] == "forbidden" and "admin group" in editor["structuredContent"]["error"]["message"] and seen == [True]
+    other_tenant = _unified_with(monkeypatch, {"cognito:groups": ["admin"], "papyrus_tenant_admin": "elsewhere"}, "system config show", PAPYRUS_TENANT_ID="news")
+    assert other_tenant["structuredContent"]["error"]["code"] == "forbidden"
+    assert _unified_with(monkeypatch, {"cognito:groups": ["admin"], "papyrus_tenant_admin": "news"}, "system config show", PAPYRUS_TENANT_ID="news")["structuredContent"]["ok"] is True
+
+
+def test_system_tools_are_offered_only_when_configured(monkeypatch):
+    claims = {"cognito:groups": ["admin"]}
+    unconfigured = _unified_with(monkeypatch, claims, "system deployments status")
+    assert unconfigured["structuredContent"]["error"]["code"] == "unavailable"
+    assert _unified_with(monkeypatch, claims, "system costs summary")["structuredContent"]["error"]["code"] == "unavailable"
+    help_text = _unified_with(monkeypatch, claims, "system --help")["structuredContent"]["result"]["text"]
+    assert "config show" in help_text and "corpora status" in help_text and "deployments status" not in help_text and "costs summary" not in help_text
+    configured = _unified_with(monkeypatch, claims, "system --help", PAPYRUS_CMS_AMPLIFY_APP_ID="app", PAPYRUS_TENANT_ID="news", PAPYRUS_MONITORING_TABLE_PARAMETER="/p")
+    assert "deployments status" in configured["structuredContent"]["result"]["text"] and "costs summary" in configured["structuredContent"]["result"]["text"]
+
+
+def test_visual_tools_need_a_single_publication_on_a_tenant_backend(monkeypatch):
+    claims = {"cognito:groups": ["editor"]}
+    shared = _unified_with(monkeypatch, claims, "guidelines show --kind writing", PAPYRUS_TENANT_ID="account-one")
+    assert shared["structuredContent"]["error"]["code"] == "unavailable"
+    assert _unified_with(monkeypatch, claims, "images show-capabilities", PAPYRUS_TENANT_ID="account-one")["structuredContent"]["error"]["code"] == "unavailable"
+    seen = []
+    monkeypatch.setattr(module.StaffReads, "guideline_show", lambda self, principal, **arguments: seen.append(arguments) or {"kind": "writing"})
+    single = _unified_with(monkeypatch, claims, "guidelines show --kind writing", PAPYRUS_TENANT_ID="account-one", PAPYRUS_SINGLE_PUBLICATION_BACKEND="true")
+    assert single["structuredContent"]["ok"] is True and seen == [{"kind": "writing"}]
+    untenanted = _unified_with(monkeypatch, claims, "guidelines show --kind writing")
+    assert untenanted["structuredContent"]["ok"] is True
+    local_only = _unified_with(monkeypatch, claims, "images generate --use cover --brief x", tool="papyrus_write")
+    assert local_only["structuredContent"]["error"]["code"] == "unavailable"

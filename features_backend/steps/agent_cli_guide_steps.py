@@ -99,13 +99,14 @@ def check_guide(context):
 @then("every command is a route of the CLI")
 def every_command_is_a_route(context):
     guide = context.guide_module
-    for number, _pending, line in guide.COMMANDS:
+    for number, pending, line in guide.COMMANDS:
         words = []
         for token in shlex.split(line)[1:]:
             if token.startswith("-"):
                 break
             words.append(token)
-        assert not words or guide.resolve(words) is not None, (number, line)
+        coming = pending and any(tuple(words[:len(command)]) == command for command in guide.PENDING_COMMANDS)   # a command another slice adds, in a pending fence
+        assert not words or coming or guide.resolve(words) is not None, (number, line)
 
 
 @then("every flag it uses appears in that command's help")

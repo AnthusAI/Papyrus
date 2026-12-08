@@ -8,7 +8,7 @@ Feature: Pictures saved on a tenant site can be published
   A story saved before this rule, whose pictures sit under "media/<tenant>/assets/...", is repaired without uploading anything
   again: "papyrus stories repair-image-paths" copies each stored file to the one key inside the bucket and points the story's
   media rows at it. It only plans unless given --write, and it leaves the old files in place. A signed-in editor can ask for a
-  picture's renditions again with "papyrus ops content renditions --source <address>" without any AWS login: the command uses
+  picture's renditions again with "papyrus system pages create-renditions --source <address>" without any AWS login: the command uses
   the editor's own access to the bucket, which announces the file again to the site's image function.
 
   Background:
@@ -46,7 +46,7 @@ Feature: Pictures saved on a tenant site can be published
   Scenario: Publishing before the renditions exist is refused with a command that works
     When the story is saved with the folder of pictures
     Then the publish check of the new version is refused before anything is written
-    And the refusal names "assets/hello/chart.png", "media/assets/hello/chart.png" and "papyrus ops content renditions --source assets/hello/chart.png"
+    And the refusal names "assets/hello/chart.png", "media/assets/hello/chart.png" and "papyrus system pages create-renditions --source assets/hello/chart.png"
     And nothing is published
 
   Scenario: A story saved with the old tenant key is repaired without uploading again

@@ -14,7 +14,6 @@ SECTIONS_COMMANDS = {
   "backfill-operational-indexes": "backfill-operational-indexes",
   "prune-attachments": "prune-attachments",
 }
-OPS_GROUPS = ("content", "corpora", "categories", "relations", "messages", "site")
 CONTENT_GROUPS_BY_PAPYRUS_GROUP = {"stories": "stories", "editions": "editions", "batch": "batch", "videos": "videos", "analysis": "analysis", "messages": "messages", "reader": "reader", "proposals": "proposals", "ideas": "ideas", "items": "items", "home-page": "home-page"}
 
 # --- PPY-50ce3b: the commands that ran the newsroom CLI, as functions the operator verbs of the grammar call with the words after the verb ---
@@ -50,7 +49,7 @@ COMMAND_USAGE = {
   ("content", "inspect-page"): "--path PATH | --story LINEAGE [--fix] [--run] [--force-paths N] [--json]  (read only unless --fix: the record, the stored page and what the edge serves, with one verdict)",
   ("content", "rerender"): "--story LINEAGE | --indexes [--under /PREFIX/ ...] | --all  [--no-invalidate] [--dry-run] [--json]  (rebuild pages from the deployed hooks, then purge what was written)",
   ("stories", "show"): "--story LINEAGE  (read only; prints its References by lineage id, which references show accepts, and its related stories)",
-  ("stories", "move"): "--story LINEAGE --stage STAGE [--reason TEXT] [--author-label NAME] [--dry-run]  (board stage only: --stage published publishes no page and --stage spiked takes none down; use ops content publish, or stories withdraw to take a page down)",
+  ("stories", "move"): "--story LINEAGE --stage STAGE [--reason TEXT] [--author-label NAME] [--dry-run]  (board stage only: --stage published publishes no page and --stage spiked takes none down; use stories publish, or stories withdraw to take a page down)",
   ("stories", "withdraw"): "--story LINEAGE [--reason TEXT] [--author-label NAME] [--run] [--force-paths N] [--dry-run]  (take a published Story down: prints the exact pages and purge paths first, unpublishes, projects the pages away, spikes the card, records the withdrawal; over 5 paths is a dry run until --run; the old address shows the 404 page)",
   ("stories", "restore"): "--story LINEAGE [--author-label NAME] [--run] [--force-paths N] [--dry-run]  (republish the withdrawn version, stage back to published, clear the record, purge the same pages)",
   ("stories", "set-type"): "--story LINEAGE|SLUG --type TYPE [--dry-run]  (sets the Story type the site uses, for example post or article; a new version, never a rewrite of history)",
@@ -100,16 +99,6 @@ def group_subcommands(group: str) -> list[str] | None:
     return ["init"]
   if group == "site":
     return ["google-secrets"]
-  if group == "ops":
-    return list(OPS_GROUPS)
-  if group == "images":
-    from papyrus_content.images.cli import route_tree
-
-    return list(route_tree())
-  if group == "guidelines":
-    from papyrus_content.guidelines.cli import route_tree as guidelines_route_tree
-
-    return list(guidelines_route_tree())
   if group == "ratings":
     from papyrus_content.rating_cli import route_tree as ratings_route_tree
 
@@ -118,10 +107,6 @@ def group_subcommands(group: str) -> list[str] | None:
     from papyrus_content.figures.design_system_cli import COMMANDS as DESIGN_SYSTEM_COMMANDS
 
     return list(DESIGN_SYSTEM_COMMANDS)
-  if group == "figures":
-    from papyrus_content.figures.cli import COMMANDS
-
-    return list(COMMANDS)
   if group in CONTENT_GROUPS_BY_PAPYRUS_GROUP:
     from papyrus_content.cli import PORTED_COMMANDS
 

@@ -64,7 +64,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
 - `corpora/papyrus-steering.yml` is the tracked steering config contract. It
   defines publication corpus keys, roles, classifier ids, local paths, and S3
   prefixes. Do not hard-code the AI/ML pilot corpus names in Papyrus logic.
-  Materialize config changes with `poetry run papyrus ops categories import-config`.
+  Materialize config changes with `poetry run papyrus knowledge topics import-config`.
 - Research agents should be driven by editable publication doctrine, section
   doctrine, publication/corpus config, accepted category state, and assignment
   context, not by hard-coded subject assumptions. Follow
@@ -85,7 +85,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
 - Use an AWS profile for local Amplify/AWS access.
 - `.env` is for Papyrus runtime settings and the seed editor credentials used by
   `npm run seed:amplify` (which seeds users, sections, doctrine and procedures;
-  articles are seeded with `poetry run papyrus ops content seed-edition`). `.env*` must stay ignored, and `.env.example` is the
+  articles are seeded with `poetry run papyrus system content seed-edition`). `.env*` must stay ignored, and `.env.example` is the
   committed template.
 - **GraphQL auth split (do not mix):**
   - **The signed-in lane is the CLI's default** (PPY-5f119a). With no session and
@@ -271,7 +271,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   Biblicus recommendation labels such as `recommend`, `do_not_recommend`, and
   `needs_clarification` are agent labels, not Papyrus review actions.
 - Rejected steering proposals are not cosmetic. Export Papyrus review memory
-  with `poetry run papyrus ops categories export-steering-feedback --category-set <id> --output <feedback.json>`
+  with `poetry run papyrus knowledge topics export-steering-feedback --category-set <id> --output <feedback.json>`
   before new taxonomy, ontology, or graph proposal cycles. Accepted category-tree
   exports say what is accepted; steering-feedback exports say what editors
   accepted or rejected and include suppressions. Pass that file to
@@ -282,6 +282,6 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   keyword evidence for categories in the Newsroom, and `LexicalSteeringRule`
   rows capture ignored terms such as citation/header noise. Seed defaults live
   in `corpora/papyrus-lexical-steering.yml`; export active rules with
-  `poetry run papyrus ops categories export-lexical-steering --output <lexical-steering.json>`.
+  `poetry run papyrus knowledge topics export-lexical-steering --output <lexical-steering.json>`.
   Do not assume Biblicus consumes that export until the Biblicus agent confirms
   the command contract.

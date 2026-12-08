@@ -81,7 +81,7 @@ longer required.
 ## Content notes
 
 Edition excerpts honor `editorial.customExcerpt` (and `newsroom.customExcerpt`) after `excerpt`.
-Rendering a published item needs `bodyIr`; `papyrus ops content convert-bodies` supplies it.
+Rendering a published item needs `bodyIr`; `papyrus system content convert-bodies` supplies it.
 
 ## Tests
 

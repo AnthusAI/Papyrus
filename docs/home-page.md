@@ -230,7 +230,7 @@ papyrus home-page snapshot --site KEY --site-bucket BUCKET --static-dir SITE/web
 papyrus home-page snapshot --site KEY --site-bucket BUCKET --static-dir SITE/web --auth iam --amplify-outputs FILE --json
 ```
 
-Both read the whole corpus (about two requests per public Reference), so they are for repair, not routine use; the dry run lists every page that reads the file, while the real run re-renders only those whose digest changed. Its report lists `written` (the data file), `rewritten` (every page it re-rendered) and `purged`. It leaves the private state of the incremental runs alone, so the next scheduled run finds the file is not the one its state was built with and reads the corpus once to start a new state. `papyrus ops content rerender` covers Story, index and section pages, not authored pages such as `/videos/`, and `update-live` covers a Story.
+Both read the whole corpus (about two requests per public Reference), so they are for repair, not routine use; the dry run lists every page that reads the file, while the real run re-renders only those whose digest changed. Its report lists `written` (the data file), `rewritten` (every page it re-rendered) and `purged`. It leaves the private state of the incremental runs alone, so the next scheduled run finds the file is not the one its state was built with and reads the corpus once to start a new state. `papyrus system pages rerender` covers Story, index and section pages, not authored pages such as `/videos/`, and `update-live` covers a Story.
 
 ## Cost: a change is read, not the corpus
 

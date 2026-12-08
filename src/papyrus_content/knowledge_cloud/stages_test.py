@@ -170,13 +170,13 @@ def test_the_snapshot_and_the_archive_link_only_the_vocabularys_kinds(tmp_path):
 def test_the_projection_never_removes_a_page_by_item(tmp_path):
     run, shell = make_run(tmp_path)
     assert run_stage("wiki-sync", run) == 0 and run_stage("projection", run) == 0
-    assert not [call for call in commands(shell, ["papyrus", "ops", "content", "project"]) if "--unpublished-items" in call]
+    assert not [call for call in commands(shell, ["papyrus", "system", "pages", "project"]) if "--unpublished-items" in call]
 
 
 def test_projection_never_allows_deletions(tmp_path):
     run, shell = make_run(tmp_path)
     assert run_stage("projection", run) == 0
-    project = commands(shell, ["papyrus", "ops", "content", "project"])[0]
+    project = commands(shell, ["papyrus", "system", "pages", "project"])[0]
     assert "--all" in project and "--allow-deletions" not in project
     assert run.ledger.status("projection") == SUCCEEDED
 
@@ -280,7 +280,7 @@ def test_projection_fails_before_writing_when_the_plugins_differ_from_the_deploy
     run, shell = make_run(tmp_path)
     run.services.variables["PAPYRUS_PLUGINS"] = "reader-steering"
     assert run_stage("projection", run) == 1
-    assert not commands(shell, ["papyrus", "ops", "content", "project"])
+    assert not commands(shell, ["papyrus", "system", "pages", "project"])
     assert "newsletter" in (run.ledger.table.get_item(Key={"publication": "shipped", "runKey": "2026-W44#manual-1#projection"})["Item"]["error"])
 
 
@@ -289,7 +289,7 @@ def test_every_site_writing_stage_checks_the_plugins(tmp_path):
         run, shell = make_run(tmp_path / stage)
         run.services.variables["PAPYRUS_PLUGINS"] = ""
         assert run_stage(stage, run) == 1, stage
-        assert not [call for call in shell.calls if call[:2] == ["papyrus", "knowledge"] or call[:3] == ["papyrus", "ops", "content"]], stage
+        assert not [call for call in shell.calls if call[:2] == ["papyrus", "knowledge"] or call[:3] == ["papyrus", "system", "content"]], stage
 
 
 def test_the_plugin_order_does_not_matter_and_the_commands_receive_the_list(tmp_path):
@@ -337,7 +337,7 @@ def test_a_pin_without_the_projection_lease_stops_the_projection_before_it_write
     run, shell = make_run(tmp_path)
     shell.fail_on = "projection.lease"
     assert run_stage("projection", run) == 1
-    assert not commands(shell, ["papyrus", "ops", "content", "project"])
+    assert not commands(shell, ["papyrus", "system", "pages", "project"])
     error = run.ledger.table.get_item(Key={"publication": "shipped", "runKey": "2026-W44#manual-1#projection"})["Item"]["error"]
     assert "projection lease" in error
 
@@ -347,7 +347,7 @@ def test_a_site_without_a_pin_cannot_be_projected(tmp_path):
     run.clone_site()
     (run.site / "requirements-publication.txt").write_text("boto3\n")
     assert run_stage("projection", run) == 1
-    assert not commands(shell, ["papyrus", "ops", "content", "project"])
+    assert not commands(shell, ["papyrus", "system", "pages", "project"])
 
 
 def pinned_requirement(shell) -> str:
@@ -361,7 +361,7 @@ def test_a_site_without_a_pin_file_projects_with_the_papyrus_version_of_its_site
     shell.site_json = json.dumps({"siteId": "shipped", "papyrusVersion": "5.42.1"})
     assert run_stage("projection", run) == 0
     assert pinned_requirement(shell) == "papyrus-newsroom==5.42.1"
-    assert commands(shell, ["papyrus", "ops", "content", "project"])
+    assert commands(shell, ["papyrus", "system", "pages", "project"])
 
 
 def test_a_prerelease_papyrus_version_is_spelled_the_way_pypi_does(tmp_path):
@@ -392,7 +392,7 @@ def test_a_papyrus_version_that_is_not_a_release_stops_the_projection_before_it_
     shell.pin_file = False
     shell.site_json = json.dumps({"papyrusVersion": "latest"})
     assert run_stage("projection", run) == 1
-    assert not commands(shell, ["papyrus", "ops", "content", "project"])
+    assert not commands(shell, ["papyrus", "system", "pages", "project"])
 
 
 ENTRY = "_data/knowledge/history/2026-10-26.json"

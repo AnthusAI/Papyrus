@@ -47,7 +47,7 @@ def _work(context) -> Path:
 def _site_opener(context):
     """What `figures render` and `design-system` open as the signed-in site. A scenario that stores a design system sets ``context.ds_store``; one that cannot
     reach the site sets ``context.site_error``. With neither there is no site, so no scenario reaches a real one."""
-    def open_records():
+    def open_records(*_client):
         context.site_reads = getattr(context, "site_reads", 0) + 1
         if getattr(context, "site_error", None):
             raise RuntimeError(context.site_error)
@@ -217,8 +217,8 @@ def lists_themes(context, name, first, second):
 
 @then('the printed JSON names the design system "{name}" with figure "{slug}" ok')
 def json_names(context, name, slug):
-    data = json.loads(context.guide_output)
-    assert data["design_system"] == name or data["design_system"], data
+    data = json.loads(context.guide_output)["result"]
+    assert data["designSystem"] == name or data["designSystem"], data
     assert any(figure["slug"] == slug and figure["ok"] for figure in data["figures"]), data
 
 

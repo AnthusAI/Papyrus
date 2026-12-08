@@ -81,7 +81,7 @@ below use it.
 
 **Publishing needs the renditions.** A publish is refused before anything is written when a picture's renditions are not in
 the site store yet; the refusal names the picture and gives the command that asks for them. A picture uploaded a moment ago
-may simply not be ready: ask again in a few seconds. Signed in, `papyrus ops content renditions --source assets/<slug>/<file>`
+may simply not be ready: ask again in a few seconds. Signed in, `papyrus system pages create-renditions --source assets/<slug>/<file>`
 asks for a picture's renditions with no AWS login (`--dry-run` lists what it would ask for): it writes the stored picture over
 itself, unchanged, using the editor's own access to the bucket, and the site's image function reacts as it does to an upload.
 If there is no object at `media/<srcPath>` the command says so. `--backfill` asks for every image under `media/`.
@@ -117,7 +117,7 @@ through the pool's role), and the CLI uses them for the site it is signed in to.
 been rebuilt on a release that publishes them fails with a message that names the site and says to pass the flag or variable. The `createModelAttachmentUpload` presigned-URL mutation cannot serve this command: it only
 issues keys under `newsroom/payloads` and `media/payloads`, never `media/assets`.
 
-**Publishing from the CLI.** `papyrus ops content publish --id <item-id>` writes the published records and then projects the
+**Publishing from the CLI.** `papyrus stories publish --id <item-id>` writes the published records and then projects the
 page. Three things to know:
 
 - **Placeholder slugs are refused.** A story created from the CLI keeps the generated `draft-<section>-<hash>` slug (for
@@ -132,7 +132,7 @@ page. Three things to know:
   announce the publish to the newsletter; the console's Publish does.)
 - **No outputs file is needed to publish.** When no `amplify_outputs.json` of the chosen site says whether it projects pages, the signed-in lane still calls `publishItem`, which does nothing on a site that does not project. A file that names a different backend than the chosen site is ignored.
 - **A failed projection is a failed command.** If the page could not be projected, the command exits 1 and says the data is
-  published but the page is not, with the exact retry: `papyrus ops content publish --id <item-id>` (repeating it changes
+  published but the page is not, with the exact retry: `papyrus stories publish --id <item-id>` (repeating it changes
   nothing already written). With `--json` the payload has `"ok": false`, `"dataPublished": true`, `"pagePublished": false`,
   `"retry"` and `"message"`. `--no-trigger` skips projection on purpose and is not a failure. `stories set-slug` on a
   published story projects the same way.
@@ -145,7 +145,7 @@ papyrus stories move --story <lineage> --stage reporting [--reason "why"] [--aut
 
 **`--stage published` does not publish.** It only moves the card; no page is written and nothing goes live. The command prints a
 warning on stderr saying so (in a `--dry-run` too; stdout keeps its tab-separated lines) and naming
-`papyrus ops content publish --id <item-id>`, which is what publishes.
+`papyrus stories publish --id <item-id>`, which is what publishes.
 
 **`--stage spiked` does not take a page down either.** It is board-only, as `--stage published` is: a published Story that is spiked stays live. To take a published Story's page down use `stories withdraw`.
 
@@ -156,12 +156,12 @@ papyrus stories withdraw --story <lineage> [--reason "why"] [--author-label NAME
 papyrus stories restore  --story <lineage> [--author-label NAME] [--run] [--force-paths N] [--dry-run]
 ```
 
-`stories move --stage spiked` leaves the page live, and `ops content unpublish` removes the data but leaves the Story in copywriting with no plan and
+`stories move --stage spiked` leaves the page live, and `stories unpublish` removes the data but leaves the Story in copywriting with no plan and
 no record. `stories withdraw` does the whole job. Like every mutation it writes unless `--dry-run`, but **it prints the exact plan first**: the Story page
 and its Markdown twin, every index page that lists it (home, lists, sections, archives, tags), the invalidation paths with their count and the cost note
-(the first 1000 paths a month are free, then 0.005 USD each). The plan is the dry run of `ops content refresh --story`, so it is the same list. Above the
+(the first 1000 paths a month are free, then 0.005 USD each). The plan is the dry run of `stories refresh-page --story`, so it is the same list. Above the
 per-call cap of 25 paths the command refuses (exit 2) and writes nothing, unless you pass `--force-paths N`. With more than 5 paths it is a dry run until
-you repeat it with `--run`, as `ops content update-live` is. A typical withdrawal purges about 9 paths on a small site (the Story's three forms, the home
+you repeat it with `--run`, as `system pages update-live` is. A typical withdrawal purges about 9 paths on a small site (the Story's three forms, the home
 page's three, the section list's three) and more with archive, section and tag pages; the plan says exactly.
 
 Then it unpublishes the Story (`unpublish_item`), has the site's function project the page, twin and listing entries away, moves the board stage to
@@ -172,7 +172,7 @@ are rewritten by the projection and purged by that same function; they are not i
 `project --all` and `project --reconcile` treat it as removed and never bring its page back. Other Stories and the private star ratings are not touched.
 
 It refuses a Story that is not published. Withdrawing a withdrawn Story prints `already-withdrawn` with who, when and why, and changes nothing. A failed projection
-exits 1: the data is withdrawn and the output gives the retry (`papyrus ops content unpublish --id <item-id>`, which repeats the projection and changes nothing
+exits 1: the data is withdrawn and the output gives the retry (`papyrus stories unpublish --id <item-id>`, which repeats the projection and changes nothing
 already done).
 
 `stories restore` republishes the withdrawn version with `publish_item` (so the checklist and the site's publish approval apply), puts the stage back to `published`,
@@ -218,7 +218,7 @@ of the editor offers Save and Cancel (Cancel puts back the saved text).
 ### Retiring a story and redirecting its address (`stories retire`)
 
 Merging two stories into one article leaves the retired story's public addresses with nothing to say. `stories set-slug --force` keeps only a
-story's *own* old slug as a redirect to itself, and `ops content unpublish` leaves a 404. To send a story's readers to another story:
+story's *own* old slug as a redirect to itself, and `stories unpublish` leaves a 404. To send a story's readers to another story:
 
 ```bash
 papyrus stories retire --story <lineage|id> --redirect-to <lineage|id> --dry-run   # lists what would change
@@ -226,11 +226,11 @@ papyrus stories retire --story <lineage|id> --redirect-to <lineage|id>          
 papyrus stories retire --story <lineage|id> --undo [--dry-run]                     # brings it back
 ```
 
-`--no-trigger` skips the projection (as in `stories set-slug`); run `papyrus ops content project --item <id>` later. The command refuses, and writes nothing, when the
+`--no-trigger` skips the projection (as in `stories set-slug`); run `papyrus system pages project --item <id>` later. The command refuses, and writes nothing, when the
 target is missing, is not published, is the story itself, or is retired (a redirect never points at another redirect; point at the story it was retired into), and when
 the story was never published (spike it instead). It does not need the same type: an article and a post can both redirect to an article.
 
-What it writes: the live version is unpublished (`unpublish_item`, the same operation as `ops content unpublish`), and the story's head version moves to the
+What it writes: the live version is unpublished (`unpublish_item`, the same operation as `stories unpublish`), and the story's head version moves to the
 `retired` stage with `metadata.retiredInto` (`toLineageId`, `liveItemId`, `versionIds`, `previousStage`, `at`, `by`). No version is deleted. The projection then
 removes the story from the listings, the sitemap, the feeds and the public data, deletes its pages, and writes one permanent (301) redirect for every address the
 story was served at: its current address and Markdown twin, its aliases, the addresses of its earlier published versions and the former addresses the projection
@@ -356,7 +356,7 @@ papyrus stories link-concept --story <lineage-or-slug> --concept <name|#hashtag|
 papyrus references link-concept --reference <id> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--dry-run] [--json]
 ```
 
-**The pages update at once, without a purge.** After a real write that created a link, `link-story` and `link-concept` (stories) ask the site to re-render exactly the published stories whose page changed (both ends of a story link; the story of a Reference or concept link; a Reference has no public page) with `papyrus ops content rerender --story LINEAGE --no-invalidate` behind the scenes. Nothing is purged: the HTML lifetime is five minutes, so the link shows within about five minutes. Each story prints `rerender  LINEAGE  no purge  ok`, then `visible on the site within about five minutes; nothing was purged`. A dry run, a repeat that wrote nothing and unpublished stories re-render nothing; `--no-rerender` skips it. At most 20 stories are re-rendered per command; the rest are listed as exact commands. Each re-render is a job on the server that the command follows (see "A re-render is a job you can ask about" in site-hosting.md): a failed re-render is a warning on stderr naming the stories and the manual command; one still running after `PAPYRUS_PROJECTION_TIMEOUT_SECONDS` (120 seconds when unset), or whose start got no answer, is a warning that says the outcome "has not been confirmed ... not a failure" and names the `rerender --story LINEAGE --no-invalidate --status` command to check it. The link stays and the command succeeds. The stories are followed one after another, and a progress line `rerendering LINEAGE (about a minute)...` is printed on stderr before each; pass `--no-rerender` and re-render later to skip the wait. The agent tools `papyrus_link_stories` and `papyrus_link_concepts` do the same and return a `rerendered` list (and `rerenderWarnings` on a failure).
+**The pages update at once, without a purge.** After a real write that created a link, `link-story` and `link-concept` (stories) ask the site to re-render exactly the published stories whose page changed (both ends of a story link; the story of a Reference or concept link; a Reference has no public page) with `papyrus system pages rerender --story LINEAGE --no-invalidate` behind the scenes. Nothing is purged: the HTML lifetime is five minutes, so the link shows within about five minutes. Each story prints `rerender  LINEAGE  no purge  ok`, then `visible on the site within about five minutes; nothing was purged`. A dry run, a repeat that wrote nothing and unpublished stories re-render nothing; `--no-rerender` skips it. At most 20 stories are re-rendered per command; the rest are listed as exact commands. Each re-render is a job on the server that the command follows (see "A re-render is a job you can ask about" in site-hosting.md): a failed re-render is a warning on stderr naming the stories and the manual command; one still running after `PAPYRUS_PROJECTION_TIMEOUT_SECONDS` (120 seconds when unset), or whose start got no answer, is a warning that says the outcome "has not been confirmed ... not a failure" and names the `rerender --story LINEAGE --no-invalidate --status` command to check it. The link stays and the command succeeds. The stories are followed one after another, and a progress line `rerendering LINEAGE (about a minute)...` is printed on stderr before each; pass `--no-rerender` and re-render later to skip the wait. The agent tools `papyrus_link_stories` and `papyrus_link_concepts` do the same and return a `rerendered` list (and `rerenderWarnings` on a failure).
 
 These are rigid on purpose, because an outside agent uses them. No option or field chooses a predicate, a state or a new concept (`--predicate`, `--relation`,
 `--state` and `--create` are refused). A concept is never created: it must already be an accepted SemanticNode, found by exact node key, exact hashtag (the part after

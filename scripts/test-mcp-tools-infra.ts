@@ -55,3 +55,25 @@ assert.equal(unifiedEnvironment(true).PAPYRUS_SITE_HOST, 'public.example');
 assert.equal(unifiedEnvironment(true).PAPYRUS_SITE_ID, 'public-site');
 assert.equal(unifiedEnvironment(true).PAPYRUS_PUBLICATION_NAME, 'Public Times');
 assert.equal(unifiedEnvironment(false).PAPYRUS_PUBLICATION_NAME, undefined);
+
+// The papyrus system reads (PPY-7f1d9e): the narrow read grants and their environment are wired only when the site turns the unified tools on.
+const systemReads = {
+  cmsAppId: 'cms1', cmsBranch: 'main', stagingEnabled: false, tenant: 'news', siteBucketName: 'site-bucket', siteBucketArn: 'arn:aws:s3:::site-bucket',
+  siteConfig: { publication: 'news.example', tenant: 'news', tenancyMode: 'dedicated', cmsAppId: 'cms1', branch: 'main', papyrusVersion: '1.0.0', mcp: { unifiedTools: true, referenceDecisions: false, storyDrafts: true, storyPublishRequests: false } },
+};
+const systemStack = (unifiedTools: boolean) => {
+  const stack = new Stack(new App(), `System${unifiedTools}`, { env: { account: '123456789012', region: 'us-east-1' } });
+  addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: 'news', publication: '', unifiedTools, systemReads }, Code.fromInline('def handler(event, context): pass'));
+  return Template.fromStack(stack);
+};
+const toolsVariables = (template: Template) => (Object.values(template.findResources('AWS::Lambda::Function'))[0] as { Properties: { Environment: { Variables: Record<string, string> } } }).Properties.Environment.Variables;
+const policyActions = (template: Template) => Object.values(template.findResources('AWS::IAM::Policy')).flatMap((policy: any) => policy.Properties.PolicyDocument.Statement.flatMap((statement: any) => [statement.Action].flat()));
+const on = systemStack(true);
+assert.equal(toolsVariables(on).PAPYRUS_CMS_AMPLIFY_APP_ID, 'cms1');
+assert.equal(toolsVariables(on).PAPYRUS_SITE_BUCKET, 'site-bucket');
+assert.ok(JSON.parse(toolsVariables(on).PAPYRUS_SITE_CONFIG).mcp.unifiedTools);
+assert.ok(policyActions(on).includes('amplify:ListJobs') && policyActions(on).includes('dynamodb:GetItem') && policyActions(on).includes('s3:GetObject'));
+const off = systemStack(false);
+assert.equal(toolsVariables(off).PAPYRUS_CMS_AMPLIFY_APP_ID, undefined);
+assert.equal(toolsVariables(off).PAPYRUS_SITE_CONFIG, undefined);
+assert.equal(policyActions(off).some((action: string) => ['amplify:ListJobs', 'dynamodb:GetItem', 's3:GetObject', 'ssm:GetParameter'].includes(action)), false);

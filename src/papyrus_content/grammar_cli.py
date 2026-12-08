@@ -69,11 +69,25 @@ def claims(args: list[str]) -> bool:
         return True
     # --- end ranked discovery ---
     # --- end references and knowledge ---
-    return words[0] in GUIDE_WORDS | CLI_GROUPS | FORMER_FIRST_WORDS
+    # --- PPY-9ee137: a first word that only a Former names (editorial check) is claimed when the leading words are that Former; the group's other words still go to the old dispatch ---
+    return words[0] in GUIDE_WORDS | CLI_GROUPS or (words[0] in FORMER_FIRST_WORDS and any(tuple(words[:size]) in FORMER_BY_WORDS for size in (1, 2, 3)))
+    # --- end PPY-9ee137 ---
 
 
 def cli_runnable(verb: Verb) -> bool:
     return verb.noun in CLI_GROUPS or verb.path in CLI_VERB_PATHS
+
+
+def _wrapped_words(args: list[str]) -> bool:
+    """True when the line starts with the words of an operator verb that wraps a CLI function (``system pages project ...``)."""
+    from .command_registry import BY_PATH
+
+    words = []
+    for token in args:
+        if token.startswith("-") and token != "-":
+            break
+        words.append(token)
+    return any(BY_PATH.get(tuple(words[:size])) is not None and BY_PATH[tuple(words[:size])].cli_function for size in (3, 2, 1) if len(words) >= size)
 
 
 def _read_body(path: str, stdin: TextIO) -> str:
@@ -177,7 +191,10 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
     from .mcp_tools import Principal
 
     operator = user_auth_mode.iam_requested()
-    if verb.lane == OPERATOR_WRITE and not operator:
+    # --- PPY-7f1d9e: a wrapped command that is given its own --auth (system content export-published --auth guest) chooses its own lane ---
+    own_lane = bool(verb.cli_function) and "--auth" in (arguments.get("argv") or ())
+    # --- end PPY-7f1d9e ---
+    if verb.lane == OPERATOR_WRITE and not operator and not own_lane:
         raise _failure("forbidden", f"papyrus {verb.words} is an operator command. Run it with AWS credentials: papyrus --auth iam {verb.words} …", verb)
     subject = "operator" if operator else None
     if subject is None and choice is not None:
@@ -194,11 +211,25 @@ def _staff(client, verb: Verb):
     from .mcp_tools import StaffReads
 
     staff = StaffReads(client)
+    # --- PPY-9ee137, PPY-7f1d9e: whether the signed-in token puts the person in the site's admin group (guidelines are saved, and the system is read, by it) ---
+    staff.site_admin = _signed_in_admin(client)
+    # --- end PPY-9ee137, PPY-7f1d9e ---
     if verb.route == "sites:list":
         from .navigation_commands import cli_site_entries
 
         staff.sites = tuple(cli_site_entries())
     return staff
+
+
+def _signed_in_admin(client) -> bool:
+    """True when the signed-in session's token names the ``admin`` group. It describes what to expect and grants nothing: the site checks the real token on every request."""
+    from .images.handlers import Caller
+    from .images.profile_handlers import identify
+
+    try:
+        return bool(identify(client, Caller()).is_admin)
+    except Exception:   # noqa: BLE001 - no sign-in registry or a client with no endpoint (tests, the IAM lane): not an admin by token
+        return False
 
 
 def _call_function(verb: Verb, argv: list[str]) -> int:
@@ -228,6 +259,15 @@ def _list_from_operator_backend(arguments: dict[str, Any]) -> bool:
     return True
 
 
+def _wrapped_help(verb: Verb) -> str:
+    """The help of a verb that wraps a command-line function: that command's own usage entry (every flag it takes, under the new words) where it has one (PPY-7f1d9e),
+    else the verb's help. It never runs the function."""
+    from papyrus.operator.command_usage import usage_for_path
+
+    entry = usage_for_path(list(verb.path))
+    return entry.render() if entry is not None else render_help(verb.path, cli_runnable, surface="cli")
+
+
 def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_guard, client, as_json: bool, out: TextIO) -> int:
     from . import graphql_authoring, request_meter
     from .mcp_tools import ToolError, ToolForbidden, call_tool
@@ -238,18 +278,20 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     from .command_help import wants_help
 
     if verb.cli_function and wants_help(parsed.arguments["argv"]):
-        print(render_help(verb.path, cli_runnable, surface="cli"), file=out)
+        print(_wrapped_help(verb), file=out)
         return 0
     # --- end PPY-50ce3b ---
     if enforce_root_guard is not None:
         enforce_root_guard(args)
     if "backend" in verb.cli_flags and client is None and _list_from_operator_backend(parsed.arguments):
         return 0
-    choice = None if client is not None else _site_for(verb, parsed.site)
+    # --- PPY-7f1d9e: a local verb needs no site (a wrapped command already settles none: see _site_for) ---
+    choice = None if (client is not None or verb.local) else _site_for(verb, parsed.site)
+    # --- end PPY-7f1d9e ---
     principal = _principal(verb, choice, parsed.arguments)
     if verb.cli_function:
         return _call_function(verb, parsed.arguments["argv"])
-    client = client or graphql_authoring.create_authoring_client()[0]
+    client = client or (None if verb.local else graphql_authoring.create_authoring_client()[0])   # a local verb runs with no site and no sign-in
     try:
         with request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
             result = call_tool(principal, verb.command.tool_name, parsed.arguments, staff=_staff(client, verb), via_grammar=True)
@@ -260,7 +302,7 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     except GraphQLRequestError as error:
         raise _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1) from None
     _print_result(verb, result, parsed.arguments, as_json, out)
-    return 0
+    return 1 if isinstance(result, dict) and result.get("ok") is False else 0   # a check that found problems (figures check, figures render) exits 1
 
 
 class _Failure(Exception):
@@ -291,13 +333,10 @@ def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | No
     out, err = out or sys.stdout, err or sys.stderr
     as_json = "--json" in args[:args.index("--") if "--" in args else len(args)]
     try:
-        tokens, as_json, body_path = _strip_cli_flags(list(args))
-        # --- PPY-50ce3b: a command-line command that wraps an old function takes every word unchanged, --json and --body-file included (they are the function's own flags) ---
-        from .command_registry import BY_PATH
-
-        if any(tuple(args[:size]) in BY_PATH and BY_PATH[tuple(args[:size])].cli_function for size in (3, 2, 1) if len(args) >= size):
-            tokens, as_json, body_path = list(args), False, None
-        # --- end PPY-50ce3b ---
+        # --- PPY-7f1d9e: an operator verb that wraps a CLI function gets every word after it unchanged, --json and --body-file included (they are that command's own flags) ---
+        wrapped = _wrapped_words(list(args))
+        tokens, as_json, body_path = (list(args), False, None) if wrapped else _strip_cli_flags(list(args))
+        # --- end PPY-7f1d9e ---
         legacy = _legacy_help_words(tokens)
         if legacy is not None:
             from papyrus.operator.help_dispatch import answer_help

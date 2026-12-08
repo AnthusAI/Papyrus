@@ -4,7 +4,7 @@ A Story's type (``article``, ``post``) and its section are two attributes. The s
 ``NewsroomSection``; a site's URL layout is keyed on the type (``urls.types`` in projection.json) or on a section
 (``urls.sections``). Older data holds values that are neither: the placeholder ``unsectioned``, type-shaped words such as
 ``articles``, and section titles written before the ids were used. This module is the one place that tells them apart;
-``papyrus ops content sections`` (the migration) and the idea pipeline read it.
+``papyrus system content sections`` (the migration) and the idea pipeline read it.
 """
 
 from __future__ import annotations

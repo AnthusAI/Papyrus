@@ -16,7 +16,7 @@ Nothing moves a Story into either stage by itself, and no agent or procedure wor
 
 **What the CLI can do today.**
 
-- Draw a figure: `papyrus figures render FOLDER --design-system DIR` writes a light and a dark picture from one SVG source and checks both; `papyrus figures directive FOLDER` prints the `::image{}` line. See [figures.md](figures.md).
+- Draw a figure: `papyrus figures render FOLDER --design-system DIR` writes a light and a dark picture from one SVG source and checks both; `papyrus figures show-directive FOLDER` prints the `::image{}` line. See [figures.md](figures.md).
 - Move the Story: `papyrus stories move --story LINEAGE --stage illustration [--reason "why"]`, or `stories save-version ... --stage illustration`.
 - Save pictures with a draft: `papyrus stories save-version --story LINEAGE --body-file draft.md --images ./pictures` uploads each local picture the text uses, with an optional dark version, exactly as the editor's "Insert image" does ([saving a draft with its pictures](story-reporting.md#saving-a-draft-with-its-pictures)). This is the same command at any stage; it is not specific to illustration.
 - In the newsroom editor, "Insert image" does the same by hand.
@@ -32,7 +32,7 @@ Nothing moves a Story into either stage by itself, and no agent or procedure wor
 
 **What it should produce.** (Intent only; the editor review's plan fields name tables on phones, figures and pull-outs.) The reader-facing form of the copy: tables that work on a phone, figures placed, pull-outs chosen, so the Markus body renders as the editor intends before publication.
 
-**Who does it.** An editor, by hand, in the newsroom editor, or an agent trusted with a whole article under the [editorial improvement skill](../.agents/skills/editorial-improvement/SKILL.md), which places pull quotes, two-column comparisons, notes and figures, publishes and checks the live page. Publishing follows: `papyrus ops content publish --id ITEM_ID`, which is what makes a Story live; moving a Story to `published` does not.
+**Who does it.** An editor, by hand, in the newsroom editor, or an agent trusted with a whole article under the [editorial improvement skill](../.agents/skills/editorial-improvement/SKILL.md), which places pull quotes, two-column comparisons, notes and figures, publishes and checks the live page. Publishing follows: `papyrus stories publish --id ITEM_ID`, which is what makes a Story live; moving a Story to `published` does not.
 
 **What the CLI can do today.**
 

@@ -29,7 +29,7 @@ Spanish or Chinese, and the run never publishes: the result is published by a pe
 
 A site needs four things before a run starts; none is an Automation, a monitor or a router publication.
 
-1. **The language is enabled**: `papyrus editorial languages --enable es-419` (add `--dry-run` to see it first) puts it in `languages.enabled` of the editorial check settings and imports its starter policy packs; it stays out of `languages.public` until the owner decides (`--set-public`). The command prints the next steps below as commands.
+1. **The language is enabled**: `papyrus guidelines set-languages --enable es-419` (add `--dry-run` to see it first) puts it in `languages.enabled` of the editorial check settings and imports its starter policy packs; it stays out of `languages.public` until the owner decides (`--set-public`). The command prints the next steps below as commands.
 2. **The procedure is registered once**, under the key `SITE.story-localize` where SITE is the site's host (`newsroom.example.com.story-localize`). Register it again
    after a release that changes `procedures/newsroom/story_localize.tac` (the procedure's input is checked against the registered version):
 
@@ -40,7 +40,7 @@ A site needs four things before a run starts; none is an Automation, a monitor o
 3. **The language's guidelines are saved** (by an admin, once; a translation reads only what the site saved, and a site with none translates with no glossary and no register note):
    - the starter glossary overlay, `src/papyrus_content/data/glossary/<language>.json` (for `es-419`: `AI` is `IA`, `computer` is `computadora`, Paris is París, and so on). The translator is
      told the entries that occur in each block and the faithfulness check verifies them:
-     `papyrus guidelines save --kind glossary --language es-419 --file src/papyrus_content/data/glossary/es-419.json --reason "Starter glossary" --expected-current-version-id none`;
+     `papyrus guidelines save-version --kind glossary --language es-419 --body-file src/papyrus_content/data/glossary/es-419.json --reason "Starter glossary" --version-id none`;
    - the language's register in a `writing` overlay (`--kind writing --language es-419`, field `tone`): which form of address the reader gets. Humanus's `word-choice-es-419` pack sets
      none (it only lists words that differ from Spain's), so the site decides; an unsaved overlay leaves the model free to pick tú or usted, call to call. Machines on Machines uses
      usted ("Lea la fuente"), the neutral form of the Latin American press.
@@ -110,7 +110,7 @@ papyrus stories localize --all --all-languages --updated-since 7d [--updated-bef
   is still listed (as `up to date`) when it is in the range. A Story with no `versionPublishedAt` cannot be dated and is left out; the output counts them. A range
   that holds no Story prints `No published Story was updated ...: nothing to translate` and does nothing. Because the range narrows the survey itself,
   `--publish-clean` publishes a saved translation only when its Story is in the range: a translation saved earlier for a Story outside it stays unpublished
-  until a run without that range (or `papyrus ops content publish --id VERSION_ID`) publishes it.
+  until a run without that range (or `papyrus stories publish --id VERSION_ID`) publishes it.
 - **In this process** (the default; needs `--auth iam`) each remaining Story is requested and run through the registered procedure exactly as
   `papyrus stories localize --story` does, `--concurrency` at a time (default 3; each run mostly waits for the model). One line per Story and language:
   `saved`, `failed` (its reason; the others go on), `stopped` (a run that waits for budget), `up to date`, `published`, `not published`, with the run's
@@ -132,9 +132,9 @@ A site can translate every Story into every enabled language, and publish the cl
 site's `languages` setting says so (`docs/multilingual-serving.md`):
 
 ```sh
-papyrus editorial languages --auto on --auto-automation SITE.story-localize       # publish: true unless --auto-publish off
-papyrus editorial languages --auto-publish off                                    # save translations for a person to publish
-papyrus editorial languages --auto off                                            # the automation and the publish choice stay stored
+papyrus guidelines set-languages --auto on --auto-automation SITE.story-localize       # publish: true unless --auto-publish off
+papyrus guidelines set-languages --auto-publish off                                    # save translations for a person to publish
+papyrus guidelines set-languages --auto off                                            # the automation and the publish choice stay stored
 ```
 
 `languages.auto` is `{"enabled": true, "automation": "SITE.story-localize", "publish": true}`. It needs the site's translation procedure registered and an
@@ -241,8 +241,8 @@ own, so the commands are the English Story's, with the version id of the transla
 
 ```sh
 papyrus stories versions --story story-waymo--es-419        # the last column is the version id (story-waymo--es-419-vN); publish the newest
-papyrus ops content publish --id VERSION_ID [--verify]      # the console's Publish button does the same
-papyrus ops content unpublish --id VERSION_ID
+papyrus stories publish --id VERSION_ID [--verify]      # the console's Publish button does the same
+papyrus stories unpublish --id VERSION_ID
 ```
 
 Where the translation differs from an English Story, in one place each (`src/papyrus_content/localization_publish.py`, called by `publish_item`):
@@ -277,7 +277,7 @@ papyrus stories correct-translation --story LINEAGE --language es-419 --edits-fi
   or the version's change reason.
 - A correction changes wording. An edit that would change a link target, citation, credit or another fixed part of a block (`blocks.protect`), that matches nothing, or
   that matches more than once without `"every": true`, is refused and saves nothing. A stored text that no longer matches its alignment is refused too.
-- It never publishes unless asked: `--publish` runs the ordinary publish of the new version (`papyrus ops content publish`), `--verify` waits for the public page.
+- It never publishes unless asked: `--publish` runs the ordinary publish of the new version (`papyrus stories publish`), `--verify` waits for the public page.
 - The version keeps `metadata.localization.reviewed` as it was: recording "reviewed by a person" and the page label are the correction view's (below).
 
 ### Finished copy written elsewhere
@@ -325,7 +325,7 @@ is itself a translation; a translation run in progress for the Story and languag
 choice, so `papyrus stories localize --all` counts the language up to date and the dispatcher leaves it alone. The same copy imported
 again saves nothing new. An explicit `papyrus stories localize --story` asks again and runs; it keeps every block as written.
 
-**Publishing stays the ordinary command**, `papyrus ops content publish --id VERSION_ID`; the import never publishes. `--dry-run` prints the alignment (each block, its kind, the
+**Publishing stays the ordinary command**, `papyrus stories publish --id VERSION_ID`; the import never publishes. `--dry-run` prints the alignment (each block, its kind, the
 English and the copy), the findings and the version it would replace, and writes nothing.
 
 The page and the Markdown twin of an imported translation never say that an AI translated it, and say nothing of the writer beyond the byline (below).
@@ -360,7 +360,7 @@ is only the link, in the words of `translation.original`:
 
 1. The English Story is published (its own checklist and rating, as always).
 2. `papyrus --auth iam stories localize --story LINEAGE --language es-419` (it waits for the run and prints the run's cost and outcome).
-3. A saved translation: look at it in the console (the review link of the version) and read the agent's summary and its dismissals in the provenance, then `papyrus ops content publish --id VERSION_ID`.
+3. A saved translation: look at it in the console (the review link of the version) and read the agent's summary and its dismissals in the provenance, then `papyrus stories publish --id VERSION_ID`.
 4. `papyrus stories set-slug` first if the drafted address is not the one to keep; it is fixed once published.
 
 ## Pictures in a translation

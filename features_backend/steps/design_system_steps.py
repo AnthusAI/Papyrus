@@ -63,7 +63,7 @@ def _push(context, name: str, reason: str, *, dry_run: bool = False) -> None:
     out, err = io.StringIO(), io.StringIO()
     context.push_error, context.push_output = None, ""
     arguments = ["design-system", "push", str(_work(context) / name), "--reason", reason, *(["--dry-run"] if dry_run else [])]
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), patch.object(records, "open_records", lambda: context.ds_store), \
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), patch.object(records, "open_records", lambda *_: context.ds_store), \
             patch("papyrus_content.story_commands._version_author", return_value="Ada Admin"):
         try:
             status = cli.main(arguments)
@@ -77,7 +77,7 @@ def _push(context, name: str, reason: str, *, dry_run: bool = False) -> None:
 
 def _run(context, arguments: list[str]) -> None:
     out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), patch.object(records, "open_records", lambda: context.ds_store):
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), patch.object(records, "open_records", lambda *_: context.ds_store):
         try:
             context.status = cli.main(arguments)
         except ValueError as error:

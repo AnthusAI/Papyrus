@@ -181,6 +181,14 @@ from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
 
 REGISTRY = REGISTRY + AUTOMATION_COMMANDS
 # --- end PPY-50ce3b ---
+# --- images, figures, guidelines and system command sets (PPY-9ee137, PPY-7f1d9e) ---
+from .command_sets import images as _cs_images  # noqa: E402
+from .command_sets import figures as _cs_figures  # noqa: E402
+from .command_sets import guidelines as _cs_guidelines  # noqa: E402
+from .command_sets import system as _cs_system  # noqa: E402
+
+REGISTRY = REGISTRY + _cs_images.COMMANDS + _cs_figures.COMMANDS + _cs_guidelines.COMMANDS + _cs_system.COMMANDS
+# --- end images, figures, guidelines and system command sets ---
 
 BY_TOOL_NAME = {command.tool_name: command for command in REGISTRY}
 BY_ROUTE = {command.route: command for command in REGISTRY}
@@ -265,6 +273,11 @@ class Verb:
     # An operator CLI-only verb that wraps an existing CLI function, "package.module:function" (relative to papyrus_content, or absolute). It has route="" (no
     # registered command) and lane OPERATOR_WRITE. The CLI passes the words after the verb, unparsed, to the function as a list; it returns an int or None.
     cli_function: str = ""
+    # --- PPY-9ee137 (added to the CLI front end; named in the PR) ---
+    # True: the verb runs on this machine and needs no site and no sign-in (figures render, guidelines check-files). The CLI runs it with no client; a handler that reads the
+    # site makes its own client when it needs one, so the old offline commands keep working with no site selected.
+    local: bool = False
+    # --- end PPY-9ee137 ---
 
     @property
     def path(self) -> tuple[str, ...]:
@@ -316,6 +329,7 @@ from .grammar import (  # noqa: E402
     monitors as _monitors,
     announcements as _announcements,
 )
+from .grammar import images as _images, figures as _figures, guidelines as _guidelines  # noqa: E402
 
 # today leads Daily & Discovery; sites sits under System & Navigation, ahead of help and guide.
 _GROUP_MODULES = (
@@ -328,6 +342,9 @@ _GROUP_MODULES = (
     _monitors,
     _knowledge,
     _announcements,
+    _images,
+    _figures,
+    _guidelines,
     _sites,
     _system,
     _search_verbs,   # verbs only (no GROUP): stories list/search, references list/search (PPY-388a28)

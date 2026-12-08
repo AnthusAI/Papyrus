@@ -807,7 +807,7 @@ def projection(run: Run) -> dict:
         print("projection skipped: this execution is held for a person's review (see the Notification Center)", flush=True)
         return {"status": "held", "reason": "the run is held for review; nothing was written"}
     run.prepare_site()
-    arguments = ["papyrus", "ops", "content", "project", "--all", "--static-dir", str(run.static_dir), "--bucket", run.config.site_bucket, "--json"]
+    arguments = ["papyrus", "system", "pages", "project", "--all", "--static-dir", str(run.static_dir), "--bucket", run.config.site_bucket, "--json"]
     assert not set(FORBIDDEN_FLAGS) & set(arguments)  # the #565 guard stays on; a bad run must never delete pages
     run.install_pinned_papyrus()
     environment = {**run.command_env(), "PYTHONPATH": str(run.pinned)}

@@ -86,7 +86,7 @@ class PublishProjectionTests(unittest.TestCase):
         invoke.assert_not_called()
         skip_lines = [line for line in out.splitlines() if "projection skipped" in line]
         self.assertEqual(len(skip_lines), 1)
-        self.assertIn("papyrus ops content project --all", skip_lines[0])
+        self.assertIn("papyrus system pages project --all", skip_lines[0])
 
     def test_dry_run_projects_nothing(self) -> None:
         client = self.saved()

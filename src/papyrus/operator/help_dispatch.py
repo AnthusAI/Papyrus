@@ -32,11 +32,8 @@ def _leaves(names) -> Tree:
 
 def route_tree() -> Tree:
     from papyrus.operator.group_commands import SECTIONS_COMMANDS
-    from papyrus_content.figures.cli import route_tree as figures_route_tree
-    from papyrus_content.guidelines.cli import route_tree as guidelines_route_tree
     from papyrus_content.rating_cli import route_tree as ratings_route_tree
     from papyrus_content.figures.design_system_cli import route_tree as design_system_route_tree
-    from papyrus_content.images.cli import route_tree as images_route_tree
     from papyrus.pod.cli import route_tree as pod_route_tree
     from papyrus.account.cli import route_tree as account_route_tree
 
@@ -53,21 +50,10 @@ def route_tree() -> Tree:
         "knowledge": knowledge,
         "sections": _leaves(SECTIONS_COMMANDS),
         "analysis": {**_leaves(ported_commands("analysis")), "test": _leaves(ported_commands("test"))},
-        "ops": {
-            "content": _leaves(ported_commands("content")),
-            "corpora": _leaves(ported_commands("corpora")),
-            "categories": _leaves(ported_commands("categories")),
-            "relations": _leaves(ported_commands("relations")),
-            "messages": _leaves(ported_commands("messages")),
-            "site": {"copy": {}},
-        },
         "site": {"google-secrets": {}},
         "publication": {"init": {}},
         "editorial": _leaves({*ported_commands("editorial"), "context"}),
-        "images": images_route_tree(),
-        "guidelines": guidelines_route_tree(),
         "ratings": ratings_route_tree(),
-        "figures": figures_route_tree(),
         "design-system": design_system_route_tree(),
         "pod": pod_route_tree(),
         "account": account_route_tree(),
@@ -150,12 +136,6 @@ def _top_level_line(group: str) -> str:
 def _command_text(path: list[str]) -> str:
     from papyrus.operator.command_usage import usage_for_path
 
-    if path[0] == "images":
-        from papyrus_content.images.cli import usage_for
-
-        found = usage_for(path[1:])
-        if found:
-            return found
     entry = usage_for_path(path)
     if entry is not None:
         return entry.render()
@@ -220,7 +200,7 @@ def answer_help(args: list[str]) -> int | None:
     from papyrus.operator.command_usage import usage_for_path
 
     # The usage table first; the group's argparse stub (`usage: papyrus knowledge query [-h]`) only for a command nobody has described.
-    if resolved[0] == "images" or usage_for_path(resolved) is not None or not _print_parser_command_help(resolved):
+    if usage_for_path(resolved) is not None or not _print_parser_command_help(resolved):
         print(_command_text(resolved))
     return 0
 

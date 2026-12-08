@@ -64,7 +64,7 @@ class EditorialStore(Protocol):
     def list_feedback(self) -> list[dict[str, Any]]: ...
     def create_policy(self, record: dict[str, Any]) -> None: ...
     def update_policy(self, record: dict[str, Any]) -> None: ...
-    def put_settings(self, values: dict[str, Any], *, exists: bool) -> None: ...
+    def put_settings(self, values: dict[str, Any], *, exists: bool, expected_updated_at: str | None = None) -> None: ...
     def get_item(self, item_id: str) -> dict[str, Any] | None: ...
     def put_check_run(self, record: dict[str, Any]) -> None: ...
     def get_check_run(self, item_id: str) -> dict[str, Any] | None: ...
@@ -243,11 +243,16 @@ def settings_from_row(stored: dict[str, Any] | None) -> dict[str, Any]:
     return settings
 
 
-def put_languages(store: EditorialStore, languages: dict[str, Any]) -> None:
-    """Store a new ``languages`` setting and keep every other stored setting exactly as it is (only what the row holds, never the defaults)."""
+def put_languages(store: EditorialStore, languages: dict[str, Any], expected_updated_at: str | None = None) -> None:
+    """Store a new ``languages`` setting and keep every other stored setting exactly as it is (only what the row holds, never the defaults). With
+    ``expected_updated_at`` the write holds only while the stored row still has that ``updatedAt``."""
     row = store.get_settings()
     stored = _json((row or {}).get("settings"), {})
-    store.put_settings({**stored, "languages": languages}, exists=row is not None)
+    store.put_settings({**stored, "languages": languages}, exists=row is not None, **({"expected_updated_at": expected_updated_at} if expected_updated_at is not None else {}))
+
+
+class StaleLanguageSettings(ValueError):
+    """The language settings changed since the revision the caller read (``papyrus guidelines list-languages``). The tools function turns it into a stale revision."""
 
 
 class EditorialChecksDisabled(ValueError):
@@ -675,7 +680,7 @@ def check_draft(arguments: dict[str, Any], services: Services, *, story: str | N
     """Check draft text the way a saved version is checked: the Humanus lanes, then the cross-story boilerplate check.
 
     ``arguments`` are those of ``check_editorial``; ``story`` names the story the draft revises, so its own saved
-    versions are not counted as other stories. ``papyrus editorial check|suggest --draft`` use this.
+    versions are not counted as other stories. ``papyrus guidelines run-editorial-checks|suggest --draft`` use this.
     """
     result = check_editorial(arguments, services)
     item = {"id": "draft", "bodyMarkus": arguments["body"]}
@@ -801,7 +806,7 @@ LIST_POLICIES_BY_TENANT = (
     "query ListEditorialPoliciesByTenant($tenantId: String!, $nextToken: String) { "
     f"listEditorialPoliciesByTenant(tenantId: $tenantId, limit: 500, nextToken: $nextToken) {{ items {{ {_POLICY_SELECTION} }} nextToken }} }}"
 )
-GET_SETTINGS = "query GetEditorialCheckSettings($id: ID!) { getEditorialCheckSettings(id: $id) { id tenantId settings } }"
+GET_SETTINGS = "query GetEditorialCheckSettings($id: ID!) { getEditorialCheckSettings(id: $id) { id tenantId settings updatedAt } }"
 LIST_FEEDBACK = "query ListEditorialFeedbacks($nextToken: String) { listEditorialFeedbacks(limit: 1000, nextToken: $nextToken) { items { policyId detectorId lane probability decision text } nextToken } }"
 LIST_FEEDBACK_BY_TENANT = (
     "query ListEditorialFeedbackByTenant($tenantId: String!, $nextToken: String) { "
@@ -822,6 +827,8 @@ CREATE_CHECK_RUN = "mutation CreateEditorialCheckRun($input: CreateEditorialChec
 UPDATE_CHECK_RUN = "mutation UpdateEditorialCheckRun($input: UpdateEditorialCheckRunInput!) { updateEditorialCheckRun(input: $input) { id } }"
 CREATE_SETTINGS = "mutation CreateEditorialCheckSettings($input: CreateEditorialCheckSettingsInput!) { createEditorialCheckSettings(input: $input) { id } }"
 UPDATE_SETTINGS = "mutation UpdateEditorialCheckSettings($input: UpdateEditorialCheckSettingsInput!) { updateEditorialCheckSettings(input: $input) { id } }"
+UPDATE_SETTINGS_IF = ("mutation UpdateEditorialCheckSettingsIf($input: UpdateEditorialCheckSettingsInput!, $condition: ModelEditorialCheckSettingsConditionInput) "
+                      "{ updateEditorialCheckSettings(input: $input, condition: $condition) { id } }")
 
 
 class GraphQLEditorialStore:
@@ -920,8 +927,22 @@ class GraphQLEditorialStore:
     def update_policy(self, record: dict[str, Any]) -> None:
         self._execute(UPDATE_POLICY, {"input": self._stamped(policy_input(record))})
 
-    def put_settings(self, values: dict[str, Any], *, exists: bool) -> None:
-        self._execute(UPDATE_SETTINGS if exists else CREATE_SETTINGS, {"input": self._stamped({"id": SETTINGS_ID, "settings": json.dumps(values)})})
+    def put_settings(self, values: dict[str, Any], *, exists: bool, expected_updated_at: str | None = None) -> None:
+        """Store the settings. With ``expected_updated_at`` the update is one conditional write that holds only while the row still has that ``updatedAt``;
+        a row that changed since raises ``StaleLanguageSettings``."""
+        payload = {"input": self._stamped({"id": SETTINGS_ID, "settings": json.dumps(values)})}
+        if not (exists and expected_updated_at is not None):
+            self._execute(UPDATE_SETTINGS if exists else CREATE_SETTINGS, payload)
+            return
+        stale = StaleLanguageSettings("The language settings changed. Read them again and retry.")
+        try:
+            result = self._execute(UPDATE_SETTINGS_IF, {**payload, "condition": {"updatedAt": {"eq": expected_updated_at}}})
+        except Exception as error:   # noqa: BLE001 - only a failed condition is an answer
+            if "ConditionalCheckFailed" in str(error):
+                raise stale from error
+            raise
+        if not (result or {}).get("updateEditorialCheckSettings"):
+            raise stale
 
     def get_item(self, item_id: str) -> dict[str, Any] | None:
         return self._own(self._execute(GET_ITEM, {"id": item_id})["getItem"])

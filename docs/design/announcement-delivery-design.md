@@ -235,12 +235,12 @@ Say "A is red". Do not say "we believe A is red". ...
 
 It follows the profile's rules: flat keys only, an explicit id, unknown keys refused. A Guideline is never a page.
 
-**Checkable offline.** `papyrus guidelines check --dir guidelines/ FILE...` runs every rule a program can decide (word lists, patterns, lengths, headline order) with no network and no model. For a rule that needs judgement it prints "not checked offline" and the rule's name. It never guesses. `pod check` validates the guideline files themselves.
+**Checkable offline.** `papyrus guidelines check-files --dir guidelines/ FILE...` runs every rule a program can decide (word lists, patterns, lengths, headline order) with no network and no model. For a rule that needs judgement it prints "not checked offline" and the rule's name. It never guesses. `pod check` validates the guideline files themselves.
 
 **The same data in the cloud.** The cloud stores the files themselves: the guideline document for a kind and scope is its set of `GUIDELINE.md` files in S3, with the catalog row holding the version, who, when, why and a hash over the set. So:
 
-- `papyrus guidelines save --kind writing --dir guidelines/` uploads the set as a new version (stale versions refused, as today).
-- `papyrus guidelines export --dir` writes back byte-identical files.
+- `papyrus guidelines save-version --kind writing --dir guidelines/` uploads the set as a new version (stale versions refused, as today).
+- `papyrus guidelines export-files --dir` writes back byte-identical files.
 - The resolver, the layering rules, the "section never loosens" rule, admin-only saving and the derived checks all stay. Each file with `error` or `warn` severity derives one check, with the source recorded as today.
 - Today's structured fields (`voice`, `audience`, `tone`, `lexicon`, `glossary`, `headline`, `constraints`) become guideline files with fixed names. That is schema version 2 of the writing document, converted once per site by a command. There is no reader for both shapes afterwards.
 

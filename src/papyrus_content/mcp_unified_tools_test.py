@@ -16,6 +16,7 @@ class Recorder(StaffReads):
         self.calls = []
         self.unified_tools = unified
         self.site_names = frozenset({"news.example", "news-site"})
+        self.site_admin = True
 
 
 def _handler(name):
@@ -92,7 +93,7 @@ def _example_run(verb):
     return parse_command(tokenize(verb.examples[0]), body="Story text" if verb.body else None)
 
 
-@pytest.mark.parametrize("verb", [verb for verb in GRAMMAR if verb.route], ids=lambda verb: verb.words)   # a command-line command wraps a function and is never a hosted command
+@pytest.mark.parametrize("verb", [verb for verb in GRAMMAR if verb.route and not verb.cli_function], ids=lambda verb: verb.words)   # a command-line command wraps a function (or has no registered command) and is never a hosted command
 def test_each_verb_calls_the_same_handler_with_the_same_arguments_as_its_named_tool(verb):
     if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb runs on the command line only
         pytest.skip("an operator verb is not offered over MCP")
@@ -162,7 +163,7 @@ def test_a_failure_from_the_site_carries_the_commands_usage_line():
 def test_tool_descriptions_stay_within_the_layer_0_budget():
     for tool in list_tools(PRINCIPAL, staff=Recorder()):
         if tool["name"] in ("papyrus", "papyrus_write"):
-            assert len(tool["description"].split()) <= 200, tool["name"]
+            assert len(tool["description"].split()) <= 230, tool["name"]   # each group adds a summary to the description: 200 words fitted the first ten groups, and the four visual and system groups add about 28
     papyrus = next(tool for tool in list_tools(PRINCIPAL, staff=Recorder()) if tool["name"] == "papyrus")
     assert "knowledge (The newsroom's shared knowledge:" in papyrus["description"]
 
@@ -191,3 +192,56 @@ def test_new_commands_are_not_listed_as_named_tools():
     assert "sites_list" not in listed and "today_show" not in listed
     text = run(Recorder(), "papyrus", command="help")["result"]["text"]
     assert "  today " in text and "  sites " in text
+
+
+# --- the system reads, the operator commands and the commands the hosted tools cannot run (PPY-9ee137, PPY-7f1d9e) ------------------------------------
+
+def test_system_read_is_forbidden_for_an_editor_and_names_the_admin_group():
+    staff = Recorder()
+    staff.site_admin = False
+    answer = run(staff, "papyrus", command="system config show")
+    assert answer["ok"] is False and answer["error"]["code"] == "forbidden"
+    assert "site's admin group (admin)" in answer["error"]["message"] and answer["error"]["usage"] == "papyrus system config show"
+    assert staff.calls == []
+
+
+def test_system_read_runs_for_an_admin_on_papyrus_only():
+    staff = Recorder()
+    assert run(staff, "papyrus", command="system deployments status --limit 3") == {"ok": True, "result": {"handled": "system_deployments_status"}}
+    assert staff.calls == [("system_deployments_status", {"limit": 3})]
+    refused = run(staff, "papyrus_write", command="system config show")
+    assert refused["error"]["code"] == "wrong_tool" and refused["error"]["message"] == "papyrus system config show reads. Run it with papyrus."
+
+
+def test_system_group_is_hidden_from_an_editors_help():
+    editor = Recorder()
+    editor.site_admin = False
+    assert "  system " not in run(editor, "papyrus", command="help")["result"]["text"]
+    assert "system (" not in next(tool for tool in list_tools(PRINCIPAL, staff=editor) if tool["name"] == "papyrus")["description"]
+    assert run(editor, "papyrus", command="system --help")["error"]["code"] == "unavailable"
+    admin = Recorder()
+    assert "  system " in run(admin, "papyrus", command="help")["result"]["text"]
+    text = run(admin, "papyrus", command="system --help")["result"]["text"]
+    assert "deployments status" in text and "pages rerender" not in text   # the operator commands are never offered over the tools
+
+
+def test_operator_verbs_are_cli_only():
+    staff = Recorder()
+    for command in ("system pages rerender --all", "system site copy --help"):
+        answer = run(staff, "papyrus_write", command=command)
+        assert answer["ok"] is False and answer["error"]["code"] == "unavailable", command
+    assert staff.calls == []
+
+
+def test_hosted_unavailable_verbs_are_unavailable():
+    from .staff_visuals import HOSTED_UNAVAILABLE_TOOLS
+
+    staff = Recorder()
+    staff.available_tools = frozenset(staff.available_tools - HOSTED_UNAVAILABLE_TOOLS)
+    assert run(staff, "papyrus_write", command="images generate --use cover --brief x")["error"]["code"] == "unavailable"
+    assert run(staff, "papyrus", command="figures render ./folder")["error"]["code"] == "unavailable"
+    text = run(staff, "papyrus", command="images --help")["result"]["text"]
+    assert "show-candidate" in text and "generate" not in text and "apply" not in text
+    assert "check" in run(staff, "papyrus", command="figures --help")["result"]["text"]
+    assert "check-files" not in run(staff, "papyrus", command="guidelines --help")["result"]["text"]
+    assert staff.calls == []

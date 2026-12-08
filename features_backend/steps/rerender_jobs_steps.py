@@ -100,7 +100,7 @@ def step_running(context) -> None:
 
 @then("the command names the command that checks on it")
 def step_check(context) -> None:
-    assert "papyrus ops content rerender --story item-big --no-invalidate --status" in context.out, context.out
+    assert "papyrus system pages rerender --story item-big --no-invalidate --status" in context.out, context.out
 
 
 @then('the command says the re-render failed with the reason "{reason}"')
@@ -215,4 +215,4 @@ def step_link_warning(context) -> None:
 
 @then("the warning names the command that checks on it")
 def step_link_check(context) -> None:
-    assert "papyrus ops content rerender --story item-big --no-invalidate --status" in context.link_err, context.link_err
+    assert "papyrus system pages rerender --story item-big --no-invalidate --status" in context.link_err, context.link_err

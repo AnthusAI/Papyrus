@@ -1,6 +1,6 @@
 """One table of every `papyrus` command's usage: what `--help`, a bare invocation and `papyrus <group>` print.
 
-Each entry is keyed by the words that name the command (`"stories create"`, `"ops content publish"`) and holds a one-line
+Each entry is keyed by the words that name the command (`"stories create"`, `"system pages rerender"`) and holds a one-line
 summary, the usage (flags), the lane and what the command does to the site:
 
 * lane: `editor` (works signed in with `papyrus login`), `operator` (needs AWS credentials, named with `papyrus --auth iam`),
@@ -100,7 +100,7 @@ _ENTRIES = dict([
   # ---- stories ----------------------------------------------------------------------------------------------------
   _e("stories show", "Show one Story: headline, signals, stage moves, its References and notes.",
      "--story LINEAGE [--bucket day|week|none] [--json]", "both", "reads", "find"),
-  _e("stories versions", "List a Story's saved versions (`LINEAGE-vN`); `ops content publish --id` takes one of these.", "--story LINEAGE", "both", "reads", "write-story"),
+  _e("stories versions", "List a Story's saved versions (`LINEAGE-vN`); `stories publish` takes one of these.", "--story LINEAGE", "both", "reads", "write-story"),
   _e("stories pull", "Write a Story's stored body and front matter to two files, exactly what `stories save-version` takes back. Read only.",
      "--story LINEAGE --body-file FILE --front-matter-file FILE [--version N] [--json]", "both", "reads", "write-story"),
   _e("stories create", "Create a Story. It always makes a new one (list first). --type sets the Story type (post, article); without it the site's default applies.",
@@ -199,45 +199,27 @@ _ENTRIES = dict([
      "[--site HOST] [--max-tokens N] [--depth N] [--top-k N] [--include-kind KIND ...] [--exclude-kind KIND ...] [--execution auto|remote|local]",
      "both", "reads", "find"),
   # ---- ops content ------------------------------------------------------------------------------------------------
-  _e("ops content publish", "Publish a saved version (the page goes live after the build; nothing purges the CDN).",
-     "(--id LINEAGE-vN | --slug SLUG [--section KEY]) [--dry-run] [--verify [--verify-seconds N]] [--no-trigger] [--rebuild-app-id ID] [--rebuild-branch B] [--json]  "
-     "(--id is the VERSION id, not the lineage id; exit 3 checklist open, 4 page not built, 5 still building, 6 cache not purged, 7 page stale)", "both", _DRY, "publish"),
-  _e("ops content unpublish", "Take a published item off the site.", "(--id ITEM_ID | --slug SLUG [--section KEY]) [--dry-run] [--verify] [--no-trigger] [--json]", "both", _DRY, "publish"),
-  _e("ops content update-live", "Re-project one Story, purge exactly its pages and the index pages that list it, check the live page.",
-     "--story LINEAGE [--run] [--force-paths N] [--verify-seconds N] [--dry-run] [--json]  (without --run a wide purge stays a dry run)", "both", _DRY, "publish"),
-  _e("ops content rerender", "Rebuild pages from the deployed hooks, then purge what was written (--no-invalidate: do not purge).",
-     "(--story LINEAGE | --indexes | --all) [--no-invalidate] [--status] [--dry-run] [--json]  (the job is followed to the end: exit 0 done, 1 failed, 5 still running or outcome not known, neither a failure; --status asks once where the job stands)", "both", _DRY, "publish"),
-  _e("ops content refresh", "Purge exact pages at the edge now (both URL forms and the Markdown twin); never the whole site.",
-     "(--path PATH [--path PATH ...] | --story LINEAGE | --indexes) [--run] [--force-paths N] [--dry-run] [--json]  (over 5 paths is a dry run until --run; over 25 refused without --force-paths N)",
-     "both", _DRY, "publish"),
-  _e("ops content inspect-page", "Read only unless --fix: the record, the stored page and what the edge serves, with one verdict.",
-     "(--path PATH | --story LINEAGE) [--fix] [--run] [--force-paths N] [--json]", "both", "reads", "publish"),
-  _e("ops content inspect", "Check GraphQL reachability and the AWS identity (operator lane).", "", "operator", "reads", ""),
-  _e("ops content list", "List published articles.", "articles", "operator", "reads", ""),
-  _e("ops content publish-gate", "Show or set the site's publish approval setting.", "show | set --approval required|not_required [--dry-run] [--json]", "operator", _DRY, ""),
-  _e("ops content rebuild", "Trigger an Amplify rebuild of the reader or staging site.", "(--reader | --staging) [--app-id ID] [--branch B]", "operator", "writes", ""),
-  # ---- ops relations / corpora -----------------------------------------------------------------------------------
-  _e("ops relations import-types", "Import the relation-type vocabulary. Applies immediately: there is no --dry-run.", "[--config FILE]", "operator", "writes", ""),
-  _e("ops relations backfill", "Backfill concept relations.", "[--config FILE] [--dry-run]", "operator", _DRY, ""),
+  _e("system pages update-live", "Re-project one Story, purge exactly its pages and the index pages that list it, check the live page.",
+     "--story LINEAGE [--run] [--force-paths N] [--verify-seconds N] [--dry-run] [--json]  (without --run a wide purge stays a dry run)", "operator", _DRY, "publish"),
+  _e("system pages rerender", "Rebuild pages from the deployed hooks, then purge what was written (--no-invalidate: do not purge).",
+     "(--story LINEAGE | --indexes | --all) [--no-invalidate] [--status] [--dry-run] [--json]  (the job is followed to the end: exit 0 done, 1 failed, 5 still running or outcome not known, neither a failure; --status asks once where the job stands)", "operator", _DRY, "publish"),
+  _e("system pages inspect", "Read only unless --fix: the record, the stored page and what the edge serves, with one verdict.",
+     "(--path PATH | --story LINEAGE) [--fix] [--run] [--force-paths N] [--json]", "operator", "reads", "publish"),
+  _e("system config check-access", "Check GraphQL reachability and the AWS identity (operator lane).", "", "operator", "reads", ""),
+  _e("system content list-published", "List published articles.", "articles", "operator", "reads", ""),
+  _e("system config set-publish-approval", "Show or set the site's publish approval setting.", "show | set --approval required|not_required [--dry-run] [--json]", "operator", _DRY, ""),
+  _e("system deployments start-rebuild", "Trigger an Amplify rebuild of the reader or staging site.", "(--reader | --staging) [--app-id ID] [--branch B]", "operator", "writes", ""),
+  # ---- concepts / corpora -----------------------------------------------------------------------------------
   _e("knowledge concepts migrate-concept-tags", "Operator: move legacy related_to concept tags to tagged_with. Dry run by default.", "[--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]", "operator", "unknown", ""),
   _e("sections labels", "Translate each named section's name and short description into the given languages and save them as the section labels the language's pages show. Clean ones are current; a held one raises a review request.", "(--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]", "operator", "dry-run", ""),
   _e("knowledge concepts label-backfill", "Operator: give every concept its language and its name rows (the names it is found by). Run once after the release that adds them; the stream consumer keeps them true afterwards. Dry run by default.", "[--limit N] [--apply] [--json]", "operator", "apply", ""),
-  _e("ops relations label-backfill", "Same as `papyrus knowledge concepts label-backfill`.", "[--limit N] [--apply] [--json]", "operator", "apply", ""),
   _e("knowledge concepts localize", "Name one concept in other languages: the glossary, the house model and the bilingual judge make its label; a clean one is current, a held one raises a review request.", "(--concept NAME|#HASHTAG|NODEKEY --language TAG [--language TAG ...] | --needed [--language TAG ...] [--sweep] [--ceiling-usd N]) [--dry-run] [--json]", "operator", "dry-run", ""),
-  _e("ops relations localize", "Same as `papyrus knowledge concepts localize`.", "(--concept NAME|#HASHTAG|NODEKEY --language TAG [--language TAG ...] | --needed [--language TAG ...] [--sweep] [--ceiling-usd N]) [--dry-run] [--json]", "operator", "dry-run", ""),
   _e("knowledge concepts labels", "Show every name of one concept in every language: role, text, origin, state.", "--concept NAME|#HASHTAG|NODEKEY [--json]", "both", "reads", ""),
-  _e("ops relations labels", "Same as `papyrus knowledge concepts labels`.", "--concept NAME|#HASHTAG|NODEKEY [--json]", "both", "reads", ""),
-  _e("ops relations migrate-concept-tags", "Operator: move legacy related_to concept tags to tagged_with. Dry run by default.", "[--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]", "operator", "unknown", ""),
-  _e("ops corpora status", "Show a corpus's local and cloud state.", "--corpus-key KEY [--config STEERING.yml] [--force] [--json]", "operator", "reads", ""),
+  _e("system corpora check-local", "Show a corpus's local and cloud state.", "--corpus-key KEY [--config STEERING.yml] [--force] [--json]", "operator", "reads", ""),
   # ---- items ------------------------------------------------------------------------------------------------------
   _e("items link-references", "Operator backfill: link each Story to the References it used.", "--site KEY [--role consulted|cited|based_on] [--json] [--dry-run]", "operator", _DRY, ""),
   # ---- editorial --------------------------------------------------------------------------------------------------
-  _e("editorial check-version", "Run the editorial rules on a saved version and store the result with it.", "--item LINEAGE-vN [--json]", "both", "writes", "checks"),
-  _e("editorial check", "Check a draft file against the site's editorial policies (read only).", "--draft FILE [--story LINEAGE] [--section KEY] [--language TAG] [--pack FILE] [--output FILE]", "both", "reads", ""),
   _e("editorial check-drafts", "Check every unpublished draft version not yet checked.", "[--limit N] [--dry-run]", "operator", _DRY, ""),
-  _e("editorial languages", "Show how the site serves its languages (public, URL prefix, slug policy per language), enable or disable a language, or change them. The same rules as Administration > Editorial checks.",
-     "[--enable TAGS] [--disable TAGS] [--set-public TAGS] [--set-prefix TAG=PREFIX] [--set-slug TAG=POLICY] [--set-segment TAG:SEGMENT=TRANSLATED] [--auto on|off] [--auto-automation ID] [--auto-publish on|off] [--dry-run] [--json]", "both", _DRY, ""),
-  _e("editorial suggest", "Rewrite options for one finding or a passage; never edits the draft.", "--draft FILE [--finding-id ID] [--select N] [--note TEXT] [--story LINEAGE] [--section KEY] [--language TAG]", "both", "reads", ""),
   # ---- sign-in ----------------------------------------------------------------------------------------------------
   _e("login", "Sign in with Google in a browser; prints nothing secret.", "SITE_HOST", "editor", "writes", "orientation"),
   _e("logout", "Remove the local session and attempt provider revocation.", "[SITE_HOST]", "editor", "writes", "orientation"),
@@ -262,23 +244,6 @@ _ENTRIES = dict([
   _e("account render", "Write infra/stacks.json, the deployer's config for the stacks the CloudFormation service role applies, from the account definition; --check compares without writing and exits 4 when the file is stale. No AWS call.",
      "[--definition PATH] [--check]", "account", "local"),
   # ---- guidelines (the operation table, src/papyrus_content/images/operations.py, is the source of the flags; a test keeps these in step) -------------
-  _e("guidelines show", "Read a kind of guidelines (writing, image, video) for the site or one section: the stored document, its version, and the version id to pass to save.",
-     "--kind KIND [--section KEY] [--language TAG] [--version N] [--input-file PATH]", "editor", "reads", "guidelines"),
-  _e("guidelines resolve", "Print the effective guidelines for the site, or a section laid over it, and for one language (its overlays laid on top), with where every field came from.",
-     "--kind KIND [--section KEY] [--language TAG] [--channel NAME] [--input-file PATH]", "editor", "reads", "guidelines"),
-  _e("guidelines diff", "Show what saving a document would change, field by field and for binding rules; saves nothing.",
-     "--kind KIND [--section KEY] [--language TAG] (--file PATH | --dir DIR) [--input-file PATH]", "editor", "reads", "guidelines"),
-  _e("guidelines save", "Save a document, or for writing guidelines the guideline files of a folder, as the next version of its kind and scope. Admins only; a binding-rule change needs a person.",
-     "--kind KIND [--section KEY] [--language TAG] (--file PATH | --dir DIR) --reason TEXT --expected-current-version-id ID|none [--input-file PATH] [--dry-run]  "
-     "(--dry-run prints the diff and saves nothing; an agent that changes a binding rule is refused with human_required)", "editor", _DRY, "guidelines"),
-  _e("guidelines check", "Check files against the guideline files in a folder (one folder per guideline, each with GUIDELINE.md) with no network and no model: listed words, patterns and lengths are decided; a rule that needs judgement is listed as not checked offline. Exits 1 when an error guideline finds something.",
-     "--dir DIR [--scope section/ID|channel/NAME]... [--language TAG] FILE...", "both", "reads", "guidelines"),
-  _e("guidelines export", "Write the guideline files of a kind (writing) to a folder, byte for byte as they were saved. Reads the site; changes nothing there.",
-     "--kind KIND --dir DIR [--section KEY] [--language TAG] [--version N]", "editor", "reads", "guidelines"),
-  _e("guidelines convert", "One-time: convert this site's writing guidelines from one JSON document each to guideline files. A dry run that reports every lineage unless --apply; an admin who is a person applies it.",
-     "[--apply] [--section KEY]... [--language TAG]...", "editor", "apply", "guidelines"),
-  _e("guidelines history", "List the versions of a kind of guidelines, newest first, with who changed it and why.",
-     "--kind KIND [--section KEY] [--language TAG] [--channel NAME] [--input-file PATH]", "editor", "reads", "guidelines"),
   # ---- ratings (the operation table is the source of the flags; a test keeps these in step) -----------------------------------------------
   _e("ratings set", "Give a Story a star rating, 1 to 5, as the editor's value. Only a person rates; an agent suggests with ratings suggest.",
      "STORY_LINEAGE --stars N [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
@@ -289,23 +254,6 @@ _ENTRIES = dict([
   _e("ratings suggestions-review", "Raise the day's one review of suggested ratings, or add Stories to it while it is open.",
      "--day TEXT --suggestions JSON [--input-file PATH] [--dry-run]", "editor", _DRY, ""),
   # ---- figures (render reads the site's design system and writes local files only) -------------------------------------
-  _e("figures render", "Check a figure and render its light and dark pictures (always both) with the site's design system. Needs Playwright and Chromium or Chrome.",
-     "FOLDER... [--design-system DIR | --neutral-default] [--out DIR] [--check-only] [--json]  "
-     "(FOLDER holds figure.svg and figure.json; with neither flag it reads the design system the signed-in site stores, `design-system show`, and stops when there is none; "
-     "--design-system DIR overrides it with a folder; --neutral-default is the unbranded default for a site with no design system: say so; "
-     "writes SLUG.png, SLUG.dark.png and SLUG.figure.json next to the figure, or into --out for one figure; --check-only writes nothing; exits 1 when any figure has a problem)",
-     "both", "local", "figures"),
-  _e("figures directive", "Print the ::image{} line for a figure's Story, from its figure.json.", "FOLDER", "both", "reads", "figures"),
-  _e("figures rules", "Print the figure rules of the signed-in site (its own text when it saved figure rules with papyrus guidelines save --kind figure-rules, otherwise the general rules, where light and dark are both mandatory); --packaged prints the general rules only.", "[--packaged]", "both", "reads", "figures"),
-  _e("figures primitives", "Print the shape library (glyphs, arrowhead, patterns) every figure can use.", "", "both", "reads", "figures"),
-  _e("figures localize", "Optional: make a language variant of a figure. Translates only the figure's <text> content, alt text and caption into the language (the Story's glossary, register notes and Humanus checks, which advise and never block), renders light and dark pictures with the usual figure checks, and with --save stores them as the translation's variant. A figure with no variant keeps showing the original with its alt text and caption translated.",
-     "FOLDER --story STORY --language LANGUAGE [--design-system DIR | --neutral-default] [--out DIR] [--check-only] [--json] [--save --reason TEXT [--original STORED_PATH] [--author-label NAME] [--dry-run]]  "
-     "(writes the folder SLUG-LANGUAGE next to FOLDER and its pictures; reads the Story and its translation, writes only the translation STORY--LANGUAGE and only with --save)",
-     "both", _DRY, "figures"),
-  _e("figures variant", "The manual path to a language variant of any picture, a raster image included: the files you give become the translation's picture in place of the original, linked to it.",
-     "--story STORY --language LANGUAGE --original STORED_PATH --light FILE [--dark FILE] [--alt TEXT] [--caption TEXT] --reason TEXT [--author-label NAME] [--dry-run]  "
-     "(STORED_PATH is the src of the picture on the original Story; a figure with no --dark picture is refused where the site requires dark figures; writes only STORY--LANGUAGE)",
-     "both", _DRY, "figures"),
   # ---- design-system (the site's tokens, fonts, mapping and worked examples, kept in the backend) ----------------------
   _e("design-system show", "Show the design system the signed-in site stores: its version, roles, fonts, worked examples and figure settings (or that it has none).",
      "[--version N] [--json]", "both", "reads", "figures"),
@@ -335,22 +283,24 @@ _ENTRIES.update(dict([
   _e("ideas labels", "Editors' accept and decline decisions on generated ideas as JSON Lines for a Cyclotron (read only).", "[--out FILE]", "both", "reads", ""),
   _e("ideas select", "Select Stories for a feed or page by the site's signals.", "[options]  (see `docs/idea-pipeline.md`)", "unverified", "unknown", ""),
   # ---- ops content: the rest (the text is in `papyrus_content.cli.print_usage`) ---------------------------------------
-  _e("ops content project", "Project the site's pages from the content store (all pages, listings, item pages, one item, or reconcile).",
+  _e("system pages project", "Project the site's pages from the content store (all pages, listings, item pages, one item, or reconcile).",
      "(--all | --listings | --item-pages | --reconcile [--dry-run] [--only SITE_RELATIVE_PREFIX] [--amplify-outputs PATH] | --item ITEM_ID [--unpublished] | --unpublished-items FILE) "
      "[--from-dir CONTENT_DIR] [--out DIR] [--static-dir DIR] [--knowledge-dir DIR] [--allow-deletions] [--bucket B] [--json]  (--dry-run exists only with --reconcile)",
      "operator", "writes", "publish"),
-  _e("ops content renditions", "Create image renditions (sizes) for stored pictures. Signed in with no --function-name it needs no AWS login.",
-     "(--backfill | --source SRC_PATH) [--dry-run] [--media-bucket B] [--function-name F] [--workers N] [--json]", "both", _DRY, ""),
-  _e("ops content export-published", "Export published items as Markus files.", "--out DIR [--tenant ID] [--drafts] [--clean] [--allow-empty] [--bucket B] [--auth guest] [--json]", "operator", "local", ""),
-  _e("ops content upload-preview", "Upload a built preview folder to the preview bucket.", "--dir DIR [--bucket B] [--prefix preview/] [--json]", "operator", "writes", ""),
-  _e("ops content markus-derive", "Derive the Markus intermediate form of a Markdown file.", "(--file article.md | --stdin) [--emit-ir]", "both", "reads", ""),
-  _e("ops content import-markus", "Import Markus files as items.",
+  _e("system pages create-renditions", "Create image renditions (sizes) for stored pictures. Signed in with no --function-name it needs no AWS login.",
+     "(--backfill | --source SRC_PATH) [--dry-run] [--media-bucket B] [--function-name F] [--workers N] [--json]", "operator", _DRY, ""),
+  _e("system content export-published", "Export published items as Markus files.", "--out DIR [--tenant ID] [--drafts] [--clean] [--allow-empty] [--bucket B] [--auth guest] [--json]", "operator", "local", ""),
+  _e("system deployments upload-preview", "Upload a built preview folder to the preview bucket.", "--dir DIR [--bucket B] [--prefix preview/] [--json]", "operator", "writes", ""),
+  _e("system content derive-markus", "Derive the Markus intermediate form of a Markdown file.", "(--file article.md | --stdin) [--emit-ir]", "operator", "reads", ""),
+  _e("system content import-markus", "Import Markus files as items.",
      "--content-dir DIR [--article-dirs a,b] [--draft-dirs drafts=articles] [--aliases-file F] [--image-source-dir D] [--bucket B] [--tenant ID] [--no-publish] [--force] [--dry-run] [--rebuild-app-id ID] [--json]",
      "operator", _DRY, ""),
-  _e("ops content convert-bodies", "Convert stored bodies to the current format.", "[--models Item,PublishedItem] [--dry-run | --apply] [--json]  (a dry run unless --apply)", "operator", "unknown", ""),
-  _e("ops content adopt-tenant-data", "Adopt pre-tenant rows into a tenant; a dry run unless --apply.", "--tenant ID [--apply] [--json]", "operator", "unknown", ""),
-  _e("ops content backfill-tenant-id", "Stamp tenantId on rows written without one; a dry run unless --apply.", "--tenant ID [--models A,B] [--apply] [--json]", "operator", "unknown", ""),
-  _e("ops content schema-check", "Check that a GraphQL type has the named fields.", "[--type NAME] [--fields a,b]", "operator", "reads", ""),
+  _e("system content convert-bodies", "Convert stored bodies to the current format.", "[--models Item,PublishedItem] [--dry-run | --apply] [--json]  (a dry run unless --apply)", "operator", "unknown", ""),
+  _e("system content adopt-tenant-data", "Adopt pre-tenant rows into a tenant; a dry run unless --apply.", "--tenant ID [--apply] [--json]", "operator", "unknown", ""),
+  _e("system content backfill-tenant-id", "Stamp tenantId on rows written without one; a dry run unless --apply.", "--tenant ID [--models A,B] [--apply] [--json]", "operator", "unknown", ""),
+  _e("system content convert-guideline-files", "One-time: convert this site's writing guidelines from one JSON document each to guideline files. A dry run that reports every lineage unless --apply; an admin who is a person applies it.",
+     "[--apply] [--section KEY]... [--language TAG]...", "operator", "apply", ""),
+  _e("system config check-schema", "Check that a GraphQL type has the named fields.", "[--type NAME] [--fields a,b]", "operator", "reads", ""),
 ]))
 
 # ---- drafted entries -----------------------------------------------------------------------------------------------
@@ -385,8 +335,7 @@ GROUP_ORDER = {
   "knowledge": ["concepts", "entities", "query"],
   "knowledge concepts": ["import-types", "backfill", "labels", "localize"],
   "knowledge entities": ["link"],
-  "ops": ["content", "relations", "corpora"],
-  "ops content": ["publish", "update-live", "rerender", "refresh", "inspect-page", "unpublish"],
+  "system pages": ["rerender", "project", "inspect", "update-live", "create-renditions"],
 }
 
 
@@ -399,20 +348,11 @@ GROUP_SUMMARIES = {
   "knowledge wiki": "Public wiki pages: sync and publish (operator).",
   "knowledge run": "Undo or restore a knowledge run (operator).",
   "knowledge corpus": "Export the published items of a site as a Biblicus-ready folder.",
-  "ops content": "Publish, re-render and refresh pages, and content maintenance.",
-  "ops relations": "The relation-type vocabulary (operator).",
-  "ops corpora": "Corpus status and sync (operator).",
-  "ops categories": "Category steering (operator).",
-  "ops messages": "Message maintenance (operator).",
-  "ops site": "Site copy (operator).",
-  "ops": "Content, relations, corpora, categories, messages and site operations.",
 }
 GROUP_SUMMARIES["account"] = "A customer's AWS account as one checked-in definition: plan and up read the live account and report no changes or the drift; render writes the deployer's config from it."
 GROUP_SUMMARIES["pod"] = "A folder of Markdown notes as a pod: init, id, check, build and load. Only load signs in to a site."
-GROUP_SUMMARIES["guidelines"] = "Writing, image and video guidelines for the site or a section: read, resolve, diff, save and history, and check files against guideline files offline."
 GROUP_SUMMARIES["design-system"] = "The site's design system for figures (tokens, fonts, mapping, worked examples, figure settings), kept in the backend: show, pull, push."
 GROUP_SUMMARIES["ratings"] = "Rate a Story: a person gives 1 to 5 stars; an agent only suggests stars beside the rating, and a person confirms, changes or ignores them."
-GROUP_SUMMARIES["figures"] = "Diagrams, charts and illustrations: render a figure to a light and a dark picture and check it."
 
 
 def _legacy(path: list[str]) -> Usage | None:
@@ -449,23 +389,12 @@ def usage_for_path(path: list[str]) -> Usage | None:
   legacy = _legacy(path)
   if legacy is not None:
     return legacy
-  if path[:2] == ["knowledge", "concepts"] and len(path) == 3:
-    alias = _ENTRIES.get(f"ops relations {path[2]}")
-    if alias is not None:
-      return Usage(key, alias.summary, alias.usage, alias.lane, alias.writes, alias.guide)
   return _drafted(key)
 
 
 def summary_for_path(path: list[str]) -> str:
   if " ".join(path) in GROUP_SUMMARIES:
     return GROUP_SUMMARIES[" ".join(path)]
-  if path and path[0] == "images":
-    from papyrus_content.images.cli import COMMANDS
-
-    for found in COMMANDS:
-      if found["words"] == path[1:]:
-        return found["summary"]
-    return ""
   entry = usage_for_path(path)
   return entry.one_line() if entry is not None and entry.summary else ""
 

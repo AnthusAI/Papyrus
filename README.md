@@ -30,7 +30,7 @@ New to the repo? Read this page, then [AGENTS.md](AGENTS.md) (the operating manu
 The runtime picture, in short:
 
 - **Save is live.** For a Markus site (`s3-projection`, the default for new sites) the `content-actions` Lambda saves an item and renders only the pages that depend on it into the S3 bucket; CloudFront serves it. There is no build job.
-- **Git holds code, theme and settings, not articles.** Content lives in DynamoDB and the site can always be re-projected with `papyrus ops content project --all`.
+- **Git holds code, theme and settings, not articles.** Content lives in DynamoDB and the site can always be re-projected with `papyrus system pages project --all`.
 - **Pretext** (a Next.js server on Amplify that renders on request) is the alternative publication kind, used by Threat Intelligence and p.apyr.us.
 - **Local vs cloud.** `papyrus` runs against a local pod or the cloud GraphQL API with the same argv (`--backend local|cloud`, [operator CLI](docs/operator-cli.md)). Procedures run locally under Tactus or in the cloud in the procedure runner Lambda. The weekly knowledge run runs on a workstation ([runbook](docs/knowledge-workstation-run.md)) or unattended in AWS ([cloud run](docs/knowledge-cloud-run.md)). The Hacker News collector has a local SQLite worker and the cloud stack ([monitoring](docs/monitoring-cloud.md)).
 
@@ -133,7 +133,7 @@ The steps below are the real sequence; each links to the page that holds the det
 
 5. **Secrets.** Create the site's Google OAuth client, then from the site repository run `papyrus site google-secrets set` (it stores SSM SecureString secrets after asserting the account) and `papyrus site google-secrets check`. Add editors to a Cognito group after their first sign-in. [Google sign-in](docs/site-hosting.md#google-sign-in), [OAuth setup](docs/google-oauth-setup.md).
 6. **Edge.** Give the site its own CloudFront: `backend.publication.distribution` in `papyrus.config.ts`, or a `papyrus-edge-<siteId>` stack from `infra/edge/s3-projection-cms.yaml` (use this one when `/newsroom*` and `/api/*` share the host: it carries the 404 handler). DNS and certificates: [edge README](infra/edge/README.md), [own CloudFront](docs/site-hosting.md#own-cloudfront-in-front-of-the-bucket-papyrus-edge-).
-7. **First content and projection.** `papyrus publication init --key <key> --name <name>`, then `papyrus ops content project --all`. [How a publish flows](docs/how-a-publish-flows.md).
+7. **First content and projection.** `papyrus publication init --key <key> --name <name>`, then `papyrus system pages project --all`. [How a publish flows](docs/how-a-publish-flows.md).
 8. **Mission doctrine.** Write the mission (three lines: what it is and for whom, what coverage includes, what readers take away) and the policy, then `papyrus sections doctrine set --kind mission --file mission.md` and `--kind policy`. The relevance Cyclotron seeds its rubric from them. [Editorial context](docs/editorial-context.md), [steering and relevance](docs/steering-and-relevance.md).
 9. **Newsletter (optional).** Deploy the SES stack `infra/newsletter/papyrus-newsletter-sending.yaml` for the site, then enable the `newsletter` plugin in `papyrus.config.ts`. SES starts in the sandbox. [Newsletter](docs/newsletter.md), [sending stack](infra/newsletter/README.md).
 10. **GA4 (optional).** `chrome.ga_measurement_id` plus `chrome.consent_mode` in `projection.json` (the standard Consent Mode v2 banner; leave `analytics_only` off). [Analytics](docs/site-hosting.md#analytics-google-analytics-4).

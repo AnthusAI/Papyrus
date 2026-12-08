@@ -136,7 +136,7 @@ duplicate extracted text into a second canonical location.
    generated `analysis/` output unless the test is specifically import-only.
 
    ```bash
-   poetry run papyrus ops corpora sync-to-cloud \
+   poetry run papyrus system corpora sync-to-cloud \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --dryrun
@@ -145,11 +145,11 @@ duplicate extracted text into a second canonical location.
 4. Materialize configured corpora and semantic relation types in Papyrus.
 
    ```bash
-   poetry run papyrus ops categories sandbox-steering-config \
+   poetry run papyrus knowledge topics sandbox-steering-config \
      --config corpora/papyrus-steering.yml \
      --output .papyrus-runs/<run-id>/sandbox-steering.yml
 
-   poetry run papyrus ops categories import-config --config <steering.yml>
+   poetry run papyrus knowledge topics import-config --config <steering.yml>
    poetry run papyrus sections import --config corpora/example-newsroom-sections.yml
    poetry run papyrus knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml
    ```
@@ -437,7 +437,7 @@ Use a smart purge when intentionally resetting a sandbox so attachment objects
 are deleted with their index rows:
 
 ```bash
-poetry run papyrus ops content delete all --yes --delete-attachments
+poetry run papyrus system content delete all --yes --delete-attachments
 ```
 
 Use attachment pruning after hard resets, failed clone experiments, or manual

@@ -220,7 +220,7 @@ def test_renditions_at_the_bucket_root_are_not_used_by_a_based_site(based, unbas
     based.site_store = unbased.site_store
     based.render_from_store()
     assert f"articles/assets/responsive/{FOLDER}/" in str(based.error)
-    assert "papyrus ops content renditions --source" in str(based.error)
+    assert "papyrus system pages create-renditions --source" in str(based.error)
 
 
 def test_reconcile_keeps_renditions_and_originals(based):

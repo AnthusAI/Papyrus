@@ -352,6 +352,20 @@ NEW_NAMES = {
     "knowledge:sections-list": ["knowledge sections list"], "knowledge:sections-show": ["knowledge sections show"], "knowledge:sections-create": ["knowledge sections create"],
     "knowledge:relations-list": ["knowledge relations list"],
     # --- end references and knowledge ---
+    # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) ---
+    "images:show-capabilities": ["images show-capabilities"], "images:preview-prompt": ["images preview-prompt"], "images:generate": ["images generate"],
+    "images:list-candidates": ["images list-candidates"], "images:show-candidate": ["images show-candidate"], "images:select": ["images select"],
+    "images:apply": ["images apply"], "images:discard": ["images discard"], "images:resolve-style": ["images resolve-style"], "images:draft-style": ["images draft-style"],
+    "images:add-style-example": ["images add-style-example"], "images:remove-style-example": ["images remove-style-example"], "images:upload-picture": ["images upload-picture"],
+    "figures:check": ["figures check"], "figures:show-rules": ["figures show-rules"], "figures:show-primitives": ["figures show-primitives"], "figures:render": ["figures render"],
+    "figures:show-directive": ["figures show-directive"], "figures:localize": ["figures localize"], "figures:save-variant": ["figures save-variant"],
+    "guidelines:show": ["guidelines show"], "guidelines:resolve": ["guidelines resolve"], "guidelines:list-versions": ["guidelines list-versions"], "guidelines:diff": ["guidelines diff"],
+    "guidelines:save-version": ["guidelines save-version"], "guidelines:check-draft": ["guidelines check-draft"], "guidelines:run-editorial-checks": ["guidelines run-editorial-checks"],
+    "guidelines:suggest-rewrite": ["guidelines suggest-rewrite"], "guidelines:check-version": ["guidelines check-version"], "guidelines:list-languages": ["guidelines list-languages"],
+    "guidelines:set-languages": ["guidelines set-languages"], "guidelines:check-files": ["guidelines check-files"], "guidelines:diff-files": ["guidelines diff-files"],
+    "guidelines:save-files": ["guidelines save-files"], "guidelines:export-files": ["guidelines export-files"],
+    "system:deployments-status": ["system deployments status"], "system:costs-summary": ["system costs summary"], "system:corpora-status": ["system corpora status"],
+    "system:config-show": ["system config show"],
     "stories:list": ["stories list"], "references:list": ["references list"],   # ranked discovery (PPY-388a28)
 }
 # PPY-50ce3b: the automation and distribution commands are each named by their route's own words
@@ -389,13 +403,14 @@ def test_grammar_words_are_unique_plain_english_and_use_declared_groups_stages_a
 
 
 def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
-    from .command_registry import CLI_ANY, EDITORIAL, GRAMMAR, OPERATOR_WRITE
+    from .command_registry import CLI_ANY, EDITORIAL, GRAMMAR, OPERATOR_WRITE, SYSTEM_READ
 
     for verb in GRAMMAR:
         if verb.cli_function:   # a command-line command wraps an old function: it has no registered command and always writes
             assert verb.lane in (OPERATOR_WRITE, CLI_ANY) and verb.route == "" and verb.access == "write", verb.words
             continue
-        assert verb.lane in (EDITORIAL, OPERATOR_WRITE)   # knowledge concepts merge is an operator write
+        assert verb.lane in (EDITORIAL, OPERATOR_WRITE, SYSTEM_READ)   # knowledge concepts merge is an operator write; a system read is for the site's admin group
+        assert verb.lane != SYSTEM_READ or (verb.noun == "system" and verb.access == "read")
         assert verb.access == ("read" if verb.command.writes == "reads" else "write")
     assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == {"knowledge concepts merge"}
     writes = {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function}
@@ -403,6 +418,8 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
         "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
         "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept",
         "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts adopt", "knowledge concepts merge", "knowledge sections create",
+        "images generate", "images select", "images apply", "images discard", "images add-style-example", "images remove-style-example", "images upload-picture",
+        "figures localize", "figures save-variant", "guidelines save-version", "guidelines check-version", "guidelines set-languages", "guidelines save-files",
     }
     assert {"assignments create", "procedures run", "procedures wake", "procedures pause", "announcements release", "announcements set-budget", "announcements update-settings"} <= writes
     assert not {"procedures list", "procedures show-run", "monitors list", "announcements list-scheduled", "announcements show-budget", "reviews list"} & writes
@@ -438,12 +455,14 @@ def test_help_and_summaries_use_the_new_vocabulary():
 def test_every_example_guide_and_skill_command_parses():
     from importlib import resources
 
-    from .command_grammar import Run, parse_command, tokenize
+    from .command_grammar import CommandLineError, Run, parse_command, tokenize
     from .command_registry import GRAMMAR
 
     def parses(line, body=None, cli=False):
-        parsed = parse_command(tokenize(line), body=body, cli=cli)
-        return parsed
+        try:
+            return parse_command(tokenize(line), body=body, cli=cli)
+        except CommandLineError:
+            return parse_command(tokenize(line), body="Text", cli=cli)   # a command that takes the text in the body (guidelines check-draft)
 
     for verb in (verb for verb in GRAMMAR if not verb.cli_function):   # a CLI-only operator verb passes its flags through unparsed
         for example in verb.examples:
@@ -520,3 +539,77 @@ def test_no_product_text_names_a_removed_route():
                 if pattern.search(line):
                     found.append(f"{relative}:{number}: {line.strip()[:120]}")
     assert not found, "\n".join(found[:20])
+# --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) -------------------------------------------------------------------------------
+
+def test_step_b_commands_are_not_named_tools():
+    from .command_registry import GRAMMAR
+
+    step_b = [command for command in REGISTRY if command.group in ("images", "figures", "guidelines", "system")]
+    assert step_b and all(command.named_tool is False for command in step_b)
+    listed = {tool["name"] for tool in list_tools(STAFF_PRINCIPAL, staff=StaffReads(client=object()))}
+    assert not listed & {command.tool_name for command in step_b}
+    assert {verb.noun for verb in GRAMMAR} >= {"images", "figures", "guidelines", "system"}
+
+
+def test_every_built_image_and_guideline_operation_has_one_verb_and_unbuilt_ones_none():
+    from .command_registry import BY_PATH
+    from .images.generation_binding import OPERATION_METHODS
+    from .images.operations import OPERATIONS
+    from .images.profile_handlers import PROFILE_HANDLERS
+
+    built = {item.name for item in OPERATIONS if item.group in ("images", "guidelines")
+             and (item.name in PROFILE_HANDLERS or item.name in OPERATION_METHODS or item.group == "guidelines")}
+    unbuilt = {item.name for item in OPERATIONS if item.group == "images"} - built
+    assert unbuilt == {"image_brief_draft", "image_search", "image_figure_add", "image_list", "image_retry", "image_iterate", "image_unapply", "image_review", "image_review_queue"}
+    # The verb each built operation runs: image_profile_get/diff/save/history are guidelines show/diff/save-version/list-versions with --kind image.
+    VERB_OF = {"image_capabilities": "images show-capabilities", "image_prompt_preview": "images preview-prompt", "image_generate": "images generate",
+               "image_round_get": "images list-candidates", "image_candidate_get": "images show-candidate", "image_select": "images select", "image_apply": "images apply",
+               "image_discard": "images discard", "image_profile_resolve": "images resolve-style", "image_profile_init": "images draft-style",
+               "image_profile_example_add": "images add-style-example", "image_profile_example_remove": "images remove-style-example",
+               "image_profile_get": "guidelines show", "image_profile_diff": "guidelines diff", "image_profile_save": "guidelines save-version",
+               "image_profile_history": "guidelines list-versions", "guidelines_get": "guidelines show", "guidelines_resolve": "guidelines resolve",
+               "guidelines_diff": "guidelines diff", "guidelines_save": "guidelines save-version", "guidelines_history": "guidelines list-versions"}
+    assert set(VERB_OF) == built
+    assert all(tuple(words.split()) in BY_PATH for words in VERB_OF.values())
+    for name in unbuilt:
+        assert name not in VERB_OF
+
+
+def test_every_former_route_is_gone_from_the_cli_and_points_to_existing_words():
+    from papyrus.operator.help_dispatch import route_tree
+    from .command_registry import BY_PATH, FORMER_BY_WORDS
+
+    tree = route_tree()
+    mine = {words: former for words, former in FORMER_BY_WORDS.items() if words[0] in ("images", "figures", "guidelines", "ops") or words[:2] in {("editorial", "check"), ("editorial", "suggest"),
+                                                                                                                                            ("editorial", "check-version"), ("editorial", "languages")}}
+    assert len(mine) >= 60
+    for words, former in mine.items():
+        assert not any(path[:len(words)] == words for path in BY_PATH), former.old
+        for name in former.new:
+            target = tuple(name.split())
+            # A word in a group that is not in the grammar yet (stories, knowledge, messages) is checked when that group moves.
+            assert target in BY_PATH or target[0] not in {"images", "figures", "guidelines", "system"}, (former.old, name)
+    for group in ("ops", "images", "figures", "guidelines"):
+        assert group not in tree
+    assert {"check", "suggest", "check-version", "languages"}.isdisjoint(tree["editorial"]) and {"pack", "import", "policies", "check-drafts", "copy-edit", "context"} <= set(tree["editorial"])
+
+
+def test_operator_verbs_keep_every_flag_of_their_old_usage_line():
+    from papyrus.operator.command_usage import usage_for_path
+    from .command_registry import GRAMMAR
+
+    # An operator verb hands its words unparsed to the command it replaced, so no flag can be lost; its --help prints the old usage entry under the new words.
+    for verb in (verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")):
+        entry = usage_for_path(list(verb.path))
+        assert entry is not None and "papyrus " + verb.words in entry.render(), verb.words
+
+
+def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
+    from .command_registry import GRAMMAR, OPERATOR_WRITE, SYSTEM_READ
+
+    reads = [verb for verb in GRAMMAR if verb.lane == SYSTEM_READ]
+    assert {verb.words for verb in reads} == {"system deployments status", "system costs summary", "system corpora status", "system config show"}
+    assert all(verb.access == "read" and verb.command.writes == "reads" and verb.command.named_tool is False for verb in reads)
+    operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
+    assert len(operators) == 27 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
+    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild"}

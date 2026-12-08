@@ -188,9 +188,9 @@ export function cmsStagingBuildSpec(config: AmplifyAppShellSiteConfig): string {
   if (preview !== undefined) {
     preBuild.push(
       ...pythonProvisioningCommands(config),
-      `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus ops content export-published --drafts --out content-export --clean`,
+      `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus system content export-published --drafts --out content-export --clean`,
       preview.buildCommand,
-      `${CHECKOUT_AS_PAPYRUS_ROOT} papyrus ops content upload-preview --dir ${preview.baseDirectory} --prefix ${resolveStoragePreviewPrefix(config)}`,
+      `${CHECKOUT_AS_PAPYRUS_ROOT} papyrus system deployments upload-preview --dir ${preview.baseDirectory} --prefix ${resolveStoragePreviewPrefix(config)}`,
     );
     cachePaths.push(".uv-cache/**/*");
   }
@@ -218,7 +218,7 @@ export function readerBuildSpec(config: AmplifyAppShellSiteConfig): string {
         ...ciReceiptGateCommands(config),
         ...pythonProvisioningCommands(config),
         ...(readerConfig.preBuildCommands ?? []),
-        ...(readerConfig.skipContentExport ? [] : ["papyrus ops content export-published --auth guest --out content-export --clean"]),
+        ...(readerConfig.skipContentExport ? [] : ["papyrus system content export-published --auth guest --out content-export --clean"]),
       ],
       [readerConfig.buildCommand],
       readerConfig.baseDirectory,
