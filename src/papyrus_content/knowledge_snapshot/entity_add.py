@@ -146,7 +146,7 @@ def add_plan(
         plan_node = new_node_row(kind, display, STATUS_ACCEPTED, import_run_id=IMPORT_RUN_ID, corpus_id=corpus_id, now=now, reason=marks.encode())
         clash = same_kind_holder(kind, extra, rows)
         if clash is not None:
-            raise EntityReviewError(f"{clash['id']} already has one of these names; merge the two with `knowledge entities merge`.")
+            raise EntityReviewError(f"{clash['id']} already has one of these names; merge the two with `knowledge concepts merge`.")
         plan_node["aliases"] = list(extra)
         if extra:
             plan_node["changeReason"] = marks.replace(aliased_by=actor).encode()

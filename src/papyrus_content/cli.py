@@ -275,16 +275,11 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "references:process-create-accession-assignments",
         "references:process-accession-now",
         "references:review-curation",
-        "references:approve",
-        "references:reject",
         "references:request-delegation",
         "references:link",
-        "references:link-concept",
         "references:check-links",
         "stories:link-concept",
         "stories:check-links",
-        "references:set-stars",
-        "references:set-section",
         "references:list-predictions",
         "references:audit",
         "references:auto-accept",
@@ -365,8 +360,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "stories:link-story",
         "stories:suggest-links",
         "stories:suggest-associations",
-        "relations:related",
-        "relations:search",
         "stories:note",
         "stories:agent-note",
         "stories:list",
@@ -681,21 +674,12 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
     elif route == "references:process-accession-now":
         require_reference_process_runtime("references process-accession-now")
         references_accession_now(flags)
-    elif route in ("references:approve", "references:reject"):
-        from .references_commands import references_record_on_behalf_of
-        references_record_on_behalf_of(flags, action=command)
     elif route == "references:request-delegation":
         from .references_commands import references_request_delegation
         references_request_delegation(flags)
     elif route == "references:link":
         from .signed_in_concepts import references_link
         references_link(flags)
-    elif route == "references:set-stars":
-        from .references_commands import references_set_stars_on_behalf_of
-        references_set_stars_on_behalf_of(flags)
-    elif route == "references:set-section":
-        from .references_commands import references_set_section
-        references_set_section(flags)
     elif route == "references:review-curation":
         references_review_curation(flags)
     elif route == "references:list-predictions":
@@ -896,17 +880,16 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         stories_pull(flags)
     elif route == "stories:link-reference":
         stories_link_reference(flags)
-    elif route in ("stories:link-concept", "stories:check-links", "references:link-concept", "references:check-links"):
+    elif route in ("stories:link-concept", "stories:check-links", "references:check-links"):
         from . import concept_tags_commands
 
         getattr(concept_tags_commands, route.replace(":", "_").replace("-", "_"))(flags)
     elif route == "stories:link-story":
         stories_link_story(flags)
-    elif route in ("stories:suggest-links", "stories:suggest-associations", "relations:related", "relations:search"):
+    elif route in ("stories:suggest-links", "stories:suggest-associations"):
         from . import link_suggestions_commands
 
-        {"stories:suggest-links": link_suggestions_commands.stories_suggest_links, "stories:suggest-associations": link_suggestions_commands.stories_suggest_associations, "relations:related": link_suggestions_commands.relations_related,
-         "relations:search": link_suggestions_commands.relations_search}[route](flags)
+        {"stories:suggest-links": link_suggestions_commands.stories_suggest_links, "stories:suggest-associations": link_suggestions_commands.stories_suggest_associations}[route](flags)
     elif route == "stories:note":
         stories_note(flags)
     elif route == "stories:agent-note":

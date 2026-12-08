@@ -41,6 +41,10 @@ CREATE_CONCEPT_LINK_MUTATION = (
     "mutation CreateConceptLink($subjectLineageId: ID!, $objectLineageId: ID!, $note: String!) "
     "{ createConceptLink(subjectLineageId: $subjectLineageId, objectLineageId: $objectLineageId, note: $note) { ok relationId relationState outcome decision } }"
 )
+DECIDE_REFERENCE_LINK_MUTATION = (
+    "mutation DecideReferenceLink($relationId: ID!, $decision: String!, $note: String) "
+    "{ decideReferenceLink(relationId: $relationId, decision: $decision, note: $note) { ok relationId relationState outcome decision } }"
+)
 APPLY_KNOWLEDGE_REVIEW_MUTATION = (
     "mutation ApplyKnowledgeReview($patches: AWSJSON!) { applyKnowledgeReview(patches: $patches) { ok applied origin } }"
 )
@@ -137,7 +141,7 @@ REFERENCES_LINK_USAGE = (
 KNOWLEDGE_ENTITIES_LINK_USAGE = (
     "papyrus knowledge entities link --key CONCEPT --to CONCEPT --note TEXT [--dry-run]\n"
     "  Links two concepts with a related_to link and the words that say how they relate (required: the explanation is the meaning). CONCEPT is a node key,\n"
-    "  node id or lineage id (see `knowledge entities list`). One link per pair; running it again replaces the words. Writes unless --dry-run; the site\n"
+    "  node id or lineage id (see `knowledge proposals list --status all`). One link per pair; running it again replaces the words. Writes unless --dry-run; the site\n"
     "  records that the link was made from the CLI."
 )
 

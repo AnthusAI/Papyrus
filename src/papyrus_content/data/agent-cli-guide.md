@@ -92,15 +92,15 @@ papyrus references show REFERENCE_ID
 `list` prints `backend=cloud corpusKey=KEY`, then `kind status id title corpus url` rows. `--status` is `pending`, `accepted` or `rejected`; `--order` defaults to `newest`. There is **no stars filter** on `references list` (use `references search`, or `stories list --min-stars`). `show` takes the record id (`...-v1`) or the lineage id.
 
 ### Read a Reference's captured text
-**Lane:** both. **Version:** next release after 5.101 (PR for `references text`). Read only.
+**Lane:** both. Read only.
 
 ```sh
-papyrus references text --reference LINEAGE_OR_ID --limit 5000
-papyrus references text --reference LINEAGE_OR_ID --offset 5000 --limit 5000
-papyrus references text --reference LINEAGE_OR_ID --limit 0 --json
+papyrus references read-text REFERENCE_ID --length 5000
+papyrus references read-text REFERENCE_ID --offset 5000 --length 5000
+papyrus references read-text REFERENCE_ID --json
 ```
 
-Prints `reference`, `url`, `source` (how it was captured, or `edited by editor`), `captured-at`, `total-characters`, `offset` and `returned`, `truncated`, any `note:` completeness warnings, `next: --offset N` (or `end of text`), then `---` and the text slice. **Read the captured text instead of fetching the page again.** The default slice is 20000 characters; `--limit 0` reads to the end; `--json` prints the same facts with `text`, `nextOffset` and `flags`. `truncated: yes` means the capture itself was cut: the reader takes about 400 KB of a page's HTML (PDFs up to 8 MB, a larger one fails as `too_large`), so a very long filing or a script-heavy page can arrive incomplete. When it is `yes`, or a `note:` says the text stops mid-sentence, do not rely on the end of the text: use the SEC JSON endpoints below, or ask for the page to be pasted. Exit status 1 and `No captured text is stored` mean nothing was captured (a block page, a 403, or the router has not run yet: wait about five minutes after filing).
+Prints `reference`, `url`, `source` (how it was captured, or `edited by editor`), `captured-at`, `total-characters`, `offset` and `returned`, `truncated`, any `note:` completeness warnings, `next: --offset N` (or `end of text`), then `---` and the text slice. **Read the captured text instead of fetching the page again.** The default slice is 20000 characters and `--length` takes 1 to 50000; read on with the `next:` offset. `--json` prints the same facts with `text`, `nextOffset` and `flags`. `truncated: yes` means the capture itself was cut: the reader takes about 400 KB of a page's HTML (PDFs up to 8 MB, a larger one fails as `too_large`), so a very long filing or a script-heavy page can arrive incomplete. When it is `yes`, or a `note:` says the text stops mid-sentence, do not rely on the end of the text: use the SEC JSON endpoints below, or ask for the page to be pasted. `No captured text is stored` means nothing was captured (a block page, a 403, or the router has not run yet: wait about five minutes after filing).
 
 ### List and read Stories
 **Lane:** both. **Version:** any. Read only.
@@ -115,18 +115,30 @@ papyrus stories versions --story LINEAGE
 `list` prints every Story of the stage, drafts included (the Stories board shows the same ones), one line per Story, newest change first, then `stories list N of TOTAL`: `--limit` (default 50) prints the first N, so when TOTAL is larger than N, raise `--limit`. Each line is `stories list LINEAGE stage section title stars source votes bucket type words published`. The first column is the lineage id every other `stories` command takes. `type` is `article`, `post` or `untyped`. `show` prints the headline, a `signals` line, each stage move, its References by lineage id and its agent notes; `--json` prints the Story and its related Stories only.
 
 ### Concepts
-**Lane:** both. **Version:** 5.101+ for `search` and `related` (PR #1341); `entities list` any. Read only.
+**Lane:** both. Read only.
 
 ```sh
 papyrus knowledge concepts search --list
 papyrus knowledge concepts search "license plate" --limit 10
-papyrus knowledge concepts related --concept "License plate readers" --limit 10
-papyrus knowledge entities list --status accepted --limit 20
+papyrus knowledge concepts related "License plate readers" --limit 10
+papyrus knowledge proposals list --kind concept --status accepted --limit 20
 ```
 
-- `search --list` prints every accepted concept and needs no key. Free text searches by meaning and needs `OPENAI_API_KEY` set in your shell (a signed-in editor session does not carry one); name matches come first and duplicates are flagged.
-- `related` lists the concepts near one: confirmed links, aliases, and concepts that appear together on published Stories and accepted References. It finds the concept the way `link-concept` does (exact name, alias, `#hashtag` or node key) and needs no key.
-- `knowledge entities list` lists concepts with `--status generated` by default (141 on Machines on Machines); the concepts you can tag with are `--status accepted` (207 there). It cannot search by meaning; use `search`. It needs no `--actor`.
+- `search --list` prints every accepted concept. Free text matches names and aliases first, then (where the site has a concept index) by meaning; duplicates are flagged and the answer says when only names were matched.
+- `related` lists the concepts near one: confirmed links, aliases, and concepts that appear together on published Stories and accepted References. It finds the concept the way `references link-concept` does (exact name, alias, `#hashtag` or node key).
+- `knowledge proposals list` lists the concepts waiting for a decision (`--status proposed`, the default); the concepts you can tag with are `--status accepted`. It lists, it does not search: use `search`.
+
+### Review proposals
+**Lane:** both. **Writes:** approve and reject write; every write quotes the `revision` that `proposals show` printed.
+
+```sh
+papyrus knowledge proposals list --kind concept
+papyrus knowledge proposals show concept:person--ada-lovelace
+papyrus knowledge proposals approve concept:person--ada-lovelace --revision 2026-12-07T10:00:00Z
+papyrus knowledge proposals reject concept:person--ada-lovelace --revision 2026-12-07T10:00:00Z --reason "Not a person the site covers"
+```
+
+A proposal is `concept:<node key>`, `relation:<relation id>` or `cluster:<proposal id>`. `show` prints the evidence: how many mentions are confirmed, and which Stories and References mention the concept. Approving a concept confirms the mentions found for it. A stale `--revision` is refused: read it again. An agent's decision is recorded as `ai`. `knowledge concepts merge DUPLICATE --into KEY --revision R` merges a duplicate and needs operator credentials (`papyrus --auth iam`).
 
 ### Suggested links for a Story
 **Lane:** both. **Version:** 5.101+ (PR #1341). Read only.
@@ -176,7 +188,7 @@ papyrus references list --status pending --limit 10
 - If a source reports `timed out`, run the identical command again.
 - Each Reference id looks like `reference-knowledge-corpus-ai-ml-research-url-<64 hex>-v1`. Within about five minutes the router captures the text and writes the summary and the prediction.
 - `--ingestion-rationale TEXT` supplies one rationale for every item that has none (an item's own `ingestion_rationale` wins). Every item still needs a `title`: `Every source needs a title and ingestion rationale.` is the error when either is missing.
-- Capture can fail quietly: a site that refuses the request (`blocked`, `http_4xx`) leaves no text and no summary, and a script-heavy page can be cut. Check with `papyrus references text --reference ID` before you rely on a Reference.
+- Capture can fail quietly: a site that refuses the request (`blocked`, `http_4xx`) leaves no text and no summary, and a script-heavy page can be cut. Check with `papyrus references read-text ID` before you rely on a Reference.
 - **SEC filings (sec.gov):** EDGAR refuses anonymous automated requests (`Your Request Originates from an Undeclared Automated Tool`). Its rule is a declared `User-Agent` that names the requester and a contact. Never invent an address and never put a real one in a file you commit. Ask the person for a contact, or use the one configured for the site. Prefer the SEC's structured endpoints for deal terms and financials: `https://data.sec.gov/submissions/CIK##########.json` (the filing list) and `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json` (reported values), sent with that declared `User-Agent`, over reading a 300,000-character 10-K page. A filing page captured by the router is cut at about 400 KB of HTML, before the notes to the financial statements.
 - Do **not** use `references prepare-catalog` signed in: it needs a local steering config and prints `Unknown --corpus-key: ai-ml-research`.
 
@@ -187,8 +199,8 @@ papyrus references list --status pending --limit 10
 **Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus references link-concept --reference REFERENCE_ID --concept "License plate readers" --concept "Surveillance" --dry-run
-papyrus references link-concept --reference REFERENCE_ID --concept "License plate readers"
+papyrus references link-concept REFERENCE_ID --concept "License plate readers"
+papyrus references unlink-concept REFERENCE_ID --concept "License plate readers" --note "Not about it"
 papyrus stories link-concept --story LINEAGE --concept "License plate readers"
 ```
 
@@ -225,7 +237,7 @@ papyrus knowledge entities link --key CONCEPT_KEY --to OTHER_CONCEPT_KEY --note 
 ```sh
 papyrus knowledge entities add --kind organization --name "National Transportation Safety Board" --alias NTSB --alias "The NTSB" --actor ai --dry-run
 papyrus knowledge entities duplicates --kind person
-papyrus knowledge entities merge --from person--musk --into person--elon-musk --actor ai --dry-run
+papyrus knowledge concepts merge person--musk --into person--elon-musk --revision 2026-12-07T10:00:00Z --dry-run
 ```
 
 `add` creates the accepted entity or finds it, adds every `--alias`, and refuses a name that duplicates an accepted entity of the kind (it names the entity to use). When a name is also the name of an entity of another kind, or of a concept, the command tags the entity and the ones it shares the name with with the **Disambiguation** concept, in code, so do not tag by hand. `duplicates` only reads: it lists the pairs the duplicate rules catch and the `merge` command for each. `merge` supersedes the duplicate (`--from`), keeps its name and aliases on the entity that stays (`--into`) and moves its item mentions and relations; afterwards run `knowledge entities registry`, `knowledge snapshot`, then `knowledge wiki sync` (the duplicate's page is left as it is: the sync never takes a page down). The knowledge run also asks the duplicate rules before it makes or accepts an entity: a candidate that is only another spelling is linked to the entity it duplicates and its name becomes an alias; one that only looks like a duplicate is held back with a proposal for a person.
@@ -246,11 +258,12 @@ Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on 
 **Lane:** editor. **Version:** 5.100.0.
 
 ```sh
-papyrus references set-stars --reference REFERENCE_ID --stars 4 --agent "editor agent" --dry-run
+papyrus references set-rating REFERENCE_ID --version-id VERSION_ID --revision REVISION --stars 4
+papyrus references clear-rating REFERENCE_ID --version-id VERSION_ID --revision REVISION
 papyrus stories set-stars --story LINEAGE --stars 4 --agent "editor agent" --dry-run
 ```
 
-`--stars` is 1 to 5, `clear` for a Reference, `0` for a Story. The rating is recorded as the signed-in person's, with a note that it came through the CLI. It does not accept or reject.
+`--stars` is 1 to 5 (`0` for a Story); `references clear-rating` removes a Reference's rating. A Reference write quotes the `--version-id` and `--revision` that `references show` printed; a stale pair is refused. The rating is recorded as the signed-in person's, with a note that it came through the CLI. It does not accept or reject.
 
 ## Write and move a Story
 <!-- guide:write-story -->
@@ -782,12 +795,12 @@ Both group by section and Cyclotron label, not by concept cluster or Reference l
 | `timed out` / `The read operation timed out` / `GraphQL request failed: The read operation timed out` | 30 second default timeout; outcome unknown | `export PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300`, then run the identical command again |
 | `N of M sources were not confirmed` | Some creates timed out | Run the same command again; recorded sources are returned unchanged |
 | `Missing PAPYRUS_S3_VECTOR_INDEX_ARN and custom.knowledgeQuery.s3VectorIndexArn` (then a Python traceback) | `references suggest-links` needs the vector index; an editor cannot reach it | Do not retry; use `stories suggest-links` and `knowledge concepts related`, then tag with `link-concept` (PPY-b3032b) |
-| `Unsupported papyrus command: relations search` / `stories suggest-links` | The installed `papyrus` is older than 5.101 (concept names show as `relations`) | Upgrade; see `papyrus --version` |
+| `Unsupported papyrus command: stories suggest-links` | The installed `papyrus` is older than 5.101 | Upgrade; see `papyrus --version` |
 | `'x' means more than one concept; name one by its node key: a, b` | `link-concept` with a name two concepts share | Pass the node key it lists |
-| `Search by meaning needs an embedding key: OPENAI_API_KEY must be set in this shell and valid.` | Free-text `knowledge concepts search` embeds your words locally | Use `knowledge concepts search --list`, or `knowledge concepts related --concept NAME`, or export the key |
+| `No vector index is configured ... so only names were matched.` | The site has no concept index, so `knowledge concepts search` matched names and aliases only | Search by name, list with `--list`, or use `knowledge concepts related NAME` |
 | `site_update_live: refused [not_found]: No published Story with lineage id ...` | The Story has no published version | `ops content publish` first |
 | `Reference ... is pending. Nothing was written: only accepted References are shown on the page, so only those can be linked.` | `stories link-story --reference` with a pending Reference | Accept it first, or use `stories link-reference` |
-| `No concept is named 'x'. Name an existing concept, or add --create to make it.` | `references link --concept` with an unknown name | Check `knowledge entities list`, or add `--create` |
+| `No concept is named 'x'. Name an existing concept, or add --create to make it.` | `references link --concept` with an unknown name | Check `knowledge proposals list --status accepted`, or add `--create` |
 | `No concept is named 'x'. Name an existing concept by its name, alias, #hashtag or node key.` | Same, from `link-concept` / `entities link` | `link-concept` never creates; use `references link --create` for the first Reference |
 | `references link requires exactly one of --to-reference REF or --concept NAME.` | Both or neither given | Give one |
 | `--predicate must be one of related_to, cites, supports, contradicts.` | Invented a predicate | Use the closed list |
@@ -815,7 +828,7 @@ Honest rough edges. Board story **PPY-b3032b** ("Editor-session rough edges from
 | `make-catalog` output accepted as is; `prepare-catalog` signed in | Hand-edit the catalog; skip `prepare-catalog` | PPY-b3032b (2) |
 | Longer default timeout or may-have-completed reporting | `PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300` and re-run | PPY-b3032b (3) |
 | `references suggest-links` for editors; concept search without a local key | Operator only (`stories suggest-links` and `concepts related` cover editors; free-text `concepts search` needs `OPENAI_API_KEY` in the shell) | PPY-b3032b (4) |
-| Searching `knowledge entities list` | Lists by status, no search; use `knowledge concepts search --list` | PPY-b3032b (5) |
+| Searching `knowledge proposals list` | Lists by status, no search; use `knowledge concepts search --list` | PPY-b3032b (5) |
 | `references list --stars/--min-stars/--sort rank` | Use `references search` or `stories list` | PPY-b3032b (6) |
 | Source kind (`Reference.type`) and same-story grouping | Only `references link` with `related_to`, `cites`, `supports`, `contradicts` | PPY-b3032b (7), PPY-0cd359 |
 | `references link --create` makes concepts with the legacy `related_to` | Migration of legacy `related_to` concept tags to `tagged_with` is in flight; `check-links` reports the rest | PPY-b3032b (8) |

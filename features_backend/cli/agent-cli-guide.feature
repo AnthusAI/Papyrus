@@ -30,10 +30,15 @@ Feature: An agent can use the Papyrus CLI without guessing
     Then the printed text contains "NO --dry-run"
 
   Scenario: A group lists its commands with a description each
+    When an agent runs "papyrus automations --help"
+    Then the command succeeded
+    And the printed text has a line for "acknowledge" followed by its description
+
+  Scenario: A moved group's help still lists the commands that have not moved
     When an agent runs "papyrus references --help"
     Then the command succeeded
-    And the printed text has a line for "make-catalog" followed by its description
-    And the printed text says "register" is for the local pod only
+    And the printed text contains "Not yet in the new grammar"
+    And the printed text contains "papyrus references make-catalog"
 
   Scenario: A command run with no arguments prints its usage with the error
     When an agent runs "papyrus stories create" with no site and no arguments

@@ -432,6 +432,7 @@ const definitions = {
       expectedRevision: a.string().required(),
       action: a.string().required(),
       note: a.string(),
+      reasonCode: a.string(),
     })
     .returns(a.ref("ReferenceCurationActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -569,6 +570,8 @@ const definitions = {
       // calibration evidence. Recorded as actor kind `cyclotron`; refused quietly (changed false) when a person set or cleared the section.
       decisionRelationId: a.id(),
       machineReason: a.string(),
+      // The Reference's `updatedAt` as the caller read it: the change is refused as stale_revision when the Reference has moved since (papyrus references set-section).
+      expectedRevision: a.string(),
     })
     .returns(a.ref("ReferenceSectionActionResult"))
     .authorization((allow) => [
@@ -594,7 +597,9 @@ const definitions = {
   agentSetReferenceStars: a
     .mutation()
     .arguments({
-      referenceId: a.id().required(), lineageId: a.id().required(), stars: a.integer().required(), expectedRevision: a.string().required(),
+      referenceId: a.id().required(), lineageId: a.id().required(), expectedRevision: a.string().required(),
+      // 1 to 5 sets the rating; `clear: true` (with no stars) removes it (papyrus references clear-rating).
+      stars: a.integer(), clear: a.boolean(),
     })
     .returns(a.ref("ReferenceStarsActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])

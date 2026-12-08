@@ -299,7 +299,8 @@ def step_stdout_mentions(context, item):
 def step_stdout_lists_subcommands(context, group):
     output = context.last_result.stdout or ""
     assert group in output
-    assert "usage:" in output.lower() or "Usage:" in output
+    # A group that moved to the grammar (references, knowledge) prints its own help, which starts with the group's name instead of a usage line.
+    assert "usage:" in output.lower() or "Usage:" in output or output.startswith(f"papyrus {group} ")
 
 
 @then("stdout should explain that backend selection comes from project config or `--backend`")

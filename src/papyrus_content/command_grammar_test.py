@@ -58,7 +58,7 @@ def test_typed_values_are_validated_and_errors_name_the_cli_flag():
 def test_missing_required_flag_returns_the_exact_usage_line():
     missing = error("references approve r1 --version-id v1")
     assert missing.code == "missing_argument" and missing.message == "Missing --revision."
-    assert missing.usage == "papyrus references approve <id> --version-id VALUE --revision VALUE [--note VALUE]"
+    assert missing.usage == "papyrus references approve <id> --version-id VALUE --revision VALUE [--note VALUE] [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]"
     assert error("stories show").message == "Missing <id>."
     assert error("assignments list").message == "Missing --story."
 

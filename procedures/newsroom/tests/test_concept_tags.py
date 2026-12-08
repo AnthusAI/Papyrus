@@ -198,14 +198,6 @@ class CommandTests(unittest.TestCase):
             self.assertIn("is not accepted", str(failure), flag)
             self.assertEqual(site.tables.get("SemanticRelation", {}), {})
 
-    def test_the_iam_lane_needs_a_label_and_records_derived_provenance(self):
-        site = Site()
-        _out, _err, failure = self.link(site, concepts_cmd("references_link_concept"), "--reference", "reference-a", "--concept", "#voice-cloning", signed_in=False)
-        self.assertIn("--author-label is required", str(failure))
-        _out, _err, failure = self.link(site, concepts_cmd("references_link_concept"), "--reference", "reference-a", "--concept", "#voice-cloning", "--author-label", "Codex", signed_in=False)
-        self.assertIsNone(failure)
-        self.assertEqual(json.loads(next(iter(site.tables["SemanticRelation"].values()))["metadata"])["provenance"], "derived")
-
 
 def concepts_cmd(name):
     return getattr(concept_tags_commands, name)

@@ -160,10 +160,11 @@ test("describing a concept anew keeps the other review marks and drops the accep
 
 // --- 3. the review patches --------------------------------------------------------------------------------------------------
 
-function reviewStore(node: Record<string, unknown>, relation?: Record<string, unknown>) {
+function reviewStore(node: Record<string, unknown>, relation?: Record<string, unknown>, extraProposals: Array<Record<string, unknown>> = []) {
   const nodes = new Map<string, Record<string, unknown>>([[node.id as string, { ...node }]]);
   const relations = new Map<string, Record<string, unknown>>(relation ? [[relation.id as string, { ...relation }]] : []);
   const writes: Array<[string, Record<string, unknown>]> = [];
+  const proposals = new Map<string, Record<string, unknown>>(extraProposals.map((proposal) => [proposal.id as string, { ...proposal }]));
   const store: KnowledgeReviewStore = {
     getNode: async (id) => (nodes.get(id) as never) ?? null,
     updateNode: async (patch) => {
@@ -174,8 +175,13 @@ function reviewStore(node: Record<string, unknown>, relation?: Record<string, un
     updateRelation: async (patch) => {
       writes.push(["relation", patch]);
     },
+    getProposal: async (id) => (proposals.get(id) as never) ?? null,
+    updateProposal: async (patch) => {
+      writes.push(["proposal", patch]);
+      proposals.set(patch.id as string, { ...proposals.get(patch.id as string), ...patch });
+    },
   };
-  return { store, nodes, writes };
+  return { store, nodes, writes, proposals };
 }
 
 const person = { actor: "human", name: "Ryan", on: "2026-11-05" };
@@ -306,4 +312,84 @@ test("the handler checks the editor groups again on the two routes that write th
   assert.match(source, /fieldName === "createConceptLink"/);
   assert.match(source, /fieldName === "applyKnowledgeReview"/);
   assert.equal(REVIEW_MARKER, "papyrus-knowledge-review@1:");
+});
+
+// --- 4. a stale revision, a reason, and topic clusters (references and knowledge, PPY-08bb30) -------------------------------------------------------
+
+const clusterSummary = { kind: "papyrus-knowledge-cluster@1", clusterUid: "tc-1", topTerms: ["voice", "clone"], memberCount: 4, runId: "run-1", acceptedBy: null };
+const clusterRow = (extra: Record<string, unknown> = {}) => ({
+  id: "steering-proposal-cluster-tc-1", proposalKind: "topic_cluster", status: "proposed", displayName: null, updatedAt: "2026-12-01T00:00:00Z",
+  summary: JSON.stringify(clusterSummary), ...extra,
+});
+const accepted = { actor: "ai", name: null, on: "2026-12-07" };
+
+test("a patch that carries a revision is refused when the stored row has moved, and written when it has not", async () => {
+  const stored = { ...node, updatedAt: "2026-12-01T00:00:00Z" };
+  const { store, writes } = reviewStore(stored);
+  await assert.rejects(
+    applyKnowledgeReview(store, { origin: "cli", patches: [{ modelName: "SemanticNode", expected: { id: node.id, displayName: "Late", expectedUpdatedAt: "2026-11-30T00:00:00Z", updatedAt: NOW } }] }),
+    /stale_revision: The Concept changed/,
+  );
+  assert.deepEqual(writes, []);
+  await applyKnowledgeReview(store, { origin: "cli", patches: [{ modelName: "SemanticNode", expected: { id: node.id, displayName: "On time", expectedUpdatedAt: "2026-12-01T00:00:00Z", updatedAt: NOW } }] });
+  assert.equal(writes.length, 1);
+  assert.equal("expectedUpdatedAt" in writes[0][1], false, "the revision is a condition, never stored");
+  const relation = { id: "rel-9", metadata: "{}", updatedAt: "2026-12-01T00:00:00Z" };
+  await assert.rejects(
+    applyKnowledgeReview(reviewStore(node, relation).store, { origin: "cli", patches: [{ modelName: "SemanticRelation", expected: { id: "rel-9", metadata: "{}", expectedUpdatedAt: "x" } }] }),
+    /stale_revision: The relation changed/,
+  );
+});
+
+test("a decision's reason is kept on the actor, stamped with its origin, and must be plain words", async () => {
+  const withReason = { ...person, reason: "Not a topic we cover" };
+  const marks = decodeReviewMarks(stampedChangeReason(encodeReviewMarks({ rejectedBy: withReason, acceptedBy: null, descriptionEditedBy: null }), null, "cli"));
+  assert.deepEqual(marks.rejectedBy, { ...withReason, via: "cli" });
+  const kept = stampedChangeReason(encodeReviewMarks({ rejectedBy: withReason, acceptedBy: null, descriptionEditedBy: null }), encodeReviewMarks({ rejectedBy: { ...withReason, via: "newsroom" } }), "cli");
+  assert.deepEqual(decodeReviewMarks(kept).rejectedBy, { ...withReason, via: "newsroom" }, "an unchanged decision keeps the origin it already had");
+  for (const reason of ["write to ada@example.org", "x".repeat(501)]) {
+    assert.throws(() => stampedChangeReason(encodeReviewMarks({ rejectedBy: { ...person, reason } }), null, "cli"), /reason that is too long or holds an email address/);
+  }
+});
+
+test("a topic cluster is accepted or rejected, named, and stamped, and its figures cannot change", async () => {
+  const proposal = clusterRow();
+  const { store, proposals, writes } = reviewStore(node, undefined, [proposal]);
+  await applyKnowledgeReview(store, {
+    origin: "cli",
+    patches: [{ modelName: "SteeringProposal", expected: {
+      id: proposal.id, status: "accepted", displayName: "Voice cloning", reviewedAt: NOW, reviewedBy: "ai", updatedAt: NOW, expectedUpdatedAt: proposal.updatedAt,
+      summary: JSON.stringify({ ...clusterSummary, acceptedBy: accepted }),
+    } }],
+  });
+  const stored = proposals.get(proposal.id) as { status: string; displayName: string; summary: string };
+  assert.deepEqual([stored.status, stored.displayName], ["accepted", "Voice cloning"]);
+  assert.deepEqual(JSON.parse(stored.summary).acceptedBy, { ...accepted, via: "cli" });
+  assert.equal(JSON.parse(stored.summary).memberCount, 4);
+  writes.length = 0;
+  await applyKnowledgeReview(store, {
+    origin: "cli",
+    patches: [{ modelName: "SteeringProposal", expected: {
+      id: proposal.id, status: "rejected", reviewedAt: NOW, reviewedBy: "ai", updatedAt: NOW,
+      summary: JSON.stringify({ ...clusterSummary, rejectedBy: { ...accepted, reason: "Too broad" } }),
+    } }],
+  });
+  const rejected = JSON.parse((proposals.get(proposal.id) as { summary: string }).summary);
+  assert.deepEqual([rejected.rejectedBy.reason, "acceptedBy" in rejected], ["Too broad", false], "a rejection replaces the acceptance");
+  assert.equal(writes.length, 1);
+});
+
+test("a cluster review cannot change the run's figures, another key or another proposal", async () => {
+  const proposal = clusterRow();
+  const { store, writes } = reviewStore(node, undefined, [proposal, { id: "steering-proposal-other", proposalKind: "category", status: "proposed", summary: "{}" }]);
+  const review = (expected: Record<string, unknown>) => applyKnowledgeReview(store, { origin: "cli", patches: [{ modelName: "SteeringProposal", expected }] });
+  await assert.rejects(review({ id: proposal.id, summary: JSON.stringify({ ...clusterSummary, memberCount: 400 }) }), /does not change memberCount of a topic cluster's summary/);
+  await assert.rejects(review({ id: proposal.id, summary: JSON.stringify({ ...clusterSummary, sneaky: 1 }) }), /does not change sneaky/);
+  await assert.rejects(review({ id: proposal.id, description: "new words" }), /does not change description of a topic cluster/);
+  await assert.rejects(review({ id: proposal.id, status: "deleted" }), /status must be one of proposed, accepted, rejected/);
+  await assert.rejects(review({ id: proposal.id, expectedUpdatedAt: "old", status: "accepted" }), /stale_revision: The topic cluster changed/);
+  await assert.rejects(review({ id: "steering-proposal-other", status: "accepted" }), /is not a topic cluster/);
+  await assert.rejects(review({ id: "missing", status: "accepted" }), /No SteeringProposal missing/);
+  await assert.rejects(applyKnowledgeReview(store, { origin: "cli", patches: [{ modelName: "Reference", expected: { id: "x" } }] }), /SemanticNode, SemanticRelation and topic clusters/);
+  assert.deepEqual(writes, []);
 });

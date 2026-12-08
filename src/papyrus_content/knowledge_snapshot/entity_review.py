@@ -1,4 +1,4 @@
-"""Review of entities: the partial updates behind ``papyrus knowledge entities accept|reject|rename|describe``.
+"""Review of entities: the partial updates behind ``papyrus knowledge concepts adopt``, ``proposals approve|reject concept:<key>`` and ``knowledge entities rename|describe``.
 
 Pure functions over rows. A node is edited in place (same id, same lineage), so the links that point at it stay valid.
 Accepting a node also confirms its extractor links: the reviewer has said the entity is real, and only confirmed links

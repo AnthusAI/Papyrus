@@ -715,8 +715,8 @@ def categories_review_proposal(flags: list[str]) -> None:
 
     if proposal.get("proposalKind") == CLUSTER_KIND and decode_metadata(proposal.get("summary")) is not None:
         raise ValueError(
-            f"{proposal['id']} is a knowledge topic cluster: review it with `papyrus knowledge clusters accept|name|reject --uid <cluster uid> --actor ai|human`, "
-            "which records who accepted it."
+            f"{proposal['id']} is a knowledge topic cluster: review it with `papyrus knowledge proposals approve|reject cluster:<proposal id> --revision <revision>` (or `papyrus knowledge clusters name` to rename it), "
+            "which records who decided."
         )
     if proposal.get("status") in {"accepted", "rejected"}:
         print(f"categories\treview-proposal\t{proposal['id']}\t{proposal['status']}\tidempotent")

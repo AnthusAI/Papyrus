@@ -30,13 +30,13 @@ def test_layer_2_lists_verbs_under_stage_headings_with_read_and_write_tags():
     assert "  show <id>  [read]" in text and "  save-revision <id>  [write]" in text
     concepts = render_help(("knowledge", "concepts"), everything)
     assert concepts.splitlines()[0] == "papyrus knowledge concepts — Concepts that tag Stories and References."
-    assert "  search <query...>  [read]" in concepts
-    assert "  concepts search <query...>  [read]" in render_help(("knowledge",), everything)
+    assert "  search [<query...>]  [read]" in concepts
+    assert "  concepts search [<query...>]  [read]" in render_help(("knowledge",), everything)
 
 
 def test_layer_3_prints_usage_arguments_examples_and_the_tool_to_use():
     text = render_help(("references", "reject"), everything)
-    assert text.splitlines()[0] == "papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE"
+    assert text.splitlines()[0] == "papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]"
     assert text.splitlines()[1] == "[write] Run with papyrus_write. Lane: editorial."
     assert "  --note  text, required" in text and "  <id>  text, required; also --id" in text
     assert "Examples:\n  papyrus references reject ref-123" in text
@@ -65,7 +65,7 @@ def test_help_forms_are_equivalent():
 
 def test_guide_lists_topics_serves_a_topic_and_suggests_for_an_unknown_one():
     names = [topic["name"] for topic in guide_topics()]
-    assert names == sorted(names) == ["answer-reviews", "curate-references", "getting-started", "revise-story"]
+    assert names == sorted(names) == ["answer-reviews", "curate-knowledge", "curate-references", "getting-started", "revise-story"]
     assert all(topic["title"] and topic["summary"] for topic in guide_topics())
     served = guide_topic("getting-started")
     assert served["topic"] == "getting-started" and served["text"].startswith("# ")
@@ -77,7 +77,7 @@ def test_guide_lists_topics_serves_a_topic_and_suggests_for_an_unknown_one():
 
 def test_guides_and_skill_are_package_data():
     root = resources.files("papyrus_content").joinpath("data")
-    assert len(list(root.joinpath("guides").iterdir())) == 4
+    assert len(list(root.joinpath("guides").iterdir())) == 5
     skill = root.joinpath("skills", "papyrus", "SKILL.md").read_text(encoding="utf-8")
     assert skill.startswith("---\nname: papyrus\n")
     assert len(skill.splitlines()) <= 60

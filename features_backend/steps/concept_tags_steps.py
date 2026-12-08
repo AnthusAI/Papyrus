@@ -28,8 +28,11 @@ def _relations(context) -> list[dict]:
 
 
 def _tag(context, kind: str, target: str, concept: str, extra: str = "") -> None:
-    command = concept_tags_commands.stories_link_concept if kind == "story" else concept_tags_commands.references_link_concept
-    flags = ["--story" if kind == "story" else "--reference", target, "--concept", concept, *shlex.split(extra)]
+    if kind == "reference":
+        _tag_reference(context, target, concept)
+        return
+    command = concept_tags_commands.stories_link_concept
+    flags = ["--story", target, "--concept", concept, *shlex.split(extra)]
     out, err = io.StringIO(), io.StringIO()
     context.failure = None
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
@@ -41,6 +44,23 @@ def _tag(context, kind: str, target: str, concept: str, extra: str = "") -> None
         except BaseException as error:  # noqa: BLE001
             context.failure = error
     context.out, context.err = out.getvalue(), err.getvalue()
+
+
+def _tag_reference(context, target: str, concept: str) -> None:
+    """`papyrus references link-concept` is the grammar handler now: it answers with the tag row, which this prints in the tab-separated shape the Then steps read."""
+    from papyrus_content.mcp_tools import Principal, StaffReads, ToolError
+
+    context.failure = None
+    context.out = context.err = ""
+    try:
+        answer = StaffReads(context.site).reference_link_concept(Principal("staff", context.person), lineageId=target, concept=concept)
+    except ToolError as error:
+        context.failure = error
+        return
+    row = answer["concept"]
+    page = "public page" if row["publicPage"] else "no public page"
+    context.out = "\t".join(["references", "link-concept", answer["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]) + "\n"
+    context.err = f"references\tlink-concept\twarning\t{row['warning']}\n" if row.get("warning") else ""
 
 
 @given('a site with a published article "A big story", an accepted Reference, and these concepts: an accepted "Voice Cloning" with a public page, an accepted "Unpublished idea" with none, accepted "Translation" concepts of three kinds, and a rejected "Spam"')

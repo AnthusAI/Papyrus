@@ -326,7 +326,6 @@ def test_a_search_given_as_plain_words_becomes_the_registry_query_option():
 
 
 NAMED_EXCEPTIONS_TO_THE_SHARED_HANDLER = {
-    "references:show": "reads pod backends (local or cloud) through the operator transport, which has no GraphQL handler the hosted server could share",
     "reader:comment": "reader steering is MCP-only: the reader is a site visitor, never the operator CLI",
     "reader:submit": "reader steering is MCP-only: the reader is a site visitor, never the operator CLI",
 }
@@ -377,6 +376,15 @@ NEW_NAMES = {
     "reviews:list": ["reviews list"], "reviews:show": ["reviews show"], "reviews:answer": ["reviews answer"],
     "stories:request-publish": ["stories request-publish"],
     "today:show": ["today"], "sites:list": ["sites list"],
+    # --- references and knowledge (PPY-617c64, PPY-08bb30) ---
+    "references:read-text": ["references read-text"], "references:add": ["references add"], "references:clear-stars": ["references clear-rating"],
+    "references:set-section": ["references set-section"], "references:link-concept": ["references link-concept"], "references:unlink-concept": ["references unlink-concept"],
+    "knowledge:proposals-list": ["knowledge proposals list"], "knowledge:proposals-show": ["knowledge proposals show"],
+    "knowledge:proposals-approve": ["knowledge proposals approve"], "knowledge:proposals-reject": ["knowledge proposals reject"],
+    "knowledge:concepts-related": ["knowledge concepts related"], "knowledge:concepts-adopt": ["knowledge concepts adopt"], "knowledge:concepts-merge": ["knowledge concepts merge"],
+    "knowledge:sections-list": ["knowledge sections list"], "knowledge:sections-show": ["knowledge sections show"], "knowledge:sections-create": ["knowledge sections create"],
+    "knowledge:relations-list": ["knowledge relations list"],
+    # --- end references and knowledge ---
 }
 
 
@@ -385,7 +393,7 @@ def test_every_staff_command_has_a_grammar_verb_and_reader_commands_have_none():
 
     assert {command.route for command in REGISTRY if command.audience == "staff"} == set(VERBS_BY_ROUTE)
     assert not {"reader:comment", "reader:submit"} & set(VERBS_BY_ROUTE)
-    assert len(GRAMMAR) == 22
+    assert len(GRAMMAR) == 39   # 22 from step (a) and the CLI front end, plus 17 from references and knowledge (PPY-617c64, PPY-08bb30)
 
 
 def test_the_new_name_table():
@@ -409,13 +417,19 @@ def test_grammar_words_are_unique_plain_english_and_use_declared_groups_stages_a
 
 
 def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
-    from .command_registry import EDITORIAL, GRAMMAR
+    from .command_registry import EDITORIAL, GRAMMAR, OPERATOR_WRITE
 
     for verb in GRAMMAR:
-        assert verb.lane == EDITORIAL
+        assert verb.lane in (EDITORIAL, OPERATOR_WRITE)   # references and knowledge (PPY-617c64, PPY-08bb30): knowledge concepts merge is an operator write
         assert verb.access == ("read" if verb.command.writes == "reads" else "write")
+    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE} == {"knowledge concepts merge"}
     assert {verb.words for verb in GRAMMAR if verb.access == "write"} == {
-        "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish"}
+        "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
+        # --- references and knowledge (PPY-617c64, PPY-08bb30) ---
+        "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept",
+        "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts adopt", "knowledge concepts merge", "knowledge sections create",
+        # --- end references and knowledge ---
+    }
 
 
 def test_every_tool_argument_is_a_positional_a_fixed_value_or_exactly_one_flag():

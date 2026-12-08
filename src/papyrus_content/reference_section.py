@@ -22,8 +22,8 @@ ACCEPTED_FORMS = (
 )
 
 SET_SECTION_MUTATION = """
-mutation SetReferenceSection($referenceId: ID!, $sectionId: ID, $agentLabel: String) {
-  setReferenceSection(referenceId: $referenceId, sectionId: $sectionId, agentLabel: $agentLabel) {
+mutation SetReferenceSection($referenceId: ID!, $sectionId: ID, $agentLabel: String, $expectedRevision: String) {
+  setReferenceSection(referenceId: $referenceId, sectionId: $sectionId, agentLabel: $agentLabel, expectedRevision: $expectedRevision) {
     ok
     referenceId
     sectionId
@@ -124,8 +124,10 @@ def read_reference(client: Any, token: str) -> Mapping[str, Any]:
 
 
 def set_reference_section(client: Any, *, reference: Any, section: Any = None, clear: bool = False, dry_run: bool = False,
-                          agent_label: str = "") -> dict[str, Any]:
+                          agent_label: str = "", expected_revision: str | None = None) -> dict[str, Any]:
     """Set (``section``) or clear (``clear``) a Reference's section. Reads only when ``dry_run``; otherwise the site's function writes it.
+
+    ``expected_revision`` is the Reference's ``updatedAt`` as read: the site refuses the change as ``stale_revision`` when the Reference has moved since.
 
     Returns ``{ok, dryRun, changed, referenceId, lineageId, status, previousSectionId, sectionId, sectionTitle}``.
     """
@@ -154,7 +156,8 @@ def set_reference_section(client: Any, *, reference: Any, section: Any = None, c
     }
     if dry_run:
         return result
-    answer = client.graphql(SET_SECTION_MUTATION, {"referenceId": result["referenceId"], "sectionId": section_id, "agentLabel": (agent_label or "").strip() or None})
+    answer = client.graphql(SET_SECTION_MUTATION, {"referenceId": result["referenceId"], "sectionId": section_id, "agentLabel": (agent_label or "").strip() or None,
+                                                "expectedRevision": expected_revision})
     saved = answer.get("setReferenceSection")
     if not isinstance(saved, Mapping) or not saved.get("ok"):
         raise RuntimeError(f"The section was not saved for {token}.")

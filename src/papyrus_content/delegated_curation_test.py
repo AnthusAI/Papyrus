@@ -137,23 +137,3 @@ def test_a_request_without_an_agent_is_refused():
 
     with pytest.raises(ValueError, match="--agent"):
         references_request_delegation([], graphql=device_authorization_graphql([], ["pending"]))
-
-
-def test_a_decision_can_read_its_token_from_a_file_without_echoing_it(tmp_path, monkeypatch, capsys):
-    from papyrus_content import references_commands
-
-    token_file = tmp_path / "token"
-    token_file.write_text(TOKEN + "\n", encoding="utf-8")
-    sent = []
-
-    class FakeClient:
-        graphql = staticmethod(recording_graphql(sent))
-
-    monkeypatch.setattr(references_commands, "create_authoring_client", lambda: (FakeClient(), None))
-    monkeypatch.delenv("PAPYRUS_DELEGATION_TOKEN", raising=False)
-    references_commands.references_record_on_behalf_of(
-        ["--reference", "reference-1", "--on-behalf-of", "editor@example.org", "--agent", "ChatGPT",
-         "--instruction", "Approve it.", "--delegation-file", str(token_file)], action="accept")
-    (_, variables), = sent
-    assert variables["delegationToken"] == TOKEN
-    assert "secret" not in capsys.readouterr().out

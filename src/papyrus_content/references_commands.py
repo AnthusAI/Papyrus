@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -73,7 +72,6 @@ from .reference_labels import (
     resolve_reference_for_label,
 )
 from .reference_policy import normalize_reference_rejection_reason_code
-from .reference_stars import MAXIMUM_STARS, MINIMUM_STARS, validated_stars
 from .source_readiness import build_extraction_index
 from .steering import load_steering_config, require_corpus_config, require_steering_config
 
@@ -115,178 +113,9 @@ def references_review_curation(flags: list[str]) -> None:
     )
 
 
-def _uses_delegation(options: dict[str, Any]) -> bool:
-    """Delegation is optional: only a command that names a delegation (or the person it was granted by) takes that route."""
-    return any(options.get(name) is not None for name in ("delegation-file", "delegation-token", "on-behalf-of"))
-
-
 def _agent_option(options: dict[str, Any]) -> str:
     agent = options.get("agent")
     return "" if agent is None or agent is True else str(agent).strip()
-
-
-def references_record_on_behalf_of(flags: list[str], *, action: str, graphql: Any = None) -> None:
-    """papyrus references approve|reject --reference <id> [--agent <your name>] [--reason-code ...] [--note ...] [--section <newsroom section id>, accept only] [--dry-run]
-
-    Accepts or rejects as the person signed in to this CLI (papyrus login): their decision, recorded as theirs, with a plain note that it came
-    through the CLI (and --agent's name). No delegation, code or approval is needed. A rejection needs a reason: --note or --reason-code.
-
-    Optional, for anyone who uses delegations: with --delegation-file <path> (or --delegation-token, or --on-behalf-of) it records a decision
-    relayed under that delegation instead, which also needs --on-behalf-of <person's sign-in email>, --agent and --instruction "<the person's words>".
-    """
-    options = parse_options(flags)
-    if options.get("help"):
-        print(references_record_on_behalf_of.__doc__)
-        return
-    if not _uses_delegation(options):
-        _record_as_signed_in_person(options, action=action, graphql=graphql)
-        return
-    reference_id, on_behalf_of, agent_label, token = _relay_arguments(options, f"references {action}")
-    # "approve" is the word the person says; the curation action it records is "accept".
-    action = {"approve": "accept"}.get(action, action)
-    note = str(options.get("note") or "")
-    reason_code = normalize_reference_rejection_reason_code(
-        options.get("reason-code") or options.get("reasonCode"),
-        required=action == "reject" and not note.strip())
-    client, _ = create_authoring_client()
-    recorded = newsroom_reference_actions.record_delegated_curation(
-        client.graphql, reference_id=str(reference_id), action=action, delegation_token=str(token),
-        agent_label=str(agent_label), on_behalf_of=str(on_behalf_of),
-        instruction=str(options["instruction"]), note=note,
-        reason_code=reason_code or "", section_id=_section_option(options))
-    print(f"references\t{action}\t{recorded.get('referenceId')}\t{recorded.get('status')}\t"
-          f"{recorded.get('reasonCode') or ''}\ton behalf of {on_behalf_of} via {agent_label}")
-
-
-def _record_as_signed_in_person(options: dict[str, Any], *, action: str, graphql: Any = None) -> None:
-    reference_id = options.get("reference") or options.get("reference-id")
-    if not reference_id or reference_id is True:
-        raise ValueError(f"references {action} requires --reference <id>.")
-    apply = resolve_mutation_apply(options, f"references {action}")
-    action = {"approve": "accept"}.get(action, action)
-    note = "" if options.get("note") is True else str(options.get("note") or "")
-    reason_code = normalize_reference_rejection_reason_code(
-        options.get("reason-code") or options.get("reasonCode"),
-        required=action == "reject" and not note.strip())
-    section_id = _section_option(options)
-    agent_label = _agent_option(options)
-    via = f"as the signed-in person via {agent_label}" if agent_label else "as the signed-in person"
-    if not apply:
-        print(f"references\t{action}\t{reference_id}\t{via}\tdry-run: nothing sent")
-        return
-    if graphql is None:
-        graphql = create_authoring_client()[0].graphql
-    recorded = newsroom_reference_actions.review_reference_curation_as_signed_in_person(
-        graphql, reference_id=str(reference_id), action=action, note=note, reason_code=reason_code or "",
-        section_id=section_id, agent_label=agent_label)
-    print(f"references\t{action}\t{recorded.get('referenceId')}\t{recorded.get('status')}\t{recorded.get('reasonCode') or ''}\t{via}")
-
-
-def _relay_arguments(options: dict[str, Any], label: str) -> tuple[str, str, str, str]:
-    """The reference, the person, the agent and the delegation token every relayed decision names, or a message saying which are missing."""
-    reference_id = options.get("reference") or options.get("reference-id")
-    on_behalf_of = options.get("on-behalf-of")
-    agent_label = options.get("agent")
-    delegation_file = options.get("delegation-file")
-    token = (
-        options.get("delegation-token")
-        or (newsroom_reference_actions.read_delegation_token_file(str(delegation_file)) if delegation_file and delegation_file is not True else None)
-        or os.environ.get("PAPYRUS_DELEGATION_TOKEN")
-    )
-    missing = [name for name, value in (("--reference", reference_id), ("--on-behalf-of", on_behalf_of),
-                                        ("--agent", agent_label), ("--instruction", options.get("instruction")), ("--delegation-file, --delegation-token or PAPYRUS_DELEGATION_TOKEN", token))
-               if not value or value is True]
-    if missing:
-        raise ValueError(f"{label} requires {', '.join(missing)}.")
-    return str(reference_id), str(on_behalf_of), str(agent_label), str(token)
-
-
-def _stars_option(value: Any) -> int | None:
-    """``--stars 1..5`` or ``--stars clear``, with the ``setReferenceStars`` rules (``reference_stars``)."""
-    if value is None or value is True:
-        raise ValueError("references set-stars requires --stars 1 to 5, or --stars clear to remove the rating.")
-    text = str(value).strip().lower()
-    if text in {"clear", "none"}:
-        return None
-    try:
-        return validated_stars(int(text))
-    except ValueError:
-        raise ValueError(f"--stars must be a whole number from {MINIMUM_STARS} to {MAXIMUM_STARS}, or clear.") from None
-
-
-def references_set_stars_on_behalf_of(flags: list[str], *, graphql: Any = None) -> None:
-    """papyrus references set-stars --reference <id> --stars <1-5|clear> [--agent <your name>] [--dry-run]
-
-    Rates as the person signed in to this CLI (papyrus login): their rating, recorded as theirs, with a plain note that it came through the CLI
-    (and --agent's name). No delegation, code or approval is needed. It does not change the Reference's accept or reject, and it writes unless
-    you pass --dry-run, which checks the arguments and prints what would be sent without contacting the Newsroom.
-
-    Optional, for anyone who uses delegations: with --delegation-file <path> (or --delegation-token, or --on-behalf-of) it files the rating
-    relayed under that delegation instead, which also needs --on-behalf-of <person's sign-in email>, --agent and --instruction "<the person's words>".
-    """
-    options = parse_options(flags)
-    if options.get("help"):
-        print(references_set_stars_on_behalf_of.__doc__)
-        return
-    apply = resolve_mutation_apply(options, "references set-stars")
-    if not _uses_delegation(options):
-        reference_id = options.get("reference") or options.get("reference-id")
-        if not reference_id or reference_id is True:
-            raise ValueError("references set-stars requires --reference <id>.")
-        stars = _stars_option(options.get("stars"))
-        agent_label = _agent_option(options)
-        shown = "clear" if stars is None else str(stars)
-        via = f"as the signed-in person via {agent_label}" if agent_label else "as the signed-in person"
-        if not apply:
-            print(f"references\tset-stars\t{reference_id}\t{shown}\t{via}\tdry-run: nothing sent")
-            return
-        if graphql is None:
-            graphql = create_authoring_client()[0].graphql
-        recorded = newsroom_reference_actions.set_reference_stars_as_signed_in_person(
-            graphql, reference_id=str(reference_id), stars=stars, agent_label=agent_label)
-        print(f"references\tset-stars\t{recorded.get('referenceId')}\t{'clear' if recorded.get('stars') is None else recorded.get('stars')}\t"
-              f"{recorded.get('status') or ''}\t{via}")
-        return
-    reference_id, on_behalf_of, agent_label, token = _relay_arguments(options, "references set-stars")
-    stars = _stars_option(options.get("stars"))
-    shown = "clear" if stars is None else str(stars)
-    if not apply:
-        print(f"references\tset-stars\t{reference_id}\t{shown}\ton behalf of {on_behalf_of} via {agent_label}\tdry-run: nothing sent")
-        return
-    if graphql is None:
-        graphql = create_authoring_client()[0].graphql
-    recorded = newsroom_reference_actions.record_delegated_stars(
-        graphql, reference_id=reference_id, stars=stars, delegation_token=token, agent_label=agent_label,
-        on_behalf_of=on_behalf_of, instruction=str(options["instruction"]))
-    print(f"references\tset-stars\t{recorded.get('referenceId')}\t{'clear' if recorded.get('stars') is None else recorded.get('stars')}\t"
-          f"{recorded.get('status') or ''}\ton behalf of {on_behalf_of} via {agent_label}")
-
-
-def references_set_section(flags: list[str], *, client: Any = None) -> None:
-    """papyrus references set-section --reference <lineage id> (--section <name|slug|publication#slug> | --clear) [--agent <your name>] [--dry-run] [--json]
-
-    Changes only the Reference's section and records who changed it and when. The acceptance, its note, the feedback and the star rating are not touched,
-    so there is nothing to approve again. A section is named by display name, slug (for example security) or the qualified form machines-on-machines#security;
-    an unknown or disabled one is an error that lists the accepted forms and the sections available. --clear removes the section. It writes unless you pass
-    --dry-run, which reads the Reference and the sections, prints the change it would make, and writes nothing. Run it signed in (papyrus login, editor or admin)
-    or with an operator's AWS credentials (PAPYRUS_GRAPHQL_AUTH=iam).
-    """
-    from .reference_section import format_line, set_reference_section
-
-    options = parse_options(flags)
-    if options.get("help"):
-        print(references_set_section.__doc__)
-        return
-    apply = resolve_mutation_apply(options, "references set-section")
-    if client is None:
-        client = create_authoring_client()[0]
-    result = set_reference_section(
-        client, reference=options.get("reference") or options.get("reference-id"), section=options.get("section"),
-        clear=parse_boolean_option(options.get("clear"), False, "--clear"), dry_run=not apply, agent_label=_agent_option(options))
-    if parse_boolean_option(options.get("json"), False, "--json"):
-        print(json.dumps(result, indent=2, sort_keys=True))
-    else:
-        print(format_line(result))
 
 
 DELEGATION_REQUEST_POLL_INTERVAL_SECONDS = 5.0

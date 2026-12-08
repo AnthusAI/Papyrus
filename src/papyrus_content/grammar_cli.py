@@ -16,7 +16,7 @@ import sys
 from typing import Any, Callable, TextIO
 
 from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, usage_line
-from .command_registry import CLI_GROUPS, EDITORIAL, FORMER_FIRST_WORDS, LEGACY_ROUTE_WORDS, OPERATOR_WRITE, TEXT_RENDERERS, Verb
+from .command_registry import CLI_GROUPS, EDITORIAL, FORMER_BY_WORDS, FORMER_FIRST_WORDS, LEGACY_ROUTE_WORDS, OPERATOR_WRITE, TEXT_RENDERERS, Verb
 from .grammar_help import NOT_YET_MOVED, guide_topic, guide_topics, render_help
 
 CLI_ONLY_FLAGS = ("--json", "--body-file")
@@ -59,8 +59,12 @@ def claims(args: list[str]) -> bool:
         words = [word for word in args if word not in CLI_ONLY_FLAGS]
     if not words:
         return True
-    if (words[0], words[1] if len(words) > 1 else "") in LEGACY_ROUTE_WORDS:
+    # --- references and knowledge (PPY-617c64, PPY-08bb30): a removed three-word command is the grammar's to explain; a legacy route may be two or three words ---
+    if tuple(words[:3]) in FORMER_BY_WORDS and len(words) >= 3:
+        return True
+    if (words[0], words[1] if len(words) > 1 else "") in LEGACY_ROUTE_WORDS or (len(words) > 2 and (words[0], f"{words[1]} {words[2]}") in LEGACY_ROUTE_WORDS):
         return False
+    # --- end references and knowledge ---
     return words[0] in GUIDE_WORDS | CLI_GROUPS | FORMER_FIRST_WORDS
 
 
@@ -79,7 +83,7 @@ def _legacy_help_words(words: list[str]) -> list[str] | None:
     """For ``help <words>`` naming a group that has not moved (or one of a moved group's legacy routes): the old dispatch's help line, else None."""
     if not words or words[0] != "help" or len(words) < 2:
         return None
-    if words[1] not in CLI_GROUPS or (words[1], words[2] if len(words) > 2 else "") in LEGACY_ROUTE_WORDS:
+    if words[1] not in CLI_GROUPS or (words[1], words[2] if len(words) > 2 else "") in LEGACY_ROUTE_WORDS or (len(words) > 3 and (words[1], f"{words[2]} {words[3]}") in LEGACY_ROUTE_WORDS):
         return [*words[1:], "--help"]
     return None
 

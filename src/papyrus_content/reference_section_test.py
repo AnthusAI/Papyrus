@@ -1,13 +1,10 @@
-"""papyrus references set-section and the MCP tool reference_set_section: one operation, section only (PPY-b5cb8e)."""
-import contextlib
+"""papyrus references set-section (the handler `reference_set_section` over this library) and the older MCP tool table: one operation, section only (PPY-b5cb8e)."""
 import copy
-import io
-import json
 
 import pytest
 
 from papyrus_content.reference_section import DESCRIPTIONS, TOOLS, SectionError, call_tool, resolve_section, set_reference_section
-from papyrus_content.references_commands import references_set_section
+from papyrus_content.reference_section import format_line
 
 SECTIONS = [
     {"id": "machines-on-machines#security", "title": "Security", "shortTitle": "Security", "enabled": True, "enabledStatus": "enabled", "sortOrder": 1},
@@ -70,8 +67,8 @@ def test_changing_the_section_leaves_the_vote_the_feedback_and_the_rating_identi
     set_reference_section(client, reference="ref", section="security", agent_label="Claude")
     assert client.vote_view() == before
     (query, variables), = client.sent
-    assert "setReferenceSection" in query and set(variables) == {"referenceId", "sectionId", "agentLabel"}
-    assert variables == {"referenceId": "ref-v2", "sectionId": "machines-on-machines#security", "agentLabel": "Claude"}
+    assert "setReferenceSection" in query and set(variables) == {"referenceId", "sectionId", "agentLabel", "expectedRevision"}
+    assert variables == {"referenceId": "ref-v2", "sectionId": "machines-on-machines#security", "agentLabel": "Claude", "expectedRevision": None}
     assert client.rows["ref-v2"]["curationSectionUpdatedBy"] and client.rows["ref-v2"]["curationSectionUpdatedAt"]
 
 
@@ -136,24 +133,29 @@ def test_the_same_section_again_reports_unchanged():
     assert set_reference_section(client, reference="ref", section="security")["changed"] is False
 
 
-def test_the_cli_prints_a_line_and_json_and_dry_run_sends_nothing(capsys):
+def test_the_result_prints_as_a_line_and_dry_run_sends_nothing():
     client = FakeClient()
-    references_set_section(["--reference", "ref", "--section", "security", "--dry-run"], client=client)
-    assert "dry-run: nothing sent" in capsys.readouterr().out and client.sent == []
-    references_set_section(["--reference", "ref", "--section", "security", "--agent", "Claude"], client=client)
-    assert "machines-on-machines#security\tchanged" in capsys.readouterr().out
-    references_set_section(["--reference", "ref", "--clear", "--json"], client=client)
-    printed = json.loads(capsys.readouterr().out)
-    assert printed["sectionId"] is None and printed["ok"] is True
+    dry = set_reference_section(client, reference="ref", section="security", dry_run=True)
+    assert "dry-run: nothing sent" in format_line(dry) and client.sent == []
+    changed = set_reference_section(client, reference="ref", section="security", agent_label="Claude")
+    assert "machines-on-machines#security\tchanged" in format_line(changed)
+    cleared = set_reference_section(client, reference="ref", clear=True)
+    assert cleared["sectionId"] is None and cleared["ok"] is True
 
 
-def test_the_mcp_tool_returns_what_the_cli_prints_as_json():
-    cli_client, mcp_client = FakeClient(), FakeClient()
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        references_set_section(["--reference", "ref", "--section", "machines-on-machines#security", "--json"], client=cli_client)
-    assert call_tool(mcp_client, {"lineageId": "ref", "section": "machines-on-machines#security"}) == json.loads(out.getvalue())
-    assert cli_client.sent == mcp_client.sent and cli_client.rows == mcp_client.rows
+def test_the_revision_the_caller_read_travels_with_the_change():
+    client = FakeClient()
+    set_reference_section(client, reference="ref", section="security", expected_revision="2026-12-07T10:00:00Z")
+    assert client.sent[-1][1]["expectedRevision"] == "2026-12-07T10:00:00Z"
+    set_reference_section(client, reference="ref", clear=True)
+    assert client.sent[-1][1]["expectedRevision"] is None
+
+
+def test_the_mcp_tool_returns_what_the_library_returns():
+    library_client, mcp_client = FakeClient(), FakeClient()
+    expected = set_reference_section(library_client, reference="ref", section="machines-on-machines#security")
+    assert call_tool(mcp_client, {"lineageId": "ref", "section": "machines-on-machines#security"}) == expected
+    assert library_client.sent == mcp_client.sent and library_client.rows == mcp_client.rows
 
 
 def test_the_mcp_tool_reports_errors_and_dry_runs_and_is_described():

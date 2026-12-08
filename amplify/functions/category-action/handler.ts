@@ -733,6 +733,10 @@ async function setReferenceSection(event: Parameters<ReferenceSectionHandler>[0]
   const requestedSectionId = normalizeOptionalString(event.arguments.sectionId);
   const decisionRelationId = normalizeOptionalString((event.arguments as { decisionRelationId?: string | null }).decisionRelationId);
   const reference = await getRequiredRecord(client.models.Reference, referenceId, "Reference");
+  const expectedRevision = normalizeOptionalString((event.arguments as { expectedRevision?: string | null }).expectedRevision);
+  if (expectedRevision && (reference.updatedAt !== expectedRevision || reference.versionState !== "current")) {
+    throw new Error("stale_revision: The Reference changed. Read it again and retry with the new revision.");
+  }
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
   const previousSectionId = normalizeOptionalString(reference.curationSectionId);
   const previousKind = normalizeOptionalString((reference as { curationSectionActorKind?: string | null }).curationSectionActorKind);
@@ -828,8 +832,10 @@ async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandl
   const referenceId = normalizeRequiredString(event.arguments.referenceId, "referenceId");
   const lineageId = normalizeRequiredString(event.arguments.lineageId, "lineageId");
   const expectedRevision = normalizeRequiredString(event.arguments.expectedRevision, "expectedRevision");
+  const clear = (event.arguments as { clear?: boolean | null }).clear === true;
   const stars = normalizeReferenceStars(event.arguments.stars);
-  if (stars === null) throw new Error("stars must be an integer from 1 to 5");
+  if (clear && stars !== null) throw new Error("Give stars or clear, not both.");
+  if (!clear && stars === null) throw new Error("stars must be an integer from 1 to 5");
   const reference = await getRequiredRecord(client.models.Reference, referenceId, "Reference");
   if (reference.lineageId !== lineageId || reference.versionState !== "current" || reference.updatedAt !== expectedRevision) {
     throw new Error("stale_revision: The Reference changed. Refresh the card and try again.");
@@ -851,7 +857,7 @@ async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandl
   );
   await requireDecisionOnCurrentVersion(client, lineageId, referenceId);
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
-  if (status === "pending") {
+  if (stars !== null && status === "pending") {
     const accepted = await reviewReferenceCuration(
       { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars) } } as unknown as Parameters<ReferenceCurationHandler>[0],
       null, { lineageId, expectedRevision: now },
@@ -1337,6 +1343,14 @@ async function applyKnowledgeReviewAction(event: Parameters<ApplyKnowledgeReview
     },
     updateRelation: async (patch) => {
       await requireDataResult(client.models.SemanticRelation.update(patch as any), "update SemanticRelation");
+    },
+    getProposal: async (id) => {
+      const response = await client.models.SteeringProposal.get({ id });
+      assertNoDataErrors(response.errors, "get SteeringProposal");
+      return (response.data as any) ?? null;
+    },
+    updateProposal: async (patch) => {
+      await requireDataResult(client.models.SteeringProposal.update(patch as any), "update SteeringProposal");
     },
   };
   return applyKnowledgeReview(store, { patches: event.arguments.patches, origin: editOriginOfIdentity(event.identity) });

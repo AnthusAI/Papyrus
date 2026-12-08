@@ -150,7 +150,7 @@ When `wiki.suggestForm` is set, the footer of every wiki page shows `Updated <da
 
 ```bash
 papyrus knowledge publish-run --run-dir ./run --apply        # entities from a workstation run
-papyrus knowledge entities accept --key maker--acme-loom
+papyrus knowledge proposals approve concept:maker--acme-loom --revision <revision>
 papyrus knowledge entities describe --key maker--acme-loom --text "..." --reviewed
 papyrus knowledge wiki sync --beats-category-set <set id> --topic-sections posts --apply
 papyrus knowledge wiki publish --all-drafts --actor ai --apply

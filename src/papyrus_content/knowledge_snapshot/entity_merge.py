@@ -1,6 +1,6 @@
-"""Merge two entities that are one thing: ``papyrus knowledge entities merge --from KEY --into KEY --actor ai|human``.
+"""Merge two entities that are one thing: ``papyrus knowledge concepts merge DUPLICATE --into KEY --revision REVISION`` (operator credentials).
 
-``--from`` is the duplicate, ``--into`` the entity that stays. Like ``retype`` (``entity_retype.py``) it migrates rather than edits, because the keys and ids
+The first word is the duplicate, ``--into`` the entity that stays. Like ``retype`` (``entity_retype.py``) it migrates rather than edits, because the keys and ids
 of both nodes derive from their names:
 
 * the duplicate is superseded (``versionState`` and ``status`` ``superseded``): no longer current, never resolved by a later import, left out of the

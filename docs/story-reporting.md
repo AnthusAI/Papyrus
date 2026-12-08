@@ -569,20 +569,26 @@ as theirs (a human vote the Cyclotron learns from), with no delegation, code or 
 editor and admin groups may do it (checked in the schema and again in the handler).
 
 ```bash
-papyrus references approve --reference <record id> --agent Claude
-papyrus references reject --reference <record id> --agent Claude --note "<why, in the person's words>"
-papyrus references set-stars --reference <record id> --stars 1-5|clear --agent Claude
+papyrus references show <lineage id>        # prints the version-id and revision the writes must quote
+papyrus references approve <lineage id> --version-id <version-id> --revision <revision> --note "<why, in the person's words>"
+papyrus references reject <lineage id> --version-id <version-id> --revision <revision> --note "<why, in the person's words>" --reason-code out_of_scope
+papyrus references set-rating <lineage id> --version-id <version-id> --revision <revision> --stars 1-5
+papyrus references clear-rating <lineage id> --version-id <version-id> --revision <revision>
 ```
 
-Each writes unless you pass `--dry-run`. A rejection needs a reason: `--note` or `--reason-code`.
+Each writes at once, conditional on the `--version-id` and `--revision` `references show` printed: a Reference that changed since is refused as a stale revision, so read it again and retry.
+A rejection needs a reason: `--note`; `--reason-code` files it under a standard reason.
 `--agent` is optional. Where the action came from is kept as a plain note, never a gate: the person's
 name gets ` via cli (Claude)` (or ` via signed-in` when the site has not named a separate CLI client or the
 token's client cannot be read) in `curationStatusUpdatedBy` and `starRatedBy`. Newsroom actions carry no note.
 
-Delegation (below) is optional and not the normal path. It still works for anyone who uses it, and the
-commands take it only when you pass `--delegation-file`, `--delegation-token` or `--on-behalf-of`.
+Delegation (below) is retired as a command-line path (PPY-617c64): `references approve`, `reject` and `set-rating` no longer take `--delegation-file`, `--delegation-token` or
+`--on-behalf-of`. The Newsroom's delegation routes and `papyrus references request-delegation` remain until a follow-up removes them.
 
 ## Approving a Reference on a person's behalf
+
+> Retired as a command-line path (PPY-617c64). The commands below are kept as the record of how the Newsroom's relay route (`recordDelegatedCuration`, `recordDelegatedStars`)
+> was used; the command line no longer calls it. Approve, reject and rate as the signed-in person with the commands above.
 
 Until a deployment includes the delegation mutations, an agent that runs
 `papyrus references review-curation` changes a Reference's admission status, but
@@ -602,12 +608,7 @@ judgment never becomes a label this way.
 2. Record their decision. The token can be passed as `--delegation-token` or as
    `PAPYRUS_DELEGATION_TOKEN`:
 
-   ```bash
-   papyrus references approve --reference <record id> --on-behalf-of <person's sign-in email> \
-     --agent <your name> --instruction "<the person's exact words>" --note "<their reason>"
-   papyrus references reject --reference <record id> --on-behalf-of <person's sign-in email> \
-     --agent <your name> --instruction "<the person's exact words>" --reason-code out_of_scope --note "<their reason>"
-   ```
+   (The command-line relay, `references approve|reject --on-behalf-of ... --delegation-file ...`, is retired; see above.)
 
 3. The `recordDelegatedCuration` mutation checks the token (unexpired,
    unrevoked, granted to your agent name, granted by the person you named), then
@@ -684,18 +685,12 @@ editor's own `papyrus login` session asks the same way, with no AWS login:
 
 ```bash
 papyrus references request-delegation --agent Claude --hours 2 --wait
-papyrus references approve --reference <record id> --on-behalf-of <person's sign-in email> \
-  --agent Claude --instruction "<the person's exact words>" --delegation-file <path>
-papyrus references set-stars --reference <record id> --stars 4 --on-behalf-of <person's sign-in email> \
-  --agent Claude --instruction "<the person's exact words>" --delegation-file <path>
 ```
 
-`references set-stars` records a star rating the person gave, with the rules of the Newsroom's own
-rating (`setReferenceStars`, `reference_stars`): a whole number from 1 to 5, or `--stars clear` to
-remove it, the newest rating wins, and it never changes the accept or reject. Like the other
-mutation commands it writes unless you pass `--dry-run`; `--dry-run` and `--help` check the
-arguments and send nothing. A relayed rating is filed as `<person> via <agent> (delegation <id>)`,
-never as the person's own rating (`starRatedBy`).
+The relay forms of `references approve` and `references set-rating` (the ones that took `--on-behalf-of` and a delegation file) are retired. A rating the person gave is
+`references set-rating` (1 to 5) or `references clear-rating`, with the rules of the Newsroom's own rating
+(`agentSetReferenceStars`): the newest rating wins, and it never changes the accept or reject. A relayed rating was
+filed as `<person> via <agent> (delegation <id>)`, never as the person's own rating (`starRatedBy`).
 
 **The person's approval stays the gate.** In this lane the agent's session is the editor's own, so
 "who is signed in" cannot tell a request from an approval. What tells them apart is the Cognito
