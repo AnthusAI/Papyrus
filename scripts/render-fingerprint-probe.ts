@@ -1,6 +1,6 @@
 // Computes the deploy token of the post-deploy render for a described site, and the properties the render's custom resource gets with it.
 // Usage: tsx scripts/render-fingerprint-probe.ts '<json: {code | release, files: {path: text}, publication, plugins, environment, sharedTier?, buildId?}>'
-// `release` ({version, code, shipHash?}) stands for a published Papyrus package a consumer site builds in package mode: a checkout whose handler is `code`,
+// `release` ({version, code, shipHash?}) stands for a published Papyrus package a consumer site builds in package mode: a checkout whose deploy render runs `code`,
 // packaged at `version` with the render-code hash shipped in it (unless shipHash is false), and the code part of the fingerprint is read from that package.
 // Prints {token, properties}. The files are written into a fresh directory and bundled as the site's files, as the site backend does.
 import fs from "node:fs";
@@ -25,14 +25,21 @@ try {
   if (input.release !== undefined) {
     const checkout = path.join(directory, "checkout");
     const pkg = path.join(directory, "package");
-    for (const [relative, text] of [
-      ["amplify/functions/content-actions/handler.py", input.release.code],
-      ["amplify/functions/content-actions/requirements.txt", "PyYAML\n"],
-      ["src/papyrus_content/projection.py", "PROJECTION = 1\n"],
-      ["src/papyrus_knowledge_query/query.py", "QUERY = 1\n"],
-    ]) {
+    // A small Papyrus checkout: the handler's deploy render calls the render entry module, which imports `render`; `commands` is a module the render never imports.
+    // `release.code` is a line of the deploy render's own function in the handler; `release.files` ({path under src: text}) adds or replaces modules.
+    for (const [relative, text] of Object.entries({
+      "amplify/functions/content-actions/handler.py": `from papyrus_content.projection.deploy_render import deploy_render\nfrom papyrus_content.commands import run_command\n\n\ndef run_deploy_render(client):\n    ${input.release.code}\n    return deploy_render(client)\n\n\ndef run_other_task(client):\n    return run_command(client)\n`,
+      "amplify/functions/content-actions/requirements.txt": "PyYAML\n",
+      "src/papyrus_content/__init__.py": "",
+      "src/papyrus_content/projection/__init__.py": "",
+      "src/papyrus_content/projection/deploy_render.py": "from ..render import render\n\n\ndef deploy_render(client):\n    return render(client)\n",
+      "src/papyrus_content/render.py": "def render(client):\n    return 1\n",
+      "src/papyrus_content/commands.py": "def run_command(client):\n    return 1\n",
+      "src/papyrus_knowledge_query/__init__.py": "",
+      ...Object.fromEntries(Object.entries((input.release.files ?? {}) as Record<string, string>).map(([name, text]) => [`src/${name}`, text])),
+    })) {
       fs.mkdirSync(path.dirname(path.join(checkout, relative)), { recursive: true });
-      fs.writeFileSync(path.join(checkout, relative), text);
+      fs.writeFileSync(path.join(checkout, relative), String(text));
     }
     fs.mkdirSync(pkg, { recursive: true });
     fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ version: input.release.version }));
