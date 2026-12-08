@@ -16,7 +16,7 @@ def given_story(context):
     context.spime_rows = [
         dict(kind="correction", occurredAt="2026-12-10T09:00:00.000Z", eventKey="2026-12-10T09:00:00.000Z#correct-1",
              operationId="correct-1", visibility="public", previousPublishedVersionId="v1", publishedVersionId="v4",
-             affectedVersionIds=["v1"], publicReason="The approved expenditure was verified.", publicApprovalLabel=None,
+             affectedVersionIds=["v1"], affectedVersionNumbers=[1], publicReason="The approved expenditure was verified.", publicApprovalLabel=None,
              publicEvidence=[{"label": "Town budget", "url": "https://town.example/budget"}],
              provenance={"actorKind": "agent", "executionMode": "autonomous", "agentProduct": "Recorder", "agentVendor": "Studio",
                          "modelName": "Editor", "modelVersionStatus": "unavailable", "actorSub": "private-principal"}),
@@ -62,12 +62,34 @@ def project(context, *, include):
     if getattr(context, "reused_picture", False):
         versions["v4"] = dataclasses.replace(versions["v4"],
             media={"assets/after.jpg": SpimeMedia("photo1", "/another-copy/historical.webp")})
+    if getattr(context, "night_cover", False):
+        from papyrus_content.projection.spimes import published_spime_version
+        for number, side in ((1, "old"), (4, "new")):
+            versions[f"v{number}"] = published_spime_version({
+                "versionNumber": number, "headline": "Town project", "bodyMarkus": "The same text.",
+                "metadata": {"frontMatterYaml": f"cover: same-day.webp\ncoverDark: {side}-night.webp"}},
+                media={"same-day.webp": SpimeMedia("day", "/history/day.webp"),
+                       f"{side}-night.webp": SpimeMedia(side, f"/history/{side}.webp")})
+    if getattr(context, "repeated_paragraph", False):
+        from papyrus_content.projection.spimes import withdrawn_text_hashes
+        first = dataclasses.replace(versions["v1"], body_markus="The confidential source was **Alice Gray**.")
+        corrected = dataclasses.replace(versions["v4"], body_markus="The source requested anonymity.")
+        context.spime_rows.append({"kind": "suppression", "suppressedTextHashes": list(withdrawn_text_hashes(first, corrected))})
+        versions.update(v1=first, v4=corrected, v5=dataclasses.replace(corrected, number=5, body_markus="The confidential source was *Alice Gray*."))
+        context.spime_rows.append(dict(kind="revision_published", visibility="public", operationId="later", occurredAt="2026-12-18T12:00:00Z",
+                                       previousPublishedVersionId="v4", publishedVersionId="v5"))
+    snapshots = {}
+    if getattr(context, "same_item_id", False):
+        snapshots = {("one", "old-snapshot"): versions["v1"], ("one", "new-snapshot"): versions["v4"]}
+        row = context.spime_rows[0]
+        row.update(previousPublishedVersionId="one", publishedVersionId="one", previousSnapshotId="old-snapshot", publishedSnapshotId="new-snapshot",
+                   versionProvenance=row["provenance"], provenance={"actorKind": "person", "publicDisplayName": "Town desk"})
     reads = []
     def load_version(version_id):
         reads.append(version_id)
         return versions[version_id]
     def load_spime(story):
-        return build_public_spime(story, context.spime_rows, rollout_at="2026-12-08T10:00:00.000Z", load_version=load_version)
+        return build_public_spime(story, context.spime_rows, rollout_at="2026-12-08T10:00:00.000Z", load_version=load_version, load_snapshot=lambda ref, snap: snapshots[(ref, snap)])
     index = dataclasses.replace(index, items=(summary,), load_spime=load_spime)
     live = dataclasses.replace(source.load_item(summary.item_id), summary=summary)
     result = StandardMarkusProjector.from_static_directory(site.static, environ=site.environ).item_pages(live, index)
@@ -118,6 +140,7 @@ def redacted(context):
     for secret in ("$1.5 million", "old.webp", "Old estimate"):
         assert secret not in context.public_html
     assert "v1" not in context.spime_reads
+    assert "Affected: Version 1" in context.spime_page.text_content()
 
 
 @then("the compact history links to the correction and omits the expanded comparison")
@@ -156,3 +179,39 @@ def missing_media(context):
 def unavailable_image(context):
     assert "Historical picture unavailable." in context.spime_page.text_content()
     assert "https://media.example/changes.jpg" not in context.public_html
+
+@given("only the night variant of the published cover has changed")
+def night_cover(context):
+    context.night_cover = True
+
+
+@then("both versions retain their night cover and the same day illustration")
+def two_night_covers(context):
+    for label, source in (("before", "old"), ("after", "new")):
+        side = context.spime_page.xpath(f'//section[@class="spime-{label}"]')[0]
+        assert side.xpath(f'.//picture/source[@srcset="/history/{source}.webp"]')
+        assert side.xpath('.//picture//img[@src="/history/day.webp"]')
+        assert "The same text." not in side.text_content()
+
+@given("a later snapshot repeats a paragraph removed by the suppression decision")
+def repeated_paragraph(context):
+    context.repeated_paragraph = True
+
+
+@then("the later comparison also withholds that paragraph")
+def all_paragraphs_withheld(context):
+    assert "Alice" not in context.public_html
+    assert context.spime_page.xpath('//*[@id="spime-later"]//*[text()="Historical material withheld."]')
+
+
+@given("the two snapshots share an item identifier and a person published an AI edit")
+def two_snapshots(context):
+    context.same_item_id = True
+
+
+@then("the comparison reads both exact snapshots and credits publication and editing separately")
+def has_edit_credit(context):
+    has_comparison(context)
+    assert "Human editor · Town desk" in context.spime_page.text_content()
+    assert "Edited by Autonomous AI · Studio · Recorder" in context.spime_page.text_content()
+    assert "one" not in context.spime_reads

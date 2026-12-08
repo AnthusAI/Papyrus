@@ -38,3 +38,21 @@ Feature: A reader can inspect a story's public provenance
     And the historical cover has no retained rendition
     When its publisher projects the detailed history and updated date on the article
     Then the comparison identifies the unavailable image and does not request the live URL
+
+  Scenario: A night edition changes only its cover illustration
+    Given an existing article whose project cost was corrected after history rollout
+    And only the night variant of the published cover has changed
+    When its publisher projects the detailed history and updated date on the article
+    Then both versions retain their night cover and the same day illustration
+
+  Scenario: Later versions reuse an earlier confidential paragraph with different emphasis
+    Given an existing article whose project cost was corrected after history rollout
+    And a later snapshot repeats a paragraph removed by the suppression decision
+    When its publisher projects the detailed history and updated date on the article
+    Then the later comparison also withholds that paragraph
+
+  Scenario: One public item identifier refers to different immutable publication snapshots
+    Given an existing article whose project cost was corrected after history rollout
+    And the two snapshots share an item identifier and a person published an AI edit
+    When its publisher projects the detailed history and updated date on the article
+    Then the comparison reads both exact snapshots and credits publication and editing separately

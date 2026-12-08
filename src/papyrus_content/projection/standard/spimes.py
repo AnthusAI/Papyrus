@@ -19,6 +19,7 @@ from .components import esc, shown_date
 
 STYLESHEET = "css/papyrus-spime.css"
 DEFAULTS = {
+    "editor": "Edited by {actor}",
     "heading": "Story history", "first_publication": "First published", "revision_published": "Revision published",
     "correction": "Correction", "public_metadata_changed": "Story details updated", "withdrawal": "Withdrawal",
     "before": "Before", "after": "After", "version": "Version {number}", "updated": "Updated {date}",
@@ -61,6 +62,8 @@ class HistoricalImages:
             return f'<span class="spime-missing-image">{esc(self.unavailable)}</span>'
         picture = f'<img src="{esc(asset.url)}" alt="{esc(request.alt)}" loading="lazy">'
         dark = self.version.media.get(request.src_dark) if request.src_dark else None
+        if request.src_dark and (not dark or not dark.renderable()):
+            picture += f'<span class="spime-missing-image">{esc(self.unavailable)}</span>'
         if dark and dark.renderable():
             picture = f'<picture><source media="(prefers-color-scheme: dark)" srcset="{esc(dark.url)}">{picture}</picture>'
         if request.bare:
@@ -81,24 +84,28 @@ def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str)
         body = render_part(body)
     root = html.fragment_fromstring(body, create_parent="div")
     # Keep historic text and formatting. Live widgets, external loads and document-wide ids do not belong inside a comparison.
-    for node in root.xpath(".//script|.//style|.//iframe|.//object|.//embed|.//form|.//video|.//audio|.//link|.//svg"):
-        node.drop_tree()
+    formatting = set("a abbr article aside b blockquote br caption cite code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp section small source span strong sub summary sup table tbody td th thead tr u ul var".split())
+    mathematics = set("math mrow mi mn mo mtext mfrac msub msup msubsup mroot msqrt mover munder munderover mtable mtr mtd mspace mfenced semantics annotation".split())
     allowed_media = {asset.url for asset in version.media.values() if asset.renderable()}
-    for node in root.iterdescendants():
-        for name in list(node.attrib):
-            if name in {"id", "style", "name"} or name.startswith("on"):
-                del node.attrib[name]
-            elif name in {"src", "srcset"} and node.attrib[name] not in allowed_media:
-                del node.attrib[name]
-            elif name == "href" and not safe_link(node.attrib[name]):
+    for node in list(root.iterdescendants()):
+        if node.tag not in formatting and node.tag not in mathematics:
+            root_node = node.getparent()
+            if root_node is not None:
+                root_node.remove(node)
+            continue
+        permitted = {"a": {"href"}, "img": {"src", "alt", "loading"}, "source": {"media", "srcset"},
+                     "td": {"colspan", "rowspan"}, "th": {"colspan", "rowspan", "scope"}}.get(node.tag, set())
+        for name, value in list(node.attrib.items()):
+            if (name not in permitted or (name in {"src", "srcset"} and value not in allowed_media)
+                    or (name == "href" and not safe_link(value))):
                 del node.attrib[name]
     for node in root.xpath(".//article"):
         node.drop_tag()
     result = [f"<h3>{esc(version.title)}</h3>"] if version.title else []
     if version.deck:
         result.append(f"<p>{esc(version.deck)}</p>")
-    if version.cover_src and version.cover_src not in version.body_markus:
-        result.append(images.render(ImageRequest(src=version.cover_src), depth=0))
+    if version.cover_src:
+        result.append(images.render(ImageRequest(src=version.cover_src, src_dark=version.cover_dark_src or None), depth=0))
     result.extend(etree.tostring(node, encoding="unicode", method="html", with_tail=False) for node in root)
     return result
 
@@ -157,10 +164,13 @@ class SpimePresentation:
         at = f'<time datetime="{esc(event.at)}">{esc(self.date(event.at))}</time>'
         summary = f'{action} <span class="spime-when">{at}</span>'
         link = f'<a href="#{esc(quote(anchor, safe=""))}">{esc(self.label("permalink"))}</a>'
-        actor = event.actor
-        attribution = " · ".join(esc(value) for value in (self.label(actor.category), actor.display_name, actor.vendor,
-                                    actor.product, actor.model, actor.version, self.label("modelUnavailable") if actor.version_unavailable else "") if value)
-        notes = [f'<p class="spime-attribution">{attribution}</p>']
+        def attribution(actor):
+            return " · ".join(value for value in (self.label(actor.category), actor.display_name, actor.vendor,
+                              actor.product, actor.model, actor.version, self.label("modelUnavailable") if actor.version_unavailable else "") if value)
+        notes = [f'<p class="spime-attribution">{esc(attribution(event.actor))}</p>']
+        if event.version_actor:
+            editor = self.label("editor").format(actor=attribution(event.version_actor))
+            notes.append(f'<p class="spime-attribution">{esc(editor)}</p>')
         if event.affected_versions:
             versions = ", ".join(self.label("version").format(number=n) for n in event.affected_versions)
             notes.append(f'<p>{esc(self.label("versionAffected").format(versions=versions))}</p>')

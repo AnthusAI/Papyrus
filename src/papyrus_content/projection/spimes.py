@@ -3,15 +3,17 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import hashlib
+import unicodedata
 import io
 import json
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from urllib.parse import urlsplit
 
-import yaml
 
 from .model import ItemSummary
+from .stored import CARD_IMAGE_KEYS, NIGHT_IMAGE_KEYS, projection_metadata
 
 PUBLIC_KINDS = frozenset({"first_publication", "revision_published", "correction", "public_metadata_changed", "withdrawal"})
 
@@ -46,6 +48,7 @@ class SpimeVersion:
     media: Mapping[str, SpimeMedia] = field(default_factory=dict)
     cover_src: str = ""
     deck: str = ""
+    cover_dark_src: str = ""
 
 
 def published_spime_version(row: Mapping, *, media: Mapping[str, SpimeMedia]) -> SpimeVersion:
@@ -53,10 +56,13 @@ def published_spime_version(row: Mapping, *, media: Mapping[str, SpimeMedia]) ->
     metadata = row.get("metadata") or {}
     if isinstance(metadata, str):
         metadata = json.loads(metadata)
-    front = yaml.safe_load(metadata["frontMatterYaml"]) if metadata.get("frontMatterYaml") else {}
-    cover = (front or {}).get("image")
-    return SpimeVersion(int(row["versionNumber"]), row.get("headline") or row.get("title") or "", row.get("bodyMarkus") or "",
-                        media, cover if isinstance(cover, str) else "", row.get("deck") or "")
+    body = row.get("bodyMarkus") or ""
+    front = projection_metadata(metadata.get("frontMatterYaml"), body)["frontMatter"]
+    def first_path(keys):
+        return next((front[key] for key in keys if isinstance(front.get(key), str) and front[key]), "")
+    return SpimeVersion(int(row["versionNumber"]), row.get("headline") or row.get("title") or "", body,
+                        media, first_path(CARD_IMAGE_KEYS), row.get("deck") or "", first_path(NIGHT_IMAGE_KEYS))
+
 
 
 @dataclass(frozen=True)
@@ -83,6 +89,7 @@ class PublicEvent:
     after: SpimeVersion | None = None
     affected_versions: tuple[int, ...] = ()
     withheld: bool = False
+    version_actor: PublicActor | None = None
 
 
 @dataclass(frozen=True)
@@ -124,8 +131,30 @@ def _instant(value: str) -> dt.datetime:
     return instant
 
 
+def _text_hashes(version: SpimeVersion) -> set[str]:
+    from lxml import html
+    from ..markus_renderer.convert import convert_text_in_process
+    from .standard.spimes import _snapshot_blocks
+
+    hashes = set()
+    for fragment in _snapshot_blocks(version, convert_text_in_process, ""):
+        root = html.fragment_fromstring(fragment, create_parent="div")
+        for node in root.xpath(".//p|.//li|.//dd|.//dt|.//td|.//th|.//blockquote|.//h1|.//h2|.//h3|.//h4|.//h5|.//h6|.//figcaption|.//pre|.//img"):
+            text = node.get("alt") if node.tag == "img" else node.text_content()
+            canonical = " ".join(unicodedata.normalize("NFKC", text or "").casefold().split())
+            if canonical:
+                hashes.add(hashlib.sha256(canonical.encode()).hexdigest())
+    return hashes
+
+
+def withdrawn_text_hashes(before: SpimeVersion, after: SpimeVersion) -> set[str]:
+    """Private digests for removed paragraphs and captions. The renderer checks every later comparison against them."""
+    return _text_hashes(before) - _text_hashes(after)
+
+
 def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollout_at: str | None,
-                       load_version: Callable[[str], SpimeVersion | None]) -> PublicStorySpime | None:
+                       load_version: Callable[[str], SpimeVersion | None],
+                       load_snapshot: Callable[[str, str], SpimeVersion | None] | None = None) -> PublicStorySpime | None:
     """Materialize one authorized lineage. Check every suppression before loading or exposing a snapshot."""
     if not summary.published_at or not rollout_at:
         return None
@@ -134,20 +163,34 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
     holds = [r for r in rows if r.get("kind") == "suppression"]
     hidden_versions = {ref for row in holds for ref in row.get("suppressedVersionIds") or ()}
     hidden_assets = {ref for row in holds for ref in row.get("suppressedAssetIds") or ()}
+    hidden_snapshots = {ref for row in holds for ref in row.get("suppressedSnapshotIds") or ()}
+    hidden_text = {digest for row in holds for digest in row.get("suppressedTextHashes") or ()}
+    hold_comparisons = any(row.get("withholdFutureComparisons") for row in holds)
     snapshots = {}
+    withheld_keys = set()
 
-    def version(ref):
-        if not ref or ref in hidden_versions:
+    def version(ref, snapshot_id):
+        key = ref, snapshot_id
+        if hold_comparisons or ref in hidden_versions or snapshot_id in hidden_snapshots:
+            withheld_keys.add(key)
             return None
-        if ref not in snapshots:
-            value = load_version(ref)
-            if value and any(asset.asset_id in hidden_assets or source in hidden_assets or asset.url in hidden_assets
-                             for source, asset in value.media.items()):
-                # The original caption, alt text or nearby prose can identify a withdrawn picture as readily as its bytes.
-                value = None
-                hidden_versions.add(ref)
-            snapshots[ref] = value
-        return snapshots[ref]
+        if not ref:
+            return None
+        if key not in snapshots:
+            if snapshot_id:
+                if load_snapshot is None:
+                    raise ValueError("The publication snapshot loader is required.")
+                value = load_snapshot(ref, snapshot_id)
+            else:
+                value = load_version(ref)
+            if value:
+                missing = any(asset.asset_id in hidden_assets or source in hidden_assets or asset.url in hidden_assets
+                              for source, asset in value.media.items())
+                if missing or (hidden_text and hidden_text.intersection(_text_hashes(value))):
+                    value = None
+                    withheld_keys.add(key)
+            snapshots[key] = value
+        return snapshots[key]
 
     public = []
     initial = PublicEvent("first_publication", summary.published_at, "publication", PublicActor("unrecorded"))
@@ -164,16 +207,20 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
             continue
         references = row.get("affectedVersionIds") or ()
         previous, following = row.get("previousPublishedVersionId"), row.get("publishedVersionId")
+        sides = (previous, row.get("previousSnapshotId")), (following, row.get("publishedSnapshotId"))
         before, after = None, None
         if kind in {"correction", "revision_published"}:
-            before, after = version(previous), version(following)
-        affected = tuple(dict.fromkeys(v.number for ref in references if (v := version(ref)) is not None))
-        withheld = bool(hidden_versions.intersection([*references, previous, following]))
+            before, after = (version(*key) for key in sides)
+        affected = tuple(dict.fromkeys(row.get("affectedVersionNumbers") or ()))
+        withheld = bool(hidden_versions.intersection(references) or withheld_keys.intersection(sides) or hold_comparisons)
         evidence = tuple((e["label"], e["url"]) for e in row.get("publicEvidence") or ()
                          if isinstance(e, dict) and e.get("label") and safe_link(e.get("url") or ""))
-        public.append(PublicEvent(kind, row["occurredAt"], str(row["operationId"]), _actor(row.get("provenance")),
+        actor = _actor(row.get("provenance"))
+        editor = _actor(row["versionProvenance"]) if row.get("versionProvenance") else None
+        public.append(PublicEvent(kind, row["occurredAt"], str(row["operationId"]), actor,
                                   "" if withheld else row.get("publicReason") or "", () if withheld else evidence,
-                                  row.get("publicApprovalLabel") or "", before, after, affected, withheld))
+                                  row.get("publicApprovalLabel") or "", None if withheld else before, None if withheld else after,
+                                  affected, withheld, editor if editor != actor else None))
     public.sort(key=lambda e: (_instant(e.at), e.identifier), reverse=True)
     updated_at = next((e.at for e in public if _instant(e.at) > publication), None)
     return PublicStorySpime(summary.published_at, rollout_at if publication < rollout else None, (*public, initial), updated_at)
