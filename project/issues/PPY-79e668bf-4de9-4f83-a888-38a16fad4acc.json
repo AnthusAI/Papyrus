@@ -3,7 +3,7 @@
   "title": "Threat Intelligence: fix video loading (TTFB and 310 MB homepage)",
   "description": "Homepage transfers ~310 MB: edition-overview video fetched 3x, article videos ~9 MB each, direct from S3, no CDN, no lazy loading. Goal: few MB on load. Scope: lazy/poster/preload=none, dedupe fetches, encode plan, CloudFront design (unexecuted change set). PRs unmerged. (Epic because initiative can only hold epics.)",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -31,11 +31,18 @@
       "text": "Option C rollout shipped in @anthusai/papyrus 1.0.0-next.54 (Papyrus #203 prebuild canonical pages + cached latest-edition lookup + revalidate prewarm; #206 Cognito throttle retry; #205 unexecuted edge templates). Local TI: item first hit 4-7 s -> 8-31 ms; / warm 0.3-0.45 s -> 8 ms. Staging branches built OK (TI a0d779f, p.apyr.us ffd0613). Main pin PRs open, NOT merged: TI #24, p.apyr.us #13 (need resource.ts Schema-only change, so not pure pin bumps). Edge change sets and media behavior unexecuted.",
       "created_at": "2026-10-20T14:02:28.116146Z",
       "comment_type": "default"
+    },
+    {
+      "id": "db37ddc9-a241-4d13-94d6-e93a98b3d274",
+      "author": "home",
+      "text": "Done on develop: Option C rollout shipped in @anthusai/papyrus 1.0.0-next.54 (#203, #205 templates, #206, plus #202 lazy video loading); local item first hit 4-7 s down to 8-31 ms.",
+      "created_at": "2026-12-08T21:39:44.056546Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-20T14:02:26.578616Z",
-  "updated_at": "2026-10-20T14:02:28.116169Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:39:44.175424Z",
+  "closed_at": "2026-12-08T21:39:44.175387Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

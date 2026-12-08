@@ -3,7 +3,7 @@
   "title": "M8 Public GraphQL surface for static sites",
   "description": "## Outcome\nStatic Markus sites gain dynamic features without losing static SEO: first, generated JSON files written by the projector (search index, latest items, tags, feed); later, a narrow, throttled guest write pattern.\n\n## Design\n~/Projects/markus-publication-architecture-v2.md section 6 (Public GraphQL surface for static sites).\n\n## Verified today\nGuest (identity pool unauthenticated) can read only PublishedItem, PublishedMediaAsset, PublishedEdition, PublishedEditionItem, PublishedCategorySet, PublishedCategory and media/*; no guest write anywhere; API key mode enabled but unused by any rule.\n\n## Checklist\n- [ ] Projector writes /_data/latest.json, /_data/search-index.json, /_data/tags.json and an optional feed on every relevant projection\n- [ ] Review guest-readable PublishedItem fields (metadata, editorial, layout) for anything that must never be public\n- [ ] Later: WAF web ACL on AppSync with a rate-based rule; pattern for a guest custom mutation (validation, size limits, honeypot, non-public target model)\n\n## Acceptance\n- curl https://<site>/_data/search-index.json returns current titles after an edit (within the M4 freshness bound).\n- Schema test: no guest rule on any non-Published model.\n\n## Out of scope (YAGNI for now)\nSubscriptions, browser GraphQL reads, comments, a custom API domain.\n\n## Dependencies\nBlocked by M3.\n\n## Risk\nGuest writes are a new abuse surface; deferred until M9 needs them.\n\n## Estimate\n3-4 agent-hours (JSON) + 3-6 (WAF and guest mutation pattern).",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -49,11 +49,18 @@
         "platform": "codex",
         "model": "gpt-6"
       }
+    },
+    {
+      "id": "c03efc1a-3366-4638-8af8-66aaf40a89a5",
+      "author": "home",
+      "text": "Done on develop: M8 deployed and verified live per its comment (next.50; Pilobol.us job 13 and Anth.us job 7 succeeded; projection/public_data.py in both content-actions Lambdas). Follow-on feed and headless work is tracked by PPY-33854a and PPY-29da48.",
+      "created_at": "2026-12-08T21:39:43.810854Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-12T18:28:02.562649Z",
-  "updated_at": "2026-10-20T02:19:00.158002Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:39:43.933697Z",
+  "closed_at": "2026-12-08T21:39:43.933663Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",
