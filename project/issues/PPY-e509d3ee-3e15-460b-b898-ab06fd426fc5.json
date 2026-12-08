@@ -1,0 +1,25 @@
+{
+  "id": "PPY-e509d3ee-3e15-460b-b898-ab06fd426fc5",
+  "title": "Remaining editorial groups on the grammar (ideas, editions, videos, readers; ratings/items to stories; sections to knowledge; maintenance to system)",
+  "description": "Slice of PPY-6326a5: move ideas, editions, videos and a new readers group (replacing proposals and reader) onto the unified grammar; ratings and items into stories (suggest-rating, confirm-rating, raise-rating-review, backfill-reference-links); sections and doctrine editor work into knowledge sections and knowledge doctrine; messages, home-page, batch, publication and newsroom maintenance into system.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T07:45:15.933696Z",
+  "updated_at": "2026-12-08T07:45:21.041608Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "remaining-editorial"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
