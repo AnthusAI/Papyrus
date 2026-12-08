@@ -166,6 +166,9 @@ class SpimePresentation:
     def entry(self, event: PublicEvent, *, detailed: bool) -> str:
         anchor = "spime-" + quote(event.identifier, safe="")
         action = esc(self.label(event.kind))
+        if event.after and event.after.number is not None:
+            version = self.label("version").format(number=event.after.number)
+            action += " · " + esc(version)
         at = f'<time datetime="{esc(event.at)}">{esc(self.date(event.at))}</time>'
         summary = f'{action} <span class="spime-when">{at}</span>'
         if event.kind == "first_publication" and event.actor.category == "unrecorded":

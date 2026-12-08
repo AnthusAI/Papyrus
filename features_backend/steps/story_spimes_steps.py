@@ -121,6 +121,7 @@ def compact(context):
 def has_action(context):
     p = context.spime_page
     assert p.xpath('//details[@class="spime"][@open]//details[@id="spime-correct-1" and not(@open)]')
+    assert "Version 4" in p.xpath('//details[@id="spime-correct-1"]/summary')[0].text_content()
     for required in ("Autonomous AI", "Version 1", "Recorder", "Editor", "Model version unavailable", "Town budget"):
         assert required in p.text_content(), required
     assert not p.xpath('//a[@href="#spime-correct-1"]')
