@@ -24,6 +24,15 @@ papyrus guide --list
 - Put Story Markdown in `body`, never in the command line.
 - `site` or `--site` is optional on a server that serves one site and is refused if it names another.
 
+## Which site, and what needs a person
+
+```
+papyrus sites list
+papyrus today
+```
+
+`sites list` shows each site you can work on with your role. On the command line, with more than one signed-in site, name the site on every command with `--site <id or domain>`; a command that names none is refused with the list.
+
 ## Read before you write
 
 `show` prints a record's `--version-id` and `--revision`. A write quotes them. If the record changed since, the write fails with `stale_revision`; run `show` again and retry with the new values.

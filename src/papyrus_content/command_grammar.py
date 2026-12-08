@@ -3,6 +3,9 @@
 It turns one command line (or a list of words) into a registered command's JSON arguments, a help request or a guide request. It runs no shell: the
 line is split with ``shlex`` and nothing is expanded. Every failure is a ``CommandLineError`` that carries a code, a message and the exact usage line
 that fixes the call. It performs no I/O and knows nothing about sites; which verbs a site offers arrives as the ``runnable`` predicate.
+
+The error codes it raises are invalid_command, invalid_request, unknown_command, unknown_flag, unknown_topic, invalid_argument, missing_argument and
+unavailable. The CLI front end (``grammar_cli``) adds site_required, unknown_site and forbidden, which need the signed-in sites and the lane.
 """
 from __future__ import annotations
 
@@ -13,7 +16,7 @@ import shlex
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from .command_registry import BY_PATH, BY_ROUTE, GROUPS, GROUPS_BY_NAME, GRAMMAR, VERBS_BY_ROUTE, Group, Verb
+from .command_registry import BY_PATH, BY_ROUTE, FORMER_BY_WORDS, GROUPS, GROUPS_BY_NAME, GRAMMAR, VERBS_BY_ROUTE, Group, Verb
 
 MAX_COMMAND_LENGTH = 4000
 HELP_USAGE = "papyrus help"
@@ -73,27 +76,46 @@ def _placeholder(rule: dict, name: str) -> str:
     return {"integer": "N", "object": "JSON", "string": "VALUE"}.get(rule["type"], "VALUE")
 
 
-def _flag_items(verb: Verb) -> tuple[list[str], list[str]]:
-    """The usage fragments of the required and the optional flags, in schema order."""
+def verb_schema(verb: Verb, cli: bool = False) -> dict[str, Any]:
+    """The verb's argument schema. ``cli`` adds the operator-only arguments the verb's ``cli_flags`` name, and no other operator argument."""
+    if verb.cli_function:
+        return {"type": "object", "properties": {}, "required": [], "additionalProperties": True}
     schema = verb.command.schema_for(False)
+    if not (cli and verb.cli_flags):
+        return schema
+    operator = verb.command.schema_for(True)["properties"]
+    return {**schema, "properties": {**schema["properties"], **{name: operator[name] for name in verb.cli_flags}}}
+
+
+def _flag_items(verb: Verb, cli: bool = False) -> tuple[list[str], list[str]]:
+    """The usage fragments of the required and the optional flags, in schema order. ``cli`` adds the verb's operator-only CLI flags."""
+    schema = verb_schema(verb, cli)
     positional = {item.name for item in verb.positionals}
     names = [name for name in schema["properties"] if name not in positional and name not in verb.fixed]
     required = [name for name in names if name in schema["required"] or name in verb.required]
     fragments = {}
     for name in names:
         rule = schema["properties"][name]
-        flag = f"--{verb.flag_name(name)}"
+        flag = f"--{verb.cli_flags[name] if cli and name in verb.cli_flags else verb.flag_name(name)}"
         fragments[name] = flag if rule["type"] == "boolean" else f"{flag} {_placeholder(rule, name)}"
     return [fragments[name] for name in required], [f"[{fragments[name]}]" for name in names if name not in required]
 
 
-def _positional_label(item) -> str:
-    return f"<{item.label}...>" if item.variadic else f"<{item.label}>"
+def _positional_label(item, optional: bool = False) -> str:
+    label = f"<{item.label}...>" if item.variadic else f"<{item.label}>"
+    return f"[{label}]" if optional else label
 
 
-def usage_line(verb: Verb) -> str:
-    required, optional = _flag_items(verb)
-    return " ".join(["papyrus", verb.words, *(_positional_label(item) for item in verb.positionals), *required, *optional])
+def positional_is_optional(verb: Verb, item) -> bool:
+    """A positional the schema does not require (``knowledge concepts search`` takes none with ``--list``)."""
+    return not verb.cli_function and item.name not in verb.command.schema_for(False)["required"] and item.name not in verb.required
+
+
+def usage_line(verb: Verb, cli: bool = False) -> str:
+    if verb.cli_function:
+        return f"papyrus {verb.words} [FLAGS...]"
+    required, optional = _flag_items(verb, cli)
+    return " ".join(["papyrus", verb.words, *(_positional_label(item, positional_is_optional(verb, item)) for item in verb.positionals), *required, *optional])
 
 
 def _verbs_under(group: Group, sub: str, runnable: Callable[[Verb], bool]) -> list[Verb]:
@@ -122,6 +144,17 @@ def _suggest(word: str, candidates: list[str]) -> str:
 
 def _former_name(words: list[str]) -> CommandLineError | None:
     """A command's old name, ``references decide``: a hint to its new name, never run."""
+    # --- CLI front end (PPY-6326a5 slice): a CLI route a migrated group removed, from the group's FORMER list ---
+    for size in (3, 2, 1):
+        former = FORMER_BY_WORDS.get(tuple(words[:size])) if len(words) >= size else None
+        if former is None:
+            continue
+        if former.new:
+            new = " or ".join(f"'{name}'" for name in former.new)
+            usage = "\n".join(usage_line(BY_PATH[tuple(name.split())]) for name in former.new if tuple(name.split()) in BY_PATH)
+            return CommandLineError("unknown_command", f"'{former.old}' is now {new}.", usage or HELP_USAGE)
+        return CommandLineError("unknown_command", f"'{former.old}' {former.note}", HELP_USAGE)
+    # --- end CLI front end ---
     if len(words) < 2:
         return None
     route = f"{words[0]}:{words[1]}"
@@ -244,7 +277,7 @@ def _guide(tokens: list[str], site: str | None) -> Guide:
 
 
 def parse_command(tokens: list[str], *, body: str | None = None, site: str | None = None,
-                  runnable: Callable[[Verb], bool] = _always) -> Run | Help | Guide:
+                  runnable: Callable[[Verb], bool] = _always, cli: bool = False) -> Run | Help | Guide:
     tokens = list(tokens)
     if tokens and tokens[0] == "papyrus":
         tokens = tokens[1:]
@@ -255,20 +288,36 @@ def parse_command(tokens: list[str], *, body: str | None = None, site: str | Non
         return Help(_help_path([t for t in tokens[1:] if not t.startswith("-")], runnable), site)
     if tokens[0] == "guide":
         return _guide(tokens, site)
+    # --- CLI front end (PPY-6326a5 slice): an operator verb that wraps a CLI function gets every word after it unparsed, --help included ---
+    if cli:
+        wrapped = next((BY_PATH[tuple(tokens[:size])] for size in (3, 2, 1) if len(tokens) >= size and tuple(tokens[:size]) in BY_PATH
+                        and BY_PATH[tuple(tokens[:size])].cli_function), None)
+        if wrapped is not None:
+            if not runnable(wrapped):
+                raise CommandLineError("unavailable", f"papyrus {wrapped.words} is not available here.", usage_line(wrapped))
+            return Run(wrapped, {"argv": tokens[len(wrapped.path):]}, site)
+    # --- end CLI front end ---
     if any(token in ("--help", "-h") for token in tokens[:tokens.index("--") if "--" in tokens else len(tokens)]):
         words = [token for token in tokens if not token.startswith("-")]
         return Help(_help_path(words[:3], runnable), site)
+    # --- CLI front end (PPY-6326a5 slice): a top-level command, a verb with no group word (``today``) ---
+    top = BY_PATH.get((tokens[0],))
+    if top is not None:
+        if not runnable(top):
+            raise CommandLineError("unavailable", f"papyrus {top.words} is not available on this site.", usage_line(top, cli))
+        return Run(top, _arguments(top, tokens[1:], body, cli), site)
+    # --- end CLI front end ---
     group, sub, verb = _resolve(tokens[:3], runnable, partial=True)
     if verb is None:
         return Help(tuple(word for word in (group, sub) if word), site)
-    return Run(verb, _arguments(verb, tokens[len(verb.path):], body), site)
+    return Run(verb, _arguments(verb, tokens[len(verb.path):], body, cli), site)
 
 
-def _arguments(verb: Verb, tokens: list[str], body: str | None) -> dict[str, Any]:
-    usage = usage_line(verb)
-    schema = verb.command.schema_for(False)
+def _arguments(verb: Verb, tokens: list[str], body: str | None, cli: bool = False) -> dict[str, Any]:
+    usage = usage_line(verb, cli)
+    schema = verb_schema(verb, cli)
     properties = schema["properties"]
-    spellings = verb.flag_spellings()
+    spellings = verb.flag_spellings(cli)
     given: dict[str, Any] = {}
     words: list[str] = []
     flagged: set[str] = set()

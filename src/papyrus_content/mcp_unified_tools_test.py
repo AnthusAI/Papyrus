@@ -41,7 +41,7 @@ def names(staff):
 def test_unified_tools_are_listed_only_when_the_flag_is_on():
     assert "papyrus" not in names(Recorder(unified=False))
     assert names(Recorder())[-2:] == ["papyrus", "papyrus_write"]
-    assert names(Recorder(unified=False)) == [command.tool_name for command in REGISTRY if command.audience == STAFF]
+    assert names(Recorder(unified=False)) == [command.tool_name for command in REGISTRY if command.audience == STAFF and command.named_tool]
     with pytest.raises(ToolForbidden):
         run(Recorder(unified=False), "papyrus", command="help")
     with pytest.raises(ToolForbidden):
@@ -98,7 +98,7 @@ def test_each_verb_calls_the_same_handler_with_the_same_arguments_as_its_named_t
     unified, named = Recorder(), Recorder()
     tool = "papyrus" if verb.access == "read" else "papyrus_write"
     answer = run(unified, tool, command=verb.examples[0], **({"body": "Story text"} if verb.body else {}))
-    run(named, verb.command.tool_name, **arguments)
+    call_tool(PRINCIPAL, verb.command.tool_name, arguments, staff=named, via_grammar=True)
     assert answer == {"ok": True, "result": {"handled": verb.command.handler}}
     assert unified.calls == named.calls == [(verb.command.handler, arguments)]
 
@@ -163,3 +163,29 @@ def test_tool_descriptions_stay_within_the_layer_0_budget():
             assert len(tool["description"].split()) <= 200, tool["name"]
     papyrus = next(tool for tool in list_tools(PRINCIPAL, staff=Recorder()) if tool["name"] == "papyrus")
     assert "knowledge (The newsroom's shared knowledge)" in papyrus["description"]
+
+
+# --- sites list and today (PPY-ad528a) ---------------------------------------------------------------------------------------------------------
+
+def test_sites_list_returns_the_one_server_site():
+    from .navigation_commands import SiteEntry
+
+    staff = Recorder()
+    staff.sites_list = lambda principal: {"sites": [SiteEntry("news", "The News", "news.example", "editor", True).card()], "count": 1}
+    answer = run(staff, "papyrus", command="sites list")
+    assert answer == {"ok": True, "result": {"count": 1, "sites": [{"id": "news", "name": "The News", "domain": "news.example", "role": "editor", "default": True, "signedIn": True}]}}
+    assert run(staff, "papyrus", command="sites list", site="other.example")["error"]["code"] == "unknown_site"
+
+
+def test_today_runs_through_the_read_tool():
+    staff = Recorder()
+    assert run(staff, "papyrus", argv=["today", "--day", "2026-12-07", "--time-zone", "UTC", "--runs"])["result"] == {"handled": "today"}
+    assert staff.calls == [("today", {"day": "2026-12-07", "timeZone": "UTC", "runs": True})]
+    assert run(staff, "papyrus_write", command="today")["error"]["code"] == "wrong_tool"
+
+
+def test_new_commands_are_not_listed_as_named_tools():
+    listed = names(Recorder())
+    assert "sites_list" not in listed and "today_show" not in listed
+    text = run(Recorder(), "papyrus", command="help")["result"]["text"]
+    assert "  today " in text and "  sites " in text

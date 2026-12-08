@@ -1,4 +1,5 @@
 """Contract checks for the private CMS-to-site-tools boundary."""
+import os
 import importlib.util
 from pathlib import Path
 
@@ -244,6 +245,23 @@ def test_unified_generic_errors_point_at_help(monkeypatch):
     error = unified_call("papyrus", command="stories show s1")["structuredContent"]["error"]
     assert error["code"] == "invalid_request" and error["message"] == "The request could not be accepted. Run the command with --help."
     assert "secret" not in str(error) and error["usage"].startswith("papyrus stories show <id>")
+
+
+def test_site_entry_and_site_names_come_from_one_source(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_MCP_UNIFIED_TOOLS", "true")
+    monkeypatch.setenv("PAPYRUS_SITE_HOST", "News.Example.")
+    monkeypatch.setenv("PAPYRUS_SITE_ID", "news-site")
+    monkeypatch.setenv("PAPYRUS_PUBLICATION_NAME", "The News")
+    seen = []
+    monkeypatch.setattr(module.StaffReads, "sites_list", lambda self, principal: seen.append((self.sites, self.site_names)) or {"sites": [], "count": 0})
+    assert unified_call("papyrus", command="sites list")["structuredContent"]["ok"] is True
+    sites, names = seen[0]
+    assert [(entry.id, entry.name, entry.domain, entry.default) for entry in sites] == [("news.example", "The News", "news.example", True)]
+    assert names == {"news.example", "news-site"} == module.server_site_names(sites[0], os.environ)
+    monkeypatch.setenv("PAPYRUS_TENANT_ID", "news-one")
+    unified_call("papyrus", command="sites list")
+    assert seen[1][0][0].id == "news-one" and seen[1][1] == {"news-one", "news.example", "news-site"}
 
 
 def test_site_names_come_from_the_environment(monkeypatch):
