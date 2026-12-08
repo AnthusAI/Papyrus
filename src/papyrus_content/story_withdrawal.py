@@ -1,6 +1,6 @@
-"""Withdraw a published Story and restore it: ``papyrus stories withdraw`` and ``stories restore``.
+"""Withdraw a published Story and restore it: ``papyrus stories unpublish`` and ``stories restore``.
 
-``stories move --stage spiked`` changes only the board stage and the page stays live; ``stories unpublish`` removes the data and leaves
+``stories move-stage --stage spiked`` changes only the board stage and the page stays live; ``stories unpublish`` taking only the data down removes it and leaves
 the Story in copywriting with no plan and no record. Withdrawal is the safe whole: it prints the exact plan first (the Story's pages and every
 index page that lists it, the invalidation paths, their count and cost), refuses above the per-call path cap, unpublishes the Story, has the
 site's function project the pages away, spikes the board card, records the withdrawal on the Story and purges exactly the planned paths.
@@ -94,7 +94,7 @@ def withdrawn_version(client, lineage_id: str) -> tuple[dict, dict] | None:
 
 
 def _write_stage(client, row: dict, stage: str, *, previous: str, actor: str, reason: str | None, now: str, record: dict | None) -> None:
-    """Sets a version's board stage and its withdrawal record in one write, and logs the move the way ``stories move`` does."""
+    """Sets a version's board stage and its withdrawal record in one write, and logs the move the way ``stories move-stage`` does."""
     stored = client.get_record("Item", row["id"]) or row
     metadata = _metadata(stored)
     if record is None:

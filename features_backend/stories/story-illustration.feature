@@ -1,7 +1,7 @@
 @checklist-gate
 Feature: Illustration is a checklist step and a publish gate
   A Story that needs a cover must not publish without one. "Illustrate" is a live, required step of the Story procedure,
-  so it is on every Story's checklist, counted in its progress, shown by "papyrus stories next" and by the newsroom panel,
+  so it is on every Story's checklist, counted in its progress, shown by "papyrus stories next-steps" and by the newsroom panel,
   and checked when a Story publishes. It is closed by evidence, never by hand: the current version has a cover (front matter
   "image") that is a stored asset. No approval is required on any site. When a person does
   approve a cover, the approval is metadata: the front matter coverImage record names who approved it (or who picked it, for a stock
@@ -116,7 +116,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the Story's checklist exists
     When I run "stories step" with "--story story-1 --step illustration --state done --note 'It looks fine'"
     Then the procedure command was refused saying "cannot be marked done by hand"
-    And the procedure command was refused saying "papyrus stories step --story story-1 --step illustration --state skipped --reason"
+    And the procedure command was refused saying "papyrus stories complete-step story-1 --step illustration --state skipped --reason"
     And the checklist item "illustration" is "open"
 
   Scenario: Marking the step done is accepted when the records prove the cover
@@ -156,8 +156,8 @@ Feature: Illustration is a checklist step and a publish gate
     When the Story is published by an editor
     Then publishing was refused saying "Illustrate (illustration)"
     And publishing was refused saying "the Story has no cover picture"
-    And publishing was refused saying "papyrus stories save-version --story story-1"
-    And publishing was refused saying "papyrus stories step --story story-1 --step illustration --state skipped --reason"
+    And publishing was refused saying "papyrus stories save-revision story-1 --version-id <version-id>"
+    And publishing was refused saying "papyrus stories complete-step story-1 --step illustration --state skipped --reason"
 
   Scenario: First publication works with an approved cover
     Given a Story at the "copywriting" stage
@@ -242,7 +242,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the procedure output has no "remaining" line for "illustration"
     When the Story is published by an editor
     Then publishing was refused saying "Reviewed for readers"
-    And publishing was refused saying "papyrus stories step"
+    And publishing was refused saying "papyrus stories complete-step"
 
   Scenario: A site can require a cover for another Story type
     Given a Story at the "copywriting" stage
@@ -285,7 +285,7 @@ Feature: Illustration is a checklist step and a publish gate
     And every required step except Illustration is closed
     When the Story is published by an editor
     Then publishing was refused saying "Illustrate (illustration)"
-    And publishing was refused saying "papyrus stories step --story story-1 --step illustration --state skipped --reason"
+    And publishing was refused saying "papyrus stories complete-step story-1 --step illustration --state skipped --reason"
 
   Scenario: That revision publishes once a cover is added
     Given a Story at the "published" stage

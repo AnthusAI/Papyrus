@@ -43,7 +43,7 @@ from .rebuild_trigger import (
 )
 
 DEFAULT_ACTOR = "papyrus-cli"
-# The slug a story gets when it is created (``draft-<section>-<hash>``) until someone runs ``stories set-slug``.
+# The slug a story gets when it is created (``draft-<section>-<hash>``) until someone runs ``stories update``.
 PLACEHOLDER_SLUG = re.compile(r"^draft-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{8,16}$")
 
 
@@ -57,7 +57,7 @@ def refuse_placeholder_slug(client, item_id: str) -> None:
         raise PublishError(
             "placeholder-slug",
             f"{item_id} still has the placeholder slug {item['slug']!r}, so publishing would put the page at that address. "
-            f"Give it a real address first: papyrus stories set-slug --story {item_id} --slug <new-slug>",
+            f"Give it a real address first: papyrus stories update {item_id} --version-id <version-id> --revision <revision> --slug <new-slug>",
         )
 
 

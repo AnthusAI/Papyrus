@@ -69,7 +69,7 @@ class World:
                                    reader=MonitoringReader(self.table), writer=MonitoringWriter(self.table), invoke=self.invoked.append, now=NOW)
 
     def bot_writes_version(self, label):
-        """What a procedure does with `stories save-version`: a new current version, the old one superseded."""
+        """What a procedure does with `stories save-revision`: a new current version, the old one superseded."""
         latest = latest_story_version(self.client, LINEAGE)
         number = latest["versionNumber"] + 1
         new = {**latest, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": "current", "previousVersionId": latest["id"],

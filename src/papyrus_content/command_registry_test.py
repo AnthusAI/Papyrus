@@ -139,51 +139,24 @@ def test_running_a_registered_command_calls_the_tool_the_mcp_service_calls(monke
     assert '"evidence"' in capsys.readouterr().out
 
 
-def test_a_story_command_accepts_the_story_flag_the_other_story_commands_use():
-    command = BY_ROUTE["stories:versions"]
-    assert arguments_from_options(command, {"story": "story-1"}) == {"lineageId": "story-1"}
-    assert arguments_from_options(command, {"lineage-id": "story-1"}) == {"lineageId": "story-1"}
+def test_the_stories_commands_have_no_cli_flag_aliases_because_the_group_runs_through_the_grammar():
+    assert not [command.route for command in REGISTRY if command.group == "stories" and command.cli_flag_aliases]
 
 
-def test_versions_print_one_tab_separated_row_each_and_json_prints_what_the_tool_returns(monkeypatch, capsys):
-    version_rows = [{"id": "story-1-v2", "versionNumber": 2, "versionState": "current", "versionCreatedAt": "2026-11-02", "versionCreatedBy": "ana", "changeReason": "edit"},
-                    {"id": "story-1-v1", "versionNumber": 1, "versionState": "superseded", "updatedAt": "2026-11-01"}]
-
-    class VersionStaff:
-        available_tools = frozenset({"stories_versions"})
-
-        def __init__(self, client):
-            pass
-
-        def story_versions(self, principal, **arguments):
-            return {"versions": version_rows}
-
-    import papyrus_content.graphql_authoring as graphql_authoring
-    import papyrus_content.mcp_tools as mcp_tools
-
-    monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
-    monkeypatch.setattr(mcp_tools, "StaffReads", VersionStaff)
-    run_registered_command("stories:versions", ["--story", "story-1"])
-    assert capsys.readouterr().out.splitlines() == ["stories\tversions\t2\tcurrent\t2026-11-02\tana\tedit\tstory-1-v2", "stories\tversions\t1\tsuperseded\t2026-11-01\t\t\tstory-1-v1"]
-    run_registered_command("stories:versions", ["--story", "story-1", "--json"])
-    assert '"versions"' in capsys.readouterr().out
-
-
-def test_story_next_gives_the_operator_the_full_procedure_and_an_external_principal_only_the_story_scoped_one(monkeypatch):
-    import papyrus_content.story_commands as story_commands
-
-    monkeypatch.setattr(story_commands, "operator_story_next", lambda client, lineage_id: {"operator_view": lineage_id})
-
+def test_story_next_gives_every_principal_the_procedure_and_the_commands_that_do_each_step():
     class CurrentVersionOnlyStaff(StaffReads):
         def _story_versions(self, lineage_id):
-            return [{"id": f"{lineage_id}-v1", "versionState": "current", "versionNumber": 1, "stage": "idea", "bodyMarkus": "", "metadata": "{}"}]
+            return [{"id": f"{lineage_id}-v1", "versionState": "current", "versionNumber": 1, "stage": "idea", "bodyMarkus": "", "metadata": "{}", "updatedAt": "2026-12-07T10:00:00Z"}]
+
+        def _story_checklist(self, lineage_id):
+            return []
 
     staff = CurrentVersionOnlyStaff(client=object())
     operator = Principal("staff", "cli", is_operator=True)
-    assert staff.story_next(operator, lineageId="story-1") == {"operator_view": "story-1"}
-    external_view = staff.story_next(STAFF_PRINCIPAL, lineageId="story-1")
-    assert "operator_view" not in external_view
-    assert external_view["procedure"]
+    assert staff.story_next(operator, lineageId="story-1") == staff.story_next(STAFF_PRINCIPAL, lineageId="story-1")
+    view = staff.story_next(STAFF_PRINCIPAL, lineageId="story-1")
+    assert view["procedure"] and view["suggest"]
+    assert all(step["command"] is None or step["command"].startswith("stories ") for step in view["procedure"]["steps"])
 
 
 def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypatch):
@@ -204,34 +177,35 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
 
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
     monkeypatch.setattr(mcp_tools, "StaffReads", RecordingStaff)
-    run_registered_command("stories:versions", ["--story", "story-1"])
+    run_registered_command("stories:versions", ["--lineage-id", "story-1"])
     assert seen == [True]
     assert STAFF_PRINCIPAL.is_operator is False
 
 
-def test_an_external_principal_asking_for_an_operator_only_option_on_set_stars_is_refused():
+def test_set_stars_always_needs_the_version_and_revision_and_a_rating_from_1_to_5():
     from .mcp_tools import call_tool
 
     staff = StaffReads(client=object())
-    for refused in ({"dryRun": True}, {"agent": "someone"}):
+    for principal in (STAFF_PRINCIPAL, Principal("staff", "cli", is_operator=True)):
         with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-            call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 3, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": "[]", **refused}, staff=staff)
-    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-        call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 3}, staff=staff)
-    with pytest.raises(ValueError, match="0 to 5|1 to 5"):
-        call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 0, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": "[]"}, staff=staff)
+            call_tool(principal, "stories_set-stars", {"lineageId": "story-1", "stars": 3}, staff=staff)
+        with pytest.raises(ValueError, match="0 to 5|1 to 5|Invalid argument"):
+            call_tool(principal, "stories_set-stars", {"lineageId": "story-1", "stars": 0, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": "[]"}, staff=staff)
 
 
-def test_the_operator_rates_a_story_without_a_revision_and_may_clear_the_rating(monkeypatch):
-    import papyrus_content.story_signals as story_signals
-    from .mcp_tools import call_tool
+def test_a_rating_dry_run_checks_the_revision_and_sends_nothing():
+    from .mcp_tools import StaleRevision, call_tool
 
-    asked = []
-    monkeypatch.setattr(story_signals, "set_story_stars", lambda client, lineage_id, stars, *, apply, agent=None: asked.append((lineage_id, stars, apply, agent)) or {"lineageId": lineage_id})
-    staff = StaffReads(client=object())
-    operator = Principal("staff", "cli", is_operator=True)
-    call_tool(operator, "stories_set-stars", {"lineageId": "story-1", "stars": 0, "dryRun": True, "agent": "an agent"}, staff=staff)
-    assert asked == [("story-1", 0, False, "an agent")]
+    class Site(StaffReads):
+        def _story_current(self, principal, *, lineageId):
+            return {"story": {"id": "story-1-v1", "revision": '["t",null]', "starRating": 2}}
+
+    sent = []
+    staff = Site(client=type("Client", (), {"graphql": lambda self, *a, **k: sent.append(a) or {}})())
+    answer = call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 4, "expectedCurrentVersionId": "story-1-v1", "expectedRevision": '["t",null]', "dryRun": True}, staff=staff)
+    assert answer == {"lineageId": "story-1", "previous": 2, "stars": 4, "applied": False} and not sent
+    with pytest.raises(StaleRevision):
+        call_tool(STAFF_PRINCIPAL, "stories_set-stars", {"lineageId": "story-1", "stars": 4, "expectedCurrentVersionId": "story-1-v2", "expectedRevision": '["t",null]', "dryRun": True}, staff=staff)
 
 
 def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
@@ -271,7 +245,7 @@ def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_o
     assert asked == [{"state": "open", "mode": None, "raised_by": "idea-pipeline", "subject_type": None, "subject_id": None}]
 
 
-def test_story_show_gives_the_operator_the_signals_view_and_an_external_principal_only_the_current_version(monkeypatch):
+def test_story_show_gives_every_principal_the_card_with_signals_and_schedule_and_the_operator_the_newsroom_rows(monkeypatch):
     import papyrus_content.story_commands as story_commands
     from .mcp_tools import call_tool
 
@@ -284,12 +258,14 @@ def test_story_show_gives_the_operator_the_signals_view_and_an_external_principa
         def _story_links(self, lineage_id):
             return {"links": None}
 
+        def _story_schedule(self, lineage_id):
+            return {"schedule": []}
+
     staff = CurrentVersionOnlyStaff(client=object())
     operator = Principal("staff", "cli", is_operator=True)
-    assert call_tool(operator, "stories_show", {"lineageId": "story-1", "bucket": "week"}, staff=staff) == {"lineageId": "story-1", "bucket": "week"}
-    assert call_tool(STAFF_PRINCIPAL, "stories_show", {"lineageId": "story-1"}, staff=staff)["story"]["id"] == "story-1-v1"
-    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
-        call_tool(STAFF_PRINCIPAL, "stories_show", {"lineageId": "story-1", "bucket": "week"}, staff=staff)
+    assert call_tool(operator, "stories_show", {"lineageId": "story-1", "bucket": "week"}, staff=staff)["newsroom"] == {"lineageId": "story-1", "bucket": "week"}
+    card = call_tool(STAFF_PRINCIPAL, "stories_show", {"lineageId": "story-1", "bucket": "week"}, staff=staff)
+    assert card["story"]["id"] == "story-1-v1" and card["signals"]["bucket"] == "undated" and card["schedule"] == [] and "newsroom" not in card
 
 
 NAMED_EXCEPTIONS_TO_THE_SHARED_HANDLER = {
@@ -368,6 +344,14 @@ NEW_NAMES = {
     "system:config-show": ["system config show"],
     "stories:list": ["stories list"], "references:list": ["references list"],   # ranked discovery (PPY-388a28)
     "stories:suggest-rating": ["stories suggest-rating"], "stories:confirm-rating": ["stories confirm-rating"],   # the old ratings group (PPY-e509d3)
+    "stories:create": ["stories create"], "stories:update": ["stories update"], "stories:save-revision-from-files": ["stories save-revision-from-files"],
+    "stories:move-stage": ["stories move-stage"], "stories:complete-step": ["stories complete-step"], "stories:localize": ["stories localize"],
+    "stories:list-localizations": ["stories list-localizations"], "stories:link-reference": ["stories link-reference"],
+    "stories:unlink-reference": ["stories unlink-reference"], "stories:link-concept": ["stories link-concept"], "stories:unlink-concept": ["stories unlink-concept"],
+    "stories:link-story": ["stories link-story"], "stories:unlink-story": ["stories unlink-story"], "stories:schedule-publish": ["stories schedule-publish"],
+    "stories:cancel-schedule": ["stories cancel-schedule"], "stories:publish": ["stories publish"], "stories:unpublish": ["stories unpublish"],
+    "stories:refresh-page": ["stories refresh-page"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
+    "stories:clear-rating": ["stories clear-rating"],
 }
 # PPY-50ce3b: the automation and distribution commands are each named by their route's own words
 from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
@@ -413,7 +397,7 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
         assert verb.lane in (EDITORIAL, OPERATOR_WRITE, SYSTEM_READ)   # knowledge concepts merge is an operator write; a system read is for the site's admin group
         assert verb.lane != SYSTEM_READ or (verb.noun == "system" and verb.access == "read")
         assert verb.access == ("read" if verb.command.writes == "reads" else "write")
-    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == {"knowledge concepts merge"}
+    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == {"knowledge concepts merge", "stories save-revision-from-files"}
     writes = {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function}
     assert writes >= {
         "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
@@ -421,6 +405,9 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
         "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts adopt", "knowledge concepts merge", "knowledge sections create",
         "images generate", "images select", "images apply", "images discard", "images add-style-example", "images remove-style-example", "images upload-picture",
         "figures localize", "figures save-variant", "guidelines save-version", "guidelines check-version", "guidelines set-languages", "guidelines save-files",
+        "stories save-revision-from-files", "stories clear-rating", "stories create", "stories update", "stories move-stage", "stories complete-step", "stories localize",
+        "stories link-reference", "stories unlink-reference", "stories link-concept", "stories unlink-concept", "stories link-story", "stories unlink-story",
+        "stories schedule-publish", "stories cancel-schedule", "stories publish", "stories unpublish", "stories refresh-page", "stories spike", "stories retire", "stories delete",
     }
     assert {"assignments create", "procedures run", "procedures wake", "procedures pause", "announcements release", "announcements set-budget", "announcements update-settings"} <= writes
     assert not {"procedures list", "procedures show-run", "monitors list", "announcements list-scheduled", "announcements show-budget", "reviews list"} & writes
@@ -449,7 +436,7 @@ def test_help_and_summaries_use_the_new_vocabulary():
 
     for verb in GRAMMAR:
         for text in (verb.summary, verb.help):
-            assert not re.search(r"\b[a-z]+_[a-z-]+\b", text), (verb.words, text)
+            assert not re.search(r"\b(?!based_on\b|not_applicable\b)[a-z]+_[a-z-]+\b", text), (verb.words, text)   # based_on and not_applicable are values a flag takes
             assert not re.search(r"\b[a-z]+[A-Z]\w*\b", text), (verb.words, text)
 
 
@@ -637,3 +624,51 @@ def test_every_remaining_editorial_former_points_to_a_verb():
     from . import cli as content_cli
 
     assert not {route for route in content_cli.PORTED_COMMANDS if route.split(":")[0] in old_groups | {"ideas", "editions", "videos", "newsroom"}}
+
+# --- the stories group (PPY-617c64, PPY-802c06) ------------------------------------------------------------------------------------------------------
+
+OLD_STORY_TOOLS = {"stories_search", "stories_show", "stories_versions", "stories_evidence", "stories_next", "stories_save-draft", "stories_set-stars", "stories_request-publish"}
+
+
+def test_new_story_commands_are_not_named_tools():
+    staff = StaffReads(client=object())
+    named = {tool["name"] for tool in list_tools(STAFF_PRINCIPAL, staff=staff) if tool["name"].startswith("stories_")}
+    assert named == OLD_STORY_TOOLS
+    for command in REGISTRY:
+        if command.group == "stories" and command.tool_name not in OLD_STORY_TOOLS and command.command != "list":   # list is the search slice's
+            assert command.named_tool is False and command.signed_in_only, command.route
+
+
+def test_the_new_story_commands_run_only_through_the_grammar():
+    from .mcp_tools import ToolForbidden, call_tool
+
+    staff = StaffReads(client=object())
+    with pytest.raises(ToolForbidden):
+        call_tool(STAFF_PRINCIPAL, "stories_create", {"title": "x"}, staff=staff)
+
+
+def test_stories_group_has_no_operator_extras():
+    for command in REGISTRY:
+        if command.group == "stories":
+            assert command.schema_for(True) == command.schema_for(False), command.route
+            assert not (command.operator_extra or command.operator_optional or command.operator_rules or command.cli_flag_aliases), command.route
+
+
+def test_operator_write_stories_verbs_are_cli_only():
+    from .command_registry import GRAMMAR, OPERATOR_WRITE
+    from .mcp_tools import _runnable
+
+    staff = StaffReads(client=object())
+    staff.unified_tools = True
+    operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
+    assert [verb.words for verb in operator_only] == ["stories save-revision-from-files"]
+    assert not any(_runnable(verb, staff) for verb in operator_only)
+    assert all(_runnable(verb, staff) for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE)
+
+
+def test_clear_rating_is_an_editorial_write_that_quotes_the_version_and_revision():
+    from .command_registry import BY_PATH, EDITORIAL
+
+    verb = BY_PATH[("stories", "clear-rating")]
+    assert verb.lane == EDITORIAL and verb.access == "write"
+    assert set(verb.command.schema_for(False)["required"]) == {"lineageId", "expectedCurrentVersionId", "expectedRevision"}

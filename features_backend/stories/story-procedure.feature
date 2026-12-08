@@ -4,7 +4,7 @@ Feature: One definition of the Story procedure
   honest, and a step with no record to read is never reported as done. A skipped step needs a recorded reason and an open
   required step blocks publishing (features_backend/stories/story-checklist.feature); there are no new stages, and human review is
   never a stage. Between the copy edit and publishing sit the four review lenses, done by hand with a findings note. People
-  and agents read the same list: papyrus stories next shows where a Story stands and what comes next, and every write
+  and agents read the same list: papyrus stories next-steps shows where a Story stands and what comes next, and every write
   reminds the writer.
 
   Scenario: Choosing is done once the Story is past the idea stage

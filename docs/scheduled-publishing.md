@@ -70,7 +70,7 @@ If the publish is refused (an open checklist, a page the site cannot render), th
 
 ## One operation table
 
-`story_schedule.OPERATIONS` has four operations. The `scheduleItem` mutation (content-actions, authorised like `publishItem`: editors and admins), `papyrus stories schedule` / `stories schedule-list` and the MCP tools `stories_schedule` / `stories_schedule_list` all run them, so they refuse in the same words.
+`story_schedule.OPERATIONS` has four operations. The `scheduleItem` mutation (content-actions, authorised like `publishItem`: editors and admins), `papyrus stories schedule-publish` / `stories schedule-list` and the MCP tools `stories_schedule` / `stories_schedule_list` all run them, so they refuse in the same words.
 
 | Operation | Input | Answer |
 | --- | --- | --- |

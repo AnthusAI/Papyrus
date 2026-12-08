@@ -1,4 +1,4 @@
-"""`stories save-version --images`: planning, validation, rewriting and the two upload lanes. No AWS, no backend."""
+"""`stories save-revision --images`: planning, validation, rewriting and the two upload lanes. No AWS, no backend."""
 
 from __future__ import annotations
 

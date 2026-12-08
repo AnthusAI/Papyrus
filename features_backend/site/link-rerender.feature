@@ -12,28 +12,28 @@ Feature: Linking stories re-renders the affected pages without purging the edge
     And the page re-render is a recording stand-in
 
   Scenario: Both ends of a new story link are re-rendered with no purge
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story --story big --to post-1"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-1"
     Then the link command succeeds
     And the stories re-rendered were "item-big, item-post-1"
     And it printed "rerender" lines saying "no purge" and the closing line "visible on the site within about five minutes; nothing was purged"
 
   Scenario: A draft target is not re-rendered
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story --story big --to post-1 --to post-2"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-1 --to post-2"
     Then the stories re-rendered were "item-big, item-post-1"
 
   Scenario: A dry run and --no-rerender re-render nothing
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story --story big --to post-1 --dry-run"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-1 --dry-run"
     Then no story was re-rendered
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story --story big --to post-1 --no-rerender"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-1 --no-rerender"
     Then no story was re-rendered
 
   Scenario: A failed re-render is a warning and the link stays
     Given the re-render of "item-post-1" fails
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story --story big --to post-1"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-1"
     Then the link command succeeds
     And there is 1 link
     And the warning names the manual command "papyrus system pages rerender --story item-post-1 --no-invalidate"
 
   Scenario: Each re-render is announced before it starts
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story --story big --to post-1"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-1"
     Then the progress line "rerendering item-big (about a minute)..." was printed first

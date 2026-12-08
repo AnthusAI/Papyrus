@@ -35,7 +35,7 @@ def _ask(context, command: str) -> None:
 
 @given('the editor has already pointed the story to "{reference}"')
 def _pointed(context, reference):
-    _ask(context, f"papyrus stories link-story --story big --reference {reference}")
+    _ask(context, f"papyrus stories link-story big --reference {reference}")
     assert context.failure is None, context.failure
 
 

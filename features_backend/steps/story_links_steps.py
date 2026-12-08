@@ -53,13 +53,13 @@ def _link_command(context, command: str, who: str, name: str) -> None:
 
 @given('the editor has already linked "{one}" and "{other}"')
 def _linked(context, one, other):
-    _link_command(context, f"papyrus stories link-story --story {LINEAGES[one]} --to {LINEAGES[other]}", "editor", "Ada Example")
+    _link_command(context, f"papyrus stories link-story {LINEAGES[one]} --to {LINEAGES[other]}", "editor", "Ada Example")
     assert context.failure is None, context.failure
 
 
 @given('the editor has already noted a link from "{one}" to "{other}" saying "{note}"')
 def _linked_with_note(context, one, other, note):
-    _link_command(context, f"papyrus stories link-story --story {LINEAGES[one]} --to {LINEAGES[other]} --note {shlex.quote(note)}", "editor", "Ada Example")
+    _link_command(context, f"papyrus stories link-story {LINEAGES[one]} --to {LINEAGES[other]} --note {shlex.quote(note)}", "editor", "Ada Example")
     assert context.failure is None, context.failure
 
 

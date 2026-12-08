@@ -7,7 +7,7 @@ import pytest
 
 from . import grammar_cli, grammar_help, mcp_tools, navigation_commands, site_selection
 from .cli_user_auth import SiteRequired
-from .command_grammar import CommandLineError, Run, parse_command, usage_line
+from .command_grammar import CommandLineError, Run, parse_command, tokenize, usage_line
 from .command_registry import (
     BY_PATH, CLI_GROUPS, FORMER_BY_WORDS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, LEGACY_ROUTES, LEGACY_ROUTE_WORDS, OPERATOR_WRITE, Former, Positional, Verb,
 )
@@ -258,18 +258,20 @@ def test_a_cli_function_runs_with_the_module_relative_to_papyrus_content(monkeyp
 
 
 def test_cli_flags_are_accepted_on_the_cli_only(monkeypatch):
+    from .command_registry import BY_ROUTE
+
     real = BY_PATH[("stories", "set-rating")]
-    verb = dataclasses.replace(real, cli_flags={"dryRun": "dry-run"})
+    monkeypatch.setitem(BY_ROUTE, real.route, dataclasses.replace(real.command, operator_extra={"verbose": {"type": "boolean"}}))
+    verb = dataclasses.replace(real, cli_flags={"verbose": "verbose"})
     with_verb(monkeypatch, verb)
-    line = ["stories", "set-rating", "s1", "--version-id", "v", "--revision", "r", "--stars", "3", "--dry-run"]
-    assert parse_command(line, cli=True).arguments["dryRun"] is True
+    line = ["stories", "set-rating", "s1", "--version-id", "v", "--revision", "r", "--stars", "3", "--verbose"]
+    assert parse_command(line, cli=True).arguments["verbose"] is True
     with pytest.raises(CommandLineError) as refused:
         parse_command(line)
     assert refused.value.code == "unknown_flag"
-    assert "[--dry-run]" in usage_line(verb, cli=True) and "--dry-run" not in usage_line(verb)
-    assert "--dry-run  true or false, optional (command line only, never the hosted tools)" in grammar_help.render_help(verb.path, lambda v: True, surface="cli")
-    assert "--dry-run" not in grammar_help.render_help(verb.path, lambda v: True)
-    assert "agent" not in verb.cli_flags and "--agent" not in usage_line(verb, cli=True)
+    assert "[--verbose]" in usage_line(verb, cli=True) and "--verbose" not in usage_line(verb)
+    assert "--verbose  true or false, optional (command line only, never the hosted tools)" in grammar_help.render_help(verb.path, lambda v: True, surface="cli")
+    assert "--verbose" not in grammar_help.render_help(verb.path, lambda v: True)
 
 
 def test_an_optional_variadic_positional_is_bracketed_and_may_be_left_out(monkeypatch):
@@ -345,7 +347,7 @@ def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, 
                         lambda self, principal, *operation, **arguments: calls.append(operation[1] if operation else arguments) or {"sites": [], "count": 0, **OVERVIEW})
     body_file = tmp_path / "body.txt"
     body_file.write_text("Text", encoding="utf-8")
-    run(*shlex.split(verb.examples[0])[1:], *(["--body-file", str(body_file)] if verb.body else []), client=Client())
+    run(*shlex.split(verb.examples[0])[1:], "--json", *(["--body-file", str(body_file)] if verb.body else []), client=Client())
     staff = mcp_tools.StaffReads(Client())
     staff.unified_tools = True
     staff.site_admin = True

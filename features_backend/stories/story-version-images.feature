@@ -1,5 +1,5 @@
 Feature: Saving a story version with the pictures its text uses
-  An agent or editor writes a story as a text file next to the picture files it uses. "papyrus stories save-version
+  An agent or editor writes a story as a text file next to the picture files it uses. "papyrus stories save-revision
   --images <folder>" uploads every picture the text points at, exactly as the newsroom editor's "Insert image" would:
   one media row per picture on the new version, and one stored file per picture under assets/<story slug>/. The text
   is then saved with each picture's address rewritten to the stored one. Both ::image{src="..."} lines and Markdown

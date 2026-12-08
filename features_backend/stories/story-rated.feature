@@ -2,9 +2,9 @@
 Feature: Rating is part of publishing
   A site can require that a Story is rated before it publishes, so nothing arrives unrated. "Rate the Story" is a live, required step of the
   Story procedure, and it applies only to a site that turns on the design-system setting publishRequiresRating, which is off unless the site sets
-  it. Where it applies, the step is on the Story's checklist, counted in its progress, shown by "papyrus stories next" and by the newsroom panel,
+  it. Where it applies, the step is on the Story's checklist, counted in its progress, shown by "papyrus stories next-steps" and by the newsroom panel,
   and checked when a Story publishes. It is closed by evidence, never by hand: the Story has an editor's star rating of 1 to 5 recorded by a
-  person, the private rating that "papyrus stories set-stars" sets. A rating of 0 clears it, and a model's prediction is a different record that
+  person, the private rating that "papyrus stories set-rating" sets. A rating of 0 clears it, and a model's prediction is a different record that
   never counts. The step has no exception: a person cannot skip it or mark it not applicable. A new version of a Story keeps its rating, so a
   republish of a rated Story passes. Stories already published stay published whatever their rating; only a publish or republish is gated.
 
@@ -55,7 +55,7 @@ Feature: Rating is part of publishing
     When the Story is published by an editor
     Then publishing was refused saying "Rate the Story (rated)"
     And publishing was refused saying "the Story has no star rating from an editor"
-    And publishing was refused saying "papyrus stories set-stars --story story-1 --stars N"
+    And publishing was refused saying "papyrus stories set-rating story-1 --version-id <version-id> --revision <revision> --stars N"
 
   Scenario: A rating that no person is recorded as giving does not count
     Given a Story at the "copywriting" stage
@@ -97,7 +97,7 @@ Feature: Rating is part of publishing
     And the Story's checklist exists
     When I run "stories step" with "--story story-1 --step rated --state done --note 'Seems fine'"
     Then the procedure command was refused saying "cannot be marked done by hand"
-    And the procedure command was refused saying "papyrus stories set-stars --story story-1 --stars N"
+    And the procedure command was refused saying "papyrus stories set-rating story-1 --version-id <version-id> --revision <revision> --stars N"
     And the checklist item "rated" is "open"
 
   Scenario: The step cannot be skipped, even by a person

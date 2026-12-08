@@ -37,7 +37,7 @@ def lineage_of(context) -> str:
 
 
 def evidence_patches(context) -> ExitStack:
-    """What `stories next` reads outside the Items: the stored check and the research packets."""
+    """What `stories next-steps` reads outside the Items: the stored check and the research packets."""
     world = context.world
     stack = ExitStack()
     stack.enter_context(patch("papyrus_content.editorial_commands.read_item_check_run", lambda _item_id: world.check_run))

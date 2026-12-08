@@ -179,7 +179,7 @@ def save_story_version(
 ) -> dict[str, Any]:
     """Records the next draft version of a story and marks the previous latest version superseded.
 
-    ``media_rows`` maps the new version's id to the ``MediaAsset`` rows to store on it (``stories save-version --images``).
+    ``media_rows`` maps the new version's id to the ``MediaAsset`` rows to store on it (``stories save-revision --images``).
     ``item_type`` gives the new version another Story type (the type is a field of the version, not of the lineage); the published version keeps the
     type it was published with, so the live address does not move until the new version is published.
     ``measurements`` (``story_measure.story_measurements``) are kept in the new version's metadata; a version saved without them has none, never the previous version's.
@@ -376,8 +376,12 @@ STAGE_MOVES_KEY = "stageMoves"
 MAX_STAGE_MOVES = 20
 
 
-def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason: str | None = None, now: str | None = None) -> dict[str, Any]:
-    """Moves a story to a board stage (the Item stage update a card move makes). The move is recorded on the Item version's metadata (``stageMoves``), never as a Message."""
+def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason: str | None = None, now: str | None = None,
+                     persist: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+    """Moves a story to a board stage (the Item stage update a card move makes). The move is recorded on the Item version's metadata (``stageMoves``), never as a Message.
+
+    ``persist`` receives the one update to write (the row's id and the changed fields) in place of ``client.update_record("Item", ...)``: the stories commands pass a
+    write that is conditional on the version and revision the caller read."""
     require_content_item_stage(stage)
     latest = latest_story_version(client, lineage_id)
     previous = latest.get("stage") or "idea"
@@ -389,7 +393,11 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
     moves = [move for move in metadata.get(STAGE_MOVES_KEY) or [] if isinstance(move, dict)]
     moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason})
     metadata[STAGE_MOVES_KEY] = moves[-MAX_STAGE_MOVES:]
-    client.update_record("Item", {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)})
+    update = {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)}
+    if persist is not None:
+        persist(update)
+    else:
+        client.update_record("Item", update)
     from .story_checklist import sync_quietly
 
     sync_quietly(client, lineage_id)   # a change: the checklist catches up with the template and the evidence

@@ -75,7 +75,7 @@ class SuggestTests(unittest.TestCase):
         everything = {item["id"] for kind in result["candidates"].values() for item in kind}
         self.assertTrue({"s0", "s3", "s5", "ref-3", "ref-4"}.isdisjoint(everything), everything)
         self.assertEqual(result["linkedStories"], 1)
-        self.assertIn("papyrus stories link-story --story s0 --to s1", articles[0]["command"])
+        self.assertIn("papyrus stories link-story s0 --to s1", articles[0]["command"])
         self.assertEqual({item["id"] for item in result["candidates"]["references"]}, {"ref-1", "ref-2"})
         self.assertIn("--reference ref-1", result["candidates"]["references"][0]["command"])
 
@@ -127,7 +127,7 @@ class CommandAndToolTests(unittest.TestCase):
         text = self.run_command(link_suggestions_commands.stories_suggest_links, "--story", "s0")
         self.assertIn("See also (articles)", text)
         self.assertIn("Related findings (references)", text)
-        self.assertIn("papyrus stories link-story --story s0 --to s1", text)
+        self.assertIn("papyrus stories link-story s0 --to s1", text)
         data = json.loads(self.run_command(link_suggestions_commands.stories_suggest_links, "--story", "s0", "--json", "--kinds", "articles"))
         self.assertEqual(list(data["candidates"]), ["articles"])
         from papyrus_content.mcp_tools import Principal, StaffReads

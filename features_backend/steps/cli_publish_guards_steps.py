@@ -16,7 +16,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures/newsroom/tes
 
 from papyrus_content.publish_commands import content_publish, content_unpublish  # noqa: E402
 from papyrus_content.publishing import ItemFields, publish_item, save_item  # noqa: E402
-from papyrus_content.story_commands import stories_move  # noqa: E402
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient  # noqa: E402
 from procedures.newsroom.tests.test_publish_stages import as_job  # noqa: E402
 
@@ -193,7 +192,7 @@ def story_on_board(context) -> None:
 
 
 def move(context, stage: str, *extra: str) -> None:
-    invoke(context, stories_move, ["--story", ITEM_ID, "--stage", stage, *extra])
+    raise NotImplementedError("stories move was replaced by stories move-stage, which runs on the site (story_operations)")
 
 
 @when('the operator moves the story to the "{stage}" stage')

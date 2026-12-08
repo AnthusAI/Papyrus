@@ -1,6 +1,6 @@
 @checklist-gate
-Feature: "papyrus stories next" gives one answer about what remains
-  The Story's stored checklist is the record of what was done, so "papyrus stories next" reads every step's state from it.
+Feature: "papyrus stories next-steps" gives one answer about what remains
+  The Story's stored checklist is the record of what was done, so "papyrus stories next-steps" reads every step's state from it.
   The records (the research packet, the outline, the draft, the copy-edit check) only add a hint where they differ; they never
   contradict a step's state. A review lens or the copy edit that was recorded done against an earlier version of the Story is
   shown as stale, with the version it was recorded against, and it still remains until it is recorded again for the current

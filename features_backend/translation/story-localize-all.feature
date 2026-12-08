@@ -141,7 +141,7 @@ Feature: A whole site is translated by one command, and only what remains is don
     When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --automation"
     Then it is refused because --automation needs a value: an automation ID
     And no request was written by the command
-    When an operator signed in with AWS credentials runs "papyrus stories localize --story story-b --language es-419 --automation"
+    When an operator signed in with AWS credentials runs "papyrus stories localize story-b --language es-419 --automation"
     Then it is refused because --automation needs a value: an automation ID
     And no request was written by the command
     When an operator signed in with AWS credentials runs "papyrus stories localize --all --language --automation mom.story-localize"
@@ -251,7 +251,7 @@ Feature: A whole site is translated by one command, and only what remains is don
     Then it is refused saying --updated-before must be longer than zero
     When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --updated-since 2026-11-16 --updated-before 2026-11-10"
     Then it is refused saying --updated-since must be earlier than --updated-before
-    When an operator signed in with AWS credentials runs "papyrus stories localize --story story-b --language es-419 --updated-since 2026-11-10"
+    When an operator signed in with AWS credentials runs "papyrus stories localize story-b --language es-419 --updated-since 2026-11-10"
     Then it is refused saying the range narrows --all
     And no request was written by the command
 

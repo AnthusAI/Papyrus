@@ -15,7 +15,6 @@ from unittest import mock
 
 from papyrus_content.publish_commands import content_publish, content_unpublish
 from papyrus_content.publishing import ItemFields, publish_item, save_item
-from papyrus_content.story_commands import stories_set_slug
 from fake_client import FakeAuthoringClient  # noqa: E402
 
 NOW = "2026-10-05T12:00:00Z"
@@ -122,50 +121,6 @@ class SetSlugTests(unittest.TestCase):
         save_item(client, item_fields(), actor="t", now=NOW)
         save_item(client, item_fields("taken", "item-articles-taken"), actor="t", now=NOW)
         return client
-
-    def test_rename_updates_the_draft(self) -> None:
-        client = self.client()
-        out, invoke = run(stories_set_slug, client, ["--story", "item-articles-hello", "--slug", "better-name"], PROJECTING)
-        self.assertEqual(client.tables["Item"]["item-articles-hello"]["slug"], "better-name")
-        invoke.assert_not_called()
-        self.assertIn("better-name", out)
-
-    def test_dry_run_changes_nothing(self) -> None:
-        client = self.client()
-        run(stories_set_slug, client, ["--story", "item-articles-hello", "--slug", "better-name", "--dry-run"], PROJECTING)
-        self.assertEqual(client.tables["Item"]["item-articles-hello"]["slug"], "hello")
-
-    def test_rejects_duplicate_in_the_publication(self) -> None:
-        client = self.client()
-        with self.assertRaises(ValueError) as raised:
-            run(stories_set_slug, client, ["--story", "item-articles-hello", "--slug", "taken"], PROJECTING)
-        self.assertIn("already used", str(raised.exception))
-
-    def test_rejects_bad_format(self) -> None:
-        client = self.client()
-        with self.assertRaises(ValueError):
-            run(stories_set_slug, client, ["--story", "item-articles-hello", "--slug", "Bad Slug!"], PROJECTING)
-
-    def test_refuses_published_without_force(self) -> None:
-        client = self.client()
-        publish_item(client, "item-articles-hello", actor="t", now=NOW)
-        with self.assertRaises(ValueError) as raised:
-            run(stories_set_slug, client, ["--story", "item-articles-hello", "--slug", "better-name"], PROJECTING)
-        self.assertIn("--force", str(raised.exception))
-        self.assertEqual(client.tables["Item"]["item-articles-hello"]["slug"], "hello")
-
-    def test_force_renames_published_keeps_old_address_as_alias_and_projects(self) -> None:
-        client = self.client()
-        publish_item(client, "item-articles-hello", actor="t", now=NOW)
-        _out, invoke = run(
-            stories_set_slug, client, ["--story", "item-articles-hello", "--slug", "better-name", "--force"], PROJECTING
-        )
-        item = client.tables["Item"]["item-articles-hello"]
-        self.assertEqual(item["slug"], "better-name")
-        self.assertIn("hello", item["aliases"])
-        self.assertEqual(client.tables["PublishedItem"]["published-item-articles-hello"]["slug"], "better-name")
-        invoke.assert_called_once()
-
 
 class ImportProjectionTests(unittest.TestCase):
     def test_batch_publish_schedules_one_projection_run(self) -> None:

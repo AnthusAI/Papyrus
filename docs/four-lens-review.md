@@ -18,7 +18,7 @@ The four lens steps are `review_people`, `review_reader_agents`, `review_search`
 ## How agents read it
 
 - Every agent profile (reporter, copywriter, editor) has the core context-pack layer `audience_lenses`, "How this Story will be reviewed for four audiences" ([context packs](newsroom-context-packs.md)). It is core, so it is never shed, and it is cut to the role: the copywriter reads the checks it can satisfy while writing, the editor the structure checks, and the reporter only what depends on research (source fidelity, attribution, where a picture came from).
-- `papyrus stories next --story LINEAGE` prints one `lens` line for each lens step that is not done, with the command to run:
+- `papyrus stories next-steps LINEAGE` prints one `lens` line for each lens step that is not done, with the command to run:
 
 ```
 lens	review_people	not checked yet	papyrus stories lens-check --story LINEAGE --lens people

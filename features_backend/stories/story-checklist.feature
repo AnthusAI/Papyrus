@@ -4,7 +4,7 @@ Feature: The editorial checklist of a Story
   who did them, and why any were skipped. Following Kanbus, each live step of the procedure is a sub-task of the Story:
   an Item of type sub-task whose parent is the Story, in the same Item table as the Story, with a state: open, done,
   skipped or not applicable. Every change is a new version of that Item, so versions are the history. A skipped or not-applicable item needs a reason, a review item needs a findings note to be done,
-  and only a person reopens an item. Evidence marks items done through the same logic that "papyrus stories next" uses,
+  and only a person reopens an item. Evidence marks items done through the same logic that "papyrus stories next-steps" uses,
   once, after a write. A template that gains a step gives an unpublished Story that step as open the next time the Story
   changes. Publishing refuses while a required item is open. The board reads a small summary kept on the Story, never
   the items, until a Story panel opens.
@@ -176,7 +176,7 @@ Feature: The editorial checklist of a Story
     When the Story is published by an editor
     Then publishing was refused saying "Publishing is blocked"
     And publishing was refused saying "Reviewed for readers"
-    And publishing was refused saying "papyrus stories step --story story-1"
+    And publishing was refused saying "papyrus stories complete-step story-1"
 
   Scenario: Publishing works once every required step is done, skipped with a reason or not applicable with a reason
     Given a Story at the "copywriting" stage

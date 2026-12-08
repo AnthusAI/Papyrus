@@ -61,7 +61,7 @@ def _reference_ask(context, ref):
 def _concepts(context, first, second):
     found = {entry["name"]: entry for entry in context.associations["concepts"]}
     assert first in found and second in found, list(found)
-    assert found[first]["command"].startswith("papyrus stories link-concept --story s9"), found[first]
+    assert found[first]["command"].startswith("papyrus stories link-concept s9"), found[first]
 
 
 @then('related items are ranked from those concepts with a "papyrus stories link-story" command')

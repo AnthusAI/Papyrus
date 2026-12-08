@@ -2,7 +2,7 @@ Feature: Editors find Stories by star rating and change it from the command line
   The editors rate Stories privately, and the layouts order Stories by a rolling recency bucket, then the effective quality rating, then newest first.
   `papyrus stories list` shows the rating on every row, filters by --min-stars and --type, and sorts by --sort stars (5 down to 1, unrated last) or by
   its default quality, which weighs the rating against freshness. The rating is read from the site's search document, so a list costs no request per
-  Story. The old --stars, --max-stars, --bucket and --sort rank are gone. `stories show` prints the signals and who rated and when. `stories set-stars` sets the editor's value through the newsroom's setItemStars mutation, from 1 to 5, and 0 clears it. A Story
+  Story. The old --stars, --max-stars, --bucket and --sort rank are gone. `stories show` prints the signals and who rated and when. `stories set-rating` sets the editor's value through the newsroom's setItemStars mutation, from 1 to 5, and `stories clear-rating` clears it. A Story
   nobody rated shows 0 stars, source none and 0 votes everywhere. Ratings are private and reach no published row.
 
   Background:

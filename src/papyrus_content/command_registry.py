@@ -1,7 +1,7 @@
 """The one definition of the commands a person or an agent can run on a site, shared by the CLI and the hosted MCP server.
 
 Each command is named by its CLI route, ``papyrus <group> <command>``. The MCP tool carries the same name with an underscore between group and
-command (``stories next`` is the tool ``stories_next``), and takes the same arguments: the CLI flag ``--lineage-id`` is the tool argument
+command (``stories next-steps`` is the tool ``stories_next``), and takes the same arguments: the CLI flag ``--lineage-id`` is the tool argument
 ``lineageId``. The CLI runs every registered command through ``run_registered_command`` and the MCP service through ``call_tool``; both end in the
 same handler on ``StaffReads``, so a command has one implementation, one argument schema and one description.
 
@@ -92,17 +92,25 @@ def _command(group: str, command: str, audience: str, handler: str, description:
     return RegisteredCommand(group, command, audience, handler, description, required or {}, optional or {}, **flags)
 
 
+# --- stories group (PPY-617c64, PPY-802c06) ---
+STAGE3 = {"type": "string", "enum": ["idea", "assignment", "reporting"]}
+ROLE = {"type": "string", "enum": ["consulted", "cited", "based_on"]}
+STEP_STATE = {"type": "string", "enum": ["done", "skipped", "not_applicable"]}
+SLUG = {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}
+REASON = {"type": "string", "minLength": 1, "maxLength": 1000}
+_STORY_NEW = {"writes": "writes", "named_tool": False, "signed_in_only": True}   # every new stories command: a write, reached only through the grammar
+# --- end stories group ---
+
 REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("references", "search", STAFF, "reference_search", "Find References by the words in their title, authors, address, summary or captured text, best first. Every word must appear; each hit says whether it matched in the title or the text. By default human star ratings, the Cyclotron's predicted accept probability and freshness count together; sort picks one order. Each hit carries lineageId, id (the expectedCurrentVersionId for references_decide and references_set-stars), updatedAt (the expectedRevision), starRating, status, sourceUri, title and the prediction. Served from the site's search document.", {"query": STRING}, REFERENCE_DISCOVERY),
     _command("references", "show", STAFF, "reference_get", "Read a current Reference: lineageId, id (the expectedCurrentVersionId for references_decide and references_set-stars), updatedAt (also revision: the expectedRevision), starRating, curationStatus, sourceUri, title and the Cyclotron prediction (predictedAcceptProbability, predictionDecidedAt).", LINEAGE),
     _command("references", "concept-search", STAFF, "concept_search", "Find concepts matching a phrase, or list them all.", {}, {"query": STRING, "list": {"type": "boolean"}, **PAGE}),
     _command("references", "concept-get", STAFF, "concept_get", "Read a concept.", {"id": STRING}),
     _command("stories", "search", STAFF, "story_search", "Find Stories by the words in their title, headline, dek, subtitle, blurb, address or text, best first. Every word must appear; each hit says whether it matched in the title or the text. By default human star ratings and freshness count together; sort picks one order. Spiked and retired Stories are left out unless includeArchived is true. Translations are left out unless language names their language (for example es-419) or is all. Served from the site's search document.", {"query": STRING}, STORY_DISCOVERY),
-    _command("stories", "show", STAFF, "story_get", "Read the current version of a Story with its editorial metadata, linked References and Concepts. Pass version to read one saved version's text instead.", LINEAGE, {"version": {"type": "integer", "minimum": 1}}, cli_flag_aliases=STORY_FLAG,
-             operator_extra={"bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
-    _command("stories", "versions", STAFF, "story_versions", "List a Story's saved versions: who saved each, when, why and where it stood, without the text (read a version's text with stories_show and version).", LINEAGE, cli_flag_aliases=STORY_FLAG),
+    _command("stories", "show", STAFF, "story_get", "Read the current version of a Story with its editorial metadata, linked References and Concepts. Pass version to read one saved version's text instead.", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
+    _command("stories", "versions", STAFF, "story_versions", "List a Story's saved versions: who saved each, when, why and where it stood, without the text (read a version's text with stories_show and version).", LINEAGE),
     _command("stories", "evidence", STAFF, "story_evidence", "Read the evidence linked to a Story.", LINEAGE, PAGE),
-    _command("stories", "next", STAFF, "story_next", "Read where a Story stands in the procedure and the next step, briefly. Pass verbose for each step's role and status.", LINEAGE, {"verbose": {"type": "boolean"}}, cli_flag_aliases=STORY_FLAG),
+    _command("stories", "next", STAFF, "story_next", "Read where a Story stands in the procedure and the next step, briefly. Pass verbose for each step's role and status.", LINEAGE, {"verbose": {"type": "boolean"}}),
     # PPY-50ce3b: the Story is optional here and required of anyone who is not an operator (the handler says so); queue, status, type and section narrow one Story's list.
     _command("assignments", "list", STAFF, "assignments_list", "List Assignments.", {}, {"storyLineageId": STRING, "queue": STRING, "status": STRING, "type": STRING, "section": STRING, **PAGE},
              operator_extra={"backend": STRING}),
@@ -113,9 +121,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
              {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}}, writes="writes"),
     _command("references", "set-stars", STAFF, "reference_star", "Rate a Reference with stars.", {**REVISION, "stars": STARS}, writes="writes"),
-    _command("stories", "set-stars", STAFF, "story_star", "Rate a Story with stars.", {**REVISION, "stars": STARS}, cli_flag_aliases=STORY_FLAG,
-             writes="dry-run", operator_extra={"dryRun": {"type": "boolean"}, "agent": STRING}, operator_optional=("expectedCurrentVersionId", "expectedRevision"),
-             operator_rules={"stars": {"type": "integer", "minimum": 0, "maximum": 5}}),
+    _command("stories", "set-stars", STAFF, "story_star", "Rate a Story with stars.", {**REVISION, "stars": STARS}, {"dryRun": {"type": "boolean"}, "agentLabel": STRING},
+             writes="writes"),
     # PPY-50ce3b: the subject is optional here and required of anyone who is not an operator, except for publish approvals (the handler says so); kind narrows by what raised the review.
     _command("reviews", "list", STAFF, "reviews_list", "List review requests.", {},
              {"subjectType": STRING, "subjectId": STRING, "state": STRING, "mode": STRING, "kind": {"type": "string", "enum": ["flag", "soft-review", "hard-gate", "publish-approval", "handoff"]}, **PAGE},
@@ -129,6 +136,36 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("sites", "list", STAFF, "sites_list", "List the sites you can work on, with your role on each.", named_tool=False),
     _command("today", "show", STAFF, "today", "What needs a person today, what the agents did and what it cost.", {},
              {"day": STRING, "timeZone": STRING, "runs": {"type": "boolean"}}, named_tool=False),
+    # --- stories group (PPY-617c64, PPY-802c06): grammar-only commands; the others of the group keep their names ---
+    _command("stories", "create", STAFF, "story_create", "Create a Story.", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING}, **_STORY_NEW),
+    _command("stories", "update", STAFF, "story_update", "Change a Story's title, subtitle, blurb, slug, section or type in a new version.", REVISION,
+             {"title": STRING, "subtitle": STRING, "blurb": STRING, "slug": SLUG, "section": STRING, "type": STRING, "reason": REASON}, **_STORY_NEW),
+    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", "Save a new version of a Story from a body file and a folder of pictures.",
+             {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING}, **_STORY_NEW),
+    _command("stories", "move-stage", STAFF, "story_move_stage", "Move a Story to another board stage.", {**REVISION, "stage": STRING}, {"reason": REASON}, **_STORY_NEW),
+    _command("stories", "complete-step", STAFF, "story_complete_step", "Mark one step of a Story's checklist.", {**LINEAGE, "step": STRING},
+             {"state": STEP_STATE, "reason": STRING, "note": STRING, "evidence": STRING, "onInstructionOf": STRING, "quote": STRING}, **_STORY_NEW),
+    _command("stories", "localize", STAFF, "story_localize", "Ask for a translation of a published Story.", {**LINEAGE, "language": STRING}, **_STORY_NEW),
+    _command("stories", "list-localizations", STAFF, "story_localizations", "List a Story's translations in every enabled language.", LINEAGE,
+             **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "link-reference", STAFF, "story_link_reference", "Link a Reference to a Story.", {**LINEAGE, "reference": STRING, "role": ROLE},
+             {"note": STRING, "citationKey": STRING}, **_STORY_NEW),
+    _command("stories", "unlink-reference", STAFF, "story_unlink_reference", "Take a Reference link back from a Story.", {**LINEAGE, "reference": STRING}, **_STORY_NEW),
+    _command("stories", "link-concept", STAFF, "story_link_concept", "Tag a Story with an accepted Concept.", {**LINEAGE, "concept": STRING}, {"note": STRING}, **_STORY_NEW),
+    _command("stories", "unlink-concept", STAFF, "story_unlink_concept", "Take a Concept tag back from a Story.", {**LINEAGE, "concept": STRING}, **_STORY_NEW),
+    _command("stories", "link-story", STAFF, "story_link_story", "Link a Story to another Story (see also).", {**LINEAGE, "to": STRING}, {"note": STRING}, **_STORY_NEW),
+    _command("stories", "unlink-story", STAFF, "story_unlink_story", "Take a see-also link between two Stories back.", {**LINEAGE, "to": STRING}, **_STORY_NEW),
+    _command("stories", "schedule-publish", STAFF, "story_schedule_publish", "Schedule a Story's version to publish at a time.", {**VERSION, "at": STRING}, **_STORY_NEW),
+    _command("stories", "cancel-schedule", STAFF, "story_cancel_schedule", "Remove a Story's schedule.", LINEAGE, **_STORY_NEW),
+    _command("stories", "publish", STAFF, "story_publish", "Publish a Story's current version (a person must have approved it).", VERSION, **_STORY_NEW),
+    _command("stories", "unpublish", STAFF, "story_unpublish", "Take a published Story's page down.", {**VERSION, "reason": REASON}, **_STORY_NEW),
+    _command("stories", "refresh-page", STAFF, "story_refresh_page", "Make a Story's page show its latest text now.", LINEAGE, {"confirm": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "spike", STAFF, "story_spike", "Spike a Story that is not published.", {**REVISION, "reason": REASON}, **_STORY_NEW),
+    _command("stories", "retire", STAFF, "story_retire", "Take a published Story down and redirect its address to another Story.", {**REVISION, "redirectTo": STRING},
+             {"reason": REASON}, **_STORY_NEW),
+    _command("stories", "delete", STAFF, "story_delete", "Delete a Story that is not published, with its versions and records.", {**REVISION, "reason": REASON}, **_STORY_NEW),
+    _command("stories", "clear-rating", STAFF, "story_clear_rating", "Remove a Story's star rating.", REVISION, **_STORY_NEW),
+    # --- end stories group ---
     # --- end CLI front end ---
     # --- references and knowledge (PPY-617c64, PPY-08bb30): reached only through the grammar, never as named MCP tools ---
     _command("references", "read-text", STAFF, "reference_read_text", "Read a slice of a Reference's captured text.", LINEAGE,

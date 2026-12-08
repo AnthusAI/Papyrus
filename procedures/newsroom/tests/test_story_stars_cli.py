@@ -63,52 +63,11 @@ def test_sort_rank_is_the_pages_ranking():
     assert rank_entries is not None
 
 
-def test_show_prints_signals_and_the_editor_rating():
-    rows = lines(fleet(), story_commands.stories_show, "--story", "b")
-    signals = next(row for row in rows if row[2] == "signals")
-    assert signals[3:9] == ["type article", "section news", signals[5], "stars 5", "source editor", "votes 1"]
-    assert next(row for row in rows if row[2] == "rating")[3:] == ["ratedBy An Editor", "ratedAt 2026-11-08T09:00:00Z"]
-    unrated = lines(fleet(), story_commands.stories_show, "--story", "c")
-    assert "stars 0" in next(row for row in unrated if row[2] == "signals") and not any(row[2] == "rating" for row in unrated)
-
-
-def test_set_stars_calls_setItemStars_and_prints_previous_and_new():
-    client = fleet()
-    rows = lines(client, registered("stories:set-stars"), "--story", "a", "--stars", "4")
-    assert rows == [["stories", "set-stars", "a", "previous 2", "stars 4", "editor value", "write"]]
-    assert "setItemStars" in client.sent[0][0] and client.sent[0][1]["itemId"] == "a-v1" and client.sent[0][1]["stars"] == 4
-
-
-def test_set_stars_zero_clears_and_dry_run_sends_nothing():
-    client = fleet()
-    lines(client, registered("stories:set-stars"), "--story", "a", "--stars", "0")
-    assert client.sent[0][1]["stars"] is None
-    client.sent.clear()
-    assert lines(client, registered("stories:set-stars"), "--story", "a", "--stars", "3", "--dry-run")[0][-1].startswith("dry-run") and client.sent == []
-
-
-@pytest.mark.parametrize("value", ["6", "-1", "x"])
-def test_set_stars_rejects_out_of_range(value):
-    client = fleet()
-    with pytest.raises(ValueError, match="0 to 5"):
-        lines(client, registered("stories:set-stars"), "--story", "a", "--stars", value)
-    assert client.sent == []
 
 
 def test_effective_rating_is_the_editor_value_today():
     assert effective_rating({"starRating": 3}) == {"stars": 3, "source": "editor", "votes": 1}
     assert effective_rating({}) == {"stars": 0, "source": "none", "votes": 0}
-
-
-def test_mcp_tools_mirror_the_cli():
-    assert set(story_signal_tools()) == set(story_signal_descriptions()) == {"stories_list", "stories_show", "stories_set_stars", "papyrus_link_stories", "papyrus_link_concepts",
-                                                                                                           "papyrus_suggest_links", "papyrus_related_concepts", "papyrus_search_concepts", "stories_schedule", "stories_schedule_list", "stories_schedule_settings", "stories_schedule_suggest"}
-    client = fleet()
-    listed = call_story_signal_tool("stories_list", {"minStars": 4, "sort": "stars"}, client)
-    assert [row["lineageId"] for row in listed["stories"]] == ["b", "d"] and listed["stories"][0]["source"] == "editor"
-    assert call_story_signal_tool("stories_set_stars", {"storyLineageId": "a", "stars": 5}, client)["applied"] is True
-    with pytest.raises(ValueError):
-        call_story_signal_tool("stories_set_stars", {"storyLineageId": "a", "stars": 6}, client)
 
 
 def test_ratings_never_reach_a_published_row():

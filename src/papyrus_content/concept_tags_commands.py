@@ -75,17 +75,6 @@ def _link_concept(flags: list[str], group: str, target_kind: str, target_flag: s
         announce(done, quiet=as_json)
 
 
-def stories_link_concept(flags: list[str]) -> None:
-    """papyrus stories link-concept --story <lineage|slug> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--author-label NAME] [--dry-run] [--json]
-
-    Tags a story (article or post) with existing accepted concepts. A concept is found by exact node key, exact hashtag or exact name or alias (case-insensitive),
-    never created, never fuzzy: an unknown name lists the closest accepted concepts, an ambiguous one lists its node keys, a non-accepted one is refused. The edge is
-    always `tagged_with` (no predicate, relation, state or create option exists). A tag that exists in any accepted form (tagged_with, the legacy related_to, mentions)
-    is reported and nothing is written; a tag a person rejected stays rejected. Each concept line says whether it has a public wiki page, and warns when it has none.
-    Signed in, the tag records the person who signed in (provenance human); on the IAM lane --author-label is required (provenance derived)."""
-    _link_concept(flags, "stories", "story", "story")
-
-
 def _print_findings(group: str, checked: int, findings: list[dict], as_json: bool, label: str, *, legacy_only: bool = False) -> None:
     legacy = [f for f in findings if f["problem"] == "legacy: migrate"]
     if legacy_only:

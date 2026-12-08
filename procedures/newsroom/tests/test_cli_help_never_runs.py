@@ -93,7 +93,7 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references register", "knowledge entities rename", "stories create", "analysis test", "site google-secrets", "editorial pack"} <= routes
+    assert {"references register", "knowledge entities rename", "stories pull", "analysis test", "site google-secrets", "editorial pack"} <= routes
     assert not {"ops", "images", "figures", "guidelines", "editorial check"} & routes   # moved to the grammar (PPY-9ee137, PPY-7f1d9e)
 
 
@@ -124,7 +124,7 @@ def test_help_after_other_arguments_is_still_help(forbidden_world, flag):
         ["system", "content", "list-published", "articles", "--limit", "5", flag],
         ["references", "backfill-feed-keys", "--site", "a.anth.us", flag],
         ["references", "show", "--backend", "cloud", flag],
-        ["--site", "a.anth.us", "stories", "move", "--story", "x", "--stage", "idea", flag],
+        ["--site", "a.anth.us", "stories", "move-stage", "x", "--stage", "idea", flag],
     ):
         status, out, _ = run(cli.main, args)
         assert status == 0, args

@@ -1,4 +1,4 @@
-"""`papyrus stories withdraw|restore` and their MCP tools. The client is an in-memory fake, the site's function and the edge are stand-ins, nothing leaves the process."""
+"""`papyrus stories unpublish|restore` and their MCP tools. The client is an in-memory fake, the site's function and the edge are stand-ins, nothing leaves the process."""
 
 from __future__ import annotations
 
@@ -206,46 +206,3 @@ def test_a_site_that_does_not_project_pages_only_changes_the_data():
         result = withdraw(client, Site(), run=False)
     assert result["status"] == "withdrawn" and result["plan"] is None and item(client)["stage"] == "spiked"
 
-
-def test_the_commands_print_the_plan_and_exit_2_over_the_cap():
-    client, site = published_client(), Site(paths=[f"/p{n}/" for n in range(30)])
-    patches = (mock.patch.object(story_commands, "create_authoring_client", return_value=(client, {})), mock.patch.object(story_withdrawal, "lane_call", site.lane),
-               mock.patch.object(story_withdrawal, "projection_trigger", site.trigger))
-    with patches[0], patches[1], patches[2]:
-        with pytest.raises(SystemExit) as exit_info:
-            support.run(story_commands.stories_withdraw, ["--story", LINEAGE, "--run"])
-    assert exit_info.value.code == 2 and item(client)["status"] == "published"
-
-
-def test_the_withdraw_command_writes_by_default_and_a_dry_run_writes_nothing():
-    client, site = published_client(), Site()
-    with mock.patch.object(story_commands, "create_authoring_client", return_value=(client, {})), mock.patch.object(story_withdrawal, "lane_call", site.lane), \
-            mock.patch.object(story_withdrawal, "projection_trigger", site.trigger):
-        dry = support.run(story_commands.stories_withdraw, ["--story", LINEAGE, "--dry-run"])
-        assert "dry run" in dry and item(client)["status"] == "published"
-        out = support.run(story_commands.stories_withdraw, ["--story", LINEAGE, "--run", "--reason", "wrong", "--author-label", "Ryan"])
-        assert "withdrawn" in out and item(client)["stage"] == "spiked"
-        back = support.run(story_commands.stories_restore, ["--story", LINEAGE, "--run"])
-        assert "restored" in back and item(client)["status"] == "published"
-
-
-def test_move_help_says_it_is_board_only_and_points_to_withdraw():
-    doc = story_commands.stories_move.__doc__
-    assert "board-only" in doc and "stories withdraw" in doc
-    from papyrus.operator.group_commands import COMMAND_USAGE
-
-    assert "stories withdraw" in COMMAND_USAGE[("stories", "move")] and ("stories", "withdraw") in COMMAND_USAGE and ("stories", "restore") in COMMAND_USAGE
-
-
-def test_the_mcp_tools_have_the_cli_flags_and_run_the_same_operations():
-    assert set(story_withdrawal_tools()) == {"stories_withdraw", "stories_restore"} == set(story_withdrawal_descriptions())
-    client, site = published_client(), Site()
-    hooks = dict(lane=site.lane, trigger=site.trigger, now=NOW)
-    planned = call_story_withdrawal_tool("stories_withdraw", {"storyLineageId": LINEAGE, "dryRun": True}, client, **hooks)
-    assert planned["status"] == "dry-run" and planned["plan"]["count"] == 9
-    done = call_story_withdrawal_tool("stories_withdraw", {"storyLineageId": LINEAGE, "run": True, "reason": "wrong", "authorLabel": "Ryan"}, client, **hooks)
-    assert done["status"] == "withdrawn"
-    restored = call_story_withdrawal_tool("stories_restore", {"storyLineageId": LINEAGE, "run": True}, client, **hooks)
-    assert restored["status"] == "restored"
-    refused = call_story_withdrawal_tool("stories_restore", {"storyLineageId": LINEAGE}, client, **hooks)
-    assert refused["ok"] is False and refused["error"]["code"] == "not_withdrawn"

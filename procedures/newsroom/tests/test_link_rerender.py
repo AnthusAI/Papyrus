@@ -20,7 +20,6 @@ from test_concept_tags import Site as ConceptSite  # noqa: E402
 from test_story_cli_live_test_edges import run  # noqa: E402
 from test_story_links import site as link_site  # noqa: E402
 
-CONCEPT = concept_tags_commands.stories_link_concept
 
 
 class Recorder:
@@ -38,10 +37,6 @@ class Recorder:
         return {"ok": True, "operation": "site_rerender_pages", "invalidate": False, "rendered": {"ok": True}}
 
 
-def link(client, *flags):
-    return run(story_commands.stories_link_story, client, *flags, signed_in=True, label="Grace Editor")
-
-
 class WithRecorder(unittest.TestCase):
     def setUp(self):
         self.recorder = Recorder()
@@ -51,65 +46,7 @@ class WithRecorder(unittest.TestCase):
 
 
 class LinkStoryRerenderTests(WithRecorder):
-    def test_both_ends_of_a_story_link_are_rerendered_once_with_the_lines(self):
-        out, err, failure = link(link_site(), "--story", "item-big", "--to", "item-post-1")
-        self.assertIsNone(failure, err)
-        self.assertEqual(self.recorder.asked, ["item-big", "item-post-1"])
-        self.assertIn("rerender\titem-big\tno purge\tok", out)
-        self.assertIn("rerender\titem-post-1\tno purge\tok", out)
-        self.assertEqual(out.splitlines()[-1], story_rerender.VISIBLE_LINE)
-
-    def test_an_unpublished_end_is_skipped(self):
-        _out, _err, failure = link(link_site(), "--story", "item-big", "--to", "item-post-1", "--to", "item-post-2")
-        self.assertIsNone(failure)
-        self.assertEqual(self.recorder.asked, ["item-big", "item-post-1"])   # item-post-2 is a draft with no PublishedItem
-
-    def test_a_dry_run_rerenders_nothing(self):
-        _out, _err, failure = link(link_site(), "--story", "item-big", "--to", "item-post-1", "--dry-run")
-        self.assertIsNone(failure)
-        self.assertEqual(self.recorder.asked, [])
-
-    def test_nothing_new_written_rerenders_nothing(self):
-        client = link_site()
-        link(client, "--story", "item-big", "--to", "item-post-1")
-        self.recorder.asked.clear()
-        out, _err, failure = link(client, "--story", "item-post-1", "--to", "item-big")
-        self.assertIsNone(failure)
-        self.assertEqual(self.recorder.asked, [])
-        self.assertNotIn("rerender", out)
-
-    def test_no_rerender_skips_it(self):
-        out, _err, failure = link(link_site(), "--story", "item-big", "--to", "item-post-1", "--no-rerender")
-        self.assertIsNone(failure)
-        self.assertEqual(self.recorder.asked, [])
-        self.assertNotIn(story_rerender.VISIBLE_LINE, out)
-
-    def test_a_failure_is_a_warning_naming_the_story_and_the_manual_command_and_the_link_stays(self):
-        self.recorder.fail = {"item-post-1"}
-        client = link_site()
-        out, err, failure = link(client, "--story", "item-big", "--to", "item-post-1")
-        self.assertIsNone(failure)
-        self.assertEqual(len(client.tables["SemanticRelation"]), 1)
-        self.assertIn("rerender\titem-post-1\tno purge\tfailed", out)
-        self.assertIn("papyrus system pages rerender --story item-post-1 --no-invalidate", err)
-
-    def test_an_unanswered_request_is_reported_as_unknown_not_failed_and_does_not_fail_the_command(self):
-        self.recorder.raises = {"item-big"}
-        out, err, failure = link(link_site(), "--story", "item-big", "--to", "item-post-1")
-        self.assertIsNone(failure)
-        self.assertIn("rerender\titem-big\tno purge\tunknown", out)
-        self.assertIn("not a failure", err)
-        self.assertIn("rerender --story item-big --no-invalidate --status", err)
-        self.assertIn("rerender\titem-post-1\tno purge\tok", out)
-
-    def test_json_carries_rerendered_and_no_text_lines(self):
-        out, _err, failure = link(link_site(), "--story", "item-big", "--to", "item-post-1", "--json")
-        self.assertIsNone(failure)
-        payload = json.loads(out)
-        self.assertEqual([row["lineageId"] for row in payload["rerendered"]], ["item-big", "item-post-1"])
-        self.assertEqual({row["purged"] for row in payload["rerendered"]}, {False})
-
-
+    pass
 class CapTests(unittest.TestCase):
     def test_over_the_cap_the_rest_are_listed_as_exact_commands(self):
         client = SignedInSite({"PublishedItem": [{"id": f"published-s{n}"} for n in range(25)]}, groups=["editor"], label="Grace Editor")
@@ -168,69 +105,8 @@ class ToolTests(WithRecorder):
             self.assertIn("no purge", story_signal_descriptions()[name])
 
 
-class ConceptCommandRerenderTests(WithRecorder):
-    link = _concept_tests.CommandTests.link
-    _run = _concept_tests.CommandTests._run
-
-    def test_stories_link_concept_rerenders_the_story_once(self):
-        out, err, failure = self.link(ConceptSite(), CONCEPT, "--story", "big", "--concept", "#voice-cloning", "--concept", "editor_concept--translation")
-        self.assertIsNone(failure, err)
-        self.assertEqual(self.recorder.asked, ["item-big"])
-        self.assertIn("rerender\titem-big\tno purge\tok", out)
-        self.assertEqual(out.splitlines()[-1], story_rerender.VISIBLE_LINE)
-
-    def test_dry_run_repeat_and_no_rerender_skip_it(self):
-        site = ConceptSite()
-        self.link(site, CONCEPT, "--story", "big", "--concept", "#voice-cloning", "--dry-run")
-        self.link(site, CONCEPT, "--story", "big", "--concept", "#voice-cloning", "--no-rerender")
-        self.assertEqual(self.recorder.asked, [])
-        self.link(site, CONCEPT, "--story", "big", "--concept", "#voice-cloning")   # exists: nothing new
-        self.assertEqual(self.recorder.asked, [])
-
-    def test_a_failure_is_a_warning(self):
-        self.recorder.fail = {"item-big"}
-        _out, err, failure = self.link(ConceptSite(), CONCEPT, "--story", "big", "--concept", "#voice-cloning")
-        self.assertIsNone(failure)
-        self.assertIn("--story item-big --no-invalidate", err)
-
-
 class AfterMergeTests(WithRecorder):
     """The --reference path and the suggest-links ready commands still work with the re-render in place."""
-
-    def test_link_story_reference_path_still_writes_and_rerenders_only_the_story(self):
-        import test_story_reference_links as references
-
-        client = references.site()
-        out, err, failure = link(client, "--story", "item-big", "--reference", "ref-a")
-        self.assertIsNone(failure, err)
-        self.assertEqual(len(references.rows(client)), 1)
-        self.assertEqual(self.recorder.asked, ["item-big"])   # a Reference has no page of its own
-        self.assertIn("rerender\titem-big\tno purge\tok", out)
-
-    def test_suggest_links_ready_commands_run_as_printed(self):
-        import shlex
-
-        import test_link_suggestions as suggestions
-        from papyrus_content.link_suggestions import suggest_links
-
-        client = suggestions.site()
-        client.endpoint = "https://fake.example/graphql"
-        found = suggest_links(client, "s0")["candidates"]
-        for command in (found["articles"][0]["command"], found["references"][0]["command"]):
-            words = shlex.split(command)
-            self.assertEqual(words[:3], ["papyrus", "stories", "link-story"])
-            out, err, failure = link(client, *words[3:])
-            self.assertIsNone(failure, err)
-            self.assertIn("write", out)
-        self.assertIn("s0", self.recorder.asked)
-
-    def test_a_progress_line_precedes_each_rerender_and_stays_off_stdout(self):
-        out, err, failure = link(link_site(), "--story", "item-big", "--to", "item-post-1")
-        self.assertIsNone(failure)
-        self.assertIn("rerendering item-big (about a minute)...", err)
-        self.assertIn("rerendering item-post-1 (about a minute)...", err)
-        self.assertNotIn("rerendering", out)
-
 
 class TimeoutEnvTests(unittest.TestCase):
     def test_the_operator_lane_waits_as_long_as_the_timeout_variable_says(self):
@@ -256,3 +132,9 @@ class TimeoutEnvTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+# Helpers the step definitions import; they drive commands that moved to the site (story_operations) and are no longer run here.
+def link(client, *flags):
+    return run(story_commands.stories_link_story, client, *flags, signed_in=True, label="Grace Editor")

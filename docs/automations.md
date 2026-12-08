@@ -118,7 +118,7 @@ monitor automation names). No schema change: the three fields are read back as `
 * A failed or timed-out run, a hold, or a run that returns no version leaves the story where it is and raises a **flag** review
   request carrying the error or the reason.
 
-**When it fires.** A story enters a stage by `papyrus stories move`, `stories save-version --stage/--advance`, `stories create`
+**When it fires.** A story enters a stage by `papyrus stories move-stage`, `stories save-revision --stage/--advance`, `stories create`
 (the story has entered its stage), or the engine's own move. These deliver the stage's triggers after the change, best effort: a
 missing monitoring table or AWS credentials prints `not delivered` and never undoes the change. A move made on the console board
 writes the Item directly and fires nothing yet; run `papyrus stories fire-triggers --story <lineage>` (safe to repeat).
@@ -151,7 +151,7 @@ console board, and a sweeper that retries `deferred` starts without a new delive
 
 ## Translating on publish
 
-A site's translation procedure (`procedures/newsroom/story_localize.tac`) is started by an automation in two more ways: `papyrus stories localize --story ... --automation ID`
+A site's translation procedure (`procedures/newsroom/story_localize.tac`) is started by an automation in two more ways: `papyrus stories localize ... --automation ID`
 and, for a site that turned on `languages.auto`, by the site's dispatcher when a Story is published ([translating on publish](story-translation-procedure.md#translating-on-publish)).
 Both use the same "Run now" code, so the automation's `enabled`, timeout and `maxConcurrent` apply; an automation at its limit leaves the request `wanted` and
 the dispatcher starts it when a run ends. The procedure's inputs are snake_case, as every procedure input name must be (`^[a-z_][a-z0-9_]*$`).

@@ -4,7 +4,7 @@ Feature: One definition of the four lenses a Story is reviewed through
   procedure is defined once. Each lens has a checklist step, an audience, a paragraph on what good looks like and a list of checks.
   Each check says how it is made (by code, by the decision model, by the writing model or by a person), how serious a failure is by
   default, what evidence it shows and which agent roles can satisfy it while they work. The documentation table, the section of every
-  agent's context pack and the lens lines of papyrus stories next are all generated from that one definition, so there is no second copy.
+  agent's context pack and the lens lines of papyrus stories next-steps are all generated from that one definition, so there is no second copy.
   The lens steps are mainly for agents to do before a person reviews the Story, so obvious problems are fixed before human time is spent.
   An agent may finish a lens step and is recorded by name; only a person gives the final approval. Three failures are errors, which means
   a step cannot be closed as done while they stand: an image with no alt text, a third-party image with no credit, and a Markdown copy

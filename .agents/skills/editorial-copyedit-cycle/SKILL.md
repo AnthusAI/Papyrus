@@ -162,7 +162,7 @@ article editor.
   and the front matter carries over:
 
   ```bash
-  papyrus stories save-version --story <lineage> --body-file new/<slug>.md \
+  papyrus stories save-revision <lineage --version-id <version-id>> --body-file new/<slug>.md \
     --reason "<what changed; who approved>" --author-label "AI" --dry-run
   ```
 
@@ -182,7 +182,7 @@ article editor.
   the version has no media row for an image its body uses. Report it; do not
   hand-edit `MediaAsset` rows.
 - **Verify**: fetch the live page and look for an edited sentence. Check the
-  version list with `papyrus stories versions --story <lineage>`.
+  version list with `papyrus stories list-versions <lineage>`.
 - **Roll back**: save the previous version's body as a new version and publish
   it.
 

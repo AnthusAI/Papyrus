@@ -17,7 +17,7 @@ Spanish or Chinese, and the run never publishes: the result is published by a pe
   (`sourceLineageId`, `sourceVersionNumber`, `sourceContentHash`) and has `syncState`.
 - A translation has no board stage and stays out of the board and the English listings until the listing keys carry the language (plan, deploy 2).
 - Its address (`slug`) is drafted once, at its first version, by the language's slug policy (`languages.slugs`: `translated` for Spanish, `characters`
-  for Chinese; [serving](multilingual-serving.md#unicode-addresses)) and kept by every later version; `papyrus stories set-slug` changes it before the
+  for Chinese; [serving](multilingual-serving.md#unicode-addresses)) and kept by every later version; `papyrus stories update` changes it before the
   first publish. It carries the original's stored pictures (each version copies the original's media rows for the pictures its text names), so the
   publish check that every picture is present passes.
 - Its provenance is a ModelAttachment on the version (role `localization_provenance`): source, models, prompt version, Humanus, language pack,
@@ -51,9 +51,9 @@ A site needs four things before a run starts; none is an Automation, a monitor o
 and starts the run:
 
 ```sh
-papyrus stories localize --story LINEAGE --language es-419 --dry-run             # the plan: blocks to translate, glossary terms, predicted cost
-papyrus --auth iam stories localize --story LINEAGE --language es-419 [--ceiling-usd 1] [--procedure KEY] [--openai-key-parameter SSM_PARAMETER]
-papyrus stories localize --story LINEAGE --language es-419 --automation SITE.story-localize   # the site's runner starts it instead (needs the site's router publication to carry openaiKeyParameter: docs/automations.md#where-the-router-config-lives)
+papyrus stories localize LINEAGE --language es-419 --dry-run             # the plan: blocks to translate, glossary terms, predicted cost
+papyrus --auth iam stories localize LINEAGE --language es-419 [--ceiling-usd 1] [--procedure KEY] [--openai-key-parameter SSM_PARAMETER]
+papyrus stories localize LINEAGE --language es-419 --automation SITE.story-localize   # the site's runner starts it instead (needs the site's router publication to carry openaiKeyParameter: docs/automations.md#where-the-router-config-lives)
 ```
 
 - **Without `--automation`** (the way a person or an agent asks for one translation) the command runs the registered procedure in its own process through the
@@ -240,7 +240,7 @@ optional, [translating on publish](#translating-on-publish) and `--publish-clean
 own, so the commands are the English Story's, with the version id of the translation:
 
 ```sh
-papyrus stories versions --story story-waymo--es-419        # the last column is the version id (story-waymo--es-419-vN); publish the newest
+papyrus stories list-versions story-waymo--es-419        # the last column is the version id (story-waymo--es-419-vN); publish the newest
 papyrus stories publish --id VERSION_ID [--verify]      # the console's Publish button does the same
 papyrus stories unpublish --id VERSION_ID
 ```
@@ -249,13 +249,13 @@ Where the translation differs from an English Story, in one place each (`src/pap
 
 | Rule | What it does |
 | --- | --- |
-| **Its own checklist** | A translation has a checklist of its own (sub-task Items under `{story}--{language}`, written by `story_checklist.py`): `translate`, `faithfulness`, `copy_edit`, `human_review` and `publish`. The run that saves a version (and the imported copy and the correction, which save through the same path) records the first three for that version, done where its provenance says so; the run always records `faithfulness` done (every finding that blocks was fixed or dismissed with a recorded reason); finished copy a person imported with an error-severity finding left keeps it open. `human_review` is a person's step, with a findings note: it is required exactly when the site's procedure has `review_people` required (the default does), and it is done against one version, so a correction or a new run drops it until a person records it again (`papyrus stories step --story LINEAGE--es-419 --step human_review --state done --note <findings>`). It is the translation's human review stamp, read from the translation's own rows and never from the original's; an agent records it only on a person's instruction (`--agent NAME --on-instruction-of PERSON --quote "THEIR WORDS"`), otherwise it is refused with `delegation-required` (PPY-473f8f). Rating and the cover are the original's, not rows of the translation. `publish_item` checks these rows at the version being published and refuses with `checklist-open`, naming each open step and the command, like a Story. A translation saved before language checklists has no rows and is refused the same way until a person records them or it is translated again. |
+| **Its own checklist** | A translation has a checklist of its own (sub-task Items under `{story}--{language}`, written by `story_checklist.py`): `translate`, `faithfulness`, `copy_edit`, `human_review` and `publish`. The run that saves a version (and the imported copy and the correction, which save through the same path) records the first three for that version, done where its provenance says so; the run always records `faithfulness` done (every finding that blocks was fixed or dismissed with a recorded reason); finished copy a person imported with an error-severity finding left keeps it open. `human_review` is a person's step, with a findings note: it is required exactly when the site's procedure has `review_people` required (the default does), and it is done against one version, so a correction or a new run drops it until a person records it again (`papyrus stories complete-step LINEAGE--es-419 --step human_review --state done --note <findings>`). It is the translation's human review stamp, read from the translation's own rows and never from the original's; an agent records it only on a person's instruction (`--agent NAME --on-instruction-of PERSON --quote "THEIR WORDS"`), otherwise it is refused with `delegation-required` (PPY-473f8f). Rating and the cover are the original's, not rows of the translation. `publish_item` checks these rows at the version being published and refuses with `checklist-open`, naming each open step and the command, like a Story. A translation saved before language checklists has no rows and is refused the same way until a person records them or it is translated again. |
 | **No translation is held** | A run ends with the translation its agent declared done, so publishing waits for no review request and the old `translation-held` refusal is gone (PPY-ca4f1e). A version an older release saved as `held` is not a finished translation: `papyrus stories localize` translates it again, and neither `--publish-clean` nor translate on publish publishes it. |
 | **Only while the original is published** | Publishing is refused (`original-unpublished`) unless the original's published row exists. The site serves a translation by the same rule (`PublishedContentSource` leaves out a translation whose original is not published): taking the original down takes the translation's pages, listings and sitemap entry off the site without touching its record, and publishing the original again brings them back. |
 | **No rating of its own** | One star rating serves every language of a Story (plan decision 10), and the original passed the site's `publishRequiresRating` gate when it was published. The run does not copy the rating, nothing asks for one, and a machine never creates one. |
 | **The site's approval gate is the site's** | A site that requires a person's approval to publish (`publish-gate`) requires it for a translation like any other Story. |
 
-Scheduled publishing and the publish step of `papyrus stories next` read the same `publish_item`: a translation is refused at its moment while a required step of its checklist is open, and one whose original has been taken down by the time it fires fails with the same message and shows as overdue.
+Scheduled publishing and the publish step of `papyrus stories next-steps` read the same `publish_item`: a translation is refused at its moment while a required step of its checklist is open, and one whose original has been taken down by the time it fires fails with the same message and shows as overdue.
 
 ### A person's correction
 
@@ -315,7 +315,7 @@ block counts differ and the first block where they stop matching (a paragraph sp
 of each block against its English block, the same rules over the whole body, and the language's copy-edit policies on each block. No model is called, so an import costs nothing and
 needs no key; it also cannot catch a changed meaning that the rules cannot see (a dropped hedge or attribution): the person or agent who wrote the copy answers for that.
 Every finding is printed with its block. An error-severity faithfulness finding is kept in the provenance and leaves the version's `faithfulness` step ("checked against the original") open, so
-the version does not publish until the writer fixes the copy and imports it again, or a person records that step skipped with a reason (`papyrus stories step`). Nothing is held and no review request is raised. Other findings are advice.
+the version does not publish until the writer fixes the copy and imports it again, or a person records that step skipped with a reason (`papyrus stories complete-step`). Nothing is held and no review request is raised. Other findings are advice.
 
 **What it refuses, saving nothing.** A language Humanus has no pack for, or that the site does not write in (`languages.enabled`); a Story whose English version is not published
 (the copy pairs with a published version, and a translation publishes only while its original is: publish the English Story first); a Story marked do not localize; a Story that
@@ -359,9 +359,9 @@ is only the link, in the words of `translation.original`:
 ### The first live Spanish article, step by step
 
 1. The English Story is published (its own checklist and rating, as always).
-2. `papyrus --auth iam stories localize --story LINEAGE --language es-419` (it waits for the run and prints the run's cost and outcome).
+2. `papyrus --auth iam stories localize LINEAGE --language es-419` (it waits for the run and prints the run's cost and outcome).
 3. A saved translation: look at it in the console (the review link of the version) and read the agent's summary and its dismissals in the provenance, then `papyrus stories publish --id VERSION_ID`.
-4. `papyrus stories set-slug` first if the drafted address is not the one to keep; it is fixed once published.
+4. `papyrus stories update` first if the drafted address is not the one to keep; it is fixed once published.
 
 ## Pictures in a translation
 

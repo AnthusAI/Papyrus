@@ -28,19 +28,13 @@ def procedures_execute_tactus(argv: list[str]) -> int:
 
 # Usage lines for commands whose flags are worth showing in group help.
 COMMAND_USAGE = {
-  ("stories", "create"): "--title TEXT [--section KEY] [--stage idea|assignment|reporting] [--summary TEXT] [--brief TEXT] [--reference ID ...] [--with-assignment] [--dry-run]",
   ("stories", "assign-research"): "--story LINEAGE --direction TEXT|--direction-file FILE [--type research.multi] [--title TEXT] [--dry-run]  (an idea Story moves to the assignment stage; the run opens and reads the sources it finds, and its packet lists any it could not open)",
   ("content", "refresh"): "--path PATH [--path PATH ...] | --story LINEAGE | --indexes  [--run] [--force-paths N] [--dry-run] [--json]  (purge pages at the edge now: both URL forms and the Markdown twin; never the whole site; over 5 paths is a dry run until --run; cap 25 paths unless --force-paths N)",
   ("content", "update-live"): "--story LINEAGE [--run] [--force-paths N] [--verify-seconds N] [--dry-run] [--json]  (re-project one Story, purge exactly its pages and the index pages that list it, check the live page shows the new version)",
   ("content", "inspect-page"): "--path PATH | --story LINEAGE [--fix] [--run] [--force-paths N] [--json]  (read only unless --fix: the record, the stored page and what the edge serves, with one verdict)",
   ("content", "rerender"): "--story LINEAGE | --indexes [--under /PREFIX/ ...] | --all  [--no-invalidate] [--dry-run] [--json]  (rebuild pages from the deployed hooks, then purge what was written)",
   ("stories", "show"): "--story LINEAGE  (read only; prints its References by lineage id, which references show accepts, and its related stories)",
-  ("stories", "move"): "--story LINEAGE --stage STAGE [--reason TEXT] [--author-label NAME] [--dry-run]  (board stage only: --stage published publishes no page and --stage spiked takes none down; use stories publish, or stories withdraw to take a page down)",
-  ("stories", "withdraw"): "--story LINEAGE [--reason TEXT] [--author-label NAME] [--run] [--force-paths N] [--dry-run]  (take a published Story down: prints the exact pages and purge paths first, unpublishes, projects the pages away, spikes the card, records the withdrawal; over 5 paths is a dry run until --run; the old address shows the 404 page)",
   ("stories", "restore"): "--story LINEAGE [--author-label NAME] [--run] [--force-paths N] [--dry-run]  (republish the withdrawn version, stage back to published, clear the record, purge the same pages)",
-  ("stories", "set-type"): "--story LINEAGE|SLUG --type TYPE [--dry-run]  (sets the Story type the site uses, for example post or article; a new version, never a rewrite of history)",
-  ("stories", "link-story"): "--story LINEAGE|SLUG (--to LINEAGE|SLUG [--to ...] | --reference REFERENCE_ID [--reference ...]) [--note TEXT] [--dry-run] [--json]  (links stories, or accepted References, for the See also block; either direction counts as the same link, so repeating writes nothing)",
-  ("stories", "link-concept"): "--story LINEAGE|SLUG --concept NAME|#HASHTAG|NODEKEY [--concept ...] [--note TEXT] [--dry-run] [--json]  (tags a story with existing accepted concepts, exact match only; never creates one)",
   ("stories", "suggest-links"): "--story LINEAGE|SLUG [--kinds articles,posts,references] [--limit N] [--min-score S] [--json]  (read only; ranked related articles, posts and References from the story's concepts, with the shared concepts and the ready link command)",
   ("stories", "suggest-associations"): "(--story LINEAGE|SLUG | --reference ID) [--kinds articles,posts,references] [--limit N] [--json]  (read only, no embedding key needed; concepts named in the item's own text, then related articles, posts and References, each with its link command)",
   ("relations", "related"): "--concept NAME|#HASHTAG|NODEKEY [--limit N] [--json]  (read only; the concepts near a concept: confirmed links, aliases, co-occurrence; `papyrus knowledge concepts related`)",
@@ -50,7 +44,6 @@ COMMAND_USAGE = {
   ("references", "check-links"): "--reference ID | --corpus-id ID [--json]  (read only; lists Reference concept tags that are not the official shape)",
   ("stories", "note"): "--story LINEAGE --body TEXT|--body-file FILE [--summary TEXT] [--kind note|...] [--reference LINEAGE] [--version N]  (a person's note; the newsroom names you from your sign-in; an AI agent uses agent-note)",
   ("stories", "agent-note"): "--story LINEAGE --agent NAME --body TEXT|--body-file FILE [--summary TEXT] [--reference LINEAGE] [--version N] [--dry-run]  (an AI agent's note, shown labelled as AI; never a Message)",
-  ("stories", "save-version"): "--story LINEAGE --body-file FILE --reason TEXT --author-label NAME [--stage STAGE | --advance]",
   ("site", "google-secrets"): "set|check [--site PATH] [--profile NAME] [--account ID] [--region R] [--app-id ID] [--branch NAME] [--client-id ID] [--secret-stdin]",
 }
 

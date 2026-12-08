@@ -609,7 +609,7 @@ const definitions = {
     .mutation()
     .arguments({
       itemId: a.id().required(), lineageId: a.id().required(), stars: a.integer().required(),
-      expectedUpdatedAt: a.string().required(), expectedStarRevision: a.string(),
+      expectedUpdatedAt: a.string().required(), expectedStarRevision: a.string(), agentLabel: a.string(), clear: a.boolean(),
     })
     .returns(a.ref("ItemStarsActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -975,6 +975,13 @@ const definitions = {
     .handler(functionHandler("contentActions", contentActions)),
 
   scheduleItem: a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .handler(functionHandler("contentActions", contentActions)),
+
+  storyCommand: a
     .mutation()
     .arguments({ input: a.json().required() })
     .returns(a.json())

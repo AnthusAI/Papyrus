@@ -80,7 +80,7 @@ in the report if you think one should change.
 ### 1. Read before you touch anything
 
 - **The live page.** Fetch it, and look at it the way its reader will.
-- **The current stored version.** Run `stories show --story LINEAGE` for its
+- **The current stored version.** Run `stories show LINEAGE` for its
   state, then pull the current version's stored body and front matter with
   `stories pull --story LINEAGE --body-file body.md --front-matter-file front.yaml`
   (read only; `--version N` pulls an older one). Edit from that stored text. Never
@@ -218,7 +218,7 @@ blockquote means; on some sites it draws the large pull-quote panel.
 1. Run `editorial check --draft BODY.md` on the draft. Fix real violations.
    Reword false positives when the rewording is no worse, and note them when
    it would be.
-2. Save the version with `stories save-version --story L --body-file B
+2. Save the version with `stories save-revision L --version-id <version-id> --body-file B
    --front-matter-file F --images DIR --reason R`. Pass `--images` with
    every picture the body names, day and Night versions, whenever the body
    names pictures by local file name.

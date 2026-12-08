@@ -27,7 +27,10 @@ def persist_agent_story_version(client: Any, table: str, dynamodb: Any, lineage:
         if isinstance(value, dict): return {key: dynamo_safe(item) for key, item in value.items()}
         return value
     encode = lambda obj: {key: serializer.serialize(dynamo_safe(value)) for key, value in obj.items()}
-    names = {"#state": "versionState", "#lineage": "lineageId", "#updated": "updatedAt", "#tenant": "tenantId"}
+    from .content_item_lifecycle import HEAD_STAGE_KEY_FIELD
+
+    # The superseded row leaves the head stage index (as story_reporting.superseding_update does), so only the new version is the Story's head.
+    names = {"#state": "versionState", "#lineage": "lineageId", "#updated": "updatedAt", "#tenant": "tenantId", "#head": HEAD_STAGE_KEY_FIELD}
     values = {":current": "current", ":superseded": "superseded", ":lineage": lineage, ":updated": expected_updated_at, ":now": record["versionCreatedAt"]}
     tenant_condition = "attribute_not_exists(#tenant)"
     if tenant:
@@ -35,7 +38,7 @@ def persist_agent_story_version(client: Any, table: str, dynamodb: Any, lineage:
         tenant_condition = "#tenant = :tenant"
     try:
         dynamodb.transact_write_items(TransactItems=[
-            {"Update": {"TableName": table, "Key": encode({"id": expected}), "UpdateExpression": "SET #state = :superseded, #updated = :now", "ConditionExpression": f"#state = :current AND #lineage = :lineage AND #updated = :updated AND {tenant_condition}", "ExpressionAttributeNames": names, "ExpressionAttributeValues": encode(values)}},
+            {"Update": {"TableName": table, "Key": encode({"id": expected}), "UpdateExpression": "SET #state = :superseded, #updated = :now REMOVE #head", "ConditionExpression": f"#state = :current AND #lineage = :lineage AND #updated = :updated AND {tenant_condition}", "ExpressionAttributeNames": names, "ExpressionAttributeValues": encode(values)}},
             {"Put": {"TableName": table, "Item": encode(prepared), "ConditionExpression": "attribute_not_exists(id)"}},
         ])
     except Exception as error:

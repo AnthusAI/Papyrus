@@ -345,8 +345,8 @@ def next_commands(tags: list[str]) -> list[str]:
                      + (f", and register ({' or '.join(register)})" if register else "") + "; the translator and the judge both read it")
         lines.append(f"papyrus guidelines save-version --kind glossary --language {tag} --body-file "
                      + (str(starter) if starter.exists() else "GLOSSARY.json")
-                     + " --reason \"Starter glossary\" --version-id none")
-        lines.append(f"papyrus stories localize --story LINEAGE --language {tag} --dry-run   # the plan for one Story")
+                     + f" --reason \"Starter glossary\" --version-id none")
+        lines.append(f"papyrus stories localize LINEAGE --language {tag} --dry-run   # the plan for one Story")
         lines.append(f"papyrus guidelines set-languages --revision REVISION --set-public {tag}   # when its interface strings are complete and translations are ready for readers")
     return lines
 

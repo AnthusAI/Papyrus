@@ -943,14 +943,17 @@ async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
 /** Agent rating with an atomic condition on the exact Story card, never an assertion of a person's judgement. */
 async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   const caller = curationCaller(event);
-  if (caller.lane === "cli-session" || caller.lane === "iam" || caller.lane === "unreadable-client-session")
+  if (caller.lane === "iam" || caller.lane === "unreadable-client-session")
     throw new Error("This session cannot rate Stories through this action.");
   const sub = normalizeRequiredString(getIdentitySub(event), "identity.sub");
+  const agentLabel = normalizeOptionalString((event.arguments as { agentLabel?: string | null }).agentLabel);
+  const clear = (event.arguments as { clear?: boolean | null }).clear === true;
   const itemId = normalizeRequiredString(event.arguments.itemId, "itemId");
   const lineageId = normalizeRequiredString(event.arguments.lineageId, "lineageId");
   const updatedAt = normalizeRequiredString(event.arguments.expectedUpdatedAt, "expectedUpdatedAt");
   const starRevision = normalizeOptionalString(event.arguments.expectedStarRevision);
-  const stars = normalizeReferenceStars(event.arguments.stars);
+  // clear removes the rating through the same conditional write; stars is then ignored.
+  const stars = clear ? null : normalizeReferenceStars(event.arguments.stars);
   const client = await getDataClient();
   const item = await getRequiredRecord(client.models.Item, itemId, "Item");
   const tenant = currentTenantContext().tenantId ?? null;
@@ -964,7 +967,9 @@ async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   if (page.nextToken || current.length !== 1 || current[0].id !== itemId)
     throw new Error("stale_revision: The Story has moved or has ambiguous current versions.");
   const now = new Date().toISOString();
-  const input = { id: itemId, ...referenceStarFields(stars, `agent:${sub}`, now), starRevision: randomUUID() };
+  // An agent's own client rates as that agent; a person's session (the Newsroom, or the CLI an editor is signed in to) rates as the person, with a note on how.
+  const ratedBy = caller.lane === "mcp-session" ? `agent:${sub}` : withViaNote(getIdentityLabel(event) ?? sub, event, agentLabel);
+  const input = { id: itemId, ...referenceStarFields(stars, ratedBy, now), starRevision: randomUUID() };
   const condition = { lineageId: { eq: lineageId }, versionState: { eq: "current" }, updatedAt: { eq: updatedAt },
     starRevision: starRevision === null ? { attributeExists: false } : { eq: starRevision },
     tenantId: tenant === null ? { attributeExists: false } : { eq: tenant } };

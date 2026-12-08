@@ -3,7 +3,7 @@ Feature: Pictures saved on a tenant site can be published
   saves them. A picture's address in the text, "assets/<slug>/<file>", is also the name its renditions are made and looked up
   under, and its stored file is always "media/assets/<slug>/<file>": the tenant is told apart by the rows it owns and by its
   own backend and site bucket, never by a folder in the file's key. So the picture a signed-in editor or agent saves with
-  "papyrus stories save-version --images" is the picture the site's image function finds when the bucket announces it, and
+  "papyrus stories save-revision --images" is the picture the site's image function finds when the bucket announces it, and
   the picture the publish check finds when the story is published.
   A story saved before this rule, whose pictures sit under "media/<tenant>/assets/...", is repaired without uploading anything
   again: "papyrus stories repair-image-paths" copies each stored file to the one key inside the bucket and points the story's

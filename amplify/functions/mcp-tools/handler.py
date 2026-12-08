@@ -140,6 +140,10 @@ def handler(event: dict, context: Any) -> dict:
             if tenant:
                 available.discard("assignments_create")   # an Assignment has no tenant ownership key
             # --- end PPY-50ce3b ---
+            # --- stories group (PPY-617c64, PPY-802c06): References and Concepts carry no tenant key, so a tenant-scoped backend does not link or unlink them ---
+            if tenant:
+                available -= {"stories_link-reference", "stories_unlink-reference", "stories_link-concept", "stories_unlink-concept"}
+            # --- end stories group ---
             staff.available_tools = frozenset(available)
             staff.unified_tools = os.environ.get("PAPYRUS_MCP_UNIFIED_TOOLS") == "true"
             # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e): who the site's admin is, and which of those commands this site can run ---

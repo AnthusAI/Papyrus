@@ -1,7 +1,7 @@
 @backend @story-type
 Feature: An editor chooses a story's type from the CLI
   A story is an article, a post, or another type the site offers. `papyrus stories create --type post` makes the story with that type, and
-  `papyrus stories set-type --story <lineage> --type post` changes the type of a story that is not published yet. The type is a lowercase name that
+  `papyrus stories update <lineage --version-id <version-id> --revision <revision>> --type post` changes the type of a story that is not published yet. The type is a lowercase name that
   is not a system type and not `untyped`; when the site's own list of types is known (a `projection.json` in PAPYRUS_SITE_STATIC_DIR, or in ./web) the
   type must be one the site offers, and with no list the name is accepted with a note and never guessed. A story with no type is `untyped`
   and cannot be published until it has one, so `create` warns when it made one. A published story cannot change type from the CLI, because the address

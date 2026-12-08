@@ -1,4 +1,4 @@
-"""`papyrus stories save-version --images` (features_backend/stories/story-version-images.feature).
+"""`papyrus stories save-revision --images` (features_backend/stories/story-version-images.feature).
 
 The authoring backend is the in-memory fake; S3 and Cognito are fakes behind `boto3.client`, so the real store and
 lane code runs. Nothing here reaches AWS.

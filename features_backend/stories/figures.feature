@@ -4,7 +4,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
   once for the light theme and once for the dark theme, lays it out in headless Chromium with the fonts embedded, measures the real layout
   for its checks (type size on a phone, text at the margin or hanging off its shape, contrast, overlapping labels, thin lines), and writes a
   light picture and a dark picture at twice the canvas size. Light and dark are both mandatory: there is no way to ask for one theme, a
-  problem in either theme fails the figure, and `stories save-version` warns when a figure is saved with only a light picture (a site or an
+  problem in either theme fails the figure, and `stories save-revision` warns when a figure is saved with only a light picture (a site or an
   editor can make that a refusal instead, and a site does so with its requireDarkFigures setting). The general rules and the shape library belong to Papyrus and name no brand. Everything that
   belongs to one site, its colors, fonts, role mapping and worked examples, is that site's design system, which is read through one loading
   seam: a folder, or the site's backend (see design-system-records.feature). A site with no design system gets a stated, unbranded default or a question, and

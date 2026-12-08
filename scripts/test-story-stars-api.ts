@@ -124,11 +124,19 @@ async function main() {
   const asClient = (client: string, fieldName: string) => handler({ info: { fieldName }, identity: sessionOf(client), arguments: { itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z" } });
   await assert.rejects(asClient("unconfigured-client", "agentSetItemStars"), /cannot rate Stories/, "a token from a client the site does not know cannot rate");
   environment.env.CURATION_CLI_CLIENT_ID = "cli-fixture-client";
-  await assert.rejects(asClient("cli-fixture-client", "agentSetItemStars"), /cannot rate Stories/, "the CLI keeps its existing rule for the agent route");
+  // A CLI session rates as the person it is signed in as, with a note on where it came from and which agent drove it; --agent is that note.
+  await asClient("cli-fixture-client", "agentSetItemStars");
+  assert.equal(rows.get("story-v2")!.starRatedBy, "fixture@example.test via cli", "a CLI session rates as the person via cli");
+  await handler({ info: { fieldName: "agentSetItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision: String(rows.get("story-v2")!.starRevision), agentLabel: "Claude" } });
+  assert.equal(rows.get("story-v2")!.starRatedBy, "fixture@example.test via cli (Claude)", "the agent label is recorded after via cli");
+  // clear removes the rating through the same conditional write.
+  await handler({ info: { fieldName: "agentSetItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { itemId: "story-v2", lineageId: "story", stars: 0, clear: true, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision: String(rows.get("story-v2")!.starRevision) } });
+  assert.deepEqual([rows.get("story-v2")!.starRating, rows.get("story-v2")!.starRatedBy], [null, null], "clear removes the rating, who and when");
+  rows.get("story-v2")!.starRevision = null;
   delete environment.env.CURATION_CLI_CLIENT_ID;
   await assert.rejects(asClient("unconfigured-client", "setItemStars"), /not recognized/);
   await agent(null);
-  assert.equal(rows.get("story-v2")!.starRatedBy, "agent:fixture-editor");
+  assert.equal(rows.get("story-v2")!.starRatedBy, "fixture@example.test via signed-in", "a signed-in session rates as the person, never as an agent");
   assert.ok(rows.get("story-v2")!.starRevision);
   conflict = true;
   await assert.rejects(agent(String(rows.get("story-v2")!.starRevision), 5), /stale_revision/);

@@ -68,6 +68,9 @@ Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`
 2. Read `papyrus <group> <command> --help` (it prints the flags, whether it writes, the lane).
 3. Run `papyrus guide` or `papyrus guide TASK`.
 
+
+> **Stories commands (PPY-617c64).** Every `papyrus stories` command takes the Story's id as the first word, not `--story`. A command that changes a Story quotes the `--version-id` and `--revision` that `papyrus stories show ID` prints; a stale pair is refused. `--dry-run` remains only on `set-rating`. Run `papyrus stories --help` for the commands, and `papyrus stories next-steps ID` for the exact command that does each step still to do.
+
 ## Find things
 <!-- guide:find -->
 
@@ -102,8 +105,8 @@ Prints `reference`, `url`, `source` (how it was captured, or `edited by editor`)
 papyrus stories list --type post --min-stars 3 --since 7d
 papyrus stories list --stage reporting --sort recent --limit 10
 papyrus stories search "school board" --sort recent
-papyrus stories show --story LINEAGE
-papyrus stories versions --story LINEAGE
+papyrus stories show LINEAGE
+papyrus stories list-versions LINEAGE
 ```
 
 `list` and `search` read the site's search document and rank best first: star ratings and freshness count together (a Story loses half its freshness every 7 days) and Stories rated 1 or 2 stars come after unrated ones. `--sort` is `quality` (default), `recent` or `stars`. Spiked and retired Stories are left out unless `--include-archived` (or `--stage` names one); held Stories are listed. Only originals in the site's main language are listed unless `--language es-419` (or `all`) is given. Filters: `--stage`, `--status`, `--type article|post`, `--section`, `--min-stars`, `--since`. Each line is stars, stage, status, date, title, lineage id and, for a search, where it matched; the last line is `total N` and `more: add --next-token T`. The lineage id is what every other `stories` command takes. The old `--sort rank`, `--bucket`, `--stars` and `--max-stars` are gone. `show` prints the headline, a `signals` line, each stage move, its References by lineage id and its agent notes; `--json` prints the Story and its related Stories only.
@@ -195,7 +198,7 @@ papyrus references list --status pending --limit 10
 ```sh
 papyrus references link-concept REFERENCE_ID --concept "License plate readers"
 papyrus references unlink-concept REFERENCE_ID --concept "License plate readers" --note "Not about it"
-papyrus stories link-concept --story LINEAGE --concept "License plate readers"
+papyrus stories link-concept LINEAGE --concept "License plate readers"
 ```
 
 Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one**. An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references link-concept REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.
@@ -240,10 +243,10 @@ papyrus knowledge concepts merge person--musk --into person--elon-musk --revisio
 **Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus stories link-reference --story LINEAGE --reference REFERENCE_ID --role cited --citation-key lemley2026 --dry-run
-papyrus stories link-reference --story LINEAGE --reference REFERENCE_ID --role consulted --note "Read, not used"
-papyrus stories link-story --story LINEAGE --to OTHER_LINEAGE --note "Earlier coverage" --dry-run
-papyrus stories link-story --story LINEAGE --reference REFERENCE_ID --note "Primary filing" --dry-run
+papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role cited --citation-key lemley2026
+papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role consulted --note "Read, not used"
+papyrus stories link-story LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"
+papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role consulted --note "Primary filing"
 ```
 
 Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `link-story --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.
@@ -254,7 +257,7 @@ Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on 
 ```sh
 papyrus references set-rating REFERENCE_ID --version-id VERSION_ID --revision REVISION --stars 4
 papyrus references clear-rating REFERENCE_ID --version-id VERSION_ID --revision REVISION
-papyrus stories set-stars --story LINEAGE --stars 4 --agent "editor agent" --dry-run
+papyrus stories set-rating LINEAGE --version-id <version-id> --revision <revision> --stars 4 --agent "editor agent" --dry-run
 ```
 
 `--stars` is 1 to 5 (`0` for a Story); `references clear-rating` removes a Reference's rating. A Reference write quotes the `--version-id` and `--revision` that `references show` printed; a stale pair is refused. The rating is recorded as the signed-in person's, with a note that it came through the CLI. It does not accept or reject.
@@ -268,7 +271,6 @@ An agent never rates a Story: it suggests stars for a Story nobody has rated wit
 **Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus stories create --title "Headline" --section security --stage reporting --summary "One sentence." --reference REFERENCE_ID --dry-run
 papyrus stories create --title "Headline" --section security --stage reporting --summary "One sentence." --reference REFERENCE_ID
 ```
 
@@ -278,20 +280,20 @@ Prints `stories create created ITEM_ID`, `stories create lineage LINEAGE`, `stor
 **Lane:** both. **Version:** 5.101.0. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus stories create --title "Headline" --type post --section security --stage reporting --summary "One sentence." --dry-run
-papyrus stories set-type --story LINEAGE --type article --dry-run
+papyrus stories create --title "Headline" --type post --section security --stage reporting --summary "One sentence."
+papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --type article
 ```
 
-`stories create --type TYPE` sets the type at creation; without it the Story gets the site's default type, and the command warns when that is `untyped`, which cannot be published. `stories set-type` changes the type of a Story that is not published yet; a published Story is refused, because its page address depends on its type. The type is checked against the site's list when the CLI runs from the site checkout (or `PAPYRUS_SITE_STATIC_DIR` is set); otherwise it prints a note that the name was not checked. Check the result with `papyrus stories show --story LINEAGE` (the `signals` line shows `type`).
+`stories create --type TYPE` sets the type at creation; without it the Story gets the site's default type, and the command warns when that is `untyped`, which cannot be published. `stories update` changes the type of a Story that is not published yet; a published Story is refused, because its page address depends on its type. The type is checked against the site's list when the CLI runs from the site checkout (or `PAPYRUS_SITE_STATIC_DIR` is set); otherwise it prints a note that the name was not checked. Check the result with `papyrus stories show LINEAGE` (the `signals` line shows `type`).
 
 ### List the versions
 **Lane:** both. **Version:** any. Read only.
 
 ```sh
-papyrus stories versions --story LINEAGE
+papyrus stories list-versions LINEAGE
 ```
 
-Prints `stories versions N state time author reason ITEM_ID` per version, newest first; the last column is the version id (`LINEAGE-vN`) that `stories publish --id` takes.
+Prints `stories list-versions N state time author reason ITEM_ID` per version, newest first; the last column is the version id (`LINEAGE-vN`) that `stories publish --version-id` takes.
 
 ### Pull the stored text
 **Lane:** both. **Version:** next release. Read only: it writes two local files and nothing to the Story.
@@ -301,17 +303,16 @@ papyrus stories pull --story LINEAGE --body-file body.md --front-matter-file fro
 papyrus stories pull --story LINEAGE --version 2 --body-file old-body.md --front-matter-file old-front.yaml
 ```
 
-Writes the stored body and front matter of the **current** version (the one `stories show` calls current), or with `--version N` of that exact immutable version (`stories versions` lists the numbers). Edit from these files, never from the live page or its Markdown twin: those have rewritten picture paths and no citation data. The files are exactly what `stories save-version --body-file --front-matter-file` takes back, and a picture path in them is the stored path, which a save without `--images` keeps. Saving them unchanged still makes a new version (`save-version` never skips a save) whose text equals the one pulled. A Story with no stored front matter gets an empty front matter file. It prints `stories pull LINEAGE version N ITEM_ID state body FILE front matter FILE` (`--json` prints the same facts as JSON). An unknown Story or version is an error and writes no file. Do not reach into `papyrus_content` internals to read a version.
+Writes the stored body and front matter of the **current** version (the one `stories show` calls current), or with `--version N` of that exact immutable version (`stories list-versions` lists the numbers). Edit from these files, never from the live page or its Markdown twin: those have rewritten picture paths and no citation data. The files are exactly what `stories save-revision --body-file --front-matter-file` takes back, and a picture path in them is the stored path, which a save without `--images` keeps. Saving them unchanged still makes a new version (`save-version` never skips a save) whose text equals the one pulled. A Story with no stored front matter gets an empty front matter file. It prints `stories pull LINEAGE version N ITEM_ID state body FILE front matter FILE` (`--json` prints the same facts as JSON). An unknown Story or version is an error and writes no file. Do not reach into `papyrus_content` internals to read a version.
 
 ### Save a version
 **Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus stories save-version --story LINEAGE --body-file body.md --front-matter-file front.yaml --reason "First draft" --dry-run
-papyrus stories save-version --story LINEAGE --body-file body.md --front-matter-file front.yaml --reason "First draft"
+papyrus stories save-revision LINEAGE --version-id <version-id> --body-file body.md --reason "First draft"
 ```
 
-Front matter keys: `title`, `dek`, `blurb`, `author` (a human's name, only if a person worked on it, or a pen name where the site's byline policy says so), `drafting: {by: AI}` (without it the byline drops "various bots"), `imageAlt`, `citations:` with a key for every `[@key]` in the body, `image:` for the card picture. Quote date values. Signed in, the author is the person who signed in; `--author-label` is ignored (the operator lane requires it). A figure from `papyrus figures render` saved with `--images` but without its `.dark.png` prints a `figure-light-only` warning; the site's `requireDarkFigures` setting (`papyrus design-system`), `--require-dark-figures` or `PAPYRUS_REQUIRE_DARK_FIGURES=1` refuses it instead (`PAPYRUS_REQUIRE_DARK_FIGURES=0` overrides the setting). `--stage STAGE` or `--advance` also moves the Story. It also prints the version's measurements and the change from the version before it, and stores them with the version (see "Measure a draft or a story"). It prints `stories save-version console story URL`: **show the editor that link** (the exact version) after every save, before asking for approval (see "Show the editor the console link").
+Front matter keys: `title`, `dek`, `blurb`, `author` (a human's name, only if a person worked on it, or a pen name where the site's byline policy says so), `drafting: {by: AI}` (without it the byline drops "various bots"), `imageAlt`, `citations:` with a key for every `[@key]` in the body, `image:` for the card picture. Quote date values. Signed in, the author is the person who signed in; `--author-label` is ignored (the operator lane requires it). A figure from `papyrus figures render` saved with `--images` but without its `.dark.png` prints a `figure-light-only` warning; the site's `requireDarkFigures` setting (`papyrus design-system`), `--require-dark-figures` or `PAPYRUS_REQUIRE_DARK_FIGURES=1` refuses it instead (`PAPYRUS_REQUIRE_DARK_FIGURES=0` overrides the setting). `--stage STAGE` or `--advance` also moves the Story. It also prints the version's measurements and the change from the version before it, and stores them with the version (see "Measure a draft or a story"). It prints `stories save-revision console story URL`: **show the editor that link** (the exact version) after every save, before asking for approval (see "Show the editor the console link").
 
 ### The dek is stored as the Item's `deck`
 The story's dek is the front matter key **`dek`** (the canonical spelling; write it in every new version). Saving a version derives the Item's `deck` column, which feeds, the newsroom context pack, announcements, reference curation, boards and the published row read, from the front matter with one rule: `dek`, else `deck`, `standfirst`, `description` (the first that is not blank). Never write the column on its own, and do not put two of those keys in one story's front matter. A story saved before this rule can carry an older `deck`: `papyrus stories decks` re-derives it (see "Bring every `deck` to the story's dek").
@@ -342,8 +343,8 @@ The dek leaves out "Acme Corp's board" because the headline has just said it; th
 **Lane:** both. **Version:** 5.100.0.
 
 ```sh
-papyrus stories move --story LINEAGE --stage copywriting --reason "Draft saved" --dry-run
-papyrus stories set-slug --story LINEAGE --slug real-address --dry-run
+papyrus stories move-stage LINEAGE --version-id <version-id> --revision <revision> --stage copywriting --reason "Draft saved"
+papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --slug real-address
 ```
 
 `--stage published` changes only the board stage and prints a warning: **no page is published**. A Story with a placeholder slug such as `draft-security-47ecad5db5f6b10b` is refused at publish until `set-slug` gives it a real address.
@@ -354,7 +355,7 @@ papyrus stories set-slug --story LINEAGE --slug real-address --dry-run
 **This is a required step.** Whenever you create a Story, save a version of one, or materially change one (or file or curate a Reference or Concept) for the editor, show the editor the console link to that exact item before you ask for anything, and certainly before you ask to publish. They review the draft in the web console, not on a production page.
 
 ```sh
-papyrus stories save-version --story LINEAGE --body-file body.md --reason "First draft"
+papyrus stories save-revision LINEAGE --version-id <version-id> --body-file body.md --reason "First draft"
 # prints: stories  save-version  console  story        https://.../articles/LINEAGE-v3      (the exact version you saved)
 #         stories  save-version  console  story-board  https://.../articles?open=contentItem%3ALINEAGE  (latest, with the checklist)
 papyrus links --story LINEAGE --version 3 --reference REFERENCE_ID --concept "Concept name"
@@ -363,7 +364,7 @@ papyrus links --story LINEAGE --version 3 --reference REFERENCE_ID --concept "Co
 Tell the editor, for example: `Draft v3 is ready to review: <story link> (built from the saved version id; I have not opened it).` Rules:
 
 - Give the `story` link (the exact VERSION id) for a draft you wrote. Give the `story-board` (drawer, lineage) link only to mean "the latest version".
-- `stories create`, `stories save-version` and `stories show` print the rows; `references show` prints a `console:` line. For a Concept, an Assignment or a review item run `papyrus links` (`--concept`, `--assignment`, `--review`). Every id is checked against the site first.
+- `stories create`, `stories save-revision` and `stories show` print the rows; `references show` prints a `console:` line. For a Concept, an Assignment or a review item run `papyrus links` (`--concept`, `--assignment`, `--review`). Every id is checked against the site first.
 - If the row says `unavailable`, the site has not published its console address: say so, and ask for it; pass it with `--console-url` or `PAPYRUS_CONSOLE_URL`. Never guess an address, and never write a link by hand.
 - Say honestly whether you opened the link. A link built from an id is not a link you tested.
 - The checklist has no address of its own: it is a panel in the drawer. Addresses, and what each does with a wrong id: `docs/console-links.md`.
@@ -374,13 +375,12 @@ Tell the editor, for example: `Draft v3 is ready to review: <story link> (built 
 ### Publish a version
 **Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
 
-```sh pending
-papyrus stories publish --id LINEAGE-v3 --dry-run
-papyrus stories publish --id LINEAGE-v3 --verify
-papyrus stories publish --id A-v1 --id B-v1 --id C-v1   # a batch (signed-in lane): one page build for all of them, one hold of the projection lease
+```sh
+papyrus stories publish LINEAGE --version-id LINEAGE-v3 --dry-run
+papyrus stories publish LINEAGE --version-id LINEAGE-v3
 ```
 
-`--id` is the **version** item id (`LINEAGE-vN`, the lineage plus the version `stories show` prints), not the lineage id (`content publish failed [not-found]: No item LINEAGE`). Or pass `--slug SLUG [--section KEY]`. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks).
+`--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks).
 
 ### Retire a Story and redirect its address
 **Lane:** both. **Writes:** yes; `--dry-run` previews. Not released yet: it ships with the next Papyrus release.
@@ -388,9 +388,7 @@ papyrus stories publish --id A-v1 --id B-v1 --id C-v1   # a batch (signed-in lan
 Use it when two Stories become one article: the Story that goes away keeps working for readers.
 
 ```sh
-papyrus stories retire --story LINEAGE --redirect-to TARGET_LINEAGE --dry-run
-papyrus stories retire --story LINEAGE --redirect-to TARGET_LINEAGE
-papyrus stories retire --story LINEAGE --undo
+papyrus stories retire LINEAGE --version-id <version-id> --revision <revision> --redirect-to TARGET_LINEAGE
 ```
 
 The dry run lists each redirect as the public address a reader uses, from the site's projector, so it needs the site's settings (`PAPYRUS_SITE_PROJECTOR`, or `--static-dir DIR` with `projection.json`); without them the command refuses before writing anything. It reads only the Story's own versions and the target's published version, not the whole site, so the list is what will be redirected except any address another live Story has since taken over (the projection leaves that one out).
@@ -405,9 +403,8 @@ Retiring also takes back what was announced about the Story (`withdrew` lines): 
 Pin the Story's newest version to a time. At that time the site publishes exactly that version, once, by the normal publish path; the Story keeps its first publication date and the version records "scheduled by" you.
 
 ```sh
-papyrus stories schedule --story LINEAGE --at '2026-11-13 09:00' --dry-run
-papyrus stories schedule --story LINEAGE --at '2026-11-13 09:00'
-papyrus stories schedule --story LINEAGE --clear
+papyrus stories schedule-publish LINEAGE --version-id <version-id> --at '2026-11-13 09:00'
+papyrus stories cancel-schedule LINEAGE
 papyrus stories schedule-list --from '2026-11-09 00:00' --to '2026-11-15 23:59'
 papyrus stories schedule-list --story LINEAGE --state overdue
 papyrus stories schedule-suggest --story LINEAGE
@@ -420,11 +417,11 @@ A time without an offset is read in the publication's time zone and stored as a 
 
 **Nothing purges the CDN when you publish.** The edge keeps a page for about five minutes (`s-maxage`), and batch pages refresh on their own. Purge only the one page being discussed with the editor, never batches, and never more than needed (a call over 25 paths is refused without `--force-paths N`; over 5 paths is a dry run until `--run`).
 
-```sh pending
+```sh
 papyrus system pages update-live --story LINEAGE --dry-run
 papyrus system pages update-live --story LINEAGE --run
 papyrus system pages rerender --story LINEAGE --no-invalidate
-papyrus stories refresh-page --path /articles/slug/ --dry-run
+papyrus stories refresh-page LINEAGE --dry-run
 papyrus system pages inspect --story LINEAGE
 ```
 
@@ -435,10 +432,10 @@ papyrus system pages inspect --story LINEAGE
 - `refresh --path PATH` purges exact pages (both URL forms and the Markdown twin) and nothing else. Never `/*`.
 - `inspect-page` is read only: the record, the stored page and what the edge serves, with one verdict.
 
-After PR #1344 merges (pending until then; remove the `pending` mark and the `--no-rerender` entry in the drift test's `PENDING` list):
+The link commands (`link-story`, `link-concept`, `unlink-*`) re-render the affected published pages with no purge, so the change shows within about five minutes:
 
-```sh pending
-papyrus stories link-story --story LINEAGE --to OTHER_LINEAGE --note "Earlier coverage" --no-rerender
+```sh
+papyrus stories link-story LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"
 ```
 
 Until then run the `rerender` command above by hand after you link.
@@ -455,20 +452,20 @@ papyrus guidelines check-version LINEAGE-v3
 papyrus stories lens-check --story LINEAGE --static web
 papyrus stories check-links --story LINEAGE
 papyrus references check-links --reference REFERENCE_ID
-papyrus stories next --story LINEAGE
+papyrus stories next-steps LINEAGE
 papyrus stories fact-check --story LINEAGE --worklist-file answers.yaml
-papyrus stories step --story LINEAGE --step copy_edit --state done --note "Checked against the house rules" --agent "editor agent" --dry-run
+papyrus stories complete-step LINEAGE --step copy_edit --state done --note "Checked against the house rules"
 ```
 
-- Illustration (step `illustration`, required for the Story types that need a cover, articles by default): it closes by itself when the current version has a stored cover (no approval is required on any site; a person's approval is metadata in the front matter `coverImage` record (`approvedBy`), never a credit line, and an `Approved by NAME` statement in an image credit is dropped at render; generated covers get no credit line and third-party ones keep theirs), with its dark picture where the site requires one. `stories step --step illustration --state done` is refused unless the records prove it; publishing refuses a covered type without it. A person (not an agent) can record an exception: `stories step --story LINEAGE --step illustration --state skipped --reason "WHY"`. See `docs/story-procedure.md`, The Illustration step.
-- Rated (step `rated`, only for a site that turns on the design-system setting `publishRequiresRating`, off by default; to check a site, run `papyrus design-system show` and look for it under settings, or run `papyrus stories next --story LINEAGE` and read the `rated` step: `not_applicable` means the site has not turned the setting on): it closes by itself when the current version has an editor's star rating of 1 to 5 recorded by a person (`papyrus stories set-stars --story LINEAGE --stars N`; 0 clears it and a model's prediction never counts). `stories step --step rated --state done` is refused unless the rating proves it, and it cannot be skipped or marked not applicable. Publishing and republishing refuse an unrated Story and name the command; a new version keeps its rating, and a Story already published stays published. See `docs/story-procedure.md`, The Rated step.
+- Illustration (step `illustration`, required for the Story types that need a cover, articles by default): it closes by itself when the current version has a stored cover (no approval is required on any site; a person's approval is metadata in the front matter `coverImage` record (`approvedBy`), never a credit line, and an `Approved by NAME` statement in an image credit is dropped at render; generated covers get no credit line and third-party ones keep theirs), with its dark picture where the site requires one. `stories complete-step --step illustration --state done` is refused unless the records prove it; publishing refuses a covered type without it. A person (not an agent) can record an exception: `stories complete-step LINEAGE --step illustration --state skipped --reason "WHY"`. See `docs/story-procedure.md`, The Illustration step.
+- Rated (step `rated`, only for a site that turns on the design-system setting `publishRequiresRating`, off by default; to check a site, run `papyrus design-system show` and look for it under settings, or run `papyrus stories next-steps LINEAGE` and read the `rated` step: `not_applicable` means the site has not turned the setting on): it closes by itself when the current version has an editor's star rating of 1 to 5 recorded by a person (`papyrus stories set-rating LINEAGE --version-id <version-id> --revision <revision> --stars N`; 0 clears it and a model's prediction never counts). `stories complete-step --step rated --state done` is refused unless the rating proves it, and it cannot be skipped or marked not applicable. Publishing and republishing refuse an unrated Story and name the command; a new version keeps its rating, and a Story already published stays published. See `docs/story-procedure.md`, The Rated step.
 - `editorial check --draft FILE` checks a body before it is saved and runs every check a saved version gets, including the cross-story boilerplate check (a passage of 12 or more words that another story on the site also has), so there is no need to save a version to learn about it. Pass `--story LINEAGE` (lineage id or slug) when the draft revises an existing story, so that story's own saved version is not reported as another story; without it the draft is compared with every story. `--pack FILE` checks against a policy file instead of the site, and a policy file has no stories, so the boilerplate check cannot run with it: the output's `notRun` list then names `cross-story-boilerplate` and the reason (`notRun` is an empty list otherwise). `editorial suggest --draft` takes the same `--story`.
-- `editorial languages` shows how the site serves its languages (public, URL prefix and slug policy of each, defaults marked). `--enable es-419[,zh-Hans]` starts writing in a language (checked against the languages Humanus has a pack for, stored in Humanus's spelling, never public, its starter policy packs imported) and prints what it did and the next commands; `--disable TAG` stops, and is refused for the primary language and for a language with translations; both honour `--dry-run`, change nothing already as asked, and work on the editor and operator lanes. A new language still needs its writing and glossary overlays (`papyrus guidelines save-version --kind writing|glossary --language TAG`) before it translates well. `--set-public es-419` makes a language public (the primary always is), `--set-prefix es-419=es` and `--set-slug es-419=primary` set one language's value, and `--dry-run` shows the result without writing. It writes by default and refuses what the projection would refuse before it writes. See [multilingual serving](multilingual-serving.md).
+- `guidelines set-languages` shows how the site serves its languages (public, URL prefix and slug policy of each, defaults marked). `--enable es-419[,zh-Hans]` starts writing in a language (checked against the languages Humanus has a pack for, stored in Humanus's spelling, never public, its starter policy packs imported) and prints what it did and the next commands; `--disable TAG` stops, and is refused for the primary language and for a language with translations; both honour `--dry-run`, change nothing already as asked, and work on the editor and operator lanes. A new language still needs its writing and glossary overlays (`papyrus guidelines save-version --kind writing|glossary --language TAG`) before it translates well. `--set-public es-419` makes a language public (the primary always is), `--set-prefix es-419=es` and `--set-slug es-419=primary` set one language's value, and `--dry-run` shows the result without writing. It writes by default and refuses what the projection would refuse before it writes. See [multilingual serving](multilingual-serving.md).
 - `check-version` runs the editorial rules on a saved version and stores the result with it. `lens-check` prints `finding LENS RULE STATE ...` rows; four problems must be fixed before a lens step can close (image without alt text, third-party image without credit, video without title or credit, Markdown copy that differs from the source). A local picture with no credit counts as ours and passes the credit check (leave credit off for a generated picture; `credit="Generated."` still works but is not needed); only a remote address, the stock cover record and a Reference's picture need a credit. `--static` is the site's web directory (default `PAPYRUS_SITE_STATIC_DIR`); `--no-network` skips the share-picture fetch.
-- Social review (`--lens social`, step `review_social`): `lens-check` fetches the Story's planned share picture (check C4) and reports its absolute HTTPS address, status, Content-Type, format, size and shape. A built address is never a pass. JPEG or PNG at least 600x315 passes; WebP, AVIF or GIF, a small or oddly shaped picture, a missing, invalid or non-image picture, or a Content-Type that does not match the file is a warning; a picture that could not be requested (no network, `--no-network`, site without a public address) is `Could not check`, which means not verified. For cross-platform use make a JPEG or PNG share rendition (about 1200x630) and keep WebP/AVIF for the page; do not pad or upscale a small image without saying so in the note. Then read title, description and picture together for relevance, legibility, alt text and misleading context. The `--note` of `stories step --step review_social` must record the tested URL, format, dimensions, result, and any platform uncertainty (a passing check says the file looks compatible, not that a platform displayed it). The share picture comes from front matter `image`, then `cover`, then `ogImage`, then `thumbnail`, so `ogImage` is only a fallback and a different share picture needs `image` itself, which also becomes the card picture.
+- Social review (`--lens social`, step `review_social`): `lens-check` fetches the Story's planned share picture (check C4) and reports its absolute HTTPS address, status, Content-Type, format, size and shape. A built address is never a pass. JPEG or PNG at least 600x315 passes; WebP, AVIF or GIF, a small or oddly shaped picture, a missing, invalid or non-image picture, or a Content-Type that does not match the file is a warning; a picture that could not be requested (no network, `--no-network`, site without a public address) is `Could not check`, which means not verified. For cross-platform use make a JPEG or PNG share rendition (about 1200x630) and keep WebP/AVIF for the page; do not pad or upscale a small image without saying so in the note. Then read title, description and picture together for relevance, legibility, alt text and misleading context. The `--note` of `stories complete-step --step review_social` must record the tested URL, format, dimensions, result, and any platform uncertainty (a passing check says the file looks compatible, not that a platform displayed it). The share picture comes from front matter `image`, then `cover`, then `ogImage`, then `thumbnail`, so `ogImage` is only a fallback and a different share picture needs `image` itself, which also becomes the card picture.
 - After publishing, fetch the live page and check that `og:image` and `twitter:image` are the tested address, then fetch that address publicly (status 200, image Content-Type). Report a stale CDN or a platform's own preview cache separately; do not assume a platform shows the card.
 - `check-links` lists links and tags that are not the official shape (`legacy: migrate`, `concept has no public page`, `state not current`). Read only; fixing is out of scope.
-- `stories next` is the one answer about what remains: a `status` line (`complete`, `ready`, `blocked` or `stale`, and how many steps remain), a `step` line per step, a `version` line per checklist step, and a `remaining` line per step still to do, in order (`next` is the first). The Story's stored checklist decides each state; the records only add a `hint`. A review lens or the copy edit recorded against an earlier version reads `STALE: recorded against vN, story is now vM` and remains until you record it again for the current version. `13/13` and `status complete` mean nothing remains. `--json` has the same fields. There is no `stories checklist`: the checklist is `next` (read) and `step` (write). A skipped or not-applicable step needs `--reason`; a review step needs `--note` with the findings; use honest notes.
+- `stories next-steps` is the one answer about what remains: a `status` line (`complete`, `ready`, `blocked` or `stale`, and how many steps remain), a `step` line per step, a `version` line per checklist step, and a `remaining` line per step still to do, in order (`next` is the first). The Story's stored checklist decides each state; the records only add a `hint`. A review lens or the copy edit recorded against an earlier version reads `STALE: recorded against vN, story is now vM` and remains until you record it again for the current version. `13/13` and `status complete` mean nothing remains. `--json` has the same fields. There is no `stories checklist`: the checklist is `next` (read) and `step` (write). A skipped or not-applicable step needs `--reason`; a review step needs `--note` with the findings; use honest notes.
 
 ### Fact-check the citations
 **Lane:** both. **Version:** the first release after 5.153.0. The worklist reads only; `--record` writes unless `--dry-run`.
@@ -482,7 +479,7 @@ papyrus stories fact-check --story LINEAGE --record answers.yaml --agent "fact-c
 - Step `fact_check`, required for every Story, after the draft and before the copy edit. The worklist lists each cited source (`sources.KEY`: its title and address) and each cited passage (`passages[]`: the text up to its `[@key]` marker, or the sentence holding an inline link, and the sources it cites). An ordinary inline link to an outside address (`[words](https://...)`) is a source too, keyed `inline-link-N`; links within the site and pictures are not. Fill in, for every source: `exists: confirmed` once you have opened it; `sourceKind` (official transcript, government record, original paper, organization's own report, news report, blog, ...); `primary: true` or `false`; and, when it is not primary, `primarySearch`: where you looked for the transcript, record, paper or report it rests on and why none can be cited. For every passage, `support.KEY`: the line in that source that supports the passage, copied word for word (an ellipsis may join two pieces).
 - Fix the draft first. A claim no source supports is rewritten to what the source says or cut. A blog or news write-up is replaced by the most primary source you can find, in the front matter `citations`. Each change saves a new version, and answers made for other text are refused, so ask for a fresh worklist after the last edit.
 - `--record` fetches every source and refuses with a `finding SCOPE CHECK MESSAGE` row for each problem: a source not confirmed, a source whose address answers 404 or 410, a quoted line that is not in the source, a passage with no line quoted from one of its sources, a non-primary source with no `primarySearch`. A site that refuses programs (401, 403, 429, or no answer) needs its text saved from a browser (HTML, PDF or plain text) and named as `sourceTextFile` (a path beside the answers file); the record says the source was read from checker-supplied text. Only a check with no finding is recorded on the version (metadata `citationCheck`) and closes the step, with each supporting line in the step's note.
-- It cannot be marked done by hand, and changing a sentence or a citation leaves it open again (adding a picture does not). Publishing judges the version being published. Only a person records an exception: `stories step --story LINEAGE --step fact_check --state skipped --reason "WHY"`. See `docs/story-procedure.md`, The Fact-check step.
+- It cannot be marked done by hand, and changing a sentence or a citation leaves it open again (adding a picture does not). Publishing judges the version being published. Only a person records an exception: `stories complete-step LINEAGE --step fact_check --state skipped --reason "WHY"`. See `docs/story-procedure.md`, The Fact-check step.
 
 ### Measure a draft or a story
 **Lane:** both. **Version:** the first release after 5.127.0. Read only.
@@ -496,7 +493,7 @@ papyrus stories measure --story LINEAGE --json
 
 - Plain numbers about the text, all computed by Humanus (Papyrus counts nothing itself), so they work before anything is saved. `size` is words (characters for `zh-Hans`) and reading minutes; `structure` is sections, paragraphs, the longest paragraph and sentence, and whether the headline (the title), dek and blurb in the front matter are present and how long; `sourcing` is links and citations, how many per 500 units, and the share of paragraphs with none; `change` is units added, removed and rewritten and the share of the text changed.
 - `--story` alone measures the current saved version against the one before it. `--body-file` measures a draft; with `--story` it is compared with the story's current version and takes its language and front matter from the story (unless you pass `--language` or `--front-matter-file`). A draft with no `--story` needs `--language`: text is never read as a guessed language.
-- `stories save-version` prints the same rows for the version it saved, with the change from the version it replaced, and stores them with the version record (`metadata.measurements`, with the Humanus version that computed them). A `--dry-run` save prints only its usual plan and measures nothing.
+- `stories save-revision` prints the same rows for the version it saved, with the change from the version it replaced, and stores them with the version record (`metadata.measurements`, with the Humanus version that computed them). A `--dry-run` save prints only its usual plan and measures nothing.
 - The numbers are guidance for judging a piece before and after an edit. There are no limits: nothing is refused, blocked or required because of a number, so do not pad, cut or add links only to move one.
 
 ### Check the stage head index (operators)
@@ -513,15 +510,13 @@ papyrus stories head-index --apply --rate 5
 - On a site whose data API has no `headStageKey` yet the dry run counts every Story as needing it and `--apply` refuses: the site needs the backend deploy that adds the index first, and that deploy and the `--apply` run each need Ryan's approval.
 
 ### Translate a published Story (editors)
-**Lane:** both for `--dry-run` and `--automation`; the operator lane (`--auth iam`) to run it here. **Version:** the release after 5.112.1. **Writes:** yes, unless `--dry-run`.
+**Lane:** both. The request is written on the site; the site's runner translates it. **Version:** the release after 5.112.1. **Writes:** yes, unless `--dry-run`.
 
 ```sh
-papyrus stories localize --story LINEAGE --language zh-Hans --dry-run
-papyrus stories localize --story LINEAGE --language es-419 --openai-key-parameter SSM_PARAMETER
-papyrus stories localize --story LINEAGE --language es-419 --automation SITE.story-localize
+papyrus stories localize LINEAGE --language zh-Hans
 ```
 
-- Without `--automation` the run happens in this process and needs the operator lane (lead with `papyrus --auth iam`) and a model key (`OPENAI_API_KEY` or `--openai-key-parameter`); the command waits and prints the run's id, cost and outcome; through `--automation`, follow the run in the automation's history (`automations runs`).
+- (Superseded: `stories localize` only writes the request now; the site's own runner starts the translation, and `stories list-localizations` shows where it stands.) The old in-process run needed the operator lane (lead with `papyrus --auth iam`) and a model key (`OPENAI_API_KEY` or `--openai-key-parameter`); the command waits and prints the run's id, cost and outcome; through `--automation`, follow the run in the automation's history (`automations runs`).
 
 - Writes the translation request (`LocalizationRequest`, one per Story and language: the newest published source version) and runs the site's registered translation procedure for it: in this process on the operator lane, or through the site's automation with `--automation`. (The procedure's inputs are snake_case: `ceiling_usd`, `source_version`; register the procedure again after upgrading.) Setup: docs/story-translation-procedure.md. The run drafts the changed blocks, then the translator is an agent: it is shown what the checks find (parity rules, a bilingual judge, the language's policies), revises the blocks it judges wrong, may dismiss a finding it judges wrong for the text with a recorded reason (never one about a link target, an image or figure directive, a protected attribute or the block structure), and decides itself when it is done; the code checks everything again on `done` and gives back what is neither fixed nor dismissed. It saves an unpublished version of `LINEAGE--TAG` by AI. It never publishes.
 - `--dry-run` prints the plan: blocks to translate and kept, the glossary terms the translator will be given, the predicted cost from the language's measured runs. It writes nothing.
@@ -549,20 +544,20 @@ papyrus stories import-translation --story LINEAGE --language zh-Hans --body-fil
 ```
 
 - For copy that was written separately and is finished (not a machine translation, not a correction). The Story must be published, in a language the site writes in, and not itself a translation. `--body-file` is Markdown with the English's blocks in the same order (separated by blank lines); the front matter is YAML with `title`, `dek` (or `deck`), and `blurb` and `imageAlt` when the English has them, in `--front-matter-file` or as a leading `---` block of the body file.
-- Saves an unpublished new version of `LINEAGE--TAG`, paired with the published English version, authored by `--written-by`, which is also the front matter `author` of the version (`drafting: {by: AI}` only with `--drafting-by-ai`, when bots helped; the English Story's `author` and `drafting` are not inherited), so the site's standard byline reads "By NAME" or "By various bots and NAME" and is translated into the page's language like every byline; its provenance says the copy was written, not machine-generated. Every block is the writer's (owner `human`, pinned), so a later translation run keeps it exactly. No model is called: the parity and glossary rules and the language's copy-edit policies check each block and the whole body. An error-severity faithfulness finding is printed and leaves the version's "checked against the original" step open, so it does not publish until the copy is fixed and imported again or that step is recorded skipped with a reason (`papyrus stories step`); nothing is held and no review request is raised. Other findings are printed as advice.
+- Saves an unpublished new version of `LINEAGE--TAG`, paired with the published English version, authored by `--written-by`, which is also the front matter `author` of the version (`drafting: {by: AI}` only with `--drafting-by-ai`, when bots helped; the English Story's `author` and `drafting` are not inherited), so the site's standard byline reads "By NAME" or "By various bots and NAME" and is translated into the page's language like every byline; its provenance says the copy was written, not machine-generated. Every block is the writer's (owner `human`, pinned), so a later translation run keeps it exactly. No model is called: the parity and glossary rules and the language's copy-edit policies check each block and the whole body. An error-severity faithfulness finding is printed and leaves the version's "checked against the original" step open, so it does not publish until the copy is fixed and imported again or that step is recorded skipped with a reason (`papyrus stories complete-step`); nothing is held and no review request is raised. Other findings are printed as advice.
 - Refused, saving nothing: a language the site does not write in, an unpublished Story, a translation as the source, a copy whose blocks do not line up with the English's (the message gives both block counts and the first block where they stop matching), and a copy that changes a link target, address, citation, credit or a figure's settings (translate the words around them, and a figure's alt text and caption; keep the rest as the English has it).
-- Writes the Story's translation request finished, so `papyrus stories localize --all` counts the language up to date and does not overwrite it. `--dry-run` prints the alignment, the findings and the version it would replace, and writes nothing. It never publishes: `papyrus stories publish --id VERSION_ID`.
+- Writes the Story's translation request finished, so `papyrus stories localize-all` counts the language up to date and does not overwrite it. `--dry-run` prints the alignment, the findings and the version it would replace, and writes nothing. It never publishes: `papyrus stories publish LINEAGE --version-id VERSION_ID`.
 - Spec: `features_backend/translation/translation-import.feature`. Design: docs/story-translation-procedure.md, "Finished copy written elsewhere".
 
 ### Translate a whole site, and translate on publish (operators)
 **Lane:** the operator lane (`--auth iam`) to run or publish here; `--dry-run` and `--automation` (queue only) on either. **Version:** the release after 5.112.1. **Writes:** yes, unless `--dry-run`.
 
 ```sh
-papyrus stories localize --all --language es-419 --dry-run
-papyrus stories localize --all --language es-419 [--publish-clean] [--concurrency 3] [--openai-key-parameter SSM_PARAMETER]
-papyrus stories localize --all --all-languages --publish-clean
-papyrus stories localize --all --all-languages --updated-since 7d [--updated-before DATE] --dry-run
-papyrus stories localize --all --language es-419 --automation SITE.story-localize [--publish-clean]
+papyrus stories localize-all --language es-419 --dry-run
+papyrus stories localize-all --language es-419 [--publish-clean] [--concurrency 3] [--openai-key-parameter SSM_PARAMETER]
+papyrus stories localize-all --all-languages --publish-clean
+papyrus stories localize-all --all-languages --updated-since 7d [--updated-before DATE] --dry-run
+papyrus stories localize-all --language es-419 --automation SITE.story-localize [--publish-clean]
 papyrus guidelines set-languages --enable es-419 [--dry-run]
 papyrus guidelines set-languages --auto on --auto-automation SITE.story-localize [--auto-publish off]
 papyrus guidelines set-languages --auto off
@@ -577,10 +572,10 @@ papyrus guidelines set-languages --auto off
 ### Publish a translation (editors)
 **Lane:** both. **Version:** the release after 5.110.0. **Writes:** yes, unless `--dry-run`.
 
-```sh pending
-papyrus stories versions --story LINEAGE--es-419
-papyrus stories publish --id LINEAGE--es-419-v1 --dry-run
-papyrus stories publish --id LINEAGE--es-419-v1
+```sh
+papyrus stories list-versions LINEAGE--es-419
+papyrus stories publish LINEAGE--es-419 --version-id LINEAGE--es-419-v1 --dry-run
+papyrus stories publish LINEAGE--es-419 --version-id LINEAGE--es-419-v1
 ```
 
 - A translation is a Story of its own (`LINEAGE--TAG`) and a person publishes it with the ordinary publish command and the version id; nothing publishes it by itself (docs/story-translation-procedure.md, "Publishing a translation").
@@ -644,7 +639,7 @@ papyrus figures show-directive ./search-nobody-sees
 - It prints `SLUG: PROBLEM: ...` and `SLUG: note: ...` lines and `SLUG: ok` or `SLUG: FAILED`, and exits 1 when any figure fails. A problem in either theme fails the figure. `--json` prints the same as data. `--check-only` writes nothing.
 - On success it writes `SLUG.png` (light), `SLUG.dark.png` (dark) and `SLUG.figure.json` (marks the pictures as a figure) next to the source, or into `--out` (one figure only). The pictures are twice the canvas size with the fonts in the pixels.
 - It needs `pip install playwright` and either `playwright install chromium` or Google Chrome. Without them the command says so and stops; nothing else in the CLI needs it.
-- `directive` prints the `::image{}` line for the Story from `figure.json`; put it in the body and save with `stories save-version --images ./pictures` (see "Save a version"). The checker cannot judge whether the figure makes sense: look at both pictures yourself. It prints no credit unless `figure.json` names a real `Source:`; `approved_by` is optional metadata.
+- `directive` prints the `::image{}` line for the Story from `figure.json`; put it in the body and save with `stories save-revision --images ./pictures` (see "Save a version"). The checker cannot judge whether the figure makes sense: look at both pictures yourself. It prints no credit unless `figure.json` names a real `Source:`; `approved_by` is optional metadata.
 
 ### Localize a figure for a translation (optional)
 **Lane:** both. Reads the Story and its translation; writes only the translation (`STORY--LANGUAGE`), and only with `--save` or `figures variant`. **Version:** the release after 5.117.0.
@@ -678,7 +673,7 @@ papyrus design-system push ./design-system --reason "New display font"
 - `show` prints the version, who saved it and why, the figure and type roles, the fonts, the worked examples and the site's figure settings, or says the site has no design system (then use `--neutral-default` and say so, or ask for one). `--version N` reads an older version; `--json` prints it as data.
 - `pull DIR` writes the stored files back exactly as they were pushed (text verbatim, fonts as files, `settings.json` when set). `DIR` must be new or empty unless `--force`. The folder works as `figures render --design-system DIR`.
 - `push DIR --reason TEXT` checks the folder first (every role present, a light and a dark value for every color, the fonts it names exist) and refuses one that cannot draw. An unchanged folder makes no version. A folder holds `mapping.json`, its tokens file, the fonts, `examples/NAME/figure.svg` + `figure.json`, and an optional `settings.json` such as `{"requireDarkFigures": true}`; a folder with no `settings.json` keeps the site's settings. Signed in, the author is the person; on the operator lane `--author-label` is required. `--dry-run` lists what would be stored and writes nothing. This is the command a site repository runs as part of its deploy.
-- The site setting `requireDarkFigures` makes `stories save-version` refuse a figure with no dark picture (see "Save a version"). The editorial context pack points at the design system when the site has one.
+- The site setting `requireDarkFigures` makes `stories save-revision` refuse a figure with no dark picture (see "Save a version"). The editorial context pack points at the design system when the site has one.
 
 ## Guidelines
 <!-- guide:guidelines -->
@@ -802,7 +797,7 @@ Both group by section and Cyclotron label, not by concept cluster or Reference l
 | `A concept is linked with related_to.` | `--predicate` other than `related_to` with `--concept` | Drop `--predicate` |
 | `references create-from-catalog no longer accepts --apply` (`... no longer accepts --apply. Writes now run by default; use --dry-run to preview.`) | Old habit | Remove `--apply` |
 | `content publish failed [not-found]: No item LINEAGE` | `--id` takes the version id | Use `LINEAGE-vN` |
-| `content publish failed [placeholder-slug]: ... still has the placeholder slug` | Story has a draft slug | `papyrus stories set-slug --story LINEAGE --slug ADDRESS` |
+| `content publish failed [placeholder-slug]: ... still has the placeholder slug` | Story has a draft slug | `papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --slug ADDRESS` |
 | Publish refuses an untyped Story | `type` is `untyped` | Set the type in the newsroom story editor (no CLI command yet) |
 | `Not signed in to SITE; run papyrus login SITE` | Site not signed in | `papyrus login SITE` |
 | `No session; run papyrus login SITE` | Expired or missing session | Sign in again |

@@ -487,4 +487,4 @@ def resolution(lineage: str) -> str:
     """How to close an open Fact-check step, in the words every refusal uses."""
     return (f"Run the citation check: `papyrus stories fact-check --story {lineage}` prints the worklist; confirm each source, quote the line that supports "
             f"each cited passage and look for a more primary source, then `papyrus stories fact-check --story {lineage} --record answers.yaml`. "
-            "A person can record an exception instead with `papyrus stories step --step fact_check --state skipped --reason <why>`.")
+            "A person can record an exception instead with `papyrus stories complete-step --step fact_check --state skipped --reason <why>`.")
