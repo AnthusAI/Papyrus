@@ -15,9 +15,34 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4fb23816-09e6-4c40-a507-ca8758c61162",
+      "author": "ryan",
+      "text": "Local forward-only QA: exercise real saves, publications, private media ingest, snapshot retention, staff history pagination and reader comparisons; export the measured results outside the served site.",
+      "created_at": "2026-12-08T21:32:54.805955Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "36258afd-27f1-4c42-9cc8-c9cc03fad9b7",
+      "author": "ryan",
+      "text": "Local QA uses actual save_item/save_version, S3 image upload, DynamoDB Streams, publication transactions, authenticated staff pagination and immutable snapshot projection. The December 1–8 capture has 19 staff events, six reader releases, two distinct retained WebP charts, two private uploads and a final unpublished draft. Reader Updated stays December 7. Two independent fixture runs produce identical bytes. Full stories BDD: 72 features, 974 scenarios and 5,375 steps passed. Local feature branch only.",
+      "created_at": "2026-12-08T21:40:09.889534Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    }
+  ],
   "created_at": "2026-12-08T17:22:38.956640Z",
-  "updated_at": "2026-12-08T17:36:51.667961Z",
+  "updated_at": "2026-12-08T21:40:09.889771Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
