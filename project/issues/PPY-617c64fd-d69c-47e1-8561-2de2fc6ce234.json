@@ -3,7 +3,7 @@
   "title": "Full editorial CRUD for Stories and References (revisions, metadata, ratings, intake)",
   "description": "## User story\nAs an editor working with an agent to research and write articles, I want to create stories, record new references, save new story revisions, and update story metadata (title, subtitle, blurb, slug, section, star rating, stage, publish/request-publish) through one consistent CLI/MCP command grammar.\n\n## Requirements & acceptance criteria\n1. **Clean, consistent verb taxonomy** (eliminating legacy drift like `save-version` vs `save-draft`, `--story` vs `--lineage-id`, `approve`/`reject` vs `decide`):\n   - **Stories**: `list`, `search`, `show [--version N]`, `versions` (metadata-only), `create`, `save-revision` (using `body`/`stdin` for Markdown), `update` (metadata: `--title`, `--subtitle`, `--blurb`, `--slug`, `--section`, `--type`), `rate` (`--stars 1..5`), `move` (`--stage ...`), `publish` / `request-publish`, `next`.\n   - **References**: `list`, `search`, `show`, `text` (sliced captured text), `create` / `file` (record new reference from URL + title + rationale), `rate` (`--stars 1..5`), `decide` (`--accept|--reject`, `--note`/`--reason-code`), `set-section`.\n   - **Knowledge & linking**: `concepts search/show/related`, `stories link-concept/link-story/link-reference`, `references link-concept`.\n2. **Complete metadata visibility**: `stories show` returns `title`, `headline`, `subtitle`, `blurb`, `slug`, `section`, `type`, `stage`, `status`, `starRating`, `publishedAt`, `authors`, `frontMatter`, linked references/concepts, and `revision` token for safe conditional writes.\n3. **Optimistic concurrency & safety**: Mutations remain atomic/conditional with clear `stale_revision` errors; destructive or publish actions respect existing publish gates and human approval rules.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -55,11 +55,18 @@
       "text": "PR 2209 rebased on develop; fixed never-saved Story reads/updates, checklist sync + next step after create/move-stage/save-revision-from-files, create --with-assignment, --type validation. Pushed.",
       "created_at": "2026-12-08T07:54:27.103560Z",
       "comment_type": "default"
+    },
+    {
+      "id": "89abdfc1-1b41-4ecf-a317-b8f201721d5f",
+      "author": "home",
+      "text": "Verified live on Machines on Machines on 2026-12-08 in Ryan's acceptance run of the two-tool papyrus / papyrus_write MCP (5.176.1): progressive help (help, --help, guide), rename hints, sites list, announcements list-scheduled, procedures list, monitors list, system deployments status, system costs summary and positional stories show all work. The remaining defects from that run are tracked as PPY-df0e97, PPY-ae8c0a, PPY-e0e2aa and PPY-57d844 under PPY-6326a5.",
+      "created_at": "2026-12-08T20:58:14.240384Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:58.659591Z",
-  "updated_at": "2026-12-08T07:54:27.103813Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T20:58:14.684295Z",
+  "closed_at": "2026-12-08T20:58:14.684262Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

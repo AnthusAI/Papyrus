@@ -3,7 +3,7 @@
   "title": "Knowledge base curation proposals, Concepts, and Sections via CLI & MCP",
   "description": "## User story\nAs an editor running automated knowledge base curation procedures that generate proposals for changes, I want CLI and MCP commands to inspect and process those curation proposals—and to adopt, merge, or reject Concepts, Sections, and relations—so my agents can help me keep the knowledge base clean.\n\n## Requirements & acceptance criteria\n1. **Curation proposals workflow**:\n   - `knowledge proposals list` (filterable by status/type, e.g., pending concept adoptions, merges, section suggestions, relation proposals)\n   - `knowledge proposals show <id>` (evidence, rationale, affected stories/references)\n   - `knowledge proposals approve <id>` / `knowledge proposals reject <id> [--reason ...]`\n2. **Concepts & Sections management**:\n   - `knowledge concepts search | show | related | adopt | merge`\n   - `knowledge sections list | show | create`\n   - `knowledge relations` / wiki sync inspection as needed for editorial curation.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -20,11 +20,18 @@
       "text": "PR https://github.com/AnthusAI/Papyrus/pull/2206 (base develop). Done: knowledge proposals list/show/approve/reject (Concepts, clusters, relations, revision-conditional, reasons, ai actor), concepts search/show/related/adopt/merge (merge operator CLI only), sections list/show/create (starts hidden), relations list; applyKnowledgeReview reviews topic clusters and checks expectedUpdatedAt. Not done: an index to replace the whole-table read behind proposals list (named sweep for now).",
       "created_at": "2026-12-08T05:31:38.157279Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3eaf0034-0c17-4d26-b61c-853e545984bc",
+      "author": "home",
+      "text": "Verified live on Machines on Machines on 2026-12-08 in Ryan's acceptance run of the two-tool papyrus / papyrus_write MCP (5.176.1): progressive help (help, --help, guide), rename hints, sites list, announcements list-scheduled, procedures list, monitors list, system deployments status, system costs summary and positional stories show all work. The remaining defects from that run are tracked as PPY-df0e97, PPY-ae8c0a, PPY-e0e2aa and PPY-57d844 under PPY-6326a5.",
+      "created_at": "2026-12-08T20:58:10.595772Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T03:30:55.296892Z",
-  "updated_at": "2026-12-08T05:31:38.157907Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T20:58:11.228764Z",
+  "closed_at": "2026-12-08T20:58:11.228481Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

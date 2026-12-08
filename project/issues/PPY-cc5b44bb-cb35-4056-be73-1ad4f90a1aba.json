@@ -37,10 +37,17 @@
       "text": "2026-12-08: renewal (a0daecbda) reached develop through #2146, released in 5.174.5. #2149 was closed only because its base branch was deleted. Waiting on MoM opt-in, then live proof that a tool call works after the original JWT expires. The reader currentPerson check is still open.",
       "created_at": "2026-12-08T01:24:21.318954Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0ffb47c9-3587-464e-8ef0-1a0d356921de",
+      "author": "home",
+      "text": "Not closed yet: the renewal path is deployed (5.176.1) and covered by test_staff_renewal.py, but no live connection has yet outlived the 1-hour Cognito token since sign-in started working on 2026-12-08. Close after a connection made on 12-08 still works the next day (the grant log will show refresh ok).",
+      "created_at": "2026-12-08T20:58:21.984845Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-06T11:34:10.557875Z",
-  "updated_at": "2026-12-08T01:24:21.319230Z",
+  "updated_at": "2026-12-08T20:58:21.985159Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
