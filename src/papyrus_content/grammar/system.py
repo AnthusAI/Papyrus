@@ -166,7 +166,6 @@ VERBS += (
 )
 # --- end remaining editorial groups ---
 
-    Former("ops", (), "is gone. Its commands moved to papyrus system and papyrus knowledge; run papyrus system --help."),
 # --- operator and session groups (PPY-6326a5) ---
 OPERATOR_AND_SESSION_FORMER: tuple[Former, ...] = (
     Former("analysis", (), "moved to papyrus system analysis; run papyrus system analysis --help."),

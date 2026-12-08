@@ -77,13 +77,13 @@ def test_bare_papyrus_prints_layer_1_then_the_groups_not_yet_moved():
     assert "Not yet in the new grammar (each answers --help):" in out
     after = out.split("Not yet in the new grammar (each answers --help):")[1]
     assert "  login " in out.split("Not yet in the new grammar")[0] and "  login " not in after and "  analysis " not in after
-    assert "  editions " in after and "  references " not in after and "  knowledge " not in after and "  today " not in after and "  guide " not in after
+    assert "  editorial " in after and "  references " not in after and "  knowledge " not in after and "  today " not in after and "  guide " not in after
     assert "Signing in (which lane a command calls the site with):" in after and "Backend selection:" in after
 
 
 def test_help_for_a_group_not_yet_moved_is_the_legacy_help(capsys):
-    assert run("help", "editions")[0] == 0
-    assert capsys.readouterr().out.startswith("Usage: papyrus editions <command>")
+    assert run("help", "stories")[0] == 0
+    assert capsys.readouterr().out.startswith("Usage: papyrus stories <command>")
 
 
 def test_group_and_command_help_use_the_cli_surface_wording():
