@@ -979,6 +979,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | setStoryReferenceRole                | denied, or returns nothing of "beta" |
       | setStoryStep                         | denied, or returns nothing of "beta" |
       | startNewsroomProcedureRun            | denied, or returns nothing of "beta" |
+      | storyActivityPage                    | denied, or returns nothing of "beta" |
       | storyCommand                         | denied, or returns nothing of "beta" |
       | submitSignup                         | denied, or returns nothing of "beta" |
       | suggestEditorialRewrite              | denied, or returns nothing of "beta" |
