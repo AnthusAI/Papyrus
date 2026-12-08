@@ -206,7 +206,7 @@ def json_lenses(context):
     assert all(row["audience"] for row in payload["lenses"])
 
 
-@then("the lens text tells the agent to run papyrus stories lens-check for the Story and fix what it can")
+@then("the lens text tells the agent to run papyrus stories check-lenses for the Story and fix what it can")
 def run_lens_check(context):
     text = single_lens_text(context)
-    assert "papyrus stories lens-check --story LINEAGE" in text and "fix what you can" in text
+    assert "papyrus stories check-lenses --story LINEAGE" in text and "fix what you can" in text

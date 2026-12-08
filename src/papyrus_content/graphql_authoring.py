@@ -493,7 +493,7 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # The published head rows with what the rating agent judges, whether a person rated them and whether stars were suggested (src/papyrus_content/rating_agent.py). Same partition as itemsByHeadStage.
     "itemsByHeadStageForRating": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
                                   "fields": "id tenantId lineageId versionState stage status type section title headline deck bodyMarkus sourceLineageId languageGroupId starRating starRatedBy starSuggestion updatedAt"},
-    # The rows of one old stage partition with what `stories head-index` needs to pick each lineage's head (the WithKey form once the site has it).
+    # The rows of one old stage partition with what `stories backfill-head-index` needs to pick each lineage's head (the WithKey form once the site has it).
     "itemHeadFieldsByStage": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "fields": HEAD_INDEX_ROW_FIELDS},
     "itemHeadFieldsWithKeyByStage": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "fields": f"{HEAD_INDEX_ROW_FIELDS} headStageKey"},
     # A Story's language group: every version of the primary and of each localization, one language with sortEq (item_language.py). Tenant-prefixed.
@@ -514,9 +514,9 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "procedureRunsByProcedure": {"field": "listProcedureRunsByProcedureAndRequestedAt", "partitionKey": "procedureId", "sortKey": "requestedAt", "fields": PROCEDURE_RUN_FIELDS},
     "procedureDefinitionsByKey": {"field": "listProcedureDefinitionsByKeyAndUpdatedAt", "partitionKey": "procedureKey", "sortKey": "updatedAt", "fields": PROCEDURE_DEFINITION_FIELDS},
     "itemsByLanguageGroup": {"field": "listItemsByLanguageGroupAndLanguage", "partitionKey": "languageGroupId", "sortKey": "language", "fields": ITEM_FIELDS},
-    # The rows of one version-state partition with what `stories languages` needs (every Item row has a version state).
+    # The rows of one version-state partition with what `stories backfill-languages` needs (every Item row has a version state).
     "itemLanguageFieldsByVersionState": {"field": "listItemsByVersionStateAndUpdatedAt", "partitionKey": "versionState", "fields": ITEM_LANGUAGE_ROW_FIELDS},
-    # The rows of one version-state partition with what `stories decks` needs: the stored deck and the front matter it derives from.
+    # The rows of one version-state partition with what `stories backfill-decks` needs: the stored deck and the front matter it derives from.
     "itemDeckFieldsByVersionState": {"field": "listItemsByVersionStateAndUpdatedAt", "partitionKey": "versionState", "fields": ITEM_DECK_ROW_FIELDS},
     # Every current Story row, newest change first, with the text `stories search` reads (src/papyrus_content/mcp_tools.py): a key-condition query on the existing version-state index, never a table scan.
     "itemSearchFieldsByVersionState": {"field": "listItemsByVersionStateAndUpdatedAt", "partitionKey": "versionState", "sortKey": "updatedAt",
@@ -1154,7 +1154,7 @@ class PapyrusGraphQLAuthoringClient:
         _HEAD_STAGE_KEY_NOTICE_SHOWN.add(self.endpoint)
         host = self._parsed_endpoint.netloc or self.endpoint
         print(f"papyrus: the data API at {host} has no {HEAD_STAGE_KEY_FIELD} yet (the deploy that adds the head stage index); stories are written "
-              "without it. After that deploy, `papyrus stories head-index --apply` fills it in.", file=sys.stderr)
+              "without it. After that deploy, `papyrus stories backfill-head-index --apply` fills it in.", file=sys.stderr)
 
     def list_records(self, model_name: str, *, page_size: int = 100) -> list[dict[str, Any]]:
         """EVERY row of the model: a whole-table read that costs one request per ``page_size`` rows (100). Outside a named sweep (`request_meter.sweep`)

@@ -17,7 +17,7 @@ The group's members are one query on the index ``languageGroupId + language`` (`
 **How a row gets its language.** Only the localization procedure (``papyrus.story.localize``) writes a language other than the site's primary
 language, and it always names the language and the group. Every other writer writes a Story in the primary language; the authoring client writes
 that language and the Story's own lineage as its group on any Item it creates or replaces without them (:func:`with_item_language`), the same way it
-stamps the tenant. Rows written before the fields existed get them from ``papyrus stories languages`` (:mod:`papyrus_content.item_language_backfill`).
+stamps the tenant. Rows written before the fields existed get them from ``papyrus stories backfill-languages`` (:mod:`papyrus_content.item_language_backfill`).
 A reader never guesses: :func:`papyrus_content.editorial_languages.story_language` refuses a saved row that has no language.
 """
 from __future__ import annotations
@@ -67,7 +67,7 @@ def item_language(row: dict[str, Any]) -> str:
     language = row.get(LANGUAGE_FIELD)
     if not language:
         raise ItemLanguageMissing(f"Item {row.get('id') or row.get('lineageId') or '?'} has no language yet. " + MISSING_CAUSE
-                                  + "Run `papyrus stories languages` (it writes the site's primary language on every row that lacks it).")
+                                  + "Run `papyrus stories backfill-languages` (it writes the site's primary language on every row that lacks it).")
     return str(language)
 
 
@@ -76,7 +76,7 @@ def item_language_group(row: dict[str, Any]) -> str:
     group = row.get(LANGUAGE_GROUP_FIELD)
     if not group:
         raise ItemLanguageMissing(f"Item {row.get('id') or row.get('lineageId') or '?'} has no language group yet. " + MISSING_CAUSE
-                                  + "Run `papyrus stories languages` (it writes each row's own lineage as its group on every row that lacks it).")
+                                  + "Run `papyrus stories backfill-languages` (it writes each row's own lineage as its group on every row that lacks it).")
     return str(group)
 
 

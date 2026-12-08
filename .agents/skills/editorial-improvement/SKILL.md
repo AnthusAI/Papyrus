@@ -82,11 +82,11 @@ in the report if you think one should change.
 - **The live page.** Fetch it, and look at it the way its reader will.
 - **The current stored version.** Run `stories show LINEAGE` for its
   state, then pull the current version's stored body and front matter with
-  `stories pull --story LINEAGE --body-file body.md --front-matter-file front.yaml`
+  `stories export-files --story LINEAGE --body-file body.md --front-matter-file front.yaml`
   (read only; `--version N` pulls an older one). Edit from that stored text. Never
   rebuild it from the live page or its Markdown twin: those have rewritten
   picture paths and no citation data. If the CLI version the site needs is
-  older than `stories pull`, stop and ask whoever assigned the work how to
+  older than `stories export-files`, stop and ask whoever assigned the work how to
   read the stored version; the brief should say.
 - **The site's mission, policies and audience.** Run
   `editorial pack --section SECTION --output pack.json`. The audience in the
@@ -222,7 +222,7 @@ blockquote means; on some sites it draws the large pull-quote panel.
    --front-matter-file F --images DIR --reason R`. Pass `--images` with
    every picture the body names, day and Night versions, whenever the body
    names pictures by local file name.
-3. Run the lens checks on the saved version (`stories lens-check`; pass
+3. Run the lens checks on the saved version (`stories check-lenses`; pass
    `--static <site repo>/web` so the site-level checks can run). If they
    find something to fix, fix it and save again. Expect check, save,
    lens-check, and perhaps one more save.

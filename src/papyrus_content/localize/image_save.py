@@ -68,7 +68,7 @@ def save_variant(client, *, story: str, language: str, original: str, light: Pat
         front_matter, body, places = apply_variant(current_front_matter, current_body, draft, texts)   # to learn the stored paths
         if not places:
             raise ValueError(f"the {language} translation shows no picture stored as {original}, so there is nothing to localize. "
-                             "Its figures and cover are named in its body and front matter (`papyrus stories pull`).")
+                             "Its figures and cover are named in its body and front matter (`papyrus stories export-files`).")
         stored = [row for version in story_versions(client, lineage) for row in client.list_by_index("mediaAssetsByItemAndSortKey", version["id"])]
         plan = plan_story_images(body, folder, slug=latest["slug"], existing=existing_assets(stored), front_matter=front_matter)
         paths = {image.ref: image.src_path for image in plan.images}

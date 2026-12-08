@@ -165,6 +165,16 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"reason": REASON, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "delete", STAFF, "story_delete", "Delete a Story that is not published, with its versions and records.", {**REVISION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "clear-rating", STAFF, "story_clear_rating", "Remove a Story's star rating.", REVISION, **_STORY_NEW),
+    # --- stories operator commands that moved to the grammar: add-note replaces note and agent-note; the caller decides the kind ---
+    _command("stories", "add-note", STAFF, "story_add_note", "Add a note to a Story: an agent's note when it names the agent, otherwise a person's note.", {**LINEAGE, "body": STRING},
+             {"summary": STRING, "kind": {"type": "string", "enum": ["note", "research_packet", "reporting_context_packet", "draft_note", "editor_note"]}, "reference": STRING,
+              "version": {"type": "integer", "minimum": 1}, "agent": STRING, "authorLabel": STRING, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "suggest-links", STAFF, "story_suggest_links", "Rank related articles, posts and References for a Story, with the command that links each.", LINEAGE,
+             {"kinds": STRING, "limit": LIMIT, "minScore": {"type": "number", "minimum": 0}, "includeLinked": {"type": "boolean"}}, **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "list-scheduled", STAFF, "story_list_scheduled", "List scheduled, overdue and blocked versions soonest first.", {},
+             {"storyLineageId": STRING, "from": STRING, "to": STRING, "states": STRING}, **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "suggest-publish-time", STAFF, "story_suggest_publish_time", "Suggest the next time to schedule a Story, from the publication's own history.", {},
+             {"storyLineageId": STRING}, **{**_STORY_NEW, "writes": "reads"}),
     # --- end stories group ---
     # --- end CLI front end ---
     # --- references and knowledge (PPY-617c64, PPY-08bb30): reached only through the grammar, never as named MCP tools ---

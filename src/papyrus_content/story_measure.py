@@ -1,4 +1,4 @@
-"""Basic content measurements of a Story: what ``papyrus stories measure`` prints and ``stories save-revision`` prints and stores.
+"""Basic content measurements of a Story: what ``papyrus stories measure-text`` prints and ``stories save-revision`` prints and stores.
 
 Every number comes from Humanus (``humanus.measure`` and ``humanus.diff``): size, structure, sourcing and the size of a change. Papyrus
 holds no counting logic of its own. It only hands Humanus the text, the language and the headline, dek and blurb the front matter names,
@@ -33,7 +33,7 @@ def story_measurements(body: str, front_matter_yaml: str | None, language: str, 
 
 
 def measurement_rows(group: str, command: str, label: str, measurements: dict[str, Any]) -> list[str]:
-    """Tab-separated rows (``stories measure``'s and ``save-version``'s output style), one per measurement group."""
+    """Tab-separated rows (``stories measure-text``'s and ``save-version``'s output style), one per measurement group."""
     measure = measurements["measure"]
     head = f"{group}\t{command}\t{label}\t"
     size, structure, sourcing = measure["size"], measure["structure"], measure["sourcing"]

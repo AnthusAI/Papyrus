@@ -85,7 +85,7 @@ def item_reopened(context, key):
 
 
 def record_passing_citation_check(context) -> None:
-    """A passing citation check of the current version's text, recorded on that version as `papyrus stories fact-check --record` records it."""
+    """A passing citation check of the current version's text, recorded on that version as `papyrus stories check-facts --record` records it."""
     from papyrus_content.story_citation_check import CITATION_CHECK_METADATA_KEY, checked_text_digest, citation_entries_of_metadata
 
     client = client_of(context)

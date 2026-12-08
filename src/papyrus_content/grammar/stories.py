@@ -1,10 +1,11 @@
 """The ``papyrus stories`` commands."""
 from ..command_registry import (
-    OPERATOR_WRITE, Former, Group, Verb, ID, QUERY, REV_FLAGS, PAGE_HELP, STALE,
+    CLI_ANY, OPERATOR_WRITE, Former, Group, Verb, ID, QUERY, REV_FLAGS, PAGE_HELP, STALE,
 )
+from ._wrapped import wrapped
 
 GROUP = Group("stories", "Editorial & Visuals", "Stories: read, write, check, link, rate, schedule and publish.",
-              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle"), cli_migrated=True)
+              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True)
 
 VER_FLAGS = {"expectedCurrentVersionId": "version-id"}
 VERSION_NOTE = "--version-id is the current version-id that stories show printed; a stale one is refused, so read the Story again and retry."
@@ -115,13 +116,75 @@ VERBS: tuple[Verb, ...] = (
          f"Delete a Story for good. It is refused while the Story is published (unpublish it first), while it has translations, and without --reason. Before anything is removed, who deleted it, why and which versions are written to a record the site keeps. "
          f"Then every version, checklist step, picture row, attachment, relation, translation request and schedule of the Story is deleted, its pages are projected away and its search entry is removed. {STALE}",
          ("papyrus stories delete story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --reason \"Duplicate of story-2\"",), positionals=(ID,), flags=REV_FLAGS),
-)
-
-# Second words of the old stories dispatch that the grammar does not replace yet. They are reached as before until their own migration.
-LEGACY_ROUTES = (
-    "pull", "suggest-links", "suggest-associations", "check-links", "note", "agent-note", "checklist-backfill", "lens-check", "fact-check", "measure",
-    "outline", "draft", "fire-triggers", "assign-research", "repair-versions", "head-index", "languages", "decks", "correct-translation", "import-translation",
-    "import-edition", "backfill-published-dates", "repair-image-paths", "schedule-suggest", "schedule-list", "restore", "localize-all",
+    # --- the stories operator commands that moved to the grammar ---------------------------------------------------------------------------------
+    Verb("stories:add-note", "stories", "add-note", "Write & Edit", "Add a note to a Story, as an agent's note or a person's.",
+         "Record a note on a Story's reporting trail; the caller decides the kind. --agent NAME saves an agent note, shown labelled as AI and never a message from a person; a hosted agent must give it. "
+         "Without --agent it is a person's note: signed in, the newsroom names the author from your sign-in. Give the text in the tool's body field (on the command line, --body-file PATH). "
+         "--summary is the one-line summary (the first line of the text by default). --kind sets a person's note kind (the default is note; the usage lists the rest). "
+         "--reference names a Reference the note is about and --version the Story version. With AWS credentials (papyrus --auth iam) a person's note needs --author-label, since nobody is signed in. "
+         "--dry-run checks the note and writes nothing.",
+         ('papyrus stories add-note story-1 --agent Claude --summary "Sources checked"', "papyrus stories add-note story-1 --kind editor_note --dry-run"),
+         positionals=(ID,), body="body"),
+    Verb("stories:suggest-links", "stories", "suggest-links", "Checklist & Links", "Rank related articles, posts and References for a Story.",
+         "Rank published articles and posts and accepted References that share concepts with the Story, each with the shared concepts, how it was reached and the command that links it. Read only: it writes nothing. "
+         "--kinds is a comma list of articles, posts and references (all three by default); --limit is how many to show for each kind (5); --min-score drops weaker matches; --include-linked also shows what is already linked.",
+         ("papyrus stories suggest-links story-1", "papyrus stories suggest-links story-1 --kinds articles,posts --limit 10"), positionals=(ID,)),
+    Verb("stories:list-scheduled", "stories", "list-scheduled", "Publish & Lifecycle", "List scheduled, overdue and blocked versions, soonest first.",
+         "List the schedule of one Story (--story) or of every Story between --from and --to (both optional, inclusive; read as schedule-publish --at reads them), soonest first. "
+         "--states is a comma list of scheduled, publishing, blocked and overdue. Overdue is a version whose time has passed and that has not published; blocked is one a newer version superseded.",
+         ("papyrus stories list-scheduled", 'papyrus stories list-scheduled --from "2026-12-09" --states overdue,blocked'), flags={"storyLineageId": "story"}),
+    Verb("stories:suggest-publish-time", "stories", "suggest-publish-time", "Publish & Lifecycle", "Suggest the next time to schedule a Story.",
+         "Read the publication's own history of first publications and suggest the earliest hour after now and after the latest scheduled time plus the mean gap, in the hour of the following day the publication has used most. "
+         "--story leaves that Story's own schedule out. A publication with no history has no suggestion and the answer says so.",
+         ("papyrus stories suggest-publish-time", "papyrus stories suggest-publish-time --story story-1"), flags={"storyLineageId": "story"}),
+    # --- wrapped command-line commands: the words after the command are handed unchanged to the function the old command ran ---------------------
+    wrapped("stories", "export-files", "story_commands:stories_pull", "Write & Edit", "Write a Story's stored text and front matter to two files.",
+            "Write the Story's stored body and front matter to two files, exactly what stories save-revision takes back. Read only.",
+            "--story story-1 --body-file body.md --front-matter-file front.yml", lane=CLI_ANY),
+    wrapped("stories", "suggest-associations", "link_suggestions_commands:stories_suggest_associations", "Checklist & Links", "Suggest related content for a Story or a Reference.",
+            "Read only, no search key needed: the concepts named in the item's own text, then related articles, posts and References, each with its link command.", "--story story-1", lane=CLI_ANY),
+    wrapped("stories", "list-link-problems", "concept_tags_commands:stories_check_links", "Checklist & Links", "List Story links and concept tags that are not the official shape.",
+            "Read only; fixing is out of scope.", "--story story-1", lane=CLI_ANY),
+    wrapped("stories", "backfill-checklists", "story_commands:stories_checklist_backfill", "Maintain", "Add the procedure checklist to Stories that lack one.",
+            "Operator backfill; --dry-run previews it.", "--dry-run", lane=OPERATOR_WRITE),
+    wrapped("stories", "check-lenses", "story_commands:stories_lens_check", "Checklist & Links", "Check a Story's audience lenses.",
+            "Check the people, agents, search and social lenses; fix the findings before closing a lens step.", "--story story-1 --lens people", lane=CLI_ANY),
+    wrapped("stories", "check-facts", "story_commands:stories_fact_check", "Checklist & Links", "Print or record the fact-check worklist of a Story.",
+            "The fact-check step: print the worklist of the cited sources and passages, or check and record the filled-in answers.", "--story story-1", lane=CLI_ANY),
+    wrapped("stories", "measure-text", "story_commands:stories_measure", "Checklist & Links", "Measure a Story's text: size, structure and sourcing.",
+            "Plain measurements of the text from Humanus, and the change from another version. Guidance, never a limit. Read only.", "--story story-1", lane=CLI_ANY),
+    wrapped("stories", "write-outline", "story_writing:stories_outline", "Write & Edit", "Outline a Story with the writing model.",
+            "Operator: the writing model outlines the Story.", "--story story-1 --dry-run", lane=OPERATOR_WRITE),
+    wrapped("stories", "write-draft", "story_writing:stories_draft", "Write & Edit", "Draft a Story's body with the writing model.",
+            "Operator: the writing model drafts the Story's body.", "--story story-1 --dry-run", lane=OPERATOR_WRITE),
+    wrapped("stories", "fire-triggers", "story_commands:stories_fire_triggers", "Publish & Lifecycle", "Deliver the stage-entry triggers of a Story's current stage.",
+            "Operator: deliver the stage-entry triggers for the Story's current stage and version.", "--story story-1", lane=OPERATOR_WRITE),
+    wrapped("stories", "assign-research", "story_commands:stories_assign_research", "Write & Edit", "Open a research assignment for an idea Story.",
+            "Operator: an idea Story moves to the assignment stage and a research run opens.", "--story story-1 --direction-file direction.md", lane=OPERATOR_WRITE),
+    wrapped("stories", "repair-versions", "story_commands:stories_repair_versions", "Maintain", "Repair a Story's version records.",
+            "Operator repair of a Story's version records.", "--story story-1 --dry-run", lane=OPERATOR_WRITE),
+    wrapped("stories", "backfill-head-index", "story_commands:stories_head_index", "Maintain", "Fill in and check the head stage key of every Story.",
+            "Fill in and check the head stage key, one row for each Story in the head stage index. A dry run unless --apply.", "--dry-run", lane=CLI_ANY),
+    wrapped("stories", "backfill-languages", "story_commands:stories_languages", "Maintain", "Write the language and language group on older Item rows.",
+            "Write the language and the language group on every row written before those fields existed.", "--dry-run", lane=CLI_ANY),
+    wrapped("stories", "backfill-decks", "story_commands:stories_decks", "Maintain", "Bring every deck column to the dek its front matter holds.",
+            "Writes only the derived deck column.", "--dry-run", lane=CLI_ANY),
+    wrapped("stories", "correct-translation", "story_commands:stories_correct_translation", "Write & Edit", "Save a correction of a translation as a new version.",
+            "The edited blocks are pinned to the person; a later translation run keeps them. A draft unless --publish.",
+            '--story story-1 --language es-419 --edits-file edits.json --edited-by Pat --reason "Fix the title"', lane=CLI_ANY),
+    wrapped("stories", "import-translation", "story_commands:stories_import_translation", "Write & Edit", "Attach finished copy as a published Story's translation.",
+            "Attach copy written by a person or another agent as an unpublished translation, checked with no model. Never publishes.",
+            '--story story-1 --language es-419 --body-file body.md --written-by Pat --reason "Translation"', lane=CLI_ANY),
+    wrapped("stories", "import-edition", "story_commands:stories_import_edition", "Write & Edit", "Save separately written copy as a companion edition.",
+            "Save independently authored copy as an unpublished companion in a language family. Never translates or publishes.",
+            '--story story-1 --language es-419 --body-file body.md --front-matter-file front.yml --written-by Pat --author-kind person --reason "Edition"', lane=CLI_ANY),
+    wrapped("stories", "backfill-published-dates", "story_commands:stories_backfill_published_dates", "Maintain", "Give published Stories their first publication time.",
+            "Set the first publication time and the served version's publish time from what the versions recorded. A dry run unless --apply.", "--dry-run", lane=CLI_ANY),
+    wrapped("stories", "repair-image-paths", "story_commands:stories_repair_image_paths", "Maintain", "Repair image paths in a Story's versions.",
+            "Operator repair; read only unless you pass --write.", "--story story-1", lane=OPERATOR_WRITE),
+    wrapped("stories", "localize-all", "story_commands:stories_localize_all_command", "Maintain", "Translate every published Story that lacks an up-to-date translation.",
+            "Find the published Stories with no up-to-date translation in a language (or in every enabled language) and translate them all. One Story is asked for with stories localize.",
+            "--language es-419 --dry-run", lane=CLI_ANY),
 )
 
 FORMER = (
@@ -137,6 +200,15 @@ FORMER = (
     Former("stories set-type", ("stories update",)),
     Former("stories schedule", ("stories schedule-publish", "stories cancel-schedule")),
     Former("stories withdraw", ("stories unpublish",)),
+    Former("stories note", ("stories add-note",)), Former("stories agent-note", ("stories add-note",)),
+    Former("stories schedule-list", ("stories list-scheduled",)), Former("stories schedule-suggest", ("stories suggest-publish-time",)),
+    Former("stories pull", ("stories export-files",)), Former("stories check-links", ("stories list-link-problems",)),
+    Former("stories checklist-backfill", ("stories backfill-checklists",)), Former("stories lens-check", ("stories check-lenses",)),
+    Former("stories fact-check", ("stories check-facts",)), Former("stories measure", ("stories measure-text",)),
+    Former("stories outline", ("stories write-outline",)), Former("stories draft", ("stories write-draft",)),
+    Former("stories head-index", ("stories backfill-head-index",)), Former("stories languages", ("stories backfill-languages",)),
+    Former("stories decks", ("stories backfill-decks",)),
+    Former("stories restore", ("stories publish",)),   # stories unpublish puts the version back to draft, so publishing it with its version-id republishes it
 )
 
 
@@ -261,6 +333,52 @@ def _rating_lines(result: dict, arguments: dict) -> list[str]:
     return ["\t".join(["stories", word, result["lineageId"], f"previous {result['previous']}", f"stars {result['stars']}", "write" if result["applied"] else "dry-run: nothing sent"])]
 
 
+def _add_note_lines(result: dict, arguments: dict) -> list[str]:
+    lineage = result["lineageId"]
+    if result["kind"] == "agent-note":
+        if not result.get("applied"):
+            return [f"stories\tadd-note\t{lineage}\t{result['agent']}\tdry run"]
+        return [f"stories\tadd-note\t{lineage}\t{result['agent']}\twrite", f"stories\tadd-note\tsaved\t{result['attachmentId']}"]
+    if not result.get("applied"):
+        return [f"stories\tadd-note\t{lineage}\t{result['noteKind']}\tdry run"]
+    lines = [f"stories\tadd-note\t{lineage}\t{result['noteKind']}\twrite", f"stories\tadd-note\tposted\t{result['messageId']}\t#{result['sequenceNumber']}"]
+    return [*lines, f"stories\tadd-note\twarning\t{result['warning']}"] if result.get("warning") else lines
+
+
+def _suggest_links_lines(result: dict, arguments: dict) -> list[str]:
+    from ..link_suggestions import KIND_LABELS
+
+    lines = [f"stories\tsuggest-links\t{result['story']['lineageId']}\t{result['story']['title']}\t{len(result['concepts'])} concept(s) scanned; "
+             f"{result['linkedStories']} story link(s) and {result['linkedReferences']} Reference link(s) already exist"]
+    if result["concepts"]:
+        lines.append("stories\tsuggest-links\tconcepts: " + "; ".join(f"{c['name']} ({'wiki page' if c.get('publicPage') else 'no wiki page'}; {c['path']})" for c in result["concepts"]))
+    if result.get("note"):
+        lines.append(f"stories\tsuggest-links\t{result['note']}")
+    for kind, items in result["candidates"].items():
+        lines += ["", f"{KIND_LABELS[kind]} ({kind}): {len(items or [])}"]
+        for index, item in enumerate(items or [], 1):
+            lines.append(f"  {index}. {item['score']:.2f}\t{item['title']}\t{item['type']}\t{item['date'] or '-'}\tshared: {', '.join(item['shared'])}\tpath: {item['path']}"
+                         + ("\talready linked" if item.get("alreadyLinked") else ""))
+            lines.append(f"     {item['command']}")
+    return lines
+
+
+def _list_scheduled_lines(result: dict, arguments: dict) -> list[str]:
+    from ..story_schedule_commands import schedule_line
+
+    schedules = result.get("schedules") or []
+    return [*("\t".join(["stories", "list-scheduled", str(entry.get("lineageId")), *schedule_line(entry)]) for entry in schedules),
+            f"stories\tlist-scheduled\t{len(schedules)} schedules\tnow {result.get('now')}\tpublication time zone {result.get('timeZone') or 'not set'}"]
+
+
+def _suggest_publish_time_lines(result: dict, arguments: dict) -> list[str]:
+    suggestion = result.get("suggestion")
+    if not suggestion:
+        return ["\t".join(["stories", "suggest-publish-time", "none", str(result.get("reason") or "")])]
+    return ["\t".join(["stories", "suggest-publish-time", str(suggestion.get("label")), str(suggestion.get("at")),
+                       f"from {suggestion.get('publications')} first publications, a mean gap of {suggestion.get('meanGapHours')} hours"])]
+
+
 TEXT_RENDERERS = {
     "stories create": _create_lines,
     "stories update": _update_lines,
@@ -271,4 +389,8 @@ TEXT_RENDERERS = {
     "stories next-steps": _next_lines,
     "stories set-rating": _rating_lines,
     "stories clear-rating": _rating_lines,
+    "stories add-note": _add_note_lines,
+    "stories suggest-links": _suggest_links_lines,
+    "stories list-scheduled": _list_scheduled_lines,
+    "stories suggest-publish-time": _suggest_publish_time_lines,
 }

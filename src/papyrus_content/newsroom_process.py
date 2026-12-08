@@ -69,16 +69,16 @@ STEPS: tuple[Step, ...] = (
          "papyrus assignments research-multi <assignment id>", LIVE, False,
          "The research packet is stored on the Assignment."),
     Step("outline", "reporting", "Editor agent", "Write the outline after the research",
-         "papyrus stories outline --story {story}", LIVE, False,
+         "papyrus stories write-outline --story {story}", LIVE, False,
          "A person can save their own with stories save-version --outline. A later version counts as the draft."),
     Step("draft", "copywriting", "Copywriter", "Write the draft",
-         "papyrus stories draft --story {story}", LIVE, False,
+         "papyrus stories write-draft --story {story}", LIVE, False,
          "A version newer than the outline; a person can save their own with stories save-version. Share a review link: after each save, show the editor the console link of the exact version (the console row of stories save-version, or papyrus links --story LINEAGE --version N), before asking for anything."),
     Step("fact_check", "copywriting", "Fact-check agent", "Fact-check the draft",
-         "papyrus stories fact-check --story {story}", LIVE, False,
+         "papyrus stories check-facts --story {story}", LIVE, False,
          "Every citation, by an agent following .agents/skills/citation-check/SKILL.md, proved by code (docs/story-procedure.md, The Fact-check step): confirm each cited source exists, quote the line in it that "
          "supports each passage citing it, and replace a blog or news write-up with the most primary source there is (official transcript, government record, "
-         "original paper, the organization's own report). A claim no source supports is fixed or cut. `papyrus stories fact-check --story {story}` prints the "
+         "original paper, the organization's own report). A claim no source supports is fixed or cut. `papyrus stories check-facts --story {story}` prints the "
          "worklist; `--record answers.yaml` checks the answers against the text and the sources and closes the step only when every one holds. It cannot be "
          "marked done by hand; a person can record an exception with a reason.",
          versioned=True),
@@ -100,7 +100,7 @@ STEPS: tuple[Step, ...] = (
          "Search crawlers. Findings are recorded by hand for now (PPY-59c772df).", True, versioned=True),
     Step("review_social", "copywriting", "Editor or reviewing agent", "Reviewed for social previews",
          "papyrus stories complete-step {story} --step review_social --state done --note <findings>", LIVE, False,
-         "Social previews (link cards). Run `papyrus stories lens-check --story {story} --lens social --static web`: it fetches the planned og:image (absolute HTTPS, status, Content-Type, format, size, shape). "
+         "Social previews (link cards). Run `papyrus stories check-lenses --story {story} --lens social --static web`: it fetches the planned og:image (absolute HTTPS, status, Content-Type, format, size, shape). "
          "A WebP or AVIF, a small or oddly shaped picture, a missing, invalid or unreachable one is a warning or not verified, never a pass; make a JPEG or PNG share rendition and keep the modern format for the page. "
          "Also read title, description and picture together for relevance, legibility, alt text and misleading context. The findings note records the tested URL, format, dimensions and result, and any platform uncertainty "
          "(no result is proof a platform shows the card). After publishing, fetch the live page and check its og:image and twitter:image and the public picture; report CDN or platform cache staleness separately.", True, versioned=True),
@@ -110,7 +110,7 @@ STEPS: tuple[Step, ...] = (
          "(references link --reference <id> --concept NAME --create) or in the newsroom. Then mark this step done with a findings note that names the Concepts added and any considered and left out "
          "(papyrus stories complete-step {story} --step concepts --state done --note <findings>), or skipped with a reason.", True),
     Step("related_content", "copywriting", "Editor or reviewing agent", "Add related associations",
-         "papyrus stories suggest-links --story {story}", LIVE, False,
+         "papyrus stories suggest-links {story}", LIVE, False,
          "Read only: ranked related articles, posts and References from the Story's concepts, other than what the Story already links or cites. Add the good ones as see-also associations "
          "(stories link-story --story <lineage> --to <lineage>, and --reference <id> for a Reference). Then mark this step done with a findings note that says what was linked and what was left out and why "
          "(papyrus stories complete-step {story} --step related_content --state done --note <findings>), or skipped with a reason.", True),

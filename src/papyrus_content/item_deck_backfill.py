@@ -1,4 +1,4 @@
-"""`papyrus stories decks`: bring every Item's and PublishedItem's ``deck`` column to the dek its own front matter holds.
+"""`papyrus stories backfill-decks`: bring every Item's and PublishedItem's ``deck`` column to the dek its own front matter holds.
 
 An Item's ``deck`` column is derived from its front matter by one rule (``item_front_matter.dek_from_front_matter``: ``dek``, then ``deck``, then
 ``standfirst``, then ``description``, first non-blank). Until that rule accepted ``dek`` (the canonical spelling, and the one the console editor and the

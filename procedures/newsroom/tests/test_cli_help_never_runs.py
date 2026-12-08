@@ -93,8 +93,8 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references register", "knowledge entities rename", "stories pull", "editorial pack"} <= routes
-    assert not {"ops", "images", "figures", "guidelines", "editorial check", "analysis", "cyclotron", "site", "pod", "account", "design-system", "login", "whoami", "doctor", "links", "auth"} & routes   # moved to the grammar (PPY-9ee137, PPY-7f1d9e)
+    assert {"references register", "knowledge entities rename", "editorial pack"} <= routes
+    assert not {"ops", "images", "figures", "guidelines", "editorial check", "stories", "analysis", "cyclotron", "site", "pod", "account", "design-system", "login", "whoami", "doctor", "links", "auth"} & routes   # moved to the grammar (PPY-9ee137, PPY-7f1d9e)
 
 
 @pytest.mark.parametrize("flag", HELP_FLAGS)

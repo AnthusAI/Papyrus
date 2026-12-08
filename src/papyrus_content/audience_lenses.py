@@ -2,7 +2,7 @@
 
 Pure data and pure functions, no model calls, in the same style as ``newsroom_process.py``. Everything else is generated from it: the table in
 ``docs/four-lens-review.md`` (a test fails when the committed table differs), the context-pack layer every agent reads, the lens lines of
-``papyrus stories next-steps`` and, through ``lens_evidence.py``, the checks ``papyrus stories lens-check`` runs.
+``papyrus stories next-steps`` and, through ``lens_evidence.py``, the checks ``papyrus stories check-lenses`` runs.
 
 The four ``step`` keys are the checklist's review steps (``review_people``, ``review_reader_agents``, ``review_search``, ``review_social``).
 The checklist itself lives in ``newsroom_process.py`` and ``story_checklist.py``; this module only names the steps."""
@@ -44,7 +44,7 @@ class Check:
     question: str | None = None
     #: Checks in other lenses that report the same fact, asked or computed once and shown in each lens.
     mirrors: tuple[str, ...] = ()
-    #: True once ``papyrus stories lens-check`` runs it.
+    #: True once ``papyrus stories check-lenses`` runs it.
     built: bool = False
 
 
@@ -233,7 +233,7 @@ MUST_FIX = ("Four problems must be fixed before a step can be closed as done: an
 
 
 def check_command(lineage: str = "LINEAGE", lens: str | None = None) -> str:
-    return f"papyrus stories lens-check --story {lineage}" + (f" --lens {lens}" if lens else "")
+    return f"papyrus stories check-lenses --story {lineage}" + (f" --lens {lens}" if lens else "")
 
 
 def _marker(check: Check) -> str:

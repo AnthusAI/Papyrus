@@ -61,7 +61,7 @@ Only these names exist; never invent one:
 | `tagged_with` | Story or Reference to a concept (`stories link-concept`, `references link-concept`) |
 | `uses_evidence` | Story to the Reference it uses (`stories link-reference`; roles `consulted`, `cited`, `based_on`) |
 
-Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and Reference-to-concept links made by `references link` use `related_to`, the legacy name of `tagged_with` (`stories check-links` reports it as "legacy: migrate").
+Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and Reference-to-concept links made by `references link` use `related_to`, the legacy name of `tagged_with` (`stories list-link-problems` reports it as "legacy: migrate").
 
 ### When in doubt
 1. Add `--dry-run` if the usage shows it.
@@ -141,8 +141,8 @@ A proposal is `concept:<node key>`, `relation:<relation id>` or `cluster:<propos
 **Lane:** both. **Version:** 5.101+ (PR #1341). Read only.
 
 ```sh
-papyrus stories suggest-links --story LINEAGE --kinds articles,posts,references --limit 10
-papyrus stories suggest-links --story LINEAGE --include-linked --json
+papyrus stories suggest-links LINEAGE --kinds articles,posts,references --limit 10
+papyrus stories suggest-links LINEAGE --include-linked --json
 ```
 
 Ranks published articles and posts and accepted References that share the Story's concepts (rare concepts count most), shows the shared concepts and the path, and prints the exact command that would link each one. Already linked items are left out unless `--include-linked`. It writes nothing: run the printed `stories link-story` command yourself.
@@ -299,11 +299,11 @@ Prints `stories list-versions N state time author reason ITEM_ID` per version, n
 **Lane:** both. **Version:** next release. Read only: it writes two local files and nothing to the Story.
 
 ```sh
-papyrus stories pull --story LINEAGE --body-file body.md --front-matter-file front.yaml
-papyrus stories pull --story LINEAGE --version 2 --body-file old-body.md --front-matter-file old-front.yaml
+papyrus stories export-files --story LINEAGE --body-file body.md --front-matter-file front.yaml
+papyrus stories export-files --story LINEAGE --version 2 --body-file old-body.md --front-matter-file old-front.yaml
 ```
 
-Writes the stored body and front matter of the **current** version (the one `stories show` calls current), or with `--version N` of that exact immutable version (`stories list-versions` lists the numbers). Edit from these files, never from the live page or its Markdown twin: those have rewritten picture paths and no citation data. The files are exactly what `stories save-revision --body-file --front-matter-file` takes back, and a picture path in them is the stored path, which a save without `--images` keeps. Saving them unchanged still makes a new version (`save-version` never skips a save) whose text equals the one pulled. A Story with no stored front matter gets an empty front matter file. It prints `stories pull LINEAGE version N ITEM_ID state body FILE front matter FILE` (`--json` prints the same facts as JSON). An unknown Story or version is an error and writes no file. Do not reach into `papyrus_content` internals to read a version.
+Writes the stored body and front matter of the **current** version (the one `stories show` calls current), or with `--version N` of that exact immutable version (`stories list-versions` lists the numbers). Edit from these files, never from the live page or its Markdown twin: those have rewritten picture paths and no citation data. The files are exactly what `stories save-revision --body-file --front-matter-file` takes back, and a picture path in them is the stored path, which a save without `--images` keeps. Saving them unchanged still makes a new version (`save-version` never skips a save) whose text equals the one pulled. A Story with no stored front matter gets an empty front matter file. It prints `stories export-files LINEAGE version N ITEM_ID state body FILE front matter FILE` (`--json` prints the same facts as JSON). An unknown Story or version is an error and writes no file. Do not reach into `papyrus_content` internals to read a version.
 
 ### Save a version
 **Lane:** both (`save-revision-from-files`, which uploads pictures, needs the operator lane). **Version:** 5.100.0. **Writes:** yes, immediately (no `--dry-run`).
@@ -315,7 +315,7 @@ papyrus stories save-revision LINEAGE --version-id <version-id> --body-file body
 Front matter keys: `title`, `dek`, `blurb`, `author` (a human's name, only if a person worked on it, or a pen name where the site's byline policy says so), `drafting: {by: AI}` (without it the byline drops "various bots"), `imageAlt`, `citations:` with a key for every `[@key]` in the body, `image:` for the card picture. Quote date values. The site records the author from your sign-in (the person who signed in, with `via cli`); `save-revision-from-files` on the operator lane records `papyrus-cli`. Neither takes `--author-label`. A figure from `papyrus figures render` saved with `stories save-revision-from-files --images` but without its `.dark.png` prints a `figure-light-only` warning; the site's `requireDarkFigures` setting (`papyrus figures show-design-system`) or `PAPYRUS_REQUIRE_DARK_FIGURES=1` refuses it instead (`PAPYRUS_REQUIRE_DARK_FIGURES=0` overrides the setting). `--stage STAGE` or `--advance` (on `save-revision-from-files`) also moves the Story. It also prints the version's measurements and the change from the version before it, and stores them with the version (see "Measure a draft or a story"). It prints `stories save-revision console story URL`: **show the editor that link** (the exact version) after every save, before asking for approval (see "Show the editor the console link").
 
 ### The dek is stored as the Item's `deck`
-The story's dek is the front matter key **`dek`** (the canonical spelling; write it in every new version). Saving a version derives the Item's `deck` column, which feeds, the newsroom context pack, announcements, reference curation, boards and the published row read, from the front matter with one rule: `dek`, else `deck`, `standfirst`, `description` (the first that is not blank). Never write the column on its own, and do not put two of those keys in one story's front matter. A story saved before this rule can carry an older `deck`: `papyrus stories decks` re-derives it (see "Bring every `deck` to the story's dek").
+The story's dek is the front matter key **`dek`** (the canonical spelling; write it in every new version). Saving a version derives the Item's `deck` column, which feeds, the newsroom context pack, announcements, reference curation, boards and the published row read, from the front matter with one rule: `dek`, else `deck`, `standfirst`, `description` (the first that is not blank). Never write the column on its own, and do not put two of those keys in one story's front matter. A story saved before this rule can carry an older `deck`: `papyrus stories backfill-decks` re-derives it (see "Bring every `deck` to the story's dek").
 
 ### Write the dek and the blurb differently
 The `dek` and the `blurb` are **intentionally different** fields. Write both, and never copy one into the other.
@@ -337,7 +337,7 @@ blurb: Acme Corp's board refused Beta Ltd's merger offer on Tuesday, saying the 
 
 The dek leaves out "Acme Corp's board" because the headline has just said it; the blurb needs it because it may be the only text a reader sees.
 
-**A difference between the dek and the blurb is expected. A reviewer or proofreader must not report it as an inconsistency or an error.** The one defect is an identical copy: `papyrus stories lens-check` raises a concern on check P2 when the dek and the blurb are word for word the same.
+**A difference between the dek and the blurb is expected. A reviewer or proofreader must not report it as an inconsistency or an error.** The one defect is an identical copy: `papyrus stories check-lenses` raises a concern on check P2 when the dek and the blurb are word for word the same.
 
 ### Move a Story on the board
 **Lane:** both. **Version:** 5.100.0.
@@ -404,9 +404,9 @@ Pin the Story's newest version to a time. At that time the site publishes exactl
 ```sh
 papyrus stories schedule-publish LINEAGE --version-id <version-id> --at '2026-11-13 09:00'
 papyrus stories cancel-schedule LINEAGE
-papyrus stories schedule-list --from '2026-11-09 00:00' --to '2026-11-15 23:59'
-papyrus stories schedule-list --story LINEAGE --state overdue
-papyrus stories schedule-suggest --story LINEAGE
+papyrus stories list-scheduled --from '2026-11-09 00:00' --to '2026-11-15 23:59'
+papyrus stories list-scheduled --story LINEAGE --states overdue
+papyrus stories suggest-publish-time --story LINEAGE
 ```
 
 A time without an offset is read in the publication's time zone and stored as a UTC instant; `2026-11-13T14:00:00Z` or `2026-11-13T09:00:00-05:00` is exact. A wall-clock time that does not exist there (the spring-forward gap) is refused (`nonexistent-time`); one that happens twice (fall back) is refused with both choices (`ambiguous-time`): type it again with the offset. A time that has passed is refused. A Story has one schedule; scheduling again moves it, and `--clear` removes it. Only the newest version can be scheduled. If a newer version is saved first, nothing is published: the schedule becomes `blocked` ("A newer version was saved after this was scheduled. Schedule it again.") and the site's editors get a flag in the Notification Center. Publishing the Story now, taking it down or retiring it removes its schedule. `schedule-list` shows each schedule's state: `scheduled`, `publishing`, `blocked`, or `overdue` (the time passed and it has not published: publish it now or schedule it again). `stories show` adds a `schedule` line (UTC time). The MCP tools are `stories_schedule` and `stories_schedule_list`, the same operations. Design and states: `docs/scheduled-publishing.md`.
@@ -448,11 +448,11 @@ Until then run the `rerender` command above by hand after you link.
 ```sh
 papyrus guidelines run-editorial-checks --body-file body.md --story LINEAGE
 papyrus guidelines check-version LINEAGE-v3
-papyrus stories lens-check --story LINEAGE --static web
-papyrus stories check-links --story LINEAGE
+papyrus stories check-lenses --story LINEAGE --static web
+papyrus stories list-link-problems --story LINEAGE
 papyrus references check-links --reference REFERENCE_ID
 papyrus stories next-steps LINEAGE
-papyrus stories fact-check --story LINEAGE --worklist-file answers.yaml
+papyrus stories check-facts --story LINEAGE --worklist-file answers.yaml
 papyrus stories complete-step LINEAGE --step copy_edit --state done --note "Checked against the house rules"
 ```
 
@@ -470,9 +470,9 @@ papyrus stories complete-step LINEAGE --step copy_edit --state done --note "Chec
 **Lane:** both. **Version:** the first release after 5.153.0. The worklist reads only; `--record` writes unless `--dry-run`.
 
 ```sh
-papyrus stories fact-check --story LINEAGE --worklist-file answers.yaml
-papyrus stories fact-check --story LINEAGE --record answers.yaml --agent "fact-check agent" --dry-run
-papyrus stories fact-check --story LINEAGE --record answers.yaml --agent "fact-check agent"
+papyrus stories check-facts --story LINEAGE --worklist-file answers.yaml
+papyrus stories check-facts --story LINEAGE --record answers.yaml --agent "fact-check agent" --dry-run
+papyrus stories check-facts --story LINEAGE --record answers.yaml --agent "fact-check agent"
 ```
 
 - Step `fact_check`, required for every Story, after the draft and before the copy edit. The worklist lists each cited source (`sources.KEY`: its title and address) and each cited passage (`passages[]`: the text up to its `[@key]` marker, or the sentence holding an inline link, and the sources it cites). An ordinary inline link to an outside address (`[words](https://...)`) is a source too, keyed `inline-link-N`; links within the site and pictures are not. Fill in, for every source: `exists: confirmed` once you have opened it; `sourceKind` (official transcript, government record, original paper, organization's own report, news report, blog, ...); `primary: true` or `false`; and, when it is not primary, `primarySearch`: where you looked for the transcript, record, paper or report it rests on and why none can be cited. For every passage, `support.KEY`: the line in that source that supports the passage, copied word for word (an ellipsis may join two pieces).
@@ -484,10 +484,10 @@ papyrus stories fact-check --story LINEAGE --record answers.yaml --agent "fact-c
 **Lane:** both. **Version:** the first release after 5.127.0. Read only.
 
 ```sh
-papyrus stories measure --story LINEAGE
-papyrus stories measure --story LINEAGE --body-file body.md --front-matter-file front.yaml
-papyrus stories measure --body-file body.md --language en
-papyrus stories measure --story LINEAGE --json
+papyrus stories measure-text --story LINEAGE
+papyrus stories measure-text --story LINEAGE --body-file body.md --front-matter-file front.yaml
+papyrus stories measure-text --body-file body.md --language en
+papyrus stories measure-text --story LINEAGE --json
 ```
 
 - Plain numbers about the text, all computed by Humanus (Papyrus counts nothing itself), so they work before anything is saved. `size` is words (characters for `zh-Hans`) and reading minutes; `structure` is sections, paragraphs, the longest paragraph and sentence, and whether the headline (the title), dek and blurb in the front matter are present and how long; `sourcing` is links and citations, how many per 500 units, and the share of paragraphs with none; `change` is units added, removed and rewritten and the share of the text changed.
@@ -499,9 +499,9 @@ papyrus stories measure --story LINEAGE --json
 **Lane:** both. **Version:** the release after 5.101.0. **Writes:** only with `--apply`; a dry run otherwise.
 
 ```sh
-papyrus stories head-index
-papyrus stories head-index --stage published
-papyrus stories head-index --apply --rate 5
+papyrus stories backfill-head-index
+papyrus stories backfill-head-index --stage published
+papyrus stories backfill-head-index --apply --rate 5
 ```
 
 - Each Story has one row in the head stage index (`headStageKey`, docs/plans/story-head-stage-index.md). `head-index` reads the old stage index once, prints one `set` or `remove` line per row it would change, `muddled` lines for Stories with more than one live version (fix those with `stories repair-versions --story LINEAGE`), and a summary: `rows read`, `stories`, `heads to set`, `keys to remove`, `already right`, `muddled`, `no head`, `superseded with key`.
@@ -582,8 +582,8 @@ papyrus stories publish LINEAGE--es-419 --version-id LINEAGE--es-419-v1
 **Lane:** both. **Writes:** yes, unless `--dry-run`.
 
 ```sh
-papyrus stories decks --dry-run
-papyrus stories decks
+papyrus stories backfill-decks --dry-run
+papyrus stories backfill-decks
 ```
 
 - It re-derives the `deck` column of every Item version and published row from the front matter that row holds (`dek`, else `deck`, `standfirst`, `description`) and writes only the rows whose stored value differs, with each row's own `updatedAt`. It never writes front matter. A row with no front matter (a checklist step, a guideline document) is left alone. It prints one line per row it would write and a summary per model (`rows read`, `rows to write`, `already right`, `without front matter`); a run with `rows to write 0` is the health check.
@@ -593,11 +593,11 @@ papyrus stories decks
 **Lane:** both. **Version:** the release after 5.109.0. **Writes:** yes, unless `--dry-run`.
 
 ```sh
-papyrus stories languages --dry-run
-papyrus stories languages
+papyrus stories backfill-languages --dry-run
+papyrus stories backfill-languages
 ```
 
-- Every Item version carries `language` (a BCP 47 tag: `en`, `es-419`, `zh-Hans`) and `languageGroupId` (the primary Story's lineage; a localization is the sibling lineage `{primary}--{language}`). Writers set them from the release that adds them; `stories languages` writes them on the rows written before: the site's primary language and the row's own lineage as its group.
+- Every Item version carries `language` (a BCP 47 tag: `en`, `es-419`, `zh-Hans`) and `languageGroupId` (the primary Story's lineage; a localization is the sibling lineage `{primary}--{language}`). Writers set them from the release that adds them; `stories backfill-languages` writes them on the rows written before: the site's primary language and the row's own lineage as its group.
 - It reads the version-state index once (no table scan) and each published row by its id, prints one line per row it would write and a summary per model (`rows read`, `rows to write`, `already right`), writes only missing fields with each row's own `updatedAt`, and never changes a language a row has. A run with `rows to write 0` is the health check.
 - You do not need to run it after a deploy: the post-deploy render runs the same code first, once per site, before it renders (a marker in the site store records that it is done). Run it by hand only to check (`--dry-run`) or on a backend without the post-deploy render. A row written later without a language is still refused, by the projection and by the editorial checks; the deploy does not repair it.
 

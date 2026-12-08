@@ -53,5 +53,5 @@ Feature: A backend deploy gives older rows their language before anything reads 
     Given the backend was deployed once
     When a published row without a language is written later
     And that Story is projected
-    Then the late projection is refused naming "papyrus stories languages"
+    Then the late projection is refused naming "papyrus stories backfill-languages"
     And a later deploy does not write it

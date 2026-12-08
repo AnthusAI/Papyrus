@@ -121,7 +121,7 @@ def _original_path(client, story: str, figure_slug: str, language: str) -> str:
         if re.fullmatch(rf"{re.escape(figure_slug)}(-\d+)?\.(png|jpe?g|webp|svg)", src.rsplit("/", 1)[-1], re.I):
             return src.lstrip("/")
     raise ValueError(f"the Story's body shows no picture named {figure_slug}; pass --original with the stored path of the picture this figure stands in for "
-                     f"(the src of its ::image line, see `papyrus stories pull`). The translation is {localization_lineage_id(story, language)}.")
+                     f"(the src of its ::image line, see `papyrus stories export-files`). The translation is {localization_lineage_id(story, language)}.")
 
 
 def _save(client, options: dict, *, story: str, language: str, original: str, light: Path, dark: Path | None, texts: dict[str, str]) -> int:

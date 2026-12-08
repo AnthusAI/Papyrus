@@ -27,9 +27,9 @@ release that deletes the fallback.
 - **State.** The head stage index (`listItemsByHeadStageAndUpdatedAt`, key `headStageKey`) is read only when `SiteBrand.storyHeadStageIndex === true`;
   otherwise the board reads the `stage` index and filters superseded rows after the read, and a missing index flips the whole session back to `stage`.
   No site repository sets `storyHeadStageIndex` in `papyrus.config.ts` today. The backfill was applied on Anth.us on 2026-11-12.
-- **Migration.** `papyrus stories head-index` (exists, `src/papyrus_content/story_head_index.py`): dry run by default, `--apply` fills `headStageKey` on
+- **Migration.** `papyrus stories backfill-head-index` (exists, `src/papyrus_content/story_head_index.py`): dry run by default, `--apply` fills `headStageKey` on
   each lineage's head row, removes it from non-heads, never writes a superseded row, writes only rows that differ, capped rate. Run
-  `papyrus stories head-index` (dry run) on every site first; it must report 0 rows left to write.
+  `papyrus stories backfill-head-index` (dry run) on every site first; it must report 0 rows left to write.
 - **Sites.** Every site except Anth.us still needs `--apply`: MoM, Shipped, Pilobolus, TI, Distinctive, p.apyr.us. Anth.us needs only the dry run
   to confirm 0.
 - **Order.** (1) Apply on the six remaining sites, one at a time, MoM first (largest Published column, the case the fallback was written for).

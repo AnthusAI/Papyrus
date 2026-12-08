@@ -9,7 +9,7 @@ description: Research a Papyrus story while recording immutable draft versions, 
 
 Work on the assigned topic and publication. Inspect repository instructions and active work; preserve other agents' edits. The reusable skill belongs in Papyrus, but editorial records belong in the selected publication's backend, never its product tracker. Before writing, verify the publication repository/configuration, endpoint and authoring identity, then read the existing Item to resolve its actual `lineageId`; an Item version id is not the story lineage. Keep the assigned stage and unpublished status unless authorized otherwise. Use project Kanbus for scoped development work, not as an alternative editorial store.
 
-A story is an Item lineage. All drafts, Reference links and Messages hang off that lineage. Never overwrite historical article text: every article change is a new version. The supported save operation marks the previous version superseded without replacing its text. Attribute agent work as "AI" and do not invent human authorship, unless the site's byline policy in your context pack says otherwise. Messages come only from people: never write a `Message` for machine work, and never run `papyrus stories note` (that is a person's note, and under a person's login it would carry their name). Record your own notes with `papyrus stories agent-note`.
+A story is an Item lineage. All drafts, Reference links and Messages hang off that lineage. Never overwrite historical article text: every article change is a new version. The supported save operation marks the previous version superseded without replacing its text. Attribute agent work as "AI" and do not invent human authorship, unless the site's byline policy in your context pack says otherwise. Messages come only from people: never write a `Message` for machine work, and never run `papyrus stories add-note` without `--agent` (that is a person's note, and under a person's login it would carry their name). Record your own notes with `papyrus stories add-note --agent "AI"`.
 
 ## Current editorial context
 
@@ -44,7 +44,7 @@ The current catalog shape is `{"items":[{"item_id":"stable-source-id","source_ur
 The order of the steps for a Story, who does each and what comes next is defined once in [docs/story-procedure.md](../../../docs/story-procedure.md). Run `papyrus stories next-steps LINEAGE` to see it for this Story; the outline is the editor's step and comes after the research. Every Story has a checklist made from it: record a step you skip or find not applicable with `papyrus stories complete-step LINEAGE --step KEY --state skipped|not_applicable --reason "why" --agent NAME` (a skip without a reason is refused), and a review step is done only with a findings note. An open required step blocks publishing. Trust the `status` and `remaining` lines of `stories next-steps`: they come from the stored checklist, and a review or copy edit recorded against an earlier version reads `STALE: recorded against vN, story is now vM` and stays in `remaining` until you record it again (`stories complete-step --state done --note ...`) for the current version. Save the final version first, then run the reviews, so they are not stale.
 
 1. Read back the story and its versions (`papyrus stories show`, `papyrus stories list-versions`).
-2. Research. Immediately attach every source you read as `consulted`; register it through supported intake if missing. Record findings with `papyrus stories agent-note` and in each saved version's change reason; do not append Messages. Separate source findings, attributed claims, inference and open questions; never claim more than the source establishes.
+2. Research. Immediately attach every source you read as `consulted`; register it through supported intake if missing. Record findings with `papyrus stories add-note --agent "AI"` and in each saved version's change reason; do not append Messages. Separate source findings, attributed claims, inference and open questions; never claim more than the source establishes.
 3. After each substantial article change, save a new version with a clear reason. Use valid Markus citation syntax and keys supported by the current renderer.
 4. Change every Reference actually cited in the draft to `cited` with its matching Markus citation key. Leave uncited sources `consulted`.
 5. Associate (below): tag Concepts, then link related Stories and References. Do it once the Story has a draft or a settled outline, and again if its subject changes.
@@ -56,7 +56,7 @@ papyrus stories list-versions LINEAGE
 papyrus stories save-revision LINEAGE --version-id <version-id> --body-file draft.md --front-matter-file front-matter.yml --reason "what changed" --author-label "AI"
 papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role consulted --note "why it matters" --author-label "AI"
 papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role cited --citation-key KEY --author-label "AI"
-papyrus stories agent-note --story LINEAGE --agent "AI" --summary "one line" --body-file note.md [--reference REFERENCE_LINEAGE_ID] [--version N]
+papyrus stories add-note LINEAGE --agent "AI" --summary "one line" --body-file note.md [--reference REFERENCE_LINEAGE_ID] [--version N]
 ```
 
 An agent note is saved on the story and shown labelled as AI in `stories show` and the Reporting trail. `--agent` is only a label; the newsroom records who ran the agent from the sign-in.
@@ -105,8 +105,8 @@ Read each result line: `exists` means it was already tagged (nothing written); `
 ### 2. Find related Stories, Posts and References
 
 ```bash
-papyrus stories suggest-links --story LINEAGE --limit 8
-papyrus stories suggest-links --story LINEAGE --kinds references --limit 10 --json
+papyrus stories suggest-links LINEAGE --limit 8
+papyrus stories suggest-links LINEAGE --kinds references --limit 10 --json
 papyrus references search "short topic phrase" --limit 10 --json     # find a specific Reference by keyword and meaning
 ```
 
@@ -126,7 +126,7 @@ papyrus stories link-story LINEAGE --to OTHER_LINEAGE_OR_SLUG --reference REFERE
 
 `link-story` checks every target before writing anything; a Story target should be published (an unpublished one gets a warning and will not show), and a Reference must be accepted. Repeating a link writes nothing. A Reference you relied on for the draft is evidence, not see-also: use `link-reference` (Reporting sequence). Linking is add-only; there is no unlink command, so be sure first.
 
-Audit what you did: `papyrus stories check-links --story LINEAGE` (read only) lists links and tags that are not the official shape.
+Audit what you did: `papyrus stories list-link-problems --story LINEAGE` (read only) lists links and tags that are not the official shape.
 
 ### 3. The checklist steps
 

@@ -6,7 +6,7 @@ Feature: An editor or an agent tags a story or a Reference with an existing conc
   `papyrus stories link-concept` and `papyrus references link-concept <id> --concept NAME` (a grammar command, also on the hosted tools), and the agent tool `papyrus_link_concepts`, are the rigid way in: no option or field
   chooses a predicate or a state, a concept is never created, and a name must match exactly (node key, hashtag, or name or alias, ignoring case) or the
   command lists the closest accepted concepts. A tag that already exists in any accepted form is left alone, and a tag a person rejected stays rejected.
-  Each concept line says whether it has a public wiki page, because a story shows a concept as a link only once a page exists. `papyrus stories check-links`
+  Each concept line says whether it has a public wiki page, because a story shows a concept as a link only once a page exists. `papyrus stories list-link-problems`
   and `papyrus references check-links` list what is not the official shape. Nothing here reaches a real site, login or AWS.
 
   Background:

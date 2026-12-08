@@ -13,7 +13,7 @@ choose a predicate or a state, or match a name loosely:
   (the part after ``editor_concept--``, else the whole node key) as its ``entityKey``.
 
 ``audit_story_links`` and ``audit_reference_links`` are read only and use indexes (the relations by state key, SemanticNodes by id); no table is scanned except the
-published-story summaries ``stories check-links`` starts from.
+published-story summaries ``stories list-link-problems`` starts from.
 """
 
 from __future__ import annotations

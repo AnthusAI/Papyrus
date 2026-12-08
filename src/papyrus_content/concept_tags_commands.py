@@ -91,7 +91,7 @@ def _print_findings(group: str, checked: int, findings: list[dict], as_json: boo
 
 
 def stories_check_links(flags: list[str]) -> None:
-    """papyrus stories check-links [--story <lineage|slug>] [--legacy-only] [--json]
+    """papyrus stories list-link-problems [--story <lineage|slug>] [--legacy-only] [--json]
 
     Read only. Lists, for the published stories (or one story), every story-to-story and story-to-concept relation that is not the official shape: a wrong predicate or
     kind, a state that is not current, a concept that is missing, not accepted or has no public page, a story target that is not published, a legacy related_to tag
