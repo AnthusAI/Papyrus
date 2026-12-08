@@ -1149,7 +1149,7 @@ def agent_request_story_publish_action(arguments: dict, identity: dict, *, clien
         import boto3
         dynamodb = boto3.client("dynamodb")
     return request_publish(client, dynamodb, os.environ.get("PAPYRUS_ITEM_TABLE", ""), os.environ.get("PAPYRUS_REVIEW_REQUEST_TABLE", ""), lineage=lineage, expected=expected, actor="agent:" + identity["sub"],
-                           single_publication=os.environ.get("PAPYRUS_SINGLE_PUBLICATION_BACKEND") == "true")
+                           single_publication=current_tenant_context().single_publication)
 
 
 def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=None, dynamodb=None) -> dict:
