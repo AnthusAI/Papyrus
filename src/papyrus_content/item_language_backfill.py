@@ -1,4 +1,4 @@
-"""`papyrus stories languages`: write the language and the language group on every Item row written before the fields existed (PPY-843a7c).
+"""`papyrus stories backfill-languages`: write the language and the language group on every Item row written before the fields existed (PPY-843a7c).
 
 Every Item version carries ``language`` and ``languageGroupId`` (``item_language``). Writers set them from the deploy that adds the fields on; this
 command writes them on the rows written before, once, so that no reader ever meets a row without a language (the plan's rule: no "missing means
@@ -21,7 +21,7 @@ Writes by default; ``--dry-run`` prints what it would write and writes nothing.
 refuses a published row without one and the editorial checks a Story without one, so a backend deploy that brings those readers writes the missing
 fields first, then renders. It runs once per site: a clean run leaves a marker in the site store's state, and a later deploy reads the marker and
 nothing else. A run that fails part-way raises, which fails the deploy before the render; the rows it wrote are complete rows, the marker is not
-written, and the next deploy finishes the rest. ``papyrus stories languages`` is the same code run by hand.
+written, and the next deploy finishes the rest. ``papyrus stories backfill-languages`` is the same code run by hand.
 """
 from __future__ import annotations
 

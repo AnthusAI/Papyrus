@@ -186,7 +186,7 @@ duplicates it and is being reworked in a follow-up. No `translation.importedLabe
 Before the window:
 - `papyrus --site machines-on-machines guidelines history --kind writing` recorded (current versions 3, 2, 1 as above).
 - Trigger row counts (`deferred`, `starting`, `startFailed`) for the monitor `hn`, written on PPY-e713eb.
-- `papyrus --site machines-on-machines stories head-index` reports no keys to set or remove (dry run).
+- `papyrus --site machines-on-machines stories backfill-head-index` reports no keys to set or remove (dry run).
 - `develop` `tests` run green on the exact commit to release (finished, not cancelled). On 2026-11-17 the `tests` and `Release` runs on `cefd3ba67` (merge of PR #1655) are green; the head `b1c7c7932` after it is a board-only commit.
 - The pull-request dry run of the hold PR prints HELD for the held stack(s).
 - Live build role read (1.4) and Cognito admin group role read (1.5), so the missing grants are known.

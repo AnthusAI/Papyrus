@@ -17,7 +17,7 @@ from papyrus_content.command_help import HELP_FLAGS, ported_commands, wants_help
 
 Tree = dict[str, "Tree"]
 
-CONTENT_GROUPS = ("stories",)
+CONTENT_GROUPS: tuple[str, ...] = ()
 REFERENCE_EXTRAS = ("register", "capture-transcripts", "repair-titles", "capture-thumbnails",
                     "curate-recent", "summaries", "summarize", "summarize-batch", "summary-cleanup-legacy", "quality", "title-subtitle")
 KNOWLEDGE_EXTRAS = ("query", "vector-index", "signals", "publish-run", "snapshot", "archive", "topic-config", "extract-entities",

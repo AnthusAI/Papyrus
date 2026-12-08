@@ -102,7 +102,7 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
     A save without ``images`` carries forward, from the earlier versions, every stored picture the new body and front matter name. The stored path does not move:
     publishing, a new slug and a later section change never rewrite media keys or body references.
 
-    The answer also carries the version's measurements and how much it changed from the version it replaces (``stories measure``'s numbers; guidance from Humanus,
+    The answer also carries the version's measurements and how much it changed from the version it replaces (``stories measure-text``'s numbers; guidance from Humanus,
     never a limit), which are stored with the version (metadata.measurements). The version's language (its saved row) is required."""
     from .mcp_tools import InvalidArgument, StaleRevision
 
@@ -156,7 +156,7 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
 
 
 def stories_measure(flags: list[str]) -> None:
-    """papyrus stories measure [--story <lineage>] [--body-file <file>] [--front-matter-file <file>] [--language <tag>] [--json]
+    """papyrus stories measure-text [--story <lineage>] [--body-file <file>] [--front-matter-file <file>] [--language <tag>] [--json]
 
     Plain measurements of a story's text, computed by Humanus (Papyrus counts nothing itself): size (words, or characters in Simplified Chinese; reading
     time), structure (sections, longest paragraph and sentence, the headline, dek and blurb), sourcing (links and citations per 500 units, the share of
@@ -210,7 +210,7 @@ def stories_measure(flags: list[str]) -> None:
 
 
 def stories_pull(flags: list[str]) -> None:
-    """papyrus stories pull --story <lineage> --body-file <file> --front-matter-file <file> [--version <N>] [--json]
+    """papyrus stories export-files --story <lineage> --body-file <file> --front-matter-file <file> [--version <N>] [--json]
 
     Read only: writes the two local files and nothing to the Story. They hold the stored text of the current version (the one `stories show` calls
     current), or with --version N of that exact immutable version, exactly as `stories save-revision --body-file --front-matter-file` takes them back.
@@ -264,7 +264,7 @@ def stories_repair_versions(flags: list[str]) -> None:
 
 
 def stories_head_index(flags: list[str]) -> None:
-    """papyrus stories head-index [--apply] [--dry-run] [--stage <stage> ...] [--rate <writes per second>]
+    """papyrus stories backfill-head-index [--apply] [--dry-run] [--stage <stage> ...] [--rate <writes per second>]
 
     Fills in, and checks, the head stage key on the site's story rows (docs/plans/story-head-stage-index.md): only the head row of each story
     carries headStageKey, so the head stage index holds one row per story. Reads the old stage index once, stage by stage, picks each story's head
@@ -291,7 +291,7 @@ def stories_head_index(flags: list[str]) -> None:
 
 
 def stories_languages(flags: list[str]) -> None:
-    """papyrus stories languages [--dry-run] [--rate <writes per second>]
+    """papyrus stories backfill-languages [--dry-run] [--rate <writes per second>]
 
     Writes the language and the language group on every Item row written before those fields existed (src/papyrus_content/item_language.py,
     docs/plans/multilingual-publishing.md): each such row is a primary-language row, so it gets the site's primary language (its editorial check
@@ -312,7 +312,7 @@ def stories_languages(flags: list[str]) -> None:
 
 
 def stories_decks(flags: list[str]) -> None:
-    """papyrus stories decks [--dry-run] [--rate <writes per second>]
+    """papyrus stories backfill-decks [--dry-run] [--rate <writes per second>]
 
     Brings the `deck` column of every Item and published row to the dek its own front matter holds (`dek`, else `deck`, `standfirst`, `description`:
     src/papyrus_content/item_front_matter.py). Rows saved before the column was derived from `dek` can serve an older dek. Reads the version-state index
@@ -400,90 +400,60 @@ def _one_line(error: BaseException) -> str:
     return lines[0] if lines else error.__class__.__name__
 
 
-def stories_note(flags: list[str]) -> None:
-    """papyrus stories note --story <lineage> --body <text>|--body-file <file> [--summary <text>] [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] [--reference <reference lineage>] [--version <n>] [--author-label <name>]
+def add_story_note(client, lineage_id: str, *, body: str, summary: str | None = None, kind: str | None = None, reference: str | None = None, version: int | None = None,
+                   agent: str | None = None, author_label: str | None = None, operator: bool = False, dry_run: bool = False) -> dict:
+    """Record one note on a Story; the caller decides what kind it is. Returns ``{"kind": "agent-note" | "note", ...}``.
 
-    A person's note. Signed in, the newsroom stamps the author from your sign-in (``postMessage``); --author-label is ignored there.
-    An AI agent never uses this: it records its work with `stories agent-note`. On the IAM lane (an operator's AWS credentials) --author-label
-    is required and the message is written as a system message from an operator, not as a person."""
+    With ``agent`` (an AI agent's name) the note is an agent note: an attachment owned by the Story, labelled as AI, never a Message. Signed in or hosted it goes through
+    the ``addStoryAgentNote`` mutation, which records who ran the agent from the sign-in; on the operator lane (``operator``, AWS credentials) it is saved directly.
+    Without ``agent`` it is a person's note, a Message in the Story's thread: signed in, the newsroom stamps the author from the sign-in; on the operator lane
+    ``author_label`` is required and the message is a system message from an operator. Raises ``ValueError`` for a refusal the caller may show."""
     from .operator_errors import GraphQLRequestError, OperatorError
-    from .user_auth_mode import user_auth_requested
+    from .story_agent_notes import clean_agent_name, save_agent_note
 
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories note")
-    lineage_id = _required_option(options, "story")
-    body = _text_from_option_or_file(options, "body", "body-file")
-    if not body:
-        raise ValueError("--body (or --body-file) is required.")
-    kind = normalize_string(options.get("kind")) or "note"
-    if kind not in STORY_MESSAGE_KINDS:
+    if not body or not body.strip():
+        raise ValueError("The note needs text: give the body.")
+    reference_id = normalize_string(reference)
+    if agent is not None and str(agent).strip():
+        if kind:
+            raise ValueError("--kind applies only to a person's note; an agent note has none.")
+        name = clean_agent_name(agent)
+        if dry_run:
+            return {"kind": "agent-note", "lineageId": lineage_id, "agent": name, "applied": False}
+        try:
+            if operator:
+                result = save_agent_note(client, lineage_id, agent=name, body=body, summary=summary, reference_lineage_id=reference_id, version_number=version, by_kind="operator")
+            else:
+                payload = {"lineageId": lineage_id, "agent": name, "body": body, "summary": summary, "referenceLineageId": reference_id, "versionNumber": version}
+                answer = client.graphql(ADD_STORY_AGENT_NOTE_MUTATION, {"input": json.dumps({key: value for key, value in payload.items() if value is not None})}).get("addStoryAgentNote")
+                result = json.loads(answer) if isinstance(answer, str) else (answer or {})
+                if result.get("ok") is not True:
+                    raise OperatorError("The agent note was not saved: " + "; ".join(str(entry.get("message") or entry) for entry in result.get("errors") or []) if result.get("errors") else "The agent note was not saved.")
+        except GraphQLRequestError as error:
+            raise OperatorError(f"The agent note was not saved: {_one_line(error)}") from error
+        except ValueError as error:
+            raise OperatorError(f"The agent note was not saved: {_one_line(error)}") from error
+        return {"kind": "agent-note", "lineageId": lineage_id, "agent": name, "attachmentId": result["attachmentId"], "applied": True}
+    note_kind = kind or "note"
+    if note_kind not in STORY_MESSAGE_KINDS:
         raise ValueError(f"--kind must be one of {', '.join(STORY_MESSAGE_KINDS)}.")
-    as_person = user_auth_requested()
-    label = normalize_string(options.get("author-label"))
-    if not as_person and not label:
-        raise ValueError("--author-label is required on the IAM lane, where there is no sign-in to name the author.")
-    summary = normalize_string(options.get("summary")) or body.strip().splitlines()[0][:140]
-    version = normalize_string(options.get("version"))
-    if not apply:
-        print(f"stories\tnote\t{lineage_id}\t{kind}\tdry run")
-        return
-    if as_person and label:
-        print("stories\tnote\twarning\t--author-label is ignored: the newsroom names the author from your sign-in.", file=sys.stderr)
-    client, _ = create_authoring_client()
+    label = normalize_string(author_label)
+    if operator and not label:
+        raise ValueError("--author-label is required on the operator lane, where there is no sign-in to name the author.")
+    if dry_run:
+        return {"kind": "note", "lineageId": lineage_id, "noteKind": note_kind, "applied": False}
     try:
-        message = append_story_message(
-            client, lineage_id, body=body, summary=summary, author_label=None if as_person else label, message_kind=kind,
-            reference_lineage_id=normalize_string(options.get("reference")), version_number=int(version) if version else None, as_person=as_person,
-        )
+        message = append_story_message(client, lineage_id, body=body, summary=normalize_string(summary) or body.strip().splitlines()[0][:140], author_label=label if operator else None,
+                                       message_kind=note_kind, reference_lineage_id=reference_id, version_number=version, as_person=not operator)
     except GraphQLRequestError as error:
         raise OperatorError(f"The note was not saved: {_one_line(error)}") from error
-    print(f"stories\tnote\t{lineage_id}\t{kind}\twrite")
-    print(f"stories\tnote\tposted\t{message['id']}\t#{message['sequenceNumber']}")
-    if message.get("threadWarning"):
-        print(f"stories\tnote\twarning\tThe note is saved, but the conversation's summary line was not updated: {message['threadWarning']}", file=sys.stderr)
+    warnings = [*(["--author-label is ignored: the newsroom names the author from your sign-in."] if label and not operator else []),
+                *([f"The note is saved, but the conversation's summary line was not updated: {message['threadWarning']}"] if message.get("threadWarning") else [])]
+    return {"kind": "note", "lineageId": lineage_id, "noteKind": note_kind, "messageId": message["id"], "sequenceNumber": message["sequenceNumber"], "applied": True,
+            **({"warnings": warnings} if warnings else {})}
 
 
 ADD_STORY_AGENT_NOTE_MUTATION = "mutation AddStoryAgentNote($input: AWSJSON!) { addStoryAgentNote(input: $input) }"
-
-
-def stories_agent_note(flags: list[str]) -> None:
-    """papyrus stories agent-note --story <lineage> --agent <name> --body <text>|--body-file <file> [--summary <text>] [--reference <reference lineage>] [--version <n>]
-
-    An AI agent's note on a Story. It is kept as an attachment owned by the Story and shown labelled as AI; it is never a Message (Messages
-    come only from people). The newsroom records who ran the agent from the sign-in; --agent is only a label. IAM lane: an operator's credentials."""
-    from .operator_errors import GraphQLRequestError, OperatorError
-    from .story_agent_notes import clean_agent_name, save_agent_note
-    from .user_auth_mode import user_auth_requested
-
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories agent-note")
-    lineage_id = _required_option(options, "story")
-    agent = clean_agent_name(_required_option(options, "agent"))
-    body = _text_from_option_or_file(options, "body", "body-file")
-    if not body or not body.strip():
-        raise ValueError("--body (or --body-file) is required.")
-    summary = normalize_string(options.get("summary"))
-    reference = normalize_string(options.get("reference"))
-    version = normalize_string(options.get("version"))
-    if not apply:
-        print(f"stories\tagent-note\t{lineage_id}\t{agent}\tdry run")
-        return
-    client, _ = create_authoring_client()
-    try:
-        if user_auth_requested():
-            payload = {"lineageId": lineage_id, "agent": agent, "body": body, "summary": summary, "referenceLineageId": reference, "versionNumber": int(version) if version else None}
-            answer = client.graphql(ADD_STORY_AGENT_NOTE_MUTATION, {"input": json.dumps({key: value for key, value in payload.items() if value is not None})}).get("addStoryAgentNote")
-            result = json.loads(answer) if isinstance(answer, str) else (answer or {})
-            if result.get("ok") is not True:
-                raise OperatorError("The agent note was not saved: " + "; ".join(str(entry.get("message") or entry) for entry in result.get("errors") or []) if result.get("errors") else "The agent note was not saved.")
-        else:
-            result = save_agent_note(client, lineage_id, agent=agent, body=body, summary=summary, reference_lineage_id=reference, version_number=int(version) if version else None, by_kind="operator")
-    except GraphQLRequestError as error:
-        raise OperatorError(f"The agent note was not saved: {_one_line(error)}") from error
-    except ValueError as error:
-        raise OperatorError(f"The agent note was not saved: {_one_line(error)}") from error
-    print(f"stories\tagent-note\t{lineage_id}\t{agent}\twrite")
-    print(f"stories\tagent-note\tsaved\t{result['attachmentId']}")
 
 
 def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> dict:
@@ -600,7 +570,7 @@ def story_next_rows(result: dict) -> list[str]:
 
 
 def stories_checklist_backfill(flags: list[str]) -> None:
-    """papyrus stories checklist-backfill [--dry-run] [--stage STAGE ...] [--page-size N]
+    """papyrus stories backfill-checklists [--dry-run] [--stage STAGE ...] [--page-size N]
 
     The one-time sweep that gives every existing Story a checklist, published ones included (docs/story-procedure.md). Steps are marked done where a
     record proves them (including the publish step of a published Story) and left open otherwise; the four review lenses start open. A Story that
@@ -609,7 +579,7 @@ def stories_checklist_backfill(flags: list[str]) -> None:
     from .story_checklist import backfill
 
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories checklist-backfill")
+    apply = resolve_mutation_apply(options, "stories backfill-checklists")
     stages = tuple(parse_repeated_option(flags, "stage")) or None
     client, _ = create_authoring_client()
     from . import request_meter
@@ -619,7 +589,7 @@ def stories_checklist_backfill(flags: list[str]) -> None:
     print(f"stories\tchecklist-backfill\t{'write' if apply else 'dry run'}\t" + "\t".join(f"{name} {value}" for name, value in counts.items()))
 
 def stories_lens_check(flags: list[str]) -> None:
-    """papyrus stories lens-check --story <lineage> [--lens people|agents|search|social] [--static <web directory>] [--no-network] [--json]
+    """papyrus stories check-lenses --story <lineage> [--lens people|agents|search|social] [--static <web directory>] [--no-network] [--json]
 
     Read only; it writes nothing. Runs the checks of the four review lenses that code can run on the Story's current version and prints each finding
     with its state (Looks fine, Needs a look, Problem, Could not check), plain words and where to look. Four problems must be fixed before a lens
@@ -1006,8 +976,8 @@ def _story_version_to_check(client, lineage_id: str, version_number: int | None)
 
 
 def stories_fact_check(flags: list[str]) -> None:
-    """papyrus stories fact-check --story <lineage> [--version N] [--worklist-file FILE] [--json]
-       papyrus stories fact-check --story <lineage> [--version N] --record ANSWERS.yaml [--agent NAME] [--actor-label NAME] [--dry-run] [--json]
+    """papyrus stories check-facts --story <lineage> [--version N] [--worklist-file FILE] [--json]
+       papyrus stories check-facts --story <lineage> [--version N] --record ANSWERS.yaml [--agent NAME] [--actor-label NAME] [--dry-run] [--json]
 
     The Fact-check step (docs/story-procedure.md). Without --record it prints the worklist as YAML: each cited source and each cited passage of the version,
     every answer empty. The checker (an agent or a person) opens each source, confirms it exists, quotes the line that supports each passage citing it, says what
@@ -1045,7 +1015,7 @@ def stories_fact_check(flags: list[str]) -> None:
             print(rendered)
         return
 
-    apply = resolve_mutation_apply(options, "stories fact-check")
+    apply = resolve_mutation_apply(options, "stories check-facts")
     path = Path(answers_path)
     try:
         answers = yaml.safe_load(path.read_text(encoding="utf-8")) or {}

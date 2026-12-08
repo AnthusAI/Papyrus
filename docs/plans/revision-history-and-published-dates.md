@@ -34,7 +34,7 @@ Standing rules that shape this design: fix causes, no workarounds, fallbacks or 
 | Indexes `typeStatus+publishedAt`, `sectionStatus+publishedAt` | Item and PublishedItem | Correct shape; wrong value after a republish. |
 | Index `versionState+updatedAt`, `stage+updatedAt`, `headStageKey+updatedAt` | Item | Newsroom work queues. |
 | Static entries `date`, `updated` | `projection/standard/entries.py` | `date` = front matter `date`, else `publishedAt`; `updated` = front matter `updated`/`modified`/`lastmod`/`dateModified`, else `publishedAt`. With no front matter dates (all newsroom-written Stories), `updated == date`. |
-| Reporting thread and notes | `story_reporting.py` `append_story_message`, `papyrus stories note --kind note|research_packet|reporting_context_packet|draft_note|editor_note` | Internal notes on a `story_reporting` thread found by `messageThreadsByAnchor` (`item#<lineage>`), ordered by `messagesByThreadAndSequence`. Already supports `--version`. Nothing public reads it. |
+| Reporting thread and notes | `story_reporting.py` `append_story_message`, `papyrus stories add-note --kind note|research_packet|reporting_context_packet|draft_note|editor_note` | Internal notes on a `story_reporting` thread found by `messageThreadsByAnchor` (`item#<lineage>`), ordered by `messagesByThreadAndSequence`. Already supports `--version`. Nothing public reads it. |
 | `SemanticRelation` | schema | Append-only links (Reference to Story, Story to Story, concept tags) with `createdAt`, `relationState` and actor in `metadata`. |
 
 Nothing public shows a version's reason. No public page shows two dates (the Markdown twin would print "Updated" if `updated` differed, but it never does for newsroom Stories; the wiki shows "Updated" equal to the publication date).
@@ -103,7 +103,7 @@ The standard entry gets `published` and `updated` as ISO timestamps from the two
 
 **Who writes them.**
 
-- People: the newsroom (the Story page, under its versions), `papyrus stories note --kind revision_note`, and the MCP tool, all generated from one operation-table entry `story.revision_note.add` (the CLI/MCP/UI parity rule).
+- People: the newsroom (the Story page, under its versions), `papyrus stories add-note --kind revision_note`, and the MCP tool, all generated from one operation-table entry `story.revision_note.add` (the CLI/MCP/UI parity rule).
 - The version note: the publish dialog gets "What changed, for readers" (optional). If filled, publishing writes a revision note with `event: version` and the `versionNumber`. The existing "What changed in this version" field stays the internal `changeReason`.
 - Tools, automatically, for public-facing changes that make no new version, and only while the Story is published: section moved, a cited Reference added or removed, a related article link added or removed, a concept tag added or removed, taken down, published again, merged. Each write path calls one shared function per kind (`record_public_change`) from the operation that makes the change, in the same request; one operation call that changes several links writes one note listing them ("Linked three related articles: …"). Consulted-only References, ratings, Cyclotron predictions, re-renders and anything not shown on the page write nothing.
 

@@ -21,15 +21,15 @@ The four lens steps are `review_people`, `review_reader_agents`, `review_search`
 - `papyrus stories next-steps LINEAGE` prints one `lens` line for each lens step that is not done, with the command to run:
 
 ```
-lens	review_people	not checked yet	papyrus stories lens-check --story LINEAGE --lens people
+lens	review_people	not checked yet	papyrus stories check-lenses --story LINEAGE --lens people
 ```
 
   With `--json` the same lines are in `lenses`. A lens whose step the checklist records as done is left out. Until the checklist branch merges, every lens step reads as not checked yet (`lens_step_states` in `audience_lenses.py` is the one function to point at its records).
 
-## `papyrus stories lens-check`
+## `papyrus stories check-lenses`
 
 ```bash
-papyrus stories lens-check --story LINEAGE [--lens people|agents|search|social] [--static WEB_DIRECTORY] [--json]
+papyrus stories check-lenses --story LINEAGE [--lens people|agents|search|social] [--static WEB_DIRECTORY] [--json]
 ```
 
 Read only: it reads the Story's own versions, writes nothing, calls no model and never reads the rest of the site. It runs the checks that code can run on the Story's current version and prints one `finding` line for each, with its state in words (`Looks fine`, `Needs a look`, `Problem`, `Could not check`), its default severity and one plain sentence; then a `summary` line per lens, a `blocked` line for each error-level problem, and a `notrun` line naming the checks that need a model, the rest of the site or a person. `--static` names the site's web directory (default `PAPYRUS_SITE_STATIC_DIR`); it holds `projection.json`, which the checks that depend on the site's settings read. Without it those checks say they could not be checked.
@@ -52,7 +52,7 @@ Fields this adds: front matter `imageAlt` is the description of the Story's own 
 
 ## The checks
 
-Method: **checked by code** (deterministic), **judged by Jev** (a yes/no or pick-one question to the decision model), **drafted by Luna** (writing tasks only) or **a person decides**. Severity is the default: info is advice, warn must be mentioned in the step's note, error stops the step closing as done. "Runs in lens-check" says whether `papyrus stories lens-check` runs it yet. Model-judged checks are a later piece of work.
+Method: **checked by code** (deterministic), **judged by Jev** (a yes/no or pick-one question to the decision model), **drafted by Luna** (writing tasks only) or **a person decides**. Severity is the default: info is advice, warn must be mentioned in the step's note, error stops the step closing as done. "Runs in lens-check" says whether `papyrus stories check-lenses` runs it yet. Model-judged checks are a later piece of work.
 
 Where a check would want a length or a count, it compares to this site's own Stories and never to a number Papyrus invented. No check claims how a particular crawler, agent or platform behaves.
 

@@ -29,13 +29,14 @@ def _story(context):
     context.stored = StoredBodies(context.client)
     context.calls = []
     context.out = context.err = ""
+    context.result = None
     context.failure = None
 
 
 @when('a signed-in editor adds the note "{text}" and supplies the author label "{label}"')
 def _note_with_label(context, text, label):
     context.client.graphql = graphql_posting(context.client, calls=context.calls)
-    context.out, context.err, context.failure = run_note(context.client, "--story", LINEAGE, "--body", text, "--author-label", label, signed_in=True)
+    context.result, context.failure = run_note(context.client, body=text, author_label=label, signed_in=True)
 
 
 @then("the note is posted through the postMessage mutation, which has no author argument")
@@ -53,24 +54,23 @@ def _no_label(context):
 
 @then("the command warns that the label is ignored")
 def _warns(context):
-    assert "is ignored" in context.err
+    assert "is ignored" in " ".join(context.result["warnings"]), context.result
 
 
 @then("the command prints its write line after the note was saved")
 def _write_line(context):
-    lines = context.out.splitlines()
-    assert lines[0].endswith("\twrite") and lines[1].startswith("stories\tnote\tposted\t"), lines
+    assert context.failure is None and context.result["applied"] is True and context.result["messageId"], (context.result, context.failure)
 
 
 @when("a signed-in editor adds a note and the newsroom refuses it as not authorized")
 def _refused(context):
     context.client.graphql = graphql_posting(context.client, refuse="Not Authorized to access postMessage on type Mutation")
-    context.out, context.err, context.failure = run_note(context.client, "--story", LINEAGE, "--body", "x", signed_in=True)
+    context.result, context.failure = run_note(context.client, signed_in=True)
 
 
 @then("the command prints no write line")
 def _no_write(context):
-    assert "write" not in context.out and "posted" not in context.out, context.out
+    assert context.result is None and not context.client.tables.get("Message"), context.result
 
 
 @then('the command fails with the one-line message "{message}"')
@@ -81,12 +81,12 @@ def _fails(context, message):
 
 @when("a signed-in editor adds a note as a dry run")
 def _dry(context):
-    context.out, context.err, context.failure = run_note(context.client, "--story", LINEAGE, "--body", "x", "--dry-run", signed_in=True)
+    context.result, context.failure = run_note(context.client, dry_run=True, signed_in=True)
 
 
 @then("the command prints a dry run line")
 def _dry_line(context):
-    assert context.failure is None and context.out.strip().endswith("\tdry run"), context.out
+    assert context.failure is None and context.result["applied"] is False, (context.result, context.failure)
 
 
 @then("no record is written")
@@ -96,7 +96,7 @@ def _nothing(context):
 
 @when('an operator adds a note with the author label "{label}" on the IAM lane')
 def _iam(context, label):
-    context.out, context.err, context.failure = run_note(context.client, "--story", LINEAGE, "--body", "Checked.", "--author-label", label, signed_in=False)
+    context.result, context.failure = run_note(context.client, body="Checked.", author_label=label, signed_in=False)
 
 
 @then('the message is a system message from an operator labelled "{label}"')

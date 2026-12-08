@@ -3,7 +3,7 @@ Feature: Basic content measurements of a Story
   sourced and how much a revision changed it. Humanus computes every number (Papyrus counts nothing itself); Papyrus hands it the text,
   the story's language and the headline, dek and blurb from the front matter, and shows the answer.
 
-  "papyrus stories measure" works on a story that is already saved, or on a draft file before it is saved. "papyrus stories save-revision"
+  "papyrus stories measure-text" works on a story that is already saved, or on a draft file before it is saved. "papyrus stories save-revision"
   prints the same measurements of the version it saved, with how much that version changed from the one before it, and stores both with
   the new version record. The numbers are guidance and never a gate: no limit is applied and nothing is refused or blocked because of
   them. A story is measured in its own language: words in English and Spanish, characters in Simplified Chinese.

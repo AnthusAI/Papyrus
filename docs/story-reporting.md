@@ -153,7 +153,7 @@ warning on stderr saying so (in a `--dry-run` too; stdout keeps its tab-separate
 
 ```bash
 papyrus stories unpublish <lineage --version-id <published-version-id> --reason <why>> [--reason "why"] [--author-label NAME] [--run] [--force-paths N] [--dry-run]
-papyrus stories restore  --story <lineage> [--author-label NAME] [--run] [--force-paths N] [--dry-run]
+papyrus stories publish <lineage> --version-id <version-id of the draft stories unpublish left>
 ```
 
 `stories move-stage --stage spiked` leaves the page live, and taking only the data down leaves the Story in copywriting with no plan and
@@ -175,7 +175,7 @@ It refuses a Story that is not published. Withdrawing a withdrawn Story prints `
 exits 1: the data is withdrawn and the output gives the retry (`papyrus stories unpublish --id <item-id>`, which repeats the projection and changes nothing
 already done).
 
-`stories restore` republishes the withdrawn version with `publish_item` (so the checklist and the site's publish approval apply), puts the stage back to `published`,
+`stories publish` (there is no `stories restore`) republishes the version `stories unpublish` put back to draft, through `publish_item` (so the checklist and the site's publish approval apply), puts the stage back to `published`,
 clears the withdrawal record, projects the page again and purges the planned paths the record kept. It refuses when nothing was withdrawn. The republished page's
 source-version marker restarts at 1, because unpublishing deletes the published row that held the count.
 
@@ -317,7 +317,7 @@ papyrus stories link-story <lineage-or-slug> --reference <reference-id> [--refer
 All Reference ids are checked before anything is written; if one does not exist or is not accepted the command stops with a plain message naming it and writes nothing (no
 override). Each line prints the Reference's title, host and curation status. `stories show` lists them (`see-also-reference` lines; `--json` as `relatedReferences`). Agents
 pass `see_also_references[]` to `papyrus_link_stories` (Tactus and the MCP-shaped table). The site build reads these edges into `page.related_references`
-([surfable site](surfable-site.md)). `stories check-links` treats a current edge to an accepted Reference as official and flags a state that is not `current`, a wrong kind, a
+([surfable site](surfable-site.md)). `stories list-link-problems` treats a current edge to an accepted Reference as official and flags a state that is not `current`, a wrong kind, a
 Reference that is missing or not accepted, and any other story-to-Reference predicate than `uses_evidence` and `see_also`.
 
 **Deploy.** `see_also` is a new seeded relation type. A site accepts the row without it (`relationTypeId` is a plain id and `predicate` a free string; the seed now also allows a Reference object), but its relation-type table should hold it: on each site run `papyrus relations import-types --config corpora/papyrus-semantic-relation-types.yml` (an idempotent upsert of the seeds; the CLI must be the release that carries the new seed). No schema change, no backfill (no `see_also` row exists yet).
@@ -370,7 +370,7 @@ story page links a concept only once a page exists. Who added it comes from the 
 `reference`) and the MCP-shaped entry of the same name in `story_signals_mcp.py`. The older `papyrus references link --concept` (editors; it can create a concept and
 writes `tagged_with` through the site's `createReferenceLink`, which also accepts `related_to` for a concept and writes `tagged_with`) is not the agent route.
 
-`papyrus stories check-links [--story ...] [--json]` and `papyrus references check-links (--reference ID | --corpus-id ID) [--json]` are read only audits. They list every
+`papyrus stories list-link-problems [--story ...] [--json]` and `papyrus references check-links (--reference ID | --corpus-id ID) [--json]` are read only audits. They list every
 story-to-story, story-to-concept and Reference-to-concept relation that is not the official shape: a wrong predicate or kind, a state that is not `current`, a concept that
 is missing, not accepted or without a public page, a story target that is not published, a legacy `related_to` tag (`--legacy-only` lists only those and counts them; a `superseded` row is not reported), and duplicate pairs. `mentions` to an accepted
 concept is an accepted shape. Fixing is out of scope. Cost: the stories audit reads the published-story summaries once, then three index reads per story (25 keys to a
@@ -383,7 +383,7 @@ Ryan, 2026-11-09: linking a story to related articles, posts and References star
 person or model judges a short ranked list. Two hops: first the **related concepts**, then the **carriers** of those concepts.
 
 ```bash
-papyrus stories suggest-links --story <lineage-or-slug> [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]
+papyrus stories suggest-links <lineage-or-slug> [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]
 papyrus stories suggest-associations (--story <lineage-or-slug> | --reference <id>) [--kinds articles,posts,references] [--limit N] [--json]
 papyrus knowledge concepts related --concept <name|#hashtag|nodeKey> [--limit N] [--json]
 papyrus knowledge concepts search "free text" [--limit N] [--json]      # or: --list
@@ -434,12 +434,12 @@ cannot be read). Read only: it never writes a relation (it does not use `referen
 Messages come only from people. A person's note is a `Message`, and the newsroom, not the caller, says who wrote it. An AI agent never
 writes a Message: it saves an **agent note**, kept on the story and shown labelled as AI. Pick the command by who is writing.
 
-**A person's note** (`stories note`). It goes in the story's ordered thread, with author, time and kind, and shows in the story's Reporting
+**A person's note** (`stories add-note`, without `--agent`). It goes in the story's ordered thread, with author, time and kind, and shows in the story's Reporting
 trail (Messages view). Signed in (`papyrus login`), the command posts through the `postMessage` mutation, which stamps the author from the
 sign-in. `--author-label` is ignored there (the command says so on stderr), so a note always names the person who signed in.
 
 ```bash
-papyrus stories note --story <lineage> \
+papyrus stories add-note <lineage> \
   --summary "Check the second source before we lean on it" \
   --body-file note.md [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] \
   [--reference <reference lineage>] [--version <n>]
@@ -451,10 +451,10 @@ line prints only after the note was saved. A refusal or any other failure exits 
 With an operator's AWS credentials (`PAPYRUS_GRAPHQL_AUTH=iam`) there is no sign-in to name the author, so `--author-label` is required and the
 message is written as a system message from an operator (`role` `system`, `authorKind` `operator`), never as a person.
 
-**An AI agent's note** (`stories agent-note`).
+**An AI agent's note** (`stories add-note --agent NAME`).
 
 ```bash
-papyrus stories agent-note --story <lineage> --agent "ChatGPT" \
+papyrus stories add-note <lineage> --agent "ChatGPT" \
   --summary "Vercel corroborates the host-memory disclosure" --body-file note.md \
   [--reference <reference lineage>] [--version <n>] [--dry-run]
 ```
@@ -470,7 +470,7 @@ marked **AI agent** in words and with an icon, never by colour alone.
 There is no separate "insight" record: a note about a reference or a story is a person's note or an agent note.
 
 **A limit that rests on instructions.** An agent that works under a person's own login cannot be told apart from that person by `postMessage`,
-so an agent that runs `stories note` after `papyrus login` writes a Message under the person's name. Agents are told to use `stories agent-note`
+so an agent that runs `stories add-note` with no `--agent` after `papyrus login` writes a Message under the person's name. Agents are told to give `--agent`; a hosted agent is refused without it
 (the reporting skill does). The newsroom enforces the rest: nothing it writes on its own is a Message. The same applies to the generic
 `createModelAttachmentUpload` mutation, which editors can also call: it accepts the `agent_note` role, so only `addStoryAgentNote` stamps who ran the agent.
 

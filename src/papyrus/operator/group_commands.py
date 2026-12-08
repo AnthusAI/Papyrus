@@ -1,7 +1,7 @@
 """The subcommands of each `papyrus <group>`, one place for dispatch and for `--help`."""
 from __future__ import annotations
 
-CONTENT_GROUPS_BY_PAPYRUS_GROUP = {"stories": "stories"}
+CONTENT_GROUPS_BY_PAPYRUS_GROUP: dict[str, str] = {}
 
 # --- PPY-50ce3b: the commands that ran the newsroom CLI, as functions the operator verbs of the grammar call with the words after the verb ---
 def _newsroom(argv: list[str]) -> int:
@@ -28,21 +28,14 @@ def procedures_execute_tactus(argv: list[str]) -> int:
 
 # Usage lines for commands whose flags are worth showing in group help.
 COMMAND_USAGE = {
-  ("stories", "assign-research"): "--story LINEAGE --direction TEXT|--direction-file FILE [--type research.multi] [--title TEXT] [--dry-run]  (an idea Story moves to the assignment stage; the run opens and reads the sources it finds, and its packet lists any it could not open)",
   ("content", "refresh"): "--path PATH [--path PATH ...] | --story LINEAGE | --indexes  [--run] [--force-paths N] [--dry-run] [--json]  (purge pages at the edge now: both URL forms and the Markdown twin; never the whole site; over 5 paths is a dry run until --run; cap 25 paths unless --force-paths N)",
   ("content", "update-live"): "--story LINEAGE [--run] [--force-paths N] [--verify-seconds N] [--dry-run] [--json]  (re-project one Story, purge exactly its pages and the index pages that list it, check the live page shows the new version)",
   ("content", "inspect-page"): "--path PATH | --story LINEAGE [--fix] [--run] [--force-paths N] [--json]  (read only unless --fix: the record, the stored page and what the edge serves, with one verdict)",
   ("content", "rerender"): "--story LINEAGE | --indexes [--under /PREFIX/ ...] | --all  [--no-invalidate] [--dry-run] [--json]  (rebuild pages from the deployed hooks, then purge what was written)",
-  ("stories", "restore"): "--story LINEAGE [--author-label NAME] [--run] [--force-paths N] [--dry-run]  (republish the withdrawn version, stage back to published, clear the record, purge the same pages)",
-  ("stories", "suggest-links"): "--story LINEAGE|SLUG [--kinds articles,posts,references] [--limit N] [--min-score S] [--json]  (read only; ranked related articles, posts and References from the story's concepts, with the shared concepts and the ready link command)",
-  ("stories", "suggest-associations"): "(--story LINEAGE|SLUG | --reference ID) [--kinds articles,posts,references] [--limit N] [--json]  (read only, no embedding key needed; concepts named in the item's own text, then related articles, posts and References, each with its link command)",
   ("relations", "related"): "--concept NAME|#HASHTAG|NODEKEY [--limit N] [--json]  (read only; the concepts near a concept: confirmed links, aliases, co-occurrence; `papyrus knowledge concepts related`)",
   ("relations", "search"): "\"free text\" [--limit N] [--json] | --list  (read only; accepted concepts by meaning, name matches first, duplicates flagged; `papyrus knowledge concepts search`)",
-  ("stories", "check-links"): "[--story LINEAGE|SLUG] [--json]  (read only; lists story links and concept tags that are not the official shape)",
   ("references", "link-concept"): "--reference ID --concept NAME|#HASHTAG|NODEKEY [--concept ...] [--note TEXT] [--dry-run] [--json]  (tags a Reference with existing accepted concepts, exact match only; never creates one)",
   ("references", "check-links"): "--reference ID | --corpus-id ID [--json]  (read only; lists Reference concept tags that are not the official shape)",
-  ("stories", "note"): "--story LINEAGE --body TEXT|--body-file FILE [--summary TEXT] [--kind note|...] [--reference LINEAGE] [--version N]  (a person's note; the newsroom names you from your sign-in; an AI agent uses agent-note)",
-  ("stories", "agent-note"): "--story LINEAGE --agent NAME --body TEXT|--body-file FILE [--summary TEXT] [--reference LINEAGE] [--version N] [--dry-run]  (an AI agent's note, shown labelled as AI; never a Message)",
 }
 
 

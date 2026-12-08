@@ -93,8 +93,8 @@ def run(entry, args):
 
 def test_the_tree_knows_the_groups_and_nested_commands():
     routes = {" ".join(route) for route in all_routes()}
-    assert {"references register", "knowledge entities rename", "stories pull", "editorial pack"} <= routes
-    assert not {"ops", "images", "figures", "guidelines", "editorial check", "analysis", "cyclotron", "site", "pod", "account", "design-system", "login", "whoami", "doctor", "links", "auth"} & routes   # moved to the grammar (PPY-9ee137, PPY-7f1d9e)
+    assert {"references register", "knowledge entities rename", "editorial pack"} <= routes
+    assert not {"ops", "images", "figures", "guidelines", "editorial check", "stories", "analysis", "cyclotron", "site", "pod", "account", "design-system", "login", "whoami", "doctor", "links", "auth"} & routes   # moved to the grammar (PPY-9ee137, PPY-7f1d9e)
 
 
 @pytest.mark.parametrize("flag", HELP_FLAGS)
@@ -208,5 +208,5 @@ def test_without_help_the_command_still_runs(forbidden_world, monkeypatch):
 
 def test_the_tree_names_every_ported_route_reachable_through_papyrus():
     tree = route_tree()
-    for group in ("stories",):
-        assert set(tree[group]) == {r.split(":", 1)[1] for r in content_cli.PORTED_COMMANDS if r.startswith(group + ":")}
+    assert "stories" not in tree   # stories moved whole to the grammar
+    assert not {route for route in content_cli.PORTED_COMMANDS if route.startswith("stories:")}

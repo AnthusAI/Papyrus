@@ -9,9 +9,9 @@ One definition of how a Story moves through the newsroom. The command line reads
 | choose | idea | Editor agent or a person | `papyrus ideas choose-for-sections --section SECTION` | live |
 | direction | assignment | Editor | `papyrus stories assign-research --story LINEAGE --direction-file direction.md` | live |
 | research | reporting | Reporter | `papyrus assignments research-multi ASSIGNMENT_ID` | live |
-| outline | reporting | Editor agent | `papyrus stories outline --story LINEAGE` | live |
-| draft | copywriting | Copywriter | `papyrus stories draft --story LINEAGE` | live |
-| fact_check | copywriting | Fact-check agent | `papyrus stories fact-check --story LINEAGE` (the worklist), then `--record answers.yaml` | live, by evidence, required |
+| outline | reporting | Editor agent | `papyrus stories write-outline --story LINEAGE` | live |
+| draft | copywriting | Copywriter | `papyrus stories write-draft --story LINEAGE` | live |
+| fact_check | copywriting | Fact-check agent | `papyrus stories check-facts --story LINEAGE` (the worklist), then `--record answers.yaml` | live, by evidence, required |
 | copy_edit | copywriting | Copywriter with Humanus | `papyrus guidelines check-version --item VERSION_ID` | live |
 | editor_review | copywriting | Editor agent | none (needs the `editor_review.tac` procedure, which no site has on) | off |
 | review_people | copywriting | A person, or an agent on a person's instruction | `papyrus stories complete-step LINEAGE --step review_people --state done --note FINDINGS` | live, by hand |
@@ -19,7 +19,7 @@ One definition of how a Story moves through the newsroom. The command line reads
 | review_search | copywriting | Editor or reviewing agent | the same, with `--step review_search` | live, by hand |
 | review_social | copywriting | Editor or reviewing agent | the same, with `--step review_social` | live, by hand |
 | concepts | copywriting | Editor or reviewing agent | `papyrus stories link-concept LINEAGE --concept NAME --note WHY`, then `papyrus stories complete-step LINEAGE --step concepts --state done --note FINDINGS` | live, by hand, required |
-| related_content | copywriting | Editor or reviewing agent | `papyrus stories suggest-links --story LINEAGE`, link the good ones with `stories link-story`, then `--step related_content --state done --note FINDINGS` | live, by hand, required |
+| related_content | copywriting | Editor or reviewing agent | `papyrus stories suggest-links LINEAGE`, link the good ones with `stories link-story`, then `--step related_content --state done --note FINDINGS` | live, by hand, required |
 | illustration | illustration | Editor, or an agent following the [figures skill](../.agents/skills/figures/SKILL.md) | `papyrus stories save-revision-from-files LINEAGE --version-id <version-id> --body-file draft.md --images ./pictures` (a cover); or a person records an exception with `papyrus stories complete-step LINEAGE --step illustration --state skipped --reason WHY` | live, by evidence, required for the Story types that need a cover |
 | rated | illustration | An editor | `papyrus stories set-rating LINEAGE --version-id <version-id> --revision <revision> --stars N` | live, by evidence, required only for a site that turns on `publishRequiresRating` |
 | typesetting | typesetting | Editor | none yet | not built, optional |
@@ -33,7 +33,7 @@ The `illustration` step comes after `related_content` and before publishing (tem
 
 ## The Fact-check step
 
-Live from template version 7 (PPY-719a02). Every Story, whatever its type, has every citation checked before it publishes, and it is a publish gate like the Illustration step. It is a standard agentic step: an agent (or a person) does the reading and the judging, following the [citation-check skill](../.agents/skills/citation-check/SKILL.md), and code proves what it can. Module `src/papyrus_content/story_citation_check.py`, command `papyrus stories fact-check`, spec `features_backend/stories/story-fact-check.feature`.
+Live from template version 7 (PPY-719a02). Every Story, whatever its type, has every citation checked before it publishes, and it is a publish gate like the Illustration step. It is a standard agentic step: an agent (or a person) does the reading and the judging, following the [citation-check skill](../.agents/skills/citation-check/SKILL.md), and code proves what it can. Module `src/papyrus_content/story_citation_check.py`, command `papyrus stories check-facts`, spec `features_backend/stories/story-fact-check.feature`.
 
 A draft cites a source in either of two ways, and both are checked the same way: a `[@key]` marker naming an entry in the front matter `citations`, or an ordinary inline link to an outside address (`[words](https://...)`, keyed `inline-link-1`, `inline-link-2`... in reading order, one per distinct address). Links within the site and pictures are not sources. Which way a publication cites is its own editorial choice; nothing in the check depends on the Story's type.
 
@@ -45,8 +45,8 @@ For every source the draft cites, the checker does three things:
 
 How it runs:
 
-- `papyrus stories fact-check --story LINEAGE [--version N] [--worklist-file FILE]` prints (or writes) the worklist as YAML: the version, a digest of its text, each cited source with its title and address, and each cited passage with the sources it cites, every answer empty.
-- The checker fixes the draft first (every edit saves a new version, so the worklist is asked for again after the last edit), fills in the answers, and runs `papyrus stories fact-check --story LINEAGE --record answers.yaml --agent NAME`. Each problem is a `finding SCOPE CHECK MESSAGE` row and the command fails, recording nothing. A site that refuses programs (401, 403, 429, or no answer at all) is read from a text file the checker saved from a browser and named as `sourceTextFile`; the record says so (`readVia: checker-supplied text`).
+- `papyrus stories check-facts --story LINEAGE [--version N] [--worklist-file FILE]` prints (or writes) the worklist as YAML: the version, a digest of its text, each cited source with its title and address, and each cited passage with the sources it cites, every answer empty.
+- The checker fixes the draft first (every edit saves a new version, so the worklist is asked for again after the last edit), fills in the answers, and runs `papyrus stories check-facts --story LINEAGE --record answers.yaml --agent NAME`. Each problem is a `finding SCOPE CHECK MESSAGE` row and the command fails, recording nothing. A site that refuses programs (401, 403, 429, or no answer at all) is read from a text file the checker saved from a browser and named as `sourceTextFile`; the record says so (`readVia: checker-supplied text`).
 - A check with no finding is stored on the version's metadata as `citationCheck` (`textDigest`, `checkedBy`, `checkedAt`, each source's address, the HTTP status, how it was read, its kind, whether it is primary and the search note, and each passage with its quotes), and the step is marked done by the checker with every supporting line and every source's kind in the step's note.
 
 Rules:
@@ -72,8 +72,8 @@ Added in template version 5 after a Story was published with no cover while its 
 - **The exception.** A person can instead skip the step, or mark it not applicable, with a reason: `papyrus stories complete-step LINEAGE --step illustration --state skipped --reason "WHY"`. The reason is recorded with who and when, like any skip. An agent cannot record this exception (it asks an editor). An exception stands for the Story and is not tied to a version.
 - **Staleness.** The step is versioned: a `done` recorded against an earlier version reads `stale` in `stories next-steps` once the cover is gone from the current version.
 - **The gate.** Publishing (a first publication or a revision of a published Story) refuses a Story whose step is unresolved: it checks the version being published, so a step recorded done before the cover was removed does not pass. The error names the step and says how to resolve it (add a stored cover with `papyrus stories save-revision ... --images`, or record the exception with `stories complete-step`).
-- **Published history is left alone.** A Story that was published before this step existed gets no item for it, `stories next-steps` does not list it as remaining, and `stories checklist-backfill` does not add it. A revision of that Story (or a republish) is held to the step like any draft: it publishes once the step is closed by a cover or by an exception.
-- **Existing drafts.** The next change to an unpublished Story adds the item (open, or done where the cover already proves it), exactly as for every earlier template step; `papyrus stories checklist-backfill` does the same for all of them at once and is safe to run again.
+- **Published history is left alone.** A Story that was published before this step existed gets no item for it, `stories next-steps` does not list it as remaining, and `stories backfill-checklists` does not add it. A revision of that Story (or a republish) is held to the step like any draft: it publishes once the step is closed by a cover or by an exception.
+- **Existing drafts.** The next change to an unpublished Story adds the item (open, or done where the cover already proves it), exactly as for every earlier template step; `papyrus stories backfill-checklists` does the same for all of them at once and is safe to run again.
 
 ## The Rated step
 
@@ -118,7 +118,7 @@ Every Story has one checklist, made from this template, so the record shows whic
 - **A translation has no checklist.** A localization (`<story>--<language>`, written by `papyrus.story.localize`) is not written by this procedure: publishing it does not build or read a checklist, ignores the Illustration and Rated steps (the original passed them), and instead refuses a held translation until a person clears it and a translation whose original is not published ([Publishing a translation](story-translation-procedure.md#publishing-a-translation)).
 - **Publishing enforces it.** Publishing refuses while any required step (live and not optional, except publishing itself) is `open`. Every required step must be done, skipped with a reason, or not applicable with a reason. A Story with no checklist yet gets one first, with steps done where evidence exists, so an older Story cannot slip through. The error names each open step and the command that closes it. Publishing marks the publish step done.
 - **On the board.** A Story card shows progress, for example `4/9 · 2 skipped` (done and not-applicable steps over all steps, then the skipped count). The Story panel shows the Story's own content first (title, fields, text) and the checklist after it, toward the bottom: Kanbus's own sub-task cards (`type: "sub-task"`, `parent` the Story), each with its state as a word and an icon, who changed it and when, and the reason or findings. Choosing a step shows buttons: mark done (a review step asks for what it found), skip, not applicable (each asks for a reason), or reopen. The commands an agent runs are not shown to people; they stay in the CLI output and the agent's context pack.
-- **Existing Stories** get their checklists from one named sweep: `papyrus stories checklist-backfill --dry-run` prints the counts and writes nothing; without `--dry-run` it creates the checklists, published Stories included, marks steps done where evidence exists and leaves the rest open (so the four review steps start open). It pages by stage and is safe to run again.
+- **Existing Stories** get their checklists from one named sweep: `papyrus stories backfill-checklists --dry-run` prints the counts and writes nothing; without `--dry-run` it creates the checklists, published Stories included, marks steps done where evidence exists and leaves the rest open (so the four review steps start open). It pages by stage and is safe to run again.
 - **Changing the template** means editing `STEPS` and raising `TEMPLATE_VERSION` in `newsroom_process.py`. Each sub-task records the version it came from.
 
 ## Reading `papyrus stories next-steps`
@@ -159,7 +159,7 @@ After a successful write (never on `--dry-run`), the checklist is brought up to 
 
 ## The outline and the draft
 
-`papyrus stories outline --story <lineage>` and `papyrus stories draft --story <lineage>` each make one model call from the agent's [context pack](newsroom-context-packs.md) and save a new version, so nothing earlier is lost. `--dry-run` calls the model and saves nothing. Neither publishes.
+`papyrus stories write-outline --story <lineage>` and `papyrus stories write-draft --story <lineage>` each make one model call from the agent's [context pack](newsroom-context-packs.md) and save a new version, so nothing earlier is lost. `--dry-run` calls the model and saves nothing. Neither publishes.
 
 The draft moves a Story to copywriting if it was earlier, marks the References it cites and runs the check every save runs. A draft that cites a key it was not given, or cites nothing when the Story has References, is refused and saves nothing. Whether its claims are true of their sources is the fact check that follows, which is not built yet.
 

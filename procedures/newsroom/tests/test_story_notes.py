@@ -1,4 +1,4 @@
-"""`papyrus stories note` (a person's note) and `papyrus stories agent-note` (an AI agent's note, never a Message)."""
+"""`papyrus stories add-note`: a person's note (a Message) and, with an agent's name, an AI agent's note (never a Message)."""
 
 from __future__ import annotations
 
@@ -53,16 +53,13 @@ class StoredBodies:
         return self.bodies[attachment["id"]]
 
 
-def run_note(client, *flags, signed_in: bool) -> tuple[str, str, BaseException | None]:
-    out, err, failure = io.StringIO(), io.StringIO(), None
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
-            mock.patch.object(story_commands, "create_authoring_client", return_value=(client, {})), \
-            mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=signed_in):
-        try:
-            story_commands.stories_note(list(flags))
-        except BaseException as error:  # noqa: BLE001
-            failure = error
-    return out.getvalue(), err.getvalue(), failure
+def run_note(client, *, signed_in: bool, **arguments) -> tuple[dict | None, BaseException | None]:
+    """The core `stories add-note` runs, on the signed-in lane (a person at the newsroom) or the operator lane (AWS credentials)."""
+    arguments.setdefault("body", "x")
+    try:
+        return story_commands.add_story_note(client, LINEAGE, operator=not signed_in, **arguments), None
+    except BaseException as error:  # noqa: BLE001
+        return None, error
 
 
 def graphql_posting(client, *, refuse: str | None = None, calls: list | None = None):
@@ -80,49 +77,59 @@ class PersonNoteTests(unittest.TestCase):
     def test_a_signed_in_note_is_stamped_by_the_backend_and_ignores_a_supplied_label(self):
         client, calls = story_client(), []
         client.graphql = graphql_posting(client, calls=calls)
-        out, err, failure = run_note(client, "--story", LINEAGE, "--body", "Corroborated.", "--author-label", "ChatGPT", signed_in=True)
+        result, failure = run_note(client, body="Corroborated.", author_label="ChatGPT", signed_in=True)
         self.assertIsNone(failure)
         self.assertNotIn("authorLabel", calls[0])
-        self.assertIn("is ignored", err)
-        lines = out.splitlines()
-        self.assertEqual(lines[0], f"stories\tnote\t{LINEAGE}\tnote\twrite")
-        self.assertTrue(lines[1].startswith("stories\tnote\tposted\t"))
+        self.assertEqual((result["kind"], result["noteKind"], result["applied"]), ("note", "note", True))
+        self.assertTrue(result["messageId"])
+        self.assertIn("--author-label is ignored", result["warnings"][0])
 
-    def test_a_failed_save_prints_no_write_line_and_fails_in_one_honest_line(self):
+    def test_a_failed_save_returns_no_result_and_fails_in_one_honest_line(self):
         client = story_client()
         client.graphql = graphql_posting(client, refuse="Not Authorized to access postMessage on type Mutation")
-        out, _err, failure = run_note(client, "--story", LINEAGE, "--body", "x", signed_in=True)
-        self.assertNotIn("write", out)
-        self.assertNotIn("posted", out)
+        result, failure = run_note(client, signed_in=True)
+        self.assertIsNone(result)
         self.assertIsInstance(failure, OperatorError)
         self.assertEqual(str(failure), "The note was not saved: GraphQL request failed: Not Authorized to access postMessage on type Mutation")
 
-    def test_a_dry_run_prints_its_dry_run_line_and_writes_nothing(self):
+    def test_a_dry_run_says_so_and_writes_nothing(self):
         client = story_client()
-        out, _err, failure = run_note(client, "--story", LINEAGE, "--body", "x", "--dry-run", signed_in=True)
+        result, failure = run_note(client, dry_run=True, signed_in=True)
         self.assertIsNone(failure)
-        self.assertEqual(out.strip(), f"stories\tnote\t{LINEAGE}\tnote\tdry run")
+        self.assertEqual((result["kind"], result["noteKind"], result["applied"]), ("note", "note", False))
+        self.assertEqual(client.write_calls(), [])
+
+    def test_an_empty_note_is_refused_and_writes_nothing(self):
+        client = story_client()
+        _result, failure = run_note(client, body="  ", signed_in=True)
+        self.assertIsInstance(failure, ValueError)
         self.assertEqual(client.write_calls(), [])
 
     def test_the_iam_lane_needs_a_label_and_writes_a_system_message_not_a_person(self):
         client = story_client()
-        _out, _err, failure = run_note(client, "--story", LINEAGE, "--body", "x", signed_in=False)
+        _result, failure = run_note(client, signed_in=False)
         self.assertIsInstance(failure, ValueError)
-        out, _err, failure = run_note(client, "--story", LINEAGE, "--body", "x", "--author-label", "ops", signed_in=False)
+        result, failure = run_note(client, author_label="ops", signed_in=False)
         self.assertIsNone(failure)
         message = next(iter(client.tables["Message"].values()))
         self.assertEqual((message["role"], message["authorKind"]), ("system", "operator"))
-        self.assertIn("\twrite", out)
+        self.assertTrue(result["applied"])
 
     def test_every_message_kind_a_person_can_write_goes_through_post_message(self):
         client, calls = story_client(), []
         client.graphql = graphql_posting(client, calls=calls)
         for kind in story_commands.STORY_MESSAGE_KINDS:
-            _out, _err, failure = run_note(client, "--story", LINEAGE, "--body", "x", "--kind", kind, signed_in=True)
+            _result, failure = run_note(client, kind=kind, signed_in=True)
             self.assertIsNone(failure)
         self.assertEqual([call["messageKind"] for call in calls], list(story_commands.STORY_MESSAGE_KINDS))
         self.assertEqual([call["sequenceNumber"] for call in calls], [1, 2, 3, 4, 5])
         self.assertIn(story_thread_id(LINEAGE), client.tables["MessageThread"])
+
+    def test_a_kind_is_for_a_persons_note_only(self):
+        _result, failure = run_note(story_client(), agent="ChatGPT", kind="editor_note", signed_in=True)
+        self.assertIsInstance(failure, ValueError)
+        _result, failure = run_note(story_client(), kind="gossip", signed_in=True)
+        self.assertIsInstance(failure, ValueError)
 
 
 class AgentNoteTests(unittest.TestCase):
@@ -182,7 +189,7 @@ class AgentNoteTests(unittest.TestCase):
         self.assertEqual(len(stored.bodies), 1)
         self.assertNotIn("Message", client.tables)
 
-    def test_the_cli_on_the_signed_in_lane_calls_the_mutation_and_prints_write_only_when_it_saved(self):
+    def test_the_signed_in_lane_calls_the_mutation_and_returns_a_result_only_when_it_saved(self):
         client, sent = story_client(), []
 
         def graphql(query, variables=None):
@@ -190,22 +197,35 @@ class AgentNoteTests(unittest.TestCase):
             return {"addStoryAgentNote": json.dumps({"ok": True, "attachmentId": "model-attachment-1"})}
 
         client.graphql = graphql
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch.object(story_commands, "create_authoring_client", return_value=(client, {})), \
-                mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=True):
-            story_commands.stories_agent_note(["--story", LINEAGE, "--agent", "ChatGPT", "--body", "A note.", "--reference", "reference-a"])
+        result = story_commands.add_story_note(client, LINEAGE, body="A note.", agent="ChatGPT", reference="reference-a")
         self.assertEqual(sent[0]["agent"], "ChatGPT")
         self.assertEqual(sent[0]["referenceLineageId"], "reference-a")
-        self.assertEqual(out.getvalue().splitlines()[0], f"stories\tagent-note\t{LINEAGE}\tChatGPT\twrite")
+        self.assertEqual((result["kind"], result["agent"], result["attachmentId"], result["applied"]), ("agent-note", "ChatGPT", "model-attachment-1", True))
 
         client.graphql = lambda query, variables=None: {"addStoryAgentNote": json.dumps({"ok": False, "errors": [{"message": "Story nope has no version 9."}]})}
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch.object(story_commands, "create_authoring_client", return_value=(client, {})), \
-                mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=True):
-            with self.assertRaises(OperatorError) as raised:
-                story_commands.stories_agent_note(["--story", LINEAGE, "--agent", "ChatGPT", "--body", "A note."])
-        self.assertEqual(out.getvalue(), "")
+        with self.assertRaises(OperatorError) as raised:
+            story_commands.add_story_note(client, LINEAGE, body="A note.", agent="ChatGPT")
         self.assertEqual(str(raised.exception), "The agent note was not saved: Story nope has no version 9.")
+
+    def test_an_agent_note_with_aws_credentials_is_saved_directly_as_the_operator(self):
+        client = story_client()
+        stored = StoredBodies(client)
+        with mock.patch("papyrus_content.story_agent_notes.upload_attachment_body", side_effect=stored.upload):
+            result = story_commands.add_story_note(client, LINEAGE, body="A note.", agent="ChatGPT", operator=True)
+        self.assertEqual(json.loads(stored.bodies[result["attachmentId"]])["runBy"]["kind"], "operator")
+        self.assertNotIn("Message", client.tables)
+
+    def test_a_hosted_agent_must_name_itself_and_a_named_one_gets_an_agent_note(self):
+        from papyrus_content.mcp_tools import InvalidArgument, Principal, StaffReads
+
+        client, sent = story_client(), []
+        client.graphql = lambda query, variables=None: (sent.append(json.loads(variables["input"])), {"addStoryAgentNote": json.dumps({"ok": True, "attachmentId": "a-1"})})[1]
+        staff, hosted = StaffReads(client), Principal("staff", "agent-1", is_agent=True)
+        with self.assertRaises(InvalidArgument):
+            staff.story_add_note(hosted, lineageId=LINEAGE, body="A note.")
+        self.assertEqual(sent, [])
+        result = staff.story_add_note(hosted, lineageId=LINEAGE, body="A note.", agent="Claude")
+        self.assertEqual((result["kind"], sent[0]["agent"]), ("agent-note", "Claude"))
 
     def test_the_operator_rows_list_the_agent_notes_labelled_as_ai(self):
         from papyrus_content.story_commands import operator_story_show, story_show_rows

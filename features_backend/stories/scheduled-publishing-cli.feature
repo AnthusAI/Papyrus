@@ -1,5 +1,5 @@
 Feature: The command line and the agents' tools schedule Stories and read the schedule
-  Agents and people at a terminal do everything an editor does in the newsroom. `papyrus stories schedule-publish` and `stories schedule-list`, and the MCP tools
+  Agents and people at a terminal do everything an editor does in the newsroom. `papyrus stories schedule-publish` and `stories list-scheduled`, and the MCP tools
   stories_schedule and stories_schedule_list, are one operation table that the newsroom's own mutation runs, so they refuse and answer in the same words.
 
   Background:
@@ -37,7 +37,7 @@ Feature: The command line and the agents' tools schedule Stories and read the sc
 
   Scenario: Listing the schedule of a week
     Given Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
-    When an agent types "papyrus stories schedule-list --from '2026-11-09 00:00' --to '2026-11-15 23:59'"
+    When an agent types "papyrus stories list-scheduled --from '2026-11-09 00:00' --to '2026-11-15 23:59'"
     Then the list has one line: "Robots in the warehouse", version 3, scheduled, "Fri 13 Nov 2026, 09:00 EST", by Sam
     And the schedule was read from the schedule index, one query for each state
 

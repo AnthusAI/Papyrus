@@ -158,7 +158,7 @@ def _command(name: str, flags: list[str]) -> tuple[argparse.Namespace, Any, Llm]
 
 
 def stories_outline(flags: list[str]) -> None:
-    """papyrus stories outline --story <lineage> [--direction TEXT] [--dry-run]
+    """papyrus stories write-outline --story <lineage> [--direction TEXT] [--dry-run]
 
     The editor's outline, after the research: a model call from the editor's context pack, saved as a new version marked as the outline. Never moves or publishes the Story."""
     args, client, llm = _command("outline", flags)
@@ -175,7 +175,7 @@ def stories_outline(flags: list[str]) -> None:
 
 
 def stories_draft(flags: list[str]) -> None:
-    """papyrus stories draft --story <lineage> [--direction TEXT] [--dry-run]
+    """papyrus stories write-draft --story <lineage> [--direction TEXT] [--dry-run]
 
     The copywriter's draft: a model call from the copywriter's context pack, saved as a new version, moved to copywriting if it was earlier, its cited References marked, and checked as every save is. Never publishes."""
     from .editorial_commands import check_after_save

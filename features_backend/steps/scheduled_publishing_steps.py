@@ -574,24 +574,15 @@ def _agent_runs(context, command) -> None:
     real_effective = story_schedule.effective_state
     current = next(row["id"] for row in story_versions(w.client, LINEAGE) if row.get("versionState") == "current")
     flags = [current if token == "<version-id>" else token for token in flags]
-    legacy = {"schedule-list": story_schedule_commands.stories_schedule_list, "schedule-suggest": story_schedule_commands.stories_schedule_suggest}
-    with mock.patch("papyrus_content.story_schedule_commands.create_authoring_client", return_value=(session, {})), \
-            mock.patch("papyrus_content.story_schedule.effective_state", side_effect=lambda row, now: real_effective(row, w.clock.moment)):
-        if verb in legacy:
-            try:
-                with contextlib.redirect_stdout(out):
-                    legacy[verb](flags)
-            except ValueError as error:
-                context.error = str(error)
-        else:
-            with mock.patch.dict(os.environ, {"PAPYRUS_GRAPHQL_AUTH": "user"}), mock.patch.object(grammar_cli, "_staff", lambda client, verb: _Staff(client)):
-                status = grammar_cli.run(["stories", verb, *(LINEAGE if flag == "LINEAGE" else flag for flag in flags)] if verb != "show" else ["stories", "show", LINEAGE, "--json"],
-                                         client=session, out=out, err=err)
-            context.error = err.getvalue() if status else None
-            if status == 0 and verb == "show":
-                context.shown = json.loads(out.getvalue())["result"]
-            if status == 0 and verb != "show":
-                context.answer = json.loads(out.getvalue()) if out.getvalue().lstrip().startswith("{") else None
+    with mock.patch("papyrus_content.story_schedule.effective_state", side_effect=lambda row, now: real_effective(row, w.clock.moment)), \
+            mock.patch.dict(os.environ, {"PAPYRUS_GRAPHQL_AUTH": "user"}), mock.patch.object(grammar_cli, "_staff", lambda client, verb: _Staff(client)):
+        status = grammar_cli.run(["stories", verb, *(LINEAGE if flag == "LINEAGE" else flag for flag in flags)] if verb != "show" else ["stories", "show", LINEAGE, "--json"],
+                                 client=session, out=out, err=err)
+        context.error = err.getvalue() if status else None
+        if status == 0 and verb == "show":
+            context.shown = json.loads(out.getvalue())["result"]
+        if status == 0 and verb != "show":
+            context.answer = json.loads(out.getvalue()) if out.getvalue().lstrip().startswith("{") else None
     context.output = [line.split("\t") for line in out.getvalue().splitlines()]
 
 
@@ -625,7 +616,7 @@ def _show_blocked(context, number, message) -> None:
 
 @then('the list has one line: "{title}", version {number:d}, scheduled, "{label}", by {who}')
 def _list_line(context, title, number, label, who) -> None:
-    lines = [columns for columns in context.output if columns[:2] == ["stories", "schedule-list"] and columns[2] == LINEAGE]
+    lines = [columns for columns in context.output if columns[:2] == ["stories", "list-scheduled"] and columns[2] == LINEAGE]
     assert len(lines) == 1 and lines[0][3:6] == [title, f"version {number}", "scheduled"] and lines[0][6].startswith(label) and lines[0][7] == f"by {who.lower()}", lines
 
 
@@ -735,12 +726,12 @@ def _hour_counted(context) -> None:
 
 @then("the output says there is no suggestion yet")
 def _out_none(context) -> None:
-    assert context.output[0][:3] == ["stories", "schedule-suggest", "none"] and context.output[0][3] == NO_HISTORY, context.output
+    assert context.output[0][:3] == ["stories", "suggest-publish-time", "none"] and context.output[0][3] == NO_HISTORY, context.output
 
 
 @then('the output suggests "{label}"')
 def _out_suggests(context, label) -> None:
-    assert context.output[0][:3] == ["stories", "schedule-suggest", label], context.output
+    assert context.output[0][:3] == ["stories", "suggest-publish-time", label], context.output
 
 
 @then('the tool answers with the suggestion "{label}"')

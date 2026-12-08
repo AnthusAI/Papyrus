@@ -127,6 +127,45 @@ class StaffStoryCommands:
     def story_unlink_story(self, principal, *, lineageId, to) -> dict:
         return self._story_operation(principal, "unlink_story", {"lineageId": lineageId, "to": to})
 
+    def story_add_note(self, principal, *, lineageId, body, summary=None, kind=None, reference=None, version=None, agent=None, authorLabel=None, dryRun=False) -> dict:
+        """A note on a Story. The caller decides the kind: naming an agent saves an agent note (a hosted tool is always an agent and must name it), otherwise it is a person's note."""
+        from .operator_errors import OperatorError
+        from .story_commands import add_story_note
+        from .user_auth_mode import iam_requested
+
+        if getattr(principal, "is_agent", False) and not (agent and str(agent).strip()):
+            raise _tools().InvalidArgument("An agent names itself: give --agent with the agent's name, so the note is shown labelled as AI.", field="agent")
+        operator = iam_requested() and (principal.is_operator or principal.subject == "operator")
+        try:
+            return add_story_note(self.client, lineageId, body=body, summary=summary, kind=kind, reference=reference, version=version, agent=agent, author_label=authorLabel,
+                                  operator=operator, dry_run=bool(dryRun))
+        except OperatorError as error:
+            raise _tools().InvalidArgument(str(error)[:500]) from None
+        except ValueError as error:
+            raise _tools().InvalidArgument(str(error)[:500]) from None
+
+    def story_suggest_links(self, principal, *, lineageId, kinds=None, limit=5, minScore=0.0, includeLinked=False) -> dict:
+        from .link_suggestions import KIND_LABELS, suggest_links
+
+        names = tuple(dict.fromkeys(part.strip() for part in str(kinds).split(",") if part.strip())) if kinds else tuple(KIND_LABELS)
+        unknown = [name for name in names if name not in KIND_LABELS]
+        if unknown:
+            raise _tools().InvalidArgument(f"--kinds takes {', '.join(KIND_LABELS)}; {unknown[0]!r} is not one.", field="kinds")
+        try:
+            return {"ok": True, **suggest_links(self.client, lineageId, kinds=names, limit=limit, min_score=float(minScore), include_linked=bool(includeLinked))}
+        except ValueError as error:
+            raise _tools().NotFound(str(error)[:500]) from None
+
+    def story_list_scheduled(self, principal, *, storyLineageId=None, **window) -> dict:
+        arguments: dict[str, Any] = {key: value for key, value in (("storyLineageId", storyLineageId), ("from", window.get("from")), ("to", window.get("to"))) if value}
+        states = [part.strip() for part in str(window.get("states") or "").split(",") if part.strip()]
+        if states:
+            arguments["states"] = states
+        return self._schedule_call("schedule_list", arguments)
+
+    def story_suggest_publish_time(self, principal, *, storyLineageId=None) -> dict:
+        return self._schedule_call("schedule_suggest", {"storyLineageId": storyLineageId} if storyLineageId else {})
+
     # --- Publish & Lifecycle -------------------------------------------------------------------------------------------------------------------
     def _schedule_call(self, name: str, arguments: dict) -> dict:
         from .story_schedule import call_remote, refused_message

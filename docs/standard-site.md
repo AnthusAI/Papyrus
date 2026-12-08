@@ -497,7 +497,7 @@ CloudFront response-headers policy) to include. A known provider that is not lis
 (1) for each Instagram line add `credit="..."` (required),
 (2) delete the Instagram handling from `hooks.py` and the loading of Instagram's script, (3) add `"embeds": {"providers": ["instagram"]}` to `projection.json`, (4) add the published
 `_config/content-security-policy.txt` fragment (`frame-src https://www.instagram.com`) to the site's headers and drop Instagram's script and the `script-src` entries it needed,
-(5) check the Stories with `papyrus stories lens-check` (P16 and P18). Steps 1 to 3 go in one deploy, because a line without a credit is refused at save once Instagram is listed.
+(5) check the Stories with `papyrus stories check-lenses` (P16 and P18). Steps 1 to 3 go in one deploy, because a line without a credit is refused at save once Instagram is listed.
 
 Tests: `features_backend/site/video-embed.feature`.
 

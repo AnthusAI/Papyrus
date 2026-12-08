@@ -5,7 +5,7 @@ Feature: An editor points a story to a Reference to read too
   `item.reference-link`. Only accepted References can be linked, because only those are shown on the page: if any Reference is missing or not accepted
   the command stops with a plain message and writes nothing, and there is no override. A repeat writes nothing, and a link a person rejected is never
   revived by a writer. `papyrus stories show` lists the story's see-also References,
-  `papyrus stories check-links` judges them, and agents pass `see_also_references` to `papyrus_link_stories`. Nothing here reaches a real site, login or AWS.
+  `papyrus stories list-link-problems` judges them, and agents pass `see_also_references` to `papyrus_link_stories`. Nothing here reaches a real site, login or AWS.
 
   Background:
     Given a site with a story "A big story" and accepted, pending and rejected References

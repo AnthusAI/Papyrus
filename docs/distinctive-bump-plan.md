@@ -122,7 +122,7 @@ Data steps tied to a stage, run after its deploy, dry run first (each is a comma
 | S1 | rating writers set `starFeedKey` going forward; check [reference feed indexes](reference-feed-indexes.md) for whether existing rated References need a backfill | the index is empty for rows written before it |
 | S2, S3 | `papyrus --site distinctive-mark.com references backfill-medium` (preview), then `--write` | sets `medium`, `mediumFeedKey`, `contentNeededKey` |
 | S3 | `papyrus relations migrate-concept-tags` (dry run: "legacy related_to tags found N") | 5.101.0 renamed `related_to` to `tagged_with`; apply only if N is not 0 ([runbook](concept-tag-migration-runbook.md)) |
-| S4 | `papyrus --site distinctive-mark.com stories head-index` (dry run; `--apply` when it lists keys to set) | the head stage index is dual-written from 5.103.0; Machines on Machines had 26 keys to set |
+| S4 | `papyrus --site distinctive-mark.com stories backfill-head-index` (dry run; `--apply` when it lists keys to set) | the head stage index is dual-written from 5.103.0; Machines on Machines had 26 keys to set |
 
 ### S6 (5.112.1)
 
@@ -200,7 +200,7 @@ Agents merge into `develop` and open the release pull request only when told to.
 
 Order, each a separate task on the board:
 
-1. **Head index and backfills**: `papyrus --site distinctive-mark.com stories head-index` (dry run, then `--apply`), `references backfill-medium`, as in section 3.
+1. **Head index and backfills**: `papyrus --site distinctive-mark.com stories backfill-head-index` (dry run, then `--apply`), `references backfill-medium`, as in section 3.
 2. **Guideline conversion** (after S7; the dry run cannot run before S6, see above). As signed-in admin with the 5.130.2 CLI: `papyrus --site distinctive-mark.com guidelines convert` (dry run: it lists each lineage as ready or refused and reports `"applied": false`);
    then `--apply`; then `guidelines resolve` for the publication, one section and one language; `guidelines export`; `convert` again must show `already_files` for every lineage. Between S7 and `convert --apply` guidelines read `legacy_version`; no one saves guidelines in that gap.
    Machines on Machines' dry run read 64 requests (budget 200) and its apply converted three lineages. Distinctive's lineage count is not known.

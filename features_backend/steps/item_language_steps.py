@@ -323,7 +323,7 @@ def _run(context, dry_run: bool) -> None:
     run_languages(context.client, primary="en", dry_run=dry_run, rate=1000, sleep=lambda seconds: None, echo=context.printed.append)
 
 
-@when('the operator backfills the languages with "papyrus stories languages"')
+@when('the operator backfills the languages with "papyrus stories backfill-languages"')
 def step_run(context):
     _run(context, dry_run=False)
 

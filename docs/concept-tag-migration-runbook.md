@@ -14,7 +14,7 @@ The migration is an operator command (IAM lane): editors cannot update relations
    `related_to` for a concept and writes `tagged_with`, and the Python side accepts both.
 3. **Count what is left**, read only:
    ```bash
-   papyrus stories check-links --legacy-only
+   papyrus stories list-link-problems --legacy-only
    papyrus references check-links --corpus-id knowledge-corpus-<key> --legacy-only
    ```
 4. **Dry run** (the default; it writes nothing, only a report file):
@@ -34,7 +34,7 @@ The migration is an operator command (IAM lane): editors cannot update relations
 7. **Verify**:
    ```bash
    papyrus relations migrate-concept-tags             # dry run again: "legacy related_to tags found 0"
-   papyrus stories check-links --legacy-only          # 0 legacy related_to tag(s) still to migrate
+   papyrus stories list-link-problems --legacy-only          # 0 legacy related_to tag(s) still to migrate
    papyrus references check-links --corpus-id knowledge-corpus-<key> --legacy-only
    ```
    Open a concept page and a story page that were tagged before: the same concepts and "Linked by editors" appear.

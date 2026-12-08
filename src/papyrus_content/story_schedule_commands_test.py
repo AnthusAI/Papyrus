@@ -59,12 +59,13 @@ def test_cancel_schedule_removes_it_and_a_refused_time_says_why(cli) -> None:
 def test_schedule_list_prints_one_line_each_and_json(cli, capsys) -> None:
     session, _scheduler, _clock, newest = cli
     staff_for(session).story_schedule_publish(principal(), lineageId=LINEAGE, expectedCurrentVersionId=newest, at="2026-11-13 09:00")
-    capsys.readouterr()
-    story_schedule_commands.stories_schedule_list(["--from", "2026-11-13 00:00"])
-    lines = [line.split("\t") for line in capsys.readouterr().out.splitlines()]
-    assert lines[0][:3] == ["stories", "schedule-list", LINEAGE] and lines[0][5] == "scheduled" and lines[-1][2] == "1 schedules" and lines[-1][-1] == f"publication time zone {ZONE}"
-    story_schedule_commands.stories_schedule_list(["--story", LINEAGE, "--json"])
-    assert json.loads(capsys.readouterr().out)["schedules"][0]["scheduledPublishAt"] == "2026-11-13T14:00:00Z"
+    from papyrus_content.grammar.stories import _list_scheduled_lines
+
+    staff = staff_for(session)
+    listed = staff.story_list_scheduled(principal(), **{"from": "2026-11-13 00:00"})
+    lines = [line.split("\t") for line in _list_scheduled_lines(listed, {})]
+    assert lines[0][:3] == ["stories", "list-scheduled", LINEAGE] and lines[0][5] == "scheduled" and lines[-1][2] == "1 schedules" and lines[-1][-1] == f"publication time zone {ZONE}"
+    assert staff.story_list_scheduled(principal(), storyLineageId=LINEAGE)["schedules"][0]["scheduledPublishAt"] == "2026-11-13T14:00:00Z"
 
 
 def test_stories_show_carries_the_schedule(cli) -> None:

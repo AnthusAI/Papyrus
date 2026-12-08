@@ -58,12 +58,12 @@ def with_verb(monkeypatch, verb):
 
 def test_the_grammar_claims_help_guide_and_migrated_groups_only():
     assert all(grammar_cli.claims(line) for line in ([], ["help"], ["--help"], ["-h"], ["guide", "--list"], ["today"], ["sites", "list"], ["help", "references"]))
-    assert not any(grammar_cli.claims(line) for line in (["references", "register"], ["--version"], ["stories", "pull"]))
+    assert not any(grammar_cli.claims(line) for line in (["references", "register"], ["--version"]))
     # The session commands, and the words the operator and session slice moved, are the grammar's (the old words get a hint).
     assert all(grammar_cli.claims(line) for line in (["doctor"], ["login", "x"], ["whoami", "--no-renew"], ["auth", "status"], ["pod", "check", "x"], ["analysis", "run-now"]))
     # The ranked list and search verbs run through the grammar although their groups have not moved (PPY-388a28).
     assert all(grammar_cli.claims(line) for line in (["stories", "list"], ["stories", "search", "school", "board"], ["references", "list", "--json"], ["references", "search", "x"]))
-    assert not grammar_cli.claims(["stories", "pull"])
+    assert grammar_cli.claims(["stories", "pull"]) and grammar_cli.claims(["stories", "export-files", "--story", "s1"])   # stories has moved whole: its old words are Formers
     # The remaining editorial groups (PPY-e509d3): a moved group, a verb of a group that has not moved, and a removed first word that only a Former names.
     assert all(grammar_cli.claims(line) for line in (["ideas", "write-digest"], ["readers", "list-proposals"], ["stories", "suggest-rating", "s"], ["ratings", "confirm"], ["sections"]))
     assert grammar_cli.claims(["--json", "today"]) and grammar_cli.claims(["today", "--body-file", "x.md"])
@@ -561,3 +561,13 @@ def test_help_on_a_wrapped_verb_of_the_remaining_groups_prints_its_usage_and_nev
     monkeypatch.setattr(target, name, lambda *a, **k: called.append(a))
     status, out, _ = run(*verb.path, "--help")
     assert status == 0 and out.startswith(f"Usage: papyrus {verb.words}") and called == []
+
+
+def test_the_stories_group_serves_no_old_route():
+    from papyrus.operator.help_dispatch import route_tree
+    from . import cli as content_cli
+    from .grammar import stories
+
+    assert not getattr(stories, "LEGACY_ROUTES", ()) and "stories" not in LEGACY_ROUTES
+    assert "stories" not in route_tree()
+    assert not {route for route in content_cli.PORTED_COMMANDS if route.startswith("stories:")}

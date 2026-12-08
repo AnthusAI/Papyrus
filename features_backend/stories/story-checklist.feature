@@ -215,7 +215,7 @@ Feature: The editorial checklist of a Story
 
   Scenario: The backfill with a dry run writes nothing and prints counts
     Given a Story at the "copywriting" stage
-    When I run "stories checklist-backfill" with "--dry-run"
+    When I run "stories backfill-checklists" with "--dry-run"
     Then the procedure command wrote no records
     And the procedure output mentions "stories 1"
     And the procedure output mentions "dry run"
@@ -223,7 +223,7 @@ Feature: The editorial checklist of a Story
   Scenario: The backfill gives an existing Story a checklist, marking steps done where evidence exists
     Given a Story at the "published" stage
     And a finished check of the current version with no violation
-    When I run "stories checklist-backfill" with "--page-size 25"
+    When I run "stories backfill-checklists" with "--page-size 25"
     Then the procedure command succeeded
     And the checklist item "choose" is "done"
     And the checklist item "publish" is "done"
@@ -233,8 +233,8 @@ Feature: The editorial checklist of a Story
 
   Scenario: Running the backfill again leaves finished checklists alone
     Given a Story at the "copywriting" stage
-    When I run "stories checklist-backfill" with "--page-size 25"
-    And I run "stories checklist-backfill" with "--page-size 25"
+    When I run "stories backfill-checklists" with "--page-size 25"
+    And I run "stories backfill-checklists" with "--page-size 25"
     Then the procedure output mentions "already_complete 1"
     And the procedure output mentions "created_items 0"
 

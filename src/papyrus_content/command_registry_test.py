@@ -355,6 +355,8 @@ NEW_NAMES = {
     "stories:cancel-schedule": ["stories cancel-schedule"], "stories:publish": ["stories publish"], "stories:unpublish": ["stories unpublish"],
     "stories:refresh-page": ["stories refresh-page"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
     "stories:clear-rating": ["stories clear-rating"],
+    "stories:add-note": ["stories add-note"], "stories:suggest-links": ["stories suggest-links"], "stories:list-scheduled": ["stories list-scheduled"],   # the stories operator commands
+    "stories:suggest-publish-time": ["stories suggest-publish-time"],
 }
 # PPY-50ce3b: the automation and distribution commands are each named by their route's own words
 from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
@@ -675,7 +677,8 @@ def test_operator_write_stories_verbs_are_cli_only():
     staff = StaffReads(client=object())
     staff.unified_tools = True
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
-    assert [verb.words for verb in operator_only] == ["stories save-revision-from-files", "stories backfill-reference-links"]
+    assert [verb.words for verb in operator_only] == ["stories save-revision-from-files", "stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
+                                                      "stories assign-research", "stories repair-versions", "stories repair-image-paths", "stories backfill-reference-links"]
     assert not any(_runnable(verb, staff) for verb in operator_only)
     wrapped = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE and verb.cli_function]
     assert not any(_runnable(verb, staff) for verb in wrapped)   # command-line wrappers (raise-rating-review) never run on the hosted tools

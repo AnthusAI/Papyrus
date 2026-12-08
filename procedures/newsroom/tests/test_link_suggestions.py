@@ -117,18 +117,22 @@ class RelatedTests(unittest.TestCase):
 
 
 class CommandAndToolTests(unittest.TestCase):
-    def run_command(self, command, *flags):
+    def run_command(self, *words):
+        """`papyrus stories suggest-links ...` through the grammar, on the signed-in lane, against the fake site."""
+        from papyrus_content import grammar_cli
+
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch.object(link_suggestions_commands, "create_authoring_client", return_value=(site(), {})):
-            command(list(flags))
+        with mock.patch.dict("os.environ", {"PAPYRUS_GRAPHQL_AUTH": "user"}):
+            status = grammar_cli.run(["stories", "suggest-links", *words], client=site(), out=out, err=io.StringIO())
+        self.assertEqual(status, 0)
         return out.getvalue()
 
     def test_the_text_table_and_json_carry_the_same_candidates(self):
-        text = self.run_command(link_suggestions_commands.stories_suggest_links, "--story", "s0")
+        text = self.run_command("s0")
         self.assertIn("See also (articles)", text)
         self.assertIn("Related findings (references)", text)
         self.assertIn("papyrus stories link-story s0 --to s1", text)
-        data = json.loads(self.run_command(link_suggestions_commands.stories_suggest_links, "--story", "s0", "--json", "--kinds", "articles"))
+        data = json.loads(self.run_command("s0", "--json", "--kinds", "articles"))["result"]
         self.assertEqual(list(data["candidates"]), ["articles"])
         from papyrus_content.mcp_tools import Principal, StaffReads
 

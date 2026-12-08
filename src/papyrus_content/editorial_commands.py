@@ -310,7 +310,7 @@ def site_languages_of(languages: dict[str, Any]) -> list[str]:
 
 def translation_counts(tags: list[str], client=None) -> dict[str, int]:
     """How many Stories the site holds as translations into each of ``tags``: the translations' own rows (language group other than their lineage),
-    read through the version-state index, the same read ``papyrus stories languages`` makes. Only asked before a language is disabled."""
+    read through the version-state index, the same read ``papyrus stories backfill-languages`` makes. Only asked before a language is disabled."""
     from .item_language import LANGUAGE_FIELD, localization_original
     from .item_language_backfill import read_rows
 

@@ -22,7 +22,6 @@ from .accession import (
     reference_accession_assignment_id,
 )
 from .assignments import apply_assignment_action
-from .story_commands import stories_note
 from .editorial_commands import (
     editorial_check_drafts,
     editorial_import,
@@ -196,7 +195,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "references:request-delegation",
         "references:link",
         "references:check-links",
-        "stories:check-links",
         "references:list-predictions",
         "references:audit",
         "references:auto-accept",
@@ -253,32 +251,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "references:queue-enrichment",
         "references:retire-citation-stubs",
         "references:backfill-corpus-storage-paths",
-        "stories:pull",
-        "stories:suggest-links",
-        "stories:suggest-associations",
-        "stories:note",
-        "stories:agent-note",
-        "stories:checklist-backfill",
-        "stories:lens-check",
-        "stories:fact-check",
-        "stories:measure",
-        "stories:outline",
-        "stories:draft",
-        "stories:restore",
-        "stories:localize-all",
-        "stories:fire-triggers",
-        "stories:assign-research",
-        "stories:repair-versions",
-        "stories:head-index",
-        "stories:languages",
-        "stories:decks",
-        "stories:correct-translation",
-        "stories:import-translation",
-        "stories:import-edition",
-        "stories:backfill-published-dates",
-        "stories:repair-image-paths",
-        "stories:schedule-list",
-        "stories:schedule-suggest",
         "relations:import-types",
         "relations:backfill",
         "relations:migrate-concept-tags",
@@ -604,104 +576,10 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         references_retire_citation_stubs(flags)
     elif route == "references:backfill-corpus-storage-paths":
         references_backfill_corpus_storage_paths(flags)
-    elif route == "stories:pull":
-        from .story_commands import stories_pull
-
-        stories_pull(flags)
-    elif route in ("stories:check-links", "references:check-links"):
+    elif route == "references:check-links":
         from . import concept_tags_commands
 
-        getattr(concept_tags_commands, route.replace(":", "_").replace("-", "_"))(flags)
-    elif route in ("stories:suggest-links", "stories:suggest-associations"):
-        from . import link_suggestions_commands
-
-        {"stories:suggest-links": link_suggestions_commands.stories_suggest_links, "stories:suggest-associations": link_suggestions_commands.stories_suggest_associations}[route](flags)
-    elif route == "stories:note":
-        stories_note(flags)
-    elif route == "stories:agent-note":
-        from .story_commands import stories_agent_note
-
-        stories_agent_note(flags)
-    elif route == "stories:checklist-backfill":
-        from .story_commands import stories_checklist_backfill
-
-        stories_checklist_backfill(flags)
-    elif route == "stories:fact-check":
-        from .story_commands import stories_fact_check
-
-        stories_fact_check(flags)
-    elif route == "stories:lens-check":
-        from .story_commands import stories_lens_check
-
-        stories_lens_check(flags)
-    elif route == "stories:measure":
-        from .story_commands import stories_measure
-
-        stories_measure(flags)
-    elif route == "stories:outline":
-        from .story_writing import stories_outline
-
-        stories_outline(flags)
-    elif route == "stories:draft":
-        from .story_writing import stories_draft
-
-        stories_draft(flags)
-    elif route in ("stories:schedule-list", "stories:schedule-suggest"):
-        from . import story_schedule_commands
-
-        {"stories:schedule-list": story_schedule_commands.stories_schedule_list,
-         "stories:schedule-suggest": story_schedule_commands.stories_schedule_suggest}[route](flags)
-    elif route == "stories:repair-image-paths":
-        from .story_commands import stories_repair_image_paths
-
-        stories_repair_image_paths(flags)
-    elif route == "stories:repair-versions":
-        from .story_commands import stories_repair_versions
-
-        stories_repair_versions(flags)
-    elif route == "stories:head-index":
-        from .story_commands import stories_head_index
-
-        stories_head_index(flags)
-    elif route == "stories:import-edition":
-        from .story_commands import stories_import_edition
-        stories_import_edition(flags)
-    elif route == "stories:import-translation":
-        from .story_commands import stories_import_translation
-
-        stories_import_translation(flags)
-    elif route == "stories:correct-translation":
-        from .story_commands import stories_correct_translation
-
-        stories_correct_translation(flags)
-    elif route == "stories:localize-all":
-        from .story_commands import stories_localize_all_command
-
-        stories_localize_all_command(flags)
-    elif route == "stories:languages":
-        from .story_commands import stories_languages
-
-        stories_languages(flags)
-    elif route == "stories:decks":
-        from .story_commands import stories_decks
-
-        stories_decks(flags)
-    elif route == "stories:backfill-published-dates":
-        from .story_commands import stories_backfill_published_dates
-
-        stories_backfill_published_dates(flags)
-    elif route == "stories:restore":
-        from .story_commands import stories_restore
-
-        stories_restore(flags)
-    elif route == "stories:fire-triggers":
-        from .story_commands import stories_fire_triggers
-
-        stories_fire_triggers(flags)
-    elif route == "stories:assign-research":
-        from .story_commands import stories_assign_research
-
-        stories_assign_research(flags)
+        concept_tags_commands.references_check_links(flags)
     elif route == "relations:import-types":
         relations_import_types(flags)
     elif route == "relations:backfill":
@@ -1452,7 +1330,7 @@ def print_usage() -> None:
     print("  content publish-gate show | set --approval required|not_required [--dry-run] [--json]  (the site's publish approval setting; default not_required),")
     print("  stories import-translation --story LINEAGE --language TAG --body-file FILE [--front-matter-file FILE] --written-by NAME [--drafting-by-ai] --reason TEXT [--dry-run] [--json]  (attaches finished copy written by a person or another agent as the translation of a published Story: an unpublished version whose every block is pinned to the writer, checked with the parity, glossary and language rules and no model; a copy that does not line up block for block, or changes a link, credit or figure, is refused; an error finding leaves its checked-against-the-original step open; docs/story-translation-procedure.md),")
     print("  stories correct-translation --story LINEAGE --language TAG --edits-file FILE --edited-by PERSON --reason TEXT [--author-kind person|agent] [--approved-by PERSON] [--publish [--verify]] [--dry-run] [--json]  (saves a correction of a translation as a new version whose edited blocks are pinned to the person (--author-kind agent leaves them the machine's); FILE is [{\"from\": \"old\", \"to\": \"new\"}]; the approver is metadata only; docs/story-translation-procedure.md),")
-    print("  stories measure [--story LINEAGE] [--body-file FILE] [--front-matter-file FILE] [--language TAG] [--json]  (read only; size, structure, sourcing and change from Humanus: guidance, never a limit; a draft with no --story needs --language; docs/editorial-checks.md),")
+    print("  stories measure-text [--story LINEAGE] [--body-file FILE] [--front-matter-file FILE] [--language TAG] [--json]  (read only; size, structure, sourcing and change from Humanus: guidance, never a limit; a draft with no --story needs --language; docs/editorial-checks.md),")
     print("  content publish|unpublish (--id <item-id> | --slug <slug> [--section <s>]) [--dry-run] [--no-trigger] [--rebuild-app-id ID] [--rebuild-branch B] [--json]  (several --id, or --batch, publish them as one batch in the signed-in lane: every version is saved, each page build is queued without starting one, and the site builds the queue once under one hold of the projection lease, so a backfill never fights a deploy; s3-projection sites also project the pages; the kind and the content-actions function come from amplify_outputs.json, PAPYRUS_PUBLICATION_KIND and PAPYRUS_CONTENT_ACTIONS_FUNCTION override; with no function it runs locally; signed in with `papyrus login` it asks the newsroom's publishItem/unpublishItem mutation instead; each stage (saved, projected, cache invalidated, publicly verified) is reported on its own, --verify [--verify-seconds N] waits for the public page, and the exit code names the failed stage: 1 save, 3 checklist open (--json lists openSteps), 4 page not built, 5 page still building, 6 cache not purged, 7 public page stale (docs/site-hosting.md); publish refuses a placeholder draft-<section>-<hash> slug: run `stories update` first; a translation (`<story>--<language>`) publishes only while its original is published, and a held one only after a person answers its review request: docs/story-translation-procedure.md),")
     print("  content rebuild (--reader | --staging) [--app-id ID] [--branch B],")
     print("  and renderers markus-build (--content web/content --out web/dist --theme hackerman)")

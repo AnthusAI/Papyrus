@@ -262,7 +262,7 @@ Feature: Illustration is a checklist step and a publish gate
 
   Scenario: The backfill leaves a published Story without an Illustration item
     Given a Story at the "published" stage
-    When I run "stories checklist-backfill" with "--page-size 50"
+    When I run "stories backfill-checklists" with "--page-size 50"
     Then the procedure command succeeded
     And the checklist has no item for "illustration"
 
@@ -270,7 +270,7 @@ Feature: Illustration is a checklist step and a publish gate
     Given a Story at the "copywriting" stage
     And the Story's checklist was made before the step "illustration" existed
     And the Story has a stock cover picked by "Ryan"
-    When I run "stories checklist-backfill" with "--page-size 50"
+    When I run "stories backfill-checklists" with "--page-size 50"
     Then the checklist item "illustration" is "done"
     And the checklist item "illustration" was changed by the system "Automatically, from the cover"
 

@@ -199,7 +199,7 @@ Before the first run (each is a separate decision or piece of work):
    without a working one (`The run has no model key`). PPY-6af46b. (Ryan rotates it.)
 4. **Permissions for the schedule step** (the build role's scheduler, queue and monitoring reads), listed under "The schedule group is reconciled by the site's deploy" above. (Ryan grants.)
 5. **The head stage index is filled.** The agent reads the published Stories from the head stage index and never scans. On the site, as an admin who is a person:
-   `papyrus --site machines-on-machines stories head-index` (a dry run: it writes nothing) must report no keys to set or remove. If it does, run it with `--apply` first. (Engineer.)
+   `papyrus --site machines-on-machines stories backfill-head-index` (a dry run: it writes nothing) must report no keys to set or remove. If it does, run it with `--apply` first. (Engineer.)
 
 The first run, in this order, signed in with `papyrus login` as an admin, `--site machines-on-machines`:
 

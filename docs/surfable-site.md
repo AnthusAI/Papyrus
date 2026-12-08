@@ -17,7 +17,7 @@ A new `see_also` or concept link only shows on a story's page once that page is 
 
 ## Finding what to link
 
-The links above are written by people or agents; the candidates come from the same relations. `papyrus stories suggest-links --story S` (read only, no model call)
+The links above are written by people or agents; the candidates come from the same relations. `papyrus stories suggest-links S` (read only, no model call)
 starts from the Story's concept edges (`tagged_with`, `related_to`, accepted `mentions`), adds the concepts near them (confirmed `concept.link` rows, then co-occurrence
 on published Stories and accepted References), scans the carriers of those concepts, and prints a ranked **See also** / **Posts** / **Related findings** list with the
 shared concepts and the ready `link-story` command. It leaves out what the page already shows (`see_also` in either direction, `uses_evidence` and `see_also` References).
