@@ -3,7 +3,7 @@
   "title": "MCP stories_search returns empty or near-empty unsorted pages (DynamoDB Scan + Limit bug)",
   "description": "## User impact\nAn agent connected to `papyrus-mom` cannot find relevant stories. During live acceptance testing:\n- `stories_search(query=\"agent\", limit=5)` returned `{\"stories\": [], \"nextToken\": \"<2KB token>\"}`\n- `stories_search(query=\"agent\", limit=100)` STILL returned `{\"stories\": [], \"nextToken\": \"<2KB token>\"}` on an AI/ML publication\n- `stories_search(query=\"the\", limit=100)` returned only 3 stories (`spiked`, `retired`, and `published`) in unsorted hash order, plus a ~2KB `nextToken`\n\n## Expected behavior (Product / User acceptance)\n1. Searching for a common term like `\"agent\"` or `\"the\"` returns matching current stories up to `limit` (looping internally over underlying pages rather than returning empty pages when DynamoDB's pre-filter `Limit` doesn't hit matches).\n2. Exclude `spiked` and `retired` stories by default (allow opting in with a filter).\n3. Sort results meaningfully (by relevance/recency/quality rather than DynamoDB partition hash order).\n4. Case-insensitive matching across title, headline, subtitle/blurb, and body.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -19,11 +19,18 @@
       "text": "Fixed in branch fix/mcp-tool-acceptance-bugs. stories_search now queries the existing version-state index (listItemsByVersionStateAndUpdatedAt) newest change first and filters in code, looping until limit matches are found or the data runs out, so no empty page carries a nextToken. Case-insensitive across title, headline, dek, subtitle, blurb and body (matchedIn names the fields); spiked and retired excluded unless includeInactive=true. Limitation: no new index; a rare phrase on a big site still reads many rows, a real search index is the proper fix. Tests: src/papyrus_content/mcp_story_tools_test.py (search tests), features_backend/mcp/mcp-domain-tools.feature search scenarios. Left in progress until verified live.",
       "created_at": "2026-12-07T23:07:59.653474Z",
       "comment_type": "default"
+    },
+    {
+      "id": "70f3af0a-9a01-447f-8989-a7783e99b742",
+      "author": "ryan",
+      "text": "Verified live on papyrus-mom (2026-12-07 20:01 EST): stories_search(query='agent', limit=5) returned 5 matching active stories newest-first (starting with today's 5-star published post), with matchedIn, blurb, slug, starRating, and a clean timestamp nextToken. Closing.",
+      "created_at": "2026-12-08T01:02:33.363826Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:12.932993Z",
-  "updated_at": "2026-12-07T23:07:59.654017Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T01:02:33.787518Z",
+  "closed_at": "2026-12-08T01:02:33.786978Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

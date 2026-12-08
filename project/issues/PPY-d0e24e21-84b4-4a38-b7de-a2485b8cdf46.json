@@ -3,7 +3,7 @@
   "title": "MCP stories_versions dumps full bodyMarkus for every version, causing severe context bloat",
   "description": "## User impact\nCalling `stories_versions(lineageId=\"item-gaming-roblox-build-tests-playability\")` returned the complete `bodyMarkus` text for every single historical version (v3, v2, v1). On a full-length article with 8-10 revisions, listing versions dumps tens of thousands of tokens into the agent's context window just to inspect version IDs and change history.\n\n## Expected behavior (Product / User acceptance)\n1. `stories_versions` returns lightweight metadata only per version: `id`, `versionNumber`, `versionState`, `versionCreatedAt`, `versionCreatedBy`, `changeReason`, `stage`, `status`, `starRating`, `updatedAt`, `revision`.\n2. Omit `bodyMarkus` (and large front matter payloads) from version listings by default.\n3. Provide a way to read a specific historical version's body on demand (e.g., `stories show <lineage> --version N`).",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -19,11 +19,18 @@
       "text": "Fixed in branch fix/mcp-tool-acceptance-bugs. stories_versions returns metadata only (id, versionNumber, versionState, versionCreatedAt/By, changeReason, stage, status, starRating, updatedAt, revision); no bodyMarkus or front matter. New optional version argument on stories_show reads one saved version's text. Tests: mcp_story_tools_test.py::test_versions_are_metadata_only_and_one_versions_text_is_read_on_demand, feature scenario on versions. Left in progress until verified live.",
       "created_at": "2026-12-07T23:08:00.198464Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e3990c5f-6856-4166-b298-e66f2c2b6c1e",
+      "author": "ryan",
+      "text": "Verified live on papyrus-mom (2026-12-07 20:01 EST): stories_versions returns metadata-only (no bodyMarkus bloat) with a note pointing to stories_show version=N, and stories_show(..., version=2) returned v2's body cleanly on demand. Closing.",
+      "created_at": "2026-12-08T01:02:33.935868Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:13.128476Z",
-  "updated_at": "2026-12-07T23:08:00.198732Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T01:02:34.080519Z",
+  "closed_at": "2026-12-08T01:02:34.080465Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
