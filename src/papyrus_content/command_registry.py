@@ -44,6 +44,9 @@ class RegisteredCommand:
     operator_optional: tuple[str, ...] = ()
     operator_rules: dict[str, dict] = field(default_factory=dict)
     signed_in_only: bool = False
+    # --- CLI front end (PPY-6326a5 slice) ---
+    # False: the command is reached only through the papyrus grammar (the papyrus and papyrus_write tools and the CLI), never as a named MCP tool.
+    named_tool: bool = True
 
     @property
     def route(self) -> str:
@@ -101,6 +104,11 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"id": STRING, "expectedRevision": STRING, "decision": STRING}, {"feedback": STRING, "steer": STRING}, writes="writes",
              operator_optional=("expectedRevision",)),
     _command("stories", "request-publish", STAFF, "story_request_publish", "Request a person's approval to publish a Story.", VERSION, writes="writes"),
+    # --- CLI front end (PPY-6326a5 slice): reached only through the grammar, never as named MCP tools ---
+    _command("sites", "list", STAFF, "sites_list", "List the sites you can work on, with your role on each.", named_tool=False),
+    _command("today", "show", STAFF, "today", "What needs a person today, what the agents did and what it cost.", {},
+             {"day": STRING, "timeZone": STRING, "runs": {"type": "boolean"}}, named_tool=False),
+    # --- end CLI front end ---
     _command("reader", "comment", READER, "reader_comment", "Comment on a subject under the site's reader policy.",
              {"subject": STRING, "body": STRING}, {"parent": STRING, "ratingContext": {"type": "object"}}, cli_available=False, writes="writes"),
     _command("reader", "submit", READER, "reader_submit", "Submit a link under the site's reader policy.",
@@ -127,9 +135,6 @@ def argument_name(option: str) -> str:
     return head + "".join(word.capitalize() for word in rest)
 
 
-GENERATED_CLI_COMMANDS = tuple(command for command in REGISTRY if command.cli_available and not command.cli_native)
-GENERATED_CLI_ROUTES = frozenset(command.route for command in GENERATED_CLI_COMMANDS)
-
 
 # --- The papyrus grammar (PPY-b46a52) -------------------------------------------------------------------------------------------------------------
 # One grammar, ``<group> [<sub-noun>] <verb> [<id>] [--flag value]``, served by the hosted ``papyrus`` and ``papyrus_write`` tools. Each verb runs one
@@ -146,6 +151,19 @@ class Group:
     summary: str
     stages: tuple[str, ...]
     sub_nouns: dict[str, str] = field(default_factory=dict)
+    # --- CLI front end (PPY-6326a5 slice) ---
+    # True: the papyrus CLI runs this whole group through the grammar. Set only in the group's own grammar/<group>.py.
+    cli_migrated: bool = False
+
+
+# --- CLI front end (PPY-6326a5 slice) -------------------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Former:
+    """A CLI route a migrated group removed, and where it went. It is a hint in the error for the old words and is never run."""
+    old: str                       # "stories move"
+    new: tuple[str, ...] = ()      # ("stories move-stage",); empty means the note says what happened
+    note: str = ""                 # "was removed; ..."
+# --- end CLI front end ---
 
 
 @dataclass(frozen=True)
@@ -171,6 +189,12 @@ class Verb:
     fixed: dict[str, Any] = field(default_factory=dict)
     required: tuple[str, ...] = ()
     body: str = ""
+    # --- CLI front end (PPY-6326a5 slice) ---
+    # Operator-only arguments (JSON name -> CLI spelling without dashes) that the papyrus CLI accepts and passes through. The hosted tools never accept them.
+    cli_flags: dict[str, str] = field(default_factory=dict)
+    # An operator CLI-only verb that wraps an existing CLI function, "package.module:function" (relative to papyrus_content, or absolute). It has route="" (no
+    # registered command) and lane OPERATOR_WRITE. The CLI passes the words after the verb, unparsed, to the function as a list; it returns an int or None.
+    cli_function: str = ""
 
     @property
     def path(self) -> tuple[str, ...]:
@@ -186,18 +210,22 @@ class Verb:
 
     @property
     def access(self) -> str:
+        if self.cli_function:
+            return "write"
         return "read" if self.command.writes == "reads" else "write"
 
     def flag_name(self, argument: str) -> str:
         """The flag spelling (without dashes) for a tool argument."""
         return self.flags.get(argument, option_name(argument))
 
-    def flag_spellings(self) -> dict[str, str]:
+    def flag_spellings(self, cli: bool = False) -> dict[str, str]:
         """Every flag the verb accepts, spelled without dashes, mapped to the tool argument it fills: the schema's arguments minus the positionals and fixed
         values, plus each positional's label (``--id``)."""
         positional = {item.name for item in self.positionals}
         result = {self.flag_name(name): name for name in self.command.schema_for(False)["properties"] if name not in positional and name not in self.fixed}
         result.update({item.label: item.name for item in self.positionals})
+        if cli:
+            result.update({spelling: name for name, spelling in self.cli_flags.items()})
         return result
 
 
@@ -210,9 +238,13 @@ PAGE_HELP = "--limit sets how many results to return (1 to 100); pass --next-tok
 STALE = "Quote the --version-id and --revision that show printed for it; a stale pair is refused as a stale revision, so read the record again and retry."
 
 # One module per group under papyrus_content/grammar; a new group is a new file and one line here. The order is the display order of Layer 1 within a job.
-from .grammar import references as _references, reviews as _reviews, stories as _stories, assignments as _assignments, knowledge as _knowledge  # noqa: E402
+from .grammar import (  # noqa: E402
+    today as _today, references as _references, reviews as _reviews, stories as _stories, assignments as _assignments, knowledge as _knowledge,
+    sites as _sites,
+)
 
-_GROUP_MODULES = (_references, _reviews, _stories, _assignments, _knowledge)
+# today leads Daily & Discovery; sites sits under System & Navigation, ahead of help and guide.
+_GROUP_MODULES = (_today, _references, _reviews, _stories, _assignments, _knowledge, _sites)
 GROUPS: tuple[Group, ...] = tuple(module.GROUP for module in _GROUP_MODULES)
 GRAMMAR: tuple[Verb, ...] = tuple(verb for module in _GROUP_MODULES for verb in module.VERBS)
 
@@ -220,4 +252,24 @@ GROUPS_BY_NAME = {group.name: group for group in GROUPS}
 BY_PATH = {verb.path: verb for verb in GRAMMAR}
 VERBS_BY_ROUTE: dict[str, tuple[Verb, ...]] = {}
 for _verb in GRAMMAR:
+    if not _verb.route:   # a cli_function verb has no registered command
+        continue
     VERBS_BY_ROUTE[_verb.route] = (*VERBS_BY_ROUTE.get(_verb.route, ()), _verb)
+
+
+# --- CLI front end (PPY-6326a5 slice) -------------------------------------------------------------------------------------------------------------
+# A group marks itself migrated in its own grammar/<group>.py (``GROUP = Group(..., cli_migrated=True)``), lists every CLI route it removed in
+# ``FORMER`` and the second words it still serves through the old dispatch in ``LEGACY_ROUTES``, and may add ``TEXT_RENDERERS``.
+CLI_GROUPS = frozenset(group.name for group in GROUPS if group.cli_migrated)
+FORMER_BY_WORDS = {tuple(former.old.split()): former for module in _GROUP_MODULES for former in getattr(module, "FORMER", ())}
+FORMER_FIRST_WORDS = frozenset(words[0] for words in FORMER_BY_WORDS)
+TEXT_RENDERERS = {words: render for module in _GROUP_MODULES for words, render in getattr(module, "TEXT_RENDERERS", {}).items()}
+GRAMMAR_CLI_ROUTES = frozenset(verb.route for verb in GRAMMAR if verb.route and GROUPS_BY_NAME[verb.noun].cli_migrated)
+# Second words a migrated group still serves through the old dispatch until they are migrated: {group: ("pull", "suggest-links")}.
+LEGACY_ROUTES: dict[str, tuple[str, ...]] = {module.GROUP.name: tuple(getattr(module, "LEGACY_ROUTES", ())) for module in _GROUP_MODULES
+                                             if module.GROUP.cli_migrated and getattr(module, "LEGACY_ROUTES", ())}
+LEGACY_ROUTE_WORDS = frozenset((group, word) for group, words in LEGACY_ROUTES.items() for word in words)
+
+GENERATED_CLI_COMMANDS = tuple(command for command in REGISTRY if command.cli_available and not command.cli_native and command.route not in GRAMMAR_CLI_ROUTES)
+GENERATED_CLI_ROUTES = frozenset(command.route for command in GENERATED_CLI_COMMANDS)
+# --- end CLI front end ---

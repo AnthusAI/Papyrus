@@ -26,7 +26,7 @@ def tool_names_the_service_lists(principal, **adapters):
 
 def test_the_tool_list_is_exactly_the_registry_for_each_audience():
     staff = StaffReads(client=object())
-    assert tool_names_the_service_lists(STAFF_PRINCIPAL, staff=staff) == {command.tool_name for command in REGISTRY if command.audience == "staff"}
+    assert tool_names_the_service_lists(STAFF_PRINCIPAL, staff=staff) == {command.tool_name for command in REGISTRY if command.audience == "staff" and command.named_tool}
     assert tool_names_the_service_lists(READER_PRINCIPAL, reader=lambda event: {}) == {command.tool_name for command in REGISTRY if command.audience == "reader"}
 
 
@@ -64,8 +64,13 @@ def test_every_registered_operator_command_is_a_cli_command():
     from papyrus.operator.help_dispatch import route_tree
 
     tree = route_tree()
+    from .command_registry import BY_PATH, GRAMMAR_CLI_ROUTES
+
     for command in REGISTRY:
         if command.route in COMMANDS_THAT_ARE_NOT_OPERATOR_COMMANDS:
+            continue
+        if command.route in GRAMMAR_CLI_ROUTES:   # a migrated group's commands are grammar verbs, not routes of the old dispatch
+            assert any(verb.route == command.route for verb in BY_PATH.values())
             continue
         assert command.command in tree.get(command.group, {}), f"{command.route} is an MCP tool with no CLI command"
 
@@ -81,7 +86,9 @@ def test_a_command_without_a_native_cli_implementation_is_run_through_the_regist
         group, command = route.split(":", 1)
         cli.dispatch(group, command, ["--example", "value"])
     assert [route for route, _ in ran] == sorted(GENERATED_CLI_ROUTES)
-    assert GENERATED_CLI_ROUTES == {command.route for command in REGISTRY if command.cli_available and not command.cli_native}
+    from .command_registry import GRAMMAR_CLI_ROUTES
+
+    assert GENERATED_CLI_ROUTES == {command.route for command in REGISTRY if command.cli_available and not command.cli_native and command.route not in GRAMMAR_CLI_ROUTES}
 
 
 def test_every_tool_argument_is_a_cli_option_and_back():
@@ -369,6 +376,7 @@ NEW_NAMES = {
     "references:set-stars": ["references set-rating"], "stories:set-stars": ["stories set-rating"],
     "reviews:list": ["reviews list"], "reviews:show": ["reviews show"], "reviews:answer": ["reviews answer"],
     "stories:request-publish": ["stories request-publish"],
+    "today:show": ["today"], "sites:list": ["sites list"],
 }
 
 
@@ -377,7 +385,7 @@ def test_every_staff_command_has_a_grammar_verb_and_reader_commands_have_none():
 
     assert {command.route for command in REGISTRY if command.audience == "staff"} == set(VERBS_BY_ROUTE)
     assert not {"reader:comment", "reader:submit"} & set(VERBS_BY_ROUTE)
-    assert len(GRAMMAR) == 20
+    assert len(GRAMMAR) == 22
 
 
 def test_the_new_name_table():

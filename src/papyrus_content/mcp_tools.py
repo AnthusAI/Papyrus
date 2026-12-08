@@ -46,6 +46,10 @@ class NotFound(ToolError):
     code = "not_found"
 
 
+class Unavailable(ToolError):
+    code = "unavailable"
+
+
 class StaleRevision(ToolError):
     code = "stale_revision"
 
@@ -135,7 +139,7 @@ def _story_summary(row: dict, matched: list[str]) -> dict:
 def list_tools(principal: Principal, *, staff: Any = None, reader: Callable[[dict], dict] | None = None) -> list[dict[str, Any]]:
     _identity(principal)
     tools = [{"name": command.tool_name, "description": command.description, "inputSchema": command.input_schema}
-             for command in REGISTRY if command.audience == principal.kind
+             for command in REGISTRY if command.audience == principal.kind and command.named_tool  # CLI front end: grammar-only commands are no named tools
              and ((command.audience == "reader" and reader is not None)
                   or (command.audience == STAFF and callable(getattr(staff, command.handler, None)) and command.tool_name in getattr(staff, "available_tools", ())))]
     if principal.kind == "staff" and getattr(staff, "unified_tools", False):
@@ -177,7 +181,7 @@ def _validate(schema: dict, args: Any) -> None:
 
 
 def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
-              reader: Callable[[dict], dict] | None = None) -> dict:
+              reader: Callable[[dict], dict] | None = None, via_grammar: bool = False) -> dict:
     """Dispatch to authenticated site operations; writes must enforce their own conditions.
 
     ``staff`` implements named operations, including atomic conditional writes and the
@@ -190,7 +194,7 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
             raise ToolForbidden("Tool is unavailable to this identity.")
         return call_unified_tool(principal, name, arguments, staff=staff)
     command = BY_TOOL_NAME.get(name)
-    if command is None or command.audience != principal.kind:
+    if command is None or command.audience != principal.kind or not (command.named_tool or via_grammar):   # CLI front end: grammar-only commands run by verb only
         raise ToolForbidden("Tool is unavailable to this identity.")
     _validate(command.schema_for(principal.is_operator), arguments)
     if principal.kind == "reader":
@@ -205,9 +209,10 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any,
 
 
 from .mcp_story_writes import StaffStoryWrites
+from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
 
 
-class StaffReads(StaffStoryWrites):
+class StaffReads(StaffStoryWrites, StaffNavigation):
     """Read through the same scoped GraphQL client used by the operator library."""
 
     available_tools = frozenset(command.tool_name for command in REGISTRY if command.audience == STAFF)
@@ -793,6 +798,8 @@ PAPYRUS_WRITE_DESCRIPTION = (
 
 def _runnable(verb: Verb, staff: Any) -> bool:
     """A verb is offered where its named tool is: not available as a named tool means not runnable, listed or shown in help."""
+    if verb.lane != EDITORIAL or verb.cli_function:
+        return False
     command = verb.command
     return (verb.lane == EDITORIAL and command.audience == STAFF and command.tool_name in getattr(staff, "available_tools", ())
             and callable(getattr(staff, command.handler, None)))
@@ -853,7 +860,7 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
     except CommandLineError as error:
         return error.envelope()
     try:
-        result = call_tool(principal, verb.command.tool_name, parsed.arguments, staff=staff)
+        result = call_tool(principal, verb.command.tool_name, parsed.arguments, staff=staff, via_grammar=True)
     except Exception as error:
         try:
             error.papyrus_usage = usage_line(verb)

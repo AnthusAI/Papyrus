@@ -15,6 +15,7 @@ from typing import Any
 
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
 from papyrus_content.mcp_tools import UNIFIED_TOOLS, Principal, ReaderSteeringInvoke, StaffReads, ToolError, ToolForbidden, call_tool, list_tools
+from papyrus_content.navigation_commands import server_site_names, site_entry_for_server
 from papyrus_content.operator_errors import GraphQLRequestError
 
 
@@ -104,8 +105,10 @@ def handler(event: dict, context: Any) -> dict:
                 available |= {"references_decide", "references_set-stars"}
             staff.available_tools = frozenset(available)
             staff.unified_tools = os.environ.get("PAPYRUS_MCP_UNIFIED_TOOLS") == "true"
-            # --site may name the site's host or its id.
-            staff.site_names = frozenset(name.strip().lower().rstrip(".") for name in (os.environ.get("PAPYRUS_SITE_HOST", ""), os.environ.get("PAPYRUS_SITE_ID", "")) if name.strip())
+            # --- CLI front end (PPY-6326a5 slice): the one site this server serves, for `sites list` and the names --site may use (its id and host) ---
+            entry = site_entry_for_server(os.environ, raw["idToken"], tenant)
+            staff.sites = (entry,)
+            staff.site_names = server_site_names(entry, os.environ)
         elif kind == "reader" and isinstance(raw.get("siteSubject"), str) and re.fullmatch(r"ss1_[A-Za-z0-9_-]{43}", raw["siteSubject"]):
             if set(raw) - {"kind", "siteSubject", "expiresAt"}:
                 return _failure("invalid_request", "The identity is malformed.")

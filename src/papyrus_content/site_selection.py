@@ -76,7 +76,7 @@ def outputs_endpoint() -> str | None:
 
 def choose() -> Choice | None:
     """The signed-in site the registry decides on, or None when the environment or an amplify_outputs.json decides."""
-    from .cli_user_auth import AuthError, load_registry, registered_site, site_host
+    from .cli_user_auth import AuthError, SiteRequired, load_registry, registered_site, site_host
     named = os.environ.get(SITE_VARIABLE, '').strip()
     from_environment = os.environ.get(ENDPOINT_VARIABLE, '').strip()
     if named:
@@ -102,8 +102,9 @@ def choose() -> Choice | None:
         raise AuthError(f'This directory belongs to {host}, and you are not signed in to it (signed in: {hosts}). '
                         f'Run `papyrus login {host}`, or name a signed-in site with `papyrus --site <site> <group> <command>`.')
     if len(sites) > 1:
-        raise AuthError(f'Several sites are signed in ({hosts}) and nothing says which one to use. Name one with '
-                        f'`papyrus --site {site_host(sites[0])} <group> <command>` (or PAPYRUS_SITE), or run from the site\'s checkout.')
+        raise SiteRequired(f'Several sites are signed in ({hosts}) and nothing says which one to use. Name one with '
+                           f'`papyrus --site {site_host(sites[0])} <group> <command>` (or PAPYRUS_SITE), or run from the site\'s checkout.',
+                           [site_host(config) for config in sites])
     return Choice(sites[0], f'the only signed-in site ({site_host(sites[0])})')
 
 

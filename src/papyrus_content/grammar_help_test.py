@@ -17,7 +17,7 @@ def test_layer_1_lists_groups_under_job_headings_in_order():
     assert text.splitlines()[0] == "Papyrus: one command per call. Reads run on papyrus, writes on papyrus_write."
     positions = [text.index(job) for job in JOBS]
     assert positions == sorted(positions)
-    assert re.search(r"Daily & Discovery\n  references .*\n  reviews", text)
+    assert re.search(r"Daily & Discovery\n  today .*\n  references .*\n  reviews", text)
     assert "  help " in text and "  guide " in text
     assert text.splitlines()[-1] == "Next: papyrus <group> --help"
 

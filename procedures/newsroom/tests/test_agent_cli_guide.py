@@ -53,6 +53,17 @@ def fenced_commands() -> list[tuple[int, bool, str]]:
 
 
 def resolve(words: list[str]) -> list[str] | None:
+    from papyrus_content.command_grammar import CommandLineError, Run, parse_command
+    from papyrus_content.command_registry import CLI_GROUPS
+
+    if words[0] in CLI_GROUPS:   # a group that moved to the grammar is no longer in the old route tree
+        try:
+            parsed = parse_command(words, cli=True)
+        except CommandLineError:
+            return None
+        return list(parsed.verb.path) if isinstance(parsed, Run) else None
+    if words[0] == "guide":
+        return ["guide"]
     node = route_tree()
     path: list[str] = []
     for word in words:
@@ -66,6 +77,13 @@ def resolve(words: list[str]) -> list[str] | None:
 
 
 def usage_text(path: list[str]) -> str:
+    from papyrus_content.command_grammar import GUIDE_USAGE, usage_line
+    from papyrus_content.command_registry import BY_PATH, CLI_GROUPS
+
+    if path == ["guide"]:
+        return GUIDE_USAGE
+    if path[0] in CLI_GROUPS:
+        return usage_line(BY_PATH[tuple(path)], True)
     if path[0] == "images":
         from papyrus_content.images.cli import usage_for
 
@@ -229,8 +247,8 @@ def test_papyrus_guide_lists_and_prints_tasks():
     assert status == 0 and "file-reference" in out and "troubleshooting" in out
     status, out, _ = run_main(["guide", "tag-and-link"])
     assert status == 0 and out.startswith("## Tag and link") and "references link-concept" in out
-    status, out, _ = run_main(["guide"])
-    assert status == 0 and out == GUIDE.read_text(encoding="utf-8")
+    status, out, _ = run_main(["guide"])   # a bare guide lists the workflow guides and the older task recipes
+    assert status == 0 and "Workflow guides" in out and "Older task recipes" in out and "file-reference" in out
     status, out, err = run_main(["guide", "no-such-task"])
     assert status != 0 and "file-reference" in err
 

@@ -22,9 +22,7 @@ unless the caller names another; a site that names none is shown in UTC, and Tod
 """
 from __future__ import annotations
 
-import json
 import re
-import sys
 from datetime import datetime, time, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -318,41 +316,15 @@ def render(overview: dict[str, Any]) -> list[str]:
     return lines
 
 
-def print_runs(overview: dict[str, Any], out) -> None:
+def run_lines(overview: dict[str, Any]) -> list[str]:
+    """One tab-separated line per run, under the text of Today, for ``papyrus today --runs``."""
+    lines = []
     for group in overview["rows"]:
         for run in group["runs"]:
             reason = run["error"] or ""
             cost = "cost unknown" if run["costUsd"] is None else dollars(run["costUsd"])
-            print("\t".join(str(part) for part in ("run", group["title"], run["requestedAt"] or "", run["outcomeShown"], run["runId"] or "-", cost, reason)), file=out)
-
-
-def command(options: dict[str, Any], *, as_json: bool, client=None, out=None, now: datetime | None = None) -> int:
-    """`papyrus today [--day YYYY-MM-DD] [--time-zone ZONE] [--runs] [--json] [--site HOST]`. Asks the site's own `todayOverview` with the
-    signed-in session (editors and admins); the server does the index reads."""
-    from . import signed_in_lane as lane
-    from .options import parse_boolean_option
-    out = out or sys.stdout
-    try:
-        day = options.get("day") if isinstance(options.get("day"), str) else None
-        zone = options.get("time-zone") if isinstance(options.get("time-zone"), str) else None
-        site = options.get("site") if isinstance(options.get("site"), str) else None
-        client = client or lane.client(site)
-        overview = lane.fetch(client, OVERVIEW_QUERY, "todayOverview", {"day": day, "timeZone": zone}, noun="Today",
-                              forbidden=lambda: lane.Refusal("Refused: Today is for editors and admins; your signed-in account does not have that access."))
-        if overview.get("state") != "ready":
-            raise lane.Refusal("Today is unavailable for this site right now." if overview.get("state") == "unavailable"
-                               else f"Today refused the request: {overview.get('message') or overview.get('error') or 'bad request'}")
-    except lane.Refusal as refusal:
-        print(str(refusal), file=sys.stderr)
-        return 2
-    if as_json:
-        print(json.dumps({"ok": True, "command": "today", **overview}, indent=2, default=str), file=out)
-        return 0
-    for line in render(overview):
-        print(line, file=out)
-    if parse_boolean_option(options.get("runs"), False, "--runs"):
-        print_runs(overview, out)
-    return 0
+            lines.append("\t".join(str(part) for part in ("run", group["title"], run["requestedAt"] or "", run["outcomeShown"], run["runId"] or "-", cost, reason)))
+    return lines
 
 
 OVERVIEW_QUERY = "query TodayOverview($day: String, $timeZone: String) { todayOverview(day: $day, timeZone: $timeZone) }"
