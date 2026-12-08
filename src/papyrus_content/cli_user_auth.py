@@ -600,6 +600,9 @@ def command(arguments: list[str]) -> int:
         sub.add_argument('--all', action='store_true', help='every site in the registry')
         sub.add_argument('--config')
         sub.add_argument('--publication')
+        if name == 'whoami':
+            sub.add_argument('--no-renew', action='store_true',
+                             help='print what is stored locally for each session, without renewing it or calling the site')
         if name == 'login':
             sub.add_argument('--remote', action='store_true',
                              help="approve the sign-in in a browser on another device (the site must publish a broker)")
@@ -607,12 +610,6 @@ def command(arguments: list[str]) -> int:
                              help='with --remote: refuse, and save nothing, unless this person approved')
             sub.add_argument('--print-client', action='store_true',
                              help='read-only: show which sign-in client the site names (last 4 characters) and sign in to nothing')
-    auth = commands.add_parser('auth')
-    auth.add_argument('operation', choices=['status'])
-    auth.add_argument('sites', nargs='*', metavar='site')
-    auth.add_argument('--all', action='store_true')
-    auth.add_argument('--config')
-    auth.add_argument('--publication')
     args = parser.parse_args(arguments)
     if args.action == 'login':
         if args.print_client:
@@ -639,7 +636,21 @@ def command(arguments: list[str]) -> int:
         return _run_each(targets, lambda config: session_for(config).logout() | {'publication': config.publication})
     def whoami(config):
         session = session_for(config)
-        if args.action == 'whoami':
+        if not args.no_renew:
             session.headers(config.graphql_endpoint)  # Renew normally, without AWS SSO.
         return session.status()
     return _run_each(targets, whoami)
+
+
+# --- operator and session groups (PPY-6326a5): the grammar's login, logout and whoami pass the words after them to the one parser above ---
+def login_command(argv: list[str]) -> int:
+    return command(['login', *argv])
+
+
+def logout_command(argv: list[str]) -> int:
+    return command(['logout', *argv])
+
+
+def whoami_command(argv: list[str]) -> int:
+    return command(['whoami', *argv])
+# --- end operator and session groups ---

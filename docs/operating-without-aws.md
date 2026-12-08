@@ -52,7 +52,7 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 |---|---|---|
 | Model and search keys read on the laptop | SSM fallback in several commands | New: the server makes the call (PPY-6bdd4c) |
 | Rotating generated secrets | `aws ssm put-parameter` | Pipeline |
-| First-time secrets from a person; Google sign-in secrets | `aws ssm put-parameter`, `papyrus site google-secrets` | Break-glass: the first value has to come from a person, and sign-in can't depend on itself |
+| First-time secrets from a person; Google sign-in secrets | `aws ssm put-parameter`, `papyrus system site set-google-secrets` | Break-glass: the first value has to come from a person, and sign-in can't depend on itself |
 | Sign in | `papyrus login`, `whoami`, `doctor` | Existing CLI |
 | Email replay, console chat triage | `aws lambda invoke`, `logs tail`, `dynamodb` | New CLI and server API |
 | SES and console-chat smoke checks | `scripts/` | Pipeline |

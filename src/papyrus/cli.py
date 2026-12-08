@@ -191,16 +191,6 @@ def _map_knowledge(command: str, flags: list[str]) -> int:
     raise ValueError(f"Unsupported papyrus knowledge command: {command}")
 
 
-def _map_analysis(command: str, flags: list[str]) -> int:
-    if command == "test":
-        if not flags:
-            raise ValueError("papyrus analysis test requires <command>.")
-        _delegate_content("test", flags[0], flags[1:])
-        return 0
-    _delegate_content("analysis", command, flags)
-    return 0
-
-
 def _find_operator_repo_root(start: Path) -> Path | None:
     resolved = start.resolve()
     for candidate in [resolved, *resolved.parents]:
@@ -303,39 +293,9 @@ def _run_with_arguments(argv: list[str] | None) -> int:
         print(__version__)
         return 0
 
-    if args[0] == "doctor":
-        from papyrus_content.cli_doctor import run as doctor_run
-        return doctor_run(args[1:])
-
-    if args[0] == "links":
-        from papyrus_content.console_links import links_command
-        return links_command(args[1:])
-
-    if args[0] in {"login", "logout", "whoami", "auth"}:
-        from papyrus_content.cli_user_auth import command as auth_command
-        return auth_command(args)
-
     if not allow_cross_root:
         _enforce_root_guard(args)
     group = args[0]
-    if group == "account":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus.account.cli import command as account_command
-        return account_command(args[1:])
-    if group == "pod":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus.pod.cli import command as pod_command
-        return pod_command(args[1:])
-    if group == "design-system":
-        if len(args) == 1:
-            print_group_help(group)
-            return 0
-        from papyrus_content.figures.design_system_cli import command as design_system_command
-        return design_system_command(args[1:])
     command = args[1] if len(args) > 1 else None
     flags = [*global_flags, *(args[2:] if len(args) > 2 else [])]
 
@@ -358,29 +318,11 @@ def _run_with_arguments(argv: list[str] | None) -> int:
             print_group_help(group)
             return 0
         return _map_references(command, flags)
-    if group == "analysis":
-        if command is None:
-            print_group_help(group)
-            return 0
-        return _map_analysis(command, flags)
-    if group in {"cyclotron"}:
-        if command is None:
-            print_group_help(group)
-            return 0
-        _delegate_content(group, command, flags)
-        return 0
     if group == "knowledge":
         if command is None:
             print_group_help(group)
             return 0
         return _map_knowledge(command, flags)
-    if group == "site":
-        if command is None:
-            print_group_help(group)
-            return 0
-        from papyrus.operator.site_google_secrets import site_command
-
-        return site_command(command, flags)
     if group == "editorial" and command == "context":
         from papyrus_content.editorial_context import editorial_context_command
 

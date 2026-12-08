@@ -1,7 +1,7 @@
 """The figure library behind ``papyrus figures`` (the commands are in ``staff_visuals.StaffFigureCommands``, PPY-9ee137): rendering folders, the ``::image``
 line, the site's stored design system. Nothing here writes to a site.
 
-With neither ``--design-system`` nor ``--neutral-default``, ``render`` uses the design system the signed-in site stores (``papyrus design-system show``); a folder
+With neither ``--design-system`` nor ``--neutral-default``, ``render`` uses the design system the signed-in site stores (``papyrus figures show-design-system``); a folder
 given with ``--design-system`` overrides it. With none stored there is no default: it stops and says to use the neutral default or ask.
 
 Exit status: 0 when every figure passed, 1 when any had a problem. A usage error raises ``ValueError`` like the other commands.
@@ -44,7 +44,7 @@ def _split(tokens: list[str], value_flags: tuple[str, ...], switch_flags: tuple[
 def no_design_system(reason: str = "") -> str:
     return (
         "No design system" + (f": {reason}" if reason else ".") + " A figure is never drawn in an invented house style. If the site has one, sign in to it (`papyrus login`) "
-        "and `figures render` uses it, or pass a folder with --design-system DIR (`papyrus design-system pull DIR` writes the site's). If the site has none, "
+        "and `figures render` uses it, or pass a folder with --design-system DIR (`papyrus figures download-design-system DIR` writes the site's). If the site has none, "
         "pass --neutral-default for the unbranded default and say so in your note to the person; never invent a brand."
     )
 

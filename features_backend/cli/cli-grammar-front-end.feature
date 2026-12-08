@@ -5,7 +5,7 @@ Feature: The papyrus command line runs the papyrus grammar
   Scenario: Bare papyrus lists the new groups by job and the groups not yet moved
     When the person types "papyrus"
     Then the CLI output lists the groups today and sites under their newsroom job headings
-    And the CLI output then lists the groups not yet in the new grammar, such as analysis
+    And the CLI output then lists the groups not yet in the new grammar, such as editorial
 
   Scenario: A moved group's help lists its commands by stage with read and write tags
     When the person types "papyrus sites --help"
@@ -17,9 +17,9 @@ Feature: The papyrus command line runs the papyrus grammar
     And the CLI output says it reads only, and shows the flags and an example
 
   Scenario: A group not yet moved keeps its own help and commands
-    When the person types "papyrus analysis --help"
-    Then the CLI output starts with "Usage: papyrus analysis <command>"
-    And running "papyrus help analysis" prints the same help
+    When the person types "papyrus editorial --help"
+    Then the CLI output starts with "Usage: papyrus editorial <command>"
+    And running "papyrus help editorial" prints the same help
 
   Scenario: The guide lists workflow guides and older task recipes
     When the person types "papyrus guide"

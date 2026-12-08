@@ -149,17 +149,17 @@ created.
 Validate and inspect the YAML-backed profiles:
 
 ```bash
-poetry run papyrus analysis validate-profiles \
+poetry run papyrus system analysis validate-profiles \
   --profiles corpora/papyrus-analysis-profiles.yml
 
-poetry run papyrus analysis profiles \
+poetry run papyrus system analysis list-profiles \
   --profiles corpora/papyrus-analysis-profiles.yml
 ```
 
 Preview the exact Biblicus command plan before creating work:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profile canonical-topic-classifier \
   --corpus-key AI-ML-research \
   --override bertopic_analysis.parameters.nr_topics=14
@@ -168,7 +168,7 @@ poetry run papyrus analysis reindex-plan \
 Create live work only after the preview is acceptable:
 
 ```bash
-poetry run papyrus analysis create-reindex-assignment \
+poetry run papyrus --auth iam system analysis create-reindex-assignment \
   --profile canonical-topic-classifier \
   --corpus-key AI-ML-research \
 
@@ -177,14 +177,14 @@ poetry run papyrus analysis create-reindex-assignment \
 Execute claimed analysis work from assignment metadata (worker/operator path):
 
 ```bash
-poetry run papyrus analysis execute-assignment \
+poetry run papyrus --auth iam system analysis run-assignment \
   --assignment <analysis-assignment-id>
 ```
 
 Run immediate assignment-backed execution in one step:
 
 ```bash
-poetry run papyrus analysis run-now \
+poetry run papyrus --auth iam system analysis run-profile \
   --profile canonical-topic-classifier \
   --corpus-key AI-ML-research \
   --override bertopic_analysis.parameters.nr_topics=14
@@ -280,7 +280,7 @@ poetry run papyrus knowledge topics export-classifier-seed-manifest \
   --corpus-key <corpus-key> \
   --output .papyrus-runs/<run-id>/seed-manifest.json
 
-poetry run papyrus analysis preview-reindex \
+poetry run papyrus system analysis preview-reindex \
   --profile canonical-topic-classifier \
   --corpus-key <corpus-key> \
   --override seedManifestPath=.papyrus-runs/<run-id>/seed-manifest.json
@@ -312,7 +312,7 @@ The cycle does not sync S3. If local corpus files or Biblicus artifacts changed,
 sync the configured corpus working copy to its private S3 prefix first, with
 `aws s3 sync --dryrun` reviewed before the real sync.
 
-`analysis run-now` and `analysis execute-assignment` pull from S3 automatically
+`system analysis run-profile` and `system analysis run-assignment` pull from S3 automatically
 when the local catalog is missing or stale (`corpora sync-from-cloud`
 semantics). Pass `--skip-sync-from-cloud` to skip or `--sync-from-cloud` to
 force a pull before Biblicus runs.

@@ -277,12 +277,14 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
         print(_wrapped_help(verb), file=out)
         return 0
     # --- end PPY-50ce3b ---
-    if enforce_root_guard is not None:
+    # --- operator and session groups (PPY-6326a5): login, logout, whoami, doctor and links run ahead of the root guard and any --site check, as they always did ---
+    if enforce_root_guard is not None and not verb.before_site_checks:
         enforce_root_guard(args)
+    # --- end operator and session groups ---
     if "backend" in verb.cli_flags and client is None and _list_from_operator_backend(parsed.arguments):
         return 0
     # --- PPY-7f1d9e: a local verb needs no site (a wrapped command already settles none: see _site_for) ---
-    choice = None if (client is not None or verb.local) else _site_for(verb, parsed.site)
+    choice = None if (client is not None or verb.local or verb.before_site_checks) else _site_for(verb, parsed.site)
     # --- end PPY-7f1d9e ---
     principal = _principal(verb, choice, parsed.arguments)
     if verb.cli_function:

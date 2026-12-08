@@ -39,7 +39,7 @@ Feature: A site repository does not have to store AWS account and resource ids
     And if the caller's account cannot be determined it also stops
 
   Scenario: Operator commands assert the pinned account
-    Given papyrus site google-secrets runs with PAPYRUS_AWS_ACCOUNT_ID set and no --account flag
+    Given papyrus system site set-google-secrets runs with PAPYRUS_AWS_ACCOUNT_ID set and no --account flag
     When the credentials belong to a different account
     Then it refuses before any read or write, as it does for aws.accountId
     And the --account flag still wins over both

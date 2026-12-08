@@ -45,9 +45,9 @@ A release to `main` also deploys the shared AWS stacks (`.github/workflows/stack
 
 Publishing checks the checklist of the lineage being published, so nothing reaches the site without it, whoever or whatever publishes (`publishing.publish_item`, `story_checklist.require_checklist_closed`; specs `features_backend/translation/translation-language-checklist.feature`, `story-checklist.feature`, `pod-load-publish.feature`). The interim rule that only a person's own act could publish these kinds (`publish_by_person.py`, the `by_person` argument and the `person-publish-required` code, #1730) is gone.
 
-- A Story loaded from a pod (`papyrus pod load`) or imported (`papyrus system content import-markus`) keeps its readers' review (`review_people`) open. An imported Story's other steps are marked not applicable ("imported from <source>"); a pod-loaded Story has the ordinary checklist. A person reads the Story and ticks the review (with a findings note) before it publishes; the site's procedure decides whether that step is required, and the default procedure requires it. The refusal is `checklist-open`, naming each open step and the command.
+- A Story loaded from a pod (`papyrus pods load`) or imported (`papyrus system content import-markus`) keeps its readers' review (`review_people`) open. An imported Story's other steps are marked not applicable ("imported from <source>"); a pod-loaded Story has the ordinary checklist. A person reads the Story and ticks the review (with a findings note) before it publishes; the site's procedure decides whether that step is required, and the default procedure requires it. The refusal is `checklist-open`, naming each open step and the command.
 - A translation (`{story}--{language}`) has its own checklist: translate, faithfulness, copy edit, human review, publish. The run, the imported copy or the correction that saves a version records the first three; human review is a person's, required where the site requires the review of readers, and done against one version (an edit afterwards drops it). Rating and the cover are the original's. See [Publishing a translation](story-translation-procedure.md#publishing-a-translation).
-- `papyrus pod load` and `papyrus system content import-markus` still leave a Story as a draft (the import reports it as `storiesForAPerson`; pages still publish). `languages.auto` with `publish: true`, `papyrus stories localize --publish-clean`, a scheduled publish and an agent publish a Story or a translation only when its checklist is closed, and an automatic translation otherwise stays a ready draft. A schedule of a Story that is not ready is refused at publish time like any publish, not when it is made.
+- `papyrus pods load` and `papyrus system content import-markus` still leave a Story as a draft (the import reports it as `storiesForAPerson`; pages still publish). `languages.auto` with `publish: true`, `papyrus stories localize --publish-clean`, a scheduled publish and an agent publish a Story or a translation only when its checklist is closed, and an automatic translation otherwise stays a ready draft. A schedule of a Story that is not ready is refused at publish time like any publish, not when it is made.
 - Pages and wiki pages are not Stories and have no checklist to close.
 
 ## Enforcing the agent policy on a site
@@ -282,3 +282,21 @@ PyPI (https://pypi.org):
 GitHub: Settings -> Rules/Branches: confirm `develop`/`main` rules allow GitHub Actions to create `v*` tags and releases (semantic-release pushes tags only, no commits).
 
 Finally, create the repository variable `PUBLISH_ENABLED` = `true` to turn publishing on. Also confirm you want a public `@anthusai/papyrus` (decided 2026-10-05: public, MIT).
+
+## Commands that moved to the unified grammar: operator and session groups
+
+These words were renamed with no alias; the old words fail with a one-line hint to the new ones. A site repository whose deploy runs the old words must switch in the same engine bump, or its deploy step fails.
+
+| Old | New |
+|---|---|
+| `papyrus design-system show` | `papyrus figures show-design-system` (also on the hosted `papyrus` tool) |
+| `papyrus design-system pull` | `papyrus figures download-design-system` |
+| `papyrus design-system push` | `papyrus figures publish-design-system` (the deploy step of a site repository) |
+| `papyrus pod init`, `id`, `check`, `build`, `load` | `papyrus pods create`, `generate-ids`, `check`, `build`, `load` |
+| `papyrus analysis <command>` | `papyrus system analysis <command>`; the verbs that write to the site (`create-reindex-assignment`, `run-profile`, `run-assignment`, `publish-graph-snapshot`, `import-graph-artifact`) now need `--auth iam` |
+| `papyrus cyclotron <command>` | `papyrus system cyclotron <command>` |
+| `papyrus account plan`, `up`, `render` | `papyrus system account plan`, `apply`, `write-stacks-file` |
+| `papyrus site google-secrets set`, `check` | `papyrus system site set-google-secrets`, `check-google-secrets` |
+| `papyrus auth status` | `papyrus whoami --no-renew` |
+
+`login`, `logout`, `whoami`, `doctor` and `links` keep their words. `papyrus analysis test ...` was removed: run `npm run test:categories` or `npm run test:identifier-backfill`.

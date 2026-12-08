@@ -1,4 +1,4 @@
-"""`papyrus site google-secrets set|check` against fake STS, SSM, CloudFormation, Amplify and Cognito clients."""
+"""`papyrus system site set-google-secrets|check` against fake STS, SSM, CloudFormation, Amplify and Cognito clients."""
 import datetime
 import io
 import json
@@ -298,7 +298,9 @@ def test_missing_site_config_is_an_operator_error(tmp_path):
 
 
 def test_papyrus_cli_routes_site_and_prints_help(capsys):
-    assert cli.main(["site", "google-secrets", "--help"]) == 0
-    assert "papyrus site google-secrets" in capsys.readouterr().out
-    assert cli.main(["site"]) == 0
-    assert "google-secrets" in capsys.readouterr().out
+    assert cli.main(["system", "site", "set-google-secrets", "--help"]) == 0
+    assert "papyrus system site set-google-secrets" in capsys.readouterr().out
+    assert cli.main(["system", "site", "check-google-secrets", "--help"]) == 0
+    assert "papyrus system site check-google-secrets" in capsys.readouterr().out
+    assert cli.main(["site"]) == 2   # moved: papyrus system site
+    assert "papyrus system site" in capsys.readouterr().err

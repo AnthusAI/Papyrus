@@ -29,7 +29,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
     When I run `papyrus --help`
     Then the exit code should be 0
     And stdout should mention `references`, `assignments`, and `knowledge`
-    And stdout should mention `auth status`
+    And stdout should mention `whoami`
     And stdout should mention `Google newsroom sign-in`
     And stdout should explain that backend selection comes from project config or `--backend`
 
@@ -99,10 +99,10 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   # ---------------------------------------------------------------------------
 
   @auth @cloud-backend
-  Scenario: Unsupported auth operations do not mint or expose a token
+  Scenario: The retired auth command does not mint or expose a token and names whoami
     When I run `papyrus auth refresh`
     Then the exit code should be 2
-    And stderr should mention `invalid choice: 'refresh'`
+    And stderr should mention `papyrus whoami --no-renew`
     And stderr should not contain "Traceback"
 
   @auth @cloud-backend

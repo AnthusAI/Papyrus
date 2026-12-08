@@ -122,7 +122,7 @@ If a deployment must have no such step at all, the route to evaluate is a token-
 A brand-new site backend is too big for one CloudFormation operation, so its first Amplify build runs twice: pass 1 with the branch variable `PAPYRUS_BOOTSTRAP_STAGE=1`, then pass 2 without it ([site-hosting.md](site-hosting.md#start-a-new-papyrus-site-the-two-deploy-first-backend)). Nobody has to start it or tell anyone. Once the two person-only steps are done, a watcher notices and the first build runs, and then the watcher turns itself off:
 
 1. the Amplify app has a repository connected (see above), and
-2. the Google client parameters exist in SSM (`papyrus site google-secrets set`, [google-oauth-setup.md](google-oauth-setup.md)).
+2. the Google client parameters exist in SSM (`papyrus system site set-google-secrets`, [google-oauth-setup.md](google-oauth-setup.md)).
 
 Two reusable workflows and one script do it, `infra/pipeline/amplify_first_build.py`:
 
@@ -171,7 +171,7 @@ The baseline's `AmplifyAppId` parameter sets which Amplify app the deploy and fi
 
 ### Google sign-in (person-only)
 
-Signing in with Google also needs a person once: the Cognito domain prefix, the two redirect URIs in the Google console, and `papyrus site google-secrets set`. Follow [google-oauth-setup.md](google-oauth-setup.md).
+Signing in with Google also needs a person once: the Cognito domain prefix, the two redirect URIs in the Google console, and `papyrus system site set-google-secrets`. Follow [google-oauth-setup.md](google-oauth-setup.md).
 
 ## The budget alert address
 
@@ -291,7 +291,7 @@ Nothing else can be automated:
 1. The one baseline apply above, and creating the `pipeline-roles` environment with its branch policy (no reviewers).
 2. Giving the registrar the zone's four name servers.
 3. Creating the Google OAuth client for sign-in.
-4. Secret values. `AWS::SSM::Parameter` cannot create a `SecureString`, and values never go in Git, so a person (or `papyrus site google-secrets set`) puts the value. The pipeline may manage everything around it.
+4. Secret values. `AWS::SSM::Parameter` cannot create a `SecureString`, and values never go in Git, so a person (or `papyrus system site set-google-secrets`) puts the value. The pipeline may manage everything around it.
 
 ## Local operator mode (no GitHub Actions)
 
@@ -421,13 +421,13 @@ Epic PPY-0758a1 (plan: `docs/plans/account-operator-experience.md`, story PPY-29
 The validator refuses a value shaped like an email, a 12-digit account id, an ARN or a key, and an unknown key. The CDK bootstrap template for the pinned CDK version is vendored in `infra/account/cdk-bootstrap/<version>.yaml` (regenerate it with `npx aws-cdk@<version> bootstrap --show-template`, never by bootstrapping the account).
 
 ```bash
-papyrus account plan      # read the live account: every stack "no changes", or the stack, the field and the kind of drift
-papyrus account plan --check   # the same, exit 4 on any drift or pending change
-papyrus account up        # the same read; this version applies nothing and exits 4 when there is something to apply
-papyrus account render    # write infra/stacks.json (the stacks the CloudFormation service role applies) from the definition
+papyrus system account plan      # read the live account: every stack "no changes", or the stack, the field and the kind of drift
+papyrus system account plan --check   # the same, exit 4 on any drift or pending change
+papyrus system account apply        # the same read; this version applies nothing and exits 4 when there is something to apply
+papyrus system account write-stacks-file    # write infra/stacks.json (the stacks the CloudFormation service role applies) from the definition
 ```
 
-`plan` and `up` use read calls only (describe, get-template, the discovery lists), create no change set and ask nothing. They check that the checkout is current and that the SSO profile is signed in to the account it is configured for (`sso_account_id`, never in Git). The drift kinds are template drift (the live template is not the pinned release's), parameter drift (a written or defaulted parameter differs, a list compared as a set), discovery drift (a product resource the execution policy does not name, reported as counts and never as ids) and a stack that is missing or in a failed state. A `CDKToolkit` made outside the engine (by `cdk bootstrap` or a hand-made change set) is compared with the definition, every defaulted parameter included, and never replaced. An expired SSO session stops the command with exit 3 and the login to run. The scenarios are in `features/account-as-code.feature`, checked by `procedures/newsroom/tests/test_account_definition.py`. `papyrus account` runs from a checkout of the pinned Papyrus release until the installed package carries the deployer (PPY-48f191).
+`plan` and `up` use read calls only (describe, get-template, the discovery lists), create no change set and ask nothing. They check that the checkout is current and that the SSO profile is signed in to the account it is configured for (`sso_account_id`, never in Git). The drift kinds are template drift (the live template is not the pinned release's), parameter drift (a written or defaulted parameter differs, a list compared as a set), discovery drift (a product resource the execution policy does not name, reported as counts and never as ids) and a stack that is missing or in a failed state. A `CDKToolkit` made outside the engine (by `cdk bootstrap` or a hand-made change set) is compared with the definition, every defaulted parameter included, and never replaced. An expired SSO session stops the command with exit 3 and the login to run. The scenarios are in `features/account-as-code.feature`, checked by `procedures/newsroom/tests/test_account_definition.py`. `papyrus system account` runs from a checkout of the pinned Papyrus release until the installed package carries the deployer (PPY-48f191).
 
 ## Not covered yet
 

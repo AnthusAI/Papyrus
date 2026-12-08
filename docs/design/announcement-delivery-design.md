@@ -185,7 +185,7 @@ The tailored post text, exactly as posted.
 ```
 
 - The words are the body. The body is outside the graph and is never built into a page.
-- `attempts` is a list of one-line entries. `pod check` fails if an earlier line changed since the last commit, the same way it guards an id.
+- `attempts` is a list of one-line entries. `pods check` fails if an earlier line changed since the last commit, the same way it guards an id.
 - `supersedes: "[[older-delivery]]"` is a typed link.
 - **A pod delivers in manual mode only.** Automatic sending needs a connected account, a budget guard and Caducus, which live in a newsroom. A pod has none and gets no local stand-in.
 - On load, Announcement and Delivery notes become the same records, as history. A load never sends anything.
@@ -235,7 +235,7 @@ Say "A is red". Do not say "we believe A is red". ...
 
 It follows the profile's rules: flat keys only, an explicit id, unknown keys refused. A Guideline is never a page.
 
-**Checkable offline.** `papyrus guidelines check-files --dir guidelines/ FILE...` runs every rule a program can decide (word lists, patterns, lengths, headline order) with no network and no model. For a rule that needs judgement it prints "not checked offline" and the rule's name. It never guesses. `pod check` validates the guideline files themselves.
+**Checkable offline.** `papyrus guidelines check-files --dir guidelines/ FILE...` runs every rule a program can decide (word lists, patterns, lengths, headline order) with no network and no model. For a rule that needs judgement it prints "not checked offline" and the rule's name. It never guesses. `pods check` validates the guideline files themselves.
 
 **The same data in the cloud.** The cloud stores the files themselves: the guideline document for a kind and scope is its set of `GUIDELINE.md` files in S3, with the catalog row holding the version, who, when, why and a hash over the set. So:
 
@@ -261,7 +261,7 @@ Ryan's 17 October decision stands [V]: the content item is one record with one l
 | `stage` | `idea`, `assignment`, `reporting`, `copywriting`, `illustration`, `typesetting`, `published`, `held`, `spiked`, `retired` | The same key and the same values |
 | `type`, `section`, `format` | As today | The same keys (`type` as the class, per the profile) |
 | `rating` | Stars, with who gave them | A number 1 to 4. A 5 is refused on load and listed as a five-star candidate for a person to confirm in the newsroom. |
-| `reviewedBy`, `reviewedOn`, `reviewedHash` | Review stamps tied to an immutable version and a signed-in person | Three flat keys. `reviewedHash` is the hash of the body that was reviewed. `pod check` reports "review is stale" when the body no longer matches. |
+| `reviewedBy`, `reviewedOn`, `reviewedHash` | Review stamps tied to an immutable version and a signed-in person | Three flat keys. `reviewedHash` is the hash of the body that was reviewed. `pods check` reports "review is stale" when the body no longer matches. |
 | `spikedReason`, `heldReason` | Recorded on the stage change | Flat keys |
 | Versions | Immutable, numbered, each with author and reason | Git commits |
 | Checklist steps | Stored sub-task records, publish refused while a required step is open | **Not in a pod.** See below. |
@@ -291,7 +291,7 @@ Ryan's 17 October decision stands [V]: the content item is one record with one l
 1. **Keep the pod lifecycle, and call its stamps claims.** They are useful working state. They are not evidence.
 2. **A claim loads as a claim.** After a load, the newsroom shows "Recorded in the pod by <name>, not verified". It never satisfies a hard gate, a required checklist step, `publishRequiresRating` or a five-star rule. A person confirms in the newsroom, once, and that is the real stamp.
 3. **Do not build a stronger pod.** No signature checks, no pod checklist, no local review ledger. Each would be a second accountability system to keep honest. A site that needs accountable review is a newsroom. That is what the newsroom is for.
-4. **Say it in the docs and in `pod check`'s report**, in one plain line, so nobody mistakes a file-built site's review keys for the newsroom's.
+4. **Say it in the docs and in `pods check`'s report**, in one plain line, so nobody mistakes a file-built site's review keys for the newsroom's.
 
 The risk that remains: a file-only site can publish something nobody really reviewed, and its files will say otherwise. For Ryan's own small sites that is acceptable. For any site with more than one writer or with agents writing unattended, the default should be a newsroom.
 
@@ -311,7 +311,7 @@ Its file layout, as the brief names it, maps cleanly:
 | `evidence/` | Reference notes. The source tier is one declared key (`sourceTier: 1`). Git events cite the commit as the Reference's address. |
 | `issues/` | One Story note per issue (the site's issue type), plus one Announcement note and its Delivery notes. |
 | "Each fact has a tier that controls how it may be stated" | Guideline files, `kind: writing`, `severity: error`: "a tier 3 claim is always attributed". The literal part is checkable offline. |
-| Daily feed into a Papyrus newsroom | `papyrus pod load`, run each day (question 5: yes). |
+| Daily feed into a Papyrus newsroom | `papyrus pods load`, run each day (question 5: yes). |
 | Editor confirmations back to DataParade | Outside this design. It is DataParade's answer path, not a sync back into the pod. |
 
 Nothing in DataParade needs a model of its own for issues or sends.
@@ -324,7 +324,7 @@ In the order suggested.
 
 **Second: lifecycle in a pod.** Decided above. Same field names; stamps are claims; Kanbus stays the board.
 
-**Third: private by default for pods with no site.** A pod is private unless a site folder (`web/` with its settings) names it. For a private pod, `pod build` refuses, and `pod load` loads every note as private newsroom data at its `stage`; a load of a private pod never publishes. In a site pod, a note whose front matter says `stage: published` is published after it loads, through the site's normal publish step (PPY-50a7f5, 2026-11-18): every publish rule still applies (checklist, `publishRequiresRating`, a person's approval where the site requires it), a refusal is reported for that note and never forced, and a note that does not say published stays unpublished. This replaces the pod standard's "a non-draft Story loads published": only `stage: published` publishes. *Default: yes.*
+**Third: private by default for pods with no site.** A pod is private unless a site folder (`web/` with its settings) names it. For a private pod, `pods build` refuses, and `pods load` loads every note as private newsroom data at its `stage`; a load of a private pod never publishes. In a site pod, a note whose front matter says `stage: published` is published after it loads, through the site's normal publish step (PPY-50a7f5, 2026-11-18): every publish rule still applies (checklist, `publishRequiresRating`, a person's approval where the site requires it), a refusal is reported for that note and never forced, and a note that does not say published stays unpublished. This replaces the pod standard's "a non-draft Story loads published": only `stage: published` publishes. *Default: yes.*
 
 **Then Anth.us and the rest.**
 
@@ -335,7 +335,7 @@ In the order suggested.
 | 3 | Public unless draft, or private unless published? | **For a site pod: public unless `draft: true`, or `stage: published` when the note has a stage. Drafts are never built.** For a pod with no site: private, always. |
 | 4 | Is the Kanbus site file-built or a newsroom? | **File-built. Retire its CMS.** It has no need for review stamps or automatic sending. If it ever wants automatic announcements, that is the day it becomes a newsroom. |
 | 5 | May a pod keep feeding a newsroom? | **Yes.** Once a record is edited in the newsroom, the newsroom owns it. The Anth.us knowledge base and the DataParade pod are the first two. |
-| 6 | The name "pod", `papyrus pod ...` | Yes. |
+| 6 | The name "pod", `papyrus pods ...` | Yes. |
 | 7 | Keys keep Papyrus's spelling | Yes. The new keys follow suit: `announces`, `supersedes`, `dedupeKey`, `releaseAt`. |
 | 8 | Ids are random UUIDs | Yes. An Announcement's once-only key is separate from its id. |
 | 9 | `aliases` are other names; old addresses go in `redirects` | Yes. |
@@ -401,13 +401,13 @@ Each line is one feature file. Scenarios are named, not written out.
 - *Lossless load.* Every lifecycle key lands on the same-named Item field; the commit is recorded; loading twice writes nothing.
 - *A claim stays a claim.* A pod review shows as "not verified" and does not satisfy a hard gate, a required step or `publishRequiresRating`.
 - *A pod never grants five stars.*
-- *A pod with no site is private.* `pod build` refuses. A load publishes nothing.
+- *A pod with no site is private.* `pods build` refuses. A load publishes nothing.
 - *Announcement and Delivery notes.* They load as history and send nothing. A changed earlier attempt line fails the check. Neither is ever a page.
 
 ### 11. Proposed epic and slices (not filed)
 
 **Epic: One Announcement, many Deliveries; guidelines and lifecycle the same in pod and cloud.**
-Depends on the pod epic (profile, `pod check`, `pod load`) and on the Caducus move (PPY-824c14). Done when every slice is closed, the three old models are gone, and the p.apyr.us page is published.
+Depends on the pod epic (profile, `pods check`, `pods load`) and on the Caducus move (PPY-824c14). Done when every slice is closed, the three old models are gone, and the p.apyr.us page is published.
 
 | # | Slice | Notes |
 |---|---|---|
@@ -422,7 +422,7 @@ Depends on the pod epic (profile, `pod check`, `pod load`) and on the Caducus mo
 | 6 | Email alerts on the new records | Replace `ALERT#` rows and the alert issue; convert the kept rows. |
 | 7 | Roundup issues on the new records | Replace `ISSUE#` and `ROUNDUP#` rows; move rendered text to S3; convert sent issues on Shipped and Distinctive. |
 | 8 | Story drawer and Announcements list | One Announcement, one line per Delivery. Marks and words for state, never colour alone. |
-| 9 | Guideline file form and `guidelines check` | Offline checker; `pod check` validates guideline files. |
+| 9 | Guideline file form and `guidelines check` | Offline checker; `pods check` validates guideline files. |
 | 10 | Guideline files in the cloud | Schema version 2; `save --dir`, `export --dir`; convert each site once; remove the JSON reader. |
 | 11 | Lifecycle keys in the pod profile | `stage`, `rating`, review keys; the `stage`/`draft` rule; context generator. |
 | 12 | Lifecycle on load | Same-named fields; claims shown as not verified; five-star candidates; private pods never publish. |

@@ -230,7 +230,7 @@ export type AmplifyAppShellSiteConfig = {
 
 /**
  * Where the site's AWS resources live. `bin/app-shell.ts` deploys the stack into exactly this account and
- * region (see `resolveDeployEnvironment`), and `papyrus site google-secrets` asserts `accountId` with STS
+ * region (see `resolveDeployEnvironment`), and `papyrus system site set-google-secrets` asserts `accountId` with STS
  * before it writes anything.
  */
 export type SiteAwsConfig = {

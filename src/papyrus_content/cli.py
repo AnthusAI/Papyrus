@@ -21,18 +21,6 @@ from .accession import (
     require_corpus_config_by_id_or_key,
     reference_accession_assignment_id,
 )
-from .analysis_commands import (
-    analysis_create_reindex_assignment,
-    analysis_doctor_entity_graph,
-    analysis_entity_graph_preflight,
-    analysis_execute_assignment,
-    analysis_graph_artifacts,
-    analysis_import_graph_artifact,
-    analysis_publish_graph_snapshot,
-    analysis_reindex_plan,
-    analysis_run_now,
-)
-from .analysis_profiles import analysis_profiles, validate_analysis_profiles
 from .assignments import apply_assignment_action
 from .story_commands import stories_note
 from .editorial_commands import (
@@ -67,7 +55,6 @@ from .item_content_commands import (
     content_backfill_item_body_attachments,
     content_scrub_item_inline_body,
 )
-from .dev_tests import run_category_mapper_tests, run_identifier_backfill_tests
 from .relations_commands import relations_backfill, relations_import_types
 from .reference_reads import attachments_for_references, reference_by_token
 from .references_commands import (
@@ -292,18 +279,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "stories:repair-image-paths",
         "stories:schedule-list",
         "stories:schedule-suggest",
-        "analysis:profiles",
-        "analysis:validate-profiles",
-        "analysis:reindex-plan",
-        "analysis:preview-reindex",
-        "analysis:create-reindex-assignment",
-        "analysis:run-now",
-        "analysis:execute-assignment",
-        "analysis:entity-graph-preflight",
-        "analysis:graph-artifacts",
-        "analysis:publish-graph-snapshot",
-        "analysis:import-graph-artifact",
-        "analysis:doctor-entity-graph",
         "relations:import-types",
         "relations:backfill",
         "relations:migrate-concept-tags",
@@ -319,9 +294,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "ontology:dedupe",
         "ontology:recompute-authority",
         "ontology:doctor",
-        "cyclotron:export-priming",
-        "cyclotron:export-examples",
-        "cyclotron:evaluate-promotion",
         "categories:import-steering",
         "categories:import-config",
         "categories:sandbox-steering-config",
@@ -341,9 +313,6 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "categories:review-proposal",
         "categories:reset",
         "categories:run-curation-cycle",
-        "test:category-mappers",
-        "test:doi-backfill",
-        "test:identifier-backfill",
         "editorial:pack",
         "editorial:import",
         "editorial:policies",
@@ -733,28 +702,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         from .story_commands import stories_assign_research
 
         stories_assign_research(flags)
-    elif route == "analysis:profiles":
-        analysis_profiles(flags)
-    elif route == "analysis:validate-profiles":
-        validate_analysis_profiles(flags)
-    elif route in {"analysis:reindex-plan", "analysis:preview-reindex"}:
-        analysis_reindex_plan(flags)
-    elif route == "analysis:create-reindex-assignment":
-        analysis_create_reindex_assignment(flags)
-    elif route == "analysis:run-now":
-        analysis_run_now(flags)
-    elif route == "analysis:execute-assignment":
-        analysis_execute_assignment(flags)
-    elif route == "analysis:entity-graph-preflight":
-        analysis_entity_graph_preflight(flags)
-    elif route == "analysis:graph-artifacts":
-        analysis_graph_artifacts(flags)
-    elif route == "analysis:publish-graph-snapshot":
-        analysis_publish_graph_snapshot(flags)
-    elif route == "analysis:import-graph-artifact":
-        analysis_import_graph_artifact(flags)
-    elif route == "analysis:doctor-entity-graph":
-        analysis_doctor_entity_graph(flags)
     elif route == "relations:import-types":
         relations_import_types(flags)
     elif route == "relations:backfill":
@@ -801,15 +748,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
             ontology_doctor(flags)
         else:
             raise ValueError(f"Unsupported ontology command: {route}")
-    elif route == "cyclotron:export-priming":
-        from .priming_export import cyclotron_export_priming
-        cyclotron_export_priming(flags)
-    elif route == "cyclotron:export-examples":
-        from .learning_classifiers_commands import cyclotron_export_examples
-        cyclotron_export_examples(flags)
-    elif route == "cyclotron:evaluate-promotion":
-        from .learning_classifiers_commands import cyclotron_evaluate_promotion
-        cyclotron_evaluate_promotion(flags)
     elif route == "categories:import-steering":
         categories_import_steering(flags)
     elif route == "categories:import-config":
@@ -848,10 +786,6 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         categories_reset(flags)
     elif route == "categories:run-curation-cycle":
         categories_run_curation_cycle(flags)
-    elif route == "test:category-mappers":
-        run_category_mapper_tests(flags)
-    elif route in {"test:doi-backfill", "test:identifier-backfill"}:
-        run_identifier_backfill_tests(flags)
     elif route == "editorial:pack":
         editorial_pack(flags)
     elif route == "editorial:policies":
@@ -1499,9 +1433,7 @@ def print_usage() -> None:
     print("Usage: poetry run papyrus <group> <command> [options]")
     print("Python-native: content inspect, content schema-check, content list articles,")
     print("  corpora status/worker-bootstrap/sync-*, references create/process/curate/export commands,")
-    print("  assignments list, analysis profiles/validate-profiles/reindex-plan/preview-reindex/")
-    print("  create-reindex-assignment/run-now/execute-assignment (auto sync-from-cloud when local catalog is stale;")
-    print("  --skip-sync-from-cloud/--sync-from-cloud)/entity-graph-preflight/graph-artifacts/publish-graph-snapshot/import-graph-artifact/doctor-entity-graph,")
+    print("  assignments list,")
     print("  reviews list|show|raise|answer|withdraw|wait|steering|applied|recipients [--id ID] [--mode flag|soft_review|hard_gate] [--decision approve|acknowledge|reject|feedback] [--feedback T] [--steer adjust|not_this_kind] [--json],")
     print("  automations list|show|runs [--id ID] [--limit N] [--json] / run --id ID [--input JSON] [--dry-run] / create|update --id ID [--title T] [--kind monitor --monitor M --publication P | --on-stage S [--next-stage T] --monitor M --publication P [--max-hops N]] [--procedure KEY] [--input JSON] [--enabled true|false] [--dry-run],")
     print("  relations import-types/backfill, ontology preflight/rank/status/explain/profile/associate/dedupe/recompute-authority/doctor,")
@@ -1523,8 +1455,4 @@ def print_usage() -> None:
     print("  stories measure [--story LINEAGE] [--body-file FILE] [--front-matter-file FILE] [--language TAG] [--json]  (read only; size, structure, sourcing and change from Humanus: guidance, never a limit; a draft with no --story needs --language; docs/editorial-checks.md),")
     print("  content publish|unpublish (--id <item-id> | --slug <slug> [--section <s>]) [--dry-run] [--no-trigger] [--rebuild-app-id ID] [--rebuild-branch B] [--json]  (several --id, or --batch, publish them as one batch in the signed-in lane: every version is saved, each page build is queued without starting one, and the site builds the queue once under one hold of the projection lease, so a backfill never fights a deploy; s3-projection sites also project the pages; the kind and the content-actions function come from amplify_outputs.json, PAPYRUS_PUBLICATION_KIND and PAPYRUS_CONTENT_ACTIONS_FUNCTION override; with no function it runs locally; signed in with `papyrus login` it asks the newsroom's publishItem/unpublishItem mutation instead; each stage (saved, projected, cache invalidated, publicly verified) is reported on its own, --verify [--verify-seconds N] waits for the public page, and the exit code names the failed stage: 1 save, 3 checklist open (--json lists openSteps), 4 page not built, 5 page still building, 6 cache not purged, 7 public page stale (docs/site-hosting.md); publish refuses a placeholder draft-<section>-<hash> slug: run `stories update` first; a translation (`<story>--<language>`) publishes only while its original is published, and a held one only after a person answers its review request: docs/story-translation-procedure.md),")
     print("  content rebuild (--reader | --staging) [--app-id ID] [--branch B],")
-    print("  cyclotron export-priming --publication ID --corpus-key KEY [--include-unlabeled] [--out FILE]  (read-only: a publication's editor labels as JSON Lines for a Cyclotron's priming import),")
-    print("  cyclotron export-examples --classifier reference-link-fit|idea-pack-fit --corpus-id ID [--split train|held-out|all] [--held-out-share 0.3] [--out FILE]  (read-only: decisions people made as labeled examples, with their reasons, for the site Cyclotron's retraining round),")
-    print("  cyclotron evaluate-promotion --classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR  (compares the trained version's held-out probabilities with the statistical rule and records the promotion flag),")
-    print("  renderers markus-build (--content web/content --out web/dist --theme hackerman),")
-    print("  and test category-mappers/doi-backfill/identifier-backfill")
+    print("  and renderers markus-build (--content web/content --out web/dist --theme hackerman)")

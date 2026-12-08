@@ -20,6 +20,10 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
              {"body": STRING, "metadata": {"type": "object"}}, {"neutralDefault": BOOL}),
     _command("show-rules", "figure_show_rules", "Print the site's figure rules, or the packaged general rules.", {}, {"packaged": BOOL}),
     _command("show-primitives", "figure_show_primitives", "Print the shape library every figure can use."),
+    # --- operator and session groups (PPY-6326a5): the design system under figures ---
+    _command("show-design-system", "figure_show_design_system", "Read the site's stored design system: version, roles, fonts, worked examples and settings, or that it has none.", {},
+             {"version": {"type": "integer", "minimum": 1}}),
+    # --- end operator and session groups ---
     _command("render", "figure_render", "Check figure folders and draw their light and dark pictures. Needs a browser on this machine.",
              {"folders": STRING}, {**DESIGN, "out": STRING, "checkOnly": BOOL}),
     _command("show-directive", "figure_show_directive", "Print the ::image line for a figure folder's Story.", {"folder": STRING}),

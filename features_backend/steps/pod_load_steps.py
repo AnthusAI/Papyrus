@@ -1,4 +1,4 @@
-"""Steps for the pod load features (PPY-50a7f5): `papyrus pod load` runs through the real CLI against an in-memory newsroom.
+"""Steps for the pod load features (PPY-50a7f5): `papyrus pods load` runs through the real CLI against an in-memory newsroom.
 
 The pod steps (``pod_steps.py``) make and edit the pod; these steps load it into a ``FakeAuthoringClient`` and read the Items back. Signing in is the
 fake: ``graphql_authoring.create_authoring_client`` hands out the scenario's newsroom and counts the sign-ins, and the network stays closed.
@@ -63,7 +63,7 @@ def _current(context, path: str) -> dict:
 
 def _run_load(context, line: str) -> None:
     words = shlex.split(line)
-    assert words[:3] == ["papyrus", "pod", "load"], line
+    assert words[:3] == ["papyrus", "pods", "load"], line
     client = _newsroom(context)
     context.sign_ins = 0
     context.page_builds = getattr(context, "page_builds", 0)
@@ -129,7 +129,7 @@ def changes_committed(context):
 
 @given("the pod is loaded")
 def pod_is_loaded(context):
-    _run_load(context, "papyrus pod load POD")
+    _run_load(context, "papyrus pods load POD")
     assert context.status == 0, (context.output, context.error)
 
 

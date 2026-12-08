@@ -185,41 +185,9 @@ _ENTRIES = dict([
   # ---- items ------------------------------------------------------------------------------------------------------
   # ---- editorial --------------------------------------------------------------------------------------------------
   _e("editorial check-drafts", "Check every unpublished draft version not yet checked.", "[--limit N] [--dry-run]", "operator", _DRY, ""),
-  # ---- sign-in ----------------------------------------------------------------------------------------------------
-  _e("login", "Sign in with Google in a browser; prints nothing secret.", "SITE_HOST", "editor", "writes", "orientation"),
-  _e("logout", "Remove the local session and attempt provider revocation.", "[SITE_HOST]", "editor", "writes", "orientation"),
-  _e("whoami", "Renew and print every signed-in site's session as JSON (or one site's).", "[SITE_HOST]", "editor", "reads", "orientation"),
-  _e("auth", "Inspect the selected session without opening a browser: `auth status`.", "status", "editor", "reads", "orientation"),
-  _e("doctor", "Check the install, the sign-in and the site connection.", "[options]", "both", "reads", "orientation"),
-  _e("links", "Print the console link of a Story (one version, or the drawer), Reference, Concept, Assignment or review item. Hand the editor these links.",
-     "[--story LINEAGE|SLUG [--version N|VERSION_ID]] [--reference REFERENCE_ID|LINEAGE] [--concept NAME|NODEKEY] [--assignment ID] [--review ID] [--console-url URL] [--json]", "both", "reads", "write-story"),
-  # ---- pod (a folder of Markdown notes; src/papyrus/pod/) ---------------------------------------------------------------
-  _e("pod init", "Start a level 1 pod in a folder: write context.jsonld (the id base) and the generated papyrus.context.jsonld. Changes no note; refuses a folder that already has context.jsonld.",
-     "POD --id-base URL", "files", "local"),
-  _e("pod id", "Print new permanent ids for notes, each the pod's id base and a random identifier (never made from a file name). Writes nothing.", "POD [N]", "files", "reads"),
-  _e("pod check", "Report a pod's level and every problem: ids, types, keys, links, the context files. Reads only; exits 1 when there is any problem.", "POD", "files", "reads"),
-  _e("pod build", "Refuses a pod that names a site (building a site from a pod is not part of papyrus pod yet); nothing is built.", "POD", "files", "reads"),
-  _e("pod load", "Load a pod's notes into a site as private newsroom data under the pod's commit. In a pod with a site, a note whose front matter says stage: published is then published through the site's publish step (every publish rule still applies; a refusal is reported for that note, never forced); a private pod never publishes. --dry-run prints the plan and writes nothing; a pod with any problem is refused whole.",
-     "POD [--dry-run] [--tenant ID]", "both", "dry-run"),
-  # ---- account (infra/account.yaml; src/papyrus/account/, infra/pipeline/account_definition.py) -----------------------------------------
-  _e("account plan", "Read the live AWS account against the account definition (infra/account.yaml) and say, for every stack, 'no changes' or the field and kind of drift (template, parameter, discovery). Read calls only: describe, get-template and the discovery lists; no change set is created and nothing is asked. Exits 0 (also on drift), or 4 on drift or a pending change with --check, 3 when the AWS sign-in has expired, 2 for a refusal.",
-     "[--definition PATH] [--check]", "account", "reads"),
-  _e("account up", "Plan the account as `account plan` does, and say 'nothing to do' when every stack has no changes. This version applies nothing: when there are changes it lists them and exits 4. Read calls only.",
-     "[--definition PATH]", "account", "reads"),
-  _e("account render", "Write infra/stacks.json, the deployer's config for the stacks the CloudFormation service role applies, from the account definition; --check compares without writing and exits 4 when the file is stale. No AWS call.",
-     "[--definition PATH] [--check]", "account", "local"),
   # ---- guidelines (the operation table, src/papyrus_content/images/operations.py, is the source of the flags; a test keeps these in step) -------------
   # ---- ratings (the operation table is the source of the flags; a test keeps these in step) -----------------------------------------------
   # ---- figures (render reads the site's design system and writes local files only) -------------------------------------
-  # ---- design-system (the site's tokens, fonts, mapping and worked examples, kept in the backend) ----------------------
-  _e("design-system show", "Show the design system the signed-in site stores: its version, roles, fonts, worked examples and figure settings (or that it has none).",
-     "[--version N] [--json]", "both", "reads", "figures"),
-  _e("design-system pull", "Write the stored design system into a folder, exactly as it was pushed (text verbatim, fonts as files, settings.json when set).",
-     "DIR [--version N] [--force]  (DIR must be new or empty unless --force; the folder works as `figures render --design-system DIR`)", "both", "local", "figures"),
-  _e("design-system push", "Publish a design system folder as the site's next design system version (a site repository does this at deploy). Checks it first; an unchanged folder makes no version.",
-     "DIR --reason TEXT [--author-label NAME] [--dry-run]  (DIR holds mapping.json, its tokens file, the fonts it names, examples/NAME/figure.svg + figure.json, and an optional "
-     "settings.json such as {\"requireDarkFigures\": true}; a folder with no settings.json keeps the site's settings; signed in the author is the person; "
-     "--author-label is required on the operator lane)", "both", _DRY, "figures"),
 ])
 
 _ENTRIES.update(dict([
@@ -323,6 +291,77 @@ _ENTRIES.update(dict([
   _e("system corpora enrich-references-in-batches", "Run the post-ingestion enrichment over a corpus in batches.", "--corpus-key KEY [--dry-run]  (and the other flags it always took)", "both", _DRY, ""),
   _e("system site create-publication", "Create the backend's canonical publication (corpus) if it has none.", "--key KEY --name NAME", "both", "writes", ""),
 ]))
+# --- operator and session groups (PPY-6326a5): the session commands, pods, system analysis, cyclotron, account and site, and the design system under figures ---
+_PLAN = ("--profile KEY [--config STEERING.yml] [--corpus-key KEY] [--mode MODE] [--category-set ID] [--category-key KEY] [--full-corpus] [--override key=value ...] "
+         "[--run-id ID] [--biblicus-workdir DIR] [--profiles FILE]")
+_ENTRIES.update(dict([
+  _e("login", "Sign in with Google in a browser; prints nothing secret. Runs ahead of the checkout guard and any --site check.",
+     "SITE_HOST [--remote [--expect-email EMAIL]] [--print-client] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "orientation"),
+  _e("logout", "Remove the local session and attempt provider revocation.", "[SITE_HOST ...] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "orientation"),
+  _e("whoami", "Renew and print every signed-in site's session as JSON (or one site's). --no-renew prints what is stored locally, with no renewal and no call to the site.",
+     "[SITE_HOST ...] [--all] [--no-renew] [--config FILE] [--publication KEY]", "editor", "reads", "orientation"),
+  _e("doctor", "Check the install, the sign-in and the site connection.", "[--offline]", "both", "reads", "orientation"),
+  _e("links", "Print the console link of a Story (one version, or the drawer), Reference, Concept, Assignment or review item. Hand the editor these links.",
+     "[--story LINEAGE|SLUG [--version N|VERSION_ID]] [--reference REFERENCE_ID|LINEAGE] [--concept NAME|NODEKEY] [--assignment ID] [--review ID] [--console-url URL] [--json]", "both", "reads", "write-story"),
+  # ---- pods (a folder of Markdown notes; src/papyrus/pod/) ---------------------------------------------------------------
+  _e("pods create", "Start a level 1 pod in a folder: write context.jsonld (the id base) and the generated papyrus.context.jsonld. Changes no note; refuses a folder that already has context.jsonld.",
+     "POD --id-base URL [--namespace URL]", "files", "local"),
+  _e("pods generate-ids", "Print new permanent ids for notes, each the pod's id base and a random identifier (never made from a file name). Writes nothing.", "POD [N]", "files", "reads"),
+  _e("pods check", "Report a pod's level and every problem: ids, types, keys, links, the context files. Reads only; exits 1 when there is any problem.", "POD", "files", "reads"),
+  _e("pods build", "Refuses a pod that names a site (building a site from a pod is not part of papyrus pods yet); nothing is built.", "POD", "files", "reads"),
+  _e("pods load", "Load a pod's notes into a site as private newsroom data under the pod's commit. In a pod with a site, a note whose front matter says stage: published is then published through the site's publish step "
+     "(every publish rule still applies; a refused one is reported and the note stays loaded).", "POD [--dry-run] [--tenant ID]", "both", "dry-run"),
+  # ---- system account (infra/account.yaml; src/papyrus/account/, infra/pipeline/account_definition.py) ------------------------------
+  _e("system account plan", "Read the live AWS account against the account definition (infra/account.yaml) and say, for every stack, 'no changes' or the field and kind of drift (template, parameter, discovery). Read calls only: describe, get-template and the discovery lists.",
+     "[--definition PATH] [--check]", "account", "reads"),
+  _e("system account apply", "Plan the account as `system account plan` does, and say 'nothing to do' when every stack has no changes. This version applies nothing: when there are changes it lists them and exits 4. Read calls only.",
+     "[--definition PATH]", "account", "reads"),
+  _e("system account write-stacks-file", "Write infra/stacks.json, the deployer's config for the stacks the CloudFormation service role applies, from the account definition; --check compares without writing and exits 4 when the file is stale. No AWS call.",
+     "[--definition PATH] [--check]", "account", "local"),
+  # ---- system site: the Google sign-in secrets of a site repository (src/papyrus/operator/site_google_secrets.py) ----------------
+  _e("system site set-google-secrets", "Store the Google client id and secret as the CMS app's Amplify secrets (SSM SecureString). Never prints a value.",
+     "[--site PATH] [--profile NAME] [--account ID] [--region NAME] [--app-id ID] [--branch NAME] [--client-id ID] [--secret-stdin]  (--site is the site repository's infra/site.json, not a Papyrus site)", "aws-profile", "writes"),
+  _e("system site check-google-secrets", "Report whether both Google secrets exist, their fingerprints, and whether the deployed Cognito Google provider uses the same client id. Shows no values.",
+     "[--site PATH] [--profile NAME] [--account ID] [--region NAME] [--app-id ID] [--branch NAME]  (--site is the site repository's infra/site.json, not a Papyrus site)", "aws-profile", "reads"),
+  # ---- system analysis (corpus analysis profiles, reindex runs and the entity graph) ----------------------------------------------
+  _e("system analysis list-profiles", "List the corpus analysis profiles: key, scope, default mode, corpus and title.", "[--profiles FILE] [--json]", "both", "reads"),
+  _e("system analysis validate-profiles", "Check that the analysis profiles file is valid and say how many profiles it holds.", "[--profiles FILE]", "both", "reads"),
+  _e("system analysis preview-reindex", "Show what a reindex of a corpus would run: the profile, the corpus, the effective parameters and the steps. Writes nothing to the site; --output writes the plan to a local file.",
+     _PLAN + " [--output FILE]", "both", "local"),
+  _e("system analysis check-entity-graph-run", "Check that an entity graph run has what it needs (the profile, the extraction snapshot, the corpus on this machine) and list what blocks it. Writes nothing.",
+     "[--profile reference-entity-graph] [--config STEERING.yml] [--corpus-key KEY] [--override key=value ...] [--biblicus-workdir DIR] [--json]", "both", "reads"),
+  _e("system analysis list-graph-artifacts", "List the imported graph artifacts of a corpus, newest first.", "[--corpus-key KEY] [--config STEERING.yml] [--json]", "both", "reads"),
+  _e("system analysis check-entity-graph", "Check the entity graph against the accepted References: which are missing from it and which import runs they came from.",
+     "[--corpus-key KEY] [--config STEERING.yml] [--json]", "both", "reads"),
+  _e("system analysis create-reindex-assignment", "Create the Assignment that runs a reindex of a corpus. Writes unless --dry-run.",
+     _PLAN + " [--section ID] [--actor NAME] [--output FILE] [--dry-run]", "operator", _DRY),
+  _e("system analysis run-profile", "Run one analysis profile now: plan it, create its Assignment and execute it (the corpus is synced from storage first when the local catalog is missing or stale; "
+     "--skip-sync-from-cloud or --sync-from-cloud overrides).", "--profile KEY [--config STEERING.yml] [--corpus-key KEY] [--override key=value ...] [--category-set ID] [--section ID] [--actor NAME] "
+     "[--skip-sync-from-cloud | --sync-from-cloud]", "operator", "writes"),
+  _e("system analysis run-assignment", "Run an analysis Assignment that was created earlier.", "--assignment ID [--run-id ID]", "operator", "writes"),
+  _e("system analysis publish-graph-snapshot", "Publish an extraction snapshot as a graph artifact. A dry run previews it.",
+     "--corpus-key KEY --snapshot EXTRACTOR:SNAPSHOT_ID [--item-id ID ...] [--max-items N] [--json] [--dry-run]", "operator", _DRY),
+  _e("system analysis import-graph-artifact", "Import a graph artifact into the site's Concepts and relations. A dry run previews it.",
+     "--import-run ID [--include-changes] [--chunk-size N] [--max-parallel N] [--fast-apply] [--resume] [--json] [--dry-run]", "operator", _DRY),
+  # ---- system cyclotron (examples and promotion checks for the Cyclotron classifiers) ----------------------------------------------
+  _e("system cyclotron export-priming", "Export a publication's editor labels as JSON Lines for a Cyclotron's priming import. Read only.",
+     "--publication ID --corpus-key KEY [--include-unlabeled] [--out FILE]", "both", "reads"),
+  _e("system cyclotron export-examples", "Export the decisions people made as labeled examples for a learning classifier. Read only.",
+     "--classifier reference-link-fit|idea-pack-fit --corpus-id ID [--split train|held-out|all] [--held-out-share 0.3] [--out FILE]", "both", "reads"),
+  _e("system cyclotron evaluate-promotion", "Compare a trained classifier version's held-out probabilities with the statistical promotion rule.",
+     "--classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR [--held-out-share 0.3]", "both", "reads"),
+  # ---- figures: the site's design system (tokens, fonts, mapping and worked examples, kept in the backend) -------------------------
+  _e("figures show-design-system", "Show the design system the site stores: its version, roles, fonts, worked examples and figure settings (or that it has none). Also on the hosted papyrus tool.",
+     "[--version N] [--json]", "both", "reads", "figures"),
+  _e("figures download-design-system", "Write the stored design system into a folder, exactly as it was published (text verbatim, fonts as files, settings.json when set).",
+     "DIR [--version N] [--force]  (DIR must be new or empty unless --force; the folder works as `figures render --design-system DIR`)", "both", "local", "figures"),
+  _e("figures publish-design-system", "Publish a design system folder as the site's next design system version (a site repository does this at deploy). Checks it first; an unchanged folder makes no version.",
+     "DIR --reason TEXT [--author-label NAME] [--dry-run]  (DIR holds mapping.json, its tokens file, the fonts it names, examples/NAME/figure.svg + figure.json, and an optional "
+     "settings.json such as {\"requireDarkFigures\": true}; a folder with no settings.json keeps the site's settings; signed in the author is the person; "
+     "--author-label is required on the operator lane)", "both", _DRY, "figures"),
+]))
+LANE_TEXT["aws-profile"] = ("none of the site lanes: no Papyrus site and no `papyrus login`; it uses your AWS CLI profile for the site repository's account.")
+# --- end operator and session groups ---
 
 # ---- drafted entries -----------------------------------------------------------------------------------------------
 
@@ -350,8 +389,8 @@ def _drafted(path: str) -> Usage | None:
 GROUP_ORDER = {
   "references": ["search", "list", "make-catalog", "create-from-catalog", "link", "check-links", "suggest-links"],
   "stories": ["schedule-list", "schedule-suggest", "suggest-links", "check-links", "lens-check", "measure", "note", "agent-note"],
-  "pod": ["init", "id", "check", "build", "load"],
-  "account": ["plan", "up", "render"],
+  "pods": ["create", "generate-ids", "check", "build", "load"],
+  "system account": ["plan", "apply", "write-stacks-file"],
   "knowledge": ["concepts", "entities", "query"],
   "knowledge concepts": ["import-types", "backfill", "labels", "localize"],
   "knowledge entities": ["link"],
@@ -369,9 +408,8 @@ GROUP_SUMMARIES = {
   "knowledge run": "Undo or restore a knowledge run (operator).",
   "knowledge corpus": "Export the published items of a site as a Biblicus-ready folder.",
 }
-GROUP_SUMMARIES["account"] = "A customer's AWS account as one checked-in definition: plan and up read the live account and report no changes or the drift; render writes the deployer's config from it."
-GROUP_SUMMARIES["pod"] = "A folder of Markdown notes as a pod: init, id, check, build and load. Only load signs in to a site."
-GROUP_SUMMARIES["design-system"] = "The site's design system for figures (tokens, fonts, mapping, worked examples, figure settings), kept in the backend: show, pull, push."
+GROUP_SUMMARIES["pods"] = "A folder of Markdown notes as a pod: create, generate-ids, check, build and load. Only load signs in to a site."
+GROUP_SUMMARIES["system account"] = "A customer's AWS account as one checked-in definition: plan and apply read the live account and report no changes or the drift; write-stacks-file writes the deployer's config from it."
 
 
 def _legacy(path: list[str]) -> Usage | None:

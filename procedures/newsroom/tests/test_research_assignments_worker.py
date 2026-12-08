@@ -111,7 +111,7 @@ def test_a_failure_note_keeps_the_real_reason_and_drops_the_terminal_sign_in_adv
     def research(client, options, **_):
         if options["assignment"] == "assignment-1":
             return {"action": "failed", "error": "GraphQL request failed: 401 Unauthorized: Permission denied\nYour AWS session may have expired or lack access. Run `aws sso login --profile <profile>` and retry."}
-        raise RuntimeError("Check your newsroom identity/publication permissions with `papyrus auth status`; renew with `papyrus login` if needed.")
+        raise RuntimeError("Check your newsroom identity/publication permissions with `papyrus whoami --no-renew`; renew with `papyrus login` if needed.")
 
     run(backend, research)
     notes = {event["assignmentId"]: event["note"] for event in backend.events if event["eventType"] == "research.failed"}

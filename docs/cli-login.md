@@ -227,7 +227,7 @@ rewritten in the new shape the next time a site is saved.
 | `papyrus login --all` | sign in again to every site in the registry (a failure is reported and the rest continue; exit status is non-zero) |
 | `papyrus login` | sign in again to the only registered site (otherwise it asks you to name one) |
 | `papyrus whoami [<site>]` | renew and show every signed-in site, or one |
-| `papyrus auth status [<site>]` | local status for every site, without renewing |
+| `papyrus whoami --no-renew [<site>]` | local status for every site, without renewing |
 | `papyrus logout <site>` / `--all` | remove the stored session (and revoke it where reachable) |
 
 `papyrus logout` with no name is refused when several sites are signed in. A signed-out
@@ -259,7 +259,7 @@ stack, the staging build's drafts export). A site repository's workflow step dec
 the step, for example:
 
 ```yaml
-- run: papyrus design-system push "$RUNNER_TEMP/design-system" --reason "Release ${{ github.sha }}"
+- run: papyrus figures publish-design-system "$RUNNER_TEMP/design-system" --reason "Release ${{ github.sha }}"
   env:
     PAPYRUS_GRAPHQL_AUTH: iam
 ```
@@ -460,7 +460,7 @@ From the configured publication checkout:
 ```sh
 papyrus login newsroom.example.test
 papyrus login --publication https://newsroom.example.test --config .papyrus/cli-auth.json
-papyrus auth status
+papyrus whoami --no-renew
 papyrus whoami
 papyrus stories show EXISTING_LINEAGE
 papyrus logout

@@ -17,8 +17,7 @@ from papyrus_content.command_help import HELP_FLAGS, ported_commands, wants_help
 
 Tree = dict[str, "Tree"]
 
-CONTENT_GROUPS = ("stories", "cyclotron")
-LEAF_GROUPS = ("doctor", "links", "login", "logout", "whoami", "auth")
+CONTENT_GROUPS = ("stories",)
 REFERENCE_EXTRAS = ("register", "capture-transcripts", "repair-titles", "capture-thumbnails",
                     "curate-recent", "summaries", "summarize", "summarize-batch", "summary-cleanup-legacy", "quality", "title-subtitle")
 KNOWLEDGE_EXTRAS = ("query", "vector-index", "signals", "publish-run", "snapshot", "archive", "topic-config", "extract-entities",
@@ -31,9 +30,6 @@ def _leaves(names) -> Tree:
 
 
 def route_tree() -> Tree:
-    from papyrus_content.figures.design_system_cli import route_tree as design_system_route_tree
-    from papyrus.pod.cli import route_tree as pod_route_tree
-    from papyrus.account.cli import route_tree as account_route_tree
 
     knowledge_names = ported_commands("knowledge")
     knowledge: Tree = _leaves(KNOWLEDGE_EXTRAS)
@@ -46,17 +42,10 @@ def route_tree() -> Tree:
     tree: Tree = {
         "references": _leaves({*REFERENCE_EXTRAS, *ported_commands("references")}),
         "knowledge": knowledge,
-        "analysis": {**_leaves(ported_commands("analysis")), "test": _leaves(ported_commands("test"))},
-        "site": {"google-secrets": {}},
         "editorial": _leaves({*ported_commands("editorial"), "context"}),
-        "design-system": design_system_route_tree(),
-        "pod": pod_route_tree(),
-        "account": account_route_tree(),
     }
     for group in CONTENT_GROUPS:
         tree[group] = _leaves(ported_commands(group))
-    for group in LEAF_GROUPS:
-        tree[group] = {}
     return tree
 
 
@@ -135,10 +124,6 @@ def _command_text(path: list[str]) -> str:
     if entry is not None:
         return entry.render()
 
-    if path == ["links"]:
-        from papyrus_content.console_links import LINKS_USAGE
-
-        return LINKS_USAGE
     lines = [f"Usage: papyrus {' '.join(path)} [options]"]
     if len(path) == 1 and _top_level_line(path[0]):
         lines.append(f"  {_top_level_line(path[0])}")
@@ -243,11 +228,31 @@ def bare_invocation_error(args: list[str]) -> str | None:
 _USAGE_SHOWN: list[tuple[str, ...]] = []
 
 
+# --- operator and session groups (PPY-6326a5): a wrapped verb of the grammar (pods check, login) is not in the old route tree; its usage is still printed with its error ---
+def _grammar_wrapped_path(args: list[str]) -> list[str] | None:
+    from papyrus_content.command_registry import BY_PATH
+
+    words = list(args)
+    while words[:1] and (words[0] in {"--site", "--auth"} or words[0].startswith(("--site=", "--auth="))):
+        words = words[2:] if words[0] in {"--site", "--auth"} else words[1:]
+    named: list[str] = []
+    for word in words:
+        if word.startswith("-"):
+            break
+        named.append(word)
+    for size in (3, 2, 1):
+        verb = BY_PATH.get(tuple(named[:size])) if len(named) >= size else None
+        if verb is not None and verb.cli_function:
+            return list(verb.path)
+    return None
+# --- end operator and session groups ---
+
+
 def print_usage_for_error(args: list[str], error: BaseException, *, force: bool = False) -> None:
     """Print the command's usage to standard error (once per run) when it is about to fail, or has failed, for missing or wrong arguments."""
     if not force and not REQUIRED_ARGUMENT_ERROR.search(str(error)):
         return
-    path = _leaf_path(args)
+    path = _leaf_path(args) or _grammar_wrapped_path(args)
     if path is None or tuple(path) in _USAGE_SHOWN:
         return
     text = _command_text(path)

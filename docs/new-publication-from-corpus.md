@@ -247,7 +247,7 @@ Use a global topic granularity sweep before treating a discovered topic list as
 the publication section map:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
@@ -275,7 +275,7 @@ merge/exclusion controls are a separate management layer.
 Create a live assignment when the plan is ready:
 
 ```bash
-poetry run papyrus analysis create-reindex-assignment \
+poetry run papyrus --auth iam system analysis create-reindex-assignment \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
@@ -291,7 +291,7 @@ poetry run papyrus assignments claim \
   --assignee-key "procedure-run:<run-id>" \
   --claim-ttl-seconds 21600
 
-poetry run papyrus analysis execute-assignment \
+poetry run papyrus --auth iam system analysis run-assignment \
   --assignment <analysis-assignment-id>
 ```
 
@@ -352,7 +352,7 @@ poetry run papyrus knowledge topics export-classifier-seed-manifest \
 Then preview classifier retraining:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile canonical-topic-classifier \
   --corpus-key <corpus-key> \
@@ -391,7 +391,7 @@ profile:
 Preview before creating work:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile reference-entity-graph \
   --corpus-key <corpus-key> \

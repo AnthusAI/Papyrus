@@ -2,7 +2,7 @@
 
 `infra/account.yaml` in a deployment repository is the whole setup of that customer's AWS account: the execution policies and boundary, the account
 roles, the CDK bootstrap with its parameters, the budget, CloudTrail and SES, and the order between them. This module is the code behind
-`papyrus account plan | up | render`:
+`papyrus system account plan | apply | write-stacks-file`:
 
   load / validate   the schema and the rules (no value shaped like an email, a 12-digit account id, an ARN or a key; no unknown key; `needs` is an
                     acyclic graph and an output a stack reads names the stack it comes from). Offline.

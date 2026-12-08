@@ -46,7 +46,7 @@ unset VIRTUAL_ENV
 if [[ -z "$IMPORT_RUN" ]]; then
   echo "Publishing graph snapshot $SNAPSHOT ..."
   PUBLISH_LOG="$(mktemp)"
-  poetry run papyrus analysis publish-graph-snapshot \
+  poetry run papyrus --auth iam system analysis publish-graph-snapshot \
     --corpus-key "$CORPUS_KEY" \
     --snapshot "$SNAPSHOT" \
     --config "$CONFIG" 2>&1 | tee "$PUBLISH_LOG"
@@ -59,7 +59,7 @@ if [[ -z "$IMPORT_RUN" ]]; then
 fi
 
 echo "Importing graph artifact $IMPORT_RUN (includes newsroom recount when import completes) ..."
-poetry run papyrus analysis import-graph-artifact \
+poetry run papyrus --auth iam system analysis import-graph-artifact \
   --import-run "$IMPORT_RUN" \
   --config "$CONFIG"
 

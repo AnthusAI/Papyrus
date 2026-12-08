@@ -5,7 +5,7 @@ Feature: A site's design system is backend data, published from the site's repos
   but cannot see its code can still draw figures that look like the site. They are kept the way the other guidelines are kept: the database holds only a
   catalog row (the slug, the version, who saved it, when, why and a hash of the content), and the content itself, text and fonts, is files in S3 attached
   to that version. No text is stored in the database, and nothing here adds a table, an index or a subscription. A site's repository stays the place
-  where the design system is edited, and publishes it with `papyrus design-system push` as part of its deploy. `papyrus design-system show` and `pull`
+  where the design system is edited, and publishes it with `papyrus figures publish-design-system` as part of its deploy. `papyrus figures show-design-system` and `download-design-system`
   read it back, `papyrus figures render` draws with it when it is given no other design system, and the site can also say that a figure with no dark
   picture is refused when a Story is saved. Everything is checked against an in-memory backend that fails on any table scan; no site and no AWS account is
   reached.
@@ -122,7 +122,7 @@ Feature: A site's design system is backend data, published from the site's repos
     Given a design system folder "site-design" with two fonts and one worked example
     And the folder "site-design" has been pushed with the reason "First design system"
     When the editorial context entry for the design system is built
-    Then the entry names version 1, says to read it with "papyrus design-system show" and says never to invent a brand
+    Then the entry names version 1, says to read it with "papyrus figures show-design-system" and says never to invent a brand
     And building the entry made one index query and downloaded nothing
 
   Scenario: Drawing a figure uses the site's stored design system when no other is named
@@ -203,14 +203,14 @@ Feature: A site's design system is backend data, published from the site's repos
     Then the save was refused saying the site's requireDarkFigures setting could not be read
 
   Scenario: The commands document themselves
-    When an agent runs "papyrus design-system push --help"
+    When an agent runs "papyrus figures publish-design-system --help"
     Then the command succeeded
     And the printed text contains "--reason TEXT"
     And the printed text contains "--dry-run"
     And the printed text contains "requireDarkFigures"
-    When an agent runs "papyrus design-system"
-    Then the printed text contains "show"
-    And the printed text contains "pull"
-    And the printed text contains "push"
+    When an agent runs "papyrus figures --help"
+    Then the printed text contains "show-design-system"
+    And the printed text contains "download-design-system"
+    And the printed text contains "publish-design-system"
     When an agent runs "papyrus guide figures"
-    Then the printed text contains "papyrus design-system show"
+    Then the printed text contains "papyrus figures show-design-system"

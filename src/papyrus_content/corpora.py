@@ -333,7 +333,7 @@ def next_corpus_bootstrap_command(status: dict[str, Any]) -> str:
             f"--corpus-key {status['key']} --status accepted"
         )
     return (
-        "poetry run papyrus analysis create-reindex-assignment --config <steering.yml> "
+        "poetry run papyrus --auth iam system analysis create-reindex-assignment --config <steering.yml> "
         f"--corpus-key {status['key']} --profile <profile>"
     )
 
