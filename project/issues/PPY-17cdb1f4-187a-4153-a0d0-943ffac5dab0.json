@@ -3,7 +3,7 @@
   "title": "Support reader OAuth when the public site and CMS use different origins",
   "description": "Design a site-bound reader identity handoff and reviewed OAuth discovery/consent routing for split CMS origins. Preserve the Prospectus site-subject boundary. Current browser refresh expires with the upstream grant; evaluate renewable CLI federation for longer sessions separately.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Implemented on feat/PPY-17cdb1-split-origin-reader: opt-in (cms.mcp.splitReader -> PAPYRUS_MCP_SPLIT_READER, default off) site-bound reader handoff from the public site origin to the console/MCP origin. Console sends a sealed request (digest of the pending handle) to <site>/mcp/reader-handoff; the site reads the Prospectus session and returns a 2-minute sealed ticket with only the per-site subject and the original Prospectus expiry; the console turns it into a host-only cookie bound to that pending connection, capped at the Prospectus expiry and the pending deadline. Consent shows only the reader; no staff identity or tools reachable. Discovery/token/consent stay on the console origin; the site edge must forward /mcp/reader-handoff. Failures log via logOAuthUnavailable. Not done: reader connections page across origins, real-host proof, renewable CLI federation (separate).",
       "created_at": "2026-12-07T14:46:30.781236Z",
       "comment_type": "default"
+    },
+    {
+      "id": "9df330aa-580c-4236-ab22-c1df35c043ce",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #2156 from AnthusAI/feat/PPY-17cdb1-split-origin-reader (a30931f61).",
+      "created_at": "2026-12-08T21:39:44.801177Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-05T20:45:43.666487Z",
-  "updated_at": "2026-12-07T14:46:30.781549Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:39:44.920184Z",
+  "closed_at": "2026-12-08T21:39:44.920148Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

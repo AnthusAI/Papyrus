@@ -3,7 +3,7 @@
   "title": "Home-page reference snapshot stopped refreshing after 2026-11-17 (videos page stale)",
   "description": "Seen 2026-12-03 on Machines on Machines: https://machines-on-machines.anth.us/_data/home-page/references.json was last generated 2026-11-17T16:42:53Z, so /videos/ omits accepted 3+-star video References accepted on 2026-12-02 and 2026-12-03 (web/pages/videos.md rule: accepted, medium video, 3+ stars). The refresh a Reference change should trigger (snapshot after a 5-minute quiet period, then the edge) has not run for over two weeks; the /videos/ page itself is re-rendered from the stale file. Editors cannot run the snapshot by hand (operator-only). Find why the home-page snapshot schedule or stream stopped, fix it, alert when it goes stale, and run it once.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -14,7 +14,7 @@
     {
       "id": "0b5a659a-5c60-4610-9ba9-534a402cca7c",
       "author": "unknown",
-      "text": "**Root cause found in code. Fix: PR #2017** (branch `fix/PPY-8131953f-home-page-trigger-bundle`).\n\n- `a69261c05` (2026-11-18, first released in **v5.133.0**) added `from papyrus_content.change_feed_relay import relay` at the top of `handler()` in `amplify/plugins/home-page/function/handler.py`.\n- The trigger's Lambda asset is only its own directory (`resource.ts`: `Code.fromAsset(functionDirectory)`) and ships no `papyrus_content`. Every invocation raised `ModuleNotFoundError`, even on an empty batch. The Reference stream retries twice, then drops the batch (no DLQ), so no debounce schedule was ever created.\n- The tests hid this because they all put `src/` on `sys.path`.\n- Reproduced locally: the handler's directory, run with `python -I`, raises `ModuleNotFoundError: No module named 'papyrus_content'`.\n- The fix ships a copy of `change_feed_relay.py` beside the handler, loaded by path. A unit test keeps the copy byte-for-byte equal to the source, and a new scenario in `home-page-freshness.feature` runs the packaged trigger alone (`python -I -S`). The scenario fails on the old handler and passes now.\n\n**Timing caveat:** the last snapshot (2026-11-17T16:42:53Z) predates the v5.133.0 release (2026-11-19T00:14Z). Either no Reference change that a page shows happened between then and the site's deploy of >= v5.133.0, or something else stopped it earlier. Confirming this needs AWS logs, which I did not touch. An operator can check:\n1. CloudWatch Logs for the site's `papyrus-home-page-trigger` function (log group `/aws/lambda/<\u2026papyrushomepagetrigger\u2026>`) around the site's deploy. Expect `Runtime.ImportModuleError`-style or `ModuleNotFoundError: No module named 'papyrus_content'` on every invocation since that deploy.\n2. The function's metrics: Errors are about the same as Invocations since the deploy. Then the event source mapping `HomePageReferenceStreamMapping` (stack `home-page-trigger`): its state and `LastProcessingResult`.\n3. Whether any `papyrus-home-page-snapshot-*` schedules were created after 2026-11-17 (EventBridge Scheduler, default group).\n4. The content-actions function's logs for `home-page-snapshot` task runs after 2026-11-17.\n\n**After the engine release, the site's pin bump and the site's release**, run one full snapshot to catch up the dropped changes. Run it from a site checkout whose `origin/main` is current; it takes the projection lease:\n```\npapyrus home-page snapshot --site machines-on-machines --site-bucket <site bucket> --static-dir web --auth iam --amplify-outputs <amplify_outputs.json> --dry-run\npapyrus home-page snapshot --site machines-on-machines --site-bucket <site bucket> --static-dir web --auth iam --amplify-outputs <amplify_outputs.json>\n```\n\n**Staleness guard:** the architecture's safety net is `homePage.freshness.intervalHours`, a full snapshot on an interval, off by default. I recommend Machines on Machines set it (for example `24`) in its `web/projection.json`. That is a site-repo change and is not in #2017.\n",
+      "text": "**Root cause found in code. Fix: PR #2017** (branch `fix/PPY-8131953f-home-page-trigger-bundle`).\n\n- `a69261c05` (2026-11-18, first released in **v5.133.0**) added `from papyrus_content.change_feed_relay import relay` at the top of `handler()` in `amplify/plugins/home-page/function/handler.py`.\n- The trigger's Lambda asset is only its own directory (`resource.ts`: `Code.fromAsset(functionDirectory)`) and ships no `papyrus_content`. Every invocation raised `ModuleNotFoundError`, even on an empty batch. The Reference stream retries twice, then drops the batch (no DLQ), so no debounce schedule was ever created.\n- The tests hid this because they all put `src/` on `sys.path`.\n- Reproduced locally: the handler's directory, run with `python -I`, raises `ModuleNotFoundError: No module named 'papyrus_content'`.\n- The fix ships a copy of `change_feed_relay.py` beside the handler, loaded by path. A unit test keeps the copy byte-for-byte equal to the source, and a new scenario in `home-page-freshness.feature` runs the packaged trigger alone (`python -I -S`). The scenario fails on the old handler and passes now.\n\n**Timing caveat:** the last snapshot (2026-11-17T16:42:53Z) predates the v5.133.0 release (2026-11-19T00:14Z). Either no Reference change that a page shows happened between then and the site's deploy of >= v5.133.0, or something else stopped it earlier. Confirming this needs AWS logs, which I did not touch. An operator can check:\n1. CloudWatch Logs for the site's `papyrus-home-page-trigger` function (log group `/aws/lambda/<…papyrushomepagetrigger…>`) around the site's deploy. Expect `Runtime.ImportModuleError`-style or `ModuleNotFoundError: No module named 'papyrus_content'` on every invocation since that deploy.\n2. The function's metrics: Errors are about the same as Invocations since the deploy. Then the event source mapping `HomePageReferenceStreamMapping` (stack `home-page-trigger`): its state and `LastProcessingResult`.\n3. Whether any `papyrus-home-page-snapshot-*` schedules were created after 2026-11-17 (EventBridge Scheduler, default group).\n4. The content-actions function's logs for `home-page-snapshot` task runs after 2026-11-17.\n\n**After the engine release, the site's pin bump and the site's release**, run one full snapshot to catch up the dropped changes. Run it from a site checkout whose `origin/main` is current; it takes the projection lease:\n```\npapyrus home-page snapshot --site machines-on-machines --site-bucket <site bucket> --static-dir web --auth iam --amplify-outputs <amplify_outputs.json> --dry-run\npapyrus home-page snapshot --site machines-on-machines --site-bucket <site bucket> --static-dir web --auth iam --amplify-outputs <amplify_outputs.json>\n```\n\n**Staleness guard:** the architecture's safety net is `homePage.freshness.intervalHours`, a full snapshot on an interval, off by default. I recommend Machines on Machines set it (for example `24`) in its `web/projection.json`. That is a site-repo change and is not in #2017.\n",
       "created_at": "2026-12-03T15:38:35.777592Z",
       "comment_type": "default",
       "agent": {
@@ -28,17 +28,31 @@
       "text": "2026-12-05: references.json is refreshing again (generatedAt 2026-12-05T14:06:48Z, 7,896 refs, newest acceptedAt 14:02Z), so the trigger fix (#2017) is live on the site. Remaining gap, now under epic PPY-e8c509: an editor still cannot run a catch-up home-page snapshot without the operator lane. Ryan asked the same day why new video References were missing from /videos/; being traced per Reference.",
       "created_at": "2026-12-05T15:23:49.785328Z",
       "comment_type": "default"
+    },
+    {
+      "id": "5d4b1107-1c27-4be4-ad91-804074ee80fc",
+      "author": "home",
+      "text": "Done on develop: PR #2017 (80a66fb5f) fixed the home-page snapshot trigger; the 12-05 comment confirms references.json is refreshing again. The editor-lane gap is tracked under epic PPY-e8c509.",
+      "created_at": "2026-12-08T21:20:26.346591Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9a080cce-f78b-423a-867f-f8a36d705ec2",
+      "author": "home",
+      "text": "Done on develop: PR #2017 (80a66fb5f) fixed the home-page snapshot trigger; the 12-05 comment confirms references.json is refreshing again. The editor-lane gap is tracked under epic PPY-e8c509.",
+      "created_at": "2026-12-08T21:20:45.744483Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-03T15:25:49.273635Z",
-  "updated_at": "2026-12-05T15:23:49.796083Z",
-  "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
+  "updated_at": "2026-12-08T21:20:45.744737Z",
+  "closed_at": "2026-12-08T21:20:26.466360Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",
     "name": "machines-on-machines-copy-editor"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

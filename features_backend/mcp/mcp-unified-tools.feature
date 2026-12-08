@@ -40,6 +40,12 @@ Feature: Agents use one command grammar through two tools
     When the editor runs "references approve ref-1 --version-id v1 --revision r1" on papyrus
     Then the answer is the error "wrong_tool" naming papyrus_write
 
+  Scenario: The read tool names the write tool before it asks for a write's missing flags
+    Given an editor connected to a site with MCP
+    When the editor runs "stories set-rating story-1 --stars 3" on papyrus
+    Then the answer is the error "wrong_tool" naming papyrus_write
+    And nothing was run
+
   Scenario: The write tool refuses a read and names the read tool
     Given an editor connected to a site with MCP
     When the editor runs "stories show story-1" on papyrus_write

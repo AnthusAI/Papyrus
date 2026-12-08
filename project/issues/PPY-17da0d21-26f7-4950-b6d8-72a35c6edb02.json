@@ -3,17 +3,25 @@
   "title": "Lab classifier P3: Router writes relevance_decision_is",
   "description": "Monitoring router records each delivered lab decision as a relevance_decision_is relation (reuse relevance_decision_records; cyclotronId/classifierId = lab output; provenance account/run/binding); supersede the existing current relation (current_relevance_decision raises on two). Suggestion row + Agree/Overrule show for router-delivered refs.\nAcceptance: router-delivered refs get a relation with provenance; a prior current relation is superseded (never two current); Suggestion row and Agree/Overrule render for router-delivered refs.\n\nSize: M\nDependencies: none (related PPY-4ac3d0, PPY-106510)\nEpic: Lab is the single classifier per publication (PPY-922416). Cyclotron-side epic: decision-flywheel-1b8b860d.\n\nApproved by Ryan 2026-10-22; AWS changes need his explicit approval.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-9224166b-981f-4543-a086-823e66974120",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "275409c4-8cf4-49eb-af85-2823c26c1b80",
+      "author": "home",
+      "text": "Done on develop: feat: router records lab decisions as relevance_decision_is relations (PPY-e987f2) (#517) (9f695d8dd).",
+      "created_at": "2026-12-08T21:31:12.535331Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-22T01:56:12.935394Z",
-  "updated_at": "2026-10-22T01:56:12.935463Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:12.663620Z",
+  "closed_at": "2026-12-08T21:31:12.663573Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

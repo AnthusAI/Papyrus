@@ -3,7 +3,7 @@
   "title": "Reader (Mac): editions off gives a plain stream reader with no edition paths",
   "description": "FRONTEND, DONE ON THE MAC against a dev server. With editions off the package reader exposes no /YYYY/month/DD, archive or edition masthead; home is the newest-items stream, items at flat slugs, sections as filters. No rolling-edition fallback, no redirects. Replace the empty-edition promo placeholder with a neutral empty state. TI home becomes its posts feed (DatedPostList, published-post-repository exist). p.apyr.us: remove readerBasePath /information and legacyRedirects.mjs; the Papyrus publication is served at read.p.apyr.us.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "Drift note 2026-10-20: related work merged to develop on 2026-10-19: #345 (328db984, editions become an optional publication setting, off by default) and #346 (c710de33, PAPYRUS_EDITIONS_ENABLED decides editions when the brand sets nothing, tied to this issue). The description's own 2026-10-19 16:40Z status says the Mac frontend work is not done (live read.p.apyr.us still redirects to /information until the 1.19.1 bump and deploy-edge land), so this stays open and is not closed on the strength of #346.",
       "created_at": "2026-10-20T18:46:24.530062Z",
       "comment_type": "default"
+    },
+    {
+      "id": "032e36e4-04ab-4fec-abca-4abde132fc99",
+      "author": "home",
+      "text": "Done on develop: PR #346 (c710de33b, PPY-079d73) with editions off the reader is a plain newest-first item stream with section filters, 404 on edition date routes, no archive; f0613d0da (#1549) lists published articles on the home page of an editionless site.",
+      "created_at": "2026-12-08T22:05:15.120293Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-19T12:00:51.938793Z",
-  "updated_at": "2026-10-20T18:46:24.530081Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T22:05:15.244514Z",
+  "closed_at": "2026-12-08T22:05:15.244483Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

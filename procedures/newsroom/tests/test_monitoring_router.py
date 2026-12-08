@@ -28,6 +28,7 @@ COLLECTOR_CONFIG = {"pk": "MONITOR#hn", "sk": "CONFIG", "sourceUrl": "https://ne
                     "intervalSeconds": 900, "enabled": True}
 ENDPOINT = "https://abc123.appsync-api.us-east-1.amazonaws.com/graphql"
 ONE_FEED = FEED.split(b"<item>")[0] + b"<item>" + FEED.split(b"<item>")[1] + b"</channel></rss>"   # the first story only
+LATE = 2000 + mr.DECISION_OVERDUE_SECONDS + 100   # a safety-net check of a job posted at 2000: the job is overdue by then
 PUBS = ("anth-us", "p-apyr-us", "threat-intelligence")
 
 
@@ -135,9 +136,11 @@ class FakeTable:
                 start = int(_.get("ExclusiveStartKey") or 0)
                 return {"Items": rows[start:start + page], **({"LastEvaluatedKey": start + page} if start + page < len(rows) else {})}
             return {"Items": rows}
-        assert IndexName == "routing" and KeyConditionExpression == "gsi1pk = :p"
-        rows = sorted((v for v in self.items.values() if v.get("gsi1pk") == ExpressionAttributeValues[":p"]),
+        assert IndexName == "routing" and KeyConditionExpression in ("gsi1pk = :p", "gsi1pk = :p AND gsi1sk <= :t")
+        rows = sorted((v for v in self.items.values() if v.get("gsi1pk") == ExpressionAttributeValues[":p"]
+                       and (":t" not in ExpressionAttributeValues or v["gsi1sk"] <= ExpressionAttributeValues[":t"])),
                       key=lambda v: v["gsi1sk"], reverse=not ScanIndexForward)
+        self.index_reads = getattr(self, "index_reads", 0) + 1
         page = getattr(self, "page_size", None)
         if page:
             start = int(_.get("ExclusiveStartKey") or 0)
@@ -1914,7 +1917,7 @@ def stale_combined_job(table, store, cyclotron, **marker):
 def test_a_stored_combined_job_from_an_earlier_run_or_id_is_polled_and_collected_without_a_new_post(table, marker):
     store, cyclotron = combined_setup(table)
     old = stale_combined_job(table, store, cyclotron, **marker)
-    result = go(table, store, cyclotron, now=2100)
+    result = go(table, store, cyclotron, now=LATE)
     assert result["status"] == "complete" and routing_of(table)["DISC#101#000001"] == "routed"
     assert any(c[0] == "GET" and c[1].endswith(old) for c in cyclotron.combined_calls)
     assert post_ids(cyclotron) == []
@@ -1924,8 +1927,8 @@ def test_a_stored_pending_combined_job_is_never_posted_behind(table):
     store, cyclotron = combined_setup(table)
     stale_combined_job(table, store, cyclotron)
     cyclotron.pending_polls = 10_000
-    go(table, store, cyclotron, now=2100)
-    go(table, store, cyclotron, now=2200)
+    go(table, store, cyclotron, now=LATE)
+    go(table, store, cyclotron, now=LATE + 100)
     assert post_ids(cyclotron) == [] and routing_of(table)["DISC#101#000001"] == "collected"
 
 
@@ -1933,7 +1936,7 @@ def test_a_failed_combined_job_is_reposted_once_under_a_new_id(table):
     store, cyclotron = combined_setup(table)
     old = stale_combined_job(table, store, cyclotron)
     cyclotron.combined_poll_queue = [(200, {"status": "failed"})]
-    result = go(table, store, cyclotron, now=2100)
+    result = go(table, store, cyclotron, now=LATE)
     assert result["status"] == "complete" and routing_of(table)["DISC#101#000001"] == "routed"
     ids = post_ids(cyclotron)
     assert len(ids) == 1 and ids[0] != "stale-request-id-0"
@@ -1944,10 +1947,10 @@ def test_a_combined_job_that_fails_again_after_the_repost_backs_the_story_off(ta
     store, cyclotron = combined_setup(table)
     stale_combined_job(table, store, cyclotron)
     cyclotron.combined_poll_override = (200, {"status": "failed"})
-    go(table, store, cyclotron, now=2100)
+    go(table, store, cyclotron, now=LATE)
     route = table.items[("MONITOR#hn", "ROUTE#101#000001")]
     assert len(post_ids(cyclotron)) == 1 and routing_of(table)["DISC#101#000001"] == "collected"
-    assert "final" not in route and route["nextAttemptAt"] == 2100 + mr.REFUSAL_BACKOFF_FIRST
+    assert "final" not in route and route["nextAttemptAt"] == LATE + mr.REFUSAL_BACKOFF_FIRST
     assert "failed again" in route["lastRefusal"]["message"]
 
 
@@ -1955,12 +1958,12 @@ def test_a_story_backed_off_by_failed_jobs_is_decided_once_the_lab_recovers(tabl
     store, cyclotron = combined_setup(table)
     stale_combined_job(table, store, cyclotron)
     cyclotron.combined_poll_override = (200, {"status": "failed"})
-    go(table, store, cyclotron, now=2100)
+    go(table, store, cyclotron, now=LATE)
     posted = post_ids(cyclotron)
-    go(table, store, cyclotron, now=2101)
+    go(table, store, cyclotron, now=LATE + 1)
     assert post_ids(cyclotron) == posted   # inside its backoff: no call about this story
     cyclotron.combined_poll_override = None
-    result = go(table, store, cyclotron, now=2100 + mr.REFUSAL_BACKOFF_FIRST + 1)
+    result = go(table, store, cyclotron, now=LATE + mr.REFUSAL_BACKOFF_FIRST + 1)
     assert result["status"] == "complete" and routing_of(table)["DISC#101#000001"] == "routed"
     assert len(set(post_ids(cyclotron))) == len(post_ids(cyclotron))   # every attempt under its own id
 
@@ -1969,7 +1972,7 @@ def test_a_reconciled_combined_job_is_reposted_once_under_a_new_id(table):
     store, cyclotron = combined_setup(table)
     old = stale_combined_job(table, store, cyclotron)
     cyclotron.combined_poll_queue = [(409, {"code": "reconciliation_required"})]
-    result = go(table, store, cyclotron, now=2100)
+    result = go(table, store, cyclotron, now=LATE)
     assert result["status"] == "complete" and routing_of(table)["DISC#101#000001"] == "routed"
     ids = post_ids(cyclotron)
     assert len(ids) == 1 and ids[0] != "stale-request-id-0"
@@ -1980,7 +1983,7 @@ def test_a_second_reconciliation_required_is_not_reposted_again_in_that_run(tabl
     store, cyclotron = combined_setup(table)
     stale_combined_job(table, store, cyclotron)
     cyclotron.combined_poll_override = (409, {"code": "reconciliation_required"})
-    go(table, store, cyclotron, now=2100)
+    go(table, store, cyclotron, now=LATE)
     assert len(post_ids(cyclotron)) == 1 and routing_of(table)["DISC#101#000001"] == "collected"
     assert "combinedJob" not in table.items[("MONITOR#hn", "ROUTE#101#000001")]
 
@@ -1989,7 +1992,7 @@ def test_another_409_on_a_combined_poll_still_backs_off_without_a_repost(table):
     store, cyclotron = combined_setup(table)
     stale_combined_job(table, store, cyclotron)
     cyclotron.combined_poll_override = (409, {"code": "something_else"})
-    go(table, store, cyclotron, now=2100)
+    go(table, store, cyclotron, now=LATE)
     assert post_ids(cyclotron) == [] and routing_of(table)["DISC#101#000001"] == "collected"
 
 
@@ -2021,7 +2024,7 @@ def test_a_combined_job_entry_without_a_receipt_is_polled_via_decisions_not_comm
     cfg["publications"] = cfg["publications"][:1]          # one publication: the per-publication path handles it
     table.put_item(cfg)
     cyclotron.pending_polls, cyclotron.calls, cyclotron.combined_calls = 0, [], []
-    go(table, store, cyclotron, now=2100)
+    go(table, store, cyclotron, now=LATE)
     assert not [c for c in cyclotron.calls if c[0] == "GET" and job_id in c[1]]
     assert any(c[0] == "GET" and c[1].endswith(job_id) for c in cyclotron.combined_calls)
 
@@ -2039,7 +2042,7 @@ def test_a_404_on_a_stored_combined_job_reposts_once_in_the_same_run(table):
     store, cyclotron = combined_setup(table)
     stale_combined_job(table, store, cyclotron, runId="run-1", bindingRevision="1")
     cyclotron.combined_poll_queue = [(404, {"detail": "Not Found"})]
-    result = go(table, store, cyclotron, now=2100)
+    result = go(table, store, cyclotron, now=LATE)
     assert result["status"] == "complete" and routing_of(table)["DISC#101#000001"] == "routed"
     assert len(post_ids(cyclotron)) == 1
 
@@ -2070,7 +2073,7 @@ def test_a_single_publication_job_from_an_earlier_run_is_still_polled_and_collec
     old = route["jobs"]["anth-us"]["jobId"]
     route["jobs"]["anth-us"].update(runId="run-0", bindingRevision="0")
     cyclotron.pending_polls, cyclotron.calls = 0, []
-    result = go(table, store, cyclotron, now=2100)
+    result = go(table, store, cyclotron, now=LATE)
     assert result["status"] == "complete" and routing_of(table)["DISC#101#000001"] == "routed"
     assert any(c[0] == "GET" and c[1].endswith(old) for c in cyclotron.calls)
     assert [c for c in cyclotron.posts() if c[1].split("/")[3] == "anth-us"] == []
@@ -2235,7 +2238,7 @@ def test_a_job_still_running_at_run_end_is_resumed_by_the_collector_without_a_se
     assert len(combined_posts(cyclotron)) == 3 and set(routing_of(table3).values()) == {"collected"}
     cyclotron.polls_needed = 0
     delivery = Delivery()
-    result = run_with(table3, store, cyclotron, now=2120, task="collect", deliver=delivery)
+    result = run_with(table3, store, cyclotron, now=LATE + 20, task="collect", deliver=delivery)
     assert result["status"] == "complete" and result["counts"]["routed"] == 3
     assert set(routing_of(table3).values()) == {"routed"}
     assert len(delivery.calls) == 9
@@ -2248,7 +2251,7 @@ def test_the_collector_never_posts_a_story_that_has_no_job(table3):
     cyclotron.combined_busy_after = 1          # the lab takes the first story's job and refuses the rest
     run_with(table3, store, cyclotron)
     cyclotron.polls_needed = 0
-    result = run_with(table3, store, cyclotron, now=2120, task="collect")
+    result = run_with(table3, store, cyclotron, now=LATE + 20, task="collect")
     assert result["counts"]["examined"] == 1
     assert len(cyclotron.combined_jobs) == 1
     assert routing_of(table3)["DISC#102#000001"] == "collected" and "combinedJob" not in table3.items.get(("MONITOR#hn", "ROUTE#102#000001"), {})
@@ -2258,7 +2261,7 @@ def test_the_collector_reports_jobs_that_are_still_running(table):
     store, cyclotron = combined_setup(table)
     cyclotron.polls_needed = 10_000
     run_with(table, store, cyclotron)
-    result = run_with(table, store, cyclotron, now=2120, task="collect")
+    result = run_with(table, store, cyclotron, now=LATE + 20, task="collect")
     assert result["status"] == "awaiting" and result["counts"]["awaiting"] == 1 and result["counts"]["routed"] == 0
 
 
@@ -2282,7 +2285,7 @@ def test_the_per_publication_path_posts_all_bindings_before_it_waits(table):
     assert len(cyclotron.posts()) == 3 and result["status"] == "awaiting" and result["counts"]["awaiting"] == 1
     cyclotron.polls_needed = 0
     delivery = Delivery()
-    result = run_with(table, store, cyclotron, now=2120, task="collect", deliver=delivery)
+    result = run_with(table, store, cyclotron, now=LATE + 20, task="collect", deliver=delivery)
     assert len(cyclotron.posts()) == 3 and routing_of(table)["DISC#101#000001"] == "routed"
     assert len(delivery.calls) == 3
 
@@ -2387,7 +2390,8 @@ def test_posting_a_job_writes_a_pointer_to_its_route(table3):
     assert sorted(pointers) == ["JOB#cjob-0", "JOB#cjob-1", "JOB#cjob-2"]
     first = pointers["JOB#cjob-0"]
     assert table3.items[("MONITOR#hn", first["routeSk"])]["combinedJob"]["jobId"] == "cjob-0" and set(first) == {
-        "pk", "sk", "jobId", "routeSk", "sourceId", "revision", "ttl"}
+        "pk", "sk", "jobId", "routeSk", "sourceId", "revision", "ttl", "nextPollAt", "pollBackoffs", "gsi1pk", "gsi1sk"}
+    assert first["nextPollAt"] == 2000 + mr.DECISION_OVERDUE_SECONDS and first["gsi1pk"] == "ROUTING#hn#job-polls"   # due when it becomes overdue
 
 
 def test_a_bell_during_a_running_pass_delivers_its_one_job_without_the_pass_lock(table3):
@@ -2431,8 +2435,8 @@ def test_a_bell_for_a_route_another_writer_holds_changes_nothing(table3):
 
 def test_the_collector_and_route_pass_leave_a_route_a_bell_holds_awaiting(table3):
     store, cyclotron = posted_three(table3)
-    assert store.acquire_router_lock("hn", "bell", 2000, sk="LOCK#route#ROUTE#101#000001")
-    result = run_with(table3, store, cyclotron, task="collect")
+    assert store.acquire_router_lock("hn", "bell", LATE, sk="LOCK#route#ROUTE#101#000001")
+    result = run_with(table3, store, cyclotron, now=LATE, task="collect")
     assert result["counts"]["awaiting"] == 1 and "cjob-0" not in jobs_asked(cyclotron)
     assert routing_of(table3)["DISC#101#000001"] == "collected" and routing_of(table3)["DISC#102#000001"] == "routed"
 
@@ -2467,15 +2471,15 @@ def test_a_failed_receipt_clears_the_job_and_collect_does_not_ask_again(table):
     store, cyclotron = combined_setup(table)
     old = stale_combined_job(table, store, cyclotron)
     cyclotron.combined_poll_override = FAILED_RECEIPT
-    first = run_with(table, store, cyclotron, now=2100, task="collect")
+    first = run_with(table, store, cyclotron, now=LATE, task="collect")
     route = table.items[("MONITOR#hn", "ROUTE#101#000001")]
     assert "combinedJob" not in route and route["attempt"] == 1 and "refusals" not in route and "nextAttemptAt" not in route
     assert post_ids(cyclotron) == [] and first["counts"]["backedOff"] == 0 and routing_of(table)["DISC#101#000001"] == "collected"
     cyclotron.combined_calls.clear()
-    run_with(table, store, cyclotron, now=2200, task="collect")
+    run_with(table, store, cyclotron, now=LATE + 100, task="collect")
     assert cyclotron.combined_calls == []   # nothing to poll: the dead job is gone
     cyclotron.combined_poll_override = None
-    result = run_with(table, store, cyclotron, now=2300)   # the next route sweep posts it again under a new request id
+    result = run_with(table, store, cyclotron, now=LATE + 200)   # the next route sweep posts it again under a new request id
     ids = post_ids(cyclotron)
     assert len(ids) == 1 and ids[0] != "stale-request-id-0" and old not in [c[1].rsplit("/", 1)[1] for c in cyclotron.combined_calls[1:] if c[0] == "GET"]
     assert result["status"] == "complete" and routing_of(table)["DISC#101#000001"] == "routed"
@@ -2488,7 +2492,7 @@ def test_a_failed_receipt_on_a_single_publication_job_clears_it_too(table):
     ids = [c[2]["requestId"] for c in cyclotron.calls if c[0] == "POST" and "/p-apyr-us/" in c[1]]
     assert len(ids) == 2 and ids[0] != ids[1]   # failed once, re-posted once under a new id, then backed off like a repeat
     cyclotron.calls.clear()
-    run_with(table, store, cyclotron, now=2100, task="collect")
+    run_with(table, store, cyclotron, now=LATE, task="collect")
     route = table.items[("MONITOR#hn", "ROUTE#101#000001")]
     assert not [c for c in cyclotron.calls if "/p-apyr-us/" in c[1] and c[0] == "GET"] or "jobId" not in route["jobs"].get("p-apyr-us", {})
 
@@ -2498,7 +2502,7 @@ def test_a_stop_code_on_a_job_poll_is_not_a_failed_job(table, code):
     store, cyclotron = combined_setup(table)
     stale_combined_job(table, store, cyclotron)
     cyclotron.combined_poll_override = (409, {"status": "failed", "code": code})
-    result = run_with(table, store, cyclotron, now=2100, task="collect")
+    result = run_with(table, store, cyclotron, now=LATE, task="collect")
     assert result["status"] == "stopped" and result["stoppedBy"] == code
     assert post_ids(cyclotron) == []
 
@@ -2652,8 +2656,8 @@ def test_a_503_without_retry_after_backs_off_exponentially_and_a_clean_run_reset
     run_with(table3, store, cyclotron, now=3500, task="collect")
     assert BACKOFF_KEY not in table3.items
     cyclotron.combined_poll_override = (503, {})
-    run_with(table3, store, cyclotron, now=4000, task="collect")
-    assert table3.items[BACKOFF_KEY]["until"] == 4060     # back to the first step
+    run_with(table3, store, cyclotron, now=4200, task="collect")   # the clean run at 3500 pushed each job's next check out to 4100
+    assert table3.items[BACKOFF_KEY]["until"] == 4260     # back to the first step
 
 
 def test_the_pause_is_capped_so_it_never_grows_without_bound(table3):
@@ -2678,53 +2682,67 @@ def test_the_collector_stops_at_the_first_429_having_asked_about_the_oldest_job_
     assert all("combinedJob" in table3.items[("MONITOR#hn", f"ROUTE#{n}#000001")] for n in (101, 102, 103))   # no job dropped
 
 
+def pointer_of(table, job):
+    return table.items[("MONITOR#hn", f"JOB#{job}")]
+
+
 def test_a_job_that_is_still_running_waits_longer_each_time_and_is_not_asked_inside_its_wait(table3):
     store, cyclotron = waiting_jobs(table3)
-    route = lambda: table3.items[("MONITOR#hn", "ROUTE#101#000001")]["combinedJob"]
+    first = 2000 + mr.DECISION_OVERDUE_SECONDS
+    route = lambda: table3.items[("MONITOR#hn", "ROUTE#101#000001")]
     before = len(lab_gets(cyclotron))
-    run_with(table3, store, cyclotron, now=3000, task="collect")
-    assert route()["nextPollAt"] == 3030 and route()["pollBackoffs"] == 1
-    assert len(lab_gets(cyclotron)) == before + 3                      # each job asked once in the pass, not once per window round
-    run_with(table3, store, cyclotron, now=3010, task="collect")
-    assert len(lab_gets(cyclotron)) == before + 3                      # inside its wait: no calls at all
-    run_with(table3, store, cyclotron, now=3031, task="collect")
-    assert route()["nextPollAt"] == 3031 + 60 and route()["pollBackoffs"] == 2
-    for now in (3200, 3400, 3700, 4200, 5000, 6000):
+    run_with(table3, store, cyclotron, now=first - 1, task="collect")
+    assert len(lab_gets(cyclotron)) == before                                    # not overdue yet: the collect asks nothing
+    run_with(table3, store, cyclotron, now=first, task="collect")
+    assert len(lab_gets(cyclotron)) == before + 3                                # each overdue job asked once
+    pointer = pointer_of(table3, "cjob-0")
+    assert pointer["nextPollAt"] == first + mr.POLL_BACKOFF_FIRST and pointer["pollBackoffs"] == 1
+    assert "nextPollAt" not in route()["combinedJob"]                            # the wait is on the pointer, not the 36 KB route
+    run_with(table3, store, cyclotron, now=first + 10, task="collect")
+    assert len(lab_gets(cyclotron)) == before + 3                                # inside its wait: no calls at all
+    second = first + mr.POLL_BACKOFF_FIRST
+    run_with(table3, store, cyclotron, now=second, task="collect")
+    assert pointer_of(table3, "cjob-0")["nextPollAt"] == second + 2 * mr.POLL_BACKOFF_FIRST and pointer_of(table3, "cjob-0")["pollBackoffs"] == 2
+    now = second
+    for _ in range(12):
+        now = int(pointer_of(table3, "cjob-0")["nextPollAt"])
         run_with(table3, store, cyclotron, now=now, task="collect")
-    assert route()["nextPollAt"] - 6000 == mr.POLL_BACKOFF_MAX          # grows to the cap, never past it
-    assert mr.POLL_BACKOFF_MAX == mr.COLLECT_CADENCE_SECONDS * mr.POLL_BACKOFF_CADENCES
+    assert int(pointer_of(table3, "cjob-0")["nextPollAt"]) - now == mr.POLL_BACKOFF_MAX          # grows to the cap, never past it
 
 
-def test_a_completed_job_is_delivered_and_its_backoff_is_cleared(table3):
+def test_a_completed_job_is_delivered_and_its_pointer_leaves_the_due_index(table3):
     store, cyclotron = waiting_jobs(table3)
-    run_with(table3, store, cyclotron, now=3000, task="collect")
+    run_with(table3, store, cyclotron, now=LATE, task="collect")
     cyclotron.polls_needed = 0
-    run_with(table3, store, cyclotron, now=3100, task="collect")
+    run_with(table3, store, cyclotron, now=LATE + 10_000, task="collect")
     assert set(routing_of(table3).values()) == {"routed"}
-    for n in (101, 102, 103):
+    for n, job in ((101, "cjob-0"), (102, "cjob-1"), (103, "cjob-2")):
         row = table3.items[("MONITOR#hn", f"ROUTE#{n}#000001")]
         assert "combinedJob" not in row
         assert all("nextPollAt" not in job and "pollBackoffs" not in job for job in row["jobs"].values())
+        assert "gsi1pk" not in pointer_of(table3, job) and "nextPollAt" not in pointer_of(table3, job)   # the pointer stays for a late bell, out of the index
 
 
 def test_a_decision_ready_doorbell_bypasses_the_wait_of_the_job_it_names(table3):
     store, cyclotron = waiting_jobs(table3)
-    run_with(table3, store, cyclotron, now=3000, task="collect")
+    run_with(table3, store, cyclotron, now=LATE, task="collect")
     job = table3.items[("MONITOR#hn", "ROUTE#101#000001")]["combinedJob"]["jobId"]
     seen = len(lab_gets(cyclotron))
-    run_with(table3, store, cyclotron, now=3005, task="collect", rung_job_ids=[job])
-    assert [c[1].rsplit("/", 1)[1] for c in lab_gets(cyclotron)[seen:]] == [job]
+    run_with(table3, store, cyclotron, now=LATE + 5, task="collect")
+    assert len(lab_gets(cyclotron)) == seen                                      # the collect leaves a job inside its wait alone
+    bell(table3, store, cyclotron, job, now=LATE + 5)
+    assert [c[1].rsplit("/", 1)[1] for c in lab_gets(cyclotron)[seen:]] == [job]   # the bell asks at once
 
 
 def test_the_per_publication_path_backs_off_the_same_way(table):
     store, cyclotron = setup_router(table)
     cyclotron.pending_polls = 10_000
     go(table, store, cyclotron, now=2000)
-    run_with(table, store, cyclotron, now=3000, task="collect")
-    job = table.items[("MONITOR#hn", "ROUTE#101#000001")]["jobs"]["anth-us"]
-    assert job["nextPollAt"] == 3030
+    run_with(table, store, cyclotron, now=LATE, task="collect")
+    job_id = table.items[("MONITOR#hn", "ROUTE#101#000001")]["jobs"]["anth-us"]["jobId"]
+    assert pointer_of(table, job_id)["nextPollAt"] == LATE + mr.POLL_BACKOFF_FIRST
     seen = len(cyclotron.calls)
-    run_with(table, store, cyclotron, now=3010, task="collect")
+    run_with(table, store, cyclotron, now=LATE + 10, task="collect")
     assert len(cyclotron.calls) == seen
 
 
@@ -3293,7 +3311,7 @@ def test_a_held_monitor_delivers_the_decisions_on_jobs_it_posted_before_the_hold
     store, cyclotron = posted_three(table3)
     hold_after_posting(table3)
     delivery = Delivery()
-    result = run_with(table3, store, cyclotron, now=2300, deliver=delivery, task="collect")
+    result = run_with(table3, store, cyclotron, now=LATE + 200, deliver=delivery, task="collect")
     assert result["status"] == "complete" and result["counts"]["routed"] == 3
     assert set(routing_of(table3).values()) == {"routed"}
     assert sorted({call[1] for call in delivery.calls}) == ["101", "102", "103"] and len(delivery.calls) == 9
@@ -3313,7 +3331,7 @@ def test_a_held_route_pass_settles_what_was_posted_and_never_posts_the_rest(tabl
     store, cyclotron = posted_three(table3)
     hold_after_posting(table3)
     del table3.items[("MONITOR#hn", "ROUTE#103#000001")]["combinedJob"]   # one story was never posted
-    result = run_with(table3, store, cyclotron, now=2300, hold_override=True)
+    result = run_with(table3, store, cyclotron, now=LATE + 200, hold_override=True)
     assert routing_of(table3) == {"DISC#101#000001": "routed", "DISC#102#000001": "routed", "DISC#103#000001": "collected"}
     assert combined_posts(cyclotron) == [] and cyclotron.calls == []   # no decide POST and no feedback POST
     assert result["stoppedBy"] in ("decisions_held", "awaiting")
@@ -3322,7 +3340,7 @@ def test_a_held_route_pass_settles_what_was_posted_and_never_posts_the_rest(tabl
 def test_a_held_monitors_delivery_leaves_feedback_off(table3):
     store, cyclotron = posted_three(table3)
     hold_after_posting(table3)
-    run_with(table3, store, cyclotron, now=2300, task="collect")
+    run_with(table3, store, cyclotron, now=LATE + 200, task="collect")
     delivered = [v for k, v in table3.items.items() if k[1].startswith("DELIV#")]
     assert len(delivered) == 9 and not any("gsi1pk" in row for row in delivered)
     assert [c for c in cyclotron.combined_calls if c[0] == "POST"] == [] and cyclotron.calls == []

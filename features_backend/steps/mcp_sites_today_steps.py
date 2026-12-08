@@ -35,6 +35,16 @@ def answers_today(context):
     StaffReads.today = lambda self, principal, runs=False, **arguments: OVERVIEW if runs else {**OVERVIEW, "rows": [{"title": "Editing"}]}
 
 
+@given("the site's Today has {count:d} items that need attention")
+def many_attention(context, count):
+    overview = {"state": "ready", "day": "2026-12-07", "timeZone": "UTC", "rows": [], "totals": {"runs": 0},
+                "attention": [{"id": f"item-{number}"} for number in range(count)]}
+    client = context.handler.UserPoolClient
+    original = client.graphql
+    client.graphql = lambda self, query, variables=None: {"todayOverview": json.dumps(overview)}
+    context.add_cleanup(lambda: setattr(client, "graphql", original))
+
+
 @when('the editor runs "{command}" on papyrus')
 def run_on_papyrus(context, command):
     ask(context, "papyrus", command=command)
@@ -62,3 +72,22 @@ def today_without_runs(context):
 def named_refused(context):
     ask(context, "sites_list")
     assert context.result["isError"] and context.answer["code"] == "forbidden", context.answer
+
+
+@then("Today lists {shown:d} items that need attention and says there are {total:d}")
+def attention_page(context, shown, total):
+    result = context.answer["result"]
+    assert len(result["attention"]) == shown and result["attentionCount"] == total, result
+
+
+@then("Today gives the token for the next page")
+def attention_token(context):
+    context.token_for_next_page = context.answer["result"]["attentionNextToken"]
+    assert context.token_for_next_page == "10"
+
+
+@then("the next page, read with that token and a limit of {limit:d}, lists the last {shown:d} and gives no token")
+def attention_last_page(context, limit, shown):
+    ask(context, "papyrus", command=f"today --attention-limit {limit} --attention-next-token {context.token_for_next_page}")
+    result = context.answer["result"]
+    assert len(result["attention"]) == shown and result["attention"][0]["id"] == "item-10" and "attentionNextToken" not in result, result

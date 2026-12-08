@@ -3,7 +3,7 @@
   "title": "Render the whole site after a backend deploy",
   "description": "When the backend deploy finishes (new renderer or theme in the content-actions Lambda), run a full render (today: project --all) inside AWS, then the drift check (--reconcile --dry-run, and --reconcile for orphans). Options: a post-deploy step in the build spec, or the content Lambda rendering everything when its bundled site code hash changes. Done: a theme-only PR goes live on anth.us with no manual step, the drift check is clean, and the run's result is visible in the build log.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile"
       }
+    },
+    {
+      "id": "3fa0e24a-bde1-4efe-b616-aff7befef3b0",
+      "author": "home",
+      "text": "Done on develop: feat(projection): post-deploy render with drift check, native 404 headers (PPY-65689b, PPY-14d542) (#204) (7cfffa174).",
+      "created_at": "2026-12-08T21:31:02.811434Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-13T23:09:03.284135Z",
-  "updated_at": "2026-10-20T14:02:44.208435Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:02.934428Z",
+  "closed_at": "2026-12-08T21:31:02.934394Z",
   "right_now_summary": "The team is choosing how to trigger a full site render after each backend deploy.",
   "right_now_updated_at": "2026-10-13T23:09:05.065011Z",
   "custom": {

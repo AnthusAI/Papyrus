@@ -3,7 +3,7 @@
   "title": "Publish reports separate stages: saved, projected, cache invalidated, publicly verified",
   "description": "From an editing session 2026-11-08: papyrus ops content publish wrote the published data but timed out projecting the page; a retry succeeded, and even then CloudFront kept serving the old page. The command should report four separate stages: saved (data), projected (page written), cache invalidated (with the ids and paths), and publicly verified (fetch the live URL and compare, after the invalidation completes or on request). Offer targeted invalidation of the changed page. Builds on PPY-2745c1 (targeted invalidation), PPY-4611d5 (timeout) and PPY-105508 (refresh operations).",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "static-projection"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2597d53b-cbc5-4000-897e-6e72a055673c",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1304 from AnthusAI/feature/PPY-2745c1-publish-stages (14e0118aa).",
+      "created_at": "2026-12-08T21:24:37.908290Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-08T17:09:03.655632Z",
-  "updated_at": "2026-11-08T17:09:03.655704Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:24:38.027473Z",
+  "closed_at": "2026-12-08T21:24:38.027444Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

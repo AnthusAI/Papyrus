@@ -3,17 +3,32 @@
   "title": "Suggest related items once, when a Reference is created or changes, and never on a schedule",
   "description": "Ryan, 2026-11-04: 'We should do ONE check for related items when a Reference is created, and possibly when it's updated, but we should never just keep redoing it over and over and over.' The hourly suggest-backlog schedules were disabled by hand on 2026-11-04 (drift until the template changes). Measured on Machines on Machines: one run wrote 7,153 suggestions, S3 Vectors reached 72,621 requests on 11-03, and later hourly runs wrote nothing while re-reading References to plan.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2d4fb9df-81f4-40cd-886a-a817b1dd7631",
+      "author": "home",
+      "text": "Done on develop: PR #1197 (b853d6a1f) suggests related items once, when a Reference is created or changes.",
+      "created_at": "2026-12-08T21:20:32.547530Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "dedc64a7-861a-4bc1-89c9-6fae54b7e9f3",
+      "author": "home",
+      "text": "Done on develop: PR #1197 (b853d6a1f) suggests related items once, when a Reference is created or changes.",
+      "created_at": "2026-12-08T21:20:49.205097Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-04T21:03:36.852284Z",
-  "updated_at": "2026-11-04T21:03:36.852416Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:49.205393Z",
+  "closed_at": "2026-12-08T21:20:32.661959Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

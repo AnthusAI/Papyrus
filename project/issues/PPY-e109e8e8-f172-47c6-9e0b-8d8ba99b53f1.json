@@ -3,17 +3,25 @@
   "title": "Curation suggestion when a run files nothing",
   "description": "",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-3ccdcbfd-7420-49a5-8aef-d5b41c7e5d7b",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "129a32e6-9768-485e-89b5-1530b73c8f94",
+      "author": "home",
+      "text": "Done on develop: PR #1042 (99368140a) flags a curation suggestion when a run files nothing or drafts that added nothing; its parent PPY-3ccdcb is closed on that PR.",
+      "created_at": "2026-12-08T22:04:50.593258Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-02T07:04:35.032760Z",
-  "updated_at": "2026-11-02T07:04:35.032786Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T22:04:50.719732Z",
+  "closed_at": "2026-12-08T22:04:50.719697Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

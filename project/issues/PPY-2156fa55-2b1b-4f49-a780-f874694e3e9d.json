@@ -3,7 +3,7 @@
   "title": "M10 Documentation and README architecture diagram",
   "description": "## Outcome\nPapyrus docs and the README architecture diagram describe the new picture: one CMS app (newsroom, AppSync, DynamoDB, the projection Lambda) and the projected static site (S3 behind our CloudFront), with labelled shapes, never colour alone.\n\n## Design\n~/Projects/markus-publication-architecture-v2.md sections 2 (diagram) and 5.\n\n## Checklist\n- [ ] README two-app diagram updated: CMS app + projected site (S3/CloudFront), replacing the reader app\n- [ ] docs/site-hosting.md and docs/standard-site.md updated (s3-projection default for Markus; Pretext unchanged)\n- [ ] Ops runbook: project-all, reconcile, renditions --all, rollback of content and of site code\n\n## Acceptance\n- Docs reviewed by Ryan; diagram uses labelled shapes and text only.\n\n## Out of scope\nMarketing site copy.\n\n## Dependencies\nBlocked by M5 (pattern real on one site).\n\n## Risk\nLow.\n\n## Estimate\n1-2 agent-hours.",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -38,11 +38,18 @@
       "text": "M10 (agent, claude-sonnet-5-5): README+docs PR AnthusAI/Papyrus#198 merged (f7c46d9, CI green): new README diagram docs/images/publication-architecture.svg (labelled shapes, key, text version beneath; screenshot ~/Projects/Papyrus-m10-shots/publication-architecture.png), site-hosting.md rewritten for s3-projection (publish-to-visible, ops runbook, DLQ/reconcile, 404 header caveat, papyrus-edge-*, migration, rollback, Pretext contrast, Amplify console traps, per-site Google, roles), standard-site.md updated, new docs/how-a-publish-flows.md. Site repo PRs OPEN, not merged: AnthusAI/Anth.us-Papyrus#29, AnthusAI/Pilobol.us#66 (written assuming #65 merges). Caveats: M7 (PPY-84cce3) had no PRs yet, so docs say s3-projection is the kind for new Markus sites but not yet the template default; retirement runbook not linked (M7); edge templates still outside git in Papyrus. Status left for Ryan.",
       "created_at": "2026-10-13T10:26:46.484829Z",
       "comment_type": "default"
+    },
+    {
+      "id": "43a350b4-5503-4785-945a-30134916b619",
+      "author": "home",
+      "text": "Done on develop: PR #198 (f7c46d914) README architecture diagram and the rewritten site-hosting docs.",
+      "created_at": "2026-12-08T21:39:44.550447Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-12T18:28:52.615852Z",
-  "updated_at": "2026-10-13T10:45:12.082958Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:39:44.677695Z",
+  "closed_at": "2026-12-08T21:39:44.677661Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",

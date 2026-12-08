@@ -85,8 +85,12 @@ papyrus --auth iam system search-document rebuild --kind stories --write
 
 It reads Stories through the head stage index (one partition for each stage, then by id) and References through the curation status index of each corpus (all of the
 site's corpora unless `--corpus-key KEY[,KEY]`), never by scan. Entries pass through the same version guard as the stream, so a rebuild that overlaps the stream never
-replaces a newer entry; the built marker is written last; a second run writes nothing. `--no-text` leaves out captured text. Run it once after the deploy that adds
-the document; until then the four commands (on the CLI and on the hosted tool) answer `unavailable` with that instruction.
+replaces a newer entry; the built marker is written last; a second run writes nothing. `--no-text` leaves out captured text. A deploy that wires the document builds it
+by itself: the post-deploy step (`amplify/functions/search-document/build-on-deploy.ts`, `src/papyrus_content/search_document/ensure.py`) asks the content-actions function
+whether `built.json` exists (one read) and, when it does not, starts this same rebuild there as a background task (15 minutes, the function's longest run). The marker is
+written last, so a build that fails part-way leaves none and is a failure in that function's log and dead letter queue, not a failed deploy; run the command above to build it
+by hand. Once the marker exists nothing runs again for the document except the stream consumer, one entry per change. Until it exists the four commands (on the CLI and on
+the hosted tool) answer `unavailable` with the instruction to run the rebuild.
 
 ## Access
 

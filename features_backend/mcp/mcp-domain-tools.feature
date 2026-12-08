@@ -65,15 +65,21 @@ Feature: Site tools act with the authority of the person behind them
     When the agent accepts the Reference shown on the card
     Then the Reference decision is refused
 
-  Scenario: A tenant-scoped backend that declares one publication offers Reference reads with the decision and rating
+  Scenario: A tenant-scoped backend that declares one publication offers every command whose rows it owns
     Given a staff identity connected to the private site-tools service of a tenant-scoped site that declares one publication
     When the editor lists the site's tools
-    Then the Reference read, decision and rating commands are offered and no assignment, review, evidence or Concept command is
+    Then the Reference, assignment, review, evidence, Concept, knowledge and Story link commands are offered and the help of each group lists them
 
   Scenario: A tenant-scoped backend without the declaration offers no Reference command
     Given a staff identity connected to the private site-tools service of a tenant-scoped site without the declaration
     When the editor lists the site's tools
     Then no Reference command is offered
+    And no assignment, review, evidence, Concept, knowledge or Story link command is offered, and the help and guides stop naming them
+
+  Scenario: An editor reads an Assignment on a backend that declares one publication
+    Given an editor connected to a tenant-scoped site that declares one publication with an Assignment for its own Story
+    When the editor opens that Assignment
+    Then the Assignment is shown
 
   Scenario: An agent rates the Reference shown on a current card
     Given an editor connected to a site with a current Reference

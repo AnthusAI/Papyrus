@@ -122,6 +122,7 @@ def derive_markus_action(arguments: dict) -> dict:
 
 
 PROJECTION_TASK_KEY = "projectionTask"
+SEARCH_DOCUMENT_ENSURE_TASK, SEARCH_DOCUMENT_BUILD_TASK = "search-document-ensure", "search-document-build"   # papyrus_content/search_document/ensure.py
 HOME_PAGE_SNAPSHOT_WORKERS = 8
 # A publish answered before its pages are built (PPY-3acc8d): how long a build waits for a busy site before it leaves its story queued for the
 # lease holder (and Lambda's retry) instead of blocking for the default two minutes; and how long a publish that projects inline waits, so its
@@ -414,6 +415,26 @@ def ensure_default_editorial_policies(client) -> None:
         print(json.dumps({"defaultEditorialPoliciesError": str(error)[:500]}))
 
 
+def run_search_document_ensure() -> dict:
+    """The post-deploy step for the search document (``search_document/ensure.py``): one read of the built marker, and the build started in the background when it is absent."""
+    from papyrus_content.search_document.ensure import ensure_search_document
+    from papyrus_content.search_document.store import SearchDocumentWriter
+
+    result = ensure_search_document(SearchDocumentWriter.from_environment(), lambda task: schedule_projection_task(task, "the search document is not built"))
+    print(json.dumps(result))
+    return result
+
+
+def run_search_document_build(client) -> dict:
+    """Build the search document, as ``papyrus system search-document rebuild --write`` does, when the deploy found it absent."""
+    from papyrus_content.search_document.ensure import build_search_document
+    from papyrus_content.search_document.store import SearchDocumentWriter
+
+    result = build_search_document(client, SearchDocumentWriter.from_environment(), echo=lambda line: print(f"search-document\t{line}"))
+    print(json.dumps(result))
+    return result
+
+
 def run_deploy_render(client) -> dict:
     """The deploy render as the Lambda runs it. This function and what it calls here are one of the entry points of the render's fingerprint
     (``amplify/functions/shared/render-code-hash.mjs``), so a change to them renders the site again and a change to another task does not."""
@@ -679,6 +700,10 @@ def _run_projection_task(task: dict, lambda_context=None) -> dict:
         after_release(publish_jobs_from_environment())
     elif task.get("task") == "deploy-render":
         return run_deploy_render(client)
+    elif task.get("task") == SEARCH_DOCUMENT_ENSURE_TASK:
+        return run_search_document_ensure()
+    elif task.get("task") == SEARCH_DOCUMENT_BUILD_TASK:
+        return run_search_document_build(client)
     elif task.get("task") == READER_SNAPSHOT_TASK:
         return run_reader_snapshot(projection_context(client), client, poll_retirements=task.get("retirementPoll") is True).to_dict()
     elif task.get("task") == HOME_PAGE_SNAPSHOT_TASK:
@@ -1148,7 +1173,8 @@ def agent_request_story_publish_action(arguments: dict, identity: dict, *, clien
     if dynamodb is None:
         import boto3
         dynamodb = boto3.client("dynamodb")
-    return request_publish(client, dynamodb, os.environ.get("PAPYRUS_ITEM_TABLE", ""), os.environ.get("PAPYRUS_REVIEW_REQUEST_TABLE", ""), lineage=lineage, expected=expected, actor="agent:" + identity["sub"])
+    return request_publish(client, dynamodb, os.environ.get("PAPYRUS_ITEM_TABLE", ""), os.environ.get("PAPYRUS_REVIEW_REQUEST_TABLE", ""), lineage=lineage, expected=expected, actor="agent:" + identity["sub"],
+                           single_publication=current_tenant_context().single_publication)
 
 
 def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=None, dynamodb=None) -> dict:
@@ -1243,7 +1269,7 @@ def story_command_action(arguments: dict, event: dict, *, client=None, services=
 # --- end stories group ----------------------------------------------------------------------------------------------------------------------
 
 
-SWEEP_TASKS = frozenset({"all", "deploy-render", PAGE_REFRESH_RERENDER_TASK})   # whole-site renders: their reads are a named sweep, never over budget
+SWEEP_TASKS = frozenset({"all", "deploy-render", PAGE_REFRESH_RERENDER_TASK, SEARCH_DOCUMENT_BUILD_TASK})   # whole-site renders: their reads are a named sweep, never over budget
 
 
 def metered_caller(event: dict) -> tuple[str, bool]:

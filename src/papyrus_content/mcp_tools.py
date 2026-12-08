@@ -262,6 +262,10 @@ class StaffReads(
         if getattr(self.client, "tenant_id", None) and not self.single_publication:
             raise ToolForbidden("References are unavailable without a tenant ownership key.")
 
+    def _rows_lack_owner(self) -> bool:
+        """Whether this backend cannot show that a row with no tenant key is its own: it carries a tenant and has not declared that it serves one publication."""
+        return bool(getattr(self.client, "tenant_id", None)) and not self.single_publication
+
     def _reference_belongs(self, row: dict) -> None:
         """A row stamped for another tenant is never this backend's, whatever the declaration says."""
         tenant = getattr(self.client, "tenant_id", None)
@@ -485,7 +489,7 @@ class StaffReads(
 
     def story_evidence(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)
-        if getattr(self.client, "tenant_id", None):
+        if self._rows_lack_owner():
             raise ToolForbidden("Reference evidence has no tenant ownership key.")
         operation = """query StoryEvidence($subjectStateKey: String!, $limit: Int!, $nextToken: String) {
           listSemanticRelationsBySubjectState(subjectStateKey: $subjectStateKey, limit: $limit, nextToken: $nextToken) {
@@ -576,7 +580,7 @@ class StaffReads(
             from .assignments_commands import operator_assignment_show
 
             return operator_assignment_show(self.client, id)
-        if getattr(self.client, "tenant_id", None):
+        if self._rows_lack_owner():
             raise ToolForbidden("Assignments lack a tenant ownership key.")
         row = self.client.get_record("Assignment", id)
         if row is None or not row.get("itemLineageId"):
@@ -596,7 +600,7 @@ class StaffReads(
         if storyLineageId is None:
             raise InvalidArgument("Missing required argument: storyLineageId.", field="storyLineageId")
         self._story_current(principal, lineageId=storyLineageId)
-        if getattr(self.client, "tenant_id", None):
+        if self._rows_lack_owner():
             raise ToolForbidden("Assignment indexes lack a tenant ownership key.")
         operation = """query StoryAssignments($itemLineageId: ID!, $limit: Int!, $nextToken: String) {
           listAssignmentsByItemLineageAndCreatedAt(itemLineageId: $itemLineageId, limit: $limit, nextToken: $nextToken) {
@@ -650,7 +654,7 @@ class StaffReads(
         subject = review.get("subject") or {}
         if not isinstance(subject, dict):
             raise ValueError("Review subject is invalid.")
-        if getattr(self.client, "tenant_id", None):
+        if self._rows_lack_owner():
             if subject.get("type") != "story" or not subject.get("id"):
                 raise ToolForbidden("Review has no scoped Story.")
             self._story_current(principal, lineageId=subject["id"])
@@ -661,7 +665,7 @@ class StaffReads(
             from .review_requests import get_review
 
             return {"review": get_review(self.client, id)}
-        if getattr(self.client, "tenant_id", None):
+        if self._rows_lack_owner():
             raise ToolForbidden("Reviews lack a tenant ownership key.")
         row = self.client.get_record("ReviewRequest", id)
         if not row:
@@ -676,7 +680,7 @@ class StaffReads(
             return operator_review_answer(self.client, id, decision=decision, feedback=feedback, steer=steer, by=principal.subject if principal.subject not in ("operator", "cli") else None)
         if expectedRevision is None:
             raise InvalidArgument("Missing required argument: expectedRevision.", field="expectedRevision")
-        if getattr(self.client, "tenant_id", None):
+        if self._rows_lack_owner():
             raise ToolForbidden("Reviews lack a tenant ownership key.")
         from .review_requests import answer_review
         from .operator_errors import GraphQLRequestError
@@ -735,7 +739,7 @@ class StaffReads(
                     raise InvalidArgument(f"Missing required argument: {name}.", field=name)
         if raisedBy is not None:
             raise InvalidArgument("Invalid argument: raisedBy. It is only available on the command line.", field="raisedBy")
-        if getattr(self.client, "tenant_id", None):
+        if self._rows_lack_owner():
             raise ToolForbidden("Reviews lack a tenant ownership key.")
         from .review_requests import STATES, read_review, rows_in_state
         if state is not None and state not in STATES:
@@ -886,22 +890,20 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
     try:
         command, argv, body, site = _unified_input(arguments)
         tokens = argv if argv is not None else tokenize(command or "")
-        parsed = parse_command(tokens, body=body, site=site, runnable=lambda verb: _runnable(verb, staff))
+        parsed = parse_command(tokens, body=body, site=site, runnable=lambda verb: _runnable(verb, staff), tool=name)
         if parsed.site is not None and _normal_site(parsed.site) not in staff.site_names:
             names = sorted(staff.site_names)
             raise CommandLineError("unknown_site", f"This server serves {names[0]} only; omit --site." if names else "This server serves one site; omit --site.", "papyrus help")
         if isinstance(parsed, Help):
             return {"ok": True, "result": {"text": render_help(parsed.path, lambda verb: _listed(verb, staff))}}
         if isinstance(parsed, Guide):
-            return {"ok": True, "result": {"topics": guide_topics()} if parsed.topic is None else guide_topic(parsed.topic)}
+            listed = lambda verb: _listed(verb, staff)
+            return {"ok": True, "result": {"topics": guide_topics(listed)} if parsed.topic is None else guide_topic(parsed.topic, listed)}
         verb = parsed.verb
         if verb.lane == OPERATOR_WRITE:
             raise CommandLineError("forbidden", "CLI-only command.", usage_line(verb))
         if verb.lane == SYSTEM_READ and not getattr(staff, "site_admin", False):
             raise CommandLineError("forbidden", f"papyrus {verb.words} is for the site's admin group (admin). Ask an admin, or run it on the command line with operator credentials.", usage_line(verb))
-        if (name == "papyrus") != (verb.access == "read"):
-            other = "papyrus_write" if verb.access == "write" else "papyrus"
-            raise CommandLineError("wrong_tool", f"papyrus {verb.words} {'writes' if verb.access == 'write' else 'reads'}. Run it with {other}.", usage_line(verb))
     except CommandLineError as error:
         return error.envelope()
     try:

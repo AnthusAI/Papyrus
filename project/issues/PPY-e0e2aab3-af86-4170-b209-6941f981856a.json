@@ -3,7 +3,7 @@
   "title": "papyrus today dumps 181 KB (176 unacknowledged attention items), overflowing agent context",
   "description": "## User impact\nCalling `papyrus today` on `papyrus-mom` returned **181,361 bytes (181 KB)** of JSON, overflowing the MCP context threshold and spilling to a file on disk.\n\nBreakdown of the live response:\n- `waiting`: 3,830 bytes (4 items)\n- `rows`: 677 bytes (2 items)\n- `didNotRun`: 518 bytes (3 items)\n- `attention`: **175,585 bytes (176 items)**\n\n## Expected behavior (Product / User acceptance)\n1. Keep `papyrus today` compact by default (~5–10 KB): return `attentionCount` (total count) plus the top N (e.g. 10) most recent or highest-priority `attention` items, with a note/flag (`--attention-limit N` or `--all-attention`) to page through the rest on demand.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -13,9 +13,17 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "474ff7c8-c118-4b80-9b95-268702bfd493",
+      "author": "home",
+      "text": "Fix: https://github.com/AnthusAI/Papyrus/pull/2255",
+      "created_at": "2026-12-08T21:12:59.540829Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-08T20:44:39.110582Z",
-  "updated_at": "2026-12-08T20:44:39.110680Z",
+  "updated_at": "2026-12-08T21:45:51.574142Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

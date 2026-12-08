@@ -70,6 +70,15 @@ def test_papyrus_refuses_a_write_and_names_papyrus_write():
     assert staff.calls == []
 
 
+def test_the_wrong_tool_is_named_before_missing_flags_are():
+    staff = Recorder()
+    answer = run(staff, "papyrus", command="stories set-rating story-1 --stars 3")
+    assert answer["error"]["code"] == "wrong_tool" and "Run it with papyrus_write." in answer["error"]["message"]
+    assert run(staff, "papyrus_write", command="stories show")["error"]["code"] == "wrong_tool"
+    assert run(staff, "papyrus", command="stories set-rating story-1")["error"]["code"] == "wrong_tool"
+    assert staff.calls == []
+
+
 def test_papyrus_write_refuses_a_read_and_names_papyrus():
     answer = run(Recorder(), "papyrus_write", command="stories show s1")
     assert (answer["error"]["code"], answer["error"]["message"]) == ("wrong_tool", "papyrus stories show reads. Run it with papyrus.")
@@ -288,3 +297,14 @@ def test_the_card_commands_list_only_what_the_site_runs():
     offered = meta["papyrus"]["availableCommands"]
     assert "references approve" not in offered and "reviews answer" not in offered and "stories list-evidence" not in offered
     assert {"stories show", "references reject", "stories set-rating"} <= set(offered)
+
+
+def test_a_guide_is_listed_and_served_only_where_the_site_offers_the_commands_it_teaches():
+    staff = Recorder()
+    staff.available_commands = frozenset(words for words in staff.available_commands if not words.startswith("reviews "))
+    listed = {topic["name"] for topic in run(staff, "papyrus", command="guide --list")["result"]["topics"]}
+    assert "answer-reviews" not in listed and {"getting-started", "curate-references", "revise-story"} <= listed
+    refused = run(staff, "papyrus", command="guide answer-reviews")
+    assert refused["error"]["code"] == "unavailable" and refused["error"]["usage"] == "papyrus guide --list"
+    assert run(staff, "papyrus", command="guide curate-references")["result"]["topic"] == "curate-references"
+    assert run(Recorder(), "papyrus", command="guide answer-reviews")["result"]["topic"] == "answer-reviews"

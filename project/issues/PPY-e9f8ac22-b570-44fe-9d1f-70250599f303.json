@@ -3,7 +3,7 @@
   "title": "stories save-version drops MediaAsset rows, so versioned articles with images cannot publish",
   "description": "save_story_version creates a new Item id without MediaAsset rows; publish fails image-missing. Fix: copy MediaAsset rows for local images from the most recent earlier version that has them.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,13 +15,20 @@
       "id": "c38f2b9f-753c-441f-bf26-f7a8c9ce6536",
       "author": "claude",
       "text": "Moved back from in progress in the sweep: no merged work found for this record and no activity since 2026-10-31; paused, not being worked on.",
-      "created_at": "2026-11-20T13:52:20.000000Z",
+      "created_at": "2026-11-20T13:52:20Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "23b36c39-50f0-4bba-844f-1705a9c0edd6",
+      "author": "home",
+      "text": "Done on develop: 2bd18b72a (fix: stories save-version carries image media rows to the new version), with the tenant path fixes in #1359 and #1192.",
+      "created_at": "2026-12-08T21:47:09.797170Z",
       "comment_type": "default"
     }
   ],
   "created_at": "2026-10-31T13:12:07.440767Z",
-  "updated_at": "2026-11-20T13:52:20.000000Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:47:09.921162Z",
+  "closed_at": "2026-12-08T21:47:09.921116Z",
   "agent": {
     "platform": "claude_code",
     "model": "Claude Opus 5.5",

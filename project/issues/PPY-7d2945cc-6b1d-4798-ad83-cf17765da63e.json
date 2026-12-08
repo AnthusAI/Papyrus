@@ -3,7 +3,7 @@
   "title": "StoryVariation data model",
   "description": "Model, index, Python offer/list/decide, Gherkin, docs. Branch feat/story-variation-model. Nothing writes or shows variations yet.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Merged to develop in PR 1043. Reaches sites at the next batch bump.",
       "created_at": "2026-11-02T13:41:56.352747Z",
       "comment_type": "default"
+    },
+    {
+      "id": "4baaa0bf-b158-470c-99d3-a64e20999da0",
+      "author": "home",
+      "text": "Done on develop: PR #1043 (a0e3255b7) adds the StoryVariation data model (comment: merged to develop).",
+      "created_at": "2026-12-08T21:51:47.478125Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-02T13:41:30.553314Z",
-  "updated_at": "2026-11-02T13:41:56.353387Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:51:47.602844Z",
+  "closed_at": "2026-12-08T21:51:47.602803Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

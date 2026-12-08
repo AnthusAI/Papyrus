@@ -3,7 +3,7 @@
   "title": "papyrus (read tool) validates missing flags before rejecting [write] commands with wrong_tool",
   "description": "## User impact\nCalling `papyrus(command=\"stories set-rating item-gaming-roblox-build-tests-playability --stars 3\")` returned:\n\n`{\"ok\": false, \"error\": {\"code\": \"missing_argument\", \"message\": \"Missing --version-id.\", \"usage\": \"papyrus stories set-rating ...\"}}`\n\ninstead of `wrong_tool` telling the agent to use `papyrus_write`. An agent will add `--version-id` and retry on `papyrus`, wasting a turn before finally being told to switch to `papyrus_write`.\n\nBy contrast, `papyrus_write(command=\"stories show ...\")` correctly returned `wrong_tool` immediately.\n\n## Expected behavior (Product / User acceptance)\n1. Check the read/write tool boundary **before** validating command flags so any `[write]` command sent to `papyrus` immediately returns `{\"code\": \"wrong_tool\", \"message\": \"... writes. Run it with papyrus_write.\", \"usage\": \"...\"}`.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,9 +12,17 @@
     "mcp"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e4c82f08-03fa-49ec-8522-0e8a58ca8cfa",
+      "author": "home",
+      "text": "Fix: https://github.com/AnthusAI/Papyrus/pull/2254",
+      "created_at": "2026-12-08T21:12:58.902361Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-08T20:44:39.328483Z",
-  "updated_at": "2026-12-08T20:44:39.328576Z",
+  "updated_at": "2026-12-08T21:45:51.700513Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

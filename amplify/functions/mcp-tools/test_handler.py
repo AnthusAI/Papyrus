@@ -115,13 +115,15 @@ def _tenant_tools(monkeypatch, *, decisions, declared):
     return _available(monkeypatch, tenant="account-one", decisions=decisions, declared=declared)
 
 
-def test_tenant_backend_that_declares_one_publication_offers_reference_reads_decision_and_rating_only(monkeypatch):
+def test_tenant_backend_that_declares_one_publication_offers_the_reference_and_unkeyed_commands(monkeypatch):
     names = _tenant_tools(monkeypatch, decisions=True, declared=True)
     assert REFERENCE_COMMANDS <= names
     reference_words = {"references show", "references search", "references list", "references approve", "references reject", "references set-rating",
                        "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept", "references link-reference", "references read-text"}
     assert not {name for name in names if name.startswith("references ")} - reference_words
-    assert not names & {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories list-evidence"}
+    assert {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories list-evidence"} <= names
+    undeclared = _tenant_tools(monkeypatch, decisions=True, declared=False)
+    assert not undeclared & {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories list-evidence"}
 
 
 def test_tenant_backend_that_declares_one_publication_without_the_switch_offers_reference_reads_only(monkeypatch):
@@ -162,11 +164,13 @@ def _available(monkeypatch, *, tenant=None, decisions=False, declared=False):
     return set(seen[0].available_commands)
 
 
-def test_knowledge_tools_are_withheld_on_a_tenant_backend(monkeypatch):
+def test_knowledge_tools_are_withheld_on_a_tenant_backend_unless_it_declares_one_publication(monkeypatch):
     assert KNOWLEDGE_COMMANDS <= _available(monkeypatch)
-    for decisions, declared in ((False, False), (True, False), (True, True)):
+    for decisions, declared in ((False, False), (True, False)):
         names = _available(monkeypatch, tenant="account-one", decisions=decisions, declared=declared)
         assert not names & KNOWLEDGE_COMMANDS, (decisions, declared)
+    for decisions in (False, True):
+        assert KNOWLEDGE_COMMANDS <= _available(monkeypatch, tenant="account-one", decisions=decisions, declared=True)
     assert "references read-text" not in _available(monkeypatch, tenant="account-one", decisions=True, declared=False)
     assert "references read-text" in _available(monkeypatch, tenant="account-one", decisions=False, declared=True)
 

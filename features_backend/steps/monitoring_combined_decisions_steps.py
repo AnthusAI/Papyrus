@@ -15,7 +15,7 @@ def route_of(context):
     return context.table_.items[ROUTE]
 
 
-def run(context, now=2000):
+def run(context, now=tr.LATE):
     context.result = tr.go(context.table_, context.store, context.cyclotron, now=now, deliver=context.delivery)
 
 
@@ -233,7 +233,7 @@ def step_swept(context):
 @when("the lab recovers and the router sweeps after the back-off")
 def step_recovers(context):
     context.cyclotron.combined_poll_override = None
-    run(context, now=2000 + tr.mr.REFUSAL_BACKOFF_FIRST + 1)
+    run(context, now=tr.LATE + tr.mr.REFUSAL_BACKOFF_FIRST + 1)
 
 
 @then("the story is not an error")
@@ -243,12 +243,12 @@ def step_not_error(context):
 
 @then("the story records when it will be asked again")
 def step_asked_again(context):
-    assert route_of(context)["nextAttemptAt"] == 2000 + tr.mr.REFUSAL_BACKOFF_FIRST
+    assert route_of(context)["nextAttemptAt"] == tr.LATE + tr.mr.REFUSAL_BACKOFF_FIRST
 
 
 @when("the router sweeps the collected story again")
 def step_sweep_again(context):
-    run(context, now=2200)
+    run(context, now=tr.LATE + 100)
 
 
 @then("the earlier run's job is polled")
@@ -368,7 +368,7 @@ def step_change_set(context):
     key = ("MONITOR#hn", "CONFIG#router")
     config = context.table_.items[key]
     context.table_.put_item({**config, "publications": config["publications"][:2]})
-    run(context, now=3000)
+    run(context, now=tr.LATE + 2 * tr.mr.DECISION_OVERDUE_SECONDS)   # the job posted at LATE is overdue by then
 
 
 @then("the stored job is polled and collected")

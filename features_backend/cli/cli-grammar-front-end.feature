@@ -17,7 +17,7 @@ Feature: The papyrus command line runs the papyrus grammar
 
   Scenario: A command's help shows its usage, flags and examples
     When the person types "papyrus today --help"
-    Then the first line of the CLI output is "papyrus today [--day VALUE] [--time-zone VALUE] [--runs]"
+    Then the first line of the CLI output is "papyrus today [--day VALUE] [--time-zone VALUE] [--runs] [--attention-limit N] [--attention-next-token VALUE]"
     And the CLI output says it reads only, and shows the flags and an example
 
   Scenario: A group that has left the old commands says where its commands went

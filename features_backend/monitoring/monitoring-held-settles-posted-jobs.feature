@@ -3,6 +3,8 @@ Feature: A held monitor settles the Cyclotron jobs it already posted
   hold are still running or finished at the Cyclotron, and their decisions belong in the newsroom as References. So hold with a cyclotron
   block means "settle only": the collector, the Decision Ready doorbell and the job pointer backfill work for it exactly as for a
   Cyclotron monitor, and nothing else runs. Hold with no cyclotron block means the monitor has no Cyclotron at all and nothing changes.
+  A job the lab has ended (failed, or reconciled by its operators) will never answer, and a held monitor cannot post it again, so the story
+  it belongs to ends refused with the lab's code, the job stays on the story marked ended, and nothing asks the lab about it again.
 
   Scenario: A held monitor delivers a decision on a job it posted before the hold
     Given a monitor that posted three Cyclotron jobs and then was held
@@ -53,3 +55,24 @@ Feature: A held monitor settles the Cyclotron jobs it already posted
   Scenario: Hold with an invalid cyclotron block is refused
     When a router config that holds decisions with a cyclotron endpoint outside execute-api is validated
     Then validation refuses the config
+
+  Scenario: A job the lab ended is recorded once and the story ends refused
+    Given a held monitor with combined jobs on two stories and per-publication jobs on the third
+    And the lab has ended every one of those jobs
+    When the held monitor's collect task runs once the jobs are overdue
+    Then each of the three stories ended refused with the lab's code
+    And the ended jobs stay on the stories with that code
+    And the run summary counts three refused stories
+
+  Scenario: An ended job is never asked about again
+    Given a held monitor with combined jobs on two stories and per-publication jobs on the third
+    And the lab has ended every one of those jobs
+    And the held monitor's collect task has run once the jobs were overdue
+    When the held monitor's collect task runs again a day later
+    Then the held monitor made no call to the Cyclotron
+
+  Scenario: A live monitor drops a job the lab ended and does not ask about it again
+    Given a monitor that posted three Cyclotron jobs and the lab has ended them as failed
+    When the collect task runs once the jobs are overdue
+    Then every story has dropped its job and counted the attempt
+    And the collect task runs again and the lab is not asked

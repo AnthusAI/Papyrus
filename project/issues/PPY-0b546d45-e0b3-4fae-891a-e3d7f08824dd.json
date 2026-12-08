@@ -3,7 +3,7 @@
   "title": "Optional backend features default to off, and synth fails when one lacks its prerequisites",
   "description": "From Humorus HUM-4bca14. PAPYRUS_ENABLE_CONSOLE_RESPONDER defaulted to ON when unset, pulling in a container image the package does not build (ECR ImageNotFoundException at asset publish). Slack, inbound email and storage backups are the same kind of opt-in feature. Ryan 2026-11-12: no workarounds, no fallbacks; change the default itself and make papyrus-infra synth fail clearly (naming the flag and what is missing). The scaffold (PPY-f30ad5) writes the four flags explicitly.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,25 @@
       "text": "PR (branch feature/optional-features-off). Checked every live site's own papyrus.config.ts first: Anth.us, Threat Intelligence, Distinctive, Shipped and Machines on Machines set all four features explicitly to false (the features entry wins), so none loses a feature. p.apyr.us and Pilobolus set all four in site.json (backups true on p.apyr.us). DataParade's site.json sets none of them and I found no local papyrus.config.ts for it: Ryan or its owner should confirm it does not use the responder. Removed: the Amplify build auto-setting PAPYRUS_CONSOLE_RESPONDER_ALLOW_LOCAL_BUILD (amplify.yml and site-backend.ts) and the legacy-pipeline defaults.",
       "created_at": "2026-11-12T12:26:33.793229Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d13a9021-cdd5-439d-a86a-876d0c5e0746",
+      "author": "home",
+      "text": "Done on develop: e74723ee7 optional backend features are off unless a site turns them on, and synth fails when one lacks its prerequisites.",
+      "created_at": "2026-12-08T21:20:38.884230Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "0bcbf73f-277f-4f1b-ae16-e6e755518903",
+      "author": "home",
+      "text": "Done on develop: e74723ee7 optional backend features are off unless a site turns them on, and synth fails when one lacks its prerequisites.",
+      "created_at": "2026-12-08T21:20:52.850164Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:26:25.238695Z",
-  "updated_at": "2026-11-12T12:26:33.793435Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:52.850444Z",
+  "closed_at": "2026-12-08T21:20:38.999487Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -128,7 +128,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     # --- CLI front end (PPY-6326a5 slice): reached by their words ---
     _command("sites", "list", STAFF, "sites_list", "List the sites you can work on, with your role on each."),
     _command("today", "show", STAFF, "today", "What needs a person today, what the agents did and what it cost.", {},
-             {"day": STRING, "timeZone": STRING, "runs": {"type": "boolean"}}),
+             {"day": STRING, "timeZone": STRING, "runs": {"type": "boolean"}, "attentionLimit": {"type": "integer", "minimum": 1, "maximum": 200}, "attentionNextToken": STRING}),
     # --- stories group (PPY-617c64, PPY-802c06): grammar-only commands; the others of the group keep their names ---
     _command("stories", "create", STAFF, "story_create", "Create a Story.", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "update", STAFF, "story_update", "Change a Story's title, subtitle, blurb, slug, section or type in a new version.", REVISION,

@@ -3,17 +3,25 @@
   "title": "Papyrus MCP image tools, generated from the shared operations",
   "description": "The MCP image tools, one per shared image operation, generated from the single operation table, forwarding with the caller's own identity so authorization matches the CLI and the newsroom. Depends on the hosted MCP server (PPY-2bc3e8, PR 1244) merging; its story_save_draft refuses drafts with images, so applying an image through MCP needs the image-safe conditional Story save. Design: project/wiki/image-toolchain.md (sections 3 and 9, PR 8).",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-5c9e9a69-b793-4e6b-b748-a8df631a16d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e54eef09-ec4a-4e62-a09d-38744588950e",
+      "author": "home",
+      "text": "Done on develop: the MCP image tools exist, generated from the shared image operation table (#1285 090aa3901, #2210 9234d1016); the single child PPY-8ea0f1 is closed.",
+      "created_at": "2026-12-08T21:46:32.047278Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-07T18:38:52.771976Z",
-  "updated_at": "2026-11-07T18:38:52.772003Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:46:32.171337Z",
+  "closed_at": "2026-12-08T21:46:32.171300Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
