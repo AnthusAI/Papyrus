@@ -9,6 +9,7 @@ from . import editorial_checks as editorial
 from .guidelines.fakes import FakeBackend as GuidelineBackend, FakeFiles
 from .guidelines.handlers import with_client
 from .images.profile_fakes import FakeBackend as ImageBackend
+from .editorial_checks import StaleLanguageSettings
 from .mcp_tools import InvalidArgument, Principal, StaleRevision, StaffReads, ToolError, ToolForbidden
 
 PERSON = Principal("staff", "Ada Admin", is_agent=False)
@@ -111,7 +112,7 @@ class SiteStore:
 
     def put_settings(self, values, *, exists, expected_updated_at=None):
         if self.stale or (expected_updated_at is not None and self.row and expected_updated_at != self.row["updatedAt"]):
-            raise StaleRevision("The language settings changed. Read them again and retry.")
+            raise StaleLanguageSettings("The language settings changed. Read them again and retry.")
         self.puts.append({"values": values, "expected": expected_updated_at})
         self.row = {"id": "settings", "settings": json.dumps(values), "updatedAt": "2026-12-08T00:00:00Z"}
 

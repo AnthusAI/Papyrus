@@ -33,6 +33,7 @@ from .editorial_checks import (
     PUBLICATION_SCOPE,
     GraphQLEditorialStore,
     Services,
+    StaleLanguageSettings,
     check_draft,
     ensure_default_policies,
     import_starter_pack,
@@ -261,11 +262,9 @@ def language_edit(store, edit: dict[str, Any], *, dry_run: bool = False, counts=
     (TAG -> {segment: translated}) and ``auto`` (``enabled``, ``automation``, ``publish``). With ``expected_revision`` the write holds only while the stored
     settings still have that revision (``settings_revision``): a settings row that changed since raises ``StaleRevision``. ``counts`` says how many Stories are
     translated into the languages being disabled (default: read from the site). Returns the resulting settings and what changed; nothing is printed."""
-    from .mcp_tools import StaleRevision
-
     revision = settings_revision(store)
     if expected_revision is not None and expected_revision != revision:
-        raise StaleRevision("The language settings changed. Read them again and retry.")
+        raise StaleLanguageSettings("The language settings changed. Read them again and retry.")
     before = settings_from(store)["languages"]
     checked_serving(before)   # a stored setting that breaks a rule is said first; edits are checked on top of it
     enable, disable = list(edit.get("enable") or []), list(edit.get("disable") or [])

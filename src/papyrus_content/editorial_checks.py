@@ -251,6 +251,10 @@ def put_languages(store: EditorialStore, languages: dict[str, Any], expected_upd
     store.put_settings({**stored, "languages": languages}, exists=row is not None, **({"expected_updated_at": expected_updated_at} if expected_updated_at is not None else {}))
 
 
+class StaleLanguageSettings(ValueError):
+    """The language settings changed since the revision the caller read (``papyrus guidelines list-languages``). The tools function turns it into a stale revision."""
+
+
 class EditorialChecksDisabled(ValueError):
     """The publication turned editorial checks off in its stored settings."""
 
@@ -925,14 +929,12 @@ class GraphQLEditorialStore:
 
     def put_settings(self, values: dict[str, Any], *, exists: bool, expected_updated_at: str | None = None) -> None:
         """Store the settings. With ``expected_updated_at`` the update is one conditional write that holds only while the row still has that ``updatedAt``;
-        a row that changed since raises ``StaleRevision``."""
+        a row that changed since raises ``StaleLanguageSettings``."""
         payload = {"input": self._stamped({"id": SETTINGS_ID, "settings": json.dumps(values)})}
         if not (exists and expected_updated_at is not None):
             self._execute(UPDATE_SETTINGS if exists else CREATE_SETTINGS, payload)
             return
-        from .mcp_tools import StaleRevision
-
-        stale = StaleRevision("The language settings changed. Read them again and retry.")
+        stale = StaleLanguageSettings("The language settings changed. Read them again and retry.")
         try:
             result = self._execute(UPDATE_SETTINGS_IF, {**payload, "condition": {"updatedAt": {"eq": expected_updated_at}}})
         except Exception as error:   # noqa: BLE001 - only a failed condition is an answer

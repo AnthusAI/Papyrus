@@ -123,6 +123,7 @@ class StaffGuidelineCommands(_Operations):
     def guideline_set_languages(self, principal, *, expectedRevision: str, enable: str | None = None, disable: str | None = None, setPublic: str | None = None,
                                 setPrefix: str | None = None, setSlug: str | None = None, setSegment: str | None = None, auto: str | None = None,
                                 autoAutomation: str | None = None, autoPublish: str | None = None, dryRun: bool | None = None) -> dict:
+        from .editorial_checks import StaleLanguageSettings
         from .editorial_commands import _tags, language_edit, parse_segment_values, parse_tag_values, translation_counts
 
         try:
@@ -132,6 +133,8 @@ class StaffGuidelineCommands(_Operations):
                     "auto": {key: value for key, value in (("enabled", _on_off(auto)), ("automation", autoAutomation), ("publish", _on_off(autoPublish))) if value is not None}}
             return language_edit(self._services().store, edit, dry_run=bool(dryRun), expected_revision=expectedRevision,
                                  counts=lambda tags: translation_counts(tags, self.client))
+        except StaleLanguageSettings as error:
+            raise _errors().StaleRevision(str(error)) from error
         except ValueError as error:
             if isinstance(error, _errors().ToolError):
                 raise
