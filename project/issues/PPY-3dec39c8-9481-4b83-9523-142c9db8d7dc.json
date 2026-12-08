@@ -20,10 +20,17 @@
       "text": "In progress 2026-12-07: fix on branch fix/PPY-3dec39-mcp-refresh-resource. Refresh no longer requires the RFC 8707 resource (defaults to the grant's resource; a different one is still refused). Public clients may send client_secret=\"\" or HTTP Basic with an empty secret (golang.org/x/oauth2's first try). 400s now carry error_description. Tests and 2 Gherkin scenarios added; mcpOAuth profile 20/20 pass. Closes when Antigravity stays connected past the 15-minute token expiry on MoM.",
       "created_at": "2026-12-07T22:58:36.132901Z",
       "comment_type": "default"
+    },
+    {
+      "id": "282c5704-eb73-42b3-8895-4e67934854d0",
+      "author": "home",
+      "text": "Released 2026-12-08 in Papyrus 5.174.5, live on MoM (Amplify job 196 succeeded 00:30). Awaiting Ryan's verification in Antigravity; closes after that.",
+      "created_at": "2026-12-08T00:30:51.461194Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:12.715552Z",
-  "updated_at": "2026-12-07T22:58:36.133267Z",
+  "updated_at": "2026-12-08T00:30:51.461639Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

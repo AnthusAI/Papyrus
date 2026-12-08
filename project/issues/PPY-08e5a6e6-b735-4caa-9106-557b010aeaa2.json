@@ -19,10 +19,17 @@
       "text": "Fixed in branch fix/mcp-tool-acceptance-bugs. stories_show now returns slug, section, urlPath, dek, subtitle, blurb, authors, publishedAt and frontMatter, plus linked References (title, role, citation key) and Concepts where References are readable (not on a backend shared between publications; then links is null with a note). Tests: mcp_story_tools_test.py (show tests), feature scenario 'A Story card carries its editorial metadata and links'. Left in progress until verified live.",
       "created_at": "2026-12-07T23:08:00.072659Z",
       "comment_type": "default"
+    },
+    {
+      "id": "015a8223-9013-4244-afad-e73b0f2a0f46",
+      "author": "home",
+      "text": "Released 2026-12-08 in Papyrus 5.174.5, live on MoM (Amplify job 196 succeeded 00:30). Awaiting Ryan's verification in Antigravity; closes after that.",
+      "created_at": "2026-12-08T00:30:51.982646Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:13.863666Z",
-  "updated_at": "2026-12-07T23:08:00.072945Z",
+  "updated_at": "2026-12-08T00:30:51.982962Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

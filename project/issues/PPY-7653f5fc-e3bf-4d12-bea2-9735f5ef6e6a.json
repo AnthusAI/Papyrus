@@ -19,10 +19,17 @@
       "text": "Fixed in branch fix/mcp-tool-acceptance-bugs. stories_search now queries the existing version-state index (listItemsByVersionStateAndUpdatedAt) newest change first and filters in code, looping until limit matches are found or the data runs out, so no empty page carries a nextToken. Case-insensitive across title, headline, dek, subtitle, blurb and body (matchedIn names the fields); spiked and retired excluded unless includeInactive=true. Limitation: no new index; a rare phrase on a big site still reads many rows, a real search index is the proper fix. Tests: src/papyrus_content/mcp_story_tools_test.py (search tests), features_backend/mcp/mcp-domain-tools.feature search scenarios. Left in progress until verified live.",
       "created_at": "2026-12-07T23:07:59.653474Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e17939dc-f9d7-4a95-87d5-edb17b9710d8",
+      "author": "home",
+      "text": "Released 2026-12-08 in Papyrus 5.174.5, live on MoM (Amplify job 196 succeeded 00:30). Awaiting Ryan's verification in Antigravity; closes after that.",
+      "created_at": "2026-12-08T00:30:51.852901Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:12.932993Z",
-  "updated_at": "2026-12-07T23:07:59.654017Z",
+  "updated_at": "2026-12-08T00:30:51.853215Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

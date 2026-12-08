@@ -19,10 +19,17 @@
       "text": "Fixed in branch fix/mcp-tool-acceptance-bugs. Tool failures now raise typed errors written in mcp_tools.py (NotFound, InvalidArgument naming the field, StaleRevision, ToolForbidden) and the hosted handler returns their codes not_found, invalid_argument, stale_revision, forbidden with the safe message (e.g. Story 'x' was not found). Unclassified ValueErrors still return a generic invalid_request and are never echoed, so no ARNs, secrets or traces leak. Tests: mcp_story_tools_test.py, amplify/functions/mcp-tools/test_handler.py (new error tests), feature scenario 'A tool refusal says what was wrong'. Left in progress until verified live.",
       "created_at": "2026-12-07T23:08:00.471820Z",
       "comment_type": "default"
+    },
+    {
+      "id": "a439558b-dc4d-4f5a-9b5c-76c3ec204af1",
+      "author": "home",
+      "text": "Released 2026-12-08 in Papyrus 5.174.5, live on MoM (Amplify job 196 succeeded 00:30). Awaiting Ryan's verification in Antigravity; closes after that.",
+      "created_at": "2026-12-08T00:30:52.383354Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:13.647203Z",
-  "updated_at": "2026-12-07T23:08:00.472027Z",
+  "updated_at": "2026-12-08T00:30:52.383669Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
