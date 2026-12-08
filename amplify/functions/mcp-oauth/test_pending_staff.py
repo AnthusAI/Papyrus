@@ -75,3 +75,14 @@ def test_an_ineligible_person_gets_no_code_and_the_pending_request_is_spent():
     w.grants.pending_provider_complete(handle, started["provider_state"], "upstream-code")
     with pytest.raises(g.InvalidGrant): w.grants.pending_approve(handle, kind="staff")
     assert row(w, handle)["status"] == "consumed" and w.cognito.revoked, "the provider credential obtained is retired"
+
+
+def test_an_approval_without_the_staff_provider_is_refused_and_logged():
+    w = World()
+    handle, started = pending(w)
+    w.grants.pending_provider_complete(handle, started["provider_state"], "upstream-code")
+    lines = []
+    bare = g.Grants(w.store, w.grants.origin, audit=lines.append, staff=None, clock=w.grants.clock)
+    with pytest.raises(g.InvalidGrant):
+        bare.pending_approve(handle, kind="staff")
+    assert {"stage": "issue_staff", "outcome": "unavailable"}.items() <= next(line for line in lines if line["stage"] == "issue_staff").items()

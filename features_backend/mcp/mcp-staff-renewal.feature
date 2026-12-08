@@ -67,3 +67,9 @@ Feature: Renew a connected staff identity
     Given a site with no staff provider configured
     When a connection is approved from the browser session
     Then it ends at the browser token's expiry and renewable staff connections are refused
+
+  Scenario: Approving a newsroom sign-in redeems it with the staff provider
+    Given a person has signed in to the newsroom for a connection that is waiting for approval
+    When they allow the connection
+    Then the grant service is started with the staff provider for the approval
+    And the host is given an authorization code

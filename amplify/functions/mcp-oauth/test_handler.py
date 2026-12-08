@@ -136,3 +136,26 @@ def test_grant_decisions_are_logged_as_json_lines_without_secrets(monkeypatch, c
     text = json.dumps(lines)
     for secret in (issued['code'], issued['code'].split('.')[0], created['handle'], 'secret-access-fixture', 'secret-id-fixture', 'A' * 43):
         assert secret not in text
+
+
+def test_approving_a_renewable_staff_sign_in_reaches_the_staff_provider(monkeypatch):
+    """pending_approve redeems the escrowed provider code, so the handler must start it with the staff provider, as it does verify and refresh."""
+    for key, value in {'MCP_ORIGIN': 'https://cms.example', 'MCP_GRANT_TABLE': 'table', 'MCP_KMS_KEY': 'key'}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(handler.boto3, 'client', lambda service: Mock())
+    monkeypatch.setattr(handler, 'DynamoGrantStore', lambda *args: Mock())
+    seen = {}
+
+    class Recorder:
+        def __init__(self, store, origin, *, audit, staff):
+            seen['staff'] = staff
+
+        def pending_approve(self, handle, *, kind, principal, upstream_expiry):
+            return {'code': 'issued'}
+
+    upstream = object()
+    monkeypatch.setattr(handler, 'staff_upstream', lambda: upstream)
+    monkeypatch.setattr(handler, 'Grants', Recorder)
+    assert handler.handler({'operation': 'pending_approve', 'handle': 'a' * 43 + '.' + 'b' * 43, 'kind': 'staff'}, None) == {'code': 'issued'}
+    assert seen['staff'] is upstream
+    assert set(handler.STAFF_OPERATIONS) >= {'verify', 'refresh', 'revoke', 'issue_staff', 'pending_approve'}

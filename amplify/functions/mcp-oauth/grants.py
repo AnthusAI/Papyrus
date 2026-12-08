@@ -151,6 +151,7 @@ class Grants:
                          upstream_code: str, upstream_verifier: str, nonce: str) -> str:
         """Exchange the upstream authorization code here, so no upstream credential ever reaches the host or the CMS, and open a staff grant."""
         if self.staff is None:
+            self.audit("issue_staff", "unavailable", transaction_id)   # this service was started without the staff provider
             raise InvalidGrant()
         now = int(self.clock())
         if (resource != self.origin + "/api/mcp" or not client or not redirect or not nonce or not upstream_code
