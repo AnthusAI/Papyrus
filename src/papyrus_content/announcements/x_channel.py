@@ -53,7 +53,10 @@ class XChannel:
     def submit(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
         if row["channel"] != CHANNEL:
             raise RecordError(f"{row['id']} is a {row['channel']} Delivery; this is the x channel.")
-        self.broadcaster.submit(account_id=row["accountId"], event_id=event_id, text=text, url=link_of(text))
+        image = row.get("shareImage")
+        required = row.get("shareImageRequired") is True
+        self.broadcaster.submit(account_id=row["accountId"], event_id=event_id, text=text, url=link_of(text),
+                                image=image if isinstance(image, Mapping) else None, image_required=required)
 
     def delivery(self, event_id: str) -> Answer | None:
         view = self.broadcaster.delivery(event_id)

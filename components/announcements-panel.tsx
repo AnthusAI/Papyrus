@@ -163,8 +163,12 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     return { kind: "ok", text: "Secret saved. It is stored encrypted and will not be shown again." };
   });
 
-  const connect = (referenceReads = false) => act("connect", async () => {
-    const begun = await api<{ authorizeUrl: string; state: string }>("announcementsXBegin", { redirectUri: callback, ...(referenceReads ? { referenceReads: true } : {}) });
+  const connect = (referenceReads = false, mediaWrite = false) => act("connect", async () => {
+    const begun = await api<{ authorizeUrl: string; state: string }>("announcementsXBegin", {
+      redirectUri: callback,
+      ...(referenceReads ? { referenceReads: true } : {}),
+      ...(mediaWrite ? { mediaWrite: true } : {}),
+    });
     if (isFailure(begun)) return { kind: "problem", text: failureText(begun) };
     if (isDemo) {
       await api("announcementsXComplete", { code: "demo", state: begun.state, redirectUri: callback });
@@ -352,6 +356,11 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
             {(!status.scopes.includes("bookmark.read") || !status.scopes.includes("like.read")) && !isDemo ? (
               <button type="button" className="announcements__button" disabled={disabled} onClick={() => void connect(true)}>
                 Allow bookmark and like reads
+              </button>
+            ) : null}
+            {!status.scopes.includes("media.write") && isAdmin && !isDemo ? (
+              <button type="button" className="announcements__button" disabled={disabled} onClick={() => void connect(false, true)}>
+                Allow native cover uploads
               </button>
             ) : null}
             <button type="button" className="announcements__button" disabled={disabled} onClick={() => void disconnect()} data-announcements-disconnect><Unplug aria-hidden="true" size={16} /> Disconnect</button>
@@ -620,6 +629,18 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
             ))}
           </tbody>
         </table>
+        <label className="announcements__field announcements__field--narrow">
+          <span>Media upload price (US dollars, only if confirmed)</span>
+          <input aria-label="Media upload price" type="number" min="0" step="any" inputMode="decimal" value={draft.prices.mediaUpload ?? ""} disabled={disabled}
+            onChange={(event) => patch({ prices: { ...draft.prices, mediaUpload: event.target.value === "" ? null : Number(event.target.value) } })} data-price="mediaUpload" />
+        </label>
+        <p className="announcements__quiet">X&apos;s published price list does not state a separate upload price. Leave this blank until you confirm billing; native-cover announcements stay blocked without a configured price.</p>
+        <label className="announcements__field">
+          <input type="checkbox" checked={Boolean(draft.requireNativeImage)} disabled={disabled}
+            onChange={(event) => patch({ requireNativeImage: event.target.checked })} data-announcements-require-native-image />
+          <span>Require the validated Story cover as a native X image</span>
+        </label>
+        {draft.requireNativeImage && !status?.scopes?.includes("media.write") ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve media.write at X before saving this setting. The current connection is not replaced unless X returns the same account.</p> : null}
         <label className="announcements__field announcements__field--narrow">
           <span>Date you copied the prices from X</span>
           <input type="date" value={draft.prices.asOf} disabled={disabled} onChange={(event) => patch({ prices: { ...draft.prices, asOf: event.target.value } })} data-announcements-prices-date />

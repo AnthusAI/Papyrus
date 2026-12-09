@@ -17,6 +17,16 @@ from typing import Any, Mapping, Protocol
 
 from .settings import DEFAULT_COUNT_PRICE
 
+
+def native_image_upload_supported() -> bool:
+    """Whether the installed Caducus release can send and attach a required native cover."""
+    try:
+        from caducus.notify.channels import x as caducus_x
+    except ImportError:
+        return False
+    return getattr(caducus_x, "NATIVE_IMAGE_UPLOAD_SUPPORTED", False) is True
+
+
 KIND = "story.announce"
 AUDIENCE_PREFIX = "CHANNELACCT#x#"
 
@@ -58,8 +68,9 @@ def view_of(item: Mapping[str, Any]) -> DeliveryView:
 
 
 class Broadcaster(Protocol):
-    def submit(self, *, account_id: str, event_id: str, text: str, url: str) -> None:
-        """Hand the event to Caducus's router (it returns before anything is posted). Submitting the same event id again does nothing."""
+    def submit(self, *, account_id: str, event_id: str, text: str, url: str,
+               image: Mapping[str, Any] | None = None, image_required: bool = False) -> None:
+        """Hand text and an optional verified image descriptor to Caducus; image bytes never travel in the event."""
         ...
 
     def delivery(self, event_id: str) -> DeliveryView | None:
@@ -86,6 +97,8 @@ def prices_from_settings(settings: Mapping[str, Any]) -> dict[str, tuple[Decimal
         table["count_recent"] = (Decimal(str(prices["countRecent"])), note)
     else:
         table["count_recent"] = (Decimal(str(DEFAULT_COUNT_PRICE[0])), f"X API price list (docs.x.com/x-api/getting-started/pricing), counts recent, copied {DEFAULT_COUNT_PRICE[1]}")
+    if prices.get("mediaUpload") is not None:
+        table["media_upload"] = (Decimal(str(prices["mediaUpload"])), f"Site-configured media-upload allowance, checked by the site owner as of {prices.get('asOf')}")
     return table
 
 

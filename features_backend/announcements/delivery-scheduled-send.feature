@@ -169,3 +169,13 @@ Feature: A Delivery under soft review posts by itself at its scheduled time
     Then the Delivery is blocked because its published page answered HTTP 404
     And Caducus was handed nothing
     And the published page was checked exactly once
+
+  Scenario: The scheduled sender gives Caducus the exact validated native cover
+    Given the Delivery links to "https://machines.example/articles/who-benefits-from-an-ai-cryptography-scare/?utm_source=x&utm_medium=social&utm_campaign=announcement"
+    And the site's sitemap lists "/articles/who-benefits-from-an-ai-cryptography-scare/" for Story "who-benefits-from-an-ai-cryptography-scare" and its page answers HTTP 200
+    And the site requires a native image on the scheduled announcement
+    And an X Delivery drafted at "2026-11-22T09:00:00Z" under "soft" review, released and locked at "2026-11-22T10:00:00Z"
+    When the time "2026-11-22T10:00:00Z" arrives and each wake reaches the runner
+    Then the Delivery is sending
+    And Caducus was handed the canonical Story URL
+    And Caducus got a required, hash-pinned cover

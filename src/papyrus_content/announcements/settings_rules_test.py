@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 
 from papyrus_content.announcements.fakes import MemoryDocument
-from papyrus_content.announcements.settings import AnnouncementSettings, DEFAULT_SETTINGS, stamp_effective_from, validate, validate_rules
+from papyrus_content.announcements.settings import (
+    DEFAULT_SETTINGS,
+    AnnouncementSettings,
+    stamp_effective_from,
+    validate,
+    validate_rules,
+)
 from papyrus_content.announcements.x_account import AnnouncementError
 
 PRICES = {"createPost": 1, "createPostWithUrl": 1, "deletePost": 1, "readPost": 1, "asOf": "2026-11-12"}
@@ -85,6 +91,15 @@ def test_dry_run_and_on_need_a_rule_but_off_does_not():
         with pytest.raises(AnnouncementError) as error:
             validate(base(mode=mode), "connected")
         assert error.value.code == "rules_needed" and error.value.message == "Add at least one rule before choosing Dry run or On."
+
+
+def test_native_cover_is_off_by_default_and_requires_a_site_configured_upload_price_when_enabled():
+    assert validate(base(), "not_connected")["requireNativeImage"] is False
+    with pytest.raises(AnnouncementError) as error:
+        validate(base(requireNativeImage=True), "connected")
+    assert error.value.code == "native_image_price_needed"
+    saved = validate(base(requireNativeImage=True, prices={**PRICES, "mediaUpload": 0.01}), "connected")
+    assert saved["requireNativeImage"] is True and saved["prices"]["mediaUpload"] == 0.01
 
 
 def test_reviewed_only_is_one_setting_of_the_site_beside_the_rules():

@@ -427,3 +427,17 @@ def budget_wait(context):
     _, entry = worker.open(context.delivery_id, by="deliver", now="2026-11-22T10:00:00Z")
     worker.close(context.delivery_id, entry["number"], ATTEMPT_REFUSED, by="deliver", now="2026-11-22T10:00:00Z",
                  code=BUDGET_REACHED_CODE, wait=Wait(BUDGET_CYCLE, "2026-11-22T11:00:00Z"))
+
+
+@given("the site requires a native image on the scheduled announcement")
+def site_turns_native_on(context):
+    document = context.functions.read()
+    context.functions.settings.store.put({**document, "requireNativeImage": True})
+
+
+@then("Caducus got a required, hash-pinned cover")
+def caducus_got_required_cover(context):
+    event, = context.x.events.values()
+    assert event["imageRequired"] is True, event
+    assert event["image"]["contentType"] == "image/jpeg" or event["image"]["contentType"] == "image/png", event
+    assert len(event["image"]["sha256"]) == 64 and event["image"]["size"] > 0
