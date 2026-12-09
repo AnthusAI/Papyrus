@@ -24,6 +24,8 @@ from papyrus_content.announcements.link_guard import VerifiedShare  # noqa: E402
 from papyrus_content.announcements.x_account import AnnouncementError  # noqa: E402
 from papyrus_content.images.handlers import Caller  # noqa: E402
 
+import json  # noqa: E402
+
 from announcements_steps import (  # noqa: E402,F401  (the same world as the announcement specs)
     ORIGIN, PRICES, NOW_ISO, announcement_of, mom, runner, save, services, story, wake, x_row, x_row_fresh,
 )
@@ -81,9 +83,9 @@ def _capability(context):
 def _guard(context):
     """The link guard's answer for a thread: the Story's page, and each picture the plan names with a description of its (stand-in) bytes."""
     def guard(row, text):
-        plan = thread.plan_of(row)
-        media = tuple({"url": f"{ORIGIN}/m/{post_['media']['src'].split('/')[-1]}", "sha256": hashlib.sha256(post_["media"]["alt"].encode()).hexdigest(), "contentType": "image/png", "size": 1000}
-                      for post_ in (plan["posts"] if plan else []) if post_.get("media"))
+        posts = thread.posts_of(row, text) if thread.is_thread(row) else []
+        media = tuple({"url": f"{ORIGIN}/m/{post_.picture['source'].split('/')[-1]}", "sha256": hashlib.sha256(post_.picture["alt"].encode()).hexdigest(), "contentType": "image/png", "size": 1000}
+                      for post_ in posts if post_.picture)
         return VerifiedShare(canonical_url=ORIGIN, image={"url": f"{ORIGIN}/share.jpg", "sha256": "0" * 64, "contentType": "image/jpeg", "size": 1000}, media=media)
 
     context.link_guard = guard
@@ -166,6 +168,63 @@ def _backend_silent(context):
     context.functions.connected = {key: value for key, value in context.functions.connected.items() if key != "capabilities"}
 
 
+def _install_caducus(context, flags):
+    """Put the Caducus the function that serves the X status carries in front of the import (``flags`` is what its x channel module says; ``None`` is no Caducus at all).
+    The status is then built by the real ``XAccounts.status`` and the real ``channel.capabilities``: nothing of Papyrus's own answer is stood in for."""
+    import types
+
+    for patcher in (getattr(context, "thread_patch", None), getattr(context, "thread_patch_actions", None)):
+        if patcher is not None:
+            patcher.stop()
+    names = ["caducus", "caducus.notify", "caducus.notify.channels", "caducus.notify.channels.x"]
+    if flags is None:
+        modules = {name: None for name in names}   # an import of it raises ImportError, as in a function that does not carry Caducus
+    else:
+        modules = {name: types.ModuleType(name) for name in names}
+        for key, value in flags.items():
+            setattr(modules["caducus.notify.channels.x"], key, value)
+        modules["caducus.notify.channels"].x = modules["caducus.notify.channels.x"]
+    patcher = patch.dict(sys.modules, modules)
+    patcher.start()
+    context.add_cleanup(patcher.stop)
+
+
+def _serve_status(context):
+    from types import SimpleNamespace
+
+    from papyrus_content.announcements.x_account import XAccounts
+
+    accounts = XAccounts.__new__(XAccounts)
+    accounts.connection = SimpleNamespace(get=lambda: {"status": "connected", "accountId": "mom", "handle": "@mom_test", "scopes": ["tweet.write", "media.write"]})
+    context.served_status = accounts.status()
+    context.functions.connected = context.served_status
+
+
+@given("the function that serves the X status carries Caducus 0.7.0")
+def _status_function_with_caducus(context):
+    _install_caducus(context, {"THREAD_SUPPORTED": True, "NATIVE_IMAGE_UPLOAD_SUPPORTED": True})
+
+
+@given("the function that serves the X status carries a Caducus that cannot post a thread")
+def _status_function_with_old_caducus(context):
+    _install_caducus(context, {})
+
+
+@given("the function that serves the X status carries no Caducus")
+def _status_function_without_caducus(context):
+    _install_caducus(context, None)
+
+
+@when("the X status is served")
+def _status_served(context):
+    _serve_status(context)
+
+
+@then("the X status reports that Articles can be announced as threads: {answer}")
+def _status_reports(context, answer):
+    assert context.served_status["capabilities"]["articleThreads"] is (answer == "yes"), context.served_status["capabilities"]
+
+
 @given("the budget is ${amount} for the cycle")
 def _budget(context, amount):
     save(context, budget=amount)
@@ -195,8 +254,30 @@ def _accepts_rest_when(context):
 def _remove_post(context):
     row = x_row_fresh(context)
     posts = thread.split_posts(context.deliveries.text(row))
-    Versions(context.deliveries).save(row["id"], replaces=int(row["version"]), text=thread.join_posts([posts[0], *posts[2:]]), by="ellie", now=context.now)
+    context.words_refusal = None
+    try:
+        Versions(context.deliveries).save(row["id"], replaces=int(row["version"]), text=thread.join_posts([posts[0], *posts[2:]]), by="ellie", now=context.now)
+    except records.RecordError as refused:
+        context.words_refusal = refused
 
+
+@given("the X Delivery is an older thread, drafted before its posts were recorded")
+def _older_thread(context):
+    """The Delivery as a thread was recorded before PPY-6e1170: its words are plain, and a check named thread holds what the words do not say (each post's kind and picture)."""
+    row = x_row_fresh(context)
+    posts = Versions(context.deliveries).thread_posts(row)
+    plan = {"name": thread.CHECK, "passed": True, "problems": [], "estimate": {},
+            "posts": [{"kind": post_.kind, "media": ({"src": post_.picture["source"], "srcDark": post_.picture["sourceDark"], "alt": post_.picture["alt"], "caption": post_.picture["caption"]}
+                                                       if post_.picture else None)} for post_ in posts]}
+    versions = [{key: value for key, value in entry.items() if key != thread.POSTS} for entry in records.json_list(row["versions"])]
+    context.backend.records["Delivery"][row["id"]].update(versions=json.dumps(versions), checks=json.dumps([*records.json_list(row["checks"]), plan]))
+    assert thread.plan_of(x_row_fresh(context)) is not None and not records.json_list(x_row_fresh(context)["versions"])[0].get(thread.POSTS)
+
+
+@then('the words were refused saying "{words}"')
+def _words_refused(context, words):
+    assert context.words_refusal is not None and words in str(context.words_refusal), context.words_refusal
+    assert x_row_fresh(context)["version"] == 1, "nothing was saved"
 
 @given("the X Delivery reads \"{words}\"")
 def _reads_given(context, words):
@@ -276,33 +357,32 @@ def _threads_on_then(context):
 @then("the X Delivery is one post with no thread plan")
 def _single(context):
     row = x_row_fresh(context)
-    assert thread.plan_of(row) is None and not thread.is_thread_text(context.deliveries.text(row)), context.deliveries.text(row)
+    assert not thread.is_thread(row) and not thread.is_thread_text(context.deliveries.text(row)), context.deliveries.text(row)
     assert context.deliveries.text(row).count("https://machines.example/") == 1
 
 
-def _plan(context):
-    plan = thread.plan_of(x_row_fresh(context))
-    assert plan is not None, "the X Delivery is not a thread"
-    return plan
+def _posts(context):
+    row = x_row_fresh(context)
+    assert thread.is_thread(row), "the X Delivery is not a thread"
+    return Versions(context.deliveries).thread_posts(row)
 
 
 @then("the thread has these posts in order")
 def _posts_in_order(context):
-    plan = _plan(context)
+    posts = _posts(context)
     words = thread.split_posts(context.deliveries.text(x_row_fresh(context)))
-    assert len(words) == len(context.table.rows) == len(plan["posts"]), (words, plan["posts"])
-    for row, entry in zip(context.table, plan["posts"]):
-        assert entry["kind"] == row["kind"], (entry, dict(row.items()))
-        media = entry.get("media")
-        assert (media["src"] if media else "") == row["picture"], entry
-        assert (media["alt"] if media else "") == row["alt text"], entry
+    assert len(words) == len(context.table.rows) == len(posts), (words, posts)
+    for row, entry in zip(context.table, posts):
+        assert entry.kind == row["kind"], (entry, dict(row.items()))
+        assert (entry.picture["source"] if entry.picture else "") == row["picture"], entry
+        assert (entry.picture["alt"] if entry.picture else "") == row["alt text"], entry
 
 
 @then("the three pictures are distinct although the first and the second also have dark versions")
 def _distinct(context):
-    media = [entry["media"] for entry in _plan(context)["posts"] if entry.get("media")]
-    assert len(media) == 3 and len({item["src"] for item in media}) == 3
-    assert [item["srcDark"] for item in media] == ["assets/a/one.dark.png", "assets/a/two.dark.png", None]
+    pictures = [entry.picture for entry in _posts(context) if entry.picture]
+    assert len(pictures) == 3 and len({item["source"] for item in pictures}) == 3
+    assert [item["sourceDark"] for item in pictures] == ["assets/a/one.dark.png", "assets/a/two.dark.png", None]
 
 
 @then("the lead has no link and the thread has exactly one link, the Article's tagged utm_source=x, utm_medium=social and utm_campaign=announcement, in its last post")
@@ -317,10 +397,10 @@ def _weights(context, limit):
     assert all(post.weighted_length(part) <= limit for part in thread.split_posts(context.deliveries.text(x_row_fresh(context))))
 
 
-@then("the Delivery lists the checks structure, length, markup, media, cost, facts and thread as passed")
+@then("the Delivery lists the checks structure, length, markup, media, cost and facts as passed")
 def _checks(context):
     checks = {check["name"]: check["passed"] for check in records.json_list(x_row_fresh(context)["checks"]) if check["name"] != "inputs"}
-    assert checks == {name: True for name in ("structure", "length", "markup", "media", "cost", "facts", "thread")}, checks
+    assert checks == {name: True for name in ("structure", "length", "markup", "media", "cost", "facts")}, checks
 
 
 @then("the preview of the X Delivery shows {count:d} posts and an estimated total cost of {total}")
@@ -328,9 +408,9 @@ def _preview(context, count, total):
     row = x_row_fresh(context)
     caller = Caller(kind="person", subject="ellie", is_admin=False)
     shown = edit_handlers.preview(context.backend, {"delivery": row["id"]}, caller, context.policy, context.files, now=context.now,
-                                  rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}).result
+                                  rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}, settings=lambda client: context.functions.read()).result
     assert shown["rendering"]["thread"] and len(shown["rendering"]["posts"]) == count, shown["rendering"]
-    assert shown["plan"]["estimate"]["total"] == total and shown["plan"]["estimate"]["posts"] == count, shown["plan"]
+    assert shown["thread"]["estimate"]["total"] == total and shown["thread"]["estimate"]["posts"] == count and len(shown["thread"]["posts"]) == count, shown["thread"]
     assert shown["passed"] is True, shown
 
 

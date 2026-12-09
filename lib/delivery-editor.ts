@@ -28,6 +28,12 @@ export type Loaded = {
   versions: VersionLine[];
   /** The newest version's words ("" when it has none yet). */
   text: string;
+  /** True for an X Delivery whose version is a thread of posts: the editor shows its posts as cards (PPY-151d6e). */
+  thread: boolean;
+  /** Where the Delivery is (drafted, ready, sent, ...), and when it goes out and locks: null when none is set. */
+  state: string | null;
+  releaseAt: string | null;
+  lockAt: string | null;
 };
 
 export type Rendering = {
@@ -88,7 +94,10 @@ export async function loadDelivery(door: AnnouncementsDoor, id: string): Promise
   const versions = asVersions(listing.versions);
   let text = "";
   if (versions.length) text = (await readDoor(door, "announcements_versions", { delivery: id, version: listing.version })).text ?? "";
-  return { id, version: versions.length ? listing.version : 0, lockedVersion: listing.lockedVersion ?? null, approvedVersion: listing.approvedVersion ?? null, versions, text };
+  return {
+    id, version: versions.length ? listing.version : 0, lockedVersion: listing.lockedVersion ?? null, approvedVersion: listing.approvedVersion ?? null, versions, text,
+    thread: listing.thread === true, state: listing.state ?? null, releaseAt: listing.releaseAt ?? null, lockAt: listing.lockAt ?? null,
+  };
 }
 
 /** The words of one older version, for the editor to offer as the text to start from. */

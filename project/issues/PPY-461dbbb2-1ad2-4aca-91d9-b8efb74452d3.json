@@ -24,10 +24,38 @@
       "text": "Plan detailed 2026-12-09 (tasks 1-12). Decisions taken as defaults: id = 8 hex computed from the language-group lineage; old URLs 301 to the new ones (written by the engine's existing layout-move path, never growing after); Stories only for now (Concepts, wiki, References later).",
       "created_at": "2026-12-09T18:16:38.506914Z",
       "comment_type": "default"
+    },
+    {
+      "id": "23d78d71-b385-4ba2-88ab-a5e6c057f3a7",
+      "author": "home",
+      "text": "CORRECTION, Ryan 2026-12-09. Core requirement restored: Papyrus implements NO redirect mechanism. The plan wrongly added a one-time old-to-new redirect map on Papyrus's KeyValueStore; that was an AI override of the stated requirement, not something Ryan asked for.\nDecisions:\n1. Keep the edge id route (rewrite /<base>/<id>/<any slug>/ to /<base>/<id>/); it is a rewrite, not a redirect, and the one accepted per-request step.\n2. Remove the redirect store entirely, for every site: no KeyValueStore, no redirect writes (moved pages, aliases, retired Stories, translated segments, the redirects hook), no lookup in the edge function. 'I don't want to reinvent AWS.' Old links simply stop working.\n3. Keep the configured trailing-slash and www rules.\n4. No backward-compatible feed guids: on id sites the guid is the id URL.\nA redirect, if ever needed, is a built-in CDN feature and only with Ryan's approval. URL 4, 9, 10 and 12 drop every redirect step.",
+      "created_at": "2026-12-09T20:30:40.490090Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "7a3f264e-36a8-40c0-8565-6e4f5d63754a",
+      "author": "home",
+      "text": "Develop's whole-table-read checks were red because require_public_id_free (task 1/2, #2362) listed every published Story on each publish that pins a public id. Fixed in PR #2366 by Ryan's decision: a PublicIdClaim row per public id (id = <tenant>#<public id>, owner = language group), created with a conditional create at publish; the scan is gone and publishing.py is back to one whole-table read. Changes tasks 5 to 12 should know: new table PublicIdClaim with index listPublicIdClaimsByTenant (deploy the schema first); a backfill command, papyrus system content backfill-public-id-claims, must run on each site before the publish refusal covers Stories published earlier; unpublishing keeps the claim. Details: docs/story-public-ids.md.",
+      "created_at": "2026-12-09T20:40:46.874265Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ae999691-86f4-43ed-99b2-8a738ccbd22e",
+      "author": "home",
+      "text": "Ryan 2026-12-09: Option A chosen. The id route runs as a Lambda@Edge origin-request function, so it runs only on a CloudFront cache miss: /<base>/<id>/<any slug>/ is fetched from S3 as /<base>/<id>/index.html (and the .md forms as index.md), and CloudFront caches the response under the URL the reader asked for; cached requests run no code. S3 stays a plain static bucket. No redirect of any kind. The id route is removed from the per-request viewer function.",
+      "created_at": "2026-12-09T21:01:03.420462Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "99d54d3c-d9df-4cae-bae1-7c423d863fe7",
+      "author": "home",
+      "text": "The design decisions and their reasoning are recorded in the epic PPY-8b3eb5's description (section 'Design decisions and the reasoning behind them'); read them before working on any task labelled PPY-461dbb.",
+      "created_at": "2026-12-09T21:04:02.167140Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:05:33.151666Z",
-  "updated_at": "2026-12-09T18:16:38.507933Z",
+  "updated_at": "2026-12-09T21:04:02.167408Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

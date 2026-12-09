@@ -1,0 +1,22 @@
+{
+  "id": "PPY-65889a9a-72f1-4040-bc18-04379d09e089",
+  "title": "URL 3b. Id route as a Lambda@Edge origin-request function (cache misses only)",
+  "description": "Ryan 2026-12-09 (Option A). Origin-request Lambda@Edge on the site behaviour: rewrites /<base>/<id>/<one slug segment>/ (and index.html, index.md, <slug>.md forms) to /<base>/<id>/index.html or index.md before S3; runs only on cache misses; responses cached under the requested URL. Python or Node per the existing NotFoundPage Lambda@Edge; logic shared with src/papyrus_content/edge_routes.py (golden cases). Deployed through the site's edge stack the way the existing Lambda@Edge is, no manual resources. Gherkin: any slug serves the id page; id-only serves; Markdown forms; non-matching paths untouched; a cache hit runs no code (configuration check). No redirect.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T21:01:03.646829Z",
+  "updated_at": "2026-12-09T21:01:03.646887Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

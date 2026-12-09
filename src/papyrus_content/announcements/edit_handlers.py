@@ -41,11 +41,14 @@ def _owner(caller: Caller) -> str:
 def _refused(error: Exception) -> ImageOperationError:
     """A refusal of the records in the operation table's words: the code a caller can act on, the plain sentence, and what it needs to read again."""
     from .delivery_versions import Locked, NoSuchBlock, NoSuchCandidate, StaleVersion
+    from .thread import ThreadRefused
 
     if isinstance(error, StaleVersion):
         return ImageOperationError("stale_version", str(error), details={"head": error.head, "replacedBy": error.replaced_by})
     if isinstance(error, Locked):
         return ImageOperationError("locked", str(error))
+    if isinstance(error, ThreadRefused):
+        return ImageOperationError("constraint_conflict", str(error), details={"problems": list(error.problems)})   # each problem on its own, so a console can show it beside its post
     if isinstance(error, (NoSuchBlock, NoSuchCandidate)):
         return ImageOperationError("not_found", str(error))
     return ImageOperationError("constraint_conflict", str(error))
@@ -128,6 +131,7 @@ def pinned_change(client: Any, arguments: dict, caller: Caller, policy: AgentPol
 
 
 def versions_show(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None) -> Outcome:
+    from . import thread
     from .deliveries import Deliveries
     from .delivery_versions import Versions
     from .records import RecordError
@@ -136,6 +140,8 @@ def versions_show(client: Any, arguments: dict, caller: Caller, policy: AgentPol
     row = _delivery(deliveries, arguments)
     versions = Versions(deliveries)
     listing = versions.listing(row)
+    listing.update(channel=row.get("channel"), state=row.get("state"), releaseAt=row.get("releaseAt"), lockAt=row.get("lockAt"),
+                   thread=row.get("channel") == "x" and thread.is_thread(row))   # what the editor needs to choose its form and its schedule control (PPY-151d6e)
     try:
         if arguments.get("version") is not None:
             listing["text"] = versions.text_of_version(row, int(arguments["version"]))
@@ -148,10 +154,13 @@ def versions_show(client: Any, arguments: dict, caller: Caller, policy: AgentPol
     return Outcome(listing, _publication(client))
 
 
-def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, rules: Any = None) -> Outcome:
+def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, rules: Any = None, *,
+            settings: Callable | None = None, stories: Callable | None = None) -> Outcome:
     """A Delivery's words (or words not yet saved) as the channel shows them, with the checks that apply. Reads only: nothing is saved, sent or spent.
 
-    ``rules(client, section, language, channel)`` reads the writing guidelines resolved for the channel; the site's own guideline store when None."""
+    ``rules(client, section, language, channel)`` reads the writing guidelines resolved for the channel; the site's own guideline store when None. A thread is shown post by post
+    (``thread``: each numbered N/M with its weight, picture and checks, then the checks of the whole and what it would cost at the site's current prices, PPY-6e1170). ``posts`` previews a
+    thread the console is still editing, its pictures and order as given (PPY-151d6e); ``text`` keeps the structure of the saved version."""
     from . import channel_preview, link_reads, thread
     from .delivery_text import versions_of
     from .deliveries import Deliveries
@@ -161,6 +170,13 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     deliveries = Deliveries(client, files)
     row = _delivery(deliveries, arguments)
     text = arguments.get("text")
+    if arguments.get("posts") is not None:
+        if text is not None:
+            raise ImageOperationError("invalid_input", "Give the words (text) or the posts of an unsaved thread (posts), not both.", details={"path": "posts"})
+        try:
+            text = thread.join_posts([post.text for post in thread.posts_as_given(arguments["posts"])])
+        except RecordError as refused:
+            raise _refused(refused) from refused
     try:
         if text is None and arguments.get("version") is None and not versions_of(row):
             text = ""   # a draft with no words yet: there is nothing to show, and it is said below
@@ -177,13 +193,204 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
         break   # a Delivery is about one Story, or about the several of an issue, whose publication-level rules are the same
     resolved = (rules or channel_preview.resolve_rules)(client, section, arguments.get("language"), row["channel"])
     answer = channel_preview.preview(row["channel"], str(text), resolved["document"], language=arguments.get("language"))
-    planned = thread.plan_of(row)
-    if planned is not None:
-        # What the words do not say: each post's kind and picture, and what the whole thread would cost at the prices it was drafted under.
-        answer["plan"] = {"posts": planned["posts"], "estimate": planned["estimate"]}
-    answer.update(id=row["id"], version=int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), saved=arguments.get("text") is None,
+    if row["channel"] == "x" and thread.is_thread(row):
+        shown = _thread_preview(client, row, Versions(deliveries), arguments, int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), settings, stories)
+        if shown is not None:
+            answer["thread"] = shown
+            answer["passed"] = bool(answer["passed"] and shown["passed"])
+    answer.update(id=row["id"], version=int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), saved=arguments.get("text") is None and arguments.get("posts") is None,
                   guidelines=[{key: layer.get(key) for key in ("scope", "itemId", "versionNumber", "contentHash")} for layer in resolved["layers"]])
     return Outcome(answer, _publication(client))
+
+
+# --- a thread as posts (PPY-6e1170) -------------------------------------------------------------------------------------------------------------
+
+
+def _story_of(client: Any, row: dict[str, Any], stories: Callable[[Any, str], Any] | None = None) -> Any:
+    """The one Story a Delivery is about, as the live site shows it: its published illustrations are what a thread's pictures are chosen from."""
+    import os
+
+    from . import link_reads
+
+    lineages = sorted({str(link["objectLineageId"]) for link in link_reads.stories_of_announcement(client, row["announcementId"]) if link.get("objectLineageId")})
+    if len(lineages) != 1:
+        raise ImageOperationError("constraint_conflict", f"{row['id']} is about {len(lineages)} Stories; a thread is about one, so its pictures cannot be chosen.")
+    if stories is not None:
+        return stories(client, lineages[0])
+    from .eligibility import load_story
+
+    return load_story(client, lineages[0], item_url_style=os.environ.get("ITEM_URL_STYLE") or "html", site_origin="")
+
+
+def _settings_of(client: Any, settings: Callable[[Any], dict[str, Any]] | None = None) -> dict[str, Any]:
+    """The site's announcement settings (prices, post spacing), read through the site's announcements function as every announcement operation reads them."""
+    if settings is not None:
+        return settings(client)
+    from .handlers import Functions
+
+    return Functions(client).read()
+
+
+def thread_show(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, *, stories: Callable | None = None) -> Outcome:
+    """A thread Delivery's posts as a document to edit: each post's words, kind and picture, the Story's link and the illustrations a post may carry. Reads only."""
+    from . import thread
+    from .deliveries import Deliveries
+    from .delivery_versions import Versions
+    from .records import RecordError
+
+    deliveries = Deliveries(client, files)
+    row = _delivery(deliveries, arguments)
+    number = int(arguments["version"]) if arguments.get("version") is not None else int(row["version"])
+    try:
+        posts = Versions(deliveries).thread_posts(row, number)
+    except RecordError as refused:
+        raise _refused(refused) from refused
+    available = thread.illustrations(_story_of(client, row, stories).body)
+    document = thread.document_of(row["id"], number, posts, available)
+    return Outcome({"id": row["id"], "version": number, "headVersion": int(row["version"]), "link": document["link"], "posts": document["posts"],
+                    "illustrations": document["illustrations"], "yaml": thread.document_yaml(document)}, _publication(client))
+
+
+def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, *,
+                stories: Callable | None = None) -> Outcome:
+    """Save the whole thread as the next version: the posts as given, refused with every problem in words (and nothing saved) when they break a rule. A person's save is theirs and pinned; an
+    agent's is a redraft laid over what a person pinned, dropped when the Delivery has moved on."""
+    from . import delivery_text as dt
+    from . import thread
+    from .deliveries import Deliveries
+    from .delivery_versions import Versions
+    from .records import RecordError
+
+    deliveries = Deliveries(client, files, timers)
+    row = _delivery(deliveries, arguments)
+    if arguments.get("replaces") is None:
+        raise ImageOperationError("invalid_input", "A save names the version it replaces (replaces): read the thread first (show-thread).", details={"path": "replaces"})
+    available = thread.illustrations(_story_of(client, row, stories).body)
+    try:
+        saved = Versions(deliveries).save_thread(row["id"], replaces=int(arguments["replaces"]), posts=arguments.get("posts"), available=available, by=_by(caller), owner=_owner(caller), now=now)
+    except RecordError as refused:
+        raise _refused(refused) from refused
+    result = _result(saved.row, saved.status, saved.entry, saved.reason)
+    head = dt.head_entry(saved.row)
+    result["posts"] = len((head or {}).get(thread.POSTS) or [])
+    return Outcome(result, _publication(client))
+
+
+def _thread_preview(client: Any, row: dict[str, Any], versions: Any, arguments: dict, number: int, settings: Callable | None, stories: Callable | None) -> dict[str, Any] | None:
+    """The thread as X will show it: each post numbered N/M with its weight, picture and checks, the checks of the whole, and what it would cost. None when the words are not a thread."""
+    from . import thread
+    from .post import MAXIMUM_WEIGHT, too_long_by, weighted_length
+    from .records import RecordError
+
+    try:
+        if arguments.get("posts") is not None:
+            posts = thread.posts_as_given(arguments["posts"])
+        elif arguments.get("text") is not None:
+            head = versions.thread_posts(row, int(row["version"]))
+            posts = thread.with_words(thread.structure_of(head), str(arguments["text"]), row["id"])
+        else:
+            posts = versions.thread_posts(row, number)
+    except (RecordError, thread.ThreadMismatch):
+        return None
+    available = thread.illustrations(_story_of(client, row, stories).body)
+    link = thread.canonical_link(versions.thread_posts(row, int(row["version"])))
+    found = thread.analyze(posts, link=link, available=available)
+    shown = []
+    for index, post in enumerate(posts):
+        problems = found["posts"][index]
+        checks = [{"name": name, "passed": not problems[name], "problems": problems[name]} for name in ("length", "words", "picture")]
+        shown.append({"number": index + 1, "of": len(posts), "label": f"{index + 1}/{len(posts)}", "kind": post.kind, "text": post.text, "weight": weighted_length(post.text), "limit": MAXIMUM_WEIGHT,
+                      "over": too_long_by(post.text), "picture": dict(post.picture) if post.picture else None, "checks": checks, "passed": all(check["passed"] for check in checks)})
+    whole = [{"name": name, "passed": not found["thread"][name], "problems": found["thread"][name]} for name in ("count", "link", "duplicates", "alt")]
+    try:
+        prices = _settings_of(client, settings).get("prices") or {}
+        estimate = thread.estimate(posts, prices)
+    except Exception as unreadable:   # a read of the settings that fails is said, never guessed at
+        estimate = {"posts": len(posts), "uploads": sum(1 for post in posts if post.picture), "total": None, "missing": [], "pricesAsOf": None, "unavailable": f"the site's prices could not be read ({unreadable})"}
+    return {"posts": shown, "checks": whole, "estimate": estimate, "estimateWords": thread.estimate_words(estimate), "link": link, "words": f"A thread of {len(posts)} posts, each at most {MAXIMUM_WEIGHT}",
+            "passed": all(entry["passed"] for entry in shown) and all(check["passed"] for check in whole)}
+
+
+def _moment(at: str, zone: str | None) -> Any:
+    """The UTC instant a typed time means: a time with an offset (or Z) is that instant; a wall-clock time is read in the named zone, and with no zone it is refused (the announcement code has
+    no publication zone of its own, so a local time is never read as another zone)."""
+    from datetime import datetime
+
+    from papyrus_content.story_schedule import ScheduleError, resolve_instant
+
+    typed = (at or "").strip()
+    try:
+        parsed = datetime.fromisoformat(typed.replace("Z", "+00:00")) if typed else None
+    except ValueError:
+        parsed = None
+    if parsed is not None and parsed.tzinfo is None and not zone:
+        raise ImageOperationError("invalid_input", f"{typed!r} has no offset or zone, so it is not clear which hour it means: add an offset (2026-12-14T09:00-05:00) or name a zone (--zone America/New_York).", details={"path": "at"})
+    try:
+        return resolve_instant(typed, zone or "UTC")
+    except ScheduleError as refused:
+        raise ImageOperationError("invalid_input", refused.message, details={"path": "at"}) from refused
+
+
+def schedule(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, *,
+             settings: Callable | None = None) -> Outcome:
+    """Move a Delivery's release to a time a person names (PPY-6e1170). A person's decision only; refused for a time that has passed and for a Delivery that has gone or is going out. The
+    post spacing of the account is read and a post within it of this one is named in words (the move is still made: the owner's spacing holds the later post back when it goes). The
+    lock time keeps its distance from the release (an edit window's lead) and the Delivery's timer follows (``Deliveries.move_release``)."""
+    from . import settings as announcement_settings
+    from .deliveries import Deliveries
+    from .delivery_versions import EDITABLE_STATES
+    from .records import RecordError, now_iso, open_attempt_of, utc
+
+    if caller.kind != "person" or not caller.subject:
+        raise ImageOperationError("human_required", "When a Delivery goes out is a person's decision: scheduling is refused to an agent.")
+    deliveries = Deliveries(client, files, timers)
+    row = _delivery(deliveries, arguments)
+    moment = _moment(str(arguments.get("at") or ""), arguments.get("zone"))
+    release, current = utc(moment), utc(now or now_iso())
+    if release <= current:
+        raise ImageOperationError("constraint_conflict", f"{release} is in the past (it is {current}); name a time that has not come.")
+    state = row.get("state")
+    if row.get("supersededBy") or state not in EDITABLE_STATES or open_attempt_of(row):
+        raise ImageOperationError("constraint_conflict", f"{row['id']} is {'going out' if open_attempt_of(row) else state}: a Delivery that has gone, is going out or was stopped is not scheduled again.")
+    try:
+        document = _settings_of(client, settings)
+    except Exception as unreadable:
+        raise ImageOperationError("service_unavailable", f"The post spacing of this account could not be read ({unreadable}), so nothing was scheduled.") from unreadable
+    minutes = announcement_settings.spacing_minutes(document, row["channel"], row["accountId"])
+    conflicts = _spacing_conflicts(deliveries, row, release, minutes, current) if minutes else []
+    try:
+        written = deliveries.move_release(row, release, by=caller.subject, now=current, keep_lead=True)
+    except RecordError as refused:
+        raise _refused(refused) from refused
+    words = f"{written['id']} will go out at {written['releaseAt']}" + (f" (it was {row['releaseAt']})" if row.get("releaseAt") else "") + "."
+    if conflicts:
+        words += " Post spacing: " + " ".join(conflicts)
+    elif minutes:
+        words += f" It is at least {minutes} minutes from every other post of the account."
+    return Outcome({"id": written["id"], "releaseAt": written["releaseAt"], "lockAt": written["lockAt"], "previousReleaseAt": row.get("releaseAt"), "lockedVersion": written.get("lockedVersion"),
+                    "spacing": {"minutes": minutes, "conflicts": conflicts}, "words": words}, _publication(client))
+
+
+def _spacing_conflicts(deliveries: Any, row: dict[str, Any], release: str, minutes: int, now: str) -> list[str]:
+    """The posts of the same account that are nearer this release than the account's spacing allows, in words: the ones still waiting to go (read from the due index up to the end of the
+    window) and, when the window reaches back to now, the account's last post."""
+    from datetime import datetime, timedelta
+
+    def parse(text: str) -> datetime:
+        return datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+
+    middle, gap = parse(release), timedelta(minutes=minutes)
+    found: list[tuple[str, str]] = []
+    for other in deliveries.upcoming(now, before=(middle + gap).strftime("%Y-%m-%dT%H:%M:%SZ")):
+        if other["id"] == row["id"] or (other["channel"], other["accountId"]) != (row["channel"], row["accountId"]) or not other.get("releaseAt"):
+            continue
+        if abs(parse(other["releaseAt"]) - middle) < gap:
+            found.append((other["releaseAt"], f"{other['id']} is due at {other['releaseAt']}, {int(abs(parse(other['releaseAt']) - middle).total_seconds() // 60)} minutes from this one"))
+    if middle - gap < parse(now):
+        last = deliveries.latest_post_at(row["channel"], row["accountId"], besides=row["id"])
+        if last and middle - parse(last) < gap:
+            found.append((last, f"the account's last post was at {last}, {int((middle - parse(last)).total_seconds() // 60)} minutes before this one"))
+    return [f"{text}; the account asks for {minutes} minutes between posts." for _, text in sorted(found)]
 
 
 def unlock(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None) -> Outcome:
@@ -241,12 +448,13 @@ def preferred(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyS
     return Outcome(_result(deliveries.get(row["id"]) or saved.row, saved.status, saved.entry, saved.reason), _publication(client))
 
 
-EDIT_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_draft": draft, "announcements_candidate_choose": candidate_choose, "announcements_pinned_change": pinned_change,
+EDIT_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_thread_show": thread_show, "announcements_thread_save": thread_save, "announcements_schedule": schedule, "announcements_draft": draft, "announcements_candidate_choose": candidate_choose, "announcements_pinned_change": pinned_change,
                                                     "announcements_versions": versions_show, "announcements_preview": preview, "announcements_unlock": unlock, "announcements_example": example, "announcements_preferred": preferred}
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None, files: Any = None,
-                       clock: Callable[[], str] | None = None, rules: Callable[[Any, str | None, str | None, str], dict] | None = None, door: bool | None = None) -> dict[str, Handler]:
+                       clock: Callable[[], str] | None = None, rules: Callable[[Any, str | None, str | None, str], dict] | None = None, door: bool | None = None,
+                       stories: Callable[[Any, str], Any] | None = None, settings: Callable[[Any], dict] | None = None) -> dict[str, Handler]:
     """Each call opens the signed-in person's own client. ``files`` is where a Delivery's words are read and written (the Delivery's own attachments when None); ``clock`` answers the time as UTC text (the real time when None); a spec passes fakes for both."""
     def factory():
         if client_factory is not None:
@@ -266,9 +474,10 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
             return function(client, arguments, caller, policy_factory(client) if policy_factory else None, files, clock() if clock else None)
         return handler
 
-    handlers = {**EDIT_HANDLERS, "announcements_preview": partial(preview, rules=rules)}
+    handlers = {**EDIT_HANDLERS, "announcements_preview": partial(preview, rules=rules, stories=stories, settings=settings), "announcements_thread_show": partial(thread_show, stories=stories),
+                "announcements_thread_save": partial(thread_save, stories=stories), "announcements_schedule": partial(schedule, settings=settings)}
     return {name: wrap(function, name) for name, function in handlers.items()}
 
 
 #: The editing-window operations the write door serves: they write only the Delivery and its words file.
-DOOR_EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock")
+DOOR_EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_thread_save", "announcements_schedule")

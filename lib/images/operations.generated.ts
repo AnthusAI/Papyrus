@@ -56,6 +56,9 @@ export type ImageOperationName =
   | "announcements_pinned_change"
   | "announcements_release"
   | "announcements_unlock"
+  | "announcements_thread_show"
+  | "announcements_thread_save"
+  | "announcements_schedule"
   | "announcements_example"
   | "announcements_preferred"
   | "announcements_correct"
@@ -1574,6 +1577,16 @@ export type AnnouncementsVersionsResult = {
   candidates: Record<string, unknown>[];
   /** The words asked for. */
   text?: string;
+  /** The Delivery's channel. */
+  channel?: string;
+  /** Where the Delivery is: drafted, ready, sending, sent, blocked and so on. */
+  state?: string;
+  /** When it goes out. */
+  releaseAt?: string | null;
+  /** When it locks. */
+  lockAt?: string | null;
+  /** True for an X Delivery whose version is a thread of posts: it is edited with show-thread and save-thread. */
+  thread?: boolean;
 };
 
 /** Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel. */
@@ -1584,6 +1597,8 @@ export type AnnouncementsPreviewInput = {
   version?: number;
   /** Show these words instead, before they are saved. Nothing is saved. */
   text?: string;
+  /** Show this thread instead, before it is saved: each post is text, kind and picture, as save-thread takes them. For a thread Delivery only. Nothing is saved. */
+  posts?: Record<string, unknown>[];
   /** The language the words are written in, so rule files for that language are decided. */
   language?: string;
 };
@@ -1604,6 +1619,8 @@ export type AnnouncementsPreviewResult = {
   passed: boolean;
   /** The guideline layers read. */
   guidelines?: Record<string, unknown>[];
+  /** For a thread: posts (each numbered label N/M with weight, limit, over, picture, checks and passed), checks of the whole (count, link, duplicates, alt), estimate and estimateWords (the cost, or the price that is missing), link and passed. */
+  thread?: Record<string, unknown>;
 };
 
 /** Change or unpin a block a person pinned, as the next version. */
@@ -1661,6 +1678,83 @@ export type AnnouncementsUnlockResult = {
   lockAt: string;
   releaseAt: string;
   lockedVersion?: number | null;
+};
+
+/** Show a thread Delivery as the posts a person edits: each post's words, kind and picture, the Story's link, and the illustrations a post may carry. */
+export type AnnouncementsThreadShowInput = {
+  /** The Delivery's id. */
+  delivery: string;
+  /** Show this saved version; the newest when left out. */
+  version?: number;
+};
+
+export type AnnouncementsThreadShowResult = {
+  id: string;
+  version: number;
+  /** The newest version: the one a save names as replaces. */
+  headVersion: number;
+  /** The Story's link, in the last post. */
+  link?: string | null;
+  /** Each post: text, kind (lead, illustration, summary or link) and picture (source, sourceDark, alt, caption, or null). */
+  posts: Record<string, unknown>[];
+  /** The Story's published illustrations a post may carry: source, sourceDark, alt, caption and usedByPost. */
+  illustrations: Record<string, unknown>[];
+  /** The document to edit: delivery, version, link, posts and illustrations, as YAML. save-thread reads its posts. */
+  yaml: string;
+};
+
+/** Save the whole thread as the Delivery's next version: its posts as given, refused with every problem in words (and nothing saved) when a rule is broken. */
+export type AnnouncementsThreadSaveInput = {
+  /** The Delivery's id. */
+  delivery: string;
+  /** The version of the Delivery you read (show-thread). Refused as stale_version, naming the version that replaced it, when the Delivery has moved on. */
+  replaces: number;
+  /** The whole thread, in order: each post is text, kind (lead, illustration, summary or link) and picture (source, sourceDark, alt, caption, or null for none). */
+  posts: Record<string, unknown>[];
+  /** Ignored: the version the document was read at (use replaces). */
+  version?: number;
+  /** Ignored: the Story's link, as show-thread prints it. */
+  link?: string | null;
+  /** Ignored: the pictures show-thread offers. */
+  illustrations?: Record<string, unknown>[];
+};
+
+export type AnnouncementsThreadSaveResult = {
+  id: string;
+  /** saved: a new version. preferred: saved while an attempt is open, so it never changes that attempt. unchanged: the words are the ones you read. dropped: a machine's redraft that the person's newer version outranks. candidate: kept beside the draft. */
+  status: "saved" | "preferred" | "unchanged" | "dropped" | "candidate";
+  version?: number;
+  replaces?: number | null;
+  reason?: string;
+  /** The candidate's id, when one was kept. */
+  candidate?: string;
+  approvedVersion?: number | null;
+  lockedVersion?: number | null;
+  preferredVersion?: number | null;
+  /** Each block's owner (human or machine) and whether it is pinned. */
+  blocks?: Record<string, unknown>[];
+};
+
+/** Move a Delivery's release to a time a person names, and say which other posts of the account are closer than its post spacing. */
+export type AnnouncementsScheduleInput = {
+  /** The Delivery's id. */
+  delivery: string;
+  /** When it goes out: an ISO time with its offset (2026-12-14T09:00-05:00, or Z), or 2026-12-14 09:00 with zone. */
+  at: string;
+  /** The time zone a time with no offset is read in, such as America/New_York. */
+  zone?: string;
+};
+
+export type AnnouncementsScheduleResult = {
+  id: string;
+  releaseAt: string;
+  lockAt: string;
+  previousReleaseAt?: string | null;
+  lockedVersion?: number | null;
+  /** minutes: the account's post spacing (null for none); conflicts: each post of the account nearer than that, in words. */
+  spacing: Record<string, unknown>;
+  /** What was done, in a sentence, with the spacing conflicts. */
+  words: string;
 };
 
 /** Say how far what a person changed in an announcement should reach, so later drafts can follow it. */
@@ -2343,6 +2437,9 @@ export interface ImageOperations {
   announcements_pinned_change: { input: AnnouncementsPinnedChangeInput; result: AnnouncementsPinnedChangeResult };
   announcements_release: { input: AnnouncementsReleaseInput; result: AnnouncementsReleaseResult };
   announcements_unlock: { input: AnnouncementsUnlockInput; result: AnnouncementsUnlockResult };
+  announcements_thread_show: { input: AnnouncementsThreadShowInput; result: AnnouncementsThreadShowResult };
+  announcements_thread_save: { input: AnnouncementsThreadSaveInput; result: AnnouncementsThreadSaveResult };
+  announcements_schedule: { input: AnnouncementsScheduleInput; result: AnnouncementsScheduleResult };
   announcements_example: { input: AnnouncementsExampleInput; result: AnnouncementsExampleResult };
   announcements_preferred: { input: AnnouncementsPreferredInput; result: AnnouncementsPreferredResult };
   announcements_correct: { input: AnnouncementsCorrectInput; result: AnnouncementsCorrectResult };
@@ -2422,6 +2519,9 @@ export const IMAGE_OPERATIONS = {
   announcements_pinned_change: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements change-pinned-block" },
   announcements_release: { effect: "write", agentAllowed: true, agentRung: "publish_auto", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements release" },
   announcements_unlock: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements unlock" },
+  announcements_thread_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements show-thread" },
+  announcements_thread_save: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements save-thread" },
+  announcements_schedule: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements schedule" },
   announcements_example: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements record-example" },
   announcements_preferred: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements save-preferred-version" },
   announcements_correct: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements correct" },

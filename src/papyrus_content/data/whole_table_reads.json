@@ -50,6 +50,7 @@
   "src/papyrus_content/priming_export.py": 2,
   "src/papyrus_content/projection/source.py": 2,
   "src/papyrus_content/projection/url_compare.py": 1,
+  "src/papyrus_content/public_id_claims.py": 1,
   "src/papyrus_content/publishing.py": 1,
   "src/papyrus_content/reader_steering/extraction.py": 2,
   "src/papyrus_content/reader_steering/task.py": 1,
