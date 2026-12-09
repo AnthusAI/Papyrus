@@ -3,7 +3,7 @@
   "title": "Add a single site-wide history setting and safe defaults",
   "description": "Implement a site administrator setting for Off, Published revisions and Full story spime. Preserve existing behavior, and make one setting apply automatically to all published stories and public outputs. Keep the private audit separate. Templates control placement and presentation within the site policy. Test mode changes, regeneration, cache invalidation and rollback. Provide no per-story configuration or approval controls.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -15,10 +15,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e9f33a71-fb3d-442f-a44d-e37f0340eb9e",
+      "author": "ryan",
+      "text": "The site-wide setting and operator command landed in #2318. Existing deployments preserve their published or off behavior and Full has no activation-date cutoff.",
+      "created_at": "2026-12-09T12:37:08.540384Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T11:53:00.559885Z",
-  "updated_at": "2026-12-09T12:25:51.327742Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T12:37:08.624663Z",
+  "closed_at": "2026-12-09T12:37:08.624647Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6.2 Sol",
