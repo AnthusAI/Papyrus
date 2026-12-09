@@ -225,11 +225,9 @@ def bulk_projection_context(client):
 
 
 def project_item_action(client, item_id: str, *, unpublished: bool, published_item_id: str | None = None) -> dict:
-    """Project one item. ``published_item_id`` is passed only for a real publish: the alert is announced once the page
-    is live, here when the projection succeeds, or by the scheduled retry (which carries the same marker) when it did not."""
+    """Project one item. ``published_item_id`` is passed only for a real publish (the marker its retry carries). Translations are not asked for here: ``publish_item``
+    asks for them itself, so every path that publishes does (``localize.auto.request_after_publish``)."""
     if not projection_configured():
-        if published_item_id:
-            story_is_live(client, item_id, published_item_id)
         return {}
     liveness = {} if unpublished else {"live": False}
     task = {"task": "item", "itemId": item_id, "unpublished": unpublished}
@@ -265,8 +263,6 @@ def project_item_action(client, item_id: str, *, unpublished: bool, published_it
         response["invalidationCapped"] = report.invalidation_capped
     if report.follow_up_item_pages:
         schedule_item_pages(item_id)
-    if report.ok and published_item_id:
-        story_is_live(client, item_id, published_item_id)
     return response
 
 
@@ -526,7 +522,6 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
     if jobs is not None:
         jobs.take(item_id)
         job_id = jobs.start(item_id, job_id)
-        published = published or jobs.announcement(item_id)
     try:
         report = project(context, item_id, unpublished=unpublished)
     except Exception as error:
@@ -545,9 +540,6 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
         if not report.ok:
             outcome["error"] = "; ".join(report.errors)
         jobs.finish(item_id, job_id, ok=report.ok, outcome=outcome)
-    if report.ok and not unpublished and isinstance(published, dict):
-        # A real publish (the CLI marks it, as does the newsroom's retry): the page is live, so tell the newsletter.
-        story_is_live(client, item_id, published.get("publishedItemId"))
     return report
 
 
@@ -1058,21 +1050,6 @@ def schedule_item_action(arguments: dict, event: dict) -> dict:
         caller = Caller(actor=provenance.get("agentProduct") or who.actor, groups=caller.groups,
                         person=who.person if provenance["actorKind"] == "person" else None)
     return run_schedule_operation(operation, arguments.get("arguments") or {}, service, caller)
-
-
-def story_is_live(client, item_id: str, published_item_id: str | None) -> None:
-    """A Story's page is live: ask for its translations when the site translates on publish (``languages.auto``; docs/story-translation-procedure.md). It cannot fail
-    the publish, which is already done. A translation request that could not be written is logged and left for ``papyrus stories localize --all``, which finds every
-    Story with no up-to-date translation. Nothing here tells the newsletter, the notifications function or any announcement: the Story's own record entering the
-    published stage reaches the announce agent through the Item change feed (docs/announcement-records.md), so a publish writes only its own records."""
-    try:
-        from papyrus_content.localize.auto import request_translations
-
-        requested = request_translations(client, item_id)
-        if requested["requested"]:
-            print(json.dumps({"event": "papyrus_translations_requested", "itemId": item_id, "requests": requested["requested"]}))
-    except Exception as error:  # noqa: BLE001 - the publish stands; the log names the cause and the backfill command repairs it
-        print(json.dumps({"event": "papyrus_translation_request_failed", "itemId": item_id, "error": f"{type(error).__name__}: {error}"[:500]}))
 
 
 def publish_localization_action(client, task: dict) -> dict:
