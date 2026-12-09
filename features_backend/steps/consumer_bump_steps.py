@@ -36,11 +36,38 @@ if sys.argv[1:3] == ['pr', 'merge'] and os.environ.get('FAKE_AUTO_MERGE_OFF'):
 
 
 # A stand-in for `npx --package @anthusai/papyrus@X papyrus-infra print-buildspec ... --app APP`: the spec is a pure function of version and app.
+# FAKE_NPX_FAIL="VERSION:MESSAGE" makes that version fail with MESSAGE on stderr, as a real papyrus-infra error would.
 FAKE_NPX = """#!/usr/bin/env python3
-import sys
+import os, sys
 args = sys.argv[1:]
 version = args[args.index('--package') + 1].rsplit('@', 1)[1]
+failing, _, message = os.environ.get('FAKE_NPX_FAIL', '').partition(':')
+if version == failing:
+    print('npm warn exec The following package was not found and will be installed', file=sys.stderr)
+    print(message, file=sys.stderr)
+    sys.exit(1)
 print(f"build spec of papyrus {version} for {args[args.index('--app') + 1]}")
+"""
+
+# A stand-in for `npm view @anthusai/papyrus@X version`. Each call is logged. FAKE_NPM_VIEW_AFTER=N answers E404 (as npm 11 does for a
+# version it does not serve yet) until the Nth call, or always when N is "never"; FAKE_NPM_VIEW_ERROR makes every call fail with that text.
+FAKE_NPM = """#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+if args[:1] != ['view']:
+    sys.exit(f'fake npm only answers view, not {args}')
+with open(os.environ['NPM_LOG'], 'a') as log:
+    log.write(json.dumps(args) + '\\n')
+if os.environ.get('FAKE_NPM_VIEW_ERROR'):
+    print(os.environ['FAKE_NPM_VIEW_ERROR'], file=sys.stderr)
+    sys.exit(1)
+calls = len(open(os.environ['NPM_LOG']).read().splitlines())
+after = os.environ.get('FAKE_NPM_VIEW_AFTER', '1')
+if after == 'never' or calls < int(after):
+    print('npm error code E404', file=sys.stderr)
+    print('npm error 404 No match found for version', file=sys.stderr)
+    sys.exit(1)
+print(args[1].rsplit('@', 1)[1])
 """
 
 
@@ -123,9 +150,14 @@ def step_site(context, pin):
     npx = bin_dir / 'npx'
     npx.write_text(FAKE_NPX)
     npx.chmod(0o755)
+    npm = bin_dir / 'npm'
+    npm.write_text(FAKE_NPM)
+    npm.chmod(0o755)
     context.gh_log = root / 'gh.log'
     context.gh_log.write_text('')
-    context.env = dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', GH_LOG=str(context.gh_log))
+    context.npm_log = root / 'npm.log'
+    context.npm_log.write_text('')
+    context.env = dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', GH_LOG=str(context.gh_log), NPM_LOG=str(context.npm_log))
 
 
 def _publish(context, pypi, npm):
@@ -144,12 +176,15 @@ def step_split(context, pypi, npm):
     _publish(context, [v for v in ['1.0.0', '1.1.0', '1.2.0', '1.3.0'] if v <= pypi], [v for v in ['1.0.0', '1.1.0', '1.2.0', '1.3.0'] if v <= npm])
 
 
-def _run(context, *extra):
+def _run(context, *extra, succeeds=True):
     context.result = subprocess.run(
         [sys.executable, str(SCRIPT), '--site', str(context.site), '--papyrus', str(context.papyrus), '--base', 'develop',
-         '--pypi-url', context.pypi, '--npm-url', context.npm, *extra],
+         '--pypi-url', context.pypi, '--npm-url', context.npm, '--npm-poll-seconds', '0.01', *extra],
         capture_output=True, text=True, env=context.env, timeout=120)
-    assert context.result.returncode == 0, context.result.stderr + context.result.stdout
+    if succeeds:
+        assert context.result.returncode == 0, context.result.stderr + context.result.stdout
+    else:
+        assert context.result.returncode != 0, context.result.stdout
     context.gh_calls = [json.loads(line) for line in context.gh_log.read_text().splitlines()]
     context.create = next((c for c in context.gh_calls if c[:2] == ['pr', 'create']), None)
 
@@ -172,6 +207,47 @@ def step_no_auto(context):
 @when('the bump runs')
 def step_run(context):
     _run(context)
+
+
+@when('the bump runs and fails')
+def step_run_fails(context):
+    _run(context, succeeds=False)
+
+
+@when('the bump runs with a {seconds:d} second npm wait and fails')
+def step_run_wait_fails(context, seconds):
+    _run(context, '--npm-wait-seconds', str(seconds), succeeds=False)
+
+
+@given('npm view returns {version} only on its third try')
+def step_npm_late(context, version):
+    context.env['FAKE_NPM_VIEW_AFTER'] = '3'
+
+
+@given('npm view never returns {version}')
+def step_npm_never(context, version):
+    context.env['FAKE_NPM_VIEW_AFTER'] = 'never'
+
+
+@given('npm view fails with "{message}"')
+def step_npm_error(context, message):
+    context.env['FAKE_NPM_VIEW_ERROR'] = message
+
+
+@given('papyrus-infra {version} fails with "{message}"')
+def step_npx_fails(context, version, message):
+    context.env['FAKE_NPX_FAIL'] = f'{version}:{message}'
+
+
+@then('npm view was asked for "{spec}" {count:d} times')
+def step_npm_asked(context, spec, count):
+    calls = [json.loads(line) for line in context.npm_log.read_text().splitlines()]
+    assert calls == [['view', spec, 'version']] * count, calls
+
+
+@then('the bump fails saying "{text}"')
+def step_fails_saying(context, text):
+    assert text in context.result.stderr, context.result.stderr
 
 
 @when('the bump is dry-run')
