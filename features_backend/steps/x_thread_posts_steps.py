@@ -288,10 +288,10 @@ def _agent_saves(context):
     context.saved = save_document(context, edited, AGENT)
 
 
-@then("the agent's save is a new version owned by the machine")
+@then("the agent's save changes nothing and the person's lead stays")
 def _agent_owner(context):
-    assert context.saved["ok"] and context.saved["result"]["status"] == "saved"
-    assert entry_of(x_row_fresh(context), int(context.saved["result"]["version"]))["owner"] == "machine"
+    assert context.saved["ok"] and context.saved["result"]["status"] == "unchanged", context.saved
+    assert x_row_fresh(context)["version"] == 1 and thread_posts(context)[0].text == "A system can keep a secret from itself."
 
 
 @when("an AI agent saves the thread over a version a person has since replaced")

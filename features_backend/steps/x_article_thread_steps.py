@@ -18,19 +18,21 @@ for entry in (REPO_ROOT / "src", Path(__file__).resolve().parent):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content.announcements import actions, channel, edit_handlers, operations, post, records, thread  # noqa: E402
+from papyrus_content.announcements import channel, edit_handlers, operations, post, records, thread  # noqa: E402
+from papyrus_content.announcements.eligibility import load_story  # noqa: E402
 from papyrus_content.announcements.delivery_versions import Versions  # noqa: E402
 from papyrus_content.announcements.link_guard import VerifiedShare  # noqa: E402
-from papyrus_content.announcements.x_account import AnnouncementError  # noqa: E402
-from papyrus_content.images.handlers import Caller  # noqa: E402
+from papyrus_content.images.handlers import Caller, execute  # noqa: E402
 
 import json  # noqa: E402
 
 from announcements_steps import (  # noqa: E402,F401  (the same world as the announcement specs)
-    ORIGIN, PRICES, NOW_ISO, announcement_of, mom, runner, save, services, story, wake, x_row, x_row_fresh,
+    ORIGIN, PRICES, mom, runner, save, services, story, wake, x_row, x_row_fresh,
 )
 
 MEDIA_PRICE = 0.005
+PERSON = Caller(kind="person", subject="ellie", is_admin=False)
+AGENT = Caller(kind="agent", subject="announce")
 BODY = """## Secrets
 
 A system can keep a secret from itself.
@@ -71,11 +73,8 @@ def _capability(context):
         context.thread_caducus = True
         # The Caducus that sends is the backend's: the function's own check (``actions``) and the X status it serves (``capabilities``) both read it. The caller never asks its own install.
         context.thread_patch = patch.object(channel, "thread_supported", lambda: context.thread_caducus)
-        context.thread_patch_actions = patch.object(actions, "thread_supported", lambda: context.thread_caducus)
         context.thread_patch.start()
-        context.thread_patch_actions.start()
         context.add_cleanup(context.thread_patch.stop)
-        context.add_cleanup(context.thread_patch_actions.stop)
     context.x.threads_supported = context.thread_caducus
     context.functions.connected = {**context.functions.connected, "capabilities": channel.capabilities()}
 
@@ -91,25 +90,79 @@ def _guard(context):
     context.link_guard = guard
 
 
-def _site(context, *, mode, threads, rules, connected=False):
+def _site(context, *, mode, rules, connected=False):
     mom(context, mode="dry_run")
     changes = {"mode": mode, "rules": [{"storyTypes": rules, "sections": [], "minStars": 5}], "prices": {**PRICES, "mediaUpload": MEDIA_PRICE}}
-    if threads:
-        changes["articleThreads"] = True
     context.functions.connected = {"connection": "connected", "accountId": "mom", "handle": "@mom_test", "scopes": ["tweet.write", "media.write"]}
     _capability(context)
     save(context, **changes)
-    context.thread_answer = thread_answer()
     _guard(context)
 
 
-def _with_illustrations(context, stars=5, story_type="article", body=BODY):
-    story(context, stars=stars, story_type=story_type)
+def _illustrate(context, body):
     for table in (context.backend.items, context.backend.published):
         for row in table.values():
             if row.get("lineageId") == context.lineage:
                 row["bodyMarkus"] = body
+
+
+def publish(context, lineage=None):
+    """The Story's page goes live: its rows are published and the announce agent wakes for the change, as the Item change feed wakes it."""
+    lineage = lineage or context.lineage
+    head = context.backend.items[f"{lineage}-v1"]
+    head.update(status="published", stage="published", versionPublishedAt="2026-11-20T09:30:00Z")
+    context.backend.published[f"published-{lineage}"] = {**head, "id": f"published-{lineage}", "sourceItemId": head["id"]}
+    wake(context, lineage)
+
+
+def _with_illustrations(context, stars=5, story_type="article", body=BODY):
+    """An Article with illustrations is published. When a person wrote its thread first (``hand_write``) that Story is the one published; otherwise it is a new Story."""
+    if getattr(context, "unpublished", None):
+        publish(context, context.unpublished)
+        context.unpublished = None
+        return
+    story(context, stars=stars, story_type=story_type)
+    _illustrate(context, body)
     wake(context)
+
+
+def handlers(context):
+    from papyrus_content.announcements import edit_handlers
+
+    edit_handlers._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
+    stories = lambda client, lineage: load_story(client, lineage, item_url_style="clean", site_origin="")   # noqa: E731
+    table = edit_handlers.signed_in_handlers(client_factory=lambda: context.backend, files=context.files, clock=lambda: context.now, stories=stories,
+                                             settings=lambda client: context.functions.read(), rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []})
+    table["announcements_thread_start"] = lambda arguments, caller: edit_handlers.thread_start(
+        context.backend, arguments, caller, None, context.files, context.now, stories=stories, account=lambda client: context.functions.status()["accountId"],
+        environ={"SITE_ORIGIN": getattr(context, "origin", ORIGIN), "ITEM_URL_STYLE": "clean"})
+    return table
+
+
+def person_door(context, operation, arguments, caller=PERSON):
+    context.envelope = execute(operation, arguments, caller, handlers(context))
+    return context.envelope
+
+
+def hand_write(context, answer, *, lineage=None, stars=5, story_type="article", body=BODY):
+    """A person writes the Story's thread before it publishes, through the one operation table: ``start-thread`` makes the draft with the Story's link, ``save-thread`` saves the posts
+    ``answer`` describes (the lead, a post for each picture or summary, and the closing line before the link)."""
+    if lineage is None:
+        story(context, stars=stars, published=False, story_type=story_type)
+        _illustrate(context, body)
+        context.unpublished = context.lineage
+    link = post.tagged_link(getattr(context, "origin", ORIGIN) + load_story(context.backend, context.lineage, item_url_style="clean", site_origin="").path)
+    pictures = thread.illustrations(body)
+    posts = [{"text": answer["lead"], "kind": "lead", "picture": None}]
+    for entry in answer["entries"]:
+        if entry["illustration"] == -1:
+            posts.append({"text": entry["text"], "kind": "summary", "picture": None})
+        else:
+            posts.append({"text": entry["text"], "kind": "illustration", "picture": pictures[entry["illustration"]].picture()})
+    posts.append({"text": f"{answer['closing']}\n\n{link}", "kind": "link", "picture": None})
+    started = person_door(context, "announcements_thread_start", {"story": context.lineage, "posts": posts})
+    assert started["ok"], started
+    context.thread_delivery = started["result"]["id"]
 
 
 # --- givens -------------------------------------------------------------------------------------------------------------------------------------------
@@ -117,27 +170,17 @@ def _with_illustrations(context, stars=5, story_type="article", body=BODY):
 
 @given("the site announces Articles and Posts rated 5 stars, in Dry run")
 def _plain_dry(context):
-    _site(context, mode="dry_run", threads=False, rules=["article", "post"])
+    _site(context, mode="dry_run", rules=["article", "post"])
 
 
-@given("the site announces Articles and Posts rated 5 stars as threads, in Dry run")
-def _threads_dry(context):
-    _site(context, mode="dry_run", threads=True, rules=["article", "post"])
+@given("the site announces Articles and Posts rated 5 stars, with announcements On")
+def _plain_on(context):
+    _site(context, mode="on", rules=["article", "post"])
 
 
-@given("the site announces Articles and Posts rated 5 stars as threads, with announcements On")
-def _threads_on(context):
-    _site(context, mode="on", threads=True, rules=["article", "post"])
-
-
-@given("the model drafts a thread with a text-only summary after the first picture")
+@given("a person wrote a thread with a text-only summary after the first picture before the Article was published")
 def _thread_with_summary(context):
-    context.thread_answer = thread_answer(summary_after=0)
-
-
-@given("the model drafts a thread that leaves out the last picture")
-def _thread_without_last(context):
-    context.thread_answer = thread_answer(leave_out_last=True)
+    hand_write(context, thread_answer(summary_after=0))
 
 
 @given("Caducus cannot post a thread yet")
@@ -147,33 +190,12 @@ def _cannot(context):
     _capability(context)
 
 
-@given("the backend's Caducus can post a thread but this machine has no Caducus")
-def _backend_only(context):
-    _capability(context)
-    context.thread_caducus = False   # this machine's own answer
-    context.functions.connected = {**context.functions.connected, "capabilities": {"articleThreads": True, "nativeImageUpload": True}}   # the backend's, as its X status reports it
-
-
-@given("the backend's Caducus cannot post a thread but this machine has one")
-def _machine_only(context):
-    _capability(context)
-    context.thread_caducus = True
-    context.functions.connected = {**context.functions.connected, "capabilities": {"articleThreads": False, "nativeImageUpload": False}}
-
-
-@given("the backend's X status does not report what its Caducus can do")
-def _backend_silent(context):
-    _capability(context)
-    context.thread_caducus = True
-    context.functions.connected = {key: value for key, value in context.functions.connected.items() if key != "capabilities"}
-
-
 def _install_caducus(context, flags):
     """Put the Caducus the function that serves the X status carries in front of the import (``flags`` is what its x channel module says; ``None`` is no Caducus at all).
     The status is then built by the real ``XAccounts.status`` and the real ``channel.capabilities``: nothing of Papyrus's own answer is stood in for."""
     import types
 
-    for patcher in (getattr(context, "thread_patch", None), getattr(context, "thread_patch_actions", None)):
+    for patcher in (getattr(context, "thread_patch", None),):
         if patcher is not None:
             patcher.stop()
     names = ["caducus", "caducus.notify", "caducus.notify.channels", "caducus.notify.channels.x"]
@@ -220,7 +242,7 @@ def _status_served(context):
     _serve_status(context)
 
 
-@then("the X status reports that Articles can be announced as threads: {answer}")
+@then("the X status reports that a hand-written thread can be sent: {answer}")
 def _status_reports(context, answer):
     assert context.served_status["capabilities"]["articleThreads"] is (answer == "yes"), context.served_status["capabilities"]
 
@@ -270,7 +292,7 @@ def _older_thread(context):
             "posts": [{"kind": post_.kind, "media": ({"src": post_.picture["source"], "srcDark": post_.picture["sourceDark"], "alt": post_.picture["alt"], "caption": post_.picture["caption"]}
                                                        if post_.picture else None)} for post_ in posts]}
     versions = [{key: value for key, value in entry.items() if key != thread.POSTS} for entry in records.json_list(row["versions"])]
-    context.backend.records["Delivery"][row["id"]].update(versions=json.dumps(versions), checks=json.dumps([*records.json_list(row["checks"]), plan]))
+    context.backend.records["Delivery"][row["id"]].update(versions=json.dumps(versions), checks=json.dumps([*records.json_list(row.get("checks")), plan]))
     assert thread.plan_of(x_row_fresh(context)) is not None and not records.json_list(x_row_fresh(context)["versions"])[0].get(thread.POSTS)
 
 
@@ -304,31 +326,6 @@ def _publish_no_alt(context):
     _with_illustrations(context, body=BODY.replace('alt="Three layers" ', ""))
 
 
-@when("the owner turns threads on without a media-upload price")
-def _no_price(context):
-    try:
-        save(context, articleThreads=True, prices=PRICES)
-    except AnnouncementError as refused:
-        context.settings_refusal = refused
-
-
-@when("the owner turns threads on and announcements On")
-def _on_unsupported(context):
-    try:
-        save(context, articleThreads=True, mode="on", prices={**PRICES, "mediaUpload": MEDIA_PRICE})
-    except AnnouncementError as refused:
-        context.settings_refusal = refused
-
-
-@when("a person checks turning threads and announcements On")
-def _check_on(context):
-    context.settings_refusal, context.checked = None, None
-    try:
-        context.checked = operations.check_settings(services(context), {"articleThreads": True, "mode": "on", "prices": {**PRICES, "mediaUpload": MEDIA_PRICE}})
-    except AnnouncementError as refused:
-        context.settings_refusal = refused
-
-
 @when("a person retries the X Delivery")
 def _retry(context):
     operations.retry_delivery(services(context), x_row(context)["id"], by="ellie")
@@ -342,16 +339,6 @@ def _reconcile(context, count):
 
 
 # --- thens --------------------------------------------------------------------------------------------------------------------------------------------
-
-
-@then("the announcement settings say Articles are not announced as threads")
-def _threads_off(context):
-    assert context.functions.read()["articleThreads"] is False
-
-
-@then("the announcement settings say Articles are announced as threads")
-def _threads_on_then(context):
-    assert context.functions.read()["articleThreads"] is True
 
 
 @then("the X Delivery is one post with no thread plan")
@@ -397,12 +384,6 @@ def _weights(context, limit):
     assert all(post.weighted_length(part) <= limit for part in thread.split_posts(context.deliveries.text(x_row_fresh(context))))
 
 
-@then("the Delivery lists the checks structure, length, markup, media, cost and facts as passed")
-def _checks(context):
-    checks = {check["name"]: check["passed"] for check in records.json_list(x_row_fresh(context)["checks"]) if check["name"] != "inputs"}
-    assert checks == {name: True for name in ("structure", "length", "markup", "media", "cost", "facts")}, checks
-
-
 @then("the preview of the X Delivery shows {count:d} posts and an estimated total cost of {total}")
 def _preview(context, count, total):
     row = x_row_fresh(context)
@@ -412,17 +393,6 @@ def _preview(context, count, total):
     assert shown["rendering"]["thread"] and len(shown["rendering"]["posts"]) == count, shown["rendering"]
     assert shown["thread"]["estimate"]["total"] == total and shown["thread"]["estimate"]["posts"] == count and len(shown["thread"]["posts"]) == count, shown["thread"]
     assert shown["passed"] is True, shown
-
-
-@then("the check passes with Articles announced as threads and announcements On")
-def _check_passes(context):
-    assert context.settings_refusal is None, context.settings_refusal
-    assert context.checked["articleThreads"] is True and context.checked["mode"] == "on", context.checked
-
-
-@then('the settings are refused saying "{words}"')
-def _refused(context, words):
-    assert words in context.settings_refusal.message, context.settings_refusal.message
 
 
 @then('the X Delivery reads, starting with "{words}"')

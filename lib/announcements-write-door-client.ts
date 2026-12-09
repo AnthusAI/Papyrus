@@ -11,8 +11,8 @@ import { callImageOperation, type ImageEnvelope, type ImageOperations } from "./
 
 const GRAPHQL_WRITE = `mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!) { announcementsWrite(op: $op, input: $input, requestId: $requestId) }`;
 
-/** What the draft editor asks of the write door: a words-only save, a whole-thread save, and a person's move of the send time. The demo answers it from memory. */
-export type EditorWriteOperation = "announcements_draft" | "announcements_thread_save" | "announcements_schedule";
+/** What the draft editor asks of the write door: a words-only save, the start of a Story's thread before it publishes, a whole-thread save, and a person's move of the send time. The demo answers it from memory. */
+export type EditorWriteOperation = "announcements_draft" | "announcements_thread_start" | "announcements_thread_save" | "announcements_schedule";
 export type AnnouncementsWriteDoor = <Name extends EditorWriteOperation>(op: Name, input: ImageOperations[Name]["input"]) => Promise<ImageEnvelope<ImageOperations[Name]["result"]>>;
 
 /** Everything the write door takes from the newsroom: the draft editor's saves and schedule, and Today's Stop (`announcements_withdraw`, which only stops what has not gone). */

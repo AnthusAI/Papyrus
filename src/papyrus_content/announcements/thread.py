@@ -1,9 +1,9 @@
-"""An Article announced on X as an illustrated thread (PPY-3a265b).
+"""A multi-post X thread, written by a person (PPY-3a265b, PPY-6e1170, PPY-0459bb).
 
-A Post keeps its one X post. An Article, on a site that turned ``articleThreads`` on, is announced as a thread: a lead that gives the idea (never a link), one post for each distinct
-published illustration with its alt text and the one point it helps explain, text-only section summaries where they advance the story, and one last post with the canonical link. It
-is the same Announcement and the same X Delivery as a single post, not a second pipeline: the schedule, eligibility, review policy, edit window, approval, pause, budget, post spacing,
-dry run and the link check all apply to it as they do to one post.
+A thread is a person's work: an Article's editor writes it alongside the article (``story_thread.py``), as the Story's one X Delivery. The machine never drafts a thread; the announce agent
+announces a Story with a single post unless a person wrote a thread. A hand-written thread is the same Announcement and the same X Delivery as a single post, not a second pipeline: the schedule,
+review policy, approval, pause, budget, post spacing, dry run and the link check all apply to it as they do to one post. The thread is a lead, a post for each picture the editor chose
+from the article's illustrations with its alt text, any text-only posts, and one last post with the canonical link.
 
 **On the Delivery (PPY-6e1170).** A thread is a list of posts, each ``{text, kind, picture}``, and every save is one new version of the whole list. The words file of a version is the posts'
 words joined by a line holding only ``---`` (``SEPARATOR``), derived when the version is written, so the editor, the versions and the hash that guards a send work on them as they do on
@@ -23,26 +23,19 @@ twice. When X's answer for a post is ambiguous Caducus stops and says so; Papyru
 """
 from __future__ import annotations
 
-import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Mapping, Sequence
 
-from papyrus_content import fact_check
 from papyrus_content.markus_renderer.content_markup import _ATTR_RE, _IMAGE_DIRECTIVE_RE
-from papyrus_content.model_defaults import DEFAULT_LLM_MODEL
 
-from .drafting import DRAFT_WEIGHT, DraftRefused, Llm, RuleLane, sentences, story_source
-from .eligibility import StoryFacts
-from .post import LINK, MAXIMUM_WEIGHT, compose, live_markup, too_long_by, weighted_length
+from .post import LINK, MAXIMUM_WEIGHT, too_long_by, weighted_length
 from .records import READY, RELEASE, RecordError, attempt_log, json_list, now_iso
 from .rules import money
-from .x_account import has_media_permission
 
 SEPARATOR = "\n\n---\n\n"
 CHECK = "thread"
-SETTING = "articleThreads"
 #: The code a Delivery is blocked under when X's answer for a post of the thread was ambiguous: nothing more is posted until a person has read the account and reconciled it.
 RECONCILE_CODE = "thread outcome ambiguous: reconcile it against the account at X"
 #: What X allows for a picture's alt text.
@@ -52,26 +45,6 @@ LEAD, ILLUSTRATION, SUMMARY, LINK_POST = "lead", "illustration", "summary", "lin
 _MARKDOWN_IMAGE = re.compile(r"!\[(?P<alt>[^\]\n]*)\]\((?P<src>[^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _HEADING = re.compile(r"^#{1,6}\s+(?P<title>.+?)\s*#*\s*$")
 _BLANK = re.compile(r"\n[ \t]*\n")
-
-
-# --- the setting and what a site needs before it is on ------------------------------------------------------------------------------------------------
-
-
-def enabled(settings: Mapping[str, Any], story: StoryFacts) -> bool:
-    """A Story is announced as a thread when the site turned threads on and the Story is an Article. A Post is never a thread."""
-    return settings.get(SETTING) is True and story.story_type == "article"
-
-
-def setting_refusal(proposed: Mapping[str, Any], scopes: Sequence[str], supported: bool) -> tuple[str, str] | None:
-    """Why the proposed settings cannot be saved as they are, as ``(code, words)``, or None. Threads in a dry run need only their price (``settings.validate``). Turning them on for
-    real needs the installed Caducus to post a thread and the connected account to be allowed to upload pictures."""
-    if proposed.get(SETTING) is not True or proposed.get("mode") != "on":
-        return None
-    if not supported:
-        return ("thread_unsupported", "The installed Caducus release cannot post a thread yet, so Articles cannot be announced as threads with announcements On. Nothing was sent.")
-    if not has_media_permission(scopes):
-        return ("media_scope_needed", "Reconnect the connected X account and grant it permission to upload media before announcing Articles as illustrated threads. Nothing was sent.")
-    return None
 
 
 # --- the Story's illustrations --------------------------------------------------------------------------------------------------------------------
@@ -147,28 +120,6 @@ def _add(found: dict[str, Illustration], src: str, alt: str, caption: str, src_d
     found[light] = Illustration(index=len(found), src=light, alt=_paragraph(alt), caption=_paragraph(caption), src_dark=(src if is_dark else src_dark) or None, heading=heading, before=before)
 
 
-def sections_of(body: str) -> list[dict[str, str]]:
-    """The body's sections as ``{"heading", "text"}``: the words under each heading, without the pictures and directives, so a summary can be written from them."""
-    sections: list[dict[str, str]] = []
-    heading, lines = "", []
-
-    def close() -> None:
-        text = _paragraph(" ".join(lines))
-        if text:
-            sections.append({"heading": heading, "text": text})
-
-    for line in body.splitlines():
-        text = line.strip()
-        titled = _HEADING.match(text)
-        if titled:
-            close()
-            heading, lines = titled["title"], []
-        elif text and not text.startswith("::") and not _MARKDOWN_IMAGE.fullmatch(text):
-            lines.append(text)
-    close()
-    return sections
-
-
 # --- the thread as words ---------------------------------------------------------------------------------------------------------------------------
 
 
@@ -200,12 +151,6 @@ def split_posts(text: str) -> list[str]:
 
 def is_thread_text(text: str) -> bool:
     return len(split_posts(text)) > 1
-
-
-def _one_post(text: str) -> str:
-    """A drafted post with no blank line in it (a blank line is what the words use to separate blocks) and no line that is only the separator."""
-    cleaned = _BLANK.sub("\n", str(text or "").strip())
-    return "\n".join(line for line in cleaned.splitlines() if line.strip() != "---").strip()
 
 
 def words_of(posts: Sequence[Post]) -> str:
@@ -485,163 +430,6 @@ def estimate(posts: Sequence[Post], prices: Mapping[str, Any]) -> dict[str, Any]
     missing = [name for name, value, needed in (("createPost", plain, len(posts) > 1), ("createPostWithUrl", linked, True), ("mediaUpload", upload, uploads > 0)) if needed and value is None]
     total = None if missing else (plain or Decimal(0)) * (len(posts) - 1) + (linked or Decimal(0)) + (upload or Decimal(0)) * uploads
     return {"posts": len(posts), "uploads": uploads, "total": f"{total:.3f}" if total is not None else None, "missing": missing, "pricesAsOf": prices.get("asOf")}
-
-
-# --- drafting -----------------------------------------------------------------------------------------------------------------------------------------
-
-SYSTEM = (
-    "You write an announcement thread for a publication's X account about an Article that was just published. Use only what the Article says: add no fact, number, name, quotation or claim "
-    "that is not in it, and make no claim of firstness, proof or certainty it does not make. Keep every qualifier and attribution it uses (many, some, most, may, officials say): a shorter post "
-    "is better than an overstated one. Do not include a link, a mention, a hashtag or a cashtag in any post. Write in the publication's voice, following the guidelines.\n\n"
-    "The thread is: `lead`, then `entries`, then `closing`.\n"
-    "- `lead` opens with the idea of the Article, in a sentence a reader would stop for. It is never a link and never a summary of the whole piece.\n"
-    "- `entries` are the posts in between, in the order a reader should meet them. For each illustration given, one entry with that illustration's number in `illustration` and one claim or point "
-    "in `text` that the picture helps explain, said so a reader who sees the picture understands why it is there. Every illustration appears exactly once and the entries keep the "
-    "illustrations in the order given. Between them, add an entry with `illustration` -1 (a text-only section summary) only where a section of the Article advances the story and no picture covers it. "
-    "Add none just to have more posts: the number of posts follows from the Article.\n"
-    "- `closing` is the line before the Article's link, which is added after it: say what the reader will find in the full Article.\n"
-    "Each post's words, with the link on the last one, may weigh at most {limit} on X (most letters count 1, emoji and many non-Latin characters count 2). Put no blank line inside a post.\n\n{guidelines}"
-)
-SCHEMA = {
-    "type": "json_schema", "name": "announcement_thread", "strict": True,
-    "schema": {"type": "object", "additionalProperties": False, "required": ["lead", "entries", "closing"],
-               "properties": {"lead": {"type": "string"}, "closing": {"type": "string"},
-                              "entries": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["illustration", "text"],
-                                                                      "properties": {"illustration": {"type": "integer"}, "text": {"type": "string"}}}}}},
-}
-
-
-@dataclass
-class ThreadDraft:
-    """A drafted thread, shaped like ``drafting.Draft`` where the announce agent reads one: ``post`` is the words, ``passed`` and ``failures`` come from the checks."""
-
-    posts: list[Post]
-    link: str
-    model: str
-    checks: list[dict[str, Any]] = field(default_factory=list)
-    redrafts: int = 0
-
-    @property
-    def text(self) -> str:
-        return join_posts([post.text for post in self.posts])
-
-    @property
-    def post(self) -> str:
-        return self.text
-
-    @property
-    def weight(self) -> int:
-        """The weight of the heaviest post: each post is held to X's limit by itself, so this is the one that matters."""
-        return max(weighted_length(post.text) for post in self.posts)
-
-    hashtags: list[str] = field(default_factory=list)   # a thread proposes none
-
-    @property
-    def passed(self) -> bool:
-        return all(check["passed"] for check in self.checks)
-
-    @property
-    def failures(self) -> list[str]:
-        return [message for check in self.checks if not check["passed"] for message in check["problems"]]
-
-
-def prompt(story: StoryFacts, guidelines: str, pictures: Sequence[Illustration]) -> tuple[str, str]:
-    system = SYSTEM.format(limit=DRAFT_WEIGHT, guidelines=guidelines)
-    content = {"title": story.title, "dek": story.dek, "summary": story.summary,
-               "illustrations": [{"illustration": picture.index, "alt": picture.alt, "caption": picture.caption, "section": picture.heading, "textBefore": picture.before} for picture in pictures],
-               "sections": sections_of(story.body)}
-    return system, json.dumps(content, ensure_ascii=False)
-
-
-def _assemble(answer: Mapping[str, Any], pictures: Sequence[Illustration], link: str) -> tuple[list[Post], list[str]]:
-    """The posts the model's answer makes, and the problems of its shape (an illustration missing, repeated, out of order or unknown)."""
-    problems: list[str] = []
-    posts = [Post(LEAD, _one_post(answer.get("lead")))]
-    seen: list[int] = []
-    for entry in answer.get("entries") or []:
-        number, text = entry.get("illustration"), _one_post(entry.get("text"))
-        if number == -1:
-            posts.append(Post(SUMMARY, text))
-        elif isinstance(number, int) and 0 <= number < len(pictures):
-            seen.append(number)
-            posts.append(Post(ILLUSTRATION, text, pictures[number].picture()))
-        else:
-            problems.append(f"The thread names illustration {number}, which the Article does not have")
-    missing = [picture.index for picture in pictures if picture.index not in seen]
-    if missing:
-        problems.append("The thread leaves out illustration " + ", ".join(str(number) for number in missing))
-    if len(seen) != len(set(seen)):
-        problems.append("The thread uses an illustration more than once")
-    if seen != sorted(seen):
-        problems.append("The thread puts the illustrations in a different order than the Article")
-    posts.append(Post(LINK_POST, compose(_one_post(answer.get("closing")), link)))
-    return posts, problems
-
-
-def check_posts(posts: Sequence[Post], link: str, story: StoryFacts, structure: Sequence[str], *, judge: fact_check.Judge, rule_lane: RuleLane | None,
-                prices: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Every check of a thread, all run so a person sees every problem at once: the shape, each post's length, invented markup and links, each picture's alt text, the price list's
-    cover of the cost, the editorial rules, and the facts (every sentence of every post against the Article's own text)."""
-    checks = [{"name": "structure", "passed": not structure and all(post.text for post in posts), "problems": [*structure, *(f"Post {number} is empty" for number, post in enumerate(posts, 1) if not post.text)]}]
-    length = [f"Post {number} is too long for X by {too_long_by(post.text)} characters" for number, post in enumerate(posts, 1) if too_long_by(post.text)]
-    checks.append({"name": "length", "passed": not length, "problems": length})
-    markup: list[str] = []
-    for number, post in enumerate(posts, 1):
-        words = LINK.sub("", post.text) if post.kind == LINK_POST else post.text
-        markup += [f"Post {number} may not invent {found}: it is not in the Article" for found in live_markup(words, story_source(story))]
-        if post.kind != LINK_POST and re.search(r"https?://|www\.", post.text):
-            markup.append(f"Post {number} has a link; only the last post carries the Article's link")
-        if post.kind == LINK_POST and (post.text.count(link) != 1 or len(LINK.findall(post.text)) != 1 or not post.text.endswith(link)):
-            markup.append("The last post carries exactly one link, the Article's, at its end")
-    checks.append({"name": "markup", "passed": not markup, "problems": markup})
-    media = [f"The illustration {post.picture['source']} has no alt text" if not post.picture["alt"] else f"The alt text of {post.picture['source']} is longer than the {ALT_LIMIT} characters X allows"
-             for post in posts if post.picture and (not post.picture["alt"] or len(post.picture["alt"]) > ALT_LIMIT)]
-    checks.append({"name": "media", "passed": not media, "problems": media})
-    cost = estimate(posts, prices)
-    checks.append({"name": "cost", "passed": not cost["missing"], "problems": [f"The thread cannot be priced: set the {', '.join(cost['missing'])} price in the announcement settings"] if cost["missing"] else []})
-    if rule_lane is not None:
-        problems = rule_lane("\n\n".join(LINK.sub("", post.text).strip() for post in posts))
-        checks.append({"name": "rules", "passed": not problems, "problems": problems})
-    claims = [{"claim": sentence, "sources": ["story"]} for post in posts for sentence in sentences(LINK.sub("", post.text) if post.kind == LINK_POST else post.text)]
-    if claims:
-        report = fact_check.check_claims(claims, {"story": story_source(story)}, judge=judge, titles={"story": story.title})
-        held = [row for row in report["claims"] if row["verdict"] != fact_check.VERIFIED]
-        problems = [f"This claim is not in the Article: {row['claim']}" if row["verdict"] != fact_check.UNCHECKED else f"This claim could not be checked: {row['claim']}" for row in held]
-    else:
-        problems = ["The draft is empty"]
-    checks.append({"name": "facts", "passed": not problems, "problems": problems})
-    return checks
-
-
-def draft_thread(story: StoryFacts, link: str, *, guidelines: str, llm: Llm, judge: fact_check.Judge, rule_lane: RuleLane | None = None, model: str = DEFAULT_LLM_MODEL,
-                 prices: Mapping[str, Any] | None = None) -> ThreadDraft:
-    """One model call, then every check; one retry when the only failures are the length or the facts. Returns the draft with its checks; it goes out only when ``passed``."""
-    if not guidelines.strip():
-        raise DraftRefused("This publication has no writing guidelines, so there is no voice to draft in. Save them with papyrus guidelines save-version --kind writing.")
-    pictures = illustrations(story.body)
-    system, user = prompt(story, guidelines, pictures)
-    prices = prices or {}
-    draft = _once(story, link, system, user, pictures, llm=llm, judge=judge, rule_lane=rule_lane, model=model, prices=prices)
-    failed = {check["name"] for check in draft.checks if not check["passed"]}
-    if not failed or not failed <= {"length", "facts"}:
-        return draft
-    feedback = {"previousThread": {"lead": draft.posts[0].text, "entries": [{"illustration": _number(post, pictures), "text": post.text} for post in draft.posts[1:-1]]},
-                "problems": [problem for check in draft.checks if not check["passed"] for problem in check["problems"]],
-                "instruction": "Write the thread again from the same Article: shorter where a post was too long, and keeping the qualifiers and attributions where a claim was not in the Article."}
-    second = _once(story, link, system, json.dumps({**json.loads(user), **feedback}, ensure_ascii=False), pictures, llm=llm, judge=judge, rule_lane=rule_lane, model=model, prices=prices)
-    second.redrafts = 1
-    return second
-
-
-def _number(post: Post, pictures: Sequence[Illustration]) -> int:
-    return next((picture.index for picture in pictures if post.picture and picture.src == post.picture["source"]), -1)
-
-
-def _once(story: StoryFacts, link: str, system: str, user: str, pictures: Sequence[Illustration], *, llm: Llm, judge: fact_check.Judge, rule_lane: RuleLane | None, model: str,
-          prices: Mapping[str, Any]) -> ThreadDraft:
-    posts, structure = _assemble(llm(system, user, SCHEMA) or {}, pictures, link)
-    checks = check_posts(posts, link, story, structure, judge=judge, rule_lane=rule_lane, prices=prices)
-    return ThreadDraft(posts=posts, link=link, model=model, checks=checks)
 
 
 # --- sending --------------------------------------------------------------------------------------------------------------------------------------------

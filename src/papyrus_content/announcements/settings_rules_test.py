@@ -127,12 +127,6 @@ def test_the_old_single_rule_is_never_read():
     assert error.value.code == "settings_not_migrated" and "being moved to the new list shape" in error.value.message
 
 
-def test_article_threads_are_off_by_default_need_a_boolean_and_a_checked_upload_price():
-    assert DEFAULT_SETTINGS["articleThreads"] is False and validate(base(), "not_connected")["articleThreads"] is False
-    with pytest.raises(AnnouncementError) as error:
-        validate(base(articleThreads="yes"), "connected")
-    assert error.value.code == "article_threads_invalid"
-    with pytest.raises(AnnouncementError) as error:
-        validate(base(articleThreads=True), "connected")
-    assert error.value.code == "thread_price_needed"
-    assert validate(base(articleThreads=True, prices={**PRICES, "mediaUpload": 0.01}), "connected")["articleThreads"] is True
+def test_the_old_article_threads_setting_is_gone_and_a_stored_one_is_dropped_on_the_next_save():
+    """Automatic thread drafting is off (PPY-0459bb): a thread is a person's work, so the setting that asked the machine for one no longer exists."""
+    assert "articleThreads" not in DEFAULT_SETTINGS and "articleThreads" not in validate(base(articleThreads=True), "connected")
