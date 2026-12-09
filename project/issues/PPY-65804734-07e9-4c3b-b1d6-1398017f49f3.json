@@ -1,0 +1,22 @@
+{
+  "id": "PPY-65804734-07e9-4c3b-b1d6-1398017f49f3",
+  "title": "URL 4. Engine move at the switch",
+  "description": "Deletion-guard exemption for moved keys; twin-to-twin and bare .md redirect sources; segment redirects limited to listings; one-hop collapse; redirectStoreCount and legacySources in the report; old slug pages provable orphans (PPY-eaa4cd). Gherkin: every old path redirects before deletion; guard does not refuse. (PPY-461dbb)",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T18:17:06.418196Z",
+  "updated_at": "2026-12-09T18:17:06.418278Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

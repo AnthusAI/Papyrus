@@ -1,0 +1,22 @@
+{
+  "id": "PPY-d2b37e65-4f0b-4b97-a83d-b6556c42e890",
+  "title": "URL 2. urls.storyAddress id: URL policy, entry.url, canonical and redirect targets",
+  "description": "projection.json urls.storyAddress id (validated in Python and redirect-rules.ts). item_key uses the id; item_url adds the slug; entry.url, canonical_path, alias/retired/moved targets use /<base>/<id>/<slug>/. Root-relative links only on Story pages. Gherkin: stored at articles/<id>/index.html; canonical, sitemap, hreflang name /articles/<id>/<slug>/. (PPY-461dbb)",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T18:17:06.031345Z",
+  "updated_at": "2026-12-09T18:17:06.031380Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,22 @@
+{
+  "id": "PPY-2f1d7a3a-563e-4111-9486-154a16fc3493",
+  "title": "URL 5. One story_public_path for every caller",
+  "description": "home_page, reader_steering, knowledge_snapshot, newsletter, announcements (match by id; link_guard accepts same-id URL), publish_stages, page_refresh/inspect normalisation, newsroom live address. Gherkin: after a slug change these links name the current slug and the guard accepts. (PPY-461dbb)",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T18:17:06.631621Z",
+  "updated_at": "2026-12-09T18:17:06.631676Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
