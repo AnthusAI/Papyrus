@@ -7,7 +7,7 @@ from .story_provenance import current_provenance
 
 class StaffStoryWrites:
     """Compose into the staff adapter only when the site supports the mutation."""
-    def story_save_draft(self, principal, *, lineageId: str, expectedCurrentVersionId: str, body: str, reason: str, frontMatter: str | None = None) -> dict:
+    def story_save_revision(self, principal, *, lineageId: str, expectedCurrentVersionId: str, body: str, reason: str, frontMatter: str | None = None) -> dict:
         query = """mutation AgentSaveStoryDraft($input: AWSJSON!) {
           agentSaveStoryDraft(input: $input)
         }"""

@@ -510,7 +510,7 @@ def test_a_story_never_saved_is_read_by_show_and_next_steps():
     principal = Principal("staff", "cli")
     shown = staff._story_current(principal, lineageId=created["lineageId"])
     assert shown["story"]["id"] == row["id"]
-    assert staff.story_next(principal, lineageId=created["lineageId"])["procedure"]["steps"]
+    assert staff.story_next_steps(principal, lineageId=created["lineageId"])["procedure"]["steps"]
 
 
 def test_a_draft_beside_a_current_version_is_never_the_working_record():

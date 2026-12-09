@@ -288,7 +288,7 @@ def test_body_file_and_stdin_fill_the_body(monkeypatch, tmp_path):
     with_verb(monkeypatch, dataclasses.replace(BY_PATH[("stories", "save-revision")], noun="sites", sub_noun="", verb="save", examples=("papyrus sites save s1",)))
     monkeypatch.setattr(mcp_tools.StaffReads, "available_commands", mcp_tools.StaffReads.available_commands | {"sites save"})   # the stand-in verb has its own words
     seen = []
-    monkeypatch.setattr(mcp_tools.StaffReads, "story_save_draft", lambda self, principal, **arguments: seen.append(arguments) or {"saved": True})
+    monkeypatch.setattr(mcp_tools.StaffReads, "story_save_revision", lambda self, principal, **arguments: seen.append(arguments) or {"saved": True})
     path = tmp_path / "story.md"
     path.write_text("# Story\n\ntext", encoding="utf-8")
     base = ["sites", "save", "s1", "--version-id", "v", "--reason", "why"]

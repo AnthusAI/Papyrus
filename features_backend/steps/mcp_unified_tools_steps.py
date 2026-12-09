@@ -27,7 +27,7 @@ ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_
 def connect(context, **environment):
     saved = {key: os.environ.get(key) for key in ENVIRONMENT}
     missing = object()   # a handler the adapter only inherits is removed again, not left behind as a stand-in
-    originals = {name: StaffReads.__dict__.get(name, missing) for name in ("reference_decide", "story_save_draft", "story_get")}
+    originals = {name: StaffReads.__dict__.get(name, missing) for name in ("reference_approve", "reference_reject", "story_save_revision", "story_get")}
 
     def restore():
         for key, value in saved.items():
@@ -44,7 +44,7 @@ def connect(context, **environment):
     os.environ.update({"PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", "PAPYRUS_SITE_HOST": "news.example", "PAPYRUS_MCP_STORY_DRAFT_ENABLED": "true", "PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED": "true", **environment})
     context.handler = private_handler()
     context.calls = []
-    for name in ("reference_decide", "story_save_draft", "story_get"):
+    for name in ("reference_approve", "reference_reject", "story_save_revision", "story_get"):
         setattr(StaffReads, name, lambda self, principal, _name=name, **arguments: context.calls.append((_name, arguments)) or {"handled": _name})
 
 
@@ -164,7 +164,7 @@ def save_with_body(context):
 @then("the Story handler receives the Markdown as its body and the shell syntax as plain text")
 def body_received(context):
     assert context.answer["ok"] is True
-    assert context.calls == [("story_save_draft", {"lineageId": "story-1", "expectedCurrentVersionId": "v1", "reason": "$(touch /tmp/x); `id`", "body": "# Headline\n\nText; $(not run)"})]
+    assert context.calls == [("story_save_revision", {"lineageId": "story-1", "expectedCurrentVersionId": "v1", "reason": "$(touch /tmp/x); `id`", "body": "# Headline\n\nText; $(not run)"})]
 
 
 @when("the editor approves one Reference and rejects another on papyrus_write")
@@ -175,7 +175,7 @@ def approve_and_reject(context):
 
 @then("the decision handler receives accept for the first and reject for the second")
 def decisions(context):
-    assert [(name, arguments["lineageId"], arguments["decision"]) for name, arguments in context.calls] == [("reference_decide", "ref-1", "accept"), ("reference_decide", "ref-2", "reject")]
+    assert [(name, arguments["lineageId"], arguments["decision"]) for name, arguments in context.calls] == [("reference_approve", "ref-1", "accept"), ("reference_reject", "ref-2", "reject")]
 
 
 @then('the answer is the error "unavailable"')
@@ -195,7 +195,7 @@ def stale(context):
     def conflict(self, principal, **arguments):
         raise context.handler.GraphQLRequestError("stale_revision: changed")
 
-    StaffReads.reference_decide = conflict
+    StaffReads.reference_approve = conflict
     call(context, "papyrus_write", command="references approve ref-1 --version-id old --revision old")
 
 

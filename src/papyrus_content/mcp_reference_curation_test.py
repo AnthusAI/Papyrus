@@ -228,8 +228,8 @@ def test_add_refuses_an_address_that_is_not_a_web_address():
 def test_clear_rating_is_conditional_on_the_revision_and_clears_through_the_rating_mutation():
     site = Site(status="accepted", stars=3)
     with pytest.raises(StaleRevision):
-        staff(site).reference_clear_stars(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-01-01T00:00:00Z")
-    answer = staff(site).reference_clear_stars(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-12-07T10:00:00Z")
+        staff(site).reference_clear_rating(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-01-01T00:00:00Z")
+    answer = staff(site).reference_clear_rating(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-12-07T10:00:00Z")
     assert answer["reference"]["starRating"] is None and answer["rating"]["stars"] is None
     assert site.sent[-1][0] == "AgentClearReferenceStars"
 
@@ -341,9 +341,9 @@ def test_the_unlink_handler_maps_the_library_errors(monkeypatch):
 
 def test_reject_passes_the_reason_code():
     site = Site()
-    staff(site).reference_decide(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-12-07T10:00:00Z", decision="reject",
+    staff(site).reference_reject(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-12-07T10:00:00Z", decision="reject",
                                  note="Off topic", reasonCode="out_of_scope")
     assert site.sent[-1][1]["reasonCode"] == "out_of_scope"
     with pytest.raises(InvalidArgument, match="reasonCode"):
-        staff(Site()).reference_decide(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-12-07T10:00:00Z", decision="reject",
+        staff(Site()).reference_reject(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-12-07T10:00:00Z", decision="reject",
                                        note="Off topic", reasonCode="because")
