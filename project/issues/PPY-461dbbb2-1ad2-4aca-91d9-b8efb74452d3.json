@@ -31,10 +31,17 @@
       "text": "CORRECTION, Ryan 2026-12-09. Core requirement restored: Papyrus implements NO redirect mechanism. The plan wrongly added a one-time old-to-new redirect map on Papyrus's KeyValueStore; that was an AI override of the stated requirement, not something Ryan asked for.\nDecisions:\n1. Keep the edge id route (rewrite /<base>/<id>/<any slug>/ to /<base>/<id>/); it is a rewrite, not a redirect, and the one accepted per-request step.\n2. Remove the redirect store entirely, for every site: no KeyValueStore, no redirect writes (moved pages, aliases, retired Stories, translated segments, the redirects hook), no lookup in the edge function. 'I don't want to reinvent AWS.' Old links simply stop working.\n3. Keep the configured trailing-slash and www rules.\n4. No backward-compatible feed guids: on id sites the guid is the id URL.\nA redirect, if ever needed, is a built-in CDN feature and only with Ryan's approval. URL 4, 9, 10 and 12 drop every redirect step.",
       "created_at": "2026-12-09T20:30:40.490090Z",
       "comment_type": "default"
+    },
+    {
+      "id": "7a3f264e-36a8-40c0-8565-6e4f5d63754a",
+      "author": "home",
+      "text": "Develop's whole-table-read checks were red because require_public_id_free (task 1/2, #2362) listed every published Story on each publish that pins a public id. Fixed in PR #2366 by Ryan's decision: a PublicIdClaim row per public id (id = <tenant>#<public id>, owner = language group), created with a conditional create at publish; the scan is gone and publishing.py is back to one whole-table read. Changes tasks 5 to 12 should know: new table PublicIdClaim with index listPublicIdClaimsByTenant (deploy the schema first); a backfill command, papyrus system content backfill-public-id-claims, must run on each site before the publish refusal covers Stories published earlier; unpublishing keeps the claim. Details: docs/story-public-ids.md.",
+      "created_at": "2026-12-09T20:40:46.874265Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:05:33.151666Z",
-  "updated_at": "2026-12-09T20:30:40.490717Z",
+  "updated_at": "2026-12-09T20:40:46.874825Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
