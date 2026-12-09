@@ -18,7 +18,7 @@ for entry in (REPO_ROOT / "src", Path(__file__).resolve().parent):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content.announcements import actions, edit_handlers, operations, post, records, thread  # noqa: E402
+from papyrus_content.announcements import actions, channel, edit_handlers, operations, post, records, thread  # noqa: E402
 from papyrus_content.announcements.delivery_versions import Versions  # noqa: E402
 from papyrus_content.announcements.link_guard import VerifiedShare  # noqa: E402
 from papyrus_content.announcements.x_account import AnnouncementError  # noqa: E402
@@ -67,13 +67,15 @@ def _capability(context):
     """Whether the installed Caducus can post a thread, as every check of it asks (the settings checks, and the fake channel's own answer)."""
     if getattr(context, "thread_patch", None) is None:
         context.thread_caducus = True
-        context.thread_patch = patch.object(operations, "thread_supported", lambda: context.thread_caducus)
+        # The Caducus that sends is the backend's: the function's own check (``actions``) and the X status it serves (``capabilities``) both read it. The caller never asks its own install.
+        context.thread_patch = patch.object(channel, "thread_supported", lambda: context.thread_caducus)
         context.thread_patch_actions = patch.object(actions, "thread_supported", lambda: context.thread_caducus)
         context.thread_patch.start()
         context.thread_patch_actions.start()
         context.add_cleanup(context.thread_patch.stop)
         context.add_cleanup(context.thread_patch_actions.stop)
     context.x.threads_supported = context.thread_caducus
+    context.functions.connected = {**context.functions.connected, "capabilities": channel.capabilities()}
 
 
 def _guard(context):
@@ -92,8 +94,8 @@ def _site(context, *, mode, threads, rules, connected=False):
     changes = {"mode": mode, "rules": [{"storyTypes": rules, "sections": [], "minStars": 5}], "prices": {**PRICES, "mediaUpload": MEDIA_PRICE}}
     if threads:
         changes["articleThreads"] = True
-    _capability(context)
     context.functions.connected = {"connection": "connected", "accountId": "mom", "handle": "@mom_test", "scopes": ["tweet.write", "media.write"]}
+    _capability(context)
     save(context, **changes)
     context.thread_answer = thread_answer()
     _guard(context)
@@ -140,7 +142,28 @@ def _thread_without_last(context):
 def _cannot(context):
     _capability(context)
     context.thread_caducus = False
-    context.x.threads_supported = False
+    _capability(context)
+
+
+@given("the backend's Caducus can post a thread but this machine has no Caducus")
+def _backend_only(context):
+    _capability(context)
+    context.thread_caducus = False   # this machine's own answer
+    context.functions.connected = {**context.functions.connected, "capabilities": {"articleThreads": True, "nativeImageUpload": True}}   # the backend's, as its X status reports it
+
+
+@given("the backend's Caducus cannot post a thread but this machine has one")
+def _machine_only(context):
+    _capability(context)
+    context.thread_caducus = True
+    context.functions.connected = {**context.functions.connected, "capabilities": {"articleThreads": False, "nativeImageUpload": False}}
+
+
+@given("the backend's X status does not report what its Caducus can do")
+def _backend_silent(context):
+    _capability(context)
+    context.thread_caducus = True
+    context.functions.connected = {key: value for key, value in context.functions.connected.items() if key != "capabilities"}
 
 
 @given("the budget is ${amount} for the cycle")
@@ -212,6 +235,15 @@ def _no_price(context):
 def _on_unsupported(context):
     try:
         save(context, articleThreads=True, mode="on", prices={**PRICES, "mediaUpload": MEDIA_PRICE})
+    except AnnouncementError as refused:
+        context.settings_refusal = refused
+
+
+@when("a person checks turning threads and announcements On")
+def _check_on(context):
+    context.settings_refusal, context.checked = None, None
+    try:
+        context.checked = operations.check_settings(services(context), {"articleThreads": True, "mode": "on", "prices": {**PRICES, "mediaUpload": MEDIA_PRICE}})
     except AnnouncementError as refused:
         context.settings_refusal = refused
 
@@ -300,6 +332,12 @@ def _preview(context, count, total):
     assert shown["rendering"]["thread"] and len(shown["rendering"]["posts"]) == count, shown["rendering"]
     assert shown["plan"]["estimate"]["total"] == total and shown["plan"]["estimate"]["posts"] == count, shown["plan"]
     assert shown["passed"] is True, shown
+
+
+@then("the check passes with Articles announced as threads and announcements On")
+def _check_passes(context):
+    assert context.settings_refusal is None, context.settings_refusal
+    assert context.checked["articleThreads"] is True and context.checked["mode"] == "on", context.checked
 
 
 @then('the settings are refused saying "{words}"')

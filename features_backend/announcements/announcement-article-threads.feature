@@ -72,6 +72,31 @@ Feature: An Article is announced on X as an illustrated thread, and a Post keeps
     Then the settings are refused saying "cannot post a thread yet"
     And the announcement settings say Articles are not announced as threads
 
+  Scenario: A person's machine without Caducus checks threads by what the backend's Caducus can do
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the backend's Caducus can post a thread but this machine has no Caducus
+    When a person checks turning threads and announcements On
+    Then the check passes with Articles announced as threads and announcements On
+    And the announcement settings say Articles are not announced as threads
+
+  Scenario: Saving settings from a machine without Caducus is decided by the backend's Caducus too
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the backend's Caducus can post a thread but this machine has no Caducus
+    When the owner turns threads on and announcements On
+    Then the announcement settings say Articles are announced as threads
+
+  Scenario: A Caducus on the person's machine does not make up for one the backend lacks
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the backend's Caducus cannot post a thread but this machine has one
+    When a person checks turning threads and announcements On
+    Then the settings are refused saying "cannot post a thread yet"
+
+  Scenario: A backend that does not say what its Caducus can do is not taken to support threads
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the backend's X status does not report what its Caducus can do
+    When a person checks turning threads and announcements On
+    Then the settings are refused saying "cannot post a thread yet"
+
   Scenario: On hands Caducus the whole thread once, with the pictures checked at the handoff
     Given the site announces Articles and Posts rated 5 stars as threads, with announcements On
     And the model drafts a thread with a text-only summary after the first picture

@@ -37,6 +37,17 @@ def thread_supported() -> bool:
     return getattr(caducus_x, "THREAD_SUPPORTED", False) is True
 
 
+def capabilities() -> dict[str, bool]:
+    """What the Caducus installed in THIS process can send, as the X status reports it. The sender is the deployed backend, so a caller (the CLI, an MCP tool, the console) asks the
+    backend through ``announcementsXStatus`` and never answers from the Caducus on its own machine, which may be absent (it is in the ``notify`` extra)."""
+    return {"articleThreads": thread_supported(), "nativeImageUpload": native_image_upload_supported()}
+
+
+def reported(connection: Mapping[str, Any], capability: str) -> bool:
+    """Whether the backend's X status says the sender has ``capability``. A status that does not say (a backend that predates the field) is not proof, so it is False."""
+    return ((connection or {}).get("capabilities") or {}).get(capability) is True
+
+
 KIND = "story.announce"
 AUDIENCE_PREFIX = "CHANNELACCT#x#"
 

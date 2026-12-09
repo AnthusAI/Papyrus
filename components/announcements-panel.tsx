@@ -647,6 +647,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           <span>Announce Articles as illustrated threads (a Post keeps its one post)</span>
         </label>
         {draft.articleThreads && draft.prices.mediaUpload == null ? <p className="announcements__problem" role="alert">Set a checked media-upload price before saving this setting; every picture in a thread is an upload.</p> : null}
+        {draft.articleThreads && draft.mode === "on" && status?.capabilities?.articleThreads !== true ? <p className="announcements__problem" role="alert">This site&apos;s announcement sender cannot post threads yet, so Articles cannot be announced as threads with announcements On.</p> : null}
         {draft.articleThreads && draft.mode === "on" && !status?.scopes?.includes("media.write") ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve media.write at X before turning announcements On with threads.</p> : null}
         <label className="announcements__field announcements__field--narrow">
           <span>Date you copied the prices from X</span>
