@@ -1,0 +1,43 @@
+{
+  "id": "PPY-7da615a3-d101-4398-b432-517824c15ff4",
+  "title": "Publish spime product and setup documentation on the public Papyrus site",
+  "description": "Explain the three modes, how a site administrator selects one policy for the whole publication, and how templates present the eligible history. Include a worked example from the first recorded contribution to publication and correction, plus provenance limits, gaps in retained history and the existing sensitive-material suppression workflow. Explain that enabling Full includes eligible records already on the site, regardless of when that mode was enabled, and does not reset the history. Explain that ordinary publication applies the policy automatically without story-by-story configuration or history approval. Verify the deployed page and links.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-ffdf4858-9717-4639-a456-27d72d72b356",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "18748637-177f-4050-aa3b-74e9b3df52f1",
+      "author": "ryan",
+      "text": "Draft public product guide and navigation are in https://github.com/AnthusAI/p.apyr.us/pull/121. Site test suite and CI-style typecheck passed. Publish with the engine release.",
+      "created_at": "2026-12-09T12:34:37.657535Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T11:53:01.218116Z",
+  "updated_at": "2026-12-09T12:34:37.657698Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

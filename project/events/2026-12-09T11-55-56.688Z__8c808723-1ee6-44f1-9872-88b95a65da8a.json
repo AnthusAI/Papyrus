@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "8c808723-1ee6-44f1-9872-88b95a65da8a",
+  "issue_id": "PPY-c9b8aa65-575d-4441-8f45-9de207288a81",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T11:55:56.688Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Let editors review and release a safe development history",
+        "to": "Apply site-wide disclosure rules automatically at publication"
+      },
+      "description": {
+        "from": "Provide a newsroom preview of the exact reader-visible sequence and an approval path scoped to the story and versions shown. Support withholding individual versions or media and explain gaps without exposing withheld material or private identifiers. Default drafts, AI prompts, source material, private notes, ratings and contact data to private. Verify switching away from Full, story withdrawal and later suppression remove sensitive material from every public representation and retained rendition link. Reuse existing suppression and approval primitives where they fit.",
+        "to": "Implement deterministic eligibility for development history under Full story spime. Show eligible recorded contributions through the currently published version after ordinary publication, without any additional editorial action. Keep later unpublished work, private notes, ratings, prompts and confidential source information out of public history. Apply the same coverage rules to every story. Preserve existing withdrawal, correction and sensitive-material suppression behavior. Verify that mode downgrades and suppression remove material from public outputs and retained rendition links. Provide no per-story approval, version picker or visibility override."
+      }
+    }
+  }
+}

@@ -5,6 +5,19 @@ from .tenancy import is_shared_stack, tenant_scoped_value
 
 MODEL = "EditorialCheckSettings"
 FIELD = "spimesRolloutAt"
+MODE = "spimesMode"
+MODES = ("off", "published", "full")
+
+
+def spime_policy(client) -> tuple[str, str | None]:
+    row = client.get_record(MODEL, _settings_id(client)) or {}
+    rollout = row.get(FIELD)
+    mode = row.get(MODE)
+    if mode is None:
+        mode = "published" if rollout else "off"
+    if mode not in MODES:
+        raise ValueError(f"Invalid site story history mode: {mode!r}")
+    return mode, rollout
 
 
 def _settings_id(client) -> str:
@@ -54,3 +67,34 @@ def start_command(argv: list[str]) -> int:
     client, _ = create_authoring_client()
     print(start_spime_history(client))
     return 0
+
+
+def set_mode_command(argv: list[str]) -> int:
+    import argparse
+    from .graphql_authoring import create_authoring_client
+
+    parser = argparse.ArgumentParser(prog="papyrus system config set-spime-mode")
+    parser.add_argument("mode", choices=MODES)
+    mode = parser.parse_args(argv).mode
+    client, _ = create_authoring_client()
+    set_spime_mode(client, mode)
+    print(f"Story history mode: {mode}. Regenerate and invalidate public story pages to apply it.")
+    return 0
+
+
+def set_spime_mode(client, mode: str) -> None:
+    if mode not in MODES:
+        raise ValueError(f"Invalid site story history mode: {mode!r}")
+    key = _settings_id(client)
+    row = client.get_record(MODEL, key)
+    now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    if row is None:
+        try:
+            client.create_record(MODEL, {"id": key, "settings": "{}", MODE: mode, FIELD: now})
+            return
+        except Exception:
+            if client.get_record(MODEL, key) is None:
+                raise
+    # Keep the original publication capture boundary, including while display is off.
+    if not client.update_record_if(MODEL, {"id": key, MODE: mode, FIELD: now}, {FIELD: {"attributeExists": False}}):
+        client.update_record(MODEL, {"id": key, MODE: mode})

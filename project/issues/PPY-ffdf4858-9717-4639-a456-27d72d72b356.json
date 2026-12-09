@@ -1,0 +1,33 @@
+{
+  "id": "PPY-ffdf4858-9717-4639-a456-27d72d72b356",
+  "title": "Specify the three site-wide public history modes and coverage rules",
+  "description": "Define Off, Published revisions and Full story spime. Decide defaults for new and deployed sites, template precedence, event eligibility and missing data labels. Full includes retained development history through the published version even when its records predate Full activation, the feature release or the public-history rollout. There is no date setting or cutoff for Full. Apply one site setting automatically to every story. Define the cutoff for development after the current public version. Ordinary story publication supplies the boundary for disclosure without a separate story-level review, approval or override. Agree on concrete acceptance examples before implementation.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "816a1bce-c6d1-44eb-b931-047d040db88e",
+      "author": "ryan",
+      "text": "The three site modes and Full mode coverage landed on develop in Papyrus #2318. Full includes retained development through the current public release, including pre-rollout records.",
+      "created_at": "2026-12-09T12:37:07.948754Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T11:53:00.230849Z",
+  "updated_at": "2026-12-09T12:37:08.267005Z",
+  "closed_at": "2026-12-09T12:37:08.266786Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

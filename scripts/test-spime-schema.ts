@@ -23,6 +23,7 @@ for (const name of ["agentVendor", "agentProduct", "modelName", "modelVersion", 
 }
 assert.equal(field("PublishedItem", "provenance"), undefined);
 assert.equal(print(field("EditorialCheckSettings", "spimesRolloutAt")!.type), "AWSDateTime");
+assert.equal(print(field("EditorialCheckSettings", "spimesMode")!.type), "String");
 for (const name of ["setItemStars", "agentSetItemStars"]) {
   const args = field("Mutation", name)?.arguments;
   assert.equal(print(args!.find(arg => arg.name.value === "provenance")!.type), "StoryActorProvenanceInput");

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "3150e3c9-2c0c-4b45-bc1a-e8d1d2ccfa9c",
+  "issue_id": "PPY-c9b8aa65-575d-4441-8f45-9de207288a81",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:53:00.727Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Let editors review and release a safe development history",
+    "description": "Provide a newsroom preview of the exact reader-visible sequence and an approval path scoped to the story and versions shown. Support withholding individual versions or media and explain gaps without exposing withheld material or private identifiers. Default drafts, AI prompts, source material, private notes, ratings and contact data to private. Verify switching away from Full, story withdrawal and later suppression remove sensitive material from every public representation and retained rendition link. Reuse existing suppression and approval primitives where they fit.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6.2 Sol",
+      "name": "Codex"
+    }
+  }
+}
