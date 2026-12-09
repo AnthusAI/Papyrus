@@ -1060,30 +1060,39 @@ def _reconcile(context: ProjectionContext, *, dry_run: bool, only: str | None = 
 def remove_superseded_pages(context: ProjectionContext, report: ReconcileReport) -> list[str]:
     """Delete the orphan pages the projector can prove nothing renders any more, and take them out of ``report``; return the keys deleted.
 
-    A page is proven when the projector says it is the old address of a page that is written now (``superseded_page_keys``: an edition whose path segments
-    were translated, ``es/articles/`` for ``es/articulos/``) and that page is in the store, and when a redirect the edge answers for its address exists
-    (the redirect store holds it) or no redirect is expected for it. Any other orphan is left, reported, as before. Only after a full render, which has
-    already written the new pages and the redirects."""
+    Two kinds are proven, both only after a full render, which has already written every page the site has now:
+
+    - the old address of a page that is written now (``superseded_page_keys``: an edition whose path segments were translated, ``es/articles/`` for
+      ``es/articulos/``): when that page is in the store, and a redirect the edge answers for the old address exists (the redirect store holds it) or none is
+      expected for it;
+    - the file of a paged Reference list chunk that the list no longer has (``stale_reference_list_files``): the chunks are named by the Reference that starts
+      them, so a list that changes leaves the files of the chunks that went, in each language edition (``es/reference-lists/...``). Nothing links to them.
+
+    Any other orphan is left, reported, as before."""
     superseded_of = getattr(context.projector, "superseded_page_keys", None)
-    if superseded_of is None or not report.orphan_pages:
+    stale_of = getattr(context.projector, "stale_reference_list_files", None)
+    if (superseded_of is None and stale_of is None) or not report.orphan_pages:
         return []
     with context.leased():
         site = context.source.site_index()
-        superseded = superseded_of(site)
+        superseded = superseded_of(site) if superseded_of is not None else {}
         candidates = [key for key in report.orphan_pages if key in superseded]
-        if not candidates:
+        proven: list[str] = []
+        if candidates:
+            expected = context.projector.redirects(site)
+            current = context.redirect_store.list_all() if context.redirect_store is not None else None
+            stored = {entry.key for entry in context.writer.list()}
+            for key in candidates:
+                if superseded[key] not in stored:
+                    continue   # the replacement is not there: the old page may be the only one
+                sources = [path for path in _request_paths(context.projector, key) if path in expected]
+                if sources and (current is None or any(current.get(path) != expected[path] for path in sources)):
+                    continue   # an address that should redirect does not yet: removing the page would make it a 404
+                proven.append(key)
+        if stale_of is not None:
+            proven.extend(sorted(stale_of(report.orphan_pages) - set(proven)))
+        if not proven:
             return []
-        expected = context.projector.redirects(site)
-        current = context.redirect_store.list_all() if context.redirect_store is not None else None
-        stored = {entry.key for entry in context.writer.list()}
-        proven = []
-        for key in candidates:
-            if superseded[key] not in stored:
-                continue   # the replacement is not there: the old page may be the only one
-            sources = [path for path in _request_paths(context.projector, key) if path in expected]
-            if sources and (current is None or any(current.get(path) != expected[path] for path in sources)):
-                continue   # an address that should redirect does not yet: removing the page would make it a 404
-            proven.append(key)
         cleanup = ProjectionReport()
         _delete_pages(context, cleanup, proven)
         _finish(context, cleanup)

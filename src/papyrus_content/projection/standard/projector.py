@@ -828,10 +828,19 @@ class StandardMarkusProjector(MarkusSiteProjector):
         twin = md_key(page_key) if self.standard.agents.markdown else None
         return (page_key, twin) if twin else (page_key,)
 
-    def home_page_reader_keys(self) -> frozenset[str]:
-        """The keys of the listing pages whose authored source places a home-page include (``kind="references"`` or ``kind="threads"``).
+    def _list_owners(self) -> list["StandardMarkusProjector"]:
+        """This projector and each language edition: every one of them writes its own pages, paged Reference lists among them (``es/reference-lists/...``)."""
+        self._serving_languages()
+        return [self, *getattr(self, "_editions", {}).values()]
 
-        Only these pages read the home-page snapshot, so only these are rewritten when it changes (``papyrus system pages write-home-page-snapshot``)."""
+    def home_page_reader_keys(self) -> frozenset[str]:
+        """The keys of the listing pages, in every language edition, whose authored source places a home-page include (``kind="references"`` or ``kind="threads"``).
+
+        Only these pages read the home-page snapshot, so only these are rewritten when it changes (``papyrus system pages write-home-page-snapshot``). An
+        edition's pages list the same References, so they change with it: the chunk files it no longer writes are removed in the same run."""
+        return frozenset(key for owner in self._list_owners() for key in owner._own_home_page_reader_keys())
+
+    def _own_home_page_reader_keys(self) -> frozenset[str]:
         keys: set[str] = set()
         for custom in self.standard.pages:
             if custom.source and self._reads_home_page(custom.source, f"pages.{custom.id}"):
@@ -842,7 +851,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             index = section.index
             if index is not None and (index.references or (index.source and self._reads_home_page(index.source, f"{section.where}.index"))):
                 keys.add(self.policy.listing_key(section.base, 1))
-        keys.update(self.reference_list_keys())   # the files of paged Reference lists change with the snapshot, and there are more or fewer of them
+        keys.update(self._own_reference_list_keys())   # the files of paged Reference lists change with the snapshot, and there are more or fewer of them
         if self._forum() is not None:
             self._home_page.reset()
             for _page_key, thread, _reference in self._public_threads():
@@ -880,27 +889,56 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return lists
 
     def reference_list_keys(self) -> frozenset[str]:
-        """The keys of every file of every paged list (a page and a data file for each chunk), from the snapshot as it is now."""
+        """The keys of every file of every paged list (a page and a data file for each chunk) of every language edition, from the snapshot as it is now."""
+        return frozenset(key for owner in self._list_owners() for key in owner._own_reference_list_keys())
+
+    def _paged_lists(self) -> list[home_page_lists.PagedList]:
         if self.standard.home_page is None or self.standard.home_page.references.paging is None:
-            return frozenset()
+            return []
         self._home_page.reset()
-        keys: set[str] = set()
+        found: list[home_page_lists.PagedList] = []
         for custom in self.standard.pages:
             if not custom.source:
                 continue
-            _text, found = self._page_includes(custom.source, f"pages.{custom.id}")
-            for paged in self._paged_lists_of(custom, found):
-                for chunk in paged.chunks:
-                    page_key = self.policy.listing_key(paged.address.page_base(chunk.name))
-                    keys.add(page_key)
-                    keys.add(self.policy.key(paged.address.data_key(chunk.name)))
-                    if self.standard.agents.markdown:
-                        keys.add(md_key(page_key))
+            _text, includes = self._page_includes(custom.source, f"pages.{custom.id}")
+            found.extend(self._paged_lists_of(custom, includes))
+        return found
+
+    def _own_reference_list_keys(self) -> frozenset[str]:
+        keys: set[str] = set()
+        for paged in self._paged_lists():
+            for chunk in paged.chunks:
+                page_key = self.policy.listing_key(paged.address.page_base(chunk.name))
+                keys.add(page_key)
+                keys.add(self.policy.key(paged.address.data_key(chunk.name)))
+                if self.standard.agents.markdown:
+                    keys.add(md_key(page_key))
         return frozenset(keys)
 
-    def reference_list_prefix(self) -> str:
-        """The object-key prefix every paged-list file is under (``reference-lists/``, below ``urls.basePath``)."""
-        return self.policy.key(f"{home_page_lists.LIST_DIRECTORY}/")
+    def reference_list_prefixes(self) -> tuple[str, ...]:
+        """The object-key prefix every paged-list file is under, one per language edition (``reference-lists/``, ``es/reference-lists/``), below ``urls.basePath``."""
+        return tuple(dict.fromkeys(owner.policy.key(f"{home_page_lists.LIST_DIRECTORY}/") for owner in self._list_owners()))
+
+    def stale_reference_list_files(self, keys: Collection[str]) -> set[str]:
+        """The keys among ``keys`` that are files of a paged list this site still has, in any language edition, and that no chunk of it is written at any more.
+
+        A chunk is named by the Reference that starts it (``home_page/chunks.py``), so a list that changes leaves the files of the chunks that went. Nothing
+        renders them, nothing links to them (the page that did is rewritten with the list), and no redirect is kept for them. A file under a list the site no
+        longer has is not named here: it is not known to be a chunk."""
+        chunk_file = re.compile(r"c[0-9a-f]{10}(\.json|/index\.html|/index\.md)")
+        written = self.reference_list_keys()
+        directories: set[str] = set()
+        for owner in self._list_owners():
+            directories.update(owner.policy.key(paged.address.directory) + "/" for paged in owner._paged_lists())
+        found: set[str] = set()
+        for key in keys:
+            if key in written:
+                continue
+            for candidate in directories:
+                if key.startswith(candidate) and chunk_file.fullmatch(key[len(candidate):]):
+                    found.add(key)
+                    break
+        return found
 
     def _paged_list_for_include(self, attributes: dict, page: StandardPage, source: str) -> home_page_lists.PagedList | None:
         if not home_page_blocks.is_paged(attributes):
