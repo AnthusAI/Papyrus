@@ -179,6 +179,6 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
 
             return execute(name, payload, caller, announcements_with_client(client, guideline_files=files, delivery_files=delivery_files_factory(client) if delivery_files_factory else None))
         return execute(name, payload, caller, with_client(client, section_fields=SECTION_STYLE_FIELD, files=files))
-    except Exception as error:   # the browser gets a state; the cause goes to the log by type only
-        LOG.error("image operation failed: %s %s", name, type(error).__name__)
+    except Exception as error:   # the browser gets a state; the cause goes to the log: its type and its message, which names a missing module (a module the bundle does not carry)
+        LOG.error("image operation failed: %s %s: %s", name, type(error).__name__, str(error)[:300])
         return error_envelope(name, "service_unavailable")
