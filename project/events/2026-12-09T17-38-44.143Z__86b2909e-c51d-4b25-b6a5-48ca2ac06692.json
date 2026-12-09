@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "86b2909e-c51d-4b25-b6a5-48ca2ac06692",
+  "issue_id": "PPY-500edf2d-de0f-43b6-ad1f-893ebca11bed",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T17:38:44.143Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "stories next-steps shows steps as not done after complete-step recorded them",
+    "description": "## What happened\n2026-12-09, papyrus 5.181.1. `stories complete-step <id> --step concepts --note ...` returned ok (state done, changedAt). The version's stored checklist summary agrees (done 10, requiredOpen fact_check, review_reader_agents, review_search, review_social). But `stories next-steps <id>` still lists concepts, related_content, outline as not_done and direction, research, illustration as unknown, so an agent or editor reading it thinks the work is undone.\n\n## Want\nnext-steps reads the same checklist state complete-step writes.\n\n## Done when\nA scenario completes a step and next-steps shows it done.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [
+      "cli",
+      "stories"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "PPY-a7c1990a-164f-4395-9ea2-27a60ad58841",
+  "title": "stories update refuses to change a slug (or title, blurb) on a Story whose text has pictures",
+  "description": "## What happened\n2026-12-09, papyrus 5.181.1, Machines on Machines. The Story's slug no longer matched its title. `papyrus stories update <id> --slug ...` answered: \"This Story's text has pictures, which cannot be revised through this command yet.\" `save-revision-from-files` (the only path for Stories with pictures) has no --slug. So a signed-in agent cannot fix a slug, title or blurb once a figure is in, and the newsroom editor is the only way.\n\n## Want\n`stories update` changes front-matter fields and the slug on any Story, carrying its existing pictures forward unchanged (no upload needed, since the media is already stored).\n\n## Done when\nA scenario updates the slug of a Story with an ::image and its pictures still render.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "cli",
+    "stories"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T17:38:43.990347Z",
+  "updated_at": "2026-12-09T17:38:57.387100Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
