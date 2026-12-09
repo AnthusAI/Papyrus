@@ -3,17 +3,25 @@
   "title": "Sent X Delivery records no post address (resultUrl null)",
   "description": "The X Delivery announcement-4b4b94577a8a213d63abe649#x#2121333232503341056#g1 was sent 2026-12-09T05:23:18Z (attempt 1 outcome sent) but resultUrl is null and the attempt carries no post id. A sent post's address must be recorded on the Delivery (needed for withdraw/correct of a sent post, the Story drawer link and the Announcements list). Find where the x channel's send result is mapped to the attempt and Delivery (x_channel.py, x_runner.py, Caducus x channel response), record the post id and URL, Gherkin + tests. Backfill this one Delivery's address only via an existing person-run command (record-manual-post is for manual mode; do not misuse it).",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "9951ec28-4624-4c82-9944-76b5172412e8",
+      "author": "home",
+      "text": "Fixed in #2307: sent X attempts record postId and url, the Delivery gets resultUrl (https://x.com/i/status/<id>).",
+      "created_at": "2026-12-09T05:43:14.417232Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T05:29:54.020318Z",
-  "updated_at": "2026-12-09T05:29:54.020346Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T05:43:14.544470Z",
+  "closed_at": "2026-12-09T05:43:14.544074Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
