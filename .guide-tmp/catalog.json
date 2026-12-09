@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "source_uri": "https://example.org/story-one",
+      "title": null,
+      "item_id": "url-ref-2944da2744cab625",
+      "id": "url-ref-2944da2744cab625"
+    },
+    {
+      "source_uri": "https://example.org/story-two",
+      "title": null,
+      "item_id": "url-ref-4261f4fe2d28d26f",
+      "id": "url-ref-4261f4fe2d28d26f"
+    }
+  ]
+}

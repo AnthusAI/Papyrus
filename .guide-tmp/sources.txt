@@ -1,0 +1,2 @@
+https://example.org/story-one
+https://example.org/story-two

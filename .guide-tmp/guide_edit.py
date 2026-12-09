@@ -1,0 +1,29 @@
+p='docs/agent-cli-guide.md'
+s=open(p).read()
+def rep(old,new,count=1):
+    global s
+    assert old in s, old[:70]
+    s=s.replace(old,new,count)
+
+rep("- Do **not** use `references prepare-catalog` signed in: it needs a local steering config and prints `Unknown --corpus-key: ai-ml-research`.",
+"- `--ingestion-rationale TEXT` supplies one rationale for every item that has none (an item's own `ingestion_rationale` wins). Every item still needs a `title`: `Every source needs a title and ingestion rationale.` is the error when either is missing.\n- Do **not** use `references prepare-catalog` signed in: it needs a local steering config and prints `Unknown --corpus-key: ai-ml-research`.")
+rep("Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one**. An unknown name lists the closest accepted concepts; a concept already tagged prints that and writes nothing.",
+"Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one**. An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references link-concept REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.")
+rep("Prints `stories create created ITEM_ID`, `stories create lineage LINEAGE` and one `based on` line per Reference, then the reminder of the next procedure step. **Run it once**: each run makes a new Story.",
+"Prints `stories create created ITEM_ID`, `stories create lineage LINEAGE` and one `based on` line per Reference, then the reminder of the next procedure step. **Run it once**: each run makes a new Story. The dry run prints one line and does not check that the `--reference` ids exist.")
+rep("### Save a version\n","### List the versions\n**Lane:** both. **Version:** any. Read only.\n\n```sh\npapyrus stories versions --story LINEAGE\n```\n\nPrints `stories versions N state time author reason ITEM_ID` per version, newest first; the last column is the version id (`LINEAGE-vN`) that `ops content publish --id` takes.\n\n### Save a version\n")
+rep("- `update-live` re-projects one Story,","- `update-live` on a Story that was never published stops with `site_update_live: refused [not_found]: No published Story with lineage id ...`; publish first.\n- `update-live` re-projects one Story,")
+rep("| `Missing PAPYRUS_S3_VECTOR_INDEX_ARN` | `references suggest-links` needs the vector index; an editor cannot reach it | Do not retry; tag by hand with `link-concept` (see PPY-b3032b) |",
+"| `Missing PAPYRUS_S3_VECTOR_INDEX_ARN and custom.knowledgeQuery.s3VectorIndexArn` (then a Python traceback) | `references suggest-links` needs the vector index; an editor cannot reach it | Do not retry; use `stories suggest-links` and `knowledge concepts related`, then tag with `link-concept` (PPY-b3032b) |\n| `Unsupported papyrus command: relations search` / `stories suggest-links` | The installed `papyrus` is older than 5.101 (concept names show as `relations`) | Upgrade; see `papyrus --version` |\n| `'x' means more than one concept; name one by its node key: a, b` | `link-concept` with a name two concepts share | Pass the node key it lists |\n| `Search by meaning needs an embedding key: OPENAI_API_KEY must be set in this shell and valid.` | Free-text `knowledge concepts search` embeds your words locally | Use `knowledge concepts search --list`, or `knowledge concepts related --concept NAME`, or export the key |\n| `site_update_live: refused [not_found]: No published Story with lineage id ...` | The Story has no published version | `ops content publish` first |\n| `Reference ... is pending. Nothing was written: only accepted References are shown on the page, so only those can be linked.` | `stories link-story --reference` with a pending Reference | Accept it first, or use `stories link-reference` |")
+rep("| `references suggest-links` and concept search for editors | Operator only; PR #1341 adds `knowledge concepts search` | PPY-b3032b (4), PR #1341 |",
+    "| `references suggest-links` for editors; concept search without a local key | Operator only (`stories suggest-links` and `concepts related` cover editors; free-text `concepts search` needs `OPENAI_API_KEY` in the shell) | PPY-b3032b (4) |")
+rep("| Searching `knowledge entities list` | Lists about 100 concepts, no search | PPY-b3032b (5) |",
+    "| Searching `knowledge entities list` | Lists by status, no search; use `knowledge concepts search --list` | PPY-b3032b (5) |")
+rep("| `references link --create` makes concepts with the legacy `related_to` | Migrate to `tagged_with` later (`check-links` reports it) | PPY-b3032b (8) |",
+    "| `references link --create` makes concepts with the legacy `related_to` | Migration of legacy `related_to` concept tags to `tagged_with` is in flight; `check-links` reports the rest | PPY-b3032b (8) |")
+rep("| Re-render after link writes | Run `rerender --no-invalidate`; automatic with PR #1344 | PR #1344 |",
+    "| Re-render after link writes | Run `rerender --no-invalidate` yourself; PR #1344 (open) makes the link commands do it and adds `--no-rerender` | PR #1344 |")
+# orientation
+rep("**Agents: read this file, or run `papyrus guide`","**Agents: read this file, or run `papyrus guide` (5.101+; on older versions read this file)")
+rep("- Choose the site for a command with","- `papyrus auth status` and `papyrus whoami` always list every signed-in site, whatever `PAPYRUS_SITE` says.\n- Choose the site for a command with")
+open(p,'w').write(s)

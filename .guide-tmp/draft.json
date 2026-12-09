@@ -1,0 +1,2921 @@
+{
+ "references approve": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "approve"
+ },
+ "references audit": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "references_audit"
+ },
+ "references auto-accept": {
+  "usage": null,
+  "doc": "``papyrus references auto-accept --site KEY [--dry-run]``: the router's automatic acceptance (src/papyrus_content/auto_accept.py) against one site.",
+  "applies": false,
+  "reads": false,
+  "fn": "references_auto_accept"
+ },
+ "references backfill-corpus-storage-paths": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_backfill_corpus_storage_paths"
+ },
+ "references backfill-feed-keys": {
+  "usage": null,
+  "doc": "``papyrus references backfill-feed-keys (--site KEY | --corpus-key KEY[,KEY...] | --all-corpora) [--positive-label LABEL] [--dry-run]``.",
+  "applies": true,
+  "reads": false,
+  "fn": "references_backfill_feed_keys"
+ },
+ "references backfill-medium": {
+  "usage": null,
+  "doc": "``papyrus references backfill-medium (--site KEY | --corpus-key KEY[,KEY...] | --all-corpora) [--write]``.",
+  "applies": false,
+  "reads": false,
+  "fn": "references_backfill_medium"
+ },
+ "references backfill-monitor-deliveries": {
+  "usage": "[--dry-run]: copy each delivery's monitor, details and rule onto its Reference.",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_backfill_monitor_deliveries"
+ },
+ "references backfill-public-fields": {
+  "usage": null,
+  "doc": "``papyrus references backfill-public-fields (--site KEY | --corpus-key KEY[,KEY...] | --all-corpora) [--write]``.",
+  "applies": false,
+  "reads": false,
+  "fn": "references_backfill_public_fields"
+ },
+ "references backfill-publication-dates": {
+  "usage": "--corpus-id ID [--parallel N] [--dry-run] [--json]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_backfill_publication_dates"
+ },
+ "references backfill-reviewed-feed-key": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_backfill_reviewed_feed_key"
+ },
+ "references backfill-vote-details": {
+  "usage": "[--human-authors <label,label,...>] [--dry-run]: copy each Reference's latest vote details from its old curation Message.",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_backfill_vote_details"
+ },
+ "references backfill-word-index": {
+  "usage": null,
+  "doc": "``papyrus references backfill-word-index (--site KEY | --corpus-key KEY[,KEY...] | --all-corpora) [--word-table NAME] [--write]``.",
+  "applies": false,
+  "reads": false,
+  "fn": "references_backfill_word_index"
+ },
+ "references capture-thumbnails": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references capture-transcripts": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references check-links": {
+  "usage": "(--reference <id|lineage> | --corpus-id ID) [--json]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "references_check_links"
+ },
+ "references create-doi-backfill-assignment": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_create_doi_backfill_assignment"
+ },
+ "references create-from-catalog": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references create-from-catalog-split": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references create-identifier-backfill-assignment": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_create_identifier_backfill_assignment"
+ },
+ "references curate": {
+  "usage": "--corpus <corpusId> [--status pending|accepted|rejected|all] [--limit N] [--force] [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_curate"
+ },
+ "references curate-recent": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_curate_recent"
+ },
+ "references decide-relevance": {
+  "usage": "[--config <steering.yml>] [--doctrine <doctrine.yml>]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_decide_relevance"
+ },
+ "references decide-site-sections": {
+  "usage": "[--config <steering.yml>] [--doctrine <doctrine.yml>]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_decide_site_sections"
+ },
+ "references doi-backfill-now": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_doi_backfill_now"
+ },
+ "references duplicates": {
+  "usage": null,
+  "doc": "``papyrus references duplicates [--format text|json] [--groups] [--skip-text-hashes]``",
+  "applies": false,
+  "reads": true,
+  "fn": "references_duplicates"
+ },
+ "references enrich-images": {
+  "usage": "[--corpus <id>] [--limit N] [--refresh] [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_enrich_images"
+ },
+ "references execute-doi-backfill": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_execute_doi_backfill"
+ },
+ "references execute-identifier-backfill": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_execute_identifier_backfill"
+ },
+ "references export-analysis-manifest": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "references_export_analysis_manifest"
+ },
+ "references export-relevance-recording": {
+  "usage": "--output <file.json> [--config <steering.yml>]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "references_export_relevance_recording"
+ },
+ "references export-scope-training": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "references_export_scope_training"
+ },
+ "references find-discover-citation-led": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references find-fetch-pdf-queue": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references find-fetch-url-text": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references find-resolve-citation-stubs": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references freeze-priming-cross-validation": {
+  "usage": "--proof-id <id> --output <folds.json>",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_freeze_priming_cross_validation"
+ },
+ "references freeze-priming-held-out": {
+  "usage": "--proof-id <id> --output <held-out.json>",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_freeze_priming_held_out"
+ },
+ "references identifier-backfill-now": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_identifier_backfill_now"
+ },
+ "references label": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_label"
+ },
+ "references labels": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "references_labels"
+ },
+ "references link": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_link"
+ },
+ "references link-concept": {
+  "usage": "--reference <id|lineage> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--author-label NAME] [--dry-run] [--json]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_link_concept"
+ },
+ "references list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "list"
+ },
+ "references list-predictions": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_list_predictions"
+ },
+ "references make-catalog": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_make_catalog"
+ },
+ "references prepare-catalog": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_prepare_catalog"
+ },
+ "references process-accession-now": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references process-attach-extracted-text": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references process-create-accession-assignments": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references process-dedupe-identifiers": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_process_dedupe_identifiers"
+ },
+ "references process-extract-text-now": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references process-fetch-pdf-queue": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references process-fetch-url-text": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references process-filter-text": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references process-generate-metadata": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references process-recount-citation-counts": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references process-status": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references promote": {
+  "usage": "<reference> --section <section> [--actor-label <name>] [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_promote"
+ },
+ "references prove-priming": {
+  "usage": "--held-out <held-out.json> --teach-from reviews|catalog|both",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_prove_priming"
+ },
+ "references prove-priming-cross-validated": {
+  "usage": "--folds-file <folds.json> --output <report.json>",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_prove_priming_cross_validated"
+ },
+ "references prove-site-sections": {
+  "usage": "--proof-id <id> [--output <report.json>] [--folds 5] [--apply]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_prove_site_sections"
+ },
+ "references quality": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "references queue-enrichment": {
+  "usage": null,
+  "doc": "``papyrus references queue-enrichment (--site KEY | --corpus-key KEY[,KEY...]) [--dry-run]``.",
+  "applies": true,
+  "reads": false,
+  "fn": "references_queue_enrichment"
+ },
+ "references queue-predictions": {
+  "usage": null,
+  "doc": "``papyrus references queue-predictions (--site KEY | --corpus-key KEY[,KEY...]) [--dry-run]``.",
+  "applies": true,
+  "reads": false,
+  "fn": "references_queue_predictions"
+ },
+ "references register": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "register"
+ },
+ "references reject": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "reject"
+ },
+ "references repair-titles": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references request-delegation": {
+  "usage": "--agent <your name> [--hours N] [--wait] [--token-file <path>]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_request_delegation"
+ },
+ "references retire-citation-stubs": {
+  "usage": null,
+  "doc": "``papyrus references retire-citation-stubs --corpus-key KEY [--dry-run]``.",
+  "applies": true,
+  "reads": false,
+  "fn": "references_retire_citation_stubs"
+ },
+ "references retire-junk-suggestions": {
+  "usage": null,
+  "doc": "``papyrus references retire-junk-suggestions [--execute]``.",
+  "applies": false,
+  "reads": false,
+  "fn": "references_retire_junk_suggestions"
+ },
+ "references review-classification": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_review_classification"
+ },
+ "references review-curation": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "references_review_curation"
+ },
+ "references search": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "search"
+ },
+ "references set-section": {
+  "usage": "--reference <lineage id> (--section <name|slug|publication#slug> | --clear) [--agent <your name>] [--dry-run] [--json]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_set_section"
+ },
+ "references set-stars": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references show": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "show"
+ },
+ "references suggest-links": {
+  "usage": null,
+  "doc": "``papyrus references suggest-links --corpus-id ID --reference-id ID [--dry-run]``.",
+  "applies": true,
+  "reads": false,
+  "fn": "references_suggest_links"
+ },
+ "references summaries": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "summaries"
+ },
+ "references summarize": {
+  "usage": null,
+  "doc": "``{step: {state: n}}``, with a mirrored finding counted in each lens it is shown in.",
+  "applies": false,
+  "reads": false,
+  "fn": "summarize"
+ },
+ "references summarize-batch": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references summary-cleanup-legacy": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references title-subtitle": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "references unlabel": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "references_unlabel"
+ },
+ "assignments apply-reporting-packet": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_apply_reporting_packet"
+ },
+ "assignments apply-research-packet": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_apply_research_packet"
+ },
+ "assignments backfill-content-items": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_backfill_content_items"
+ },
+ "assignments backfill-section-indexes": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_backfill_section_indexes"
+ },
+ "assignments build-assignment-agent-context": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "assignments build-context": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "assignments_build_context"
+ },
+ "assignments cancel": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_cancel"
+ },
+ "assignments claim": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_claim"
+ },
+ "assignments cleanup-automatic": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "assignments_cleanup_automatic"
+ },
+ "assignments complete": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_complete"
+ },
+ "assignments context-pack": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "assignments copywriting-output": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_copywriting_output"
+ },
+ "assignments create-reporting": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_create_reporting"
+ },
+ "assignments create-research": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_create_research"
+ },
+ "assignments demote-undrafted-content-items": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_demote_undrafted_content_items"
+ },
+ "assignments events": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "assignments_events"
+ },
+ "assignments fact-check": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "assignments for-object": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "assignments_for_object"
+ },
+ "assignments list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "assignments_list"
+ },
+ "assignments migrate-content-item-stages": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_migrate_content_item_stages"
+ },
+ "assignments orphan-research-packets": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_orphan_research_packets"
+ },
+ "assignments poll-tavily-deep-research": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_poll_tavily_deep_research"
+ },
+ "assignments process-proposals": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "assignments process-queue": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_process_queue"
+ },
+ "assignments process-research-now": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "assignments release": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_release"
+ },
+ "assignments reopen": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_reopen"
+ },
+ "assignments research-multi": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_research_multi"
+ },
+ "assignments research-packets": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_research_packets"
+ },
+ "assignments review-reporting-packet": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_review_reporting_packet"
+ },
+ "assignments run-copywriting": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_run_copywriting"
+ },
+ "assignments run-reporting": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_run_reporting"
+ },
+ "assignments run-research": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_run_research"
+ },
+ "assignments run-story-cycle": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_run_story_cycle"
+ },
+ "assignments run-tavily-deep-research": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_run_tavily_deep_research"
+ },
+ "assignments show": {
+  "usage": "--assignment <id>",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "assignments_show"
+ },
+ "assignments story-cycle-output": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "assignments_story_cycle_output"
+ },
+ "knowledge archive": {
+  "usage": null,
+  "doc": "Archive this week's snapshot with the cluster identity of the latest run (see ``archive.py``).",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_archive"
+ },
+ "knowledge cloud-run": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_cloud_run"
+ },
+ "knowledge extract-entities": {
+  "usage": null,
+  "doc": "Find the entities in the extracted texts of a corpus: a text pass for candidate names, three Jev questions per name (``entity_extraction.py``).",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_extract_entities"
+ },
+ "knowledge publish-run": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_publish_run"
+ },
+ "knowledge query": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "knowledge runs": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "knowledge_runs"
+ },
+ "knowledge signals": {
+  "usage": null,
+  "doc": "One Story's signals: type, section, bucket (``week:0`` is the last seven days, ``week:1`` the seven before; ``none``; ``undated``), the effective",
+  "applies": false,
+  "reads": true,
+  "fn": "signals"
+ },
+ "knowledge snapshot": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_snapshot"
+ },
+ "knowledge topic-config": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_topic_config"
+ },
+ "knowledge vector-index": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge ontology associate": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "ontology_associate"
+ },
+ "knowledge ontology dedupe": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "ontology_dedupe"
+ },
+ "knowledge ontology doctor": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "ontology_doctor"
+ },
+ "knowledge ontology explain": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "ontology_explain"
+ },
+ "knowledge ontology preflight": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "ontology_preflight"
+ },
+ "knowledge ontology profile": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": true,
+  "fn": "ontology_profile"
+ },
+ "knowledge ontology rank": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "ontology_rank"
+ },
+ "knowledge ontology recompute-authority": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "ontology_recompute_authority"
+ },
+ "knowledge ontology status": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "ontology_status"
+ },
+ "knowledge topics draft-add-topic": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics draft-archive-topic": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics draft-create": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics draft-promote": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics draft-update-topic": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics export-category-set": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "knowledge topics export-category-tree": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "knowledge topics export-classifier-seed-manifest": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "knowledge topics export-lexical-steering": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "knowledge topics export-steering-feedback": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "knowledge topics import-config": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics import-projection": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics import-steering": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics rebuild-roots": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics rebuild-roots-promote": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics reset": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "reset"
+ },
+ "knowledge topics review-proposal": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics run-curation-cycle": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge topics sandbox-steering-config": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge concepts backfill": {
+  "usage": null,
+  "doc": "The one-time sweep: a checklist for every existing Story, published ones included, paged by stage.",
+  "applies": false,
+  "reads": false,
+  "fn": "backfill"
+ },
+ "knowledge concepts import-types": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "knowledge concepts related": {
+  "usage": null,
+  "doc": "The concepts near each of the (accepted) concept rows, keyed by lineage: ``reason`` confirmed | alias | linked | cooccurrence, with the written",
+  "applies": false,
+  "reads": true,
+  "fn": "related"
+ },
+ "knowledge concepts search": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "search"
+ },
+ "knowledge corpus export": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "knowledge_corpus_export"
+ },
+ "knowledge entities accept": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_entities_accept"
+ },
+ "knowledge entities accept-description": {
+  "usage": "--key K --actor human [--actor-name N] [--dry-run]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_entities_accept_description"
+ },
+ "knowledge entities alias": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_entities_alias"
+ },
+ "knowledge entities describe": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_entities_describe"
+ },
+ "knowledge entities link": {
+  "usage": "--key CONCEPT --to CONCEPT --note TEXT [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "knowledge_entities_link"
+ },
+ "knowledge entities list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "knowledge_entities_list"
+ },
+ "knowledge entities page": {
+  "usage": "--key K --set yes|no|machine --actor ai|human [--actor-name N] [--dry-run]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_entities_page"
+ },
+ "knowledge entities registry": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_entities_registry"
+ },
+ "knowledge entities reject": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_entities_reject"
+ },
+ "knowledge entities rename": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_entities_rename"
+ },
+ "knowledge entities retype": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_entities_retype"
+ },
+ "knowledge clusters accept": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_clusters_accept"
+ },
+ "knowledge clusters list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "knowledge_clusters_list"
+ },
+ "knowledge clusters name": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_clusters_name"
+ },
+ "knowledge clusters reject": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_clusters_reject"
+ },
+ "knowledge relations accept": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_relations_accept"
+ },
+ "knowledge relations list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "knowledge_relations_list"
+ },
+ "knowledge relations reject": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_relations_reject"
+ },
+ "knowledge run restore": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_run_restore"
+ },
+ "knowledge run undo": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_run_undo"
+ },
+ "knowledge wiki publish": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "knowledge_wiki_publish"
+ },
+ "knowledge wiki sync": {
+  "usage": null,
+  "doc": "Plan the sync, ask the preview gate (``preview_gate.py``), and write only if it says proceed.",
+  "applies": false,
+  "reads": false,
+  "fn": "wiki_sync"
+ },
+ "reporting apply": {
+  "usage": null,
+  "doc": "The redirect target for ``path``, or ``None`` when the rule does not match.",
+  "applies": false,
+  "reads": false,
+  "fn": "apply"
+ },
+ "reporting copywriting": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "reporting copywriting-output": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "copywriting_output"
+ },
+ "reporting create": {
+  "usage": null,
+  "doc": "Put a new issue; False when the id exists.",
+  "applies": false,
+  "reads": false,
+  "fn": "create"
+ },
+ "reporting review": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "review"
+ },
+ "reporting run": {
+  "usage": null,
+  "doc": "One metered run (a CLI command, a Lambda invocation). Nested runs share the outer run and only add units.",
+  "applies": false,
+  "reads": false,
+  "fn": "run"
+ },
+ "research apply": {
+  "usage": null,
+  "doc": "The redirect target for ``path``, or ``None`` when the rule does not match.",
+  "applies": false,
+  "reads": false,
+  "fn": "apply"
+ },
+ "research create": {
+  "usage": null,
+  "doc": "Put a new issue; False when the id exists.",
+  "applies": false,
+  "reads": false,
+  "fn": "create"
+ },
+ "research multi": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "research_multi"
+ },
+ "research packets": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "research poll-tavily-deep": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "research process": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "process"
+ },
+ "research process-proposals": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "research run": {
+  "usage": null,
+  "doc": "One metered run (a CLI command, a Lambda invocation). Nested runs share the outer run and only add units.",
+  "applies": false,
+  "reads": false,
+  "fn": "run"
+ },
+ "research run-tavily-deep": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "sections backfill-feed-fields": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "sections backfill-operational-indexes": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "sections concepts": {
+  "usage": "--section S | add --section S --concept NAME [--note TEXT] [--create] [--display-name TEXT] [--dry-run] | remove --section S --concept NAME [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "sections_concepts"
+ },
+ "sections doctrine": {
+  "usage": null,
+  "doc": "Mission and policy texts out of a resolved editorial context pack.",
+  "applies": false,
+  "reads": false,
+  "fn": "doctrine"
+ },
+ "sections import": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "sections import-doctrine": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "sections prune-attachments": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "sections purge-planning": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "sections recount-summary": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "sections repair-message-status": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "sections update": {
+  "usage": "--id <section id> [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "sections_update"
+ },
+ "procedures execute-tactus": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "procedures policy check-backend-node-scripts": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "check_backend_node_scripts"
+ },
+ "procedures policy check-reference-action-contract": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "check_reference_action_contract"
+ },
+ "procedures register": {
+  "usage": null,
+  "doc": "`papyrus procedures register --file <path.tac> --key <procedureKey> [--root DIR] [--title T] [--description D] [--dry-run] [--json]`",
+  "applies": true,
+  "reads": false,
+  "fn": "procedures_register"
+ },
+ "procedures seed-required": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "analysis create-reindex-assignment": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "analysis_create_reindex_assignment"
+ },
+ "analysis doctor-entity-graph": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "analysis_doctor_entity_graph"
+ },
+ "analysis entity-graph-preflight": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "analysis_entity_graph_preflight"
+ },
+ "analysis execute-assignment": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "analysis_execute_assignment"
+ },
+ "analysis graph-artifacts": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "analysis_graph_artifacts"
+ },
+ "analysis import-graph-artifact": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "analysis_import_graph_artifact"
+ },
+ "analysis preview-reindex": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "analysis profiles": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "analysis_profiles"
+ },
+ "analysis publish-graph-snapshot": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "analysis_publish_graph_snapshot"
+ },
+ "analysis reindex-plan": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "analysis_reindex_plan"
+ },
+ "analysis run-now": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "analysis_run_now"
+ },
+ "analysis validate-profiles": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "analysis test category-mappers": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "analysis test doi-backfill": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "analysis test identifier-backfill": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "ops content adopt-tenant-data": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_adopt_tenant_data"
+ },
+ "ops content backfill-item-body-attachments": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "content_backfill_item_body_attachments"
+ },
+ "ops content convert-bodies": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_convert_bodies"
+ },
+ "ops content copy-backend": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_copy_backend"
+ },
+ "ops content export-published": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "content_export_published"
+ },
+ "ops content import-markus": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "content_import_markus"
+ },
+ "ops content inspect": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "content_inspect"
+ },
+ "ops content inspect-page": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "content_inspect_page"
+ },
+ "ops content list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "content_list"
+ },
+ "ops content markus-derive": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_markus_derive"
+ },
+ "ops content project": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_project"
+ },
+ "ops content publish": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "content_publish"
+ },
+ "ops content publish-gate": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "ops content rebuild": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_rebuild"
+ },
+ "ops content refresh": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_refresh"
+ },
+ "ops content renditions": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "content_renditions"
+ },
+ "ops content rerender": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_rerender"
+ },
+ "ops content schema-check": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "content_schema_check"
+ },
+ "ops content scrub-item-inline-body": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "content_scrub_item_inline_body"
+ },
+ "ops content seed-edition": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "ops content unpublish": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "content_unpublish"
+ },
+ "ops content update-live": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_update_live"
+ },
+ "ops content upload-preview": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "content_upload_preview"
+ },
+ "ops corpora status": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "corpora_status"
+ },
+ "ops corpora sync-from-cloud": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "ops corpora sync-to-cloud": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "ops corpora worker-bootstrap": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "corpora_worker_bootstrap"
+ },
+ "ops categories draft-add-topic": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "categories_draft_add_topic"
+ },
+ "ops categories draft-archive-topic": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "categories_draft_archive_topic"
+ },
+ "ops categories draft-create": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "categories_draft_create"
+ },
+ "ops categories draft-promote": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "categories_draft_promote"
+ },
+ "ops categories draft-update-topic": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "categories_draft_update_topic"
+ },
+ "ops categories export-category-set": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "categories_export_category_set"
+ },
+ "ops categories export-category-tree": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "categories_export_category_tree"
+ },
+ "ops categories export-classifier-seed-manifest": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "categories_export_classifier_seed_manifest"
+ },
+ "ops categories export-lexical-steering": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "categories_export_lexical_steering"
+ },
+ "ops categories export-steering-feedback": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "categories_export_steering_feedback"
+ },
+ "ops categories import-config": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "categories_import_config"
+ },
+ "ops categories import-projection": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "categories_import_projection"
+ },
+ "ops categories import-steering": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "categories_import_steering"
+ },
+ "ops categories rebuild-roots": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "categories_rebuild_roots"
+ },
+ "ops categories rebuild-roots-promote": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "categories_rebuild_roots_promote"
+ },
+ "ops categories reset": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "categories_reset"
+ },
+ "ops categories review-proposal": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "categories_review_proposal"
+ },
+ "ops categories run-curation-cycle": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "categories_run_curation_cycle"
+ },
+ "ops categories sandbox-steering-config": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "categories_sandbox_steering_config"
+ },
+ "ops relations backfill": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "relations_backfill"
+ },
+ "ops relations import-types": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "relations_import_types"
+ },
+ "ops relations related": {
+  "usage": "knowledge concepts related --concept NAME|#HASHTAG|NODEKEY [--limit N] [--json]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "relations_related"
+ },
+ "ops relations search": {
+  "usage": "knowledge concepts search \"free text\" [--limit N] [--json] | papyrus knowledge concepts search --list [--json]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "relations_search"
+ },
+ "ops messages backfill-message-body": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_backfill_message_body"
+ },
+ "ops messages backfill-note-message-body": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_backfill_note_message_body"
+ },
+ "ops messages export-legacy-comments": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "messages_export_legacy_comments"
+ },
+ "ops messages handle": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_handle"
+ },
+ "ops messages import-legacy-comments": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "messages_import_legacy_comments"
+ },
+ "ops messages list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "messages_list"
+ },
+ "ops messages migrate-insights-to-notes": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_migrate_insights_to_notes"
+ },
+ "ops messages scrub-inline-content": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_scrub_inline_content"
+ },
+ "ops site copy": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "site_copy"
+ },
+ "site google-secrets": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "publication init": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "publication_init_command"
+ },
+ "editorial check": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "editorial_check"
+ },
+ "editorial check-drafts": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "editorial_check_drafts"
+ },
+ "editorial check-version": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "editorial_check_version"
+ },
+ "editorial context": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "context"
+ },
+ "editorial copy-edit": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "editorial import": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "editorial_import"
+ },
+ "editorial pack": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "editorial_pack"
+ },
+ "editorial policies": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "editorial_policies"
+ },
+ "editorial suggest": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "editorial_suggest"
+ },
+ "monitors": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "images profile get": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "get"
+ },
+ "images profile resolve": {
+  "usage": null,
+  "doc": "The address, or ``None`` when neither parameter holds one.",
+  "applies": false,
+  "reads": true,
+  "fn": "resolve"
+ },
+ "images profile diff": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "images profile save": {
+  "usage": null,
+  "doc": "Write the profile (with ``rev`` bumped) and its membership rows in one transaction, or raise ``Conflict``.",
+  "applies": false,
+  "reads": false,
+  "fn": "save"
+ },
+ "images profile history": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "profile_history"
+ },
+ "images profile example add": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "add"
+ },
+ "images profile example remove": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "images capabilities": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "images brief": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "images prompt": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "prompt"
+ },
+ "images search": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "search"
+ },
+ "images generate": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "images figure add": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "add"
+ },
+ "images round": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "images show": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "show"
+ },
+ "images list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "list"
+ },
+ "images retry": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "images iterate": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "images select": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "select"
+ },
+ "images unapply": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "images review": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "review"
+ },
+ "images review-queue": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "images apply": {
+  "usage": null,
+  "doc": "The redirect target for ``path``, or ``None`` when the rule does not match.",
+  "applies": false,
+  "reads": false,
+  "fn": "apply"
+ },
+ "images discard": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "stories agent-note": {
+  "usage": "--story <lineage> --agent <name> --body <text>|--body-file <file> [--summary <text>] [--reference <reference lineage>] [--version <n>]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_agent_note"
+ },
+ "stories assign-research": {
+  "usage": "--story <lineage> --direction TEXT|--direction-file FILE [--type research.multi] [--title TEXT] [--actor-label NAME] [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_assign_research"
+ },
+ "stories check-links": {
+  "usage": "[--story <lineage|slug>] [--json]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "stories_check_links"
+ },
+ "stories checklist-backfill": {
+  "usage": "[--dry-run] [--stage STAGE ...] [--page-size N]",
+  "doc": "",
+  "applies": true,
+  "reads": true,
+  "fn": "stories_checklist_backfill"
+ },
+ "stories create": {
+  "usage": "--title <text> [--section <key>] [--stage idea|assignment|reporting] [--summary <text>] [--brief <text>] [--reference <reference id> ...] [--with-assignment]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_create"
+ },
+ "stories draft": {
+  "usage": "--story <lineage> [--direction TEXT] [--dry-run]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "stories_draft"
+ },
+ "stories fire-triggers": {
+  "usage": "--story <lineage>: deliver the stage-entry triggers for the story's current stage and version.",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "stories_fire_triggers"
+ },
+ "stories lens-check": {
+  "usage": "--story <lineage> [--lens people|agents|search|social] [--static <web directory>] [--json]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "stories_lens_check"
+ },
+ "stories link-concept": {
+  "usage": "--story <lineage|slug> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--author-label NAME] [--dry-run] [--json]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_link_concept"
+ },
+ "stories link-reference": {
+  "usage": "--story <lineage> --reference <reference id> --role consulted|cited|based_on [--author-label <name>] [--note <text>] [--citation-key <key>]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_link_reference"
+ },
+ "stories link-story": {
+  "usage": "--story <lineage|slug> (--to <lineage|slug> [--to ...] | --reference <reference id> [--reference ...]) [--note <text>] [--author-label <name>] [--dry-run] [--json]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_link_story"
+ },
+ "stories list": {
+  "usage": "[--stage <stage>] [--section <id|slug|name>] [--type article|post] [--stars N | --min-stars N | --max-stars N]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "stories_list"
+ },
+ "stories move": {
+  "usage": "--story <lineage> --stage <stage> [--reason <text>] [--author-label <name>]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_move"
+ },
+ "stories next": {
+  "usage": "--story <lineage> [--json]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "stories_next"
+ },
+ "stories note": {
+  "usage": "--story <lineage> --body <text>|--body-file <file> [--summary <text>] [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] [--reference <reference lineage>] [--version <n>] [--author-label <name>]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_note"
+ },
+ "stories outline": {
+  "usage": "--story <lineage> [--direction TEXT] [--dry-run]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "stories_outline"
+ },
+ "stories repair-image-paths": {
+  "usage": "--story <lineage> [--write] [--bucket <bucket>] [--identity-pool-id <id>]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "stories_repair_image_paths"
+ },
+ "stories repair-versions": {
+  "usage": "--story <lineage> [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_repair_versions"
+ },
+ "stories save-version": {
+  "usage": "--story <lineage> --body-file <file> [--front-matter-file <file>] --reason <text> [--author-label <name>] [--stage <stage> | --advance] [--outline] [--no-check] [--images <dir> [--bucket <bucket>] [--identity-pool-id <id>]]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_save_version"
+ },
+ "stories set-slug": {
+  "usage": "--story <lineage|id> --slug <new> [--force] [--no-trigger] [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_set_slug"
+ },
+ "stories set-stars": {
+  "usage": "--story <lineage> --stars <0-5> [--agent <your name>] [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_set_stars"
+ },
+ "stories show": {
+  "usage": "--story <lineage> [--bucket day|week|none] [--json]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "stories_show"
+ },
+ "stories step": {
+  "usage": "--story <lineage> --step <key> [--state done|skipped|not_applicable|open] [--reason TEXT] [--note TEXT] [--evidence TEXT] [--actor-label NAME] [--agent NAME] [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "stories_step"
+ },
+ "stories suggest-links": {
+  "usage": "--story LINEAGE|SLUG [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "stories_suggest_links"
+ },
+ "stories versions": {
+  "usage": "--story <lineage>",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "stories_versions"
+ },
+ "editions dispatch-reporting": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "editions_dispatch_reporting"
+ },
+ "editions dispatch-research": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "editions_dispatch_research"
+ },
+ "editions plan": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "editions_plan"
+ },
+ "editions purge": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "editions_purge"
+ },
+ "batch enrich-references": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "batch register-catalog": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "messages backfill-message-body": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_backfill_message_body"
+ },
+ "messages backfill-note-message-body": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_backfill_note_message_body"
+ },
+ "messages export-legacy-comments": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "messages_export_legacy_comments"
+ },
+ "messages handle": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_handle"
+ },
+ "messages import-legacy-comments": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "messages_import_legacy_comments"
+ },
+ "messages list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "messages_list"
+ },
+ "messages migrate-insights-to-notes": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_migrate_insights_to_notes"
+ },
+ "messages scrub-inline-content": {
+  "usage": null,
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "messages_scrub_inline_content"
+ },
+ "reader feedback": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "reader_feedback"
+ },
+ "proposals approve": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "approve"
+ },
+ "proposals create": {
+  "usage": null,
+  "doc": "Put a new issue; False when the id exists.",
+  "applies": false,
+  "reads": false,
+  "fn": "create"
+ },
+ "proposals decline": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "proposals exclude-votes": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "proposals hold": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "hold"
+ },
+ "proposals list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "list"
+ },
+ "proposals needs-a-look": {
+  "usage": null,
+  "doc": "The reasons an editor should open this proposal, as ``{code, label, detail}``; empty when it needs none.",
+  "applies": false,
+  "reads": false,
+  "fn": "needs_a_look"
+ },
+ "proposals override": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "override"
+ },
+ "proposals pin": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "proposals publish": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "publish"
+ },
+ "proposals release": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "release"
+ },
+ "proposals show": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "show"
+ },
+ "proposals transition": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "proposals undo-exclusion": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "proposals unpin": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "ideas digest": {
+  "usage": null,
+  "doc": "A digest of the references file's bytes; empty when there is no file.",
+  "applies": false,
+  "reads": false,
+  "fn": "digest"
+ },
+ "ideas labels": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": null
+ },
+ "ideas migrate-proposals": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "ideas monitor-stories": {
+  "usage": null,
+  "doc": "Daily, per publication: a cited story draft for every accepted, monitored, not yet drafted Reference (src/papyrus_content/monitoring_stories.py).",
+  "applies": false,
+  "reads": false,
+  "fn": "monitor_stories"
+ },
+ "ideas select": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "select"
+ },
+ "ideas synthesize": {
+  "usage": null,
+  "doc": "Runs synthesis and returns the run ledger (also saved); the ideas are in ``run['ideas']`` and saved one file each.",
+  "applies": false,
+  "reads": false,
+  "fn": "synthesize"
+ },
+ "ideas trends": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "trends"
+ },
+ "cyclotron evaluate-promotion": {
+  "usage": "--classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR [--held-out-share 0.3]",
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "cyclotron_evaluate_promotion"
+ },
+ "cyclotron export-examples": {
+  "usage": "--classifier reference-link-fit|idea-pack-fit --corpus-id ID [--split train|held-out|all] [--held-out-share 0.3] [--out FILE]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "cyclotron_export_examples"
+ },
+ "cyclotron export-priming": {
+  "usage": "--publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]",
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "cyclotron_export_priming"
+ },
+ "items link-references": {
+  "usage": "--site KEY [--role consulted|cited|based_on] [--json] [--dry-run]",
+  "doc": "",
+  "applies": true,
+  "reads": false,
+  "fn": "items_link_references"
+ },
+ "home-page snapshot": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "snapshot"
+ },
+ "automations create": {
+  "usage": null,
+  "doc": "Put a new issue; False when the id exists.",
+  "applies": false,
+  "reads": false,
+  "fn": "create"
+ },
+ "automations list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "list"
+ },
+ "automations run": {
+  "usage": null,
+  "doc": "One metered run (a CLI command, a Lambda invocation). Nested runs share the outer run and only add units.",
+  "applies": false,
+  "reads": false,
+  "fn": "run"
+ },
+ "automations runs": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "runs"
+ },
+ "automations show": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "show"
+ },
+ "automations update": {
+  "usage": null,
+  "doc": "Change an issue row. False when it is missing or its status is not one of ``expect``.",
+  "applies": false,
+  "reads": false,
+  "fn": "update"
+ },
+ "reviews answer": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "answer"
+ },
+ "reviews applied": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "applied"
+ },
+ "reviews list": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "list"
+ },
+ "reviews raise": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "reviews recipients": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "reviews show": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": true,
+  "fn": "show"
+ },
+ "reviews steering": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "steering"
+ },
+ "reviews wait": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "wait"
+ },
+ "reviews withdraw": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "videos attach": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "videos_attach"
+ },
+ "videos render": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "videos_render"
+ },
+ "videos seed": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "videos_seed"
+ },
+ "doctor": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "login": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "login"
+ },
+ "logout": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "logout"
+ },
+ "whoami": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": "whoami"
+ },
+ "auth": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ },
+ "help": {
+  "usage": null,
+  "doc": "",
+  "applies": false,
+  "reads": false,
+  "fn": null
+ }
+}
