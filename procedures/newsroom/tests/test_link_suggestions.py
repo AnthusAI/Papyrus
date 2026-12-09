@@ -17,7 +17,6 @@ for entry in (HERE.parents[2] / "src", HERE.parents[2], HERE):
 from fake_client import FakeAuthoringClient  # noqa: E402
 from papyrus_content import link_suggestions_commands  # noqa: E402
 from papyrus_content.link_suggestions import related_concepts, suggest_links  # noqa: E402
-from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_tools  # noqa: E402
 
 NODES = {"voice": "Voice Cloning", "privacy": "Privacy", "sound": "Acoustic Side Channel", "hub": "AI", "rejected": "Spam", "speech": "Speech Synthesis"}
 
@@ -140,14 +139,10 @@ class CommandAndToolTests(unittest.TestCase):
         self.assertEqual(related["concept"]["name"], "Privacy")
         self.assertIn("requests", related)
 
-    def test_the_agent_tools_are_closed_and_read_only(self):
-        for name in ("papyrus_suggest_links", "papyrus_related_concepts"):
-            self.assertIs(story_signal_tools()[name][1]["additionalProperties"], False)
+    def test_the_reads_return_candidates_and_related_concepts(self):
         client = site()
-        with self.assertRaises(ValueError):
-            call_story_signal_tool("papyrus_suggest_links", {"story": "s0", "predicate": "x"}, client)
-        self.assertTrue(call_story_signal_tool("papyrus_suggest_links", {"story": "s0", "limit": 2}, client)["candidates"]["articles"])
-        self.assertTrue(call_story_signal_tool("papyrus_related_concepts", {"concept": "privacy"}, client)["related"])
+        self.assertTrue(suggest_links(client, "s0", kinds=("articles", "posts", "references"), limit=2)["candidates"]["articles"])
+        self.assertTrue(related_concepts(client, "privacy", limit=15)["related"])
 
 
 if __name__ == "__main__":

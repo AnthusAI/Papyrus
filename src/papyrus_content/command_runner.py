@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from .images.handlers import Caller
 from .reference_policy import REFERENCE_REJECTION_REASON_CODES
 
 
@@ -210,6 +211,12 @@ DIRECT_REFERENCE_STARS_MUTATION = """mutation SetReferenceStars($referenceId: ID
     ok referenceId stars status
   }
 }"""
+
+
+def caller_from_principal(principal: Any) -> Caller:
+    """A staff principal as a caller: an agent when the principal says so (``is_agent``), a person otherwise."""
+    return Caller(kind="agent" if getattr(principal, "is_agent", False) else "person", subject=getattr(principal, "subject", "") or "",
+                  delegated_by=getattr(principal, "delegated_by", None))
 
 
 def signed_in_agent_label(principal: Principal) -> str | None:

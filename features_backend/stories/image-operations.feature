@@ -2,7 +2,7 @@ Feature: One table of image operations that every front end is generated from
   Everything a person or an agent can do with a picture for a Story (read or change the publication's style profile, plan, search for stock, generate,
   read a round, retry, iterate, select, review, apply, undo and discard) is one named operation in one table, src/papyrus_content/images/operations.py.
   Each operation says its tool name, its command, what it takes and returns, which errors it can give, who may call it and what it does in plain words.
-  The papyrus images commands, the MCP tool schema, the newsroom's TypeScript types, the reference block in the image-work skill and docs/images.md are all
+  The papyrus images commands, the newsroom's TypeScript types, the reference block in the image-work skill and docs/images.md are all
   generated from that table by one script, so an agent reading the skill, a person using the command and the newsroom calling the service cannot disagree.
   Both the command and the MCP tool only turn what they are given into the operation's input and pass it to the same function, which checks who is asking
   and whether the input fits and then calls the operation's handler. This first step builds the table, the generators and the checks. Handlers are built
@@ -14,7 +14,7 @@ Feature: One table of image operations that every front end is generated from
     And the generator's check mode reports nothing out of date
 
   Scenario: Each front end covers exactly the operations in the table
-    Then the command spec, the MCP tool schema, the TypeScript types, the skill block and the docs each list the same operations as the table, in the same order
+    Then the command spec, the TypeScript types, the skill block and the docs each list the same operations as the table, in the same order
     And the table has the 25 operations the design describes
     And the generate operation offers a speed of auto, standard or batch
 

@@ -188,7 +188,7 @@ def step_status_failed(context, reason: str) -> None:
 
 @when("a link between two Stories is saved and their pages are re-rendered")
 def step_link(context) -> None:
-    from papyrus_content.story_signals_mcp import call_story_signal_tool
+    from papyrus_content.story_link_operations import link_stories
     from procedures.newsroom.tests.test_story_links import site as link_site
 
     client = link_site()
@@ -200,7 +200,7 @@ def step_link(context) -> None:
             mock.patch.dict("os.environ", {"PAPYRUS_PROJECTION_TIMEOUT_SECONDS": "10"}):
         # The link command runs on the site now; the agent tool keeps the job-following re-render that this scenario is about.
         try:
-            done = call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["post-1"]}, client, actor="Grace Editor")
+            done = link_stories(client, {"story": "big", "see_also_stories": ["post-1"]}, actor="Grace Editor")
             context.link_failure = None
         except Exception as error:  # noqa: BLE001
             done, context.link_failure = {}, error

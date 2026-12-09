@@ -507,8 +507,7 @@ _TIME = {"type": "string", "description": "A time with an offset or Z (2026-11-1
 
 @dataclass(frozen=True)
 class Operation:
-    name: str                       # the field of the MCP tool name and the operation key in the scheduleItem mutation
-    mcp: str                        # the MCP tool
+    name: str                       # the operation key in the scheduleItem mutation
     cli: str                        # the `papyrus stories ...` command
     writes: bool
     summary: str
@@ -517,7 +516,7 @@ class Operation:
 
 OPERATIONS: dict[str, Operation] = {
     "schedule": Operation(
-        "schedule", "stories_schedule", "schedule", True,
+        "schedule", "schedule", True,
         "Pins a Story's newest version to a time (at), or removes the Story's schedule (clear). The version is published at that time by the normal publish path, once; "
         "a time without an offset is read in the publication's time zone; a time that does not exist there is refused and one that happens twice asks which. "
         "If a newer version is saved first, nothing is published and the editors are told. dryRun checks and writes nothing.",
@@ -525,19 +524,19 @@ OPERATIONS: dict[str, Operation] = {
                  "at": _TIME, "clear": {"type": "boolean"}, "dryRun": {"type": "boolean"}}),
     ),
     "schedule_settings": Operation(
-        "schedule_settings", "stories_schedule_settings", "", False,
+        "schedule_settings", "", False,
         "Read only. Whether the site schedules and its publication time zone (an IANA name): the one source of that fact. Every schedule answer carries the same timeZone.",
         _closed({}),
     ),
     "schedule_suggest": Operation(
-        "schedule_suggest", "stories_schedule_suggest", "schedule-suggest", False,
+        "schedule_suggest", "schedule-suggest", False,
         "Read only. The next time to schedule a Story, learned from the publication's own history: the earliest hour after now and after the latest scheduled time plus the "
         "mean gap between first publications, in the hour of the following day the publication has used most. storyLineageId leaves that Story's own schedule out. "
         "With no publishing history the answer has no suggestion and says why.",
         _closed({"storyLineageId": _STR}),
     ),
     "schedule_list": Operation(
-        "schedule_list", "stories_schedule_list", "schedule-list", False,
+        "schedule_list", "schedule-list", False,
         "Read only. The scheduled, publishing, blocked and overdue versions soonest first, from the schedule index: of one Story (storyLineageId) or of the site between from and to. "
         "Each carries the stored state, the effective state (overdue when the time passed and it has not published), the UTC time and the publication-zone time.",
         _closed({"storyLineageId": _STR, "from": _TIME, "to": _TIME, "states": {"type": "array", "items": {"type": "string", "enum": [*STATES, OVERDUE]}}}),
@@ -584,6 +583,14 @@ def call_remote(client: Any, name: str, arguments: Mapping[str, Any]) -> dict[st
     data = client.graphql("mutation Schedule($input: AWSJSON!) { scheduleItem(input: $input) }", {"input": json.dumps(inputs)})
     response = data.get("scheduleItem")
     return json.loads(response) if isinstance(response, str) else (response or {})
+
+
+def call_remote_operation(client: Any, name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
+    """Run one schedule operation on the site and return its answer; a refusal is raised as a ValueError carrying the site's message."""
+    response = call_remote(client, name, arguments)
+    if response.get("ok") is False:
+        raise ValueError(refused_message(response))
+    return response
 
 
 def refused_message(response: Mapping[str, Any]) -> str:

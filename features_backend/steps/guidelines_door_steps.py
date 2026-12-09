@@ -20,7 +20,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 from papyrus_content.guidelines import operations_test as ops  # noqa: E402
 from papyrus_content.guidelines.operations_test import (ADMIN, EDITOR, NAMES, READER, VIDEO, WRITING, COMMANDS, created, door, read, run, save, world)  # noqa: E402
 from papyrus_content.guidelines.s3_files import PAYLOAD_PREFIX, S3DocumentFiles  # noqa: E402
-from papyrus_content.images import generate, mcp  # noqa: E402
+from papyrus_content.images import generate  # noqa: E402
 from papyrus_content.images.profile_fakes import FakeBackend as ImageBackend, profile_copy  # noqa: E402
 
 
@@ -438,7 +438,6 @@ def step_same_five(context):
     import re
 
     assert [entry["op"] for entry in COMMANDS] == NAMES and len(NAMES) == 5
-    assert [name for name in mcp.image_tools() if name.startswith("guidelines_")] == NAMES
     assert re.findall(r"^  (guidelines_[a-z_]+): \{ input:", generate.TS_TYPES.read_text(encoding="utf-8"), re.M) == NAMES
 
 

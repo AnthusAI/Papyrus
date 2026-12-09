@@ -90,7 +90,7 @@ class _Operations:
 
     def _caller(self, principal):
         from .actor_identity import actor_kind
-        from .images.mcp import caller_from_principal
+        from .command_runner import caller_from_principal
 
         caller = caller_from_principal(principal)
         if actor_kind() == "agent":   # an agent's shell on the command line says so in its environment (PAPYRUS_ACTOR_KIND); the hosted tools know it from the principal
