@@ -22,6 +22,8 @@ assert.equal(withMcpAppMetadata({name: "reader_submit", inputSchema: {}})._meta,
 const html = readMcpAppResource(resources[0].uri).contents[0].text;
 assert.match(html, /read = argv => call\('papyrus', argv\)/);
 assert.match(html, /write = argv => call\('papyrus_write', argv\)/);
+// The markup is a module constant, so the resource needs no file read (a read from the working directory is not bundled with the route).
+assert.match(html, /^<!doctype html>/);
 assert.match(html, /availableCommands/);
 assert.match(html, /available\.has\('references approve'\)/);
 assert.doesNotMatch(html, /references_decide|stories_show|set-stars|availableTools/);

@@ -1,4 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+/** The MCP Apps card: one HTML page served as `ui://papyrus/card`. It is a string in a module so the route bundles it with no file read. */
+export const cardHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
 :root{color-scheme:light dark;font:15px system-ui,sans-serif}body{margin:0;padding:16px}main{max-width:48rem}h1{font-size:1.25rem;margin:.2em 0}h2{font-size:1rem}button,input,textarea{font:inherit}button{margin:.25rem .4rem .25rem 0;padding:.4rem .7rem}dl{display:grid;grid-template-columns:minmax(8rem,auto) 1fr;gap:.4rem}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere}label{display:block;margin:.5rem 0}textarea{display:block;width:100%;max-width:32rem}#status{min-height:1.5em}nav{margin-bottom:.5rem}
 </style></head><body><main hidden><nav><button id="back" hidden>Back</button></nav><h1 id="title"></h1><p id="status" role="status" aria-live="polite"></p><section id="details" aria-label="Details"></section><section id="actions" aria-label="Actions"></section><section id="extra" aria-label="Additional information"></section></main><script>
 (() => {
@@ -11,7 +12,7 @@
   function call(tool, argv) { return request('tools/call',{name:tool,arguments:{argv,...(provenance ? {provenance} : {})}}).then(result => { const sc = result.structuredContent; if (result.isError || sc?.ok === false) { const error = new Error(sc?.error?.message || result.content?.[0]?.text || 'The request failed'); error.code = sc?.error?.code; throw error; } return {data: sc?.result, meta: result._meta}; }); }
   const read = argv => call('papyrus', argv), write = argv => call('papyrus_write', argv);
   function button(label, handler, target = actions) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click',handler); target.append(b); return b; }
-  function readable(value) { if (value == null) return ''; if (typeof value !== 'object') return String(value); if (Array.isArray(value)) return value.map(readable).filter(Boolean).join('\n\n'); return Object.entries(value).map(([key,item]) => key.replace(/([A-Z])/g,' $1') + ': ' + readable(item)).join('\n'); }
+  function readable(value) { if (value == null) return ''; if (typeof value !== 'object') return String(value); if (Array.isArray(value)) return value.map(readable).filter(Boolean).join('\\n\\n'); return Object.entries(value).map(([key,item]) => key.replace(/([A-Z])/g,' $1') + ': ' + readable(item)).join('\\n'); }
   function print(value, target) { const pre = document.createElement('pre'); pre.textContent = readable(value); target.append(pre); }
   function updateAvailable(meta) { const words = meta?.papyrus?.availableCommands; available = new Set(Array.isArray(words) ? words.filter(word => typeof word === 'string') : []); }
   function clearCard() { selection++; current = null; history = []; main.hidden = true; document.body.style.padding = '0'; send('ui/notifications/size-changed',{height:0}); }
@@ -48,4 +49,4 @@
   window.addEventListener('message', event => { if(event.source !== parent || !event.data || event.data.jsonrpc !== '2.0') return; const msg = event.data; if (msg.id != null && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result); return; } if(msg.method === 'ui/notifications/tool-input') { provenance = msg.params?.arguments?.provenance; } if(msg.method === 'ui/notifications/tool-result') { const sc = msg.params?.structuredContent, data = sc?.ok === true ? sc.result : null; if (data?.story || data?.reference) { updateAvailable(msg.params?._meta); const type = data.story ? 'story' : 'reference'; history = []; renderRecord(data[type],type); } else clearCard(); } });
   request('ui/initialize',{appInfo:{name:'Papyrus cards',version:'1.0.0'},appCapabilities:{},protocolVersion:'2026-01-26'}).then(() => send('ui/notifications/initialized',{})).catch(() => { main.hidden = false; status.textContent='Unable to connect to the host.'; });
 })();
-</script></body></html>
+</script></body></html>`;
