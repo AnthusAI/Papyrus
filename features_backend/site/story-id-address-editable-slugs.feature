@@ -2,8 +2,9 @@ Feature: On a site that addresses its Stories by id a slug can change at any tim
   A Story at /articles/<id>/<slug>/ is selected by its id; the slug after it is decoration. So an editor changes a published Story's slug in the console or
   on the command line without a lock, without --force and without an alias; the Story is saved, republished and projected again, and the page keeps its key. No
   redirect is written and no page is deleted, however many times the slug changes, and the edge serves the old slug's address because it only reads the id. A
-  feed keeps the identity each Story had before the site switched, and a Story published after the switch has an identity that never names its slug. A site
-  that addresses its Stories by slug is unchanged: its slug is locked once published and the command line asks for --force.
+  feed names each Story by its id address without the slug, so its identity survives every slug edit; switching a site to id addresses changes the identities
+  once, and nothing maps the old ones. A site that addresses its Stories by slug is unchanged: its slug is locked once published and the command line asks for
+  --force, and its feed names each Story by its own address.
 
   Scenario: An editor changes a published Story's slug in the console
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
@@ -38,37 +39,26 @@ Feature: On a site that addresses its Stories by id a slug can change at any tim
     Then the command was refused saying it needs --force
     And the Story "the-sound" still has the slug "the-sound"
 
-  Scenario: A feed keeps the identity of a Story published before the site switched, and gives a later Story an identity that never names its slug
-    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
+  Scenario: A feed names each Story by its id address without the slug
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
     And the English article "the-sound" is published
-    And the RSS feed names "About the-sound" with the identity "https://machines.example.test/articles/the-sound/" as a permalink
-    When the site now addresses its Stories by "id"
-    And the English article "the-new" is published
-    Then the RSS feed names "About the-sound" with the identity "https://machines.example.test/articles/the-sound/" as a permalink
-    And the RSS feed names "About the-new" with the identity "https://machines.example.test/articles/ID-of-the-new/" not as a permalink
-    And the Atom feed names "About the-sound" with the identity "https://machines.example.test/articles/the-sound/"
-    And the Atom feed names "About the-new" with the identity "https://machines.example.test/articles/ID-of-the-new/"
+    Then the RSS feed names "About the-sound" with the identity "https://machines.example.test/articles/ID-of-the-sound/" not as a permalink
+    And the Atom feed names "About the-sound" with the identity "https://machines.example.test/articles/ID-of-the-sound/"
 
-  Scenario: Changing slugs after the switch leaves every feed identity as it was
-    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
+  Scenario: A feed identity is the same after slug edits and after the whole site is rendered again
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
     And the English article "the-sound" is published
-    When the site now addresses its Stories by "id"
-    And the English article "the-new" is published
-    And the English article "the-sound" is published again with the slug "the-sound-now"
-    And the English article "the-new" is published again with the slug "the-new-now"
+    When the English article "the-sound" is published again with the slug "the-sound-now"
     And the English article "the-sound" is published again with the slug "the-sound-later"
-    Then the RSS feed names "About the-sound-later" with the identity "https://machines.example.test/articles/the-sound/" as a permalink
-    And the RSS feed names "About the-new-now" with the identity "https://machines.example.test/articles/ID-of-the-new/" not as a permalink
-    And the Atom feed names "About the-sound-later" with the identity "https://machines.example.test/articles/the-sound/"
-    And the Atom feed names "About the-new-now" with the identity "https://machines.example.test/articles/ID-of-the-new/"
+    And the whole site is rendered again
+    Then the RSS feed names "About the-sound-later" with the identity "https://machines.example.test/articles/ID-of-the-sound/" not as a permalink
+    And the Atom feed names "About the-sound-later" with the identity "https://machines.example.test/articles/ID-of-the-sound/"
 
-  Scenario: A later full render does not change a feed identity
+  Scenario: A site that addresses its Stories by slug names each feed entry by its own address
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
     And the English article "the-sound" is published
-    When the site now addresses its Stories by "id"
-    And the English article "the-sound" is published again with the slug "the-sound-now"
-    And the whole site is rendered again
-    Then the RSS feed names "About the-sound-now" with the identity "https://machines.example.test/articles/the-sound/" as a permalink
+    Then the RSS feed names "About the-sound" with the identity "https://machines.example.test/articles/the-sound/" as a permalink
+    And the Atom feed names "About the-sound" with the identity "https://machines.example.test/articles/the-sound/"
 
   Scenario: Ten slug edits never call the redirect writer and delete no page
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id

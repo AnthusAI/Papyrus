@@ -244,7 +244,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         self.environment = environment or resolve_environment(standard)
         self.policy = UrlPolicy(standard)
         self.head = HeadBuilder(standard, self.environment)
-        self._plan_cache: tuple[object, dict, object, object, object] | None = None
+        self._plan_cache: tuple[object, dict, object, object] | None = None
         #: ``key -> (page id, item ids it lists)`` of the generated listing pages, kept beside the plan (``listing_keys_of``, ``index_page_keys``).
         self._plan_meta: dict[str, tuple[str, frozenset[str]]] = {}
         self._shared_fingerprint = digest_of(
@@ -1110,27 +1110,12 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def _named_addresses(self) -> dict[str, str]:
         return {}
 
-    _legacy_feed_guids: dict[str, str] = {}
-
-    @property
-    def _feed_guid_owner(self) -> "StandardMarkusProjector":
-        return self._primary_edition or self
-
-    def set_legacy_feed_guids(self, guids: dict[str, str]) -> None:
-        """``{page key: path}``: the address each Story that was in the feed before the site switched to id addresses had then (``feed_guids.py``). The primary
-        projector keeps it for every edition; replacing it makes the cached plans stale, so the feeds are written again."""
-        self._legacy_feed_guids = dict(guids)
-
     def _feed_guids(self, selection) -> dict[str, tuple[str, bool]] | None:
-        """The identity of each feed entry on a site that addresses its Stories by id: the address it had before the switch (a permalink), else its id
-        address without the slug (not a permalink). ``None`` on any other site, whose identity is the entry's URL."""
+        """The identity of each feed entry on a site that addresses its Stories by id: its id address without the slug, not a permalink, so a slug edit never
+        changes it. ``None`` on any other site, whose identity is the entry's URL."""
         if not self.id_addresses:
             return None
-        legacy = self._feed_guid_owner._legacy_feed_guids
-        return {
-            entry.key: (legacy[entry.key], True) if entry.key in legacy else (self.policy.url_for_key(entry.key), False)
-            for entry in selection if entry.key
-        }
+        return {entry.key: (self.policy.url_for_key(entry.key), False) for entry in selection if entry.key}
 
     @property
     def id_addresses(self) -> bool:
@@ -1349,7 +1334,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         """``key -> (input digest, renderer)`` for every generated page; cached per site index."""
         self._use_site(site)
         full_items = self._full_site.items if self._full_site is not None else None   # the primary's plan also lists every edition's sitemap
-        if self._plan_cache is not None and self._plan_cache[0] is site.items and self._plan_cache[2] is full_items and self._plan_cache[3] is self._view and self._plan_cache[4] is self._feed_guid_owner._legacy_feed_guids:   # an empty edition's items are one shared tuple: the language view is what tells its versions apart
+        if self._plan_cache is not None and self._plan_cache[0] is site.items and self._plan_cache[2] is full_items and self._plan_cache[3] is self._view:   # an empty edition's items are one shared tuple: the language view is what tells its versions apart
             return self._plan_cache[1]
         entries = self._entries(site)
         listed = [entry for entry in entries if entry.listed]
@@ -1541,7 +1526,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             for key, body in (feed_files(selection, self.standard, self.environment, self._feed_guids(selection)) if listed else {}).items():
                 plan[key] = (hashlib.sha256(body).hexdigest()[:16], lambda body=body: body)
             self._check_page_keys_are_not_id_addresses(plan)
-            self._plan_cache = (site.items, plan, full_items, self._view, self._feed_guid_owner._legacy_feed_guids)
+            self._plan_cache = (site.items, plan, full_items, self._view)
             self._plan_meta = meta
             return plan
 
@@ -1617,7 +1602,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             plan[key] = (hashlib.sha256(body).hexdigest()[:16], lambda body=body: body)
         self._add_llms_files(plan, site, entries, listed)
         self._check_page_keys_are_not_id_addresses(plan)
-        self._plan_cache = (site.items, plan, full_items, self._view, self._feed_guid_owner._legacy_feed_guids)
+        self._plan_cache = (site.items, plan, full_items, self._view)
         self._plan_meta = meta
         return plan
 

@@ -587,7 +587,7 @@ def step_edge_serves_old_slug(context, path, served):
 # ---- feeds
 
 def _guided(text: str) -> str:
-    return text.replace("ID-of-the-new", public_id("the-new"))
+    return re.sub(r"ID-of-([a-z0-9-]+)", lambda found: public_id(found.group(1)), text)
 
 
 def _feed_entry(context, feed: str, title: str) -> str:
@@ -600,7 +600,6 @@ def _feed_entry(context, feed: str, title: str) -> str:
     return found[0]
 
 
-@given('the RSS feed names "{title}" with the identity "{identity}" as a permalink')
 @then('the RSS feed names "{title}" with the identity "{identity}" as a permalink')
 def step_rss_permalink(context, title, identity):
     entry = _feed_entry(context, "RSS", title)

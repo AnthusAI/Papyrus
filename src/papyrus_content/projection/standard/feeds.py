@@ -7,9 +7,8 @@ false``) or is a draft leaves the selection, and the next projection removes it
 from both files (the feed's input digest is the selection itself). Feed
 identities are the permanent URLs, so an item that comes back keeps its id.
 
-On a site whose Stories are addressed by id (``urls.storyAddress: "id"``) an identity never names a slug: a Story that was in the feed before the site switched keeps
-the address it had then (``guids``, remembered by ``feed_guids.py``) as a permalink, so a reader does not see it again; every other Story's identity is its id
-address without the slug, which is not a permalink (the slug changes and the identity does not).
+On a site whose Stories are addressed by id (``urls.storyAddress: "id"``) an identity is the Story's id address without the slug, which is not a permalink
+(the slug changes and the identity does not).
 """
 
 from __future__ import annotations

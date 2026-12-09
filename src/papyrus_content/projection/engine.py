@@ -38,7 +38,6 @@ from ..item_language import is_localization_of
 from ..url_paths import encoded_path
 from .body_cache import BodyCache
 from .lease import ProjectionLease
-from .feed_guids import read_feed_guids, switched_feed_guids, write_feed_guids
 from .item_state import (
     ITEM_STATE_PREFIX,
     ItemState,
@@ -174,20 +173,12 @@ def _leased(function):
     @functools.wraps(function)
     def wrapper(context: ProjectionContext, *args, **kwargs):
         with context.leased():
-            _remember_feed_guids(context)
             try:
                 return function(context, *args, **kwargs)
             finally:
                 _flush_body_cache(context)
 
     return wrapper
-
-
-def _remember_feed_guids(context: ProjectionContext) -> None:
-    """Hand the projector the feed identities the site's switch to id addresses recorded (``feed_guids.py``), so every feed it writes keeps them."""
-    projector = context.projector
-    if context.keep_state and getattr(projector, "id_addresses", False):
-        projector.set_legacy_feed_guids(read_feed_guids(context.writer))
 
 
 def _flush_body_cache(context: ProjectionContext) -> None:
@@ -878,12 +869,6 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
             if remembered.page_keys and not pages:
                 dropped.append(item.summary.item_id)
         states.append(_updated_state(remembered, item.summary, tuple(sorted(pages))))
-    switched = None
-    if context.keep_state and getattr(projector, "id_addresses", False):
-        known = read_feed_guids(context.writer)
-        merged = {**switched_feed_guids(projector, states), **known}   # an identity once recorded is never replaced
-        projector.set_legacy_feed_guids(merged)
-        switched = merged if merged != known else None
     inputs = projector.listing_inputs(site)
     tolerate = getattr(projector, "tolerating_unrenderable", None) if context.tolerate_unrenderable else None
     with (tolerate() if tolerate is not None else contextlib.nullcontext([])) as skipped_by_listings:
@@ -930,8 +915,6 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
             write_item_state(context.writer, state)
         for key in sibling_keys:
             context.writer.delete(key)
-        if switched is not None:
-            write_feed_guids(context.writer, switched)
     return _finish(context, report)
 
 
