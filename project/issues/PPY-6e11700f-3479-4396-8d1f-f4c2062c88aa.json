@@ -1,0 +1,22 @@
+{
+  "id": "PPY-6e11700f-3479-4396-8d1f-f4c2062c88aa",
+  "title": "X thread as structured posts: record, preview and edit from the CLI and MCP; schedule command",
+  "description": "## Behaviour (Ryan, 2026-12-09)\n- A thread Delivery version stores a structured list of posts: text, kind (lead, illustration, summary, link), optional picture (one of the Story published illustrations: source, dark source, alt, caption). Replaces words split by --- plus a separate plan check as the source of truth. Each save is one version of the whole thread; lock, edit window, approval and version history unchanged.\n- Validation on save: the canonical link is in the last post only; every picture has alt text and is one of the Story illustrations; each post fits X weighted length; no picture used twice. Posts can be added, removed, reordered and pictures attached, replaced or removed.\n- `papyrus announcements show-thread <delivery>` prints the thread as YAML; `save-thread <delivery> --file F --replaces N` saves it. Same on MCP.\n- `preview-delivery` shows posts numbered 1/N with length meters, pictures and alt text, per-post checks, whole-thread checks and the estimated total cost.\n- `papyrus announcements schedule <delivery> --at <time>`: person-only; refuses a past time; reports post-spacing conflicts.\n## Acceptance\nGherkin for each behaviour; existing drafted threads keep working.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "PPY-3a265b"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T17:47:49.740280Z",
+  "updated_at": "2026-12-09T17:47:50.089786Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
