@@ -58,6 +58,7 @@ export const OPTIONAL_MODEL_GROUPS = {
   tenancy: ["Tenant", "TenantMembership", "TenantSelection", "TenantDomain", "SiteDocument", "SiteDocumentVersion"],
   localization: ["LocalizationRequest"],
   announcements: ["AnnouncementDecision", "Delivery"],
+  publicIds: ["PublicIdClaim"],
 } as const;
 
 /**
