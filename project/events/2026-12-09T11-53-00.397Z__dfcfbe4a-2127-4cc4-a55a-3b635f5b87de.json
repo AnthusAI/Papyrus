@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "dfcfbe4a-2127-4cc4-a55a-3b635f5b87de",
+  "issue_id": "PPY-2ec88980-25ce-4435-9d74-27fa7175cdc2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:53:00.397Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Capture and retain attributable story development versions",
+    "description": "Inventory the current event feed, immutable Item versions, version-linked media and every supported write path. Capture committed first drafts, copy and metadata revisions, image uploads/replacements and approved editorial milestones with time and before/after sources. Carry verified person and AI session provenance, including approved human operator display name alongside vendor/product/model/version or unavailable. Define idempotency, ordering, late event behavior and how versions survive source changes. Assess eligible existing records without inventing dates or attribution. Keep queries tenant- and lineage-scoped using existing keys where possible; justify any schema or index change separately.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6.2 Sol",
+      "name": "Codex"
+    }
+  }
+}

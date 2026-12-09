@@ -1,0 +1,43 @@
+{
+  "id": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+  "title": "Full story spimes with publication-controlled disclosure",
+  "description": "## Outcome\nExtend PPY-f2bd73 so an opted-in publication can show how a story was developed, from the first recorded story work through publication and later changes. A reader can follow who did the work, when it happened, and which content changed, including the AI vendor, product and model, and the approved public identity of the human operator when available. Machines on Machines keeps its accepted post-publication history until it explicitly opts into a different policy.\n\n## Proposed publication policies\n- Off hides all public history and its derived Updated display. The newsroom retains its private audit history.\n- Published revisions shows the original publication and eligible public changes after first publication, as today.\n- Full story spime shows approved development versions and provenance once the story is public, plus its post-publication timeline. New unpublished work remains private until explicitly released. Coverage begins with the earliest eligible retained work. Mark gaps and unknown attribution honestly and preserve the first-publication milestone and the existing public version numbering.\n\nPublication policy authorizes disclosure. Templates choose placement and presentation within that ceiling. Existing sites keep their current public behavior. Switching modes or suppressing material must reach all public renderings and invalidate stale copies. Keep private notes, ratings, prompts, source identities and unpublished work products outside public history by default. Full mode needs explicit publication opt-in and a newsroom review of the material that would become public.\n\n## Order\nSettle the disclosure and coverage contract first. Then verify capture and version retention, implement policy and disclosure, build the reader view, and prove behavior across all three modes. Publish public Papyrus product and setup documentation alongside the release. Reuse the current tenant/lineage partition and settle any storage or schema changes in the design before coding. Downstream republication tracking remains outside this epic.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-25ffa3aa-8a6e-4031-bdfe-deb7300913be",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [
+    {
+      "id": "34a989d8-3fe0-4c27-83bb-d0a8c0774140",
+      "author": "ryan",
+      "text": "The reader should be able to trace a passage or image to the recorded version where it appeared or changed. A version diff establishes that a change was recorded in that session. Claims about upstream authorship require recorded evidence and should never be inferred from a diff. Resolve edition and translation scope in the initial contract.",
+      "created_at": "2026-12-09T11:53:15.248007Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T11:52:33.902680Z",
+  "updated_at": "2026-12-09T11:53:15.248422Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

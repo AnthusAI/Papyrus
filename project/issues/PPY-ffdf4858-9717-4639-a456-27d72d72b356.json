@@ -1,0 +1,25 @@
+{
+  "id": "PPY-ffdf4858-9717-4639-a456-27d72d72b356",
+  "title": "Specify the three public history policies and coverage rules",
+  "description": "Write a product decision matrix for Off, Published revisions and Full story spime. Define configuration defaults for existing and new publications, template precedence, first visible and last approved versions, approval granularity, story exceptions, historical opt-in and labels for incomplete coverage. Define what constitutes story development before the first draft and which attributable milestones can safely be released. Agree acceptance examples with the owner before implementation.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T11:53:00.230849Z",
+  "updated_at": "2026-12-09T11:53:00.230873Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
