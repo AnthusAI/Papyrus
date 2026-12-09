@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from behave import given, then, when
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
+from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 from botocore.exceptions import ClientError
 
 
@@ -196,7 +197,7 @@ def shared_source_order(context, order):
     from papyrus_content.tenant_context import current_tenant_context
     s = context.published_spime
     source_names = ["Item", "MediaAsset", "ItemTag", "Message"]
-    env = {"PAPYRUS_TENANCY_MODE": "shared", "PAPYRUS_PRIVATE_SOURCE_TABLES": json.dumps([{"name": name, "model": name} for name in source_names])}
+    env = {TENANCY_MODE_ENVIRONMENT_VARIABLE: "shared", "PAPYRUS_PRIVATE_SOURCE_TABLES": json.dumps([{"name": name, "model": name} for name in source_names])}
     tenant = "news-a"
     old = {"tenantId": tenant, "id": "lost", "lineageId": "story", "type": "article"}
     parent = record("Item", 1, old=old)
@@ -257,7 +258,7 @@ def source_client(context):
 
 def deliver_source(context, model, records, mode):
     from unittest.mock import patch
-    env = {"PAPYRUS_TENANCY_MODE": mode, "PAPYRUS_TENANT_ID": "town",
+    env = {TENANCY_MODE_ENVIRONMENT_VARIABLE: mode, "PAPYRUS_TENANT_ID": "town",
            "PAPYRUS_PRIVATE_SOURCE_TABLES": json.dumps([{"name": model, "model": model}])}
     handler = context.published_spime.handler
     with patch.dict("os.environ", env), patch.object(handler, "authoring_client", side_effect=lambda: source_client(context)):

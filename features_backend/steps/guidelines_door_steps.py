@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+from features_backend.fixtures.tool_session import AGENT_ENV
 from behave import given, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -424,7 +425,7 @@ def step_cli_not_authorised(context):
 @when("an agent in an admin's session runs save-version dropping the binding constraint")
 def step_cli_agent(context):
     context.before = created(context.backend)
-    context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "constraints": []}), environ={"PAPYRUS_ACTOR_KIND": "agent"})
+    context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "constraints": []}), environ=AGENT_ENV)
 
 
 @then("the command fails because a person is required and nothing new is stored")

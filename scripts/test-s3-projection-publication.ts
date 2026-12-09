@@ -135,7 +135,7 @@ const statementsWithDistribution = s3ProjectionPolicyStatements({ ...settingsInp
 assert.deepEqual(statementsWithDistribution, [
   { actions: ["s3:PutObject", "s3:DeleteObject", "s3:GetObject"], resources: ["arn:aws:s3:::site-bucket/*"] },
   { actions: ["s3:ListBucket"], resources: ["arn:aws:s3:::site-bucket"] },
-  { actions: ["cloudfront:CreateInvalidation"], resources: [edgeArn] },
+  { actions: ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"], resources: [edgeArn] },
   {
     actions: [
       "cloudfront-keyvaluestore:DescribeKeyValueStore",

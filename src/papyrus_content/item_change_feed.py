@@ -237,10 +237,10 @@ def handle(records: list[Mapping[str, Any]], *, decode: Callable[[Any], Any], li
         old, new = decode(stream.get("OldImage")), decode(stream.get("NewImage"))
         if site.tenant_id and (new or {}).get("tenantId") not in (None, "", site.tenant_id):
             continue   # a row of another tenant is not this site's change: nothing about it is read or sent
+        found = normalize(record, old, new) if normalize else changes_of(old, new, record.get("eventName") or "")
         try:
             if record_activity:
                 record_activity(record, old, new)
-            found = normalize(record, old, new) if normalize else changes_of(old, new, record.get("eventName") or "")
             if not found:
                 continue
             if index is None:
