@@ -3,7 +3,7 @@
   "title": "Agents and operators manage shapes and file shaped stories through the CLI",
   "description": "As an agent or operator using the papyrus CLI over SigV4, I can list, create and update content shapes and create or update a story with a shape, so a publication is fully configurable without the UI. Acceptance: papyrus shapes list/show/set (create-only import from a file outside the repo, never overwriting edits), papyrus stories create/update --shape, JSON output.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,10 +15,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "580a6fe7-e1e5-43d8-9b7c-be476547aa59",
+      "author": "home",
+      "text": "Superseded by 'Story types belong to the site' (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:31.926763Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-21T01:08:00.991310Z",
-  "updated_at": "2026-10-21T01:08:07.602614Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:32.041561Z",
+  "closed_at": "2026-12-09T00:14:32.041522Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

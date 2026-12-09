@@ -1,9 +1,9 @@
 {
   "id": "PPY-0515e128-4f72-4f18-9be0-4f4761166069",
   "title": "Publishing a published story is silently blocked by the new checklist, and scripts cannot tell",
-  "description": "2026-11-08: a script ran papyrus ops content publish for 76 published stories after saving edited versions. Each call was rejected with 'content publish failed [checklist-open]' (review steps open on legacy published stories) but the script only looked for an ok:false marker and logged success, so nothing went live. Needs: a non-zero exit code and a distinct machine-readable code for checklist-open; a --json result; and an owner decision on whether a text-only edit of an already-published story should reopen the review lenses, research and outline steps at all. checklist-backfill leaves the four review lenses open on published stories, so every edit of a legacy story hits this.",
+  "description": "Decided 2026-12-08 (Ryan): a text edit to a published Story reopens its review steps. Implement that rule: when a published Story is saved with changed text, its review lenses, research and outline steps reopen and the Story must pass them again before it can be republished. The script-visibility part (non-zero exit code, distinct checklist-open code, --json result) already shipped in PR #1304; this item now covers the reopen-on-edit behaviour and making legacy published stories (whose four review lenses checklist-backfill leaves open) work with it. Write the Gherkin first.\n\nOriginal report:\n2026-11-08: a script ran papyrus ops content publish for 76 published stories after saving edited versions. Each call was rejected with 'content publish failed [checklist-open]' (review steps open on legacy published stories) but the script only looked for an ok:false marker and logged success, so nothing went live. Needs: a non-zero exit code and a distinct machine-readable code for checklist-open; a --json result; and an owner decision on whether a text-only edit of an already-published story should reopen the review lenses, research and outline steps at all. checklist-backfill leaves the four review lenses open on published stories, so every edit of a legacy story hits this.",
   "type": "bug",
-  "status": "closed",
+  "status": "open",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -26,11 +26,18 @@
       "text": "Done on develop: PR #1304 (14e0118aa) publish stages report why a published Story cannot be republished.",
       "created_at": "2026-12-08T21:20:29.245753Z",
       "comment_type": "default"
+    },
+    {
+      "id": "87e29a09-b4b8-44d6-9179-fa66943b5946",
+      "author": "home",
+      "text": "Owner decision (Ryan, 2026-12-08): YES, a text-only edit to an already published Story reopens its review steps. Reopened this ticket to implement it; ready to implement.",
+      "created_at": "2026-12-09T00:13:57.623304Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-08T16:40:45.460450Z",
-  "updated_at": "2026-12-08T21:20:29.365071Z",
-  "closed_at": "2026-12-08T21:20:29.365023Z",
+  "updated_at": "2026-12-09T00:13:57.623869Z",
+  "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
