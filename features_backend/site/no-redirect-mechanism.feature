@@ -1,5 +1,5 @@
 Feature: Papyrus implements no redirect mechanism; old links simply stop working
-  Ryan, 2026-12-09 (PPY-461dbb): "Papyrus implements no redirect mechanism; old links simply stop working." There is no redirect store (no CloudFront
+  Ryan, 2026-12-09: "Papyrus implements no redirect mechanism; old links simply stop working." There is no redirect store (no CloudFront
   KeyValueStore), the projection writes no redirect, the edge function looks nothing up, and nothing maps an old address to a new one. An address
   that no page is stored at answers not found, whatever it once was: a retired or unpublished Story, a Story that was renamed, a site that moved
   to id addresses. What stays is routing by rule, not by memory of old addresses: the configured pattern rules, the trailing slash, the id route
