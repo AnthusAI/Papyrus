@@ -24,10 +24,17 @@
       "text": "Released in 5.174.5 (MoM job 196). Next: check that deploy's render log for supersededRemoved and the drift count (needs a fresh aws login).",
       "created_at": "2026-12-08T01:32:32.374094Z",
       "comment_type": "default"
+    },
+    {
+      "id": "b6847647-e99e-44d8-b1ca-c5cefa7b85de",
+      "author": "home",
+      "text": "Status 2026-12-08 (Eastern): #2167 only fixed the segment-rename case (supersededRemoved 6 on 12-08 00:23, then 0). The log caps orphanPages at 25 sorted keys so it only showed es/reference-lists/findings/untagged/c*. Bucket listing: es/ and zh/ each hold 168 reference-list files (56 chunks) that English lacks; 336 of the 403 orphans. Cause: home_page/task.py _stale_list_files listed only the primary prefix reference-lists/, so es/ and zh/ chunk files (named by the Reference that starts the chunk) were never cleaned. PR #2305: reference_list_keys/prefixes/home_page_reader_keys cover every edition; the task and deploy_render remove chunk files a list no longer writes; report gains orphanGroups (counts per directory) for the remaining ~67. Stays open: closes when the next deploy render logs supersededRemoved ~336 and drift.count drops to ~67 or less, with orphanGroups naming the rest.",
+      "created_at": "2026-12-09T04:51:36.073547Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:41:06.168922Z",
-  "updated_at": "2026-12-08T01:32:32.374778Z",
+  "updated_at": "2026-12-09T04:51:36.073825Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

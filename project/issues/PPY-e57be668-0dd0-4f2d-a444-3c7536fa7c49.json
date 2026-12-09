@@ -24,10 +24,17 @@
       "text": "5.174.5 deploy still did a full render, as expected: the fingerprint hashes all of src/papyrus_content. Stays open until the hash covers only deploy_render's import closure and a later deploy shows the step skipped.",
       "created_at": "2026-12-08T01:32:32.816168Z",
       "comment_type": "default"
+    },
+    {
+      "id": "dd656d01-0182-4ca9-996e-ded6c39798cb",
+      "author": "home",
+      "text": "Status 2026-12-08 (Eastern): MoM job 210 (5.179.1) still rendered 7.5 min (CFN 03:51:43-03:59:16 UTC, Lambda 441 s, written 0 deleted 0). The module-closure hash was still too broad: 5.179.1 changed only functions the render never calls (announcements, cli_doctor, reference_images.attach_preview_for, site_selection upgrade hint) inside modules the render loads. PR #2305 hashes definitions (render_code_hash.py, names resolved through imports): 5.179.0 and 5.179.1 hash the same; 12 of 17 releases 5.174.1..5.179.1 would skip; a traced real render of the fixtures must find every function it runs in the hash. Stays open: closes when a MoM deploy after a Papyrus bump that touches no render function shows ReprojectOnDeploy skipped (the first deploy after #2305 changes the hash once and renders).",
+      "created_at": "2026-12-09T04:51:35.652744Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:41:05.992270Z",
-  "updated_at": "2026-12-08T01:32:32.816426Z",
+  "updated_at": "2026-12-09T04:51:35.653507Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
