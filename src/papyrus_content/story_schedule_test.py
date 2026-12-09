@@ -311,13 +311,8 @@ def test_the_listing_reads_the_index_by_state_and_range_and_marks_overdue() -> N
 # --- the operation table -------------------------------------------------------------------------------------------------------------------------------------
 
 
-def test_the_operation_table_has_one_tool_and_one_command_per_operation() -> None:
-    assert {name: (operation.mcp, operation.cli) for name, operation in OPERATIONS.items()} == {"schedule": ("stories_schedule", "schedule"), "schedule_settings": ("stories_schedule_settings", ""), "schedule_suggest": ("stories_schedule_suggest", "schedule-suggest"), "schedule_list": ("stories_schedule_list", "schedule-list")}
-    from papyrus_content.story_signals_mcp import story_signal_descriptions, story_signal_tools
-
-    tools = story_signal_tools()
-    for operation in OPERATIONS.values():
-        assert tools[operation.mcp] == ("staff", operation.schema) and story_signal_descriptions()[operation.mcp] == operation.summary
+def test_the_operation_table_has_one_command_per_operation() -> None:
+    assert {name: operation.cli for name, operation in OPERATIONS.items()} == {"schedule": "schedule", "schedule_settings": "", "schedule_suggest": "schedule-suggest", "schedule_list": "schedule-list"}
 
 
 def test_the_table_refuses_unknown_inputs_and_unknown_operations() -> None:

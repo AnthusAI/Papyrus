@@ -16,7 +16,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
 from papyrus_content import story_commands  # noqa: E402
 from papyrus_content.concept_tags import audit_story_links  # noqa: E402
 from papyrus_content.reference_links import link_item_reference_see_also  # noqa: E402
-from papyrus_content.story_signals_mcp import call_story_signal_tool  # noqa: E402
+from papyrus_content.story_link_operations import link_stories  # noqa: E402
 from test_story_reference_links import rows, site  # noqa: E402
 
 
@@ -57,7 +57,7 @@ def _again(context, reference):
 
 @when('an agent calls papyrus_link_stories with see_also_references "{reference}"')
 def _agent(context, reference):
-    context.done = call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_references": [reference]}, context.site, actor="Grace Editor")
+    context.done = link_stories(context.site, {"story": "big", "see_also_references": [reference]}, actor="Grace Editor")
 
 
 @when("the story links are checked")
@@ -83,7 +83,7 @@ def _derived(context):
 @then('an agent call with "{one}" and "{other}" is refused and writes nothing more')
 def _refused(context, one, other):
     try:
-        call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_references": [one, other]}, context.site, actor="Grace Editor")
+        link_stories(context.site, {"story": "big", "see_also_references": [one, other]}, actor="Grace Editor")
     except ValueError as error:
         assert "pending" in str(error)
     else:

@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 import test_cli_reads as support  # noqa: E402
 from papyrus_content import story_commands, story_signals  # noqa: E402
 from papyrus_content.item_stars import ITEM_STAR_FIELDS, effective_rating  # noqa: E402
-from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_descriptions, story_signal_tools  # noqa: E402
 
 TODAY = date(2026, 11, 8)
 

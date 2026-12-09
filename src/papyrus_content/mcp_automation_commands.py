@@ -50,7 +50,7 @@ class StaffAutomationCommands:
         """Run one row of the operation table as the caller, through the same ``execute`` the console door and the old command line used."""
         from .actor_identity import actor_kind
         from .images.handlers import Caller, execute
-        from .images.mcp import caller_from_principal
+        from .command_runner import caller_from_principal
 
         tools = _tools()
         arguments = dict(arguments)
