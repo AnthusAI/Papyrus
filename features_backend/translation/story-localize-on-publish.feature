@@ -127,13 +127,50 @@ Feature: A published Story is translated and published by the site's own runner
       | was saved cleanly but the Story was published again     | not publishable, the original has moved on          |
       | was saved cleanly but the Story is no longer published  | not publishable, the original is not published     |
 
-  Scenario: The publish funnel asks for translations and a failure to ask never fails the publish
+  Scenario: A publish from the command line requests translations like any other
     Given the site turned on translate on publish with the automation "mom.story-localize" and publishing clean translations
-    When the content-actions function finds that "story-a" is live
-    Then no other function is told
-    And requests exist for "es-419" and "zh-Hans" naming source version 1, the automation "mom.story-localize" and the publish choice
-    When the translation requests cannot be written and the function finds that "story-a" is live
-    Then the failure is logged with its cause and the publish stands
+    When the command line publishes a new Story "story-cli"
+    Then the Story "story-cli" has requests for "es-419" and "zh-Hans" naming source version 1, the automation "mom.story-localize" and the publish choice
+    And the log says that translations of "story-cli" were requested
+
+  Scenario: The function's repeat of a publish the command line already made requests nothing more
+    Given the site turned on translate on publish with the automation "mom.story-localize" and publishing clean translations
+    And the command line published a new Story "story-cli"
+    When the content-actions function publishes "story-cli" again
+    Then no request was written again
+
+  Scenario: A failure to ask never fails the publish and is logged with its cause
+    Given the site turned on translate on publish with the automation "mom.story-localize" and publishing clean translations
+    When the translation requests cannot be written and the command line publishes a new Story "story-cli"
+    Then the publish stands
+    And the failure is logged with its cause
+
+  Scenario: Every reason a publish asks for nothing is logged
+    Given the site has not turned on translate on publish
+    When the command line publishes a new Story "story-cli"
+    Then the log says that "story-cli" was not requested because "translation on publish is off"
+    And no translation request is written
+
+  Scenario: A run stopped by its time window is handed back to the dispatcher and started again
+    Given the site turned on translate on publish with the automation "mom.story-localize" and publishing clean translations
+    And a person asked for the "es-419" translation of "story-a" from the command line
+    When the person's run reaches its time window and puts its request back
+    Then the "es-419" request is wanted again under the automation "mom.story-localize"
+    When the dispatcher sees the request put back
+    Then a run of "mom.story-localize" is started for "es-419" of "story-a"
+    And the "es-419" request is started
+
+  Scenario: A put-back request keeps the automation it already names
+    Given the site turned on translate on publish with the automation "mom.story-localize" and publishing clean translations
+    And "story-a" was published and its translations requested
+    When the "es-419" run reaches its time window and puts its request back
+    Then the "es-419" request is wanted again under the automation "mom.story-localize"
+
+  Scenario: With no automation to continue it, a stopped run says so instead of waiting for a dispatcher that would skip it
+    Given the site has not turned on translate on publish
+    And a person asked for the "es-419" translation of "story-a" from the command line
+    When the person's run reaches its time window and puts its request back
+    Then the "es-419" request is waiting and says that no automation continues it
 
   Scenario: The publish task publishes a clean translation through the console's publish and records it
     Given the site turned on translate on publish with the automation "mom.story-localize" and publishing clean translations

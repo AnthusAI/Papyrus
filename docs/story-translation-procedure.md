@@ -144,17 +144,21 @@ Automation that runs it (`papyrus procedures create-automation --id SITE.story-l
 The mechanism, once per change and without a table read per change:
 
 1. **The publish writes the desired state.** When a Story written in the primary language is published (the one funnel every publish path ends in:
-   `story_is_live` in the content-actions function, after the page is live), `localize.auto.request_translations` writes one
+   `publishing.publish_item`, which the console, the command line, a schedule and an import all call, so the request does not depend on which of them
+   published), `localize.auto.request_translations` writes one
    `LocalizationRequest` per enabled language other than the primary: the newest published source version, `automationId`, `publish`, state `wanted`.
    A record already naming the same text asks for nothing again (unless its run `failed` or `stopped`); a newer publish overwrites the record (coalescing). A
-   translation, a Story in another language and a Story marked do not localize request nothing. A failure to write is logged
-   (`papyrus_translation_request_failed`) and never fails the publish; `papyrus stories localize --all` writes what is missing.
+   translation, a Story in another language and a Story marked do not localize request nothing. Every outcome is
+   logged as one JSON line on stderr: `papyrus_translations_requested` (with the request ids), `papyrus_translations_skipped` (with the reason: off, a
+   translation, not a Story, another language, do not localize, a different version is live, every language already requested) or
+   `papyrus_translation_request_failed` (with the cause). A failure to write never fails the publish; `papyrus stories localize --all` writes what is missing.
 2. **The dispatcher reacts on the site's runner.** A DynamoDB stream on `LocalizationRequest` invokes the `localization-dispatch` function
    (`amplify/functions/localization-dispatch`, deployed with the site's backend; not wired on a shared stack). It reads the waiting records through the
    `localizationRequestsByState` index (state `wanted`, oldest first, never the table), claims each with a conditional write (`wanted` to `started`) so
    overlapping batches never start one run twice, and starts it through the automation by the same code as Run now: the automation's `enabled`, timeout and
    `maxConcurrent` apply and the router's publication supplies the model key. At the limit the rest stay `wanted` and the next run to end starts them; its own
-   put-back does not wake it. A record naming no automation is a person's in-process run and is left alone; one naming an automation that does not exist is
+   put-back does not wake it. A record naming no automation is a person's in-process run and is left alone (when such a run stops at its time window and puts its request back,
+   the request is given the site's `languages.auto` automation so the dispatcher continues it; with none, it ends `waiting` and says so); one naming an automation that does not exist is
    `failed` with that reason.
 3. **The run** is the registered procedure as ever (draft, check, the translator's loop, save). No translation is held and no review request is raised.
 4. **Clean results publish.** When a record becomes `saved` and `publish` is set, the dispatcher has the content-actions function publish it (task

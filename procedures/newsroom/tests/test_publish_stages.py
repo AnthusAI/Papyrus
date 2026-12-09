@@ -41,6 +41,8 @@ class SlowOrFakeFunction(FakeAuthoringClient):
         yield
 
     def graphql(self, query, variables=None):
+        if "publishItem" not in query:
+            return super().graphql(query, variables)   # a read the publish itself makes (the site's settings): not the function being asked
         self.mutations += 1
         if self.errors:
             raise self.errors.pop(0)
