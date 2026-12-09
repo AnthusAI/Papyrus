@@ -25,6 +25,7 @@ from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields
 from .item_stars import assert_no_item_stars
 from .item_front_matter import dek_from_front_matter
 from .item_language import ItemLanguageMissing, item_language, item_language_group
+from .story_types import stories_addressed_by_id
 from .public_id_claims import PublicIdTaken, claim_for_publish
 from .story_public_id import PublicIdError
 from .wiki_stamp import WIKI_PAGE_ITEM_TYPE, stamp_problems
@@ -223,7 +224,7 @@ def save_item(
                 existing.get("status") == "published"
                 or client.get_record("PublishedItem", published_item_id_for(lineage_id)) is not None
             )
-            if was_published and not allow_published_slug_change:
+            if was_published and not allow_published_slug_change and not stories_addressed_by_id():   # on an id-addressed site the slug is decoration after the id, so it is never locked
                 raise PublishError("slug-locked", "The slug cannot change once the item has been published.")
         base = _without_server_fields(existing)
         status = existing.get("status") or "draft"

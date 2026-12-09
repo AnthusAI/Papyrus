@@ -1,5 +1,5 @@
 import { ContentActionFailure } from "./content-actions-client";
-import { typeForNewStory } from "./site-story-types";
+import { siteStoryTypes, typeForNewStory } from "./site-story-types";
 import { isLocalPreviewEnabled } from "./local-preview";
 import type {
   DeriveMarkusInput,
@@ -178,7 +178,7 @@ export function createDemoArticlesBackend(): ArticlesBackend {
             { code: "type-locked", message: `This story is live as the type ${existing.type}. Save it as a new version to change its type: the live address moves only when that version is published.`, line: null },
           ]);
         }
-        if (existing && existing.everPublished && existing.slug !== input.slug) {
+        if (existing && existing.everPublished && existing.slug !== input.slug && !siteStoryTypes().addressedById) {   // on an id-addressed site the slug is only decoration after the id
           throw new ContentActionFailure([
             { code: "slug-locked", message: "The slug cannot change once the item has been published.", line: null },
           ]);

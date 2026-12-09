@@ -1106,6 +1106,13 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def _named_addresses(self) -> dict[str, str]:
         return {}
 
+    def _feed_guids(self, selection) -> dict[str, tuple[str, bool]] | None:
+        """The identity of each feed entry on a site that addresses its Stories by id: its id address without the slug, not a permalink, so a slug edit never
+        changes it. ``None`` on any other site, whose identity is the entry's URL."""
+        if not self.id_addresses:
+            return None
+        return {entry.key: (self.policy.url_for_key(entry.key), False) for entry in selection if entry.key}
+
     @property
     def id_addresses(self) -> bool:
         """Whether the Stories of this site are stored and addressed by their public id (``urls.storyAddress: "id"``)."""
@@ -1512,7 +1519,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
                     lambda: self._not_found_page(PageHead(title=words["notFound.title"], path=f"/{self.policy.root}{NOT_FOUND_KEY}", noindex=True), site, listed), markdown=False,
                 )
             selection = feed_selection(entries, self.standard) if listed else []
-            for key, body in (feed_files(selection, self.standard, self.environment) if listed else {}).items():
+            for key, body in (feed_files(selection, self.standard, self.environment, self._feed_guids(selection)) if listed else {}).items():
                 plan[key] = (hashlib.sha256(body).hexdigest()[:16], lambda body=body: body)
             self._check_page_keys_are_not_id_addresses(plan)
             self._plan_cache = (site.items, plan, full_items, self._view)
@@ -1587,7 +1594,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         sitemap = sitemap_files(self.standard.sitemap_style, self.environment, self._sitemap_urls(site, entries, listed, plan), lastmod=self.standard.sitemap_lastmod, root=self.policy.root,
                                 languages=self._edition_sitemaps())
         selection = feed_selection(entries, self.standard)
-        for key, body in {**sitemap, **feed_files(selection, self.standard, self.environment)}.items():
+        for key, body in {**sitemap, **feed_files(selection, self.standard, self.environment, self._feed_guids(selection))}.items():
             plan[key] = (hashlib.sha256(body).hexdigest()[:16], lambda body=body: body)
         self._add_llms_files(plan, site, entries, listed)
         self._check_page_keys_are_not_id_addresses(plan)
