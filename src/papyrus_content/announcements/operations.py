@@ -21,7 +21,7 @@ from .eligibility import verdict
 from .post import tagged_link
 from .records import ATTEMPT_SENT, BLOCKED, attempt_log
 from .rules import OFF, SettingsIncomplete, money
-from .x_account import NOT_CONNECTED, AnnouncementError
+from .x_account import NOT_CONNECTED, AnnouncementError, has_media_permission
 from .x_runner import SpendControl, resume_blocked
 
 if TYPE_CHECKING:   # the X part imports the review policy, which imports the operation table that imports this module's handlers
@@ -102,8 +102,8 @@ def _check_native_image_connection(services: Services, proposed: Mapping[str, An
     if not reported(connection, "nativeImageUpload"):
         raise AnnouncementError("native_image_unsupported", "The installed Caducus release cannot attach required native cover images yet. No post was sent.")
     scopes = set(connection.get("scopes") or ())
-    if "media.write" not in scopes:
-        raise AnnouncementError("media_scope_needed", "Reconnect the connected X account and grant media.write before requiring native cover images. No post was sent.")
+    if not has_media_permission(scopes):
+        raise AnnouncementError("media_scope_needed", "Reconnect the connected X account and grant it permission to upload media before requiring native cover images. No post was sent.")
 
 
 def _check_thread_connection(services: Services, proposed: Mapping[str, Any]) -> None:

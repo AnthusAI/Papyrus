@@ -24,6 +24,7 @@ class FakeX:
         self.codes: dict[str, dict[str, str]] = {}
         self.valid_refresh: set[str] = set()
         self.refresh_scopes: dict[str, str] = {}
+        self.scope_replacements: dict[str, str | None] = {}   # a requested scope X grants as another one (or, None, does not grant)
         self.expires_in = 7200
         self._lock = threading.Lock()
         fake = self
@@ -78,7 +79,9 @@ class FakeX:
         """The owner signs in at X and approves: returns the code X would send back to the callback."""
         query = {key: values[0] for key, values in urllib.parse.parse_qs(urllib.parse.urlparse(authorize_url).query).items()}
         code = f"code-{len(self.codes) + 1}"
-        self.codes[code] = {"challenge": query["code_challenge"], "method": query["code_challenge_method"], "redirect": query["redirect_uri"], "scope": query["scope"]}
+        granted = [self.scope_replacements.get(scope, scope) for scope in query["scope"].split()]
+        self.codes[code] = {"challenge": query["code_challenge"], "method": query["code_challenge_method"], "redirect": query["redirect_uri"],
+                            "scope": " ".join(scope for scope in granted if scope)}
         return code
 
     def _next_tokens(self, scope: str = SCOPES) -> dict[str, Any]:

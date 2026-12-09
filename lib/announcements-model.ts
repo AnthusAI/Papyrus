@@ -214,3 +214,7 @@ export function failureText(failure: AnnouncementFailure): string {
 export function toggled<T>(list: readonly T[], value: T): T[] {
   return list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value];
 }
+
+/** X renamed its media upload scope to `media`; `media.write` is the deprecated alias, and connections that hold it keep working. */
+export const hasMediaPermission = (scopes: readonly string[] | undefined | null): boolean =>
+  Boolean(scopes?.includes("media") || scopes?.includes("media.write"));

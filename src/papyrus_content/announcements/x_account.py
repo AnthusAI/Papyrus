@@ -34,7 +34,15 @@ from typing import Any, Protocol
 
 SCOPES = ("tweet.write", "tweet.read", "users.read", "offline.access")
 REFERENCE_READ_SCOPES = ("bookmark.read", "like.read")
-OPTIONAL_MEDIA_SCOPE = "media.write"
+OPTIONAL_MEDIA_SCOPE = "media"
+# X renamed the upload scope to ``media``; ``media.write`` is its deprecated alias, and tokens that already hold it keep working.
+LEGACY_MEDIA_SCOPE = "media.write"
+MEDIA_PERMISSION_WORDS = "permission to upload media"
+
+
+def has_media_permission(scopes: Any) -> bool:
+    """Whether the granted scopes include the permission to upload media: the current ``media`` or the legacy ``media.write``."""
+    return bool({OPTIONAL_MEDIA_SCOPE, LEGACY_MEDIA_SCOPE}.intersection(scopes or ()))
 CONNECTION_ID = "x"
 CONNECTED = "connected"
 NOT_CONNECTED = "not_connected"
@@ -188,7 +196,7 @@ class XAccounts:
         client_id, client_secret = self._app()
         granted = set((self.connection.get() or {}).get("scopes") or ())
         wants_refs = reference_reads or bool(granted.intersection(REFERENCE_READ_SCOPES))
-        wants_media = media_write or OPTIONAL_MEDIA_SCOPE in granted
+        wants_media = media_write or has_media_permission(granted)
         prefixes = ("media:" if wants_media else "") + ("refs:" if wants_refs else "")
         nonce = prefixes + secrets.token_urlsafe(24)
         verifier = self._verifier(client_secret, nonce)
@@ -220,7 +228,9 @@ class XAccounts:
         reference_reads = "refs:" in nonce
         media_write = nonce.startswith("media:")
         scopes = (*SCOPES, *((OPTIONAL_MEDIA_SCOPE,) if media_write else ()), *(REFERENCE_READ_SCOPES if reference_reads else ()))
-        lacking = [scope for scope in scopes if scope not in granted]
+        lacking = [scope for scope in scopes if scope != OPTIONAL_MEDIA_SCOPE and scope not in granted]
+        if media_write and not has_media_permission(granted):
+            lacking.append(MEDIA_PERMISSION_WORDS)
         if lacking:
             raise AnnouncementError("scopes_missing", f"X did not grant: {', '.join(lacking)}. Check the app's permissions are Read and write.")
         try:

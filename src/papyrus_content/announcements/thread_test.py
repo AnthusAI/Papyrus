@@ -156,7 +156,8 @@ def test_turning_threads_on_with_announcements_on_needs_the_installed_caducus_an
     on = {"articleThreads": True, "mode": "on"}
     assert thread.setting_refusal(on, ["media.write"], False)[0] == "thread_unsupported"
     assert thread.setting_refusal(on, ["tweet.write"], True)[0] == "media_scope_needed"
-    assert thread.setting_refusal(on, ["media.write"], True) is None
+    assert thread.setting_refusal(on, ["media.write"], True) is None   # a connection made before X renamed the scope
+    assert thread.setting_refusal(on, ["media"], True) is None
     assert thread.setting_refusal({"articleThreads": True, "mode": "dry_run"}, [], False) is None   # a dry run sends nothing
     assert thread.setting_refusal({"articleThreads": False, "mode": "on"}, [], False) is None
 

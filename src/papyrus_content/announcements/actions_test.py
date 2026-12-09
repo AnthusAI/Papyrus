@@ -152,7 +152,7 @@ def test_a_role_of_another_account_reads_nothing():
     assert answer["error"] == "forbidden"
 
 
-def test_native_cover_cannot_be_enabled_without_media_write_and_existing_scope_grant_is_unchanged(monkeypatch):
+def test_native_cover_cannot_be_enabled_without_media_permission_and_existing_scope_grant_is_unchanged(monkeypatch):
     monkeypatch.setattr(actions, "native_image_upload_supported", lambda: True)
     settings = SettingsInMode("off")
     accounts = ConnectedAccounts(["tweet.write", "tweet.read"])
@@ -165,7 +165,7 @@ def test_native_cover_cannot_be_enabled_without_media_write_and_existing_scope_g
     assert accounts.scopes == ["tweet.write", "tweet.read"]
 
 
-def test_native_cover_can_be_saved_only_after_media_write_is_in_the_existing_connection(monkeypatch):
+def test_native_cover_can_be_saved_only_after_the_media_permission_is_in_the_existing_connection(monkeypatch):
     monkeypatch.setattr(actions, "native_image_upload_supported", lambda: True)
     settings = SettingsInMode("off")
     accounts = ConnectedAccounts(["tweet.write", "tweet.read", "media.write"])
@@ -174,6 +174,16 @@ def test_native_cover_can_be_saved_only_after_media_write_is_in_the_existing_con
         user_pool_identity("ryan", ["admin"], "ryan@example.test"))
     answer = actions.handle_event(event, accounts, settings)
     assert answer["ok"] is True and len(settings.saved) == 1
+
+
+def test_native_cover_accepts_the_media_scope_as_well_as_the_legacy_one(monkeypatch):
+    monkeypatch.setattr(actions, "native_image_upload_supported", lambda: True)
+    for scope in ("media", "media.write"):
+        settings = SettingsInMode("off")
+        event = amplify_function_event("Mutation", "announcementsSaveSettings",
+            {"input": json.dumps({"settings": {"mode": "off", "requireNativeImage": True, "prices": {"mediaUpload": 0.01}}})},
+            user_pool_identity("ryan", ["admin"], "ryan@example.test"))
+        assert actions.handle_event(event, ConnectedAccounts(["tweet.write", scope]), settings)["ok"] is True
 
 
 def test_native_cover_cannot_be_enabled_before_caducus_support_is_installed(monkeypatch):
