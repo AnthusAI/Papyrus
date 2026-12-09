@@ -3,23 +3,38 @@
   "title": "Configure independent announcement pacing groups",
   "description": "MoM owns classification and its 60-minute account and 720-minute Article cooldown. Papyrus accepts generic pacing groups without Post or Article semantics. Retain numeric settings compatibility, use existing atomic account reservation and editorial hold, test local mixed and competing sends, and document rollout without production writes during testing.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1dd060f3-826f-4507-9354-7bff73cddfc9",
+      "author": "home",
+      "text": "Pacing groups merged in #2199 (Codex); coverage for competing and mixed sends, pacing_test.py and the MoM example merged in #2300. Verified locally only (in-memory ledger, no AWS writes, no live X): behave features_backend/announcements 932 scenarios, announcements pytest 298; CI ts and python green.",
+      "created_at": "2026-12-09T04:37:23.689079Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "6b90d5ce-1d8f-4736-b6cb-a5275aa5f4e8",
+      "author": "home",
+      "text": "Pacing groups merged in #2199 (Codex); coverage for competing and mixed sends, pacing_test.py and the MoM example merged in #2300. Verified locally only (in-memory ledger, no AWS writes, no live X): behave features_backend/announcements 932 scenarios, announcements pytest 298; CI ts and python green.",
+      "created_at": "2026-12-09T04:37:27.380089Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-08T04:00:43.403090Z",
-  "updated_at": "2026-12-08T04:00:48.550746Z",
-  "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
+  "updated_at": "2026-12-09T04:37:27.380347Z",
+  "closed_at": "2026-12-09T04:37:24.077179Z",
   "agent": {
     "platform": "codex",
     "model": "GPT",
     "name": "Dot"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }
