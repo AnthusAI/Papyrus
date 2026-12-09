@@ -115,10 +115,17 @@
       "text": "2026-12-09 ~1 AM ET (Ryan said yes to copying the rest): copy-backend --apply for KnowledgeCorpus, KnowledgeImportRun 1146, KnowledgeRawPayload 3, Reference 1320, ReferenceAttachment 3753, SemanticNode 1, SemanticRelation 3793, MessageThread 1, Message 112, ModelAttachment 2567, EditorialCheckRun 16, ReviewRequest 5, newsroom/ 2567 objects; a verification dry run over every copied model and both prefixes shows all rows and objects unchanged. Editorial policies NOT copied by copy-backend (old ids lack the language segment, so they would duplicate): the 24 stock policies were unedited and already present; the 6 dp-* policies were rebuilt as a policy-pack-v1 from the old rows and added with guidelines add-policies. Migrations from 5.92 applied: backfill-languages, backfill-head-index (15), backfill-published-dates (14 rows), backfill-checklists (211 items), backfill-feed-fields (2629), recount-newsroom-summary, search-document rebuild (15 stories, 1320 References). Skipped for now: references backfill-monitor-deliveries (its dry run lists other sites' monitors), backfill-publication-dates (web enrichment, not migration). Reconcile: no drift.",
       "created_at": "2026-12-09T06:10:52.878877Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f36c1827-378b-4728-9f63-b2a5a22d7a89",
+      "author": "home",
+      "text": "2026-12-09 12:20 PM ET: M5 cutover done; dataparade.io/articles and /posts now serve from the new account (details on PPY-7400d1). Rollback window runs two weeks; the old newsroom must not be edited (no write hold).",
+      "created_at": "2026-12-09T17:24:15.930999Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:16:22.325232Z",
-  "updated_at": "2026-12-09T06:10:52.879332Z",
+  "updated_at": "2026-12-09T17:24:15.931319Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

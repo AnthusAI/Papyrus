@@ -37,10 +37,17 @@
         "model": "claude-opus-5-5",
         "name": "m0-reader"
       }
+    },
+    {
+      "id": "39ed6d8f-e8c4-4c10-9f2c-d16a469ae6e7",
+      "author": "home",
+      "text": "2026-12-09 12:20 PM ET: cutover done. Final copy: the old newsroom's rows are byte-identical to last night's copy manifests (no new rows; the dry run's updates are the 5.92 migrations on the new side, not applied). Pages first came out noindex with articles.dataparade.io canonical and no GA4, because a created distribution always took its first alias as public origin; fixed in Papyrus 5.182.0 (publication.distribution.publicOrigin, PR 2334), DataParade bumped to 5.182.0 with publicOrigin https://dataparade.io (commit 32e664a, Amplify job 14). Crawl compare old vs new origin: 33 pages (sitemap, feeds, latest.json) equal on status, canonical, robots, GA4, title, h1; Markdown twin and styled 404 work. Change set articles-origin-to-new-account on dataparade-domain-edge-sam: one Modify of the landing distribution, Origins/2/DomainName dataparade.anth.us -> articles.dataparade.io, no replacement; executed by Ryan's go, UPDATE_COMPLETE. Through dataparade.io: all 6 latest stories 200 from the new origin (asset version c5bbea26940e), canonical dataparade.io, images 200, /posts redirect, 404 for missing pages, home 200. No write hold existed (G1 open); the old newsroom stays up untouched for rollback (the same change set with the old host). Rollback window two weeks.",
+      "created_at": "2026-12-09T17:24:15.761382Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:17:11.294207Z",
-  "updated_at": "2026-11-30T19:45:11.569305Z",
+  "updated_at": "2026-12-09T17:24:15.762164Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
