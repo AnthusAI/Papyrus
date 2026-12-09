@@ -3,7 +3,7 @@
   "title": "Polish references add/show ergonomics: add --section to references add, unify --stars/--rating, include section on reference card",
   "description": "## User impact\nThree small UX papercuts noticed during live end-to-end testing of importing the NIST Privacy Framework 1.1 PDF:\n1. **No `--section` flag on `references add`:** Editors commonly say \"import this reference at 4 stars in Privacy & Security\". Supporting optional `--section` on `references add` makes that a single command instead of two.\n2. **Flag inconsistency (`--rating` vs `--stars`):** `references add` takes `--rating N`, while `references set-rating` and `stories set-rating` take `--stars N`. Pick one consistent flag name across all rating commands.\n3. **`section` missing on `references show` card:** `references show` (and the `reference` card inside `references set-section`'s response) omitted `section` / `sectionId` / `sectionTitle`, making it hard to verify a Reference's section from `show` alone.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -23,8 +23,8 @@
     }
   ],
   "created_at": "2026-12-09T01:37:45.341368Z",
-  "updated_at": "2026-12-09T01:58:15.883409Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T02:29:50.407402Z",
+  "closed_at": "2026-12-09T02:29:50.407373Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
