@@ -270,7 +270,7 @@ def project_item_action(client, item_id: str, *, unpublished: bool, published_it
     response = {"projected": report.ok, "paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "invalidation": invalidation_outcome(context, report)}
     if not unpublished:
         response["live"] = report.ok
-        url = public_item_url(os.environ, report.item_paths)
+        url = public_item_url(os.environ, report.item_paths, context.projector)
         if url:
             response["url"] = url
         if report.ok and not report.item_paths:
@@ -560,7 +560,7 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
         schedule_item_pages(item_id)
     if jobs is not None and job_id:
         outcome = {"paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "unchanged": len(report.unchanged), "invalidation": invalidation_outcome(context, report)}
-        url = public_item_url(os.environ, report.item_paths)
+        url = public_item_url(os.environ, report.item_paths, context.projector)
         if url:
             outcome["url"] = url
         if not report.ok:
@@ -945,7 +945,7 @@ def start_projection_job(client, item_id: str, *, version: int | None, published
 
         item_paths = list(context.projector.item_page_paths(summary_from_row(row)))
     answer: dict = {"projected": None, "scheduled": True, "itemPaths": item_paths, "live": False}
-    url = public_item_url(os.environ, item_paths)
+    url = public_item_url(os.environ, item_paths, context.projector)
     if url:
         answer["url"] = url
     task = {"task": "item", "itemId": item_id, "unpublished": unpublished}

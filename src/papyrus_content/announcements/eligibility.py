@@ -26,6 +26,7 @@ from papyrus_content.content_item_lifecycle import RETIRED_INTO_KEY, RETIRED_STA
 from papyrus_content.item_stars import effective_rating
 from papyrus_content.item_front_matter import front_matter as _front_matter, item_path
 from papyrus_content.story_published_dates import recorded_publishes
+from papyrus_content.story_public_id import PublicIdError, story_public_id
 from papyrus_content.story_reporting import current_story_version, published_story_version, story_versions
 
 from .public_paths import published_path
@@ -60,6 +61,7 @@ class StoryFacts:
     body: str
     path: str
     slug: str = ""
+    public_id: str = ""   # the Story's public id (``story_public_id``): what finds its page on a site that addresses Stories by id, whatever the slug is now
     rated_by: str = ""   # who gave the rating (the Story's starRatedBy); a five is counted only from a person (review_policy.floor_refusal)
     rated_at: str = ""   # when the current rating was given (the Story's starRatedAt)
     first_published_at: str = ""   # the earliest time one of the Story's versions went live (server time; ``story_published_dates.recorded_publishes``)
@@ -77,6 +79,7 @@ def load_story(client: Any, lineage_id: str, *, item_url_style: str, site_origin
     live = published_story_version(client, lineage_id, versions)
     first_published = min(recorded_publishes(versions), default="")
     source = live or head
+    public_id = _public_id(client, source)
     front = _front_matter(source)
     summary = _line(front.get("summary") or front.get("description") or "")
     retired = head.get("stage") == RETIRED_STAGE and bool(_metadata(head).get(RETIRED_INTO_KEY))
@@ -94,12 +97,21 @@ def load_story(client: Any, lineage_id: str, *, item_url_style: str, site_origin
         summary=summary,
         body=str(source.get("bodyMarkus") or ""),
         path=published_path((site_origin if site_origin is not None else os.environ.get("SITE_ORIGIN", "")).strip(), str(source.get("slug") or ""),
-                            item_path(source.get("section") or None, str(source.get("slug") or ""), item_url_style)),
+                            item_path(source.get("section") or None, str(source.get("slug") or ""), item_url_style), public_id=public_id),
         slug=str(source.get("slug") or ""),
+        public_id=public_id,
         rated_by=str(head.get("starRatedBy") or ""),
         rated_at=str(head.get("starRatedAt") or ""),
         first_published_at=first_published,
     )
+
+
+def _public_id(client: Any, row: Mapping[str, Any]) -> str:
+    """The Story's public id, or "" when its row has no language group or lineage to work it out from."""
+    try:
+        return story_public_id(row, getattr(client, "tenant_id", None))
+    except (PublicIdError, ValueError):
+        return ""
 
 
 def _metadata(row: Mapping[str, Any]) -> dict[str, Any]:

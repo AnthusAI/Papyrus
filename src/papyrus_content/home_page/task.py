@@ -81,6 +81,7 @@ def story_anchor_resolver(client: Any, projector: Any) -> Any:
 def _published_story(client: Any, projector: Any, lineage_id: str) -> dict[str, str] | None:
     from ..projection.source import is_projectable, summary_from_row
     from ..publishing import published_item_id_for
+    from ..story_public_path import story_public_path
 
     policy = getattr(projector, "policy", None)
     if projector is None or policy is None:
@@ -89,11 +90,11 @@ def _published_story(client: Any, projector: Any, lineage_id: str) -> dict[str, 
     if not row or not is_projectable(row, tuple(getattr(projector, "projectable_types", ()))):
         return None
     summary = summary_from_row(row)
-    paths = projector.item_page_paths(summary)
+    path = story_public_path(projector, summary)
     title = clean_text(row.get("headline") or row.get("title"))
-    if not paths or not title:
+    if not path or not title:
         return None
-    anchor = {"url": policy.url_for_key(paths[0]), "title": title}
+    anchor = {"url": path, "title": title}
     section = _story_section(projector, row.get("section"))
     return {**anchor, "section": section} if section else anchor
 

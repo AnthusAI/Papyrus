@@ -60,7 +60,7 @@ import {
 import { getNewsroomNavHref } from "../lib/newsroom-nav";
 import { getContentItemStageDefinitions, SITE_BRAND } from "../lib/site-brand";
 import { isUntyped } from "../lib/content-item-lifecycle";
-import { describeBase, siteStoryTypes, storyAddress } from "../lib/site-story-types";
+import { describeBase, describeStoryPath, siteStoryTypes, storyAddress } from "../lib/site-story-types";
 import { cn } from "../lib/utils";
 import { applyReplacement, inlineFindings, visibleFindings } from "../lib/editorial-checks";
 import { graphqlEditorialBackend } from "../lib/editorial-checks-client";
@@ -890,7 +890,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
                 ) : (
                   <p className="flex items-start gap-2 text-sm text-muted-foreground" data-newsroom-article-address>
                     <RouteIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                    <span>Published under {describeBase(address.base)}{address.via === "section" ? " (the section decides the address)" : address.via === "root" ? " (no address is declared for this type)" : ""}.</span>
+                    <span>Published {address.byId ? `at ${describeStoryPath(address, editor.slug)} (the id never changes; the slug names it now)` : `under ${describeBase(address.base)}`}{address.via === "section" ? " (the section decides the address)" : address.via === "root" ? " (no address is declared for this type)" : ""}.</span>
                   </p>
                 )}
                 {liveAddress && publishedType ? (
