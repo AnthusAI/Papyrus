@@ -1,6 +1,6 @@
 Feature: Index pages draw the Stories that earned prominence larger, for as long as their display window lasts
   Ryan's rule (2026-12-09): ranking only sorts; the editors' star ratings set prominence and dwell (story-prominence.feature has the pure rule). This feature is
-  the rule on the pages a site serves (epic PPY-3c4b68, tasks 5 to 9). A listing include that asks for prominence, a section's front page, the home of
+  the rule on the pages a site serves. A listing include that asks for prominence, a section's front page, the home of
   sections, the first page of a section listing, a collection or a tag, and a hook that calls page.prominent all make the same plan: a five-star Story inside its
   dwell window is the lead (two columns wide and two rows tall, two stacked cards beside it), a four-star Story inside its window is a feature (two columns wide
   with one card beside it, mirrored on every second feature row), every other Story is a minimum card in the existing ranking order, and nothing is shown twice.
