@@ -10,6 +10,7 @@ Feature: The post-deploy render waits for the live schema
     When the post-deploy render is added next to a content-actions function in the data stack
     Then the render's stack depends on the data stack
     And the render is a single custom resource
+    And the render's stack depends on the stack that holds the redirect and index function
 
   Scenario: A schema that already has every field is rendered at once
     Given a live schema that serves every field the tools select
