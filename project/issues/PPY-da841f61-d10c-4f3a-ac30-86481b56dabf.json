@@ -24,10 +24,17 @@
       "text": "Merged in #2345 and released in Papyrus 5.182.0, live on MoM since 2026-12-09 2:22 PM Eastern (job 213). MoM's pages adopt it in MoM #476 (tasks 10-12).",
       "created_at": "2026-12-09T22:36:48.103247Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0e5947d8-f5e7-4e9b-8088-16a63c279ae7",
+      "author": "home",
+      "text": "Correction 2026-12-09: closed in error. #2345 merged to develop at 11:28 AM but Papyrus 5.182.0 was cut from the release merged at 10:36 AM, so this is NOT released yet (git tag --contains shows no tag). It ships in the next Papyrus release, with MoM #476.",
+      "created_at": "2026-12-09T22:53:15.578993Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:52:02.896897Z",
-  "updated_at": "2026-12-09T22:36:48.226073Z",
+  "updated_at": "2026-12-09T22:53:15.579322Z",
   "closed_at": "2026-12-09T22:36:48.226029Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
