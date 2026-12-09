@@ -17,10 +17,17 @@
       "text": "Papyrus side built in PR #2304 (feat/x-article-threads): thread drafting and checks, the thread plan on the X Delivery, preview with estimated cost, handoff verification of pictures, budget check for the whole thread, resume after a confirmed prefix, ambiguity stops for reconciliation, setting articleThreads (off by default; dry run works now). BLOCKED on Caducus: 0.6.0 has no reply, per-post media/alt text or per-post result, so turning threads on with announcements On is refused until THREAD_SUPPORTED is true. Contract filed as Caducus kanbus-51b506. No live X call, no budget change. Leaving this issue in progress until Caducus ships it and one watched real-Article dry run is reviewed.",
       "created_at": "2026-12-09T04:45:12.759117Z",
       "comment_type": "default"
+    },
+    {
+      "id": "936bb752-fc0e-4980-a718-47add2f201d1",
+      "author": "home",
+      "text": "2026-12-09: Caducus 0.7.0 (threads) released and live on MoM (5.181.1). Still blocked on the X media permission: X renamed media.write to media, fix PPY-8a0543 (#2339) releasing now; then Ryan reconnects X, sets a checked mediaUpload price and turns on articleThreads. Server-side capability check: PPY-dc0ae8.",
+      "created_at": "2026-12-09T15:37:47.592799Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T04:10:33.320394Z",
-  "updated_at": "2026-12-09T04:45:24.329039Z",
+  "updated_at": "2026-12-09T15:37:47.593190Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
