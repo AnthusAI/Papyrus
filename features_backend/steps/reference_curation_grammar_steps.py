@@ -46,9 +46,116 @@ def _add(context, url, title, why):
     context.answer = staff(context).reference_add(EDITOR, url=url, title=title, rationale=why)
 
 
-@when('the editor adds "{url}" titled "{title}" because "{why}" with a rating of {stars:d}')
+@when('the editor adds "{url}" titled "{title}" because "{why}" with {stars:d} stars')
 def _add_rated(context, url, title, why, stars):
-    context.answer = staff(context).reference_add(EDITOR, url=url, title=title, rationale=why, rating=stars)
+    context.answer = staff(context).reference_add(EDITOR, url=url, title=title, rationale=why, stars=stars)
+
+
+@given('an editor signed in to a site with a section "{title}" where nobody has added "{url}"')
+def _with_section(context, title, url):
+    context.site = Site()
+    context.site.sections = [{"id": "mom#security", "title": title, "enabled": True, "sortOrder": 1}]
+    context.section_changes = []
+
+    def change(client, **arguments):
+        context.section_changes.append(arguments)
+        context.site.row.update(curationSectionId="mom#security", updatedAt="2026-12-07T10:07:00Z")
+        return {"ok": True, "changed": True, "sectionId": "mom#security"}
+
+    import papyrus_content.reference_section as module
+    original = module.set_reference_section
+    module.set_reference_section = change
+    context.add_cleanup(lambda: setattr(module, "set_reference_section", original))
+
+
+@when('the editor files the new source "{url}" titled "{title}" because "{why}" with {stars:d} stars in the section "{section}"')
+def _add_filed(context, url, title, why, stars, section):
+    context.answer = staff(context).reference_add(EDITOR, url=url, title=title, rationale=why, stars=stars, section=section)
+
+
+@when('the editor files the new source "{url}" titled "{title}" because "{why}" in the section "{section}"')
+def _add_unknown_section(context, url, title, why, section):
+    context.error = None
+    try:
+        staff(context).reference_add(EDITOR, url=url, title=title, rationale=why, section=section)
+    except InvalidArgument as error:
+        context.error = error
+
+
+@then('the site was asked to accept it, rate it {stars:d} stars and then file it in the section "{section}"')
+def _filed(context, stars, section):
+    assert [name for name, _ in context.site.sent] == ["IntakePendingReferences", "AgentReviewReference", "AgentReferenceStars"], context.site.sent
+    assert context.site.sent[2][1]["stars"] == stars
+    assert [change["section"] for change in context.section_changes] == [section]
+
+
+@then('the answer\'s Reference is in the section "{title}" rated {stars:d} stars')
+def _in_section(context, title, stars):
+    card = context.answer["reference"]
+    assert card["section"] == {"id": "mom#security", "title": title} and card["starRating"] == stars, card
+
+
+@then('the add is refused because there is no section "{name}" and the site was sent nothing')
+def _no_section(context, name):
+    assert isinstance(context.error, InvalidArgument) and f"no section '{name}'" in str(context.error), context.error
+    assert context.site.sent == []
+
+
+@then("the answer says the capture is none and the prediction is pending")
+def _pending_progress(context):
+    assert (context.answer["intake"]["capture"], context.answer["intake"]["prediction"], context.answer["intake"]["continues"]) == ("none", "pending", True), context.answer["intake"]
+
+
+@then("the answer says the intake continues on the site and that references show prints its progress")
+def _says_continues(context):
+    note = context.answer["intake"]["note"]
+    assert "continue on the site" in note and "references show" in note, note
+
+
+@given('an editor signed in to a site where an accepted Reference is in the section "{title}" with its text captured and its prediction made')
+def _shown(context, title):
+    context.site = Site(status="accepted")
+    context.site.sections = [{"id": "mom#security", "title": title, "enabled": True, "sortOrder": 1}]
+    context.site.row.update(curationSectionId="mom#security", captureState="full", predictedAcceptProbability=0.8)
+
+
+@when("the editor shows the Reference")
+def _show(context):
+    context.answer = staff(context).reference_get(EDITOR, lineageId="ref")
+
+
+@then('the card names the section "{title}"')
+def _card_section(context, title):
+    assert context.answer["reference"]["section"] == {"id": "mom#security", "title": title}, context.answer
+
+
+@then("the card says the capture is full, the prediction is ready and nothing continues")
+def _card_intake(context):
+    intake = context.answer["reference"]["intake"]
+    assert (intake["capture"], intake["prediction"], intake["continues"]) == ("full", "ready", False), intake
+
+
+@when('the command line is given "{line}"')
+def _line(context, line):
+    from papyrus_content.command_grammar import CommandLineError, Run, parse_command
+    from papyrus_content.grammar_cli import cli_runnable
+
+    context.parsed, context.refusal = None, None
+    try:
+        context.parsed = parse_command(line.split(), runnable=cli_runnable, cli=True)
+    except CommandLineError as error:
+        context.refusal = str(error)
+
+
+@then('the add is sent to the site with {stars:d} stars and the section "{section}"')
+def _parsed(context, stars, section):
+    assert context.parsed is not None and context.parsed.verb.route == "references:add", context.refusal
+    assert context.parsed.arguments["stars"] == stars and context.parsed.arguments["section"] == section and "rating" not in context.parsed.arguments, context.parsed.arguments
+
+
+@then("the command line is refused saying --rating is not available and --stars rates it")
+def _retired(context):
+    assert context.parsed is None and "'--rating' is not available" in context.refusal and "--stars rates it" in context.refusal, context.refusal
 
 
 @then("the Reference is created and approved")

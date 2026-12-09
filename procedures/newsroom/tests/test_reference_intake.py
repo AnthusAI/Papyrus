@@ -409,6 +409,32 @@ def test_handler_uses_validated_identity_and_returns_denials():
         assert c.tables == before
 
 
+def test_intake_action_does_not_read_the_source_page_while_the_editor_waits():
+    """PPY-6e7950: reading a large PDF for its preview took 65 seconds inside this request, past the API's 30 second limit."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("intake_no_read", Path(__file__).resolve().parents[3] / "amplify/functions/content-actions/handler.py")
+    handler = importlib.util.module_from_spec(spec); spec.loader.exec_module(handler)
+    c = IntakeClient()
+    read = []
+    with patch.dict("os.environ", ENV), patch.object(handler, "create_authoring_client", return_value=(c, {})), patch("papyrus_content.reference_intake.upload_attachment_body", c.upload), \
+            patch("papyrus_content.reference_images.explore", side_effect=lambda *a, **k: read.append(a) or (_ for _ in ()).throw(AssertionError("the page was read"))), \
+            patch("papyrus_content.monitoring_view.default_email_store_factory", return_value=lambda: None):
+        answer = handler.handler({"fieldName": "intakePendingReferences", "arguments": {"input": json.dumps(payload())}, "identity": IDENTITY}, None)
+    assert answer["ok"] and len(c.tables["Reference"]) == 1 and read == []
+    assert not c.tables.get("ReferenceAttachment")   # the preview is the router's, after the request
+
+
+def test_intake_without_deferring_still_attaches_the_preview_for_other_callers():
+    c = IntakeClient()
+    seen = []
+    with patch("papyrus_content.reference_images.attach_preview", lambda client, ref: seen.append(ref["id"])):
+        with patch.dict("os.environ", ENV), patch("papyrus_content.reference_intake.upload_attachment_body", c.upload):
+            done = intake_references(c, payload(), IDENTITY)
+            deferred = intake_references(c, payload("https://example.test/other"), IDENTITY, defer_preview=True)
+    assert seen == [done["references"][0]["id"]] and deferred["references"][0]["created"] is True
+
+
 def test_email_import_action_uses_the_existing_editor_identity_boundary():
     import importlib.util
     from pathlib import Path

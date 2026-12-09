@@ -329,3 +329,41 @@ def address_refused(context):
     assert context.intake_refused
     assert not context.intake_client.tables['Reference']
     assert not context.intake_client.uploads
+
+
+@given('a source page that would take a minute to read')
+def slow_page(context):
+    context.page_reads = []
+
+
+@when("its editor registers a reporting source through the site's intake action")
+def through_action(context):
+    import importlib.util
+    from unittest.mock import patch
+    from pathlib import Path
+    from procedures.newsroom.tests.test_reference_intake import ENV
+
+    spec = importlib.util.spec_from_file_location("intake_slow_page", Path(__file__).resolve().parents[2] / "amplify/functions/content-actions/handler.py")
+    handler = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(handler)
+    client = context.intake_client
+
+    def read(*args, **kwargs):
+        context.page_reads.append(args)
+        raise AssertionError("the source page was read inside the request")
+
+    with patch.dict("os.environ", ENV), patch.object(handler, "create_authoring_client", return_value=(client, {})), \
+            patch("papyrus_content.reference_intake.upload_attachment_body", client.upload), patch("papyrus_content.reference_images.explore", side_effect=read), \
+            patch("papyrus_content.monitoring_view.default_email_store_factory", return_value=lambda: None):
+        context.intake_answer = handler.handler({"fieldName": "intakePendingReferences", "arguments": {"input": json.dumps(payload())}, "identity": IDENTITY}, None)
+
+
+@then('the Reference is recorded at once with no page read in the request')
+def recorded_without_read(context):
+    assert context.intake_answer["ok"] and context.intake_answer["references"][0]["created"] is True
+    assert len(context.intake_client.tables["Reference"]) == 1 and context.page_reads == []
+
+
+@then('no preview is written in the request')
+def no_preview(context):
+    assert not context.intake_client.tables.get("ReferenceAttachment")

@@ -1372,7 +1372,7 @@ def _handle_field(event):
         if field == "intakePendingReferences":
             client = authoring_client()
             try:
-                created = intake_references(client, arguments, event.get("identity") or {})
+                created = intake_references(client, arguments, event.get("identity") or {}, defer_preview=True)   # the queued enrichment attaches the preview; no page is read in this request (PPY-6e7950)
                 from papyrus_content.reference_prediction_queue import queue_after_intake
                 return {**created, "prediction": queue_after_intake(created, arguments)}   # one Cyclotron prediction per new Reference, requested once, here
             except IntakeError as error:

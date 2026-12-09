@@ -7,7 +7,7 @@ GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has colle
 
 VERBS: tuple[Verb, ...] = (
     Verb("references:show", "references", "show", "Discover", "Read one Reference with its version-id and revision.",
-         "Read a current Reference: its title, source address, star rating, curation status and the Cyclotron's prediction. The version-id and revision it prints are what approve, reject, set-rating, clear-rating and set-section must quote.",
+         "Read a current Reference: its title, source address, star rating, curation status, section, the Cyclotron's prediction and the progress of its intake (capture and prediction). The version-id and revision it prints are what approve, reject, set-rating, clear-rating and set-section must quote.",
          ("papyrus references show ref-123",), positionals=(ID,)),
     # --- references curation (PPY-617c64) ---
     Verb("references:read-text", "references", "read-text", "Discover", "Read a slice of a Reference's captured text.",
@@ -15,10 +15,10 @@ VERBS: tuple[Verb, ...] = (
          "The answer says the total length, whether the capture was cut short, and the offset to pass next. A Reference with no captured text says so.",
          ("papyrus references read-text ref-123", "papyrus references read-text ref-123 --offset 20000 --length 20000"), positionals=(ID,)),
     Verb("references:add", "references", "add", "Curate", "Add a source by its address; it is approved at once.",
-         "Add a web address as a Reference. A source added by hand is approved at once and never waits in the pending queue; --rating also rates it (1 to 5). "
+         "Add a web address as a Reference. A source added by hand is approved at once and never waits in the pending queue; --stars also rates it (1 to 5) and --section files it in a section (a title, slug or id). "
          "--title and --rationale are required: say what the source is and why it belongs. An address that is already a Reference is not added twice; if it was waiting for approval it is approved. "
-         "An address a person already rejected stays rejected and the answer says so; use references approve to reverse that. The answer says the source is manual.",
-         ('papyrus references add https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --rating 4',),
+         "An address a person already rejected stays rejected and the answer says so; use references approve to reverse that. The answer says the source is manual. It returns as soon as the Reference is recorded and approved; its text capture, preview and prediction continue on the site, and references show prints their progress.",
+         ('papyrus references add https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --stars 4 --section security',),
          positionals=(Positional("url", "url"),)),
     Verb("references:decide", "references", "approve", "Curate", "Accept a Reference into the newsroom's sources.",
          f"Accept the Reference. {STALE} --note records why.",

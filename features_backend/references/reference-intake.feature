@@ -24,6 +24,15 @@ Feature: An editor registers a source as a pending Reference
     And its title is the address and its rationale says an editor added it from the Newsroom
     And adding the same address again returns the same Reference
 
+  # A large PDF took 65 seconds to read for its preview, past the API's 30 second limit, so the editor saw a Gateway Timeout while the Reference sat
+  # pending and unrated. The page is read afterwards, by the enrichment that is queued with the Reference.
+  Scenario: The source page is not read while the editor waits
+    Given an isolated publication intake backend
+    And a source page that would take a minute to read
+    When its editor registers a reporting source through the site's intake action
+    Then the Reference is recorded at once with no page read in the request
+    And no preview is written in the request
+
   Scenario: An address alone is refused when the publication cannot be told from the backend
     Given an isolated publication intake backend
     When its editor registers an address with nothing else

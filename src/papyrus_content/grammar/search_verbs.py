@@ -44,6 +44,7 @@ RETIRED_FLAGS = {
     ("stories list", "stars"): "is not available; see papyrus stories list --help (--min-stars is the floor).",
     ("references search", "show"): "is not available; see papyrus references search --help (--status picks pending, accepted or rejected).",
     ("references search", "cursor"): "is not available; see papyrus references search --help (pass --next-token).",
+    ("references add", "rating"): "is not available; see papyrus references add --help (--stars rates it, as in references set-rating).",
     ("references list", "order"): "is not available; see papyrus references list --help (--sort picks the order).",
     ("references list", "corpus-key"): "is not available; see papyrus references list --help.",
 }
