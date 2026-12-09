@@ -3,7 +3,7 @@
   "title": "Apply site-wide disclosure rules automatically at publication",
   "description": "Implement deterministic eligibility for development history under Full story spime. Show all eligible retained contributions and revisions through the currently published version, including records predating activation and the public-history rollout, after ordinary publication, without any additional editorial action. Keep later unpublished work, private notes, ratings, prompts and confidential source information out of public history. Apply the same coverage rules to every story. Preserve existing withdrawal, correction and sensitive-material suppression behavior. Verify that mode downgrades and suppression remove material from public outputs and retained rendition links. Provide no per-story approval, version picker or visibility override.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -21,7 +21,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-09T11:53:00.727188Z",
-  "updated_at": "2026-12-09T12:15:33.391607Z",
+  "updated_at": "2026-12-09T12:31:20.204917Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

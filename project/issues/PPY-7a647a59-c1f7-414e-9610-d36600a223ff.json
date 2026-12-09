@@ -63,10 +63,34 @@
         "model": "GPT-6.2 Sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "ea4bef7d-bcfd-4af4-b1b9-70a6f20a6251",
+      "author": "ryan",
+      "text": "The implementation branch is feature/PPY-7a647a-full-story-spimes. Full reuses the retained Item lineage index and the existing story activity partition, without a new index. Existing public histories keep their mode. The regression suite includes retained pre-rollout drafts, later unpublished work, cache-independent template behavior and suppression.",
+      "created_at": "2026-12-09T12:32:44.783555Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "154f1e71-87c4-4166-88b1-9ace3f6c6637",
+      "author": "ryan",
+      "text": "Core implementation and its verification are in https://github.com/AnthusAI/Papyrus/pull/2318. Local checks passed: 223 focused Python tests, 42 spime scenarios, TypeScript typecheck and the schema contract. The site guide is in https://github.com/AnthusAI/p.apyr.us/pull/121 and remains a draft until the engine is released.",
+      "created_at": "2026-12-09T12:34:37.348215Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-09T11:52:33.902680Z",
-  "updated_at": "2026-12-09T12:22:34.474491Z",
+  "updated_at": "2026-12-09T12:34:37.348810Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

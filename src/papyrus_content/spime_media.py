@@ -51,7 +51,7 @@ def _get(s3, bucket, key):
         raise
 
 
-def archive_published_images(row: dict, media: list[dict], *, require_digest: bool = False) -> None:
+def _verified_renditions(row: dict, media: list[dict], *, require_digest: bool):
     sources = set(_sources(row))
     if not sources:
         return
@@ -82,12 +82,32 @@ def archive_published_images(row: dict, media: list[dict], *, require_digest: bo
         picture.thumbnail((960, 960), Image.Resampling.LANCZOS)
         output = io.BytesIO()
         picture.save(output, "WEBP", method=4)
+        yield bucket, s3, source, digest, output.getvalue()
+
+
+def archive_published_images(row: dict, media: list[dict], *, require_digest: bool = False) -> None:
+    for bucket, s3, source, digest, data in _verified_renditions(row, media, require_digest=require_digest):
         try:
-            s3.put_object(Bucket=bucket, Key=_object_key(row, source), Body=output.getvalue(), ContentType="image/webp",
+            s3.put_object(Bucket=bucket, Key=_object_key(row, source), Body=data, ContentType="image/webp",
                           Metadata={"source-sha256": digest}, IfNoneMatch="*")
         except ClientError as error:
             if error.response["Error"]["Code"] != "PreconditionFailed":
                 raise
+
+
+def development_images(client, row: dict) -> dict[str, Any]:
+    """Read a retained version's media only when its version-owned digest can verify the bytes."""
+    from .projection.spimes import SpimeMedia
+
+    sources = set(_sources(row))
+    if not sources:
+        return {}
+    saved = retained_images(row)
+    if sources <= saved.keys():
+        return saved
+    media = client.list_by_index("mediaAssetsByItemAndSortKey", row["id"])
+    return {**{source: SpimeMedia.from_webp(digest, data)
+               for _, _, source, digest, data in _verified_renditions(row, media, require_digest=True)}, **saved}
 
 
 def retain_publication_media(client, row: dict, media: list[dict], previous: dict | None, now: str) -> None:

@@ -3,7 +3,7 @@
   "title": "Prove all three site-wide modes and release through the standard deployment",
   "description": "Exercise stories with drafts, a first publication, later private drafts, and subsequent public changes, including human and AI edits, metadata changes and media uploads. Toggle the site setting once and verify that every applicable story follows it without editor intervention. Use an existing published story with retained drafts and published changes from before both activation and the original public-history rollout. Verify Full shows every available eligible version through the current public version, labels true gaps, and shows the same history again after Off → Full. Verify private-only work stays private. Cover cache invalidation, tenant isolation and downgrade behavior. Preserve the existing Machines on Machines experience. Demonstrate Full on a test site before opting any live site into Full.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,7 +17,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-09T11:53:01.062198Z",
-  "updated_at": "2026-12-09T12:15:35.706137Z",
+  "updated_at": "2026-12-09T12:32:44.470013Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

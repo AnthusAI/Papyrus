@@ -158,7 +158,7 @@ DELIVERY_FIELDS = (
     "resultUrl providerId cost counts attempts supersedes supersededBy history revision createdAt updatedAt"
 )
 REVIEW_RECIPIENT_RULE_FIELDS = "id scope key roles emails updatedBy updatedAt"
-EDITORIAL_CHECK_SETTINGS_FIELDS = "id tenantId settings spimesRolloutAt"
+EDITORIAL_CHECK_SETTINGS_FIELDS = "id tenantId settings spimesRolloutAt spimesMode"
 USER_ROLE_ASSIGNMENT_FIELDS = (
     "id userProfileId userSub email role status grantedBy grantedAt revokedAt notes"
 )

@@ -18,15 +18,27 @@ Use `::include{kind="spime" mode="summary"}` for a compact timeline. The Updated
 
 Python site hooks can call `page.story_spime(mode="detailed")` and `page.story_updated_date()` on the item page. Machines on Machines uses the latter beside the original publication date on articles and posts. The generic component supplies accessible disclosure controls and side-by-side comparisons of rendered Markus blocks and retained pictures.
 
-## Start coverage
+## Set the site's history mode
 
-After deploying and approving the completed feature, run the following operator command for the intended site. It stores the current UTC instant in that publication’s settings. Repeating it returns the same instant. Regenerate the site’s story pages through the normal projection workflow to show coverage on existing stories.
+A site administrator selects one mode for every published story. Templates place and format the history within that policy.
+
+| Mode | What readers see |
+| --- | --- |
+| `off` | No public history or derived Updated date. Newsroom audit records remain available to staff. |
+| `published` | First publication and recorded changes to the public story. Sites that already activated published history keep their existing coverage. |
+| `full` | Retained versions from the story's development through its currently published version, plus its public revisions. This includes records saved before the mode was enabled. |
+
+For example, a story may have two saved drafts before first publication and a third saved after publication. Full mode shows the two drafts that led to publication. The third stays private until its version becomes public. A development entry shows the recorded time, attribution and the available content comparison. If an older version, image or actor was never captured or is no longer retained, the history indicates what is available. The existing correction and sensitive-material suppression workflow applies to development comparisons.
+
+Use the site operator CLI after deploying a release that supports the setting. Apply the mode to already projected pages with the normal site-wide re-render and invalidation workflow. Use `--status` to check the re-render if it is still running. The page refresh guard reports the path count before a large invalidation.
 
 ```sh
-papyrus --auth iam system config start-spime-history
+papyrus --site YOUR-SITE --auth iam system config set-spime-mode full
+papyrus --site YOUR-SITE --auth iam system pages rerender --all --dry-run
+papyrus --site YOUR-SITE --auth iam system pages rerender --all --run
 ```
 
-A story published earlier keeps its original date and shows when detailed coverage began. Its first later revision can compare against the version that was public at rollout. The rollout boundary supplies no authorship claim about the historical version.
+Use the same workflow to change modes, including switching to Off. A mode change leaves retained history intact. Existing sites keep their current public behavior until their site administrator changes the setting.
 
 ## Record a correction
 

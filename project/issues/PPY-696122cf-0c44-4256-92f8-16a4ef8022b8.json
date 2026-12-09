@@ -3,7 +3,7 @@
   "title": "Show the development timeline and attributable comparisons to readers",
   "description": "Extend standard templates and public projection to present eligible development versions and milestones automatically under Full story spime. Distinguish first publication, development work and published revisions. Show time, actor, model and before/after copy, metadata and media. Keep publication numbering and Updated semantics stable. Provide accessible disclosures, responsive comparisons and explicit coverage gaps. Treat summary and detailed as template presentation choices within the site-wide policy.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,7 +17,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-09T11:53:00.893563Z",
-  "updated_at": "2026-12-09T11:55:55.936761Z",
+  "updated_at": "2026-12-09T12:31:19.873584Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

@@ -127,6 +127,7 @@ class PublicStorySpime:
     events: tuple[PublicEvent, ...]
     updated_at: str | None
     current_public_version: int | None = None
+    development_incomplete: bool = False
 
 
 def _actor(value: Mapping | None) -> PublicActor:
@@ -183,11 +184,16 @@ def withdrawn_text_hashes(before: SpimeVersion, after: SpimeVersion) -> set[str]
 
 def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollout_at: str | None,
                        current_public_version: int | None = None,
-                       load_snapshot: Callable[[str, str], SpimeVersion | None] | None = None) -> PublicStorySpime | None:
+                       load_snapshot: Callable[[str, str], SpimeVersion | None] | None = None,
+                       development: Mapping[str, Mapping] | None = None,
+                       load_development: Callable[[Mapping], SpimeVersion] | None = None,
+                       live_version_published_at: str | None = None) -> PublicStorySpime | None:
     """Materialize one authorized lineage. Check every suppression before loading or exposing a snapshot."""
-    if not summary.published_at or not rollout_at:
+    full = development is not None
+    if not summary.published_at or (not full and not rollout_at):
         return None
-    publication, rollout = _instant(summary.published_at), _instant(rollout_at)
+    publication = _instant(summary.published_at)
+    rollout = _instant(rollout_at) if rollout_at and not full else publication
     rows = list(events)
     holds = [r for r in rows if r.get("kind") == "suppression"]
     hidden_versions = {ref for row in holds for ref in row.get("suppressedVersionIds") or ()}
@@ -199,6 +205,14 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
     snapshots = {}
     withheld_keys = set()
 
+    def disclose(value):
+        if value is None:
+            return None, False
+        blocked = any(asset.asset_id in hidden_assets or source in hidden_assets or asset.url in hidden_assets
+                      for source, asset in value.media.items())
+        blocked = blocked or bool(hidden_text and hidden_text.intersection(_text_hashes(value)))
+        return (None, True) if blocked else (value, False)
+
     def version(ref, snapshot_id):
         key = ref, snapshot_id
         if hold_comparisons or ref in hidden_versions or snapshot_id in hidden_snapshots:
@@ -209,17 +223,14 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
         if key not in snapshots:
             if load_snapshot is None:
                 raise ValueError("The publication snapshot loader is required.")
-            value = load_snapshot(ref, snapshot_id)
-            if value:
-                missing = any(asset.asset_id in hidden_assets or source in hidden_assets or asset.url in hidden_assets
-                              for source, asset in value.media.items())
-                if missing or (hidden_text and hidden_text.intersection(_text_hashes(value))):
-                    value = None
-                    withheld_keys.add(key)
+            value, blocked = disclose(load_snapshot(ref, snapshot_id))
+            if blocked:
+                withheld_keys.add(key)
             snapshots[key] = value
         return snapshots[key]
 
     public = []
+    published_refs = set()
     initial = PublicEvent("first_publication", summary.published_at, "publication", PublicActor("unrecorded"))
     for row in rows:
         kind = row.get("kind")
@@ -228,6 +239,8 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
         when = _instant(row["occurredAt"])
         if when < max(publication, rollout):
             continue
+        if row.get("publishedVersionId"):
+            published_refs.add(row["publishedVersionId"])
         if kind == "first_publication":
             if when == publication:
                 initial = replace(initial, actor=_actor(row.get("provenance")))
@@ -253,7 +266,80 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
                                   "" if withheld else row.get("publicReason") or "", () if withheld else evidence,
                                   row.get("publicApprovalLabel") or "", None if withheld else before, None if withheld else after,
                                   affected, withheld, editor if editor != actor else None, link))
+    incomplete = False
+    drafts = []
+    if full:
+        chain, incomplete = _development_chain(development, summary.item_id)
+        saved = {row["versionId"]: row for row in rows
+                 if row.get("kind") == "revision_saved" and row.get("sourceKind") == "Item"
+                 and row.get("versionId") and row["versionId"] == row.get("sourceId")}
+        before = SpimeVersion(None, "", "")
+        previous_blocked = False
+        previous_row = None
+        # Existing suppressions cover earlier versions, including drafts the original public policy never emitted.
+        suppression_at = max((_instant(r["occurredAt"]) for r in holds), default=None)
+        live_at = _instant(live_version_published_at) if live_version_published_at else None
+        for row in chain:
+            ref = row["id"]
+            event = saved.get(ref, {})
+            predecessor = row.get("previousVersionId")
+            number = publication_number(row.get("versionNumber"))
+            previous_number = publication_number(previous_row.get("versionNumber")) if previous_row else None
+            if predecessor and (previous_row is None or predecessor != previous_row["id"]):
+                before, previous_blocked, incomplete = None, False, True
+            elif not predecessor and number and number != (previous_number or 0) + 1:
+                before, previous_blocked, incomplete = None, False, True
+            previous_row = row
+            at = event.get("occurredAt") or row.get("versionCreatedAt")
+            if not at or (live_at and _instant(at) > live_at):
+                incomplete = True
+                before, previous_blocked = None, False
+                continue
+            blocked = hold_comparisons or ref in hidden_versions or (suppression_at is not None and _instant(at) <= suppression_at)
+            after, content_blocked = (None, True) if blocked else disclose(load_development(row))
+            withheld = previous_blocked or content_blocked
+            identifier = event.get("operationId") or hashlib.sha256(ref.encode()).hexdigest()[:24]
+            drafts.append(PublicEvent("revision_saved", at, "development-" + identifier, _actor(event.get("provenance")),
+                                      before=None if withheld else before, after=None if withheld else after, withheld=withheld))
+            released = row.get("versionPublishedAt")
+            if released and ref not in published_refs and _instant(released) > publication:
+                # Older publication dates can survive without a numbered public snapshot.
+                public.append(PublicEvent("revision_published", released, "release-" + identifier, PublicActor("unrecorded"),
+                                          withheld=content_blocked))
+            before, previous_blocked = after, content_blocked
+
     public.sort(key=lambda e: (_instant(e.at), e.identifier), reverse=True)
     updated_at = next((e.at for e in public if _instant(e.at) > publication), None)
-    return PublicStorySpime(summary.published_at, rollout_at if publication < rollout else None, (*public, initial), updated_at,
-                            publication_number(current_public_version))
+    timeline = (*public, initial)
+    if full:
+        timeline = tuple(sorted((*timeline, *drafts), key=lambda e: (_instant(e.at), e.kind != "revision_saved", e.identifier), reverse=True))
+    return PublicStorySpime(summary.published_at, rollout_at if not full and publication < rollout else None, timeline, updated_at,
+                            publication_number(current_public_version), incomplete)
+
+
+def _development_chain(versions: Mapping[str, Mapping], live_id: str) -> tuple[list[Mapping], bool]:
+    """Read retained versions through the live version, preferring explicit links when an ordinal is ambiguous."""
+    chain = []
+    seen = set()
+    key = live_id
+    while key and key in versions and key not in seen:
+        row = versions[key]
+        chain.append(row)
+        seen.add(key)
+        key = row.get("previousVersionId")
+    if not chain:
+        return [], True
+    live_number = publication_number(chain[0].get("versionNumber"))
+    if not live_number:
+        return list(reversed(chain)), bool(key)
+    by_number = {number: row for row in chain if (number := publication_number(row.get("versionNumber")))}
+    legacy = {}
+    for row in versions.values():
+        number = publication_number(row.get("versionNumber"))
+        if number and number < live_number and number not in by_number:
+            legacy.setdefault(number, []).append(row)
+    by_number.update({number: rows[0] for number, rows in legacy.items() if len(rows) == 1})
+    if len(by_number) < len(chain):
+        # Older records can have links but no trustworthy version numbers.
+        return list(reversed(chain)), bool(key)
+    return [by_number[number] for number in sorted(by_number)], bool(key) or len(by_number) < live_number
