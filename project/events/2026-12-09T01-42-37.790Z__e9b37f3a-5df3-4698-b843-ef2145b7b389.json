@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "e9b37f3a-5df3-4698-b843-ef2145b7b389",
+  "issue_id": "PPY-ad864168-c8e4-4cd9-a8fa-b4e6785b5e72",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-09T01:42:37.790Z",
+  "actor_id": "ryan",
+  "payload": {
+    "comment_id": "7333a7dd-347c-48b6-8e2c-16c953be45fb",
+    "comment_author": "ryan",
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

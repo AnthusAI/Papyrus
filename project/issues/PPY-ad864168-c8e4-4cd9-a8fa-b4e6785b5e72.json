@@ -39,10 +39,22 @@
         "model": "GPT-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "7333a7dd-347c-48b6-8e2c-16c953be45fb",
+      "author": "ryan",
+      "text": "Production Amplify job 208 succeeded on site release commit 865e7a7, and site discovery reports Papyrus 5.178.0. Activated the production rollout at 2026-12-09T01:34:45.495Z and independently read that value from site settings. The article and post reader checks and the first owner-specified real edit are tracked here.",
+      "created_at": "2026-12-09T01:42:37.790767Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-08T17:22:42.941662Z",
-  "updated_at": "2026-12-09T01:04:32.943393Z",
+  "updated_at": "2026-12-09T01:42:37.790952Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
