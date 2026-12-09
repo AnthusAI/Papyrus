@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the Papyrus CLI from THIS checkout of develop (unreleased code) with the dependencies of an installed Papyrus. Does not touch the installed `papyrus`.
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+PYTHON="${PAPYRUS_DEV_PYTHON:-/private/tmp/claude-502/-Users-home-Projects/f48eecf1-1905-4a55-ae79-973fb25835bd/scratchpad/venv-robots/bin/python}"
+PYTHONPATH="$HERE/src:$PYTHONPATH" exec "$PYTHON" -c 'import sys; from papyrus_content.cli import main; sys.argv[0]="papyrus"; sys.exit(main())' "$@"
