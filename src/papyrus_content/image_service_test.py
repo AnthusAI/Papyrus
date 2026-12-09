@@ -97,6 +97,16 @@ def test_an_unexpected_failure_is_a_state_and_the_cause_is_not_returned():
     assert answer["error"]["code"] == "service_unavailable" and "secret" not in json.dumps(answer)
 
 
+def test_the_log_names_what_failed_so_a_missing_module_is_found_without_a_second_deploy(caplog):
+    def missing():
+        raise ModuleNotFoundError("No module named 'yaml'", name="yaml")
+
+    with caplog.at_level("ERROR"):
+        answer = handle({"fieldName": "announcementsWrite", "identity": EDITOR, "arguments": {"op": "announcements_withdraw", "requestId": "r1", "input": "{}"}}, client_factory=missing)
+    assert answer["error"]["code"] == "service_unavailable" and "yaml" not in json.dumps(answer)
+    assert "image operation failed: announcements_withdraw ModuleNotFoundError: No module named 'yaml'" in caplog.text
+
+
 def test_the_function_imports_with_only_the_standard_library():
     """The function is bundled without third-party packages (like the other core functions), so nothing it imports may need one."""
     import subprocess
