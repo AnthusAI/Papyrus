@@ -3,7 +3,7 @@
   "title": "3. Row packer (core)",
   "description": "plan_rows(...): lead row (lead spans 2 columns and 2 rows, two stream cards stacked beside it), feature rows (span 2, mirrored), solo anchors when too few cards, stream in whole rows of 3 (trim to sixes, else 2+2). Never more than 3 across at 1280px. Pure and server-side. Gherkin: no 5/4 in window is an even grid; lead with one stream card left goes solo; reading order equals planned order.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "PR 2343 on AnthusAI/Papyrus: implemented and tested; left in_progress until merged.",
       "created_at": "2026-12-09T15:59:15.917615Z",
       "comment_type": "default"
+    },
+    {
+      "id": "c2133180-f6c4-43f1-a66d-afe9136abf7f",
+      "author": "home",
+      "text": "Merged in #2343 and released in Papyrus 5.182.0, live on MoM since 2026-12-09 2:22 PM Eastern (job 213). MoM's pages adopt it in MoM #476 (tasks 10-12).",
+      "created_at": "2026-12-09T22:36:47.607038Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:52:02.525732Z",
-  "updated_at": "2026-12-09T15:59:15.917915Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T22:36:47.731269Z",
+  "closed_at": "2026-12-09T22:36:47.731235Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
