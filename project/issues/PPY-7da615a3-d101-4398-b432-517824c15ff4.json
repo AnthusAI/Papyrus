@@ -3,7 +3,7 @@
   "title": "Publish spime product and setup documentation on the public Papyrus site",
   "description": "Explain the three modes, how a site administrator selects one policy for the whole publication, and how templates present the eligible history. Include a worked example from the first recorded contribution to publication and correction, plus provenance limits, gaps in retained history and the existing sensitive-material suppression workflow. Explain that enabling Full includes eligible records already on the site, regardless of when that mode was enabled, and does not reset the history. Explain that ordinary publication applies the policy automatically without story-by-story configuration or history approval. Verify the deployed page and links.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -59,11 +59,18 @@
         "model": "GPT-6.2 Sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "bf5b104c-d9aa-49fd-855a-aca2e9737c01",
+      "author": "ryan",
+      "text": "Live at https://p.apyr.us/story-spimes.html after Papyrus-web #70 and #71, Amplify job 64. The guide defines Sterling’s term, explains three site-wide modes and initial expansion, and links the verified Machines on Machines comparison and operator guide. All 44 publication tests passed, the iPad layout was approved, and the public page and example link were verified.",
+      "created_at": "2026-12-09T17:32:42.436318Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T11:53:01.218116Z",
-  "updated_at": "2026-12-09T17:23:10.050515Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T17:32:42.766778Z",
+  "closed_at": "2026-12-09T17:32:42.766760Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6.2 Sol",
