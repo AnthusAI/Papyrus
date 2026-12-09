@@ -212,7 +212,23 @@ export function createDemoDraftStore(now: () => number = Date.now): DemoDraftSto
     return { ok: true as const, op, ...base, result: { id: input.delivery, releaseAt: where.releaseAt, lockAt: where.lockAt, previousReleaseAt: previous, lockedVersion: where.lockedVersion, spacing: { minutes: DEMO_SPACING_MINUTES, conflicts }, words } };
   };
 
-  const write = (async (op: string, input: { delivery: string; replaces?: number; text?: string; posts?: unknown; at?: string; zone?: string }) => {
+  /** A person writes the Story's thread before it publishes (`announcements_thread_start`): a draft with only the link post, one for each Story, which the thread editor then fills in. */
+  const startedFor = new Map<string, string>();
+  const startThread = (op: string, input: { story?: string }) => {
+    const story = String(input.story ?? "");
+    const existing = startedFor.get(story);
+    if (existing) return failure(op, "constraint_conflict", `This Story already has a thread draft, ${existing}. Edit it (show-thread, then save-thread) instead of writing another. Nothing was saved.`);
+    const id = `announcement-story-${story}#x#handle-demo#g1`;
+    const posts: DemoPost[] = [{ text: DEMO_THREAD_LINK, kind: "link", picture: null }];
+    deliveries.set(id, [{ number: 1, by: "Preview editor", owner: "human", at: stamp(0), replaces: null, text: threadWords(posts), posts }]);
+    meta.set(id, { state: "drafted", releaseAt: stamp(0), lockAt: stamp(0), lockedVersion: null });
+    startedFor.set(story, id);
+    return { ok: true as const, op, ...base, result: { id, announcement: `announcement-story-${story}`, version: 1, state: "drafted", link: DEMO_THREAD_LINK, replaced: null, releaseAt: stamp(0),
+      words: `The X thread for ${story} is a draft, ${id}. It goes out when the Story publishes.` } };
+  };
+
+  const write = (async (op: string, input: { delivery: string; replaces?: number; text?: string; posts?: unknown; at?: string; zone?: string; story?: string }) => {
+    if (op === "announcements_thread_start") return startThread(op, input);
     const entries = deliveries.get(input.delivery);
     if (!entries) return missing(op, input.delivery);
     if (op === "announcements_thread_save") return writeThread(op, input);

@@ -276,6 +276,64 @@ def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolic
     return Outcome(result, _publication(client))
 
 
+def _account_of(client: Any, account: Callable[[Any], str | None] | None = None) -> str | None:
+    """The connected X account's id, as the site's announcements function reports its connection."""
+    if account is not None:
+        return account(client)
+    from .handlers import Functions
+
+    return (Functions(client).status() or {}).get("accountId")
+
+
+def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, *,
+                 stories: Callable | None = None, account: Callable[[Any], str | None] | None = None, environ: Any = None) -> Outcome:
+    """A person writes the Story's X thread before the Story publishes (PPY-0459bb): the Story's X Delivery as a draft, made by the person, on the Story's one Announcement. With no ``posts`` it
+    starts empty (the one post that carries the Story's link, for the posts to be written before it); with ``posts`` they are saved as given, refused with every problem in words. A person only: a thread is a person's work.
+
+    An automatic single post that has not gone is replaced by it, and a Story already announced on X, or whose announcement was stopped, is refused in words (``story_thread``). The link is the
+    address the Story publishes at, on this site's origin."""
+    import os
+
+    from . import story_thread, thread
+    from .decisions import Announcements
+    from .deliveries import Deliveries
+    from .eligibility import load_story
+    from .link_reads import StoryRef
+    from .post import tagged_link
+    from .records import RecordError
+
+    if caller.kind != "person" or not caller.subject:
+        raise ImageOperationError("human_required", "A thread is a person's work: writing one is refused to an agent.")
+    lineage = str(arguments["story"])
+    environment = os.environ if environ is None else environ
+    try:
+        story = stories(client, lineage) if stories is not None else load_story(client, lineage, item_url_style=environment.get("ITEM_URL_STYLE") or "html", site_origin="")
+    except (KeyError, ValueError, IndexError) as unknown:
+        raise ImageOperationError("not_found", f"No Story {lineage!r} on this site.") from unknown
+    if story.retired:
+        raise ImageOperationError("constraint_conflict", f"{lineage} is retired, so nothing is announced about it. Nothing was saved.")
+    origin = str(environment.get("SITE_ORIGIN") or "").strip().rstrip("/")
+    if not origin:
+        raise ImageOperationError("service_unavailable", "This site's public address is not known here, so the Story's link cannot be made. Nothing was saved.")
+    account_id = _account_of(client, account)
+    if not account_id:
+        raise ImageOperationError("constraint_conflict", "No X account is connected to this site, so there is no account to post from. Nothing was saved.")
+    link = tagged_link(origin + story.path)
+    available = thread.illustrations(story.body)
+    try:
+        posts = None if arguments.get("posts") is None else thread.validate(thread.parse_posts(arguments["posts"], available), link=link, available=available)
+        deliveries = Deliveries(client, files, timers)
+        started = story_thread.start(Announcements(client, deliveries), StoryRef(lineage, story.item_id, story.version_number), link=link, posts=posts, account_id=str(account_id),
+                                     by=_by(caller), now=now, published=story.published)
+    except RecordError as refused:
+        raise _refused(refused) from refused
+    row = started.row
+    replaced = f"; it replaces the single post {started.replaced}, which can no longer send" if started.replaced else ""
+    return Outcome({"id": row["id"], "announcement": row["announcementId"], "version": int(row["version"]), "state": row["state"], "link": link, "replaced": started.replaced,
+                    "releaseAt": row.get("releaseAt"), "words": f"The X thread for {lineage} is {'ready' if row['state'] == 'ready' else 'a draft'}, {row['id']}{replaced}. "
+                    + (f"It goes out at {row['releaseAt']}." if row["state"] == "ready" else "It goes out when the Story publishes.")}, _publication(client))
+
+
 def _thread_preview(client: Any, row: dict[str, Any], versions: Any, arguments: dict, number: int, settings: Callable | None, stories: Callable | None) -> dict[str, Any] | None:
     """The thread as X will show it: each post numbered N/M with its weight, picture and checks, the checks of the whole, and what it would cost. None when the words are not a thread."""
     from . import thread
@@ -448,7 +506,7 @@ def preferred(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyS
     return Outcome(_result(deliveries.get(row["id"]) or saved.row, saved.status, saved.entry, saved.reason), _publication(client))
 
 
-EDIT_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_thread_show": thread_show, "announcements_thread_save": thread_save, "announcements_schedule": schedule, "announcements_draft": draft, "announcements_candidate_choose": candidate_choose, "announcements_pinned_change": pinned_change,
+EDIT_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_thread_start": thread_start, "announcements_thread_show": thread_show, "announcements_thread_save": thread_save, "announcements_schedule": schedule, "announcements_draft": draft, "announcements_candidate_choose": candidate_choose, "announcements_pinned_change": pinned_change,
                                                     "announcements_versions": versions_show, "announcements_preview": preview, "announcements_unlock": unlock, "announcements_example": example, "announcements_preferred": preferred}
 
 
@@ -475,9 +533,9 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
         return handler
 
     handlers = {**EDIT_HANDLERS, "announcements_preview": partial(preview, rules=rules, stories=stories, settings=settings), "announcements_thread_show": partial(thread_show, stories=stories),
-                "announcements_thread_save": partial(thread_save, stories=stories), "announcements_schedule": partial(schedule, settings=settings)}
+                "announcements_thread_save": partial(thread_save, stories=stories), "announcements_thread_start": partial(thread_start, stories=stories), "announcements_schedule": partial(schedule, settings=settings)}
     return {name: wrap(function, name) for name, function in handlers.items()}
 
 
 #: The editing-window operations the write door serves: they write only the Delivery and its words file.
-DOOR_EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_thread_save", "announcements_schedule")
+DOOR_EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_thread_start", "announcements_thread_save", "announcements_schedule")

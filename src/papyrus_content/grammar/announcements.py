@@ -59,6 +59,12 @@ VERBS: tuple[Verb, ...] = (
        "Print a thread Delivery as a YAML document (--json for the data): its delivery and version, the Story's link, the posts (each with text, kind lead, illustration, summary or link, and picture with source, "
        "dark source, alt and caption, or null) and the illustrations a post may carry. --version reads an older version. Edit the posts, then save-thread with the document as the body.",
        ("papyrus announcements show-thread delivery-9", "papyrus announcements show-thread delivery-9 --version 2"), positionals=(D,)),
+    _v("start-thread", "Edit Deliveries", "Write the X thread for a Story before it publishes.",
+       "Write the X thread for a Story that is not yet published (or is): its X Delivery as a draft, made by you, on the Story's one Announcement, which goes out when the Story publishes, at the time "
+       "schedule gives it, under the publication's review and whatever the Story's rating. With no body it starts with only the post that carries the Story's link, to write the posts before; a body (--body-file F, or - for "
+       "standard input) of posts, as show-thread prints them, saves them as given. An automatic single post that has not gone is replaced by it; a Story already announced on X, or whose announcement was "
+       "withdrawn, is refused in words, because a thread would be a second announcement. Then show-thread, save-thread, preview-delivery and schedule take the Delivery it names." + PERSON,
+       ("papyrus announcements start-thread slow-water",), positionals=(S,), body="changes"),
     _v("save-thread", "Edit Deliveries", "Save the whole thread as the Delivery's next version.",
        "Save the thread as the Delivery's next version: the body (--body-file F, or - for standard input) is the YAML or JSON document show-thread prints, whose posts are saved; --replaces is the version you read. "
        "It is refused, with every problem in words and nothing saved, unless the Story's link is once in the last post and nowhere else, every picture is one of the Story's published illustrations with alt text "

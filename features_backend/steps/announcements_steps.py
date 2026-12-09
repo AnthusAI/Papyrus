@@ -149,8 +149,6 @@ def xservices(context):
         context.model_calls.append(user)
         context.model_input = user
         context.model_system = system
-        if schema.get("name") == "announcement_thread":
-            return context.thread_answer   # an Article on a site that announces threads (article-threads steps)
         return {"text": context.draft_sequence.pop(0) if context.draft_sequence else context.draft_text}
 
     def judge(claim, cited, info=None):

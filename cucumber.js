@@ -240,6 +240,11 @@ module.exports = {
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js", "features/step_definitions/newsroom-thread-editor.steps.js"],
     format: ["summary"],
   },
+  newsroomStoryXThread: {
+    paths: ["features/newsroom-story-x-thread.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js", "features/step_definitions/newsroom-thread-editor.steps.js", "features/step_definitions/newsroom-story-x-thread.steps.js"],
+    format: ["summary"],
+  },
   coverImagePicker: {
     paths: ["features/cover-image-picker.feature"],
     require: ["features/step_definitions/cover-image-picker.steps.js"],

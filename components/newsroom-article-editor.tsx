@@ -69,6 +69,7 @@ import type { FindingActions } from "./editorial-finding-card";
 import { EditorialFindingsPanel } from "./editorial-findings-panel";
 import { StarRating, SuggestedStars } from "./star-rating";
 import { StoryAnnouncementsCard } from "./announcement-lines";
+import { StoryXThread } from "./story-x-thread";
 import { StorySchedulePanel } from "./story-schedule-panel";
 import { useScheduleZone } from "../lib/schedule-zone";
 import { scheduleFromEntries, scheduleFromResult, type StorySchedule } from "../lib/story-schedule";
@@ -821,6 +822,8 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
           ) : null}
 
           {editor.id !== null ? <StoryAnnouncementsCard door={backend.announcementsDoor} lineageId={lineageId ?? editor.id} /> : null}
+
+          {editor.id !== null ? <StoryXThread door={backend.announcementsDoor} lineageId={lineageId ?? editor.id} demo={previewMode} /> : null}
 
           {editor.id !== null ? (
             <div className="max-w-md" data-newsroom-article-stars>

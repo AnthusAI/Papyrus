@@ -742,6 +742,7 @@ Social announcements.
 | `papyrus announcements change-pinned-block <delivery> --replaces N --block N [--text VALUE] [--unpin]` | Change or unpin a block a person pinned. | editorial | MCP and CLI |
 | `papyrus announcements unlock <delivery> [--lock-at VALUE] [--release-at VALUE]` | Unlock a Delivery so it can be edited again. | editorial | MCP and CLI |
 | `papyrus announcements show-thread <delivery> [--version N]` | Show a thread Delivery as the posts to edit. | editorial | MCP and CLI |
+| `papyrus announcements start-thread <story> [--changes VALUE]` | Write the X thread for a Story before it publishes. | editorial | MCP and CLI |
 | `papyrus announcements save-thread <delivery> --replaces N [--version N] [--changes VALUE]` | Save the whole thread as the Delivery's next version. | editorial | MCP and CLI |
 | `papyrus announcements schedule <delivery> --at VALUE [--zone VALUE]` | Move a Delivery's release to a time. | editorial | MCP and CLI |
 | `papyrus announcements record-example <delivery> [--scope this_one|channel|kind|publication] [--reason VALUE]` | Say how far a person's edit should teach later drafts. | editorial | MCP and CLI |
@@ -756,8 +757,8 @@ Social announcements.
 | `papyrus announcements show-budget` | Show the mode, the pause, the cycle's spend and the connected account. | editorial | MCP and CLI |
 | `papyrus announcements set-budget --amount VALUE [--billing-cycle-day N]` | Set the announcement budget. | editorial | MCP and CLI |
 | `papyrus announcements show-settings` | Show the announcement settings. | editorial | MCP and CLI |
-| `papyrus announcements update-settings [--mode off|dry_run|on] [--require-reviewed-source] [--article-threads] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Change the announcement settings. | editorial | MCP and CLI |
-| `papyrus announcements check-settings [--mode off|dry_run|on] [--require-reviewed-source] [--article-threads] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
+| `papyrus announcements update-settings [--mode off|dry_run|on] [--require-reviewed-source] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Change the announcement settings. | editorial | MCP and CLI |
+| `papyrus announcements check-settings [--mode off|dry_run|on] [--require-reviewed-source] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
 | `papyrus announcements show-review [--channel VALUE] [--kind VALUE] [--list VALUE]` | Show the announcement review policy. | editorial | MCP and CLI |
 | `papyrus announcements set-review --approval none|soft|hard|inherit --reason VALUE [--channel VALUE] [--kind VALUE] [--list VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Set the announcement review. | editorial | MCP and CLI |
 | `papyrus announcements set-delivery-review <delivery> --approval none|soft|hard [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Change the review of one Delivery that has not gone. | editorial | MCP and CLI |

@@ -10,11 +10,11 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     Given a site whose quality floor is 3 stars
     And an X account "mom" is connected to the site
     And the announce agent may act without a person's release
-    And the site announces Articles and Posts rated 5 stars as threads, with announcements On
-    And the model drafts a thread with a text-only summary after the first picture
+    And the site announces Articles and Posts rated 5 stars, with announcements On
+    And a person wrote a thread with a text-only summary after the first picture before the Article was published
     And a 5-star Article with three illustrations is published
 
-  Scenario: A drafted thread is recorded as posts and its words are derived from them
+  Scenario: A hand-written thread is recorded as posts and its words are derived from them
     Then version 1 of the X Delivery records these posts
       | kind         | picture            |
       | lead         |                    |
@@ -24,7 +24,6 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
       | illustration | assets/a/three.png |
       | link         |                    |
     And the words of version 1 are the posts' words joined by a line holding only ---
-    And the Delivery lists the checks structure, length, markup, media, cost and facts as passed
 
   Scenario: show-thread prints the posts and the illustrations to pick from as a YAML document
     When a person asks to show the thread of the X Delivery
@@ -126,9 +125,9 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     When a person tries to save the thread with an added text-only point before the link
     Then the thread save is refused as "locked"
 
-  Scenario: An agent may save a draft of the thread, which is a version owned by the machine
+  Scenario: An agent's save never changes what a person wrote: every post of a hand-written thread is pinned
     When an AI agent saves the thread with a reworded lead
-    Then the agent's save is a new version owned by the machine
+    Then the agent's save changes nothing and the person's lead stays
 
   Scenario: An agent's save is a draft over a person's newer version and is dropped
     When an AI agent saves the thread over a version a person has since replaced
