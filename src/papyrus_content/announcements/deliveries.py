@@ -153,6 +153,7 @@ class Plan:
     state: str = READY
     lock_at: str | None = None
     release_at: str | None = None   # this channel's own release time (its edit window), else the Announcement's
+    posts: Sequence[Mapping[str, Any]] = ()   # a thread: each post's kind and picture (``thread.structure_of``); the words are the posts' words joined (``thread.words_of``)
 
 
 class DueTimers(Protocol):
@@ -286,7 +287,8 @@ class Deliveries:
         owner = delivery_text.MACHINE if plan.drafted_by == "machine" else delivery_text.HUMAN
         texts = delivery_text.split_blocks(plan.text)
         flags = [delivery_text.MACHINE_FLAGS if owner == delivery_text.MACHINE else delivery_text.HUMAN_FLAGS] * len(texts)
-        return delivery_text.version_entry(number, name, described, image_key=plan.image_key, by=by, owner=owner, at=at, replaces=None, texts=texts, flags=flags)
+        return delivery_text.version_entry(number, name, described, image_key=plan.image_key, by=by, owner=owner, at=at, replaces=None, texts=texts, flags=flags,
+                                           posts=[dict(post) for post in plan.posts] or None)
 
     def add(self, announcement: str, plan: Plan, *, release_at: str, by: str, now: str | None = None) -> dict[str, Any]:
         """Add a Delivery to an existing Announcement (a channel that qualified later). Refused with ``NeedsSupersedes`` when the Announcement already has a Delivery
@@ -484,12 +486,19 @@ class Deliveries:
             changes["cost"] = cost
         return self._change(row, changes, by=by, note=f"counts from Caducus: {counts_text(counts)}", now=now)
 
-    def move_release(self, row: Mapping[str, Any], release_at: str, *, by: str, now: str | None = None) -> dict[str, Any]:
-        """A new release time. The lock time follows when it was equal to the old release time (no separate lock)."""
+    def move_release(self, row: Mapping[str, Any], release_at: str, *, by: str, now: str | None = None, keep_lead: bool = False) -> dict[str, Any]:
+        """A new release time. The lock time follows when it was equal to the old release time (no separate lock).
+
+        ``keep_lead`` is for a Delivery whose lock comes before its release (an edit window's lock lead): the lock keeps its distance from the release, or comes at the release when that
+        would be in the past, and a Delivery that is already locked stays locked."""
         release = utc(release_at)
         changes: dict[str, Any] = {"releaseAt": release}
         if row.get("lockAt") == row.get("releaseAt"):
             changes["lockAt"] = release
+        elif keep_lead and not row.get("lockedAt") and row.get("lockAt") and row.get("releaseAt"):
+            lead = datetime.fromisoformat(str(row["releaseAt"]).replace("Z", "+00:00")) - datetime.fromisoformat(str(row["lockAt"]).replace("Z", "+00:00"))
+            earlier = utc(datetime.fromisoformat(release.replace("Z", "+00:00")) - lead)
+            changes["lockAt"] = earlier if earlier > utc(now or now_iso()) else release
         return self._change(row, changes, by=by, note=f"release moved to {release}", now=now)
 
     # --- release ----------------------------------------------------------------------------------------------------------------------------------
