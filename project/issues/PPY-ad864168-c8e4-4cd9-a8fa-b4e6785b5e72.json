@@ -27,10 +27,22 @@
         "model": "GPT-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "c66a71a6-2874-4360-8bfa-c4a1adaa55bb",
+      "author": "ryan",
+      "text": "Papyrus 5.178.0 shipped through #2273 and #2276. Verified the published artifacts on npm and PyPI. Machines on Machines merged its package and templates through #452 and #454. The live publishing check will use a real story and changes supplied by Ryan, replacing the planning assumption of controlled production fixtures.",
+      "created_at": "2026-12-09T01:04:32.943200Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-08T17:22:42.941662Z",
-  "updated_at": "2026-12-09T00:15:56.572754Z",
+  "updated_at": "2026-12-09T01:04:32.943393Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
