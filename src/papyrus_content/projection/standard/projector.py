@@ -76,6 +76,8 @@ from . import wiki
 from .page_actions import SCRIPT_PATH as PAGE_ACTIONS_SCRIPT, STYLESHEET_PATH as PAGE_ACTIONS_STYLESHEET, render_page_actions, stylesheet_text as page_actions_stylesheet_text
 from .page_ledger import PageLedger
 from .home_page_blocks import LEAD_CLASS
+from . import prominence, prominence_config
+from .prominence_blocks import Placed, build_rows, place, placements, rows_html, style_html, tiers_of
 from .forms import FORM_SCRIPT_PATH, render_form
 from .fragments import MARKUS_ARTICLE_CLOSE_PATTERN, first_image_of, lede_of, with_date_format, with_lede, with_listing
 from .family import family_footer
@@ -109,6 +111,11 @@ def copy_directories(static_directory: Path | None, names, files: dict[str, byte
                 files[key] = path.read_bytes()
                 added.append(key)
     return added
+
+
+def _stream_cap(attributes: dict) -> int | None:
+    """The include's own ``streamRows`` cap, if it has one."""
+    return int(attributes["streamRows"]) if "streamRows" in attributes else None
 
 
 ARTICLE_OPEN_PATTERN = re.compile(r'^\s*<article class="markus-document"[^>]*>')
@@ -624,9 +631,24 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if not self.hooks.sees_the_site:
             return None
         rated = sorted((entry.item_id, self._story_stars[entry.item_id]) for entry in listed if self._story_stars.get(entry.item_id))
-        if not rated:
+        pool = self._prominence_pool(listed)
+        if not rated and not pool:
             return None
-        return [[entry.item_id for entry in self._ranked(listed)], rated]
+        return [[entry.item_id for entry in self._ranked(listed)], rated, *([pool] if pool else [])]
+
+    def _prominence_pool(self, listed) -> list:
+        """The Stories a hook that calls ``page.prominent`` may be given a slot (every Story inside its dwell window, with its tier), by item id. A rating that moves a Story into
+        or out of a slot, and the day a window ends, change it, so such a page is rendered again. Empty (and so no change to any digest) when nothing is rated five or four."""
+        settings = self.standard.listings.prominence
+        if not settings.signals or not self._story_stars:
+            return []
+        today = self._day()
+        pool = []
+        for entry in listed:
+            stars = self._story_stars.get(entry.summary.lineage_id or "")
+            if prominence.in_dwell(entry, stars, today, settings.dwell_days):
+                pool.append([entry.item_id, prominence.tier_of(stars)])
+        return sorted(pool)
 
     def _day(self) -> dt.date:
         """The UTC day rolling buckets count back from: the day of this projection run, or today when a caller asks before any run has started (the keys of a paged
@@ -978,6 +1000,11 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def _listing_markup(self, attributes: dict, chosen, page) -> str:
         if includes.is_group(attributes):
             return self._group_markup(attributes, chosen, page)
+        placed = chosen if isinstance(chosen, Placed) else Placed(entries=tuple(chosen))
+        if not placed.plain:
+            # prominence: the standard rows (a lead, features, the stream). A listing where nothing is featured never takes this branch and is drawn as it always was.
+            return self._rows(placed.lead, placed.feature, placed.stream, page, attributes, includes.prominence_kind(attributes) or "listing", placed.stream_rows)
+        chosen = placed.entries
         cards = [self._card(entry, page, attributes.get("card"), position, len(chosen)) for position, entry in enumerate(chosen)]
         counted = attributes.get("counts") == "true" and bool(cards)
         data = f' data-count="{len(cards)}"' if counted else ""
@@ -1003,12 +1030,43 @@ class StandardMarkusProjector(MarkusSiteProjector):
                 more = attributes.get("more", "").replace("{section}", label)
                 link = f'<a class="papyrus-group-more" href="{components.esc(href)}">{components.esc(more)}</a>' if more and href else ""
                 head = f'<header class="papyrus-group-head"><h2 class="papyrus-group-title">{components.esc(label)}</h2>{link}</header>'
-            cards = "".join(self._card(entry, page, attributes.get("card"), position, count) for position, entry in enumerate(group.entries))
+            featured = {id(entry) for entry in (*group.lead, *group.feature)}
+            if featured:
+                stream = tuple(entry for entry in group.entries if id(entry) not in featured)
+                cards = self._rows(group.lead, group.feature, stream, page, attributes, includes.prominence_kind(attributes) or "group", _stream_cap(attributes))
+            else:
+                cards = "".join(self._card(entry, page, attributes.get("card"), position, count) for position, entry in enumerate(group.entries))
             parts.append(
                 f'<{tag} class="{components.esc(classes)}" data-section="{components.esc(group.topic)}" data-label="{components.esc(label)}" '
                 f'data-index="{index}" data-count="{count}">{head}{cards}</{tag}>'
             )
         return "".join(parts)
+
+    def _rows(self, lead, feature, stream, page, attributes: dict | None, block: str, stream_rows: int | None = None) -> str:
+        """The prominence rows of a block as markup (``prominence_blocks.rows_html``), preceded by the layout rules once on a page. Each card is the site's card hook (told
+        its ``tier`` when it takes one) or the default card, which says its tier in a class and ``data-tier``."""
+        plan = build_rows(lead, feature, stream, stream_rows=stream_rows, max_columns=self.standard.listings.prominence.max_columns)
+        variant = attributes.get("card") if attributes else None
+        html = rows_html(plan, lambda entry, tier, index, count: self._card(entry, page, variant, index, count, tier), block=block)
+        if page is None or not page.ledger.prominence_style:
+            if page is not None:
+                page.ledger.prominence_style = True
+            html = style_html() + html
+        return html
+
+    def _featured_in(self, ranked, kind: str) -> Placed:
+        """The featured Stories of a block of ``ranked`` Stories (no limit), for the generated pages. Plain when nothing is featured."""
+        return place(ranked, kind, self._story_stars, self.standard.listings.prominence, self._day())
+
+    def _prominent(self, ranked_entries, block: str, lead, feature, stream_rows):
+        """``page.prominent``: the placements of ``ranked_entries`` as an include of the same block kind plans them."""
+        if block not in prominence_config.BLOCK_KINDS:
+            raise ValueError(f"page.prominent block must be one of {', '.join(prominence_config.BLOCK_KINDS)}, got {block!r}")
+        settings = self.standard.listings.prominence
+        placed = place(
+            ranked_entries, block, self._story_stars, settings, self._day(), lead=lead, feature=feature, stream_rows=stream_rows, capped=stream_rows is not None,
+        )
+        return placements(build_rows(placed.lead, placed.feature, placed.stream, stream_rows=stream_rows, max_columns=settings.max_columns))
 
     def _group_label(self, topic: str) -> tuple[str, str]:
         """The label of a section's group and, for a declared section that has a listing page, where its "More" link goes (else empty)."""
@@ -1019,10 +1077,10 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return topic, ""
 
     def _listing_chosen(self, attributes: dict, entries: list, ledger: PageLedger):
-        """What a listing include places on a page: its entries, or its groups for ``sections="N"``, in the page's ledger order."""
+        """What a listing include places on a page: its entries (a ``Placed``, which also says what is featured), or its groups for ``sections="N"``, in the page's ledger order."""
         if includes.is_group(attributes):
             return includes.listing_groups(attributes, entries, self.standard, self._story_stars, self._as_of, ledger)
-        return includes.listing_entries(attributes, entries, self.standard, self._story_stars, self._as_of, ledger)
+        return includes.listing_placement(attributes, entries, self.standard, self._story_stars, self._as_of, ledger)
 
     # ------------------------------------------------------------------ model
 
@@ -1271,13 +1329,18 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
         # home (a language edition always has one; with no Story yet it says so and links to the primary language's home)
         if not self._authored_home(site) and not any(custom.path == "" for custom in self.standard.pages):
-            home_entries = tuple(self._ranked(listed)[: self.standard.listings.home_count])
+            home_placed = place(self._ranked(listed), "home", self._story_stars, self.standard.listings.prominence, self._day(), limit=self.standard.listings.home_count)
+            home_entries = home_placed.entries
             home_blocks: tuple[HomeSectionBlock, ...] = ()
-            home_digest: list = [self._fingerprints(home_entries), self._section_links()]
+            home_digest: list = [self._fingerprints(home_entries), self._section_links(), *([home_placed.tiers] if home_placed.tiers else [])]
             if self.standard.sections_home:
                 home_blocks = self._home_section_blocks(listed)
                 home_entries = tuple(entry for block in home_blocks for entry in block.entries)
-                home_digest = [self._fingerprints(home_entries), self._section_links(), [(block.section.name, block.href) for block in home_blocks], self.standard.home_page.per_section, self.standard.home_page.home_lead]
+                home_placed = Placed()
+                home_digest = [
+                    self._fingerprints(home_entries), self._section_links(), [(block.section.name, block.href) for block in home_blocks], self.standard.home_page.per_section,
+                    self.standard.home_page.home_lead, *[tiers for block in home_blocks if (tiers := tiers_of(block.lead, block.feature))],
+                ]
             add(
                 self.policy.key(HOME_PAGE_PATH),
                 "home",
@@ -1285,7 +1348,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
                 lambda: self._page(
                     "home",
                     PageHead(title=self.standard.identity.name, path=self.policy.path("/"), description=self.standard.identity.description, social_title=self.standard.seo.home_social_title),
-                    site, entries=tuple(listed), listing=ListingView("", self.standard.home_link_label, home_entries, tuple(listed), 1, 1, root=self.policy.root),
+                    site, entries=tuple(listed),
+                    listing=ListingView("", self.standard.home_link_label, home_entries, tuple(listed), 1, 1, root=self.policy.root, lead=home_placed.lead, feature=home_placed.feature),
                     home_sections=home_blocks,
                 ),
                 members=home_entries,
@@ -1296,7 +1360,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         for base, label, section_name, members in listing_groups:
             section_config = self.standard.section(section_name)
             index = section_config.index if section_config is not None else None
-            for view in self._paginate(base, label, members, section_name, first_page=index.latest if index is not None else None):
+            for view in self._paginate(base, label, members, section_name, first_page=index.latest if index is not None else None, block="sectionFront" if index is not None else "listing"):
                 key = self.policy.listing_key(base, view.page)
                 if index is not None and view.page == 1:
                     add(
@@ -1311,7 +1375,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
                 add(
                     key,
                     f"listing:{section_name or 'flat'}",
-                    [self._fingerprints(view.entries), view.page, view.pages, len(view.featured), self._intro_fingerprint(intro)],
+                    [self._fingerprints(view.entries), view.page, view.pages, len(view.featured), self._intro_fingerprint(intro), *self._tier_inputs(view)],
                     self._listing_builder("listing", view, site, listed, intro),
                     members=view.entries,
                 )
@@ -1324,11 +1388,11 @@ class StandardMarkusProjector(MarkusSiteProjector):
             if not members and not collection.list_empty:
                 continue
             drafts = tuple(sorted_by(collection.select.select(entries, drafts=True), collection.sort, collection.ties)) if collection.drafts else ()
-            for view in self._paginate(collection.base, collection.label, members, None, collection=collection, drafts=drafts):
+            for view in self._paginate(collection.base, collection.label, members, None, collection=collection, drafts=drafts, block="listing" if collection.sort == "date" else None):
                 add(
                     self.policy.listing_key(collection.base, view.page),
                     f"listing:{collection.id}",
-                    [self._fingerprints(view.entries, full=True), view.page, view.pages, len(view.featured), self._fingerprints(view.drafts, full=True)],
+                    [self._fingerprints(view.entries, full=True), view.page, view.pages, len(view.featured), self._fingerprints(view.drafts, full=True), *self._tier_inputs(view)],
                     self._listing_builder("listing", view, site, listed),
                     members=(*view.entries, *view.drafts),
                 )
@@ -1369,9 +1433,9 @@ class StandardMarkusProjector(MarkusSiteProjector):
                 slug = slugify_tag(tag)
                 if not slug:
                     continue
-                for view in self._paginate(self.policy.tag_base(slug), tag, self._ranked(found), None, tag=tag):
+                for view in self._paginate(self.policy.tag_base(slug), tag, self._ranked(found), None, tag=tag, block="listing"):
                     key = self.policy.listing_key(view.base, view.page)
-                    add(key, "tag", [self._fingerprints(view.entries), view.page, view.pages], self._listing_builder("tag", view, site, listed), members=view.entries)
+                    add(key, "tag", [self._fingerprints(view.entries), view.page, view.pages, *self._tier_inputs(view)], self._listing_builder("tag", view, site, listed), members=view.entries)
 
         # showcase (logo wall)
         wall = self.standard.showcase
@@ -1789,9 +1853,18 @@ class StandardMarkusProjector(MarkusSiteProjector):
             if members or section.list_empty or self._kept_empty(section.base, section.name):
                 yield section.base, section.label, section.name, members
 
-    def _paginate(self, base: str, label: str, members: list[StandardEntry], section: str | None, *, tag: str | None = None, collection: CollectionConfig | None = None, drafts=(), first_page: int | None = None):
+    def _paginate(
+        self, base: str, label: str, members: list[StandardEntry], section: str | None, *, tag: str | None = None, collection: CollectionConfig | None = None, drafts=(),
+        first_page: int | None = None, block: str | None = None,
+    ):
+        """The pages of a listing. ``block`` (``sectionFront`` or ``listing``) asks for prominence: the featured Stories of all ``members`` go on page 1 (``ListingView.lead``
+        and ``.feature``) and nowhere else, and the pages are cut from the rest, so no Story shows twice. A listing where nothing is featured is paged as it always was."""
         settings = self.standard.listings
         configured = self.standard.section(section)
+        placed = None
+        if block is not None and not (configured is not None and (configured.group_by or configured.sort == "order")):
+            found = self._featured_in(members, block)
+            placed = None if found.plain else found
         size = configured.page_size if configured is not None and configured.page_size else settings.page_size
         featured_count = settings.featured_count
         if collection is not None:
@@ -1803,22 +1876,30 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if first_page is not None:
             first = first_page
             featured_count = min(featured_count, first)
-        remaining = max(0, len(members) - first)
+        paged = members
+        if placed is not None:
+            taken = {id(entry) for entry in (*placed.lead, *placed.feature)}
+            paged = [entry for entry in members if id(entry) not in taken]
+            featured_count = 0   # the featured slot of the page is the prominence rows
+        remaining = max(0, len(paged) - first)
         pages = 1 + math.ceil(remaining / size)
         for number in range(1, pages + 1):
             if number == 1:
-                shown = members[:first]
+                shown = paged[:first]
+                if placed is not None:
+                    keep = {id(entry) for entry in (*shown, *placed.lead, *placed.feature)}
+                    shown = [entry for entry in members if id(entry) in keep]
                 featured = tuple(shown[:featured_count])
             else:
                 start = first + (number - 2) * size
-                shown = members[start : start + size]
+                shown = paged[start : start + size]
                 featured = ()
             by = configured.group_by if configured is not None else None
             groups = tuple(group_entries(shown, by)) if by else ()
             yield ListingView(
                 base, label, tuple(shown), tuple(members), number, pages, featured, section, tag, groups,
                 collection=collection.id if collection is not None else None, drafts=tuple(drafts) if number == 1 else (),
-                root=self.policy.root,
+                root=self.policy.root, lead=placed.lead if placed is not None and number == 1 else (), feature=placed.feature if placed is not None and number == 1 else (),
             )
 
     @staticmethod
@@ -1903,17 +1984,26 @@ class StandardMarkusProjector(MarkusSiteProjector):
             if name not in members_of:
                 continue
             section = self.standard.section(name)
-            found.append(HomeSectionBlock(section, self.policy.path(f"/{section.base}/"), tuple(members_of[name][: settings.per_section])))
+            placed = place(members_of[name], "group", self._story_stars, self.standard.listings.prominence, self._day(), limit=settings.per_section) if section.sort != "order" else Placed(entries=tuple(members_of[name][: settings.per_section]))
+            found.append(HomeSectionBlock(section, self.policy.path(f"/{section.base}/"), placed.entries, placed.lead, placed.feature))
         return tuple(found)
 
     def _section_tabs(self, listing_groups, current: str) -> tuple[SectionTab, ...]:
         return tuple(SectionTab(label, self.policy.path(f"/{base}/"), name == current) for base, label, name, _members in listing_groups if name)
+
+    @staticmethod
+    def _tier_inputs(view: ListingView) -> list:
+        """The featured Stories of a page, for its digest: a rating that moves a Story into or out of a slot, or a dwell window that ends, changes the page even when the order does
+        not. Empty for a page where nothing is featured, so that page keeps the digest it had."""
+        tiers = tiers_of(view.lead, view.feature)
+        return [tiers] if tiers else []
 
     def _section_index_inputs(self, section: SectionConfig, view: ListingView, entries, summaries, listing_groups) -> list:
         index = section.index
         inputs: list = [
             self._fingerprints(view.entries), view.pages, len(view.featured), dataclasses.asdict(index),
             [(base, label) for base, label, name, _members in listing_groups if name],
+            *self._tier_inputs(view),
         ]
         if index.references:
             inputs.append(["references", self._placed_references([{**self._reference_attributes(section), "heading": "References"}], as_of=None)])
@@ -1933,7 +2023,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             head = PageHead(title=view.label, path=view.url_for_page(1), description=section.description or self.standard.identity.description)
             page = self._page("listing", head, site, entries=tuple(listed), listing=view)
             owner = f"{section.where}.index"
-            lead = view.entries[0] if index.lead and view.entries else None
+            lead = view.entries[0] if index.lead and view.entries and not (view.lead or view.feature) else None
             latest = view.entries[1:] if lead is not None else view.entries
             references_html = ""
             if index.references and index.source is None:
@@ -1969,7 +2059,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             if not members and not collection.list_empty:
                 continue
             updated = max((entry.updated for entry in members), default="")
-            for view in self._paginate(collection.base, collection.label, sorted_by(members, collection.sort, collection.ties), None, collection=collection):
+            for view in self._paginate(collection.base, collection.label, sorted_by(members, collection.sort, collection.ties), None, collection=collection, block="listing" if collection.sort == "date" else None):
                 if view.page == 1 or collection.sitemap_pages:
                     urls.append(SitemapUrl(view.url_for_page(view.page), updated))
         for section_config in self.standard.sections:
@@ -2197,6 +2287,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             breadcrumbs=crumbs,
             site=self._hook_site(site),
             ranker=self._ranked,
+            prominencer=self._prominent,
             **language_fields,
             **extra,
         )
@@ -2469,13 +2560,14 @@ class StandardMarkusProjector(MarkusSiteProjector):
         pager = components.pager(view.page, view.pages, view.url_for_page) if view.pages > 1 else ""
         return f'<div class="markus-document"><h1>{components.esc(heading)}</h1>{blocks}{pager}</div>'
 
-    def _card(self, entry: StandardEntry, page: StandardPage, variant: str | None = None, index: int = 0, count: int | None = None) -> str:
-        """The site's ``card`` hook, given ``variant``, ``index`` (the card's place in its list) and ``count`` (how many cards the list holds) when it takes them by name."""
+    def _card(self, entry: StandardEntry, page: StandardPage, variant: str | None = None, index: int = 0, count: int | None = None, tier: str | None = None) -> str:
+        """The site's ``card`` hook, given ``variant``, ``index`` (the card's place in its list), ``count`` (how many cards the list holds) and ``tier`` (``lead``, ``feature``
+        or ``minimum``, only for a card in prominence rows) when it takes them by name. A hook without ``tier`` is called as it always was."""
         hook = self.hooks.card
         if hook is None:
             if variant is not None:
                 raise ValueError(f"::include card={variant!r}: the site has no card hook")
-            return components.card(entry, date_format=self.standard.identity.date_format, locale=self.standard.identity.date_locale)
+            return components.card(entry, date_format=self.standard.identity.date_format, locale=self.standard.identity.date_locale, tier=tier)
         names = inspect.signature(hook).parameters
         keywords = {}
         if "variant" in names:
@@ -2486,6 +2578,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
             keywords["index"] = index
         if "count" in names and count is not None:
             keywords["count"] = count
+        if "tier" in names and tier is not None:
+            keywords["tier"] = tier
         return hook(entry, page, **keywords)
 
     # ------------------------------------------------------------------ authored pages and includes
@@ -2597,10 +2691,11 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if page.kind == "listing" and page.section_index is not None:
             if page.section_index.section.index.source:
                 return page.fragment
-            return components.section_index_html(page.section_index, lambda entry: self._card(entry, page))
+            return components.section_index_html(page.section_index, lambda entry: self._card(entry, page), lambda lead, feature, stream: self._rows(lead, feature, stream, page, None, "sectionFront"))
         if page.kind == "home" and self.standard.sections_home:
             return components.home_sections_html(
                 identity.name, identity.description, page.home_sections, lambda entry: self._card(entry, page), lead=self.standard.home_page.home_lead, quiet=self.standard.single_column,
+                render_rows=lambda lead, feature, stream: self._rows(lead, feature, stream, page, None, "group"),
             )
         if page.kind == "home":
             view = page.listing
@@ -2613,8 +2708,13 @@ class StandardMarkusProjector(MarkusSiteProjector):
                 else (f'<p><a href="{components.esc(self.policy.path(f"/{self.standard.listings.flat_path}/"))}">All articles</a></p>' if page.entries and not self.standard.sectioned else "")
             )
             heading_html, intro = components.home_heading(identity.name, identity.description, self.standard.single_column)
-            cards = "\n".join(self._card(entry, page) for entry in view.entries) if view else ""
-            return f'<div class="markus-document">{heading_html}{intro}<div class="markus-card-grid">{cards}</div>{more}</div>'
+            if view and (view.lead or view.feature):
+                featured = {id(entry) for entry in (*view.lead, *view.feature)}
+                grid = self._rows(view.lead, view.feature, tuple(entry for entry in view.entries if id(entry) not in featured), page, None, "home")
+            else:
+                cards = "\n".join(self._card(entry, page) for entry in view.entries) if view else ""
+                grid = f'<div class="markus-card-grid">{cards}</div>'
+            return f'<div class="markus-document">{heading_html}{intro}{grid}{more}</div>'
         if page.kind == "archive":
             view = page.listing
             heading = f"{view.label}: {self._archive_label(view.group, self.standard.section(view.section).archive.by)}"
@@ -2623,15 +2723,20 @@ class StandardMarkusProjector(MarkusSiteProjector):
             view = page.listing
             if view.groups:
                 return self._grouped_html(page, view, view.label)
-            featured = "\n".join(self._card(entry, page) for entry in view.featured)
-            rest = view.entries[len(view.featured):]
-            grid = "\n".join(self._card(entry, page) for entry in rest)
             pager = components.pager(view.page, view.pages, view.url_for_page)
             heading = self.standard.listings.tag_title.format(tag=view.label) if page.kind == "tag" else view.label
-            featured_html = f'<div class="markus-featured">{featured}</div>' if featured else ""
+            if view.lead or view.feature:
+                taken = {id(entry) for entry in (*view.lead, *view.feature)}
+                body = self._rows(view.lead, view.feature, tuple(entry for entry in view.entries if id(entry) not in taken), page, None, "listing")
+            else:
+                featured = "\n".join(self._card(entry, page) for entry in view.featured)
+                rest = view.entries[len(view.featured):]
+                grid = "\n".join(self._card(entry, page) for entry in rest)
+                featured_html = f'<div class="markus-featured">{featured}</div>' if featured else ""
+                body = f'{featured_html}<div class="markus-card-grid">{grid}</div>'
             if page.fragment:
-                return with_listing(page.fragment, f'{featured_html}<div class="markus-card-grid">{grid}</div>{pager}')
-            return f'<div class="markus-document"><h1>{components.esc(heading)}</h1>{featured_html}<div class="markus-card-grid">{grid}</div>{pager}</div>'
+                return with_listing(page.fragment, f'{body}{pager}')
+            return f'<div class="markus-document"><h1>{components.esc(heading)}</h1>{body}{pager}</div>'
         if page.kind == "tags":
             items = "".join(
                 f'<li><a href="{components.esc(self.policy.path(f"/{self.policy.tag_base(slugify_tag(tag))}/"))}">{components.esc(tag)}</a> ({len(found)})</li>'

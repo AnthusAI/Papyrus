@@ -81,6 +81,14 @@ def site():
     projected.cleanup()
 
 
+def lead_of(page: str) -> str | None:
+    """The slug in the lead slot of a page drawn in prominence rows, or None."""
+    import re
+
+    found = re.search(r'data-tier="lead">.*?<h2 class="markus-card-title"><a href="([^"]+)">', page, re.S)
+    return None if found is None else found.group(1).rstrip("/").rsplit("/", 1)[-1].removesuffix(".html")
+
+
 def listing(site, name: str = "latest") -> list[str]:
     return cards(site.text(f"{name}/index.html"))
 
@@ -109,7 +117,7 @@ def test_a_five_star_story_stays_the_hero_above_six_newer_lower_rated_stories(si
     reproject(site)
     assert cards(site.text("hero/index.html")) == ["star"]
     assert listing(site)[0] == "star"
-    assert featured(site.text("posts/index.html")) == ["star"], "the featured slot of the Story-type listing page is the best of the newest bucket"
+    assert lead_of(site.text("posts/index.html")) == "star", "the five-star Story, inside its dwell window, takes the lead slot of the Story-type listing page (prominence.py)"
 
 
 def test_inside_a_bucket_stories_rank_five_four_three_then_unrated_then_two_and_one(site):
@@ -169,13 +177,13 @@ def test_stars_never_appear_in_any_public_file(site):
 
 
 def test_a_rating_that_moves_nothing_rewrites_no_page(site):
-    rate(site, "eight", 3)
+    rate(site, "eight", 2)
     reproject(site)
     store = site.context.source.star_store
-    store.record({"item-posts-eight": 5})
+    store.record({"item-posts-eight": 1})
     site.writer.operations.clear()
     report = project_stale_listings(site.context)
-    assert report.ok and not report.written, "four stars or five, the order is the same, so nothing is written"
+    assert report.ok and not report.written, "two stars or one, the order is the same and neither is featured, so nothing is written"
     assert written_keys(site) == set()
 
 
@@ -301,7 +309,9 @@ def test_a_site_can_make_none_its_default_bucket_and_keep_every_listing_newest_f
         rate(plain, "three", 5)
         reproject(plain)
         assert listing(plain) == newest_first()
-        assert cards(plain.text("posts/index.html")) == newest_first()
+        # the buckets are off, so the stream is newest first; the five-star Story is still in its dwell window, so it takes the lead slot
+        assert lead_of(plain.text("posts/index.html")) == "three"
+        assert [slug for slug in cards(plain.text("posts/index.html")) if slug != "three"] == [slug for slug in newest_first() if slug != "three"]
     finally:
         plain.cleanup()
 
