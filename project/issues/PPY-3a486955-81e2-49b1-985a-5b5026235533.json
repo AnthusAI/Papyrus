@@ -10,9 +10,17 @@
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "97edb65c-47e4-4fe2-85c9-f7ca406913e5",
+      "author": "home",
+      "text": "MoM PR https://github.com/AnthusAI/Machines-on-Machines/pull/476. _story_tier, _stories_rows and STORIES_SHOWN replaced by page.prominent (block group, two stream rows) on the Articles and Posts pages; _edition_home, _edition_section and tag/collection listing pages switched; posts map to cover, brief and line. Section order unchanged; a section's slots come from its own Stories (unit test and prominence.feature). References keep their own rank tiers. Halftone dropped on Articles and Posts; card ad omitted on listing pages that have a lead or feature.",
+      "created_at": "2026-12-09T17:36:58.317416Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:52:04.075348Z",
-  "updated_at": "2026-12-09T15:52:04.075375Z",
+  "updated_at": "2026-12-09T17:36:58.317718Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
