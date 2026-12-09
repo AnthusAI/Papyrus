@@ -501,6 +501,33 @@ CloudFront response-headers policy) to include. A known provider that is not lis
 
 Tests: `features_backend/site/video-embed.feature`.
 
+### Story prominence on index pages (`listings.prominence`)
+
+Ranking only sorts; the editors' star ratings set how prominently an index page shows a Story and for how long, like a department-store display window (Ryan, 2026-12-09; epic PPY-3c4b68). The pure rule is `src/papyrus_content/projection/standard/prominence.py`, the setting is `prominence_config.py`, and the scenarios are `features_backend/site/story-prominence.feature`. The stars stay private: the rule reads them at projection time and no plan, card or file carries one.
+
+| Rating | Slot | Shown as that slot only while |
+| --- | --- | --- |
+| 5 stars | lead (the largest) | `age_days <= dwellDays["5"]` (21) |
+| 4 stars | feature (the middle) | `age_days <= dwellDays["4"]` (7) |
+| 3 stars, no rating, 2 stars, 1 star | minimum card | always. A missing rating is never a number. |
+
+`age_days` is the whole UTC days from the entry's publish date to the day of the projection. Lead slots take the in-dwell five-star Stories, newest first; feature slots take the five-star Stories that found no lead slot, then the in-dwell four-star Stories; a four-star Story never takes a lead slot; whatever finds no slot is a minimum card. Ties go to the newest date, the newest update, the slug and the item id. The stream is every other Story in the existing ranking order (`quality_ranking.rank_in_buckets`) with the featured Stories removed, so nothing shows twice.
+
+`plan_rows` packs a block into rows of at most three across: a lead spans two columns and two rows with the next two stream cards stacked in the third column; a feature spans two columns with one stream card beside it, mirrored on every second feature row; a featured Story with no stream card left to fill beside it is a solo anchor; the stream is whole rows of three, trimmed to a multiple of six where it can be (four cards are two and two, five are three and two). `RowPlan.entries` is the reading order and `RowPlan.unplaced` the stream cards the plan did not place.
+
+```json
+"listings": {"prominence": {
+  "mode": "signals",
+  "dwellDays": {"5": 21, "4": 7},
+  "slots": {"home": {"lead": 1, "feature": 2},
+            "group": {"lead": 1, "feature": 1, "streamRows": 1},
+            "sectionFront": {"lead": 1, "feature": 2, "streamRows": 3},
+            "listing": {"lead": 1, "feature": 2, "streamRows": 4}},
+  "maxColumns": 3}}
+```
+
+Every key is optional and a missing key takes the value shown. `mode: "position"` keeps the layout a site had before this setting (nothing is featured). `dwellDays`, the slot counts and `streamRows` are whole numbers of 0 or more; `dwellDays["5"]` must be at least `dwellDays["4"]`; `maxColumns` is 2 or 3; an unknown key, block kind or mode is refused, and the error names the key (`listings.prominence.dwellDays.5`). A site whose Stories are all unrated features nothing, so `choose_featured` returns the ranked list unchanged and the page is the one it always was. The projector does not use the rule yet (the later tasks of PPY-3c4b68 wire it into listings, groups and section pages).
+
 ### Images and citations
 
 Every site has `::image{...}` (responsive pictures from renditions), `[@key]` and `::citations` without declaring anything in
