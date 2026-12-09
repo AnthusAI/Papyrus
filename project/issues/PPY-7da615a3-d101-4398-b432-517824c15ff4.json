@@ -1,0 +1,30 @@
+{
+  "id": "PPY-7da615a3-d101-4398-b432-517824c15ff4",
+  "title": "Publish spime product and setup documentation on the public Papyrus site",
+  "description": "Identify the public Papyrus site source and track its publication PR. Explain the distinction between published revision history and a full development spime, with an approved example from first known contribution to publication and later correction. Document the three modes, setup and template options, approval and redaction workflow, provenance and coverage limits, and how to change visibility. Keep the public docs aligned with the actual release and verify the deployed page and links.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-ffdf4858-9717-4639-a456-27d72d72b356",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-09T11:53:01.218116Z",
+  "updated_at": "2026-12-09T11:53:15.153941Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ef0cf4bc-0bfe-4f2f-9038-14d1f9f1b9ec",
+  "issue_id": "PPY-761116ba-4899-4e9e-a6e6-49c9a4f6bd7b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:53:00.559Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Add per-publication history controls and safe defaults",
+    "description": "Implement authenticated site policy settings and operator controls for Off, Published revisions and Full story spime. Preserve existing behavior on deployed sites and require explicit opt-in for full disclosure. Make the setting authoritative across dynamic and projected readers, including HTML, Markdown and any other public output. Keep newsroom audit and public change timestamps independent of template placement and private edits. Add mode-change regeneration, cache handling and a documented rollback path.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6.2 Sol",
+      "name": "Codex"
+    }
+  }
+}
