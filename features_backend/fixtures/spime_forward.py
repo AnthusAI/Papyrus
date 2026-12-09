@@ -432,8 +432,12 @@ def generate(directory):
             filename.parent.mkdir(parents=True, exist_ok=True)
             filename.write_bytes(data)
             assets[source_path] = source_path
-        presentation = SpimePresentation(lambda: timeline, convert_text_in_process, {}, "en", "", "en")
+        presentation = SpimePresentation(lambda: timeline, convert_text_in_process, {}, "en", "", "en", "_story-history/fixture/")
         (directory / "reader-spime.html").write_text(presentation.render())
+        for key, payload in presentation.files.items():
+            target = directory / key
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(payload)
         story = {
             "slug": live["slug"],
             "lineageId": LINEAGE,

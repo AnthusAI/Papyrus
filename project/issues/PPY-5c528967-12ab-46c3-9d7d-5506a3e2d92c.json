@@ -10,9 +10,22 @@
   "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1219a922-a467-4786-81f6-c73f37808e65",
+      "author": "ryan",
+      "text": "Local Machines on Machines development projection verified on an iPad viewport using Vibe Journalism and Explainable Journalism. Full mode makes zero history requests until opened, one request for the timeline, and one request for the selected comparison. Retry recovers from a failed fetch. Vibe Journalism initial HTML measured 78,202 bytes, down from about 1.35 MB on the current public page. This branch is ready for development review.",
+      "created_at": "2026-12-09T18:37:45.843526Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    }
+  ],
   "created_at": "2026-12-09T18:10:30.747347Z",
-  "updated_at": "2026-12-09T18:20:54.156210Z",
+  "updated_at": "2026-12-09T18:37:45.844041Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

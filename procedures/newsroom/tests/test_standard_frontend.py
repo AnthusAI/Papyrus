@@ -359,8 +359,8 @@ def test_a_guarded_site_says_noindex_disallow_and_names_its_own_origin():
 
 
 def test_production_robots_allows_and_names_the_sitemap(flat, sectioned):
-    assert flat.text("robots.txt") == "User-agent: *\nAllow: /\nSitemap: https://almanac.example.org/sitemap.xml\n"
-    assert sectioned.text("robots.txt") == "User-agent: *\nAllow: /\nSitemap: https://ledger.example.org/sitemap-index.xml\n"
+    assert flat.text("robots.txt") == "User-agent: *\nAllow: /\nDisallow: /_story-history/\nSitemap: https://almanac.example.org/sitemap.xml\n"
+    assert sectioned.text("robots.txt") == "User-agent: *\nAllow: /\nDisallow: /_story-history/\nSitemap: https://ledger.example.org/sitemap-index.xml\n"
     assert 'name="robots"' not in flat.text("orchids.html")
 
 

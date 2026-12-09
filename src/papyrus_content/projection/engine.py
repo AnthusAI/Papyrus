@@ -29,13 +29,14 @@ from collections.abc import Collection
 import contextlib
 from contextlib import contextmanager
 from urllib.parse import quote
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from ..edge_invalidation import InvalidationCapped
 from ..item_language import is_localization_of
 from .body_cache import BodyCache
 from .lease import ProjectionLease
+from .history_paths import is_history_payload
 from .item_state import (
     ITEM_STATE_PREFIX,
     ItemState,
@@ -247,7 +248,18 @@ def _write_item_pages(
         assets = item_assets(pages)
         if assets:
             _write_static(context, report, assets)
-    _put_pages(context, report, [(key, _marked(context, key, pages[key], versions.get(key)), versions.get(key), None) for key in _page_order(pages)])
+    comparisons, timelines, documents = [], [], []
+    for key in _page_order(pages):
+        version = versions.get(key)
+        write = (key, _marked(context, key, pages[key], version), version, None)
+        if not is_history_payload(key):
+            documents.append(write)
+        elif key.rsplit("/", 1)[-1].startswith("timeline-"):
+            timelines.append(write)
+        else:
+            comparisons.append(write)
+    for batch in (comparisons, timelines, documents):
+        _put_pages(context, report, batch)
 
 
 def _write_listing_pages(
@@ -270,7 +282,7 @@ def _delete_pages(context: ProjectionContext, report: ProjectionReport, keys) ->
 def _guard_deletions(context: ProjectionContext, keys, dropped_items) -> None:
     """Refuse, before any page is written, deletions that look like a wrong site configuration rather than an edit."""
     guard = context.deletion_guard
-    keys = set(keys)
+    keys = {key for key in keys if not is_history_payload(key)}
     dropped = sorted(set(dropped_items))
     if guard is None or not (keys or dropped):
         return
@@ -278,7 +290,8 @@ def _guard_deletions(context: ProjectionContext, keys, dropped_items) -> None:
     stored = sum(
         1
         for entry in context.writer.list()
-        if not entry.key.startswith(STATE_PREFIX) and not is_plugin_runtime_key(entry.key) and projector.owns_page_key(entry.key)
+        if not entry.key.startswith(STATE_PREFIX) and not is_plugin_runtime_key(entry.key)
+        and not is_history_payload(entry.key) and projector.owns_page_key(entry.key)
     )
     if dropped or len(keys) > max(guard.floor, guard.share_limit * stored):
         raise DeletionRefused(keys, dropped, stored)
@@ -286,6 +299,13 @@ def _guard_deletions(context: ProjectionContext, keys, dropped_items) -> None:
 
 def _item_keys(context: ProjectionContext, site: SiteIndex) -> set[str]:
     return {key for summary in site.items for key in context.projector.item_page_paths(summary)}
+
+
+def _history_files(context: ProjectionContext, summary: ItemSummary) -> set[str]:
+    directory = getattr(context.projector, "item_history_directory", None)
+    if directory is None:
+        return set()
+    return {entry.key for entry in context.writer.list(directory(summary)) if is_history_payload(entry.key)}
 
 
 def _canonical_path(projector, key: str) -> str:
@@ -302,10 +322,13 @@ def _request_paths(projector, key: str) -> tuple[str, ...]:
 def _moved_redirects(projector, state: ItemState | None, live_keys: set[str]) -> dict[str, str]:
     if state is None or not state.page_keys or not state.former_page_keys:
         return {}
-    target = _canonical_path(projector, state.page_keys[0])
+    target_key = next((key for key in state.page_keys if not is_history_payload(key)), None)
+    if target_key is None:
+        return {}
+    target = _canonical_path(projector, target_key)
     moved: dict[str, str] = {}
     for former in state.former_page_keys:
-        if former in live_keys:
+        if former in live_keys or is_history_payload(former):
             continue
         for source in _request_paths(projector, former):
             if source != target:
@@ -358,7 +381,7 @@ def _release_redirects_for_new_pages(context: ProjectionContext, report: Project
     store = context.redirect_store
     if store is None:
         return
-    candidates = [source for key in sorted(new_keys) for source in _request_paths(context.projector, key)]
+    candidates = [source for key in sorted(new_keys) if not is_history_payload(key) for source in _request_paths(context.projector, key)]
     if len(candidates) > REDIRECT_LOOKUP_LIMIT:
         present = store.list_all()  # a few list calls cost less than a billed read per path
         shadowing = [source for source in candidates if source in present]
@@ -370,7 +393,8 @@ def _release_redirects_for_new_pages(context: ProjectionContext, report: Project
 
 
 def _finish(context: ProjectionContext, report: ProjectionReport) -> ProjectionReport:
-    touched = [key for key in [*report.written, *report.deleted] if not key.startswith(STATE_PREFIX)]
+    touched = [key for key in [*report.written, *report.deleted]
+               if not key.startswith(STATE_PREFIX) and not is_history_payload(key)]
     own = set(report.item_paths)
     touched.sort(key=lambda key: key not in own)   # the story's own pages first, so a capped purge never leaves them for last (stable: listings keep their order)
     if context.invalidate is not None and touched:
@@ -401,7 +425,7 @@ def _updated_state(previous: ItemState | None, current: ItemSummary, page_keys: 
     return ItemState(
         summary=current,
         page_keys=page_keys,
-        former_page_keys=tuple(dict.fromkeys(key for key in former if key not in page_keys)),
+        former_page_keys=tuple(dict.fromkeys(key for key in former if key not in page_keys and not is_history_payload(key))),
     )
 
 
@@ -527,6 +551,7 @@ def _project_publication(
     dirty, removed, inputs = _listing_difference(projector, site_before, site)
     report.follow_up_item_pages = projector.shared_inputs(site_before) != projector.shared_inputs(site)
     item_pages = projector.item_pages(item, site)
+    previous_history = _history_files(context, current)
     listing_pages = projector.listing_pages(site, dirty) if dirty else {}
     page_keys = tuple(sorted(item_pages))
     state = _updated_state(previous_state, current, page_keys)
@@ -540,7 +565,7 @@ def _project_publication(
         write_registry(context.writer, registry)   # a restored Story's addresses are pages again, not redirects
 
     _write_item_pages(context, report, item_pages, {key: current.version_number for key in item_pages})
-    report.item_paths = list(page_keys)
+    report.item_paths = [key for key in page_keys if not is_history_payload(key)]
     _write_listing_pages(context, report, listing_pages, inputs)
     _apply_redirect_difference(context, report, old_redirects, new_redirects)
     _release_redirects_for_new_pages(
@@ -549,6 +574,8 @@ def _project_publication(
     # Pages go last: an address that moved is already a redirect when its page is removed.
     if previous_state is not None:
         _delete_pages(context, report, set(previous_state.page_keys) - set(page_keys) - set(inputs))
+        previous_history.difference_update(previous_state.page_keys)
+    _delete_pages(context, report, previous_history - set(page_keys))
     _delete_pages(context, report, removed - _item_keys(context, site))
     if report.follow_up_item_pages and not context.defer_follow_up:
         _run_follow_up(context, report, current.item_id)
@@ -579,7 +606,7 @@ def _without_lineage(registry: Registry, lineage_id: str | None) -> Registry:
 
 def _retired_entry(context: ProjectionContext, item_id: str, retirement, state: ItemState | None):
     """The register entry for a retired Story: every address the projection remembers for it and every version that was served."""
-    remembered = [*(state.page_keys if state else ()), *(state.former_page_keys if state else ())]
+    remembered = [key for key in (*state.page_keys, *state.former_page_keys) if not is_history_payload(key)] if state else []
     return entry_for(context.projector, item_id, retirement.lineage_id, retirement.to_lineage, retirement.summaries, remembered)
 
 
@@ -609,6 +636,7 @@ def _project_removal(
         except ProjectionSourceError:
             return
         page_keys = projector.item_page_paths(previous)
+    page_keys = tuple(dict.fromkeys((*page_keys, *sorted(_history_files(context, previous)))))
     site_before = replace_item(site, item_id, previous) if page_keys else site
     dirty, removed, inputs = _listing_difference(projector, site_before, site)
     report.follow_up_item_pages = projector.shared_inputs(site_before) != projector.shared_inputs(site)
@@ -623,14 +651,10 @@ def _project_removal(
         _run_follow_up(context, report, item_id)
     _render_dependents(context, report, site_before, site, item_id)
     _delete_pages(context, report, set(page_keys) - set(inputs))
-    report.item_paths = list(page_keys)
+    report.item_paths = [key for key in page_keys if not is_history_payload(key)]
     _delete_pages(context, report, removed - _item_keys(context, site))
     _apply_redirect_difference(context, report, old_redirects, new_redirects)
-    tombstone = ItemState(
-        summary=previous,
-        page_keys=(),
-        former_page_keys=tuple(dict.fromkeys([*(previous_state.former_page_keys if previous_state else ()), *page_keys])),
-    )
+    tombstone = _updated_state(ItemState(previous, page_keys, previous_state.former_page_keys if previous_state else ()), previous, ())
     if context.keep_state:
         write_item_state(context.writer, tombstone)
     _converge(context, report, site, item_id, tombstone)
@@ -684,19 +708,18 @@ def _converge(
             item = context.source.published_item(item_id)
             if item is not None:
                 pages = projector.item_pages(item, fresh)
+                previous_history = _history_files(context, item.summary)
                 _write_item_pages(context, report, pages, {key: item.summary.version_number for key in pages})
-                report.item_paths = sorted(pages)
+                _delete_pages(context, report, previous_history - set(pages))
+                report.item_paths = sorted(key for key in pages if not is_history_payload(key))
                 state = _updated_state(state, item.summary, tuple(sorted(pages)))
                 if context.keep_state:
                     write_item_state(context.writer, state)
         elif fresh_item is None and used_item is not None:
-            _delete_pages(context, report, set(projector.item_page_paths(used_item)) - set(projector.listing_inputs(fresh)))
+            meant_to_remove = set(projector.item_page_paths(used_item)) | _history_files(context, used_item)
+            _delete_pages(context, report, meant_to_remove - set(projector.listing_inputs(fresh)))
             if state is not None and context.keep_state:
-                state = ItemState(
-                    summary=state.summary,
-                    page_keys=(),
-                    former_page_keys=tuple(dict.fromkeys([*state.former_page_keys, *state.page_keys])),
-                )
+                state = _updated_state(state, state.summary, ())
                 write_item_state(context.writer, state)
         if dirty:
             _write_listing_pages(context, report, projector.listing_pages(fresh, dirty), inputs)
@@ -808,6 +831,12 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
             if remembered.page_keys and not pages:
                 dropped.append(item.summary.item_id)
         states.append(_updated_state(remembered, item.summary, tuple(sorted(pages))))
+    history_root = getattr(projector, "history_root", None)
+    if history_root is not None:
+        refreshed_history = {projector.item_history_directory(state.summary) for state in states}
+        leftovers.update(entry.key for entry in context.writer.list(history_root)
+                         if is_history_payload(entry.key) and entry.key.rsplit("/", 1)[0] + "/" in refreshed_history
+                         and entry.key not in rendered)
     inputs = projector.listing_inputs(site)
     tolerate = getattr(projector, "tolerating_unrenderable", None) if context.tolerate_unrenderable else None
     with (tolerate() if tolerate is not None else contextlib.nullcontext([])) as skipped_by_listings:
@@ -831,7 +860,7 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
         report.redirects_written = len(changed)
         # A path that is a page now never stays a redirect: an entry left by an earlier layout (a basePath that moved
         # back and forth) would otherwise loop with the redirect that points at the page.
-        served = {path for key in (*rendered, *listings) for path in _request_paths(projector, key)}
+        served = {path for key in (*rendered, *listings) if not is_history_payload(key) for path in _request_paths(projector, key)}
         shadowing = sorted(source for source in current if source in served and source not in redirects)
         if shadowing:
             context.redirect_store.delete_all(shadowing)
@@ -859,6 +888,10 @@ def project_item_pages(
     report = ProjectionReport()
     projector = context.projector
     stored = {entry.key: entry.etag for entry in context.writer.list()}
+    history_by_directory: dict[str, set[str]] = {}
+    for key in stored:
+        if is_history_payload(key):
+            history_by_directory.setdefault(key.rsplit("/", 1)[0] + "/", set()).add(key)
     indexed_items = getattr(context.source, "indexed_items", None)
     if indexed_items is not None:
         # The listing data and the kept bodies: no whole-table read of the published rows, and no read per Story whose body is kept.
@@ -873,6 +906,21 @@ def project_item_pages(
         pages = projector.item_pages(item, site)
         different = {key: body for key, body in pages.items() if stored.get(key) != body_etag(_marked(context, key, body, item.summary.version_number))}
         _write_item_pages(context, report, different, {key: item.summary.version_number for key in different})
+        directory = getattr(projector, "item_history_directory", None)
+        if directory is not None:
+            existing = history_by_directory.get(directory(item.summary), set())
+            _delete_pages(context, report, existing - set(pages))
+            history_keys = tuple(sorted(key for key in pages if is_history_payload(key)))
+            if context.keep_state and (existing or history_keys):
+                state = read_item_state(context.writer, item.summary.item_id)
+                if state is None:
+                    write_item_state(context.writer, _updated_state(None, item.summary, tuple(sorted(pages))))
+                else:
+                    formerly_projected = {key for key in state.page_keys if is_history_payload(key)}
+                    _delete_pages(context, report, formerly_projected.intersection(stored) - existing - set(history_keys))
+                    page_keys = tuple(key for key in state.page_keys if not is_history_payload(key)) + history_keys
+                    if page_keys != state.page_keys:
+                        write_item_state(context.writer, replace(state, page_keys=page_keys))
     return _finish(context, report) if finish else report
 
 
@@ -1013,6 +1061,10 @@ def _reconcile(context: ProjectionContext, *, dry_run: bool, only: str | None = 
     report.stale_listings = _stale_listing_keys(context, site)
 
     expected = set(expected_item_keys) | set(projector.listing_inputs(site))
+    history_directory = getattr(projector, "item_history_directory", None)
+    if history_directory is not None:
+        live_history = {history_directory(summary) for summary in site.items}
+        expected.update(key for key in objects if is_history_payload(key) and key.rsplit("/", 1)[0] + "/" in live_history)
     report.orphan_pages = sorted(
         key
         for key in objects
@@ -1146,11 +1198,7 @@ def _remove_items(context: ProjectionContext, item_ids: list[str], site: SiteInd
         if context.keep_state:
             write_item_state(
                 context.writer,
-                ItemState(
-                    summary=state.summary,
-                    page_keys=(),
-                    former_page_keys=tuple(dict.fromkeys([*state.former_page_keys, *state.page_keys])),
-                ),
+                _updated_state(state, state.summary, ()),
             )
     if registry != registry_before:
         write_registry(context.writer, registry)

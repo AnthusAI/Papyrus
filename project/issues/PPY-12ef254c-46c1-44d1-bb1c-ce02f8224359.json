@@ -15,9 +15,22 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ca24854d-0ebe-4632-b2a5-98e85cfb926b",
+      "author": "ryan",
+      "text": "Development projection puts timeline and comparison responses under the site history prefix and generates a robots exclusion for wildcard, Googlebot and Google-Extended groups. Comparisons stay out of the canonical HTML and Markdown. The BDD suite verifies direct historical payload removal after suppression. Public regeneration waits for release approval.",
+      "created_at": "2026-12-09T18:37:46.166220Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    }
+  ],
   "created_at": "2026-12-09T18:10:30.747457Z",
-  "updated_at": "2026-12-09T18:20:54.250567Z",
+  "updated_at": "2026-12-09T18:37:46.166385Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

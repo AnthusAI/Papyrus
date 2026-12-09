@@ -12,6 +12,8 @@ Use a standard Markus include in a story layout. The detailed form presents a ti
 
 Use `::include{kind="spime" mode="summary"}` for a compact timeline, collapsed by default. Add `expanded="true"` or `expanded="false"` to either form to set the initial state explicitly. Individual entries start collapsed. The Updated include renders a date only after a public change later than first publication.
 
+The article page ships the history control. The browser requests the public timeline when the panel opens and requests an individual comparison when its entry opens. Published history responses live under the site's `_story-history/` path. The generated `robots.txt` excludes that path for compliant crawlers while the article and its Markdown twin remain available as usual. History responses use a `no-store` cache policy and are regenerated or removed when the corresponding public history changes.
+
 ```markdown
 ::include{kind="story-updated"}
 ```
