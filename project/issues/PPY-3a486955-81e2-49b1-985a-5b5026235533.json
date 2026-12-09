@@ -1,0 +1,20 @@
+{
+  "id": "PPY-3a486955-81e2-49b1-985a-5b5026235533",
+  "title": "11. MoM: Articles and Posts pages, editions and tag listings",
+  "description": "Replace _story_tier, _stories_rows and STORIES_SHOWN with page.prominent; switch _edition_home and _edition_section; map post tiers to cover, brief and line cards. Gherkin: section order unchanged; a section's slot sizes come from its own Stories, not its rank.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T15:52:04.075348Z",
+  "updated_at": "2026-12-09T15:52:04.075375Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

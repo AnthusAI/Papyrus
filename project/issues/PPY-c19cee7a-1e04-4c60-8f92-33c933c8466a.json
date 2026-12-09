@@ -1,0 +1,20 @@
+{
+  "id": "PPY-c19cee7a-1e04-4c60-8f92-33c933c8466a",
+  "title": "10. MoM: home and section fronts adopt prominence",
+  "description": "MoM card hook maps lead, feature, minimum; every card has a 16:9 image and blurb (PlaceholderArt). home.md uses prominence groups; section.template.md and sync_section_pages.py use streamRows. CSS keeps the 4px rhythm, 75% scale, text floors, no hairlines. Develop with tools/preview_production.py --papyrus-src. MoM Gherkin: section with an in-dwell 5-star, one with only a 4-star, an all-3-star section.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T15:52:03.891943Z",
+  "updated_at": "2026-12-09T15:52:03.891972Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

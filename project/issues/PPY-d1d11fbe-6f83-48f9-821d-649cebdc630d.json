@@ -1,0 +1,20 @@
+{
+  "id": "PPY-d1d11fbe-6f83-48f9-821d-649cebdc630d",
+  "title": "8. Re-render when a dwell window ends or a rating changes the featured set (core)",
+  "description": "story-stars task and stale-listings pass compare order and the featured set. Gherkin: a 4-star whose window ends overnight is corrected by the stale pass and a second pass rewrites nothing; a rating that moves a Story into a feature slot without changing order rewrites the listing pages, no Story page.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T15:52:03.544140Z",
+  "updated_at": "2026-12-09T15:52:03.544179Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
