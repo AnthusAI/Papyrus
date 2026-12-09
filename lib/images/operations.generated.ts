@@ -1577,6 +1577,16 @@ export type AnnouncementsVersionsResult = {
   candidates: Record<string, unknown>[];
   /** The words asked for. */
   text?: string;
+  /** The Delivery's channel. */
+  channel?: string;
+  /** Where the Delivery is: drafted, ready, sending, sent, blocked and so on. */
+  state?: string;
+  /** When it goes out. */
+  releaseAt?: string | null;
+  /** When it locks. */
+  lockAt?: string | null;
+  /** True for an X Delivery whose version is a thread of posts: it is edited with show-thread and save-thread. */
+  thread?: boolean;
 };
 
 /** Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel. */
@@ -1587,6 +1597,8 @@ export type AnnouncementsPreviewInput = {
   version?: number;
   /** Show these words instead, before they are saved. Nothing is saved. */
   text?: string;
+  /** Show this thread instead, before it is saved: each post is text, kind and picture, as save-thread takes them. For a thread Delivery only. Nothing is saved. */
+  posts?: Record<string, unknown>[];
   /** The language the words are written in, so rule files for that language are decided. */
   language?: string;
 };
@@ -1607,6 +1619,8 @@ export type AnnouncementsPreviewResult = {
   passed: boolean;
   /** The guideline layers read. */
   guidelines?: Record<string, unknown>[];
+  /** For a thread: posts (each numbered label N/M with weight, limit, over, picture, checks and passed), checks of the whole (count, link, duplicates, alt), estimate and estimateWords (the cost, or the price that is missing), link and passed. */
+  thread?: Record<string, unknown>;
 };
 
 /** Change or unpin a block a person pinned, as the next version. */

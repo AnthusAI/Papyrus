@@ -5462,6 +5462,34 @@
             "type": "string",
             "minLength": 1,
             "description": "The words asked for."
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Delivery's channel."
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Where the Delivery is: drafted, ready, sending, sent, blocked and so on."
+          },
+          "releaseAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it goes out."
+          },
+          "lockAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it locks."
+          },
+          "thread": {
+            "type": "boolean",
+            "description": "True for an X Delivery whose version is a thread of posts: it is edited with show-thread and save-thread."
           }
         },
         "required": [
@@ -5497,6 +5525,13 @@
             "type": "string",
             "minLength": 1,
             "description": "Show these words instead, before they are saved. Nothing is saved."
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Show this thread instead, before it is saved: each post is text, kind and picture, as save-thread takes them. For a thread Delivery only. Nothing is saved."
           },
           "language": {
             "type": "string",
@@ -5553,6 +5588,10 @@
               "type": "object"
             },
             "description": "The guideline layers read."
+          },
+          "thread": {
+            "type": "object",
+            "description": "For a thread: posts (each numbered label N/M with weight, limit, over, picture, checks and passed), checks of the whole (count, link, duplicates, alt), estimate and estimateWords (the cost, or the price that is missing), link and passed."
           }
         },
         "required": [
