@@ -13,7 +13,7 @@ export type ReviewLine = Marked & { approval: "none" | "soft" | "hard" | string 
 /** What needs a person's eye: Overdue (due, with no attempt), Outcome unknown (an attempt with no answer yet, until Caducus settles it), or a failed check. */
 export type AttentionLine = Marked & { kind: "overdue" | "outcome_unknown" | "check_failed"; since?: string };
 
-export type AttemptLine = Marked & { number: number; at?: string | null; outcome: "started" | "sent" | "refused" | "unknown"; code?: string | null };
+export type AttemptLine = Marked & { number: number; at?: string | null; outcome: "started" | "sent" | "refused" | "unknown"; code?: string | null; postId?: string | null; url?: string | null };
 
 export type DeliveryLine = Marked & {
   id: string;
