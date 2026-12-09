@@ -510,6 +510,11 @@ def publish_item(
         from .story_checklist import mark_published
 
         mark_published(client, lineage_id, actor_label=actor)
+    if not isinstance(client, DryRunClient):
+        # The one place every publish ends in, so no path (the console's, the command line's, a schedule's, an import's) can publish without it.
+        from .localize.auto import request_after_publish
+
+        request_after_publish(client, item_id)
     return PublishResult(True, item_id, published_id, version_number, deleted, public_event_id)
 
 
