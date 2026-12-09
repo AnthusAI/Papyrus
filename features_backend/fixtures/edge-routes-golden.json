@@ -1,0 +1,595 @@
+{
+ "description": "Golden cases for the edge routes. Run by scripts/test-redirect-and-index-function.mjs against amplify/publication/redirect-and-index.js and by src/papyrus_content/edge_routes_test.py against src/papyrus_content/edge_routes.py. A store maps raw paths to targets (the runners key it by store_key, which hashes a key longer than 512 bytes); expect is a redirect or the rewritten uri.",
+ "rules": [
+  {
+   "p": "^/blog/([^/]+)/$",
+   "t": "/articles/$1/",
+   "s": 301,
+   "x": []
+  },
+  {
+   "p": "^/(?!(?:.*/)?index\\.html$)(.+)\\.html$",
+   "t": "/$1/",
+   "s": 301,
+   "x": [
+    "/404.html"
+   ]
+  },
+  {
+   "p": "^/((?:[^/]+/)*[^/.]+)$",
+   "t": "/$1/",
+   "s": 301,
+   "x": [
+    "/404"
+   ]
+  }
+ ],
+ "hashes": {
+  "/articles/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/": "h:8905b67c89ff80be8b0f4e37f8457f91baf94c970debd75702ec8d1e13f063d7",
+  "/zh/文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文/": "h:d46a6829c08c5d760dd5fbb53a1c4cd2c9260bfeb3bd80288279320fb42cf74f"
+ },
+ "cases": [
+  {
+   "name": "id only serves",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "any slug serves the id page",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "another slug serves the id page",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/another-slug-entirely/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "slug index.html serves the id page",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/index.html",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "slug index.md serves the id twin",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/index.md",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "slug.md serves the id twin",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug.md",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "the id page's own twin passes through",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/index.md",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "the id page's own index passes through",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/index.html",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "Accept text/markdown gets index.md for a slug address",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/",
+   "accept": "text/markdown",
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "Accept text/markdown gets index.md for the id address",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/",
+   "accept": "text/markdown",
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "a language prefix and a translated segment match by shape",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/es/articulos/0a1b2c3d/otro-titulo/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/es/articulos/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "a translated slug.md serves the id twin",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/es/articulos/0a1b2c3d/otro-titulo.md",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/es/articulos/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "no base at all",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/0a1b2c3d/x/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "a retired id redirects for any slug",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/",
+   "accept": null,
+   "store": {
+    "/old-post/": "/articles/0a1b2c3d/new-post/",
+    "/articles/0a1b2c3d/": "/articles/ffffffff/merged/",
+    "/articles/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/": "/articles/short/"
+   },
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/ffffffff/merged/"
+    }
+   }
+  },
+  {
+   "name": "a retired id redirects for another slug",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/other/",
+   "accept": null,
+   "store": {
+    "/old-post/": "/articles/0a1b2c3d/new-post/",
+    "/articles/0a1b2c3d/": "/articles/ffffffff/merged/",
+    "/articles/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/": "/articles/short/"
+   },
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/ffffffff/merged/"
+    }
+   }
+  },
+  {
+   "name": "a retired id's twin redirects through its normalised path",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/other.md",
+   "accept": null,
+   "store": {
+    "/articles/0a1b2c3d/index.md": "/articles/ffffffff/merged/"
+   },
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/ffffffff/merged/"
+    }
+   }
+  },
+  {
+   "name": "a retired id redirects at its own address",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/",
+   "accept": null,
+   "store": {
+    "/old-post/": "/articles/0a1b2c3d/new-post/",
+    "/articles/0a1b2c3d/": "/articles/ffffffff/merged/",
+    "/articles/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/": "/articles/short/"
+   },
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/ffffffff/merged/"
+    }
+   }
+  },
+  {
+   "name": "an old address redirects first",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/old-post/",
+   "accept": null,
+   "store": {
+    "/old-post/": "/articles/0a1b2c3d/new-post/",
+    "/articles/0a1b2c3d/": "/articles/ffffffff/merged/",
+    "/articles/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/": "/articles/short/"
+   },
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/0a1b2c3d/new-post/"
+    }
+   }
+  },
+  {
+   "name": "the raw address's own entry wins over the id entry",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/old-slug/",
+   "accept": null,
+   "store": {
+    "/articles/0a1b2c3d/old-slug/": "/articles/zzz/",
+    "/articles/0a1b2c3d/": "/articles/ffffffff/merged/"
+   },
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/zzz/"
+    }
+   }
+  },
+  {
+   "name": "a missing trailing slash on a slug address still 301s",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/0a1b2c3d/any-slug/"
+    }
+   }
+  },
+  {
+   "name": "a missing trailing slash on the id address still 301s",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/0a1b2c3d/"
+    }
+   }
+  },
+  {
+   "name": "a pattern rule still applies",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/blog/hello/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/hello/"
+    }
+   }
+  },
+  {
+   "name": "a slug that is not an id is untouched",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/hello/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/hello/index.html"
+   }
+  },
+  {
+   "name": "uppercase hex is not an id",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0A1B2C3D/x/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0A1B2C3D/x/index.html"
+   }
+  },
+  {
+   "name": "seven hex characters is not an id",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3/x/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3/x/index.html"
+   }
+  },
+  {
+   "name": "nine hex characters is not an id",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d4/x/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d4/x/index.html"
+   }
+  },
+  {
+   "name": "two segments after the id is not an id route",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/a/b/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/a/b/index.html"
+   }
+  },
+  {
+   "name": "a page number that looks like an id has no slug",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/page/12345678/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/page/12345678/index.html"
+   }
+  },
+  {
+   "name": "flag off: a slug address is just a path",
+   "flags": {
+    "storyAddressId": false,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/any-slug/index.html"
+   }
+  },
+  {
+   "name": "flag off: the directory twin rule applies as before",
+   "flags": {
+    "storyAddressId": false,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug.md",
+   "accept": null,
+   "store": {},
+   "expect": {
+    "uri": "/articles/0a1b2c3d/any-slug/index.md"
+   }
+  },
+  {
+   "name": "flag off: only the raw address is looked up",
+   "flags": {
+    "storyAddressId": false,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/",
+   "accept": null,
+   "store": {
+    "/articles/0a1b2c3d/": "/articles/ffffffff/merged/",
+    "/articles/0a1b2c3d/any-slug/": "/articles/zzz/"
+   },
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/zzz/"
+    }
+   }
+  },
+  {
+   "name": "flag off: a retired id entry is not consulted for a slug",
+   "flags": {
+    "storyAddressId": false,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/",
+   "accept": null,
+   "store": {
+    "/articles/0a1b2c3d/": "/articles/ffffffff/merged/"
+   },
+   "expect": {
+    "uri": "/articles/0a1b2c3d/any-slug/index.html"
+   }
+  },
+  {
+   "name": "a long key is looked up hashed",
+   "flags": {
+    "storyAddressId": false,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/",
+   "accept": null,
+   "store": {
+    "/old-post/": "/articles/0a1b2c3d/new-post/",
+    "/articles/0a1b2c3d/": "/articles/ffffffff/merged/",
+    "/articles/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/": "/articles/short/"
+   },
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/short/"
+    }
+   }
+  },
+  {
+   "name": "a long multi-byte key is hashed by its UTF-8 bytes",
+   "flags": {
+    "storyAddressId": false,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/zh/文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文/",
+   "accept": null,
+   "store": {
+    "/zh/文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文文/": "/zh/short/"
+   },
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/zh/short/"
+    }
+   }
+  },
+  {
+   "name": "a long path with no entry serves",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/",
+   "accept": null,
+   "store": {
+    "/old-post/": "/articles/0a1b2c3d/new-post/",
+    "/articles/0a1b2c3d/": "/articles/ffffffff/merged/",
+    "/articles/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/": "/articles/short/"
+   },
+   "expect": {
+    "uri": "/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/index.html"
+   }
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "PPY-d7624a2e-a24c-4966-ac30-dc2fbb7eeed9",
+  "title": "URL 9. No-growth proof",
+  "description": "Slug edit writes 0 redirects and deletes 0 pages; 10 edits leave redirectStoreCount unchanged. (PPY-461dbb)",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T18:17:07.443787Z",
+  "updated_at": "2026-12-09T18:17:07.443814Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

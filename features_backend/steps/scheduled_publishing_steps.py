@@ -27,7 +27,7 @@ from papyrus_content.story_reporting import story_versions  # noqa: E402
 from papyrus_content import story_schedule  # noqa: E402
 from papyrus_content.story_reporting import save_story_version  # noqa: E402
 from papyrus_content.story_schedule import BLOCKED_MESSAGE, Caller  # noqa: E402
-from papyrus_content.story_signals_mcp import call_story_signal_tool  # noqa: E402
+from papyrus_content.story_schedule import call_remote_operation  # noqa: E402
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient  # noqa: E402
 from procedures.newsroom.tests.incremental_site import Site, add_item  # noqa: E402
 from procedures.newsroom.tests.schedule_support import LINEAGE, Clock, FakeLockTable, FakeScheduler, SiteClient, new_story, service_for  # noqa: E402
@@ -634,12 +634,12 @@ def _tool_schedules(context, at) -> None:
     w.story()
     session = SiteClient(w.client, w.service)
     context.session = session
-    context.tool_answer = call_story_signal_tool("stories_schedule", {"storyLineageId": LINEAGE, "at": at}, session)
+    context.tool_answer = call_remote_operation(session, "schedule", {"storyLineageId": LINEAGE, "at": at})
 
 
 @then("the stories_schedule_list tool lists it as scheduled")
 def _tool_lists(context) -> None:
-    listed = call_story_signal_tool("stories_schedule_list", {"storyLineageId": LINEAGE}, context.session)
+    listed = call_remote_operation(context.session, "schedule_list", {"storyLineageId": LINEAGE})
     assert [entry["state"] for entry in listed["schedules"]] == ["scheduled"], listed
 
 
@@ -687,7 +687,7 @@ def _tool_suggests(context) -> None:
     w = world(context)
     w.story()
     context.session = SiteClient(w.client, w.service)
-    context.tool_answer = call_story_signal_tool("stories_schedule_suggest", {}, context.session)
+    context.tool_answer = call_remote_operation(context.session, "schedule_suggest", {})
 
 
 def _answer_of(w: World) -> dict:

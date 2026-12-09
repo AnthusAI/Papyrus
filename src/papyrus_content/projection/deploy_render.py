@@ -45,6 +45,8 @@ class DeployRenderReport:
             "deleted": len(self.render.deleted) + len(self.superseded_removed),
             "supersededRemoved": len(self.superseded_removed),
             "redirectsWritten": self.render.redirects_written,
+            "redirectStoreCount": self.render.redirect_store_count,
+            "legacySources": self.render.legacy_sources,
             "errors": [*self.render.errors, *self.drift.errors],
             "unrenderable": self.render.unrenderable[:LISTED_KEYS_LIMIT],
             "drift": {

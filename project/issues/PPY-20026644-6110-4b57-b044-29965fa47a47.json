@@ -1,0 +1,38 @@
+{
+  "id": "PPY-20026644-6110-4b57-b044-29965fa47a47",
+  "title": "Show optional timestamped citation checks with supporting quotes in the spime",
+  "description": "As a reader, I want to see when an eligible version's citations were checked and what evidence the checker used so I can assess the link between a passage and its source.\n\n## Approach\nUse the existing version metadata citationCheck record, its checkedAt timestamp, version ID, and digest of the text and citations. Add one independent site-wide opt-in, default off. In Full, put the check at its recorded time in the timeline. In Published revisions, attach it to the applicable published version and show the actual check time there, preserving the timeline's first-publication boundary. Load the supporting passages, source links and short public excerpts on expansion. Expose public-safe checker attribution when available. Apply the same version eligibility and suppression as the associated comparison. Keep internal notes and source captures private. Deduplicate checks inherited by identical wording and citations, retaining the original timestamp. Leave the public Updated date unchanged. The initial scope is retained passing citation checks.\n\n```gherkin\nFeature: Public citation evidence in the spime\n  Scenario: A site opts in to timestamped citation checks\n    Given an eligible version has a passing citation check for its text and citations\n    And the site has enabled public citation checks and Full story spimes\n    When a reader loads its history\n    Then the timeline dates the check at its recorded time\n    When the reader opens the check\n    Then the reader can match each checked passage to its public source and supporting excerpt\n    And the article's Updated date remains the time of its last public change\n\n  Scenario: Published revisions preserves its publication boundary\n    Given a site has enabled checks and Published revisions\n    When a checked version goes live\n    Then the fact check appears within the eligible publication entry with its recorded time\n    And the timeline begins at first publication\n\n  Scenario: A record is ineligible for public display\n    Given a site has checks off, or a check belongs to a private, suppressed, or since-changed version\n    When the reader loads the current story history or its direct detail response\n    Then those check details remain private\n```\n\nVerify the seven passages and eight sources in the retained Explainable Journalism check. A published excerpt must carry the same restrictions as the associated story version.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-719a02d2-e49c-4b09-8493-1d87f62ef45f",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-5c528967-12ab-46c3-9d7d-5506a3e2d92c",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-12ef254c-46c1-44d1-bb1c-ce02f8224359",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-09T18:10:30.747517Z",
+  "updated_at": "2026-12-09T18:10:47.911547Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

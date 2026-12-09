@@ -1,0 +1,582 @@
+"""A Story addressed by a stable id (features_backend/site/story-id-addresses.feature).
+
+A synthetic site in a temporary directory: the in-memory fake CMS, the standard projector built from a written projection.json and interface strings,
+and a recording store that also notes every redirect it is given, so a scenario can say which came first. Nothing reaches AWS and no model runs."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sys
+import tempfile
+import threading
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from unittest import mock
+
+from behave import given, then, when
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom" / "tests"):
+    if str(entry) not in sys.path:
+        sys.path.insert(0, str(entry))
+
+from papyrus_content.item_language import localization_lineage_id  # noqa: E402
+from papyrus_content.projection.deploy_render import deploy_render  # noqa: E402
+from papyrus_content.projection.engine import DeletionGuard, DeletionRefused, ProjectionContext, project, project_all  # noqa: E402
+from papyrus_content.projection.item_state import read_item_state  # noqa: E402
+from papyrus_content.projection.source import PublishedContentSource  # noqa: E402
+from papyrus_content.projection.standard.projector import StandardMarkusProjector  # noqa: E402
+from papyrus_content import public_id_claims  # noqa: E402
+from papyrus_content.publishing import ItemFields, PublishError, project_item_to_published, publish_item, save_item  # noqa: E402
+from papyrus_content.story_public_id import PublicIdError  # noqa: E402
+from fake_client import FakeAuthoringClient  # noqa: E402
+from incremental_site import FakeRedirectStore  # noqa: E402
+from projection_fixtures import RecordingWriter  # noqa: E402
+
+ORIGIN = "https://machines.example.test"
+STRINGS = {
+    "en": {"language.name": "English", "switcherLabel": "Language", "skipToMain": "Skip to main content"},
+    "es-419": {"language.name": "Español", "site.name": "Máquinas Sobre Máquinas", "seo.defaultImage": "/assets/share/default-es.png", "seo.defaultImageAlt": "Máquinas, en mayúsculas blancas sobre azul marino.", "switcherLabel": "Idioma", "skipToMain": "Saltar al contenido principal", "home.label": "Inicio", "listing.pageSuffix": " — página {page}",
+               "site.description": "Máquinas que escriben sobre máquinas.", "section.articles.label": "Artículos", "section.type:article.label": "Artículos",
+               "translation.label": "Traducido por IA del {original}", "translation.original": "original en inglés",
+               "listing.untranslated": "Todavía no hay traducciones aquí. Lee el {original}.", "listing.untranslatedOriginal": "índice en inglés",
+               "notFound.title": "Página no encontrada", "notFound.heading": "Página no encontrada", "notFound.text": "Esa página no está aquí.", "notFound.back": "Volver al inicio"},
+}
+LANGUAGES = {"primary": "en", "enabled": ["en", "es-419"], "prefixes": {"es-419": "es"}, "public": ["en", "es-419"]}
+NOW = "2026-11-13T00:00:00Z"
+
+
+def public_id(lineage: str) -> str:
+    """The id the specification promises: the first eight hex characters of the SHA-256 of the language group's text."""
+    return hashlib.sha256(lineage.encode("utf-8")).hexdigest()[:8]
+
+
+class OrderedRedirects(FakeRedirectStore):
+    """The redirect store, noting each redirect it is given in the order of the page store's own operations."""
+
+    def __init__(self, store: RecordingWriter) -> None:
+        super().__init__()
+        self._store = store
+
+    def put_all(self, redirects: dict[str, str]) -> None:
+        for source in redirects:
+            self._store.operations.append(("redirect", source))
+        super().put_all(redirects)
+
+
+class IdSite:
+    def __init__(self, work: Path, address: str | None) -> None:
+        self.work = work
+        self.address = address
+        self.client = FakeAuthoringClient()
+        self.store = RecordingWriter(work / "site")
+        self.redirects = OrderedRedirects(self.store)
+        self.extra_pages: list[dict] = []
+        self.context: ProjectionContext | None = None
+        self.guard: DeletionGuard | None = None
+        self.versions: dict[str, int] = {}
+
+    def build(self, address: str | None = "unchanged") -> None:
+        """Write the site's settings and make a projector from them; the stores and the CMS stay as they are."""
+        if address != "unchanged":
+            self.address = address
+        static = self.work / "web"
+        (static / "strings").mkdir(parents=True, exist_ok=True)
+        urls: dict = {"style": "directory", "types": {"article": {"base": "articles", "label": "Articles"}}}
+        if self.address is not None:
+            urls["storyAddress"] = self.address
+        projection = {
+            "site": {"name": "Machines on Machines", "description": "Machines writing about machines.", "productionUrl": ORIGIN, "language": "en"},
+            "urls": urls,
+            "sitemap": {"style": "index"},
+            "environment": {"guard": False},
+            "seo": {"defaultImage": "/assets/share/default.png", "defaultImageAlt": "Machines on Machines, in white capitals on navy."},
+        }
+        if self.extra_pages:
+            projection["pages"] = self.extra_pages
+        (static / "projection.json").write_text(json.dumps(projection), encoding="utf-8")
+        for tag, strings in STRINGS.items():
+            (static / "strings" / f"{tag}.json").write_text(json.dumps(strings, ensure_ascii=False), encoding="utf-8")
+        self.client.tables.setdefault("EditorialCheckSettings", {})["settings"] = {"id": "settings", "settings": json.dumps({"languages": LANGUAGES})}
+        projector = StandardMarkusProjector.from_static_directory(static, environ={})
+        self.context = ProjectionContext(
+            source=PublishedContentSource(self.client), projector=projector, writer=self.store, redirect_store=self.redirects, deletion_guard=self.guard
+        )
+
+    def publish(self, item_id: str, *, lineage: str, slug: str, title: str, language: str = "en", group: str | None = None, aliases=(), pinned: str | None = None) -> None:
+        self.versions[lineage] = self.versions.get(lineage, 0) + 1
+        metadata = {"frontMatterYaml": f"title: {json.dumps(title)}\ndate: '2026-11-01'\ndescription: {json.dumps(title)}\n"}
+        if pinned:
+            metadata["publicId"] = pinned
+        item = {"id": item_id, "lineageId": lineage, "type": "article", "slug": slug, "section": None, "title": title, "status": "published", "aliases": list(aliases),
+                "language": language, "languageGroupId": group or lineage, "contentHash": f"{slug}-{language}-{self.versions[lineage]}",
+                "metadata": metadata, "bodyMarkus": f"{title}.\n"}
+        self.client.tables.setdefault("Item", {})[item_id] = item
+        published, _media = project_item_to_published(item, [], published_at=NOW, version_published_at=NOW, version_published_by="t", version_number=self.versions[lineage])
+        self.client.tables.setdefault("PublishedItem", {})[published["id"]] = published
+
+    def project(self, item_id: str):
+        report = project(self.context, item_id)
+        assert report.ok, report.errors
+        return report
+
+    def text(self, key: str) -> str:
+        return (self.work / "site" / key).read_text(encoding="utf-8")
+
+    def exists(self, key: str) -> bool:
+        return (self.work / "site" / key).is_file()
+
+    def keys(self) -> list[str]:
+        root = self.work / "site"
+        return sorted(path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file())
+
+
+def _site(context) -> IdSite:
+    return context.id_site
+
+
+def _start(context, address: str | None) -> None:
+    work = tempfile.TemporaryDirectory()
+    context.add_cleanup(work.cleanup)
+    context.id_site = IdSite(Path(work.name), address)
+    context.refusal = None
+
+
+def _attempt(context, action) -> None:
+    context.refusal = None
+    context.operations_before = len(_site(context).store.operations)
+    try:
+        action()
+    except (PublicIdError, ValueError, DeletionRefused, PublishError) as refusal:
+        context.refusal = refusal
+
+
+def _built(context) -> IdSite:
+    site = _site(context)
+    if site.context is None:
+        site.build()
+    return site
+
+
+@given("a site that writes in English and Latin American Spanish, whose Stories are addressed by id")
+def step_id_site(context):
+    _start(context, "id")
+
+
+@given("a site that writes in English and Latin American Spanish, whose Stories are addressed by slug")
+def step_slug_site(context):
+    _start(context, "slug")
+
+
+@given("a site that writes in English and Latin American Spanish and does not say how its Stories are addressed")
+def step_unsaid_site(context):
+    _start(context, None)
+
+
+@given('the English article "{slug}" is published')
+@when('the English article "{slug}" is published')
+def step_english(context, slug):
+    site = _built(context)
+    site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}")
+    site.project(f"{slug}-v1")
+
+
+@given('the English article "{slug}" is published with the alias "{alias}"')
+def step_english_alias(context, slug, alias):
+    site = _built(context)
+    site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}", aliases=[alias])
+    site.project(f"{slug}-v1")
+
+
+@given('the English article "{slug}" is published with its public id pinned to "{pinned}"')
+def step_english_pinned(context, slug, pinned):
+    site = _built(context)
+    site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}", pinned=pinned)
+    site.project(f"{slug}-v1")
+
+
+@when('an attempt is made to publish the English article "{slug}" as a plain Story')
+def step_attempt_english(context, slug):
+    site = _built(context)
+
+    def publish():
+        site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}")
+        site.project(f"{slug}-v1")
+
+    _attempt(context, publish)
+
+
+@when('an attempt is made to publish the English article "{slug}" with its public id pinned to "{pinned}"')
+def step_attempt_pinned(context, slug, pinned):
+    site = _built(context)
+
+    def publish():
+        site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}", pinned=pinned)
+        site.project(f"{slug}-v1")
+
+    _attempt(context, publish)
+
+
+@given('the English articles "{first}" to "{last}" are published')
+def step_many(context, first, last):
+    site = _built(context)
+    low, high = int(first.rsplit("-", 1)[1]), int(last.rsplit("-", 1)[1])
+    for number in range(low, high + 1):
+        slug = f"story-{number:02d}"
+        site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}")
+        site.project(f"{slug}-v1")
+
+
+@given('its Spanish edition "{slug}" is published')
+@when('its Spanish edition "{slug}" is published')
+def step_spanish(context, slug):
+    site = _built(context)
+    lineage = localization_lineage_id("the-sound", "es-419")
+    site.publish(f"{lineage}-v1", lineage=lineage, slug=slug, title=f"Sobre {slug}", language="es-419", group="the-sound")
+    site.project(f"{lineage}-v1")
+
+
+@given('the English article "{slug}" is renamed to "{new_slug}"')
+@when('the English article "{slug}" is renamed to "{new_slug}"')
+@when('the English article "{slug}" is published again with the slug "{new_slug}"')
+def step_rename(context, slug, new_slug):
+    site = _built(context)
+    site.publish(f"{slug}-v1", lineage=slug, slug=new_slug, title=f"About {new_slug}")
+    context.last_report = site.project(f"{slug}-v1")
+    context.redirects_before_edit = dict(site.redirects.mapping)
+
+
+@given("the site is deployed with a deletion guard")
+def step_guard(context):
+    site = _site(context)
+    site.guard = DeletionGuard()
+    site.build()
+
+
+@when('the site now addresses its Stories by "{address}"')
+def step_switch(context, address):
+    site = _site(context)
+    site.guard = DeletionGuard()
+    site.build(address)
+    context.state_before_switch = {}
+    _attempt(context, lambda: setattr(context, "deploy", deploy_render(site.context)))
+
+
+@when('the site is deployed with the address setting "{address}"')
+def step_bad_setting(context, address):
+    site = _site(context)
+    _attempt(context, lambda: site.build(address))
+
+
+@given('the site has an authored page at "{path}"')
+def step_authored_page(context, path):
+    site = _site(context)
+    static = site.work / "web" / "pages"
+    static.mkdir(parents=True, exist_ok=True)
+    (static / "extra.md").write_text("Nothing to see here.\n", encoding="utf-8")
+    site.extra_pages.append({"id": "extra", "path": path, "title": "Extra", "description": "An authored page.", "source": "pages/extra.md"})
+    site.work.joinpath("web").mkdir(exist_ok=True)
+
+
+@when("the site is projected with its authored page")
+def step_project_site(context):
+    site = _site(context)
+    site.build()
+    _attempt(context, lambda: project_all(site.context))
+
+
+# ------------------------------------------------------------------ publishing
+
+
+def _fields(slug: str, pinned: str | None) -> ItemFields:
+    return ItemFields(type="article", slug=slug, section=None, front_matter_yaml=f"title: {slug}\ndate: '2026-11-01'\n", body_markus=f"{slug}.\n", aliases=[],
+                      id=f"draft-{slug}", metadata={"publicId": pinned} if pinned else None)
+
+
+@when('an editor publishes the article "{slug}" pinning its public id to "{pinned}"')
+def step_editor_publishes(context, slug, pinned):
+    site = _site(context)
+
+    def publish():
+        save_item(site.client, _fields(slug, pinned), actor="editor", now=NOW)
+        publish_item(site.client, f"draft-{slug}", actor="editor", now=NOW)
+
+    _attempt(context, publish)
+
+
+@given('the English article "{slug}" is published through the publish entry point')
+def step_english_through_publish(context, slug):
+    site = _site(context)
+    save_item(site.client, ItemFields(type="article", slug=slug, section=None, front_matter_yaml=f"title: {slug}\ndate: '2026-11-01'\n", body_markus=f"{slug}.\n",
+                                      aliases=[], id=slug), actor="editor", now=NOW)
+    publish_item(site.client, slug, actor="editor", now=NOW)
+
+
+@when('an editor publishes the article "{slug}" again pinning its public id to "{pinned}"')
+def step_editor_republishes(context, slug, pinned):
+    site = _site(context)
+
+    def publish():
+        save_item(site.client, _fields(slug, pinned), actor="editor", now=NOW)
+        publish_item(site.client, f"draft-{slug}", actor="editor", now=NOW)
+
+    _attempt(context, publish)
+
+
+@then("the id publish succeeded")
+def step_publish_succeeded(context):
+    assert context.refusal is None, repr(context.refusal)
+
+
+@then('the id "{free}" is free and the id "{taken}" belongs to the article "{slug}"')
+def step_ids_moved(context, free, taken, slug):
+    claims = _site(context).client.tables.get("PublicIdClaim", {})
+    assert free not in claims, claims
+    assert claims[taken]["languageGroupId"] == f"draft-{slug}", claims
+
+
+@when('two editors publish the articles "{first}" and "{second}" pinning the public id "{pinned}" at the same moment')
+def step_race(context, first, second, pinned):
+    site = _site(context)
+    client = site.client
+    start = threading.Barrier(2, timeout=10)
+    lock = threading.Lock()
+    original = client.create_record_if_absent
+
+    def at_the_same_moment(model_name, payload):
+        start.wait()   # both writers are at the conditional create before either performs it
+        with lock:
+            return original(model_name, payload)
+
+    context.race = {}
+
+    def publish(slug):
+        try:
+            publish_item(client, f"draft-{slug}", actor="editor", now=NOW)
+            context.race[slug] = None
+        except PublishError as refusal:
+            context.race[slug] = refusal.code
+
+    for slug in (first, second):
+        save_item(client, _fields(slug, pinned), actor="editor", now=NOW)
+    with mock.patch.object(client, "create_record_if_absent", at_the_same_moment):
+        workers = [threading.Thread(target=publish, args=(slug,)) for slug in (first, second)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=20)
+
+
+@then("exactly one of the two is published and the other is refused as public-id-taken")
+def step_race_outcome(context):
+    outcomes = sorted(str(code) for code in context.race.values())
+    assert outcomes == ["None", "public-id-taken"], context.race
+    assert len(_site(context).client.tables.get("PublicIdClaim", {})) == 1
+
+
+@given('the English articles "{first}" and "{second}" are published holding the same pinned id "{pinned}" with no claims')
+def step_clashing_rows(context, first, second, pinned):
+    site = _built(context)
+    for slug in (first, second):
+        site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}", pinned=pinned)
+
+
+@given('the English article "{slug}" is published with no claim')
+def step_row_without_claim(context, slug):
+    _built(context).publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}")
+
+
+@when("the public id claims backfill runs")
+def step_backfill(context):
+    client = _site(context).client
+    out = StringIO()
+    context.backfill_status = 0
+    with mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(client, None)), \
+            mock.patch("papyrus_content.operator_errors.require_operator_lane"), redirect_stdout(out):
+        try:
+            public_id_claims.backfill_public_id_claims([])
+        except SystemExit as stop:
+            context.backfill_status = int(stop.code or 0)
+    context.backfill_out = out.getvalue()
+
+
+@then('it claimed {claimed:d} ids, reported {clashes:d} clash naming "{pinned}", and exited with status {status:d}')
+def step_backfill_outcome(context, claimed, clashes, pinned, status):
+    summary = context.backfill_out.splitlines()[0]
+    assert f"{claimed} claimed" in summary and f"{clashes} clashes" in summary, context.backfill_out
+    assert any(line.split("\t")[1:3] == ["clash", pinned] for line in context.backfill_out.splitlines()), context.backfill_out
+    assert context.backfill_status == status, (context.backfill_status, context.backfill_out)
+
+
+# ------------------------------------------------------------------ what is stored
+
+
+@then('the id site stores the page "{key}"')
+def step_stores(context, key):
+    assert _site(context).exists(key), f"{key} is not stored; the store has {_site(context).keys()}"
+
+
+@then('the id site no longer stores the page "{key}"')
+def step_no_longer_stores(context, key):
+    assert not _site(context).exists(key), f"{key} is still stored"
+
+
+@then('the id site stores the pages "{first}" and "{second}"')
+def step_stores_two(context, first, second):
+    for key in (first, second):
+        assert _site(context).exists(key), f"{key} is not stored; the store has {_site(context).keys()}"
+
+
+@then('no stored page of the article "{slug}" has its slug in its key')
+def step_no_slug_key(context, slug):
+    found = [key for key in _site(context).keys() if f"/{slug}/" in key or key.endswith(f"/{slug}.html")]
+    assert not found, found
+
+
+@then('the id site page "{key}" is canonical to "{path}"')
+def step_canonical(context, key, path):
+    html = _site(context).text(key)
+    canonical = re.search(r'<link rel="canonical" href="([^"]+)">', html).group(1)
+    assert canonical == ORIGIN + path, canonical
+
+
+@then('the id site page "{key}" lists hreflang "{tag}" at "{path}"')
+def step_hreflang(context, key, tag, path):
+    html = _site(context).text(key)
+    found = dict(re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">', html))
+    assert found.get(tag) == ORIGIN + path, found
+
+
+@then('an id site sitemap lists "{path}"')
+def step_sitemap_lists(context, path):
+    site = _site(context)
+    locations = [loc for key in site.keys() if key.endswith(".xml") and "sitemap" in key for loc in re.findall(r"<loc>([^<]+)</loc>", site.text(key))]
+    assert ORIGIN + path in locations, locations
+
+
+@then('no id site sitemap lists "{path}"')
+def step_sitemap_omits(context, path):
+    site = _site(context)
+    locations = [loc for key in site.keys() if key.endswith(".xml") and "sitemap" in key for loc in re.findall(r"<loc>([^<]+)</loc>", site.text(key))]
+    assert ORIGIN + path not in locations, path
+
+
+@then('the id site page "{key}" links to "{path}"')
+def step_links_to(context, key, path):
+    assert f'href="{path}"' in _site(context).text(key), path
+
+
+@then('the id site page "{key}" does not link to "{path}"')
+def step_does_not_link(context, key, path):
+    assert f'href="{path}"' not in _site(context).text(key), path
+
+
+@then('the old address "{source}" is sent to "{target}"')
+def step_redirect(context, source, target):
+    assert _site(context).redirects.mapping.get(source) == target, (source, _site(context).redirects.mapping.get(source))
+
+
+@then('the redirect store has no entry for "{source}"')
+def step_no_redirect(context, source):
+    assert source not in _site(context).redirects.mapping, source
+
+
+@then("no old address needs more than one hop")
+def step_one_hop(context):
+    mapping = _site(context).redirects.mapping
+    chained = {source: target for source, target in mapping.items() if target in mapping}
+    assert not chained, chained
+
+
+@then('the redirect for "{source}" was put before the page "{key}" was deleted')
+def step_order(context, source, key):
+    operations = _site(context).store.operations
+    put = operations.index(("redirect", source))
+    deleted = operations.index(("delete", key))
+    assert put < deleted, (put, deleted)
+
+
+# ------------------------------------------------------------------ refusals and the report
+
+
+@then("the id projection is refused naming both Stories and the public id")
+def step_refused_naming(context):
+    assert isinstance(context.refusal, PublicIdError), repr(context.refusal)
+    message = str(context.refusal)
+    for needle in ("the-sound", "the-other", "8100ac59", "metadata.publicId"):
+        assert needle in message, message
+
+
+@then("the id projection is refused saying the id is also a slug")
+def step_refused_slug(context):
+    assert isinstance(context.refusal, PublicIdError) and "also the slug" in str(context.refusal), repr(context.refusal)
+
+
+@then('the id projection is refused naming the page "{key}"')
+def step_refused_page(context, key):
+    assert isinstance(context.refusal, ValueError) and key in str(context.refusal), repr(context.refusal)
+
+
+@then("the refused id projection wrote no page")
+def step_nothing_written(context):
+    site = _site(context)
+    assert not [op for op in site.store.operations[context.operations_before:] if op[0] in ("put", "delete")], site.store.operations[context.operations_before:]
+
+
+@then('the settings are refused saying urls.storyAddress is "slug" or "id"')
+def step_bad_value(context):
+    message = str(context.refusal)
+    assert "urls.storyAddress" in message and "slug" in message and "id" in message, message
+
+
+@then("the id publish is refused as {code}")
+def step_publish_refused(context, code):
+    assert isinstance(context.refusal, PublishError) and context.refusal.code == code, repr(context.refusal)
+
+
+@then('the deploy render reports {count:d} legacy sources and a redirect store of {stored:d} entries')
+def step_report(context, count, stored):
+    report = context.deploy.to_dict()
+    assert report["legacySources"] == count and report["redirectStoreCount"] == stored, report
+    assert report["redirectStoreCount"] == len(_site(context).redirects.mapping), (report, len(_site(context).redirects.mapping))
+
+
+@then("the edit wrote no redirect and deleted no page")
+def step_edit_wrote_nothing(context):
+    site = _site(context)
+    report = context.last_report
+    assert report.redirects_written == 0 and report.redirects_deleted == 0, (report.redirects_written, report.redirects_deleted)
+    assert report.deleted == [], report.deleted
+    assert site.redirects.mapping == context.redirects_before_edit
+
+
+@then('the stored state of "{item_id}" remembers no former page')
+def step_no_former(context, item_id):
+    state = read_item_state(_site(context).store, item_id)
+    assert state.former_page_keys == (), state.former_page_keys
+
+
+@then('the stored state of "{item_id}" remembers {count:d} former pages')
+def step_former_count(context, item_id, count):
+    state = read_item_state(_site(context).store, item_id)
+    assert len(state.former_page_keys) == count, state.former_page_keys
+
+
+@then("every stored page of the site is the same as for a site that names no address")
+def step_same_as_unsaid(context):
+    site = _site(context)
+    work = tempfile.TemporaryDirectory()
+    context.add_cleanup(work.cleanup)
+    project_all(site.context)
+    other = IdSite(Path(work.name), None)
+    other.build()
+    for item_id in ("the-sound-v1", "the-other-v1"):
+        row = site.client.tables["Item"][item_id]
+        other.publish(item_id, lineage=row["lineageId"], slug=row["slug"], title=row["title"])
+    project_all(other.context)
+    mine = {key: site.text(key) for key in site.keys()}
+    theirs = {key: other.text(key) for key in other.keys()}
+    assert mine == theirs and mine, sorted(set(mine) ^ set(theirs))

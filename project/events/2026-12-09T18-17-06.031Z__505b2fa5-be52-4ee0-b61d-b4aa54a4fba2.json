@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "505b2fa5-be52-4ee0-b61d-b4aa54a4fba2",
+  "issue_id": "PPY-d2b37e65-4f0b-4b97-a83d-b6556c42e890",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:17:06.031Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "URL 2. urls.storyAddress id: URL policy, entry.url, canonical and redirect targets",
+    "description": "projection.json urls.storyAddress id (validated in Python and redirect-rules.ts). item_key uses the id; item_url adds the slug; entry.url, canonical_path, alias/retired/moved targets use /<base>/<id>/<slug>/. Root-relative links only on Story pages. Gherkin: stored at articles/<id>/index.html; canonical, sitemap, hreflang name /articles/<id>/<slug>/. (PPY-461dbb)",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": [
+      "PPY-461dbb"
+    ]
+  }
+}

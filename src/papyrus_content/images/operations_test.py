@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from papyrus_content.images import cli as images_cli
-from papyrus_content.images import generate, mcp
+from papyrus_content.command_runner import caller_from_principal
+from papyrus_content.images import generate
 from papyrus_content.images.cli_generated import COMMANDS as ALL_COMMANDS
 from papyrus_content.images.handlers import HANDLERS, Caller, ImageOperationError, Outcome, check, execute
 from papyrus_content.images.operations import BY_NAME, COMMON_ERRORS, ERROR_BY_CODE, ERRORS
@@ -145,7 +146,6 @@ def test_the_generator_check_exits_nonzero_when_something_is_stale(monkeypatch, 
 
 def test_each_front_end_covers_exactly_the_operations_in_the_table():
     assert [entry["op"] for entry in COMMANDS] == NAMES
-    assert list(mcp.image_tools()) == ALL_NAMES and list(mcp.image_descriptions()) == ALL_NAMES and list(mcp.image_output_schemas()) == ALL_NAMES
     ts = generate.TS_TYPES.read_text(encoding="utf-8")
     assert re.findall(r"^  ((?:image|guidelines|announcements|ratings|handoffs|agents|translations)_[a-z_]+): \{ input:", ts, re.M) == ALL_NAMES
     assert re.findall(r"^  ((?:image|guidelines|announcements|ratings|handoffs|agents|translations)_[a-z_]+): \{ effect:", ts, re.M) == ALL_NAMES
@@ -162,12 +162,6 @@ def test_the_skill_keeps_its_prose_and_front_matter():
     assert generate.BEGIN in skill and generate.END in skill
 
 
-def test_mcp_tools_have_the_shape_of_the_mcp_servers_table():
-    for name, (audience, schema) in mcp.image_tools().items():
-        assert audience == "staff" and schema["type"] == "object" and isinstance(schema["properties"], dict) and isinstance(schema["required"], list)
-    assert all(text.endswith(".") for text in mcp.image_descriptions().values())
-
-
 # --- the adapters -------------------------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("item", OPERATIONS, ids=NAMES)
@@ -175,7 +169,7 @@ def test_the_cli_and_the_mcp_tool_give_identical_json(item, tmp_path):
     handlers = fake_handlers()
     example = item.examples[0]
     status, from_cli = run_cli(argv_for(item, example.input, tmp_path), handlers)
-    from_mcp = mcp.call_image_tool(item.name, example.input, Caller(), handlers)
+    from_mcp = execute(item.name, example.input, Caller(), handlers)
     assert status == 0
     assert from_cli == from_mcp == {"ok": True, "op": item.name, "publication": "machines-on-machines", "result": example.result, "warnings": []}
 
@@ -200,7 +194,7 @@ def test_an_agent_is_refused_an_operation_only_a_person_may_call():
     handlers = {"image_review": lambda arguments, caller: called.append(1)}
     arguments = {"mediaAssetId": "media-asset-1", "decision": "keep"}
     status, from_cli = run_cli(["review", "media-asset-1", "--decision", "keep"], handlers, {"PAPYRUS_ACTOR_KIND": "agent"})
-    from_mcp = mcp.call_image_tool("image_review", arguments, Caller(kind="agent"), handlers)
+    from_mcp = execute("image_review", arguments, Caller(kind="agent"), handlers)
     assert status == 2 and called == []
     assert from_cli["error"]["code"] == "human_required"
     assert from_cli == from_mcp
@@ -212,13 +206,13 @@ def test_the_mcp_principal_decides_who_is_an_agent():
     class Principal:
         is_agent, subject, delegated_by = True, "account-1", "account-2"
 
-    assert mcp.caller_from_principal(Principal()) == Caller(kind="agent", subject="account-1", delegated_by="account-2")
-    assert mcp.caller_from_principal(object()) == Caller(kind="person")
+    assert caller_from_principal(Principal()) == Caller(kind="agent", subject="account-1", delegated_by="account-2")
+    assert caller_from_principal(object()) == Caller(kind="person")
 
 
 def test_an_unknown_operation_is_an_error_not_a_crash():
     envelope = execute("image_paint", {})
-    assert envelope == mcp.call_image_tool("image_paint", {}, Caller()) and envelope["error"]["code"] == "unknown_operation"
+    assert envelope == execute("image_paint", {}, Caller()) and envelope["error"]["code"] == "unknown_operation"
     status, from_cli = run_cli(["paint", "everything"])
     assert status == 2 and from_cli["error"]["code"] == "unknown_operation"
 
@@ -239,7 +233,7 @@ def test_bad_arguments_return_invalid_input_the_same_way_from_both(argv, argumen
     assert status == 2 and from_cli["error"]["code"] == "invalid_input" and from_cli["error"]["details"]["path"] == path
     if arguments is not None:
         spec = max((entry for entry in COMMANDS if argv[: len(entry["words"])] == entry["words"]), key=lambda entry: len(entry["words"]))
-        assert mcp.call_image_tool(spec["op"], arguments, Caller(), fake_handlers()) == from_cli
+        assert execute(spec["op"], arguments, Caller(), fake_handlers()) == from_cli
 
 
 def test_image_types_are_in_the_table():
@@ -266,7 +260,7 @@ def test_the_figure_operation_records_a_figure_and_draws_nothing():
 
 
 def test_a_property_the_operation_does_not_have_is_refused_over_mcp():
-    envelope = mcp.call_image_tool("image_round_get", {"roundId": "r", "extra": 1}, Caller(), fake_handlers())
+    envelope = execute("image_round_get", {"roundId": "r", "extra": 1}, Caller(), fake_handlers())
     assert envelope["error"]["code"] == "invalid_input" and envelope["error"]["details"]["path"] == "extra"
 
 
