@@ -132,7 +132,8 @@ def matched_rule(row: Mapping[str, Any]) -> str | None:
 
 def _attempt(entry: Mapping[str, Any]) -> dict[str, Any]:
     mark, words = shown(entry)
-    return {"number": int(entry.get("number") or 0), "at": entry.get("at"), "outcome": entry["outcome"], "code": entry.get("code"), "words": words, "mark": mark}
+    return {"number": int(entry.get("number") or 0), "at": entry.get("at"), "outcome": entry["outcome"], "code": entry.get("code"), "words": words, "mark": mark,
+            "postId": entry.get("postId"), "url": entry.get("url")}
 
 
 def _flag(client: Any, announcement_id: str) -> dict[str, Any] | None:

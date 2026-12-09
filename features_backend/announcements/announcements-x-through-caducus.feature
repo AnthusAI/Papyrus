@@ -36,6 +36,15 @@ Feature: An announcement is posted through Caducus's x channel and recorded, onc
     And the fake X server holds 1 post
     And every request to the fake X server carried the account's access token
 
+  Scenario: A sent X Delivery records the post's address on the attempt and the Delivery
+    Given the mode is On
+    And a 5-star Article is published
+    And the deliver side sends the X Delivery
+    When the x queue runs
+    And the deliver side reads what Caducus recorded
+    Then the X Delivery's result address is the post's address at X
+    And the Delivery's last attempt names the post id and the post's address
+
   Scenario: Sending the same Delivery again posts once
     Given the mode is On
     And a 5-star Article is published

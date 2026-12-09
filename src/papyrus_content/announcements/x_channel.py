@@ -34,6 +34,11 @@ class Removal:
     cost: str | None
 
 
+def post_url(post_id: str) -> str:
+    """The address of a post at X from its id alone (X redirects ``/i/status/<id>`` to the author's own page, so no handle is needed)."""
+    return f"https://x.com/i/status/{post_id}"
+
+
 def link_of(post: str) -> str:
     """The link a post carries (the last one: the Story's link is added after the drafted line)."""
     found = LINK.findall(post)
@@ -84,7 +89,7 @@ class XChannel:
             return Answer(QUEUED)
         # A post that was deleted afterwards was sent: the attempt's answer does not change, and the deletion is read with ``removal``.
         if view.status in (SENT, WITHDRAWN):
-            return Answer(ANSWER_SENT, provider_id=view.post_id, cost=view.cost, posted=view.posts)
+            return Answer(ANSWER_SENT, provider_id=view.post_id, url=post_url(view.post_id) if view.post_id else None, cost=view.cost, posted=view.posts)
         if view.status == FAILED:
             if view.ambiguous:
                 return Answer(ANSWER_FAILED, code=thread.RECONCILE_CODE, cost=view.cost, posted=view.posts)

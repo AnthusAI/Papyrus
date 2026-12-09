@@ -1052,6 +1052,20 @@ def _posted(context, cost):
     assert row["providerId"] and Decimal(row["cost"]) == Decimal(cost), row
 
 
+@then("the X Delivery's result address is the post's address at X")
+def _result_address(context):
+    row = x_row_fresh(context)
+    assert row["resultUrl"] == f"https://x.com/i/status/{row['providerId']}", row
+    assert lines.delivery_line(row, NOW_ISO)["resultUrl"] == row["resultUrl"]
+
+
+@then("the Delivery's last attempt names the post id and the post's address")
+def _attempt_names_post(context):
+    row = x_row_fresh(context)
+    last = lines.delivery_line(row, NOW_ISO)["lastAttempt"]
+    assert last["postId"] == row["providerId"] and last["url"] == row["resultUrl"], last
+
+
 @then('the Delivery\'s last attempt says "{words}" with the code "{code}"')
 def _last_attempt(context, words, code):
     line = lines.delivery_line(x_row_fresh(context), NOW_ISO)["lastAttempt"]
