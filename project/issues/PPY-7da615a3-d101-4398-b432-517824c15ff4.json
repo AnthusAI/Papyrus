@@ -1,7 +1,7 @@
 {
   "id": "PPY-7da615a3-d101-4398-b432-517824c15ff4",
   "title": "Publish spime product and setup documentation on the public Papyrus site",
-  "description": "Identify the public Papyrus site source and track its publication PR. Explain the distinction between published revision history and a full development spime, with an approved example from first known contribution to publication and later correction. Document the three modes, setup and template options, approval and redaction workflow, provenance and coverage limits, and how to change visibility. Keep the public docs aligned with the actual release and verify the deployed page and links.",
+  "description": "Explain the three modes, how a site administrator selects one policy for the whole publication, and how templates present the eligible history. Include a worked example from the first recorded contribution to publication and correction, plus provenance limits, historical coverage and the existing sensitive-material suppression workflow. Explain that ordinary publication applies the policy automatically without story-by-story configuration or history approval. Verify the deployed page and links.",
   "type": "task",
   "status": "open",
   "priority": 1,
@@ -17,7 +17,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-09T11:53:01.218116Z",
-  "updated_at": "2026-12-09T11:53:15.153941Z",
+  "updated_at": "2026-12-09T11:55:56.912786Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

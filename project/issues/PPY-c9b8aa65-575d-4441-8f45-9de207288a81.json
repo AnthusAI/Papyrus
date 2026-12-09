@@ -1,7 +1,7 @@
 {
   "id": "PPY-c9b8aa65-575d-4441-8f45-9de207288a81",
-  "title": "Let editors review and release a safe development history",
-  "description": "Provide a newsroom preview of the exact reader-visible sequence and an approval path scoped to the story and versions shown. Support withholding individual versions or media and explain gaps without exposing withheld material or private identifiers. Default drafts, AI prompts, source material, private notes, ratings and contact data to private. Verify switching away from Full, story withdrawal and later suppression remove sensitive material from every public representation and retained rendition link. Reuse existing suppression and approval primitives where they fit.",
+  "title": "Apply site-wide disclosure rules automatically at publication",
+  "description": "Implement deterministic eligibility for development history under Full story spime. Show eligible recorded contributions through the currently published version after ordinary publication, without any additional editorial action. Keep later unpublished work, private notes, ratings, prompts and confidential source information out of public history. Apply the same coverage rules to every story. Preserve existing withdrawal, correction and sensitive-material suppression behavior. Verify that mode downgrades and suppression remove material from public outputs and retained rendition links. Provide no per-story approval, version picker or visibility override.",
   "type": "story",
   "status": "open",
   "priority": 1,
@@ -21,7 +21,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-09T11:53:00.727188Z",
-  "updated_at": "2026-12-09T11:53:14.683466Z",
+  "updated_at": "2026-12-09T11:55:56.688064Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
