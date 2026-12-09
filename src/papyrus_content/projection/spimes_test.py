@@ -97,3 +97,26 @@ def test_legacy_missing_predecessor_discloses_a_coverage_gap():
     draft = next(event for event in history.events if event.kind == "revision_saved")
     assert draft.before is None and draft.after.body_markus == "updated copy"
     assert history.events[-1].after.body_markus == "early draft"
+
+
+def test_retained_video_with_unsupported_address_preserves_the_text_comparison():
+    import pytest
+
+    from ..markus_renderer.content_markup import VideoMarkupError, prepare_page
+    from ..markus_renderer.convert import convert_text_in_process
+    from ..markus_renderer.video import VideoRendering
+    from .standard.spimes import SpimePresentation
+
+    summary, retained, activity = history_fixture()
+    retained["v1"]["body"] = 'earliest lede\n\n::video{src="https://vimeo.com/123456789/private-hash"}'
+    history = build_public_spime(summary, activity, rollout_at=ROLLOUT, development=retained,
+                                load_development=lambda row: SpimeVersion(None, "", row["body"]))
+    presentation = SpimePresentation(lambda: history, convert_text_in_process, {}, "en", "", "")
+
+    rendered = presentation.render()
+
+    assert "earliest lede" in rendered and "first published copy" in rendered
+    assert "spime-before" in rendered and "spime-after" in rendered
+    assert "private-hash" not in rendered
+    with pytest.raises(VideoMarkupError):
+        prepare_page(retained["v1"]["body"], images=None, citations=None, videos=VideoRendering(("vimeo",)))

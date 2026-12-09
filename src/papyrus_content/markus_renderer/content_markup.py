@@ -378,12 +378,15 @@ def prepare_page(
     if handles_videos:
 
         def lower_video(match: re.Match[str]) -> str:
+            attrs = parse_attrs(match.group("attrs"))
             # Only an address of a registered provider is core's. Any other ::video (a site's own embed of some other service) is left as written.
-            if provider_of(parse_attrs(match.group("attrs")).get("src", "")) is None:
+            if provider_of(attrs.get("src", "")) is None:
                 return match.group(0)
             try:
-                request = parse_video(parse_attrs(match.group("attrs")), match.group(0))
+                request = parse_video(attrs, match.group(0))
             except ValueError as error:
+                if videos.skip_invalid:
+                    return ""
                 raise VideoMarkupError(str(error)) from None
             token = next_token()
             page.videos[token] = request
