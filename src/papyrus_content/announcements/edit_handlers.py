@@ -242,7 +242,7 @@ EDIT_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_draft": draft
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None, files: Any = None,
-                       clock: Callable[[], str] | None = None, rules: Callable[[Any, str | None, str | None, str], dict] | None = None) -> dict[str, Handler]:
+                       clock: Callable[[], str] | None = None, rules: Callable[[Any, str | None, str | None, str], dict] | None = None, door: bool | None = None) -> dict[str, Handler]:
     """Each call opens the signed-in person's own client. ``files`` is where a Delivery's words are read and written (the Delivery's own attachments when None); ``clock`` answers the time as UTC text (the real time when None); a spec passes fakes for both."""
     def factory():
         if client_factory is not None:
@@ -251,12 +251,12 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 
         return create_authoring_client()[0]
 
-    from .review_handlers import DOOR_WRITE_OPERATIONS, signed_in_lane, through_write_door
+    from .review_handlers import through_write_door, uses_write_door
 
     def wrap(function, name):
         def handler(arguments: dict, caller: Caller) -> Outcome:
             client = factory()
-            if name in DOOR_WRITE_OPERATIONS and client_factory is None and signed_in_lane():
+            if uses_write_door(name, client_factory, door):
                 # A person's credential may not write Delivery records (PPY-e7a232): the announcements write door writes them with its own role.
                 return through_write_door(name, arguments, caller, client)
             return function(client, arguments, caller, policy_factory(client) if policy_factory else None, files, clock() if clock else None)
