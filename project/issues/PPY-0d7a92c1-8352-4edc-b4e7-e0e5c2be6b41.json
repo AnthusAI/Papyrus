@@ -1,0 +1,38 @@
+{
+  "id": "PPY-0d7a92c1-8352-4edc-b4e7-e0e5c2be6b41",
+  "title": "Set default expansion for public story history",
+  "description": "Full story spimes start collapsed. Published revisions keep the expanded detailed timeline. Allow the site template and Python hook to explicitly expand or collapse the panel. Individual entries start collapsed, and Off hides the panel. Verify the modes and override in the local review before release.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a642e058-c5fd-4d81-b94c-565f182bb623",
+      "author": "ryan",
+      "text": "Implemented collapsed Full, expanded detailed Published revisions and a template expanded override. Verified the modes on the iPad-sized browser preview and ran the complete local spime suite, including both template override directions.",
+      "created_at": "2026-12-09T12:57:41.441493Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T12:55:57.182507Z",
+  "updated_at": "2026-12-09T12:57:41.442175Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

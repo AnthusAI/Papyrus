@@ -1148,7 +1148,10 @@ class StandardMarkusProjector(MarkusSiteProjector):
             if spimes.check_include(attributes, summary.output_path):
                 if spime is None:
                     return ""
-                return spime.updated() if attributes["kind"] == "story-updated" else spime.render(attributes.get("mode", "detailed"))
+                if attributes["kind"] == "story-updated":
+                    return spime.updated()
+                expanded = attributes.get("expanded")
+                return spime.render(attributes.get("mode", "detailed"), expanded=None if expanded is None else expanded == "true")
             return self._item_include(attributes, summary.output_path, site, wiki_page=is_wiki)
 
         self._citation_page_for = self._citation_pages(site, summary)

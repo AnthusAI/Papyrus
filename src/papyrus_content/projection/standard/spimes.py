@@ -44,8 +44,9 @@ def check_include(attributes: Mapping, source: str) -> bool:
     name = attributes.get("kind")
     if name not in ("spime", "story-updated"):
         return False
-    allowed = {"kind", "mode"} if name == "spime" else {"kind"}
-    if set(attributes) - allowed or attributes.get("mode", "detailed") not in {"summary", "detailed"}:
+    allowed = {"kind", "mode", "expanded"} if name == "spime" else {"kind"}
+    if (set(attributes) - allowed or attributes.get("mode", "detailed") not in {"summary", "detailed"}
+            or attributes.get("expanded") not in {None, "true", "false"}):
         raise ValueError(f"{source}: invalid attributes for {name!r}")
     return True
 
@@ -236,7 +237,7 @@ class SpimePresentation:
             notes.append(self.comparison(event))
         return f'<li><details id="{esc(anchor)}"><summary>{summary}</summary>{"".join(notes)}</details></li>'
 
-    def render(self, mode: str = "detailed") -> str:
+    def render(self, mode: str = "detailed", *, expanded: bool | None = None) -> str:
         if mode not in {"summary", "detailed"}:
             raise ValueError("A spime mode must be summary or detailed.")
         if not self.history:
@@ -251,5 +252,7 @@ class SpimePresentation:
         if self.history.development_incomplete:
             coverage += f'<p>{esc(self.label("developmentIncomplete"))}</p>'
         rows = "".join(self.entry(event, detailed=mode == "detailed") for event in self.history.events)
-        opened = " open" if mode == "detailed" else ""
+        if expanded is None:
+            expanded = mode == "detailed" and not self.history.full_history
+        opened = " open" if expanded else ""
         return f'<details class="spime"{opened}><summary>{esc(self.label("heading"))}</summary>{coverage}<ol>{rows}</ol></details>'

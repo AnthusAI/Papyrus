@@ -4,19 +4,19 @@ A story’s spime lets a reader answer a question such as “Which version said 
 
 ## Put the history on a page
 
-Use a standard Markus include in a story layout. The detailed form presents an open timeline in reverse chronological order. Readers open individual entries to inspect attribution, a correction’s public explanation or the comparison of published versions.
+Use a standard Markus include in a story layout. The detailed form presents a timeline in reverse chronological order. A full story spime starts collapsed, while the detailed published revision history starts expanded. Readers open individual entries to inspect attribution, a correction’s public explanation or the comparison of published versions.
 
 ```markdown
 ::include{kind="spime" mode="detailed"}
 ```
 
-Use `::include{kind="spime" mode="summary"}` for a compact timeline. The Updated include renders a date only after a public change later than first publication.
+Use `::include{kind="spime" mode="summary"}` for a compact timeline, collapsed by default. Add `expanded="true"` or `expanded="false"` to either form to set the initial state explicitly. Individual entries start collapsed. The Updated include renders a date only after a public change later than first publication.
 
 ```markdown
 ::include{kind="story-updated"}
 ```
 
-Python site hooks can call `page.story_spime(mode="detailed")` and `page.story_updated_date()` on the item page. Machines on Machines uses the latter beside the original publication date on articles and posts. The generic component supplies accessible disclosure controls and side-by-side comparisons of rendered Markus blocks and retained pictures.
+Python site hooks can call `page.story_spime(mode="detailed", expanded=False)` and `page.story_updated_date()` on the item page. Machines on Machines uses the latter beside the original publication date on articles and posts. The generic component supplies accessible disclosure controls and side-by-side comparisons of rendered Markus blocks and retained pictures.
 
 ## Set the site's history mode
 
