@@ -744,7 +744,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
           sharedTier: sharedTier !== undefined,
           environment: process.env,
         });
-        addReprojectOnDeploy(backend.createStack("reproject-on-deploy"), contentActionsLambda, reprojectDeployToken(process.env, fingerprint));
+        addReprojectOnDeploy(backend.createStack("reproject-on-deploy"), contentActionsLambda, reprojectDeployToken(process.env, fingerprint), { after: [s3ProjectionPublication.redirectFunction] });
       }
     }
   }
