@@ -836,13 +836,19 @@ function acceptedWithoutAPerson(reference: Record<string, unknown>): boolean {
   return actor.startsWith("auto:") || ["cyclotron", "rule", "catalog", "agent"].includes(kind);
 }
 
+/** A rejection a person made. An agent's star never overrides it (Ryan, 2026-12-09); a person's star still does. */
+function rejectedByAPerson(reference: Record<string, unknown>, status: string): boolean {
+  return status === "rejected" && !acceptedWithoutAPerson(reference);
+}
+
 /**
  * A hosted-MCP Reference star rating: the same 1-5 stars the newsroom sets, from the signed-in editor's own session, under the same scope and
  * guard as `agentReviewReferenceCuration` (the deployment's switch, the single-publication declaration on a tenant backend, no row stamped for
  * another tenant, the exact current version and revision, and the lineage's next-version transaction). A star on a pending, rejected or archived Reference
  * accepts it, as in the newsroom (Ryan, 2026-12-06), through the same guarded decision: the accept is the transaction's own conditional write on the
  * revision the star just wrote, so a version created or a decision made in between refuses it as stale rather than overwriting it. An agent's session is
- * never "a person" (`ratedByAPerson` is false there), so a star on an acceptance the router or another agent made leaves it as it was.
+ * never "a person" (`ratedByAPerson` is false there), so a star on an acceptance the router or another agent made leaves it as it was, and a
+ * rejection a person made stays rejected (Ryan, 2026-12-09: a person's rejection wins over an agent's star).
  */
 async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandler>[0]) {
   requireAgentReferenceDecisions(event);
@@ -877,7 +883,7 @@ async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandl
   );
   await requireDecisionOnCurrentVersion(client, lineageId, referenceId);
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
-  if (stars !== null && status !== "accepted") {
+  if (stars !== null && status !== "accepted" && !rejectedByAPerson(reference, status)) {
     const accepted = await reviewReferenceCuration(
       { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars) } } as unknown as Parameters<ReferenceCurationHandler>[0],
       null, { lineageId, expectedRevision: now }, { keepSection: false },

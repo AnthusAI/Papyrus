@@ -228,6 +228,11 @@ async function main() {
     assert.deepEqual([rated.status, current().curationStatus, current().curationStatusKey, current().curationActorKind], ["accepted", "accepted", "corpus-fixture#accepted", "agent"], `a star from an agent on a ${earlier} Reference accepts it`);
     assert.equal(current().starRating, 3);
   }
+  // A person's rejection wins over an agent's star (Ryan, 2026-12-09): the star is saved, the Reference stays rejected.
+  current().curationStatus = "rejected"; current().curationStatusUpdatedBy = "fixture-person"; current().curationActorKind = "human"; current().updatedAt = "revision-person-rejected";
+  const keptRejected = await handler(starEvent("revision-person-rejected", 4)) as unknown as { status: string };
+  assert.deepEqual([keptRejected.status, current().curationStatus, current().curationActorKind, current().starRating], ["rejected", "rejected", "human", 4], "a star from an agent leaves a person's rejection in place");
+  console.log("agent-guard: a star from an agent leaves a person's rejection in place");
   current().curationStatus = "accepted"; current().curationStatusUpdatedBy = "auto:cyclotron"; current().curationActorKind = "cyclotron"; current().updatedAt = "revision-auto";
   const leftAlone = await handler(starEvent("revision-auto", 4)) as unknown as { status: string };
   assert.deepEqual([leftAlone.status, current().curationStatusUpdatedBy, current().curationActorKind, current().starRating], ["accepted", "auto:cyclotron", "cyclotron", 4], "a star from an agent keeps an acceptance as it was");

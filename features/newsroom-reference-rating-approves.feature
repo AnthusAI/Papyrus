@@ -4,7 +4,8 @@ Feature: Rating a Reference approves it
   ordinary accept path, so it carries that person's name and the same note. A person's star on an acceptance nobody made (the router's, an agent's)
   confirms it as theirs and keeps its Section, a person's own acceptance is left as it was, and clearing a rating never changes the status.
   The same rule holds for an agent's star from the hosted MCP, through the same guarded decision as an agent's accept: it accepts a pending, rejected
-  or archived Reference, and an acceptance already made stays as it was, because an agent's session is never a person's confirmation.
+  or archived Reference, and an acceptance already made stays as it was, because an agent's session is never a person's confirmation. A rejection a
+  person made stays rejected: a person's rejection wins over an agent's star (Ryan, 2026-12-09).
   These scenarios run the real curation handler against its fixtures (scripts/test-reference-review-api.ts).
 
   Scenario: Rating a pending, rejected or archived Reference accepts it
@@ -26,3 +27,8 @@ Feature: Rating a Reference approves it
     Given the curation handler and the hosted MCP agent route for References
     When an agent rates a pending, a rejected, an archived and an automatically accepted Reference
     Then the pending, rejected and archived ones are accepted as agent decisions and the automatic acceptance is left as it was
+
+  Scenario: A person's rejection wins over an agent's star
+    Given the curation handler and the hosted MCP agent route for References
+    When an agent rates a Reference a person rejected
+    Then the rating is saved and the Reference stays rejected by that person
