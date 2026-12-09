@@ -1,6 +1,6 @@
 """The knowledge snapshot a site renders from: ``_data/knowledge/index.json``, ``clusters.json`` and ``entities/<key>.json``.
 
-``papyrus knowledge snapshot`` writes these files into the site store (or a local directory). A projector reads them
+``papyrus knowledge snapshot write`` writes these files into the site store (or a local directory). A projector reads them
 through a :class:`KnowledgeSource`: the store's ``get`` for deployed builds, a local directory for local builds. Every file
 is optional; an absent file reads as ``None`` and the components that need it render nothing. A file is read at most once
 per projection run (the projector calls :meth:`KnowledgeSource.reset` when a new run starts).

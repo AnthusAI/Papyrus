@@ -22,7 +22,36 @@ permissions:
   contents: read
 
 jobs:
+  # The heavy jobs below (about seven minutes each, side by side) are skipped when this exact tree already passed them: a pull request run, or the
+  # Release workflow's run on develop. A release's smoke test then costs the cheap jobs only. Any doubt runs everything. See infra/pipeline/reuse_green_tests.py.
+  reuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tree: ${{ steps.check.outputs.tree }}
+      reused: ${{ steps.check.outputs.reused }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: python3 infra/pipeline/reuse_green_tests.py --kind smoke
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Succeeds only when every smoke job passed or the heavy ones were justified by a reuse. Its name carries the tree it vouches for.
+  record:
+    needs: [reuse, smoke, consumer-site-build, cli-clean-install, github-tarball-pins]
+    if: ${{ !cancelled() && needs.reuse.result == 'success' && (needs.reuse.outputs.reused == 'true' || needs.smoke.result == 'success' && needs.consumer-site-build.result == 'success') && needs.cli-clean-install.result == 'success' && needs.github-tarball-pins.result == 'success' }}
+    name: smoked-tree ${{ needs.reuse.outputs.tree }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "tree ${{ needs.reuse.outputs.tree }} smoked (reused=${{ needs.reuse.outputs.reused }})"
+
   smoke:
+    needs: reuse
+    if: needs.reuse.outputs.reused != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +71,8 @@ jobs:
   # `next build`, so a dependency of the app shell that breaks a consumer build fails here, not in Amplify.
   consumer-site-build:
     name: consumer-site-build
+    needs: reuse
+    if: needs.reuse.outputs.reused != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

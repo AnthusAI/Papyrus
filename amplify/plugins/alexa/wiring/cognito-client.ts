@@ -1,4 +1,5 @@
 import type { Stack } from "aws-cdk-lib";
+import type { Function as LambdaFunction } from "aws-cdk-lib/aws-lambda";
 import { CfnUserPoolClient, CfnUserPoolDomain, CfnUserPoolIdentityProvider } from "aws-cdk-lib/aws-cognito";
 import type { AlexaWiringStep } from "../contracts";
 import { HOSTED_UI_ORIGIN_ENVIRONMENT_VARIABLE } from "../review/newsroom";
@@ -54,6 +55,8 @@ export const alexaCognitoClientStep: AlexaWiringStep = (backend, config, _contex
   if (domains.length !== 1) throw new Error(`alexa accountLinking expects exactly one Cognito user pool domain, found ${domains.length}`);
   const hostedUiDomain = `${domains[0].domain}.auth.${authStack.region}.amazoncognito.com`;
 
+  // The skill relays the linked editor's own token to AppSync, so the curation gate must know this exact client to let that person decide directly.
+  (backend.categoryAction.resources.lambda as LambdaFunction).addEnvironment("CURATION_DIRECT_CLIENT_IDS", client.ref);
   lambda.addEnvironment(ALEXA_USER_POOL_ID_ENVIRONMENT_VARIABLE, userPool.userPoolId);
   lambda.addEnvironment(ALEXA_CLIENT_ID_ENVIRONMENT_VARIABLE, client.ref);
   lambda.addEnvironment(HOSTED_UI_ORIGIN_ENVIRONMENT_VARIABLE, `https://${hostedUiDomain}`);

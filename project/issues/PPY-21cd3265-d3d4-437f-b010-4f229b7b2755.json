@@ -3,7 +3,7 @@
   "title": "Replace the bundled example mission and sections with neutral ones",
   "description": "Requested by Humorus (https://github.com/AnthusAI/Humorus), the satire publications that run a second, very different newsroom on Papyrus. Humorus issue: HUM-e30752.\n\nThe examples under `corpora/example-*.yml` belong to one existing publication and are bundled into the router. Replace them so a new site cannot be seeded with another site's mission.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Merged in #1418. The bundled corpora/example-*.yml are now a neutral example (News, Analysis, Explainers); Threat Intelligence's own files are corpora/threat-intelligence-*.yml and are imported only by naming them.",
       "created_at": "2026-11-12T11:55:54.776073Z",
       "comment_type": "default"
+    },
+    {
+      "id": "71cdb263-7fc5-431d-b599-76ca5be03cdd",
+      "author": "home",
+      "text": "Done on develop: feat: bundled example mission and sections are neutral (#1418) (e531877ce).",
+      "created_at": "2026-12-08T21:24:34.960662Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-11T17:16:00.292441Z",
-  "updated_at": "2026-11-12T11:56:10.427627Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:24:35.078511Z",
+  "closed_at": "2026-12-08T21:24:35.078477Z",
   "agent": {
     "platform": "claude_code",
     "model": "Claude Fable 5.2",

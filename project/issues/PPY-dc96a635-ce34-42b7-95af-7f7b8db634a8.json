@@ -3,17 +3,25 @@
   "title": "Catch duplicate entities before they are accepted; add entities add/merge",
   "description": "MoM knowledge index has ~17 real duplicate pairs (NTSB, MCP, surnames beside full names). Build: (1) knowledge entities add --kind --name --alias --actor with standard disambiguation tagging, (2) knowledge entities merge --from --into --actor, (3) data-driven pre-accept duplicate check used by publish-run and the AI review accept path. Live cleanup is a documented procedure, not run here.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "93fc36c9-5ddf-4b69-8b07-cd27d2aa25b3",
+      "author": "home",
+      "text": "Done on develop: feat: catch duplicate entities before they are made or accepted; add entities add, merge and duplicates (#1375) (e88528f56).",
+      "created_at": "2026-12-08T21:31:05.595315Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-10T14:29:22.364184Z",
-  "updated_at": "2026-11-10T14:29:22.364429Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:05.720184Z",
+  "closed_at": "2026-12-08T21:31:05.720149Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

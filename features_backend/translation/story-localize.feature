@@ -18,8 +18,8 @@ Feature: A published Story is translated by an agent that revises it against the
   or timed out. The models are scripted here; nothing reaches a network.
 
   A run starts only from the desired-state record for its Story and language (LocalizationRequest, `{languageGroupId}#{language}`), which
-  names the newest published source version to translate. `papyrus stories localize` writes it and starts the site's translation automation;
-  on a site that translates on publish the English publish writes the same record (story-localize-on-publish.feature), and `papyrus stories localize --all` writes it for every Story that lacks one (story-localize-all.feature). A run for an older source than the record names stops without writing anything, and every
+  names the newest published source version to translate. `papyrus stories localize STORY --language TAG` asks the site to write it, and the site's own translation automation runs it;
+  on a site that translates on publish the English publish writes the same record (story-localize-on-publish.feature), and `papyrus stories localize-all` writes it for every Story that lacks one (story-localize-all.feature). A run for an older source than the record names stops without writing anything, and every
   run records its outcome on the record.
 
   Background:
@@ -420,11 +420,6 @@ Feature: A published Story is translated by an agent that revises it against the
     And no translation is saved
     And the request "story-waymo#es-419" still names source version 4 and is wanted
 
-  Scenario: A dry run prints the plan and writes nothing
-    Given nobody asked for a translation
-    When an editor previews the "es-419" translation of "story-waymo"
-    Then the plan lists 5 blocks to translate and the glossary terms the translator will meet
-    And no request was written
 
   Scenario: The cost prediction reads the runs of the procedure the named automation runs
     Given a site registered the translation procedure under its own key and an automation that runs it
@@ -432,18 +427,3 @@ Feature: A published Story is translated by an agent that revises it against the
     Then the predicted cost comes from that procedure's measured runs, found through the automation's procedure key
     And a plan with no automation named predicts from no history
     And an automation that does not exist is refused naming it
-
-  Scenario: A person starts one translation from the command line, with no automation
-    Given a site that registered the translation procedure under SITE.story-localize and has the language enabled
-    When an operator signed in with AWS credentials runs "papyrus stories localize" for a published Story and the language, naming no automation
-    Then the translation request is written first
-    And the procedure runner's own code loads the registered procedure, records a ProcedureRun with its usage, cost and output, and runs it in a child process signed as the operator
-    And the command waits and prints the run id, status, cost and the procedure's output
-    And no Automation, monitor or router publication is needed
-    And a failed run exits non-zero and the same command continues from the finished stages
-
-  Scenario: A run started from the command line refuses what it cannot do before it writes anything
-    When "papyrus stories localize" is run without an automation on the signed-in lane
-    Then it refuses, naming the operator lane
-    And when no model key is in the process and no key parameter is named it refuses, naming both ways to give one
-    And a procedure that is not registered is reported with the register command for its key

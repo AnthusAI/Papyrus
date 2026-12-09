@@ -23,11 +23,11 @@ agent skill at [skills/category-steering/SKILL.md](../skills/category-steering/S
 Then verify the authoring credentials before writing:
 
 ```bash
-poetry run papyrus ops content inspect
-poetry run papyrus ops content list articles
+poetry run papyrus system config check-access
+poetry run papyrus system content list-published articles
 ```
 
-Treat `poetry run papyrus ops content inspect` as a hard preflight gate for live
+Treat `poetry run papyrus system config check-access` as a hard preflight gate for live
 CLI smoke runs. If it fails (for example `401 Unauthorized` or no credentials),
 fix the AWS profile or role first and do not continue with live write/read smoke
 commands.
@@ -75,7 +75,7 @@ curl -sS "$PAPYRUS_BASE_URL/api/archive/editions?limit=1"
 ```
 
 For local sandbox content, use `npm run seed:amplify` (users, sections,
-doctrine, procedures) and `poetry run papyrus ops content seed-edition` (fixture
+doctrine, procedures) and `poetry run papyrus system content seed-edition` (fixture
 edition, articles and media). The seed-edition path uploads media to Storage and
 sets `publishedAt` on the seeded edition. Treat it as a sandbox/dev workflow,
 not as an implicit production publish command.

@@ -90,3 +90,14 @@ class DecisionStore:
         """Reopen a decision from storage, with no call to X."""
         row = self._read(self._key(conversation_id))
         return self._visible(row) if row is not None else None
+
+    def list_page(self, cursor: str | None = None) -> dict:
+        partition = f"OPPORTUNITY_DECISION#{self.tenant_id}"
+        options = {"KeyConditionExpression": "pk = :pk", "ExpressionAttributeValues": {":pk": partition},
+                   "Limit": 25, "ScanIndexForward": False, "ConsistentRead": True}
+        if cursor is not None:
+            options["ExclusiveStartKey"] = self._key(cursor)
+        page = self.table.query(**options)
+        tail = page.get("LastEvaluatedKey")
+        return {"decisions": [self._visible(row) for row in page["Items"]],
+                "nextCursor": tail["sk"].removeprefix("X#") if tail else None}

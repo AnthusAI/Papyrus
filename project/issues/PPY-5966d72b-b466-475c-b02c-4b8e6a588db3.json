@@ -3,17 +3,25 @@
   "title": "Use Story stars to rank and feature published Stories",
   "description": "Blocked by the Stories star task. Listing includes and the featured slot can order by recency bucket then stars, reading private stars at projection time without publishing them. A rating change re-renders only the affected pages. PublishedItem must not gain a public star field unless Ryan decides stars are public.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-97e016ea-6af5-49f6-978a-f9bbd46c68f7",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b7aac3e3-e1e0-4db3-811e-bde27474e29b",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1206 from AnthusAI/stars-rank-and-show (72ee1aded).",
+      "created_at": "2026-12-08T21:24:40.599925Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-03T14:32:44.263367Z",
-  "updated_at": "2026-11-03T14:32:44.263389Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:24:40.720463Z",
+  "closed_at": "2026-12-08T21:24:40.720432Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

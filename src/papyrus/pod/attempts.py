@@ -1,7 +1,7 @@
 """The attempt lines of a Delivery note.
 
 An attempt is one line a person writes after trying to send: ``1 2026-11-16T14:01Z sent by ryan``, that is the attempt's number, the time in UTC, how it
-ended (``sent`` or ``refused``) and, after that, either ``by <name>`` or the provider's code. The log only grows: ``papyrus pod check`` fails when an earlier
+ended (``sent`` or ``refused``) and, after that, either ``by <name>`` or the provider's code. The log only grows: ``papyrus pods check`` fails when an earlier
 line differs from the last commit. A load turns each line into the entry of the same Delivery record's ``attempts`` field.
 """
 from __future__ import annotations

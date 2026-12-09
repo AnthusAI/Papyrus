@@ -206,7 +206,7 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
           {issue.kind === "contentItem"
             ? <>
               <NewsroomArticleEditor key={issue.id} articleId={decodeURIComponent(issue.href.split("/").pop() ?? "")} demo={isLocalPreviewEnabled()} embedded starsController={storyStars} onScheduleChanged={() => refreshBoardNowRef.current()} onUnsavedChangesChange={rememberWhetherOpenStoryHasUnsavedChanges} />
-              <StoryChecklistPanel key={`checklist-${issue.id}`} lineageId={issue.nativeId} storyIssueId={issue.id} onChanged={() => refreshBoardNowRef.current()} />
+              <StoryChecklistPanel key={`checklist-${issue.id}`} lineageId={issue.nativeId} storyIssueId={issue.id} claims={issue.claims} onChanged={() => refreshBoardNowRef.current()} />
               <Link className="organizer-header-button" href={getNewsroomNavHref(issue.href)}>Open full page</Link>
             </>
             : (() => {

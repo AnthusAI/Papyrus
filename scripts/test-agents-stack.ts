@@ -3,6 +3,7 @@
  * (amplify/agents/stack.ts). This checks the rule with a fixture piece (so it holds before any real piece lands) and
  * prints what each real piece costs, so the cost of every later slice is known before it merges.
  */
+import { Table } from "aws-cdk-lib/aws-dynamodb";
 import assert from "node:assert/strict";
 import { App, CfnResource, Stack } from "aws-cdk-lib";
 import { PolicyStatement } from "aws-cdk-lib/aws-iam";
@@ -17,6 +18,7 @@ import { agentPieces } from "../amplify/agents/pieces";
 import { ITEM_FEED_API_FIELDS, ITEM_STREAM_VIEW, type ItemChangeFeedSource } from "../amplify/agents/item-change-feed";
 import {
   CHANGE_FEED_API_FIELDS,
+  STORY_SOURCE_TABLES,
   CHANGE_FEED_FILTERS,
   CHANGE_FEED_FUNCTION_ENV,
   CHANGE_FEED_RELAY_STREAMS_ENV,
@@ -48,6 +50,7 @@ import {
   wakeQueueNames,
 } from "../amplify/agents/wake-queue";
 import { BOOTSTRAP_BUDGET, measureBootstrapStage } from "./bootstrap-stage-measure";
+import { resolveSiteBackendFeatureFlags } from "../amplify/site-backend-names";
 
 function stackFactory(): { createStack: (name: string) => Stack; created: Stack[] } {
   const app = new App();
@@ -116,6 +119,10 @@ const feedSource: ItemChangeFeedSource = {
 const feedStreamArns = Object.fromEntries(FEED_TABLES.map((table) => [table, `arn:aws:dynamodb:us-east-1:123456789012:table/${table}-sample/stream/2026-01-01T00:00:00.000`])) as Record<FeedTable, string>;
 const changeFeedsSource: ChangeFeedsSource = {
   streams: feedStreamArns,
+  storySources: {
+    table: Table.fromTableArn(new Stack(new App(), "history-fixture"), "History", "arn:aws:dynamodb:us-east-1:123456789012:table/StoryActivity"),
+    streams: Object.fromEntries(STORY_SOURCE_TABLES.map((table) => [table, `arn:aws:dynamodb:us-east-1:123456789012:table/${table}/stream/2026-12-08`])),
+  },
   placements: planFeeds(["reference-word-index", "localization-dispatch"]),
   graphqlUrl: feedSource.graphqlUrl,
   apiId: feedSource.apiId,
@@ -244,7 +251,7 @@ feedTemplate.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
   EventSourceArn: feedSource.streamArn,
   StartingPosition: "LATEST",
   FunctionResponseTypes: ["ReportBatchItemFailures"],
-  FilterCriteria: { Filters: [{ Pattern: JSON.stringify({ eventName: ["INSERT", "MODIFY"] }) }] },
+  FilterCriteria: { Filters: [{ Pattern: JSON.stringify({ eventName: ["INSERT", "MODIFY", "REMOVE"] }) }] },
 });
 feedTemplate.hasResourceProperties("AWS::Lambda::Function", {
   Environment: { Variables: { PAPYRUS_AGENT_PUBLICATION_ID: SAMPLE_BRAND, PAPYRUS_TENANT_ID: "sample-tenant", PAPYRUS_SITE_BUCKET: "sample-bucket", PAPYRUS_GRAPHQL_AUTH: "iam", PAPYRUS_GRAPHQL_ENDPOINT: feedSource.graphqlUrl } },
@@ -274,11 +281,11 @@ const feedsConstruct = new Construct(feedsScratch, feedsPiece.id);
 feedsPiece.add(feedsConstruct);
 const ownTables = FEED_TABLES.filter((table) => changeFeedsSource.placements[table].mode === "own");
 assert.deepEqual(ownTables, [...FEED_TABLES], "with one reader on Reference and one on LocalizationRequest, every feed reads its own stream");
-assert.equal(countPieceResources(feedsConstruct), 3 + ownTables.length, "the feeds are one function, its role and policy, and one mapping for each stream the feed reads itself");
-console.log(`change feeds piece: ${countPieceResources(feedsConstruct)} resources (function, role, policy, ${ownTables.length} stream mappings)`);
+assert.equal(countPieceResources(feedsConstruct), 3 + ownTables.length + STORY_SOURCE_TABLES.length, "the feeds are one function, its role and policy, and one mapping for each stream the feed reads itself");
+console.log(`change feeds piece: ${countPieceResources(feedsConstruct)} resources (function, role, policy, ${ownTables.length + STORY_SOURCE_TABLES.length} stream mappings)`);
 const feedsTemplate = Template.fromStack(feedsScratch);
 feedsTemplate.resourceCountIs("AWS::Lambda::Function", 1);
-feedsTemplate.resourceCountIs("AWS::Lambda::EventSourceMapping", ownTables.length);
+feedsTemplate.resourceCountIs("AWS::Lambda::EventSourceMapping", ownTables.length + STORY_SOURCE_TABLES.length);
 feedsTemplate.resourceCountIs("AWS::SQS::Queue", 0);
 feedsTemplate.resourceCountIs("AWS::CloudWatch::Alarm", 0);
 feedsTemplate.resourceCountIs("AWS::DynamoDB::Table", 0);
@@ -304,17 +311,22 @@ const feedsPolicy = JSON.stringify(Object.values(feedsTemplate.findResources("AW
 for (const field of CHANGE_FEED_API_FIELDS) assert.ok(feedsPolicy.includes(`types/${field}`), `the change feed may call ${field}`);
 assert.ok(feedsPolicy.includes("sample-bucket/tenants/sample-tenant/site/listeners/*"), "it reads the listener index's objects of its own tenant and nothing else in the bucket");
 assert.ok(feedsPolicy.includes(names.queue) && feedsPolicy.includes("sqs:SendMessage") && feedsPolicy.includes("sqs:GetQueueUrl"), "it puts wakes on its own site's queue");
+assert.ok(feedsPolicy.includes("dynamodb:PutItem") && feedsPolicy.includes("/StoryActivity"), "the feed appends committed changes to StoryActivity");
+for (const table of STORY_SOURCE_TABLES) feedsTemplate.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
+  EventSourceArn: changeFeedsSource.storySources!.streams[table], FunctionResponseTypes: ["ReportBatchItemFailures"],
+});
 for (const table of FEED_TABLES) assert.ok(feedsPolicy.includes(feedStreamArns[table]), `it reads the ${table} stream it owns`);
-for (const forbidden of ["dynamodb:Scan", "dynamodb:Query", "dynamodb:GetItem", "dynamodb:PutItem", "sqs:ReceiveMessage", "sqs:DeleteMessage", "lambda:Invoke", "Mutation/fields", "Query/fields/list", "Query/fields/*", "s3:PutObject", "s3:ListBucket"]) {
+for (const forbidden of ["dynamodb:Scan", "sqs:ReceiveMessage", "sqs:DeleteMessage", "lambda:Invoke", "Mutation/fields", 'Query/fields/listItems"', "Query/fields/listMessages", "Query/fields/listReviewRequests", "Query/fields/*", "s3:PutObject", "s3:ListBucket"]) {
   assert.ok(!feedsPolicy.includes(forbidden), `the change feed must not hold ${forbidden}`);
 }
+assert.ok(feedsPolicy.includes("dynamodb:LeadingKeys") && feedsPolicy.includes("version-owner#*"), "child reconciliation is confined to private version-owner receipts");
 const feedsPython = readFileSync(path.join(root, "src/papyrus_content/change_feeds.py"), "utf8");
 assert.ok(feedsPython.includes(`STREAMS_ENVIRONMENT = "${CHANGE_FEED_STREAMS_ENV}"`), "the Python feed reads the streams setting the piece sets");
 const relayPython = readFileSync(path.join(root, "src/papyrus_content/change_feed_relay.py"), "utf8");
 assert.ok(relayPython.includes(`FUNCTION_ENVIRONMENT = "${CHANGE_FEED_FUNCTION_ENV}"`) && relayPython.includes(`STREAMS_ENVIRONMENT = "${CHANGE_FEED_RELAY_STREAMS_ENV}"`), "the relay reads the settings the stack sets");
 // The filters never hide a change the Python feed acts on: a table's filter names fields and values the normalizer's own changes carry.
-assert.deepEqual(CHANGE_FEED_FILTERS.ReviewRequest, { eventName: ["MODIFY"], dynamodb: { NewImage: { state: { S: ["answered"] } } } }, "only an answered request starts the feed");
-assert.deepEqual(CHANGE_FEED_FILTERS.Message, { eventName: ["INSERT"], dynamodb: { NewImage: { messageKind: { S: ["comment"] } } } }, "only a posted comment starts the feed");
+assert.deepEqual(CHANGE_FEED_FILTERS.ReviewRequest, { eventName: ["INSERT", "MODIFY"], dynamodb: { NewImage: { state: { S: ["open", "answered"] } } } }, "open and answered requests reach story history");
+assert.deepEqual(CHANGE_FEED_FILTERS.Message, { eventName: ["INSERT"], dynamodb: { NewImage: { messageKind: { S: ["comment", "note", "research_packet", "reporting_context_packet", "draft_note", "editor_note"] } } } }, "posted comments and private story notes start the feed");
 
 // A reader that carries a feed: it may invoke the one function and nothing more, and gains settings and no resource.
 const carrierStack = new Stack(new App(), "carrier-scratch", { env: { account: "123456789012", region: "us-east-1" } });
@@ -438,4 +450,16 @@ assert.equal(agentTemplates.length, 1, `the second deploy has exactly one agents
 assert.equal(later.resourcesByTemplate[agentTemplates[0]], total, "the agents stack holds exactly the pieces' resources and nothing else");
 console.log(`second deploy: agents stack ${later.resourcesByTemplate[agentTemplates[0]]} resources of ${later.resources} in all (an ordinary update; the 2,500 limit is for a first deploy)`);
 console.log(`first-deploy headroom: ${BOOTSTRAP_BUDGET - firstStage} of ${BOOTSTRAP_BUDGET} resources (first stage ${firstStage}); the agent resources do not use it`);
+// A site in an account without the shared procedure runner turns agents off (features.agents false, or PAPYRUS_ENABLE_AGENTS=false): no agents stack, and so no
+// wake-queue mapping to a function the account does not have. On by default, because every existing site has the stack.
+{
+  const identity = { amplifyAppId: "app", amplifyBranch: "main", brandId: "x", productionAppId: "" } as Parameters<typeof resolveSiteBackendFeatureFlags>[2];
+  assert.equal(resolveSiteBackendFeatureFlags(undefined, {}, identity).agents, true, "agents are on unless a site turns them off");
+  assert.equal(resolveSiteBackendFeatureFlags({ agents: false }, {}, identity).agents, false, "features.agents false turns them off");
+  assert.equal(resolveSiteBackendFeatureFlags(undefined, { PAPYRUS_ENABLE_AGENTS: "false" }, identity).agents, false, "PAPYRUS_ENABLE_AGENTS=false turns them off");
+  assert.equal(resolveSiteBackendFeatureFlags({ agents: true }, { PAPYRUS_ENABLE_AGENTS: "false" }, identity).agents, true, "the site's config wins over the variable");
+  const off = measureBootstrapStage(false, { PAPYRUS_ENABLE_AGENTS: "false" });
+  assert.ok(!off.templates.some((name) => name.toLowerCase().includes(AGENTS_STACK_NAME)), "a site with agents off has no agents stack in its second deploy");
+  console.log(`agents off: no agents stack (${off.resources} resources in all)`);
+}
 console.log("agents stack tests passed");

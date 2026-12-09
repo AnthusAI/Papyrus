@@ -14,6 +14,7 @@ DESCRIPTION_NONE = "none"
 LINK_FRONT_MATTER = "front_matter"
 LINK_EXTRACTOR = "extractor"
 LINK_MONITOR = "monitor"
+LINK_CONCEPT_TAG = "concept_tag"
 KIND_ITEM = "item"
 KIND_MONITOR_RECORD = "monitor-record"
 KIND_REFERENCE_DOCUMENT = "reference-document"  # a Reference whose extracted text is a corpus document: a dated, page-bearing source, unlike a record

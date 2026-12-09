@@ -183,6 +183,8 @@ def test_every_allowed_name_is_one_of_the_three_stems_never_a_bare_product_prefi
             tail = resource.split(":")[-1] if ":" in resource else resource
             if "dynamodb" in resource and resource.endswith("-NONE"):
                 continue  # Amplify's own table names, <Model>-<api id>-NONE; the explicit deny names the product's tables
+            if statement.get("Sid") == "CdkAssetsRead":
+                continue  # CDK's own bootstrap assets bucket, read-only (s3:GetObject on its objects; its own test checks the action and the name)
             named = [part for part in re.split(r"[:/]", tail) if part]
             for part in named:
                 if part.endswith("*") and part != "*" and "-" in part:
@@ -297,7 +299,8 @@ def test_roles_are_created_and_given_policy_only_with_the_permissions_boundary()
         assert statement["Condition"] == {"StringEquals": {"iam:PermissionsBoundary": boundary}}, statement.get("Sid")
         assert not {"iam:DeleteRole", "iam:PassRole"} & set(as_list(statement["Action"]))  # the actions with no boundary key are in their own statement
         for resource in as_list(statement["Resource"]):
-            assert re.search(r":role/(acme-news-|papyrus-acme-|amplify-exampleapp1-)\*$", resource), resource
+            # the three stems, and Amplify Data's per-model roles (<Model>IAMRole<hash>-<apiId>-NONE), still created only with the boundary
+            assert re.search(r":role/((acme-news-|papyrus-acme-|amplify-exampleapp1-)\*|\*-NONE)$", resource), resource
     deny = [s for s in statements(*DENY_POLICIES, effect="Deny") if s.get("Action") == "iam:CreateRole"]
     assert deny and deny[0]["Condition"] == {"StringNotEquals": {"iam:PermissionsBoundary": boundary}}
     # a role cannot lose its boundary, and the boundary and the execution policies cannot be edited by the deploy
@@ -314,6 +317,9 @@ def test_route_53_is_only_the_named_zone_and_the_listed_records_and_never_zone_a
         if not route53:
             continue
         assert "route53:*" not in route53
+        if statement.get("Sid") == "HostedZoneLookup":   # listing zones reads no records and changes nothing (Amplify's domain finds its zone this way)
+            assert sorted(route53) == ["route53:ListHostedZones", "route53:ListHostedZonesByName"] and statement["Resource"] == "*"
+            continue
         assert as_list(statement["Resource"]) in ([zone], ["arn:aws:route53:::change/*"]), statement.get("Sid")
         assert not {a for a in route53 if re.search(r"Create|Delete|Associate|Disassociate|Update|DNSSEC|KeySigning|Tags", a)} - {"route53:ChangeResourceRecordSets"}
     denies = {s["Sid"]: s for s in statements(*DENY_POLICIES, effect="Deny")}
@@ -697,3 +703,147 @@ def test_no_named_policy_changes_its_description_because_that_replaces_it():
     assert set(named) == set(DEPLOYED_DESCRIPTIONS), "a named policy was added or removed: record its Description here"
     changed = [k for k, p in named.items() if p.get("Description") != DEPLOYED_DESCRIPTIONS[k]]
     assert not changed, f"changing the Description of {changed} replaces a named policy, which fails on deploy; keep the deployed text"
+
+
+def test_cloudformation_can_read_the_cdk_bootstrap_version_and_nothing_else_of_the_bootstrap():
+    # A CDK template (the app shell) carries a rule that reads /cdk-bootstrap/<qualifier>/version; without this read the change set is
+    # refused with "not authorized to perform: ssm:GetParameters" (DataParade M2, 2026-12-04).
+    bootstrap = []
+    for resource in TEMPLATE["Resources"].values():
+        document = resource.get("Properties", {}).get("PolicyDocument") or {}
+        for statement in document.get("Statement", []):
+            if statement.get("Effect") == "Allow" and "cdk-bootstrap" in json.dumps(statement.get("Resource")):
+                bootstrap.append(statement)
+    assert len(bootstrap) == 1, bootstrap
+    assert bootstrap[0]["Action"] == "ssm:GetParameters"
+    assert "parameter/cdk-bootstrap/*/version" in json.dumps(bootstrap[0]["Resource"])
+
+
+def test_amplify_can_list_hosted_zones_and_route53_writes_stay_in_the_one_zone():
+    # The app shell's AWS::Amplify::Domain calls route53:ListHostedZones as the cfn-exec role; the old deny on route53:* outside the zone refused it
+    # ("did not stabilize", DataParade M2, 2026-12-04).
+    statements = [st for resource in TEMPLATE["Resources"].values() for st in (resource.get("Properties", {}).get("PolicyDocument") or {}).get("Statement", [])]
+    lookup = [st for st in statements if st.get("Sid") == "HostedZoneLookup"]
+    assert len(lookup) == 1 and lookup[0]["Effect"] == "Allow" and lookup[0]["Resource"] == "*"
+    assert sorted(lookup[0]["Action"]) == ["route53:ListHostedZones", "route53:ListHostedZonesByName"]
+    deny = next(st for st in statements if st.get("Sid") == "DenyRoute53OutsideTheZone")
+    actions = deny["Action"]
+    assert "route53:ListHostedZones" not in actions and "route53:ListHostedZonesByName" not in actions and "route53:*" not in actions
+    for needed in ("route53:Change*", "route53:Create*", "route53:Delete*", "route53:Get*", "route53:ListResourceRecordSets"):
+        assert needed in actions, needed
+
+
+def test_cloudformation_can_read_cdk_asset_objects_and_nothing_else_of_the_bootstrap_bucket():
+    # Lambda reads a CDK stack's code zip from the bootstrap assets bucket as the cfn-exec role; without this the app shell's custom-resource
+    # function failed with "not authorized to perform: s3:GetObject" (DataParade M2, 2026-12-04).
+    statements = [st for resource in TEMPLATE["Resources"].values() for st in (resource.get("Properties", {}).get("PolicyDocument") or {}).get("Statement", [])]
+    assets = [st for st in statements if st.get("Effect") == "Allow" and "cdk-" in json.dumps(st.get("Resource")) and "assets" in json.dumps(st.get("Resource"))]
+    assert len(assets) == 1, assets
+    assert assets[0]["Action"] == "s3:GetObject"
+    assert "s3:::cdk-*-assets-${AWS::AccountId}-*/*" in json.dumps(assets[0]["Resource"])
+
+
+def test_cloudformation_can_pass_its_own_role_to_nested_stacks_and_every_pass_is_conditioned():
+    # CloudFormation passes the role it runs as to every AWS::CloudFormation::Stack it creates. Without this the first Amplify backend build failed
+    # at auth, reference-word-table and knowledge-vectors with "not authorized to perform: iam:PassRole on ... cdk-<qualifier>-cfn-exec-role-..."
+    # (a dedicated newsroom, 2026-12-07). The newsroom's own role stems do not match the bootstrap role, so it needs its own statement.
+    passes = [st for name in ALLOW_POLICIES for st in statements(name) if st["Effect"] == "Allow" and "iam:PassRole" in as_list(st["Action"])]
+    own = [st for st in passes if st["Sid"] == "IamPassCdkExecRoleToCloudFormation"]
+    assert len(own) == 1
+    resolved = cov.resolve(own[0], TEMPLATE, PARAMS)
+    assert glob(resolved["Resource"], f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-cfn-exec-role-{ACCOUNT}-us-east-1")
+    for other in (f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-deploy-role-{ACCOUNT}-us-east-1", f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-file-publishing-role-{ACCOUNT}-us-east-1",
+                  f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-lookup-role-{ACCOUNT}-us-east-1", f"arn:aws:iam::{OTHER_ACCOUNT}:role/cdk-hnb659fds-cfn-exec-role-{OTHER_ACCOUNT}-us-east-1",
+                  f"arn:aws:iam::{ACCOUNT}:role/cdk-hnb659fds-cfn-exec-role-{ACCOUNT}-eu-west-1"):
+        assert not glob(resolved["Resource"], other), other
+    assert resolved["Condition"] == {"StringEquals": {"iam:PassedToService": "cloudformation.amazonaws.com"}}
+    # every other pass is conditioned too, and names only the newsroom's stems
+    for st in passes:
+        assert "Condition" in st, st["Sid"]
+    # the boundary caps the roles a deploy creates, not the bootstrap role, so it does not carry this statement
+    assert not any(st.get("Sid") == "IamPassCdkExecRoleToCloudFormation" for st in statements("Boundary"))
+
+
+# The service each resource type of the synthesized newsroom hands a role to, when it names one (Lambda's execution role, a group's role, ...).
+# The first dedicated build (2026-12-07) failed at auth/amplifyAuth adminGroup, editorGroup, curatorGroup and IdentityPoolRoleAttachment with
+# "not authorized to perform: iam:PassRole on ... amplify-<app>-...Role" because cognito-idp and cognito-identity were not in the condition.
+ROLE_TAKING_TYPES = {
+    "AWS::Lambda::Function": "lambda.amazonaws.com",
+    "AWS::AppSync::GraphQLApi": "appsync.amazonaws.com",
+    "AWS::AppSync::DataSource": "appsync.amazonaws.com",
+    "AWS::Amplify::App": "amplify.amazonaws.com",
+    "AWS::Scheduler::Schedule": "scheduler.amazonaws.com",
+    "AWS::Events::Rule": "events.amazonaws.com",
+    "AWS::StepFunctions::StateMachine": "states.amazonaws.com",
+    "AWS::Backup::BackupSelection": "backup.amazonaws.com",
+    "AWS::CloudFormation::Stack": "cloudformation.amazonaws.com",
+    "AWS::Cognito::UserPool": "cognito-idp.amazonaws.com",
+    "AWS::Cognito::UserPoolGroup": "cognito-idp.amazonaws.com",
+    "AWS::Cognito::IdentityPoolRoleAttachment": "cognito-identity.amazonaws.com",
+}
+
+
+def test_the_newsrooms_roles_can_be_passed_to_every_service_a_newsroom_resource_gives_a_role():
+    (passes,) = [st for st in statements("AllowEdgeIdentityAndIam") if st.get("Sid") == "IamPassNewsroomRolesToServices"]
+    services = set(as_list(passes["Condition"]["StringEquals"]["iam:PassedToService"]))
+    inventory = set(json.loads(cov.INVENTORY.read_text(encoding="utf-8"))["resourceTypes"])
+    needed = {service for kind, service in ROLE_TAKING_TYPES.items() if kind in inventory}
+    assert {"cognito-idp.amazonaws.com", "cognito-identity.amazonaws.com"} <= needed
+    assert needed <= services, sorted(needed - services)
+    # still a closed list: no wildcard service and nothing a newsroom does not create
+    assert all("*" not in service for service in services)
+    assert services <= set(ROLE_TAKING_TYPES.values()), sorted(services - set(ROLE_TAKING_TYPES.values()))
+
+
+def test_the_cognito_group_roles_can_be_passed_without_a_service_key_and_no_other_role_can():
+    # Cognito user pools do not send iam:PassedToService for a group's RoleArn (the first dedicated build, 2026-12-08, failed at the three groups
+    # with cognito-idp already in IamPassNewsroomRolesToServices).
+    (group,) = [st for st in statements("AllowEdgeIdentityAndIam") if st.get("Sid") == "IamPassGroupRolesToCognito"]
+    resolved = cov.resolve(group, TEMPLATE, PARAMS)
+    app = PARAMS["AmplifyAppId"]
+    for name in ("adminGroupRole-AbC123", "editorGroupRol-AbC123", "curatorGroupRo-AbC123"):
+        assert glob(resolved["Resource"], f"arn:aws:iam::{ACCOUNT}:role/amplify-{app}-ma-amplifyAuth{name}"), name
+    for other in (f"amplify-{app}-ma-amplifyAuthauthenticatedU-AbC123", f"amplify-{app}-ma-papyrusAgentLambdaRole-AbC123", "amplify-otherapp-ma-amplifyAuthadminGroupRole-AbC123"):
+        assert not glob(resolved["Resource"], f"arn:aws:iam::{ACCOUNT}:role/{other}"), other
+    assert resolved["Condition"] == {"StringEqualsIfExists": {"iam:PassedToService": ["cognito-idp.amazonaws.com", "cognito-identity.amazonaws.com"]}}
+
+
+def test_names_cdk_and_amplify_generate_without_a_newsroom_stem_are_allowed():
+    # The first dedicated build (2026-12-08), under policy 10, failed creating BucketDeployment's AwsCliLayer layers and Amplify's table waiter state
+    # machine; a check of every resource of its real templates then found Amplify Data's per-model roles and two unnamed log groups.
+    app = PARAMS["AmplifyAppId"]
+    resolved = [cov.resolve(st, TEMPLATE, PARAMS) for name in ALLOW_POLICIES for st in statements(name) if st["Effect"] == "Allow"]
+
+    def allowed(action: str, arn: str) -> bool:
+        return any(any(glob(a, action) for a in as_list(st["Action"])) and any(glob(r, arn) for r in as_list(st["Resource"])) for st in resolved)
+
+    cases = [
+        ("lambda:PublishLayerVersion", f"arn:aws:lambda:us-east-1:{ACCOUNT}:layer:modelIntrospectionSchemaBucketDeploymentAwsCliLayer13C432F7"),
+        ("states:CreateStateMachine", f"arn:aws:states:us-east-1:{ACCOUNT}:stateMachine:AmplifyTableWaiterStateMachine060600BC-AbCdEf123456"),
+        ("iam:CreateRole", f"arn:aws:iam::{ACCOUNT}:role/MessageThreadIAMRolee92005-abcdefghijklmnopqrstuvwxyz-NONE"),
+        ("iam:DeleteRole", f"arn:aws:iam::{ACCOUNT}:role/CurationDelegationRe624aea-abcdefghijklmnopqrstuvwxyz-NONE"),
+        ("iam:PassRole", f"arn:aws:iam::{ACCOUNT}:role/TagIAMRoleeb3ad5-abcdefghijklmnopqrstuvwxyz-NONE"),
+        ("logs:CreateLogGroup", f"arn:aws:logs:us-east-1:{ACCOUNT}:log-group:amplify-{app}-main-branch-235e9-BrokerLogs003CD6FC-AbCdEf"),
+    ]
+    for action, arn in cases:
+        assert allowed(action, arn), (action, arn)
+    # the per-model roles are still created only with the boundary, and passed only to a listed service
+    (create,) = [st for st in resolved if st.get("Sid") == "IamRolesWithTheBoundaryOnly"]
+    assert any(r.endswith(":role/*-NONE") for r in as_list(create["Resource"])) and "iam:PermissionsBoundary" in json.dumps(create["Condition"])
+    (passes,) = [st for st in resolved if st.get("Sid") == "IamPassNewsroomRolesToServices"]
+    assert any(r.endswith(":role/*-NONE") for r in as_list(passes["Resource"])) and "iam:PassedToService" in json.dumps(passes["Condition"])
+
+
+def test_event_source_mappings_are_tagged_by_the_amplify_app_tag_not_by_function_arn():
+    # lambda:TagResource, UntagResource and ListTags on an event source mapping carry no lambda:FunctionArn, so a statement conditioned on it never
+    # allows them; the first dedicated build (2026-12-08) failed creating the reference word stream's tagged mapping.
+    by_sid = {st.get("Sid"): st for st in statements("AllowDataAndCompute", "AllowEdgeIdentityAndIam")}
+    function_keyed = by_sid["LambdaEventSourceMappingsOfNewsroomFunctions"]
+    assert not {"lambda:TagResource", "lambda:UntagResource", "lambda:ListTags"} & set(as_list(function_keyed["Action"]))
+    on_create, upkeep = by_sid["LambdaEventSourceMappingTagsOnCreate"], by_sid["LambdaEventSourceMappingTagUpkeep"]
+    assert as_list(on_create["Action"]) == ["lambda:TagResource"]
+    assert on_create["Condition"] == {"StringLike": {"aws:RequestTag/amplify:app-id": PARAMS["AmplifyAppId"]}}
+    assert set(as_list(upkeep["Action"])) == {"lambda:TagResource", "lambda:UntagResource", "lambda:ListTags"}
+    assert upkeep["Condition"] == {"StringLike": {"aws:ResourceTag/amplify:app-id": PARAMS["AmplifyAppId"]}}
+    for st in (on_create, upkeep):
+        assert st["Resource"] == f"arn:aws:lambda:*:{ACCOUNT}:event-source-mapping:*"

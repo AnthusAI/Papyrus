@@ -257,7 +257,7 @@ def cloud_equals_local(context) -> None:
 @then('the render fails naming "{key}" and the renditions command')
 def render_fails(context, key: str) -> None:
     message = str(context.images_site.error or "")
-    assert key in message and "papyrus ops content renditions --source" in message, message
+    assert key in message and "papyrus system pages create-renditions --source" in message, message
 
 
 @then("the pages equal the recorded pages of the site before base paths covered images")

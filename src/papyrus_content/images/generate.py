@@ -120,7 +120,7 @@ def cli_command(item: Operation) -> dict:
         flags.append({"field": field, "flag": flag, "kind": "pairs", "numbered": numbered, "keys": {word: name for word, name in words},
                       "types": {name: item.input["properties"][field]["items"]["properties"][name].get("type") for _, name in words}})
     words = " ".join(item.cli)
-    parts = [f"papyrus {item.group} {words}"] + [f"<{kebab(field)}>" if field in required else f"[{kebab(field)}]" for field in item.positional]
+    parts = [item.command_line or f"papyrus {item.group} {words}"] + [f"<{kebab(field)}>" if field in required else f"[{kebab(field)}]" for field in item.positional]
     if item.file_field:
         parts.append("--file PATH")
     if item.picture_field:

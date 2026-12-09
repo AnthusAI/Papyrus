@@ -8,7 +8,7 @@ the stop a wait with a reason and a time, never a loss:
   message is the latest wake that waited. One flag per cycle tells the admins: a ReviewRequest whose id names the cycle, so raising it again changes nothing.
 * **Release.** The site's waiting runs are read from the run status index (``runStatus`` ``waiting``, oldest request first) and each wake is put on the
   queue again, marked as released, in that order. Its run record is the one it already has: the runner finds it waiting and runs it under its own key.
-  The cycle's timer releases them when the cycle turns; raising the budget (the console's AI budget control, or ``papyrus agents set-budget`` for an operator with AWS credentials) releases them at once.
+  The cycle's timer releases them when the cycle turns; raising the budget (the console's AI budget control, or ``papyrus procedures set-budget`` for an operator with AWS credentials) releases them at once.
 * **Resume.** A released wake re-checks everything when it arrives: the policy, the halt and the budget. Under the budget it runs; at the budget it waits
   again, for the next cycle. Wakes of one agent and scope share a message group, so a wake sent twice runs once: the second finds its record no longer waiting.
 

@@ -51,6 +51,7 @@ def save_agent_note(
     version_number: int | None = None,
     by_sub: str | None = None,
     by_kind: str = "user",
+    provenance: dict | None = None,
     now: str | None = None,
 ) -> dict[str, Any]:
     """Saves one agent note on the Story and returns ``{attachmentId, sortKey, createdAt, agent}``.
@@ -81,6 +82,9 @@ def save_agent_note(
         "ownerKind": AGENT_NOTE_OWNER_KIND, "ownerId": owner["id"], "ownerLineageId": lineage_id,
         "role": AGENT_NOTE_ROLE, "sortKey": sort_key, "filename": f"agent-note-{sort_key}.json", "content": content, "now": now,
     })
+    if provenance:
+        built["attachment"]["provenance"] = provenance
+    built["attachment"]["operationId"] = built["attachment"]["id"]
     upload_attachment_body(client, built["attachment"], built["body"])
     return {"attachmentId": built["attachment"]["id"], "sortKey": sort_key, "createdAt": now, "agent": agent, "ownerId": owner["id"]}
 

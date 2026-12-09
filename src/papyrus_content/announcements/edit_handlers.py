@@ -11,6 +11,7 @@ follows them, so the scheduled send goes at the new time (PPY-e2829f).
 """
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Any, Callable
 
 from papyrus_content.editorial_context import hosted_publication
@@ -147,6 +148,44 @@ def versions_show(client: Any, arguments: dict, caller: Caller, policy: AgentPol
     return Outcome(listing, _publication(client))
 
 
+def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, rules: Any = None) -> Outcome:
+    """A Delivery's words (or words not yet saved) as the channel shows them, with the checks that apply. Reads only: nothing is saved, sent or spent.
+
+    ``rules(client, section, language, channel)`` reads the writing guidelines resolved for the channel; the site's own guideline store when None."""
+    from . import channel_preview, link_reads, thread
+    from .delivery_text import versions_of
+    from .deliveries import Deliveries
+    from .delivery_versions import Versions
+    from .records import RecordError
+
+    deliveries = Deliveries(client, files)
+    row = _delivery(deliveries, arguments)
+    text = arguments.get("text")
+    try:
+        if text is None and arguments.get("version") is None and not versions_of(row):
+            text = ""   # a draft with no words yet: there is nothing to show, and it is said below
+        elif text is None:
+            text = Versions(deliveries).text_of_version(row, int(arguments["version"] if arguments.get("version") is not None else row["version"]))
+    except RecordError as refused:
+        raise _refused(refused) from refused
+    if not text or not str(text).strip():
+        raise ImageOperationError("invalid_input", "There are no words to show yet: give the words (text) or name a version that has some.", details={"path": "text"})
+    section = None
+    for link in link_reads.stories_of_announcement(client, row["announcementId"]):
+        item = client.get_record("Item", link["objectId"]) if link.get("objectId") else None
+        section = (item or {}).get("section") or None
+        break   # a Delivery is about one Story, or about the several of an issue, whose publication-level rules are the same
+    resolved = (rules or channel_preview.resolve_rules)(client, section, arguments.get("language"), row["channel"])
+    answer = channel_preview.preview(row["channel"], str(text), resolved["document"], language=arguments.get("language"))
+    planned = thread.plan_of(row)
+    if planned is not None:
+        # What the words do not say: each post's kind and picture, and what the whole thread would cost at the prices it was drafted under.
+        answer["plan"] = {"posts": planned["posts"], "estimate": planned["estimate"]}
+    answer.update(id=row["id"], version=int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), saved=arguments.get("text") is None,
+                  guidelines=[{key: layer.get(key) for key in ("scope", "itemId", "versionNumber", "contentHash")} for layer in resolved["layers"]])
+    return Outcome(answer, _publication(client))
+
+
 def unlock(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None) -> Outcome:
     from .deliveries import Deliveries
     from .delivery_lock import unlock as lift
@@ -203,11 +242,11 @@ def preferred(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyS
 
 
 EDIT_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_draft": draft, "announcements_candidate_choose": candidate_choose, "announcements_pinned_change": pinned_change,
-                                                    "announcements_versions": versions_show, "announcements_unlock": unlock, "announcements_example": example, "announcements_preferred": preferred}
+                                                    "announcements_versions": versions_show, "announcements_preview": preview, "announcements_unlock": unlock, "announcements_example": example, "announcements_preferred": preferred}
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None, files: Any = None,
-                       clock: Callable[[], str] | None = None) -> dict[str, Handler]:
+                       clock: Callable[[], str] | None = None, rules: Callable[[Any, str | None, str | None, str], dict] | None = None, door: bool | None = None) -> dict[str, Handler]:
     """Each call opens the signed-in person's own client. ``files`` is where a Delivery's words are read and written (the Delivery's own attachments when None); ``clock`` answers the time as UTC text (the real time when None); a spec passes fakes for both."""
     def factory():
         if client_factory is not None:
@@ -216,18 +255,19 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 
         return create_authoring_client()[0]
 
-    from .review_handlers import DOOR_WRITE_OPERATIONS, signed_in_lane, through_write_door
+    from .review_handlers import through_write_door, uses_write_door
 
     def wrap(function, name):
         def handler(arguments: dict, caller: Caller) -> Outcome:
             client = factory()
-            if name in DOOR_WRITE_OPERATIONS and client_factory is None and signed_in_lane():
+            if uses_write_door(name, client_factory, door):
                 # A person's credential may not write Delivery records (PPY-e7a232): the announcements write door writes them with its own role.
                 return through_write_door(name, arguments, caller, client)
             return function(client, arguments, caller, policy_factory(client) if policy_factory else None, files, clock() if clock else None)
         return handler
 
-    return {name: wrap(function, name) for name, function in EDIT_HANDLERS.items()}
+    handlers = {**EDIT_HANDLERS, "announcements_preview": partial(preview, rules=rules)}
+    return {name: wrap(function, name) for name, function in handlers.items()}
 
 
 #: The editing-window operations the write door serves: they write only the Delivery and its words file.

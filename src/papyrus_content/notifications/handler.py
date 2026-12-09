@@ -99,10 +99,14 @@ def broadcast_with(rt: Runtime, event: Mapping[str, Any]) -> dict[str, Any]:
     operation = event.get("operation")
     try:
         if operation == "submit":
-            rt.broadcaster.submit(account_id=str(event["accountId"]), event_id=str(event["eventId"]), text=str(event["text"]), url=str(event["url"]))
+            image = event.get("image")
+            rt.broadcaster.submit(account_id=str(event["accountId"]), event_id=str(event["eventId"]), text=str(event["text"]), url=str(event["url"]),
+                                  image=image if isinstance(image, Mapping) else None, image_required=event.get("shareImageRequired") is True)
             return {"ok": True}
         if operation == "delivery":
             return {"ok": True, "delivery": view_payload(rt.broadcaster.delivery(str(event["eventId"])))}
+        if operation == "count":
+            return {"ok": True, "count": rt.broadcaster.recent_count(account_id=str(event["accountId"]), query=str(event["query"]))}
         if operation == "withdraw":
             return {"ok": True, "delivery": view_payload(rt.broadcaster.withdraw(str(event["eventId"]), by=str(event.get("by") or "the procedure runner")))}
     except KeyError as missing:

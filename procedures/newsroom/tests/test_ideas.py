@@ -420,6 +420,10 @@ class PrivacyTests(unittest.TestCase):
             FakeIdeaStore(OperatorOnly()).story_drafts()
 
 
+# The words each command had as `papyrus ideas <old>`, and the verb that runs the same function.
+IDEAS_VERBS = {'digest': 'write-digest', 'synthesize': 'generate-from-digest', 'trends': 'generate-from-trends', 'monitor-stories': 'generate-from-monitors', 'migrate-proposals': 'convert-old-proposals', 'labels': 'export-decisions', 'select': 'choose-for-sections'}
+
+
 class CommandTests(unittest.TestCase):
     def run_cli(self, argv, client, model=None):
         out, err = io.StringIO(), io.StringIO()
@@ -427,9 +431,9 @@ class CommandTests(unittest.TestCase):
         with mock.patch.object(commands, "create_authoring_client", return_value=(client, {})), \
              mock.patch.object(commands, "_idea_store", side_effect=lambda name, held: FakeIdeaStore(held) if name == "items" else None), \
              mock.patch.object(commands.synthesis, "openai_transport", return_value=model), \
-             mock.patch("papyrus_content.cli.load_dotenv"), mock.patch.dict(os.environ, environment), \
+             mock.patch("papyrus_content.env.load_dotenv"), mock.patch.dict(os.environ, environment), \
              redirect_stdout(out), redirect_stderr(err):
-            code = papyrus_cli.main(["--allow-cross-root", "ideas", *argv])
+            code = papyrus_cli.main(["--allow-cross-root", "ideas", IDEAS_VERBS.get(argv[0], argv[0]), *argv[1:]])
         return code, out.getvalue() + err.getvalue()
 
     def test_digest_then_synthesize_by_digest_id_with_a_report(self) -> None:

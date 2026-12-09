@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Ban, Bot, CalendarCheck, CircleCheck, CircleHelp, CircleX, ClockAlert, FlaskConical, Flag, Hand, Hourglass, PencilLine, Replace, Send, ShieldAlert, Undo2, UserCheck,
+  Ban, Bot, CalendarCheck, CircleCheck, CircleHelp, CircleX, ClockAlert, FlaskConical, Flag, Hand, Hourglass, Lock, Pencil, PencilLine, Replace, Send, ShieldAlert, Undo2, UserCheck, UserPen,
   type LucideIcon,
 } from "lucide-react";
 
@@ -27,6 +27,9 @@ export const MARK_ICONS: Record<string, LucideIcon> = {
   "user-check": UserCheck,
   hourglass: Hourglass,
   hand: Hand,
+  pencil: Pencil,
+  lock: Lock,
+  "user-pen": UserPen,
 };
 
 /** The icon of a mark; the words beside it always say what it means. */

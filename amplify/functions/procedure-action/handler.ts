@@ -5,6 +5,7 @@ import { generateClient } from "aws-amplify/data";
 import type { Schema } from "../../data/resource";
 import { claimGroups } from "../../../lib/staff-groups";
 import { assertWakeKey, isAlreadyCreated, runIdForWakeKey } from "./wake-key";
+import { readRunBody, writeRunBody } from "../shared/run-bodies";
 
 type DataClient = ReturnType<typeof generateClient<Schema>>;
 type DataClientErrors = Array<{ message?: string | null } | string | null> | null | undefined;
@@ -270,12 +271,8 @@ async function startProcedureRun(getClient: () => Promise<DataClient>, event: Pr
     requestedAt: now,
     startedAt: isExternalCliRun ? now : null,
     finishedAt: null,
-    input: toAwsJson(input),
-    normalizedInput: toAwsJson(normalizedInput),
     resultSummary: null,
     errorSummary: null,
-    output: null,
-    error: null,
     attempt: 1,
     newsroomFeedKey: "procedures",
   } as never, { authMode: LAMBDA_DATA_AUTH_MODE });
@@ -285,6 +282,8 @@ async function startProcedureRun(getClient: () => Promise<DataClient>, event: Pr
   }
   assertNoDataErrors(runResponse.errors, "create ProcedureRun");
   if (!runResponse.data) throw new Error("ProcedureRun create returned no data.");
+  // What the run was given is its stored body, not a field of the row (PPY-8b131e).
+  await writeRunBody(client as never, runId, { input, normalizedInput, output: null, error: null }, now);
   if (isExternalCliRun) {
     return {
       ok: true,
@@ -374,7 +373,7 @@ async function getProcedureRun(getClient: () => Promise<DataClient>, args: Recor
   const assignment = normalizeOptionalString(run.assignmentId)
     ? await getOptionalRecord(client.models.Assignment, run.assignmentId, "Assignment")
     : null;
-  return { ...run, assignment };
+  return { ...run, ...(await readRunBody(client as never, runId)), assignment };
 }
 
 async function listProcedureRunsByProcedure(getClient: () => Promise<DataClient>, args: Record<string, unknown>) {

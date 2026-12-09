@@ -3,7 +3,7 @@
   "title": "papyrus assignments complete/claim/release/cancel/reopen fail for signed-in editors (writes operator-only updateAssignment)",
   "description": "Reported 2026-12-03 on Machines on Machines: `papyrus assignments complete --assignment ID` on the signed-in editor lane fails with \"Not Authorized to access updateAssignment\". Cause: mutate_assignment (src/papyrus_content/assignments_workflow.py) calls apply_assignment_action (src/papyrus_content/assignments.py), which writes the Assignment and AssignmentEvent models directly with client.upsert. Those raw model mutations are operator-only. The data API already has editor-authorized custom mutations (claimAssignment, releaseAssignment, completeAssignment, cancelAssignment, reopenAssignment in amplify/data/resource.ts, allow.groups(categoryWriteGroups)), handled by amplify/functions/assignment-action/handler.ts mutateAssignment, which also writes the event, its metadata attachment and the newsroom summary. Fix: route the CLI assignment status commands through those mutations on the editor lane (keep operator behaviour working), with a Gherkin spec under features_backend/ covering an editor completing a research assignment. Note: server-side claim executes immediate assignment types right away.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -21,17 +21,31 @@
         "platform": "claude-code",
         "model": "claude-opus-5-5"
       }
+    },
+    {
+      "id": "eb63ac29-1154-4b2e-a24b-e02ae43fd196",
+      "author": "home",
+      "text": "Done on develop: PR #2016 (987a631f1) moves assignment claim/release/complete/cancel/reopen to the data API actions for the signed-in editor lane.",
+      "created_at": "2026-12-08T21:20:26.585616Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "62cc4fff-1e3d-40fb-8b61-b1717e703082",
+      "author": "home",
+      "text": "Done on develop: PR #2016 (987a631f1) moves assignment claim/release/complete/cancel/reopen to the data API actions for the signed-in editor lane.",
+      "created_at": "2026-12-08T21:20:45.880135Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-03T15:25:48.807245Z",
-  "updated_at": "2026-12-03T15:38:35.147493Z",
-  "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
+  "updated_at": "2026-12-08T21:20:45.880354Z",
+  "closed_at": "2026-12-08T21:20:26.701097Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",
     "name": "machines-on-machines-copy-editor"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

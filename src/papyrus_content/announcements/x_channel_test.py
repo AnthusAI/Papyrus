@@ -43,6 +43,15 @@ def test_the_channel_reads_caducus_records_as_answers():
     assert (channel.delivery("e4").code, channel.delivery("e4").wait_until) == (PAUSED_CODE, None)
 
 
+def test_the_verified_cover_descriptor_and_requirement_reach_caducus():
+    descriptor = {"url": "https://news.example/cover.png", "sha256": "a" * 64, "contentType": "image/png", "size": 1200}
+    x = FakeX()
+    channel = XChannel(x)
+    channel.submit({**ROW, "shareImage": descriptor, "shareImageRequired": True}, POST, "with-cover")
+    assert x.events["with-cover"]["image"] == descriptor
+    assert x.events["with-cover"]["imageRequired"] is True
+
+
 def test_a_post_is_deleted_once_and_its_record_is_read_again():
     x = FakeX()
     channel = XChannel(x)
@@ -83,3 +92,13 @@ def test_a_site_with_no_budget_or_billing_day_sends_nothing():
     with pytest.raises(NotSendable) as refused:
         owner.ready_to_send()
     assert refused.value.code == "settings_incomplete" and "Enter a budget" in str(refused.value)
+
+
+def test_a_sent_answer_carries_the_post_id_and_its_address():
+    from .x_channel import post_url
+    x = FakeX()
+    channel = XChannel(x)
+    channel.submit(ROW, POST, "e1")
+    x.deliver("e1")
+    answer = channel.delivery("e1")
+    assert answer.provider_id and answer.url == post_url(answer.provider_id) == f"https://x.com/i/status/{answer.provider_id}"

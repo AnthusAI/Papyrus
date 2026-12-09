@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "77a4456e-4ab5-4b8c-a704-06fc51ad3321",
+  "issue_id": "PPY-bbb4d0af-079c-4528-8729-416337972b80",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:56:48.945Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Reference index by source date and section (no whole-table reads)",
+    "description": "One GSI per table per deploy. Query References by publication, section tag and source date range; page by page. Ratchet test stays green.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-d0f0282f-0949-4f47-93ba-a9839e98154c",
+    "labels": []
+  }
+}

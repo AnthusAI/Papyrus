@@ -272,7 +272,7 @@ WORKERS = {
     "the procedure runner's child processes": _child_environment_names_the_lane,
     "the monitoring stack's GraphQL workers": _monitoring_workers_name_the_lane,
     "the staging build's drafts export": lambda: 'PAPYRUS_GRAPHQL_AUTH=iam' in (REPO/'infra'/'amplify-app-shell'/'lib'/'build-specs.ts').read_text(encoding='utf-8')
-                                         and '${BUILD_ROLE_LANE} papyrus ops content export-published --drafts' in (REPO/'infra'/'amplify-app-shell'/'lib'/'build-specs.ts').read_text(encoding='utf-8'),
+                                         and '${BUILD_ROLE_LANE} python -m papyrus.site_build export-published --drafts' in (REPO/'infra'/'amplify-app-shell'/'lib'/'build-specs.ts').read_text(encoding='utf-8'),
 }
 
 

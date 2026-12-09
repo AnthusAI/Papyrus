@@ -66,7 +66,7 @@ def test_the_stop_words_and_the_vocabulary_reach_the_commands_that_use_them(tmp_
     run, shell = make_run(tmp_path, settings=COMMITTED)
     for stage in ("corpus-sync", "topic-model"):
         assert run_stage(stage, run) == 0
-    topic = next(call for call in shell.calls if call[:3] == ["papyrus", "knowledge", "topic-config"])
+    topic = next(call for call in shell.calls if call[:4] == ["papyrus", "knowledge", "topics", "write-config"])
     assert topic[topic.index("--stop-words") + 1] == str(run.config_dir / "stop-words.txt")
 
 

@@ -1,0 +1,44 @@
+{
+  "id": "PPY-f02343d6-9e87-44f5-b149-35857784e460",
+  "title": "MCP exposes Reference write tools (references_decide, references_set-stars) with zero Reference read tools, making them unusable end-to-end",
+  "description": "## User impact\n`papyrus-mom` exposes `references_decide` and `references_set-stars`, and both require `lineageId`, `expectedCurrentVersionId`, and `expectedRevision` to succeed. However, `papyrus-mom` exposes **zero Reference read tools** (`references_show`, `references_search`, `references_list` are not available).\n\nAs a result, an agent cannot discover References, read a Reference's title/URL/captured text/prediction, or obtain `expectedCurrentVersionId` and `expectedRevision`—making both Reference write tools a dead end in live use.\n\n## Expected behavior (Product / User acceptance)\n1. Expose Reference read/discovery tools on `papyrus-mom` (at minimum `references_show`, `references_search`, and Reference text/list) so an agent can browse, read, rate, and accept/reject References end-to-end.\n2. Ensure Reference read responses include `lineageId`, current version `id` (`expectedCurrentVersionId`), `revision` (`expectedRevision`), `starRating`, Cyclotron prediction score/label, `status`, `url`, and `title`.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "28384657-eb4c-4e16-94c3-8e4df3cb1df5",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2189 (fix/mcp-round2): implemented with Gherkin and pytest coverage; see the PR for the per-bug change summary.",
+      "created_at": "2026-12-08T02:04:48.200575Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4ed1d17b-7fb3-42cf-99ad-0aaeb3127e53",
+      "author": "home",
+      "text": "Released 2026-12-08 in Papyrus 5.174.6 (#2189), live on MoM (Amplify job 198, 03:14 UTC). Awaiting live verification.",
+      "created_at": "2026-12-08T03:15:01.479724Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a799c68c-b703-4f8a-963a-0974715426c6",
+      "author": "ryan",
+      "text": "Verified live on papyrus-mom (Papyrus 5.174.6, 2026-12-07 22:34 EST): both references_search(query='agent', limit=3) and references_show(lineageId=...) succeeded and returned id, lineageId, revision, title, sourceUri, curationStatus, starRating, and predictedAcceptProbability ready for references_decide / references_set-stars. Closing.",
+      "created_at": "2026-12-08T03:35:33.539236Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-08T01:54:49.139714Z",
+  "updated_at": "2026-12-08T03:35:33.679336Z",
+  "closed_at": "2026-12-08T03:35:33.679275Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

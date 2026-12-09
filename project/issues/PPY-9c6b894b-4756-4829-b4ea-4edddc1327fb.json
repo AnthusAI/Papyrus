@@ -3,7 +3,7 @@
   "title": "Channel guidelines (channel/x, channel/linkedin, channel/email) and the draft editor",
   "description": "A guideline folder may be scoped to a channel (channel/x, channel/linkedin, channel/email) so each network has its own craft rules: hook, length, links, tags, tone, image shape. The drafter and the checker both read them. One working surface per channel in the newsroom shows the draft the way the channel will show it (X length and card, LinkedIn fold and line breaks, email preview) next to the checks that apply; agents use the same operations through the CLI. The Announcements list shows each Delivery's state, edit window, who last edited it, and whether any human has touched it, in words and marks, never colour alone.\n\n**Acceptance criteria**\n- Gherkin: Layering (channel/x rules reach the X drafter; a section adds and never loosens).\n- New Gherkin features: Channel preview shows the channel's own rendering; Draft editor saves a version and runs the checks; CLI parity with the newsroom editor.\n- Effort is visible in the list: state, window, last editor, human-touched flag, with words and marks.\n- Lucide icons only; one Accept/Reject vocabulary.\n\nDesign: ~/Projects/papyrus-announcement-delivery-design.md. X feed stays OFF. No real email addresses in specs or fixtures. Every behaviour change ships with narrative Gherkin specs.\n\n**Section 13 additions (2026-11-16, always-on agent review; changes C, F)**\n- Draft saves from the editor and CLI name the version they replace; a stale save is refused naming the replaced version (behaviour in PPY-e8ec54).\n- The drafter reads what the account already said (change F): before drafting, read that account's recent sent Deliveries through the account index, so posts do not repeat a hook or phrase. It reads back to the previous Delivery about the same Stories or concepts, or the last issue for a newsletter; no fixed number. Pointer read, not a new store.\n**Acceptance criteria (added)**\n- Gherkin: a draft does not repeat the hook or phrase of the account's previous sent Delivery on the same Story or concept.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -26,11 +26,25 @@
       "text": "lead8: Layering merged in #1729: a rule file scoped to channel/<name> reaches the drafter for that channel (guidelines resolve --channel), adds and never loosens. NOT built (left open): the newsroom channel preview and draft editor UI (TypeScript, needs a browser check), the Announcements list columns (state, window, last editor, human-touched flag), CLI-parity spec for the editor, and the drafter reading the account's previous sent Deliveries (change F). Draft saves already name the version they replace (PPY-e8ec54).",
       "created_at": "2026-11-19T13:38:37.189032Z",
       "comment_type": "default"
+    },
+    {
+      "id": "742f811b-f5c7-4329-af65-b34d8aaf2e7c",
+      "author": "home",
+      "text": "Built in this PR: (1) the list's effort fields (edit window, last editor, human-touched flag) in words and marks, drawn in the console list and drawer; (2) announcements_preview / papyrus announcements preview: a Delivery's words or unsaved words shown as X (weight, limit, card) or email (subject, preview line) shows them, with the channel/x, channel/email rule files laid over the writing guidelines and decided where a program can; the command line gives the editor's answer; (3) change F: the X drafter reads back through the account index to the previous sent Delivery on the same Story or concept, is told it, and a draft that opens the same way or repeats a sentence fails a repeats check (one redraft). NOT built: the newsroom draft-editor surface (TypeScript page that calls announcements_preview and announcements_draft; needs a browser check and an announcements read door that serves versions/preview), a LinkedIn preview (there is no LinkedIn channel yet; its words are shown with line breaks and the answer says so; the fold is unspecified).",
+      "created_at": "2026-12-06T16:10:09.114927Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a3e8dc89-595a-456e-832c-bf8407e7b49f",
+      "author": "home",
+      "text": "Built in this PR (branch feat/PPY-9c6b89-draft-editor, on top of #2089): the newsroom draft editor at /newsroom/announcements/<delivery id>, opened from 'Open the draft' on the Announcements list. It reads a Delivery's versions and its channel preview through announcementsRead (announcements_versions, announcements_preview) and saves the next version through announcementsWrite (announcements_draft, naming the version read); a stale save is refused in plain words naming who saved the newer version and the typed words stay. Specs: features_backend/announcements/delivery-editor-door.feature, features/newsroom-draft-editor.feature (browser, on the local preview), scripts/test-delivery-editor.ts. LinkedIn has no channel yet, so there is no LinkedIn preview: its words are shown with their line breaks and the page says so; the fold is unspecified and stays open until a LinkedIn channel exists.",
+      "created_at": "2026-12-06T18:22:52.202078Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-16T21:48:36.351073Z",
-  "updated_at": "2026-11-19T13:38:37.189257Z",
-  "closed_at": null,
+  "updated_at": "2026-12-06T18:22:52.630092Z",
+  "closed_at": "2026-12-06T18:22:52.629936Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

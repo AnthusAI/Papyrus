@@ -1,11 +1,7 @@
 from __future__ import annotations
 
 from .commands.references import (
-  run_assignments_list,
-  run_references_list,
   run_references_register,
-  run_references_show,
-  run_references_text,
 )
 from .config import load_operator_config
 from .errors import OperatorError
@@ -13,11 +9,7 @@ from .help_text import TOP_LEVEL_HELP, print_group_help
 
 
 OPERATOR_COMMANDS = {
-  ("references", "list"),
-  ("references", "show"),
-  ("references", "text"),
   ("references", "register"),
-  ("assignments", "list"),
 }
 
 
@@ -36,16 +28,8 @@ def dispatch_operator_command(group: str, command: str | None, flags: list[str])
     backend_override=_flag_value(flags, "backend"),
     corpus_key_override=_flag_value(flags, "corpus-key"),
   )
-  if group == "references" and command == "list":
-    return run_references_list(config, flags)
-  if group == "references" and command == "show":
-    return run_references_show(config, flags)
-  if group == "references" and command == "text":
-    return run_references_text(config, flags)
   if group == "references" and command == "register":
     return run_references_register(config, flags)
-  if group == "assignments" and command == "list":
-    return run_assignments_list(config, flags)
   raise OperatorError(f"Unsupported operator command: papyrus {group} {command}")
 
 

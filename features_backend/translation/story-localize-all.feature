@@ -1,5 +1,5 @@
 Feature: A whole site is translated by one command, and only what remains is done
-  `papyrus stories localize --all` finds every published Story written in the site's primary language that has no up-to-date translation in a language
+  `papyrus stories localize-all` finds every published Story written in the site's primary language that has no up-to-date translation in a language
   (or in every enabled language), runs the registered translation procedure for each, and prints one row per Story and language: saved, failed, stopped
   (a run that waits for budget) or up to date, with its cost. A translation is up to date when its desired-state record names this very text of the Story
   and its run finished. There is no held translation: a translation an older release saved as held is not a finished translation, so it is
@@ -138,13 +138,10 @@ Feature: A whole site is translated by one command, and only what remains is don
   Scenario: A flag that takes a value is refused when it is given none, before anything is written
     `--automation` with no ID once parsed as a switch and queued every request on the automation "True", which nothing ever starts. The parser refuses a flag of
     the command that takes a value when none follows, and says what it expects.
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --automation"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language es-419 --automation"
     Then it is refused because --automation needs a value: an automation ID
     And no request was written by the command
-    When an operator signed in with AWS credentials runs "papyrus stories localize --story story-b --language es-419 --automation"
-    Then it is refused because --automation needs a value: an automation ID
-    And no request was written by the command
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language --automation mom.story-localize"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language --automation mom.story-localize"
     Then it is refused because --language needs a value: a language tag
 
   Scenario: A request queued on another automation than the one named is queued again
@@ -170,24 +167,24 @@ Feature: A whole site is translated by one command, and only what remains is don
 
   Scenario: The command prints a row for each Story and fails saying to run it again when one failed
     Given the translation of "story-c" fails in the model service
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language es-419"
     Then the output has a "saved" row for "story-b" and a "failed" row for "story-c" and a totals row
     And the command fails saying 1 of 4 translations failed and that running it again does only what remains
 
   Scenario: The command refuses a call it cannot do before it writes anything
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --story story-b --language es-419"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --story story-b --language es-419"
     Then it is refused saying --all translates every Story
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all"
     Then it is refused saying --all needs exactly one of --language and --all-languages
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language en"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language en"
     Then it is refused saying en is the primary language
-    When a person signed in without AWS credentials runs "papyrus stories localize --all --language es-419"
+    When a person signed in without AWS credentials runs "papyrus stories localize-all --language es-419"
     Then it is refused naming the operator lane and --automation
     And no request was written by the command
 
   Scenario: The command's dry run prints the predicted cost and writes nothing
     Given the procedure has measured Spanish runs
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --dry-run"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language es-419 --dry-run"
     Then the output ends with a plan line for 3 Stories to do
     And no request was written by the command
 
@@ -196,7 +193,7 @@ Feature: A whole site is translated by one command, and only what remains is don
     the section and the language, so they are read once for the whole plan and shared by every Story. Each translation still to do is a unit of work in the
     command's request budget (200 plus 8 for each), so a plan of hundreds of Stories is not reported as a runaway loop.
     Given the procedure has measured Spanish runs
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --dry-run"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language es-419 --dry-run"
     Then every Story of the plan was planned with the same shared reads
     And the request budget of the command allows for the 3 translations to do
 
@@ -245,19 +242,17 @@ Feature: A whole site is translated by one command, and only what remains is don
     Then the range starts at "2026-11-10T04:00:00Z"
 
   Scenario: A range that is malformed or backwards is refused before anything is read or written
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --updated-since last-week"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language es-419 --updated-since last-week"
     Then it is refused saying --updated-since must be an ISO date or a duration
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --updated-before 0d"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language es-419 --updated-before 0d"
     Then it is refused saying --updated-before must be longer than zero
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --updated-since 2026-11-16 --updated-before 2026-11-10"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language es-419 --updated-since 2026-11-16 --updated-before 2026-11-10"
     Then it is refused saying --updated-since must be earlier than --updated-before
-    When an operator signed in with AWS credentials runs "papyrus stories localize --story story-b --language es-419 --updated-since 2026-11-10"
-    Then it is refused saying the range narrows --all
     And no request was written by the command
 
   Scenario: A range that holds no Story says so and does nothing
     Given "story-a" was last published at "2026-11-01T12:00:00Z"
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --updated-since 2026-12-01 --publish-clean"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language es-419 --updated-since 2026-12-01 --publish-clean"
     Then the output says no published Story was updated since 2026-12-01 and there is nothing to translate
     And no request was written by the command
     And no procedure was run here
@@ -266,7 +261,7 @@ Feature: A whole site is translated by one command, and only what remains is don
     Given "story-b" was last published at "2026-11-12T12:00:00Z"
     And "story-c" was last published at "2026-11-01T12:00:00Z"
     And the procedure has measured Spanish runs
-    When an operator signed in with AWS credentials runs "papyrus stories localize --all --language es-419 --updated-since 2026-11-10 --dry-run"
+    When an operator signed in with AWS credentials runs "papyrus stories localize-all --language es-419 --updated-since 2026-11-10 --dry-run"
     Then the output ends with a plan line for 1 Stories to do
     And the output lists "story-b" and not "story-c"
     And no request was written by the command

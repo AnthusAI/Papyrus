@@ -68,12 +68,12 @@ def step_ran_once(context):
 
 @given("the route run holds the router lock")
 def step_route_lock(context):
-    assert context.store.acquire_router_lock("hn", "route-run", 2000)
+    assert context.store.acquire_router_lock("hn", "route-run", tr.LATE)
 
 
 @given("the collector holds the router lock")
 def step_collector_lock(context):
-    assert context.store.acquire_router_lock("hn", "collector", 2000)
+    assert context.store.acquire_router_lock("hn", "collector", tr.LATE)
 
 
 @when("the route task runs")
@@ -90,12 +90,12 @@ def step_run_again(context):
 @when("the lab has answered and the collector runs")
 def step_collect(context):
     context.cyclotron.polls_needed = 0
-    route_run(context, now=2200, task="collect")
+    route_run(context, now=tr.LATE + 100, task="collect")
 
 
 @when("the collector runs")
 def step_collector(context):
-    route_run(context, now=2010, task="collect")
+    route_run(context, now=tr.LATE, task="collect")
 
 
 @then("the lab received one decision request for each of the three stories")
@@ -178,29 +178,57 @@ def decision_event(**detail):
     return tr.decision_event(**detail)
 
 
+def job_of(context, story):
+    return context.table_.items[("MONITOR#hn", f"ROUTE#{story}#000001")]["combinedJob"]["jobId"]
+
+
 def ring(context, event):
     from papyrus_content import monitoring_router as mr
 
     context.rings = getattr(context, "rings", [])
     context.rings.append(mr.handle_decision_ready(
-        context.store, event, lambda monitor_id, job_id=None: tr.run_with(context.table_, context.store, context.cyclotron, now=2200, deliver=context.delivery, task="collect")))
+        context.store, event, lambda monitor_id, job_id: tr.run_with(
+            context.table_, context.store, context.cyclotron, now=2200, deliver=context.delivery, task="doorbell", job_id=job_id)))
     context.outcome = context.rings[-1]
 
 
 @given("the lab has answered every job")
 def step_answered(context):
     context.cyclotron.polls_needed = 0
+    context.first_job = job_of(context, 101)   # read now: the route drops its job once it is decided
+    context.cyclotron.combined_calls.clear()   # what the lab is asked from here on is the bell's doing
 
 
-@when("a decision-ready event arrives for the router's Account and run")
+@given("a collect pass is running and holds the router lock")
+def step_pass_running(context):
+    assert context.store.acquire_router_lock("hn", "collect-pass", 2000)
+
+
+@given("another writer holds the first story's route")
+def step_route_held(context):
+    assert context.store.acquire_router_lock("hn", "another-writer", 2000, sk="LOCK#route#ROUTE#101#000001")
+
+
+@given("the jobs were posted before pointers existed")
+def step_no_pointers(context):
+    for key in [k for k in context.table_.items if k[1].startswith("JOB#")]:
+        del context.table_.items[key]
+
+
+@when("a decision-ready event arrives for the first story's job")
 @when("the same decision-ready event arrives again")
 def step_ring(context):
-    ring(context, decision_event())
+    ring(context, decision_event(jobId=context.first_job))
+
+
+@when("a decision-ready event arrives for a job no route holds")
+def step_ring_unknown(context):
+    ring(context, decision_event(jobId="web-job-of-a-held-monitor"))
 
 
 @when("a decision-ready event arrives for an old run")
 def step_ring_old(context):
-    ring(context, decision_event(runId="run-0"))
+    ring(context, decision_event(runId="run-0", jobId=context.first_job))
 
 
 @when("a malformed decision-ready event arrives")
@@ -215,14 +243,45 @@ def step_scheduled(context):
     context.is_decision = mr.is_decision_event({"monitorId": "hn", "task": "collect"})
 
 
-@then("the doorbell collected the monitor")
-def step_collected_monitor(context):
-    assert context.outcome["status"] == "collected" and context.outcome["collected"]["hn"] == "complete"
+@when("the job pointer backfill runs twice")
+def step_backfill(context):
+    context.backfills = []
+    for _ in range(2):
+        before = {k: dict(v) for k, v in context.table_.items.items()}
+        context.backfills.append((tr.run_with(context.table_, context.store, context.cyclotron, task="backfill-job-pointers"), before))
+
+
+@then("the doorbell delivered the story")
+def step_delivered_story(context):
+    assert context.outcome["status"] == "delivered" and context.outcome["collected"] == {"hn": "checked"}
+
+
+@then("only the first story is routed and delivered to every publication")
+def step_first_only(context):
+    assert tr.routing_of(context.table_) == {"DISC#101#000001": "routed", "DISC#102#000001": "collected", "DISC#103#000001": "collected"}
+    assert sorted({call[1] for call in context.delivery.calls}) == ["101"] and len(context.delivery.calls) == 3
+
+
+@then("the lab was asked only about that job")
+def step_asked_one(context):
+    asked = [c[1].rsplit("/", 1)[1] for c in context.cyclotron.combined_calls if c[0] == "GET"]
+    assert asked == [context.first_job]
+
+
+@then("the collect pass still holds the router lock")
+def step_pass_lock(context):
+    assert context.table_.items[("MONITOR#hn", "LOCK#router")]["owner"] == "collect-pass"
+    assert not [k for k in context.table_.items if k[1].startswith("LOCK#route#")]   # the route claim was released
 
 
 @then("the doorbell ignored the event")
 def step_ignored(context):
-    assert context.outcome["status"] == "ignored" and context.outcome["collected"] == {}
+    assert context.outcome["status"] == "ignored"
+
+
+@then("the doorbell found the route busy")
+def step_route_busy(context):
+    assert context.outcome["collected"] == {"hn": "busy"}
 
 
 @then("the doorbell dropped the event as malformed")
@@ -230,14 +289,28 @@ def step_malformed(context):
     assert context.outcome["status"] == "malformed"
 
 
-@then("the doorbell found the monitor locked")
-def step_doorbell_locked(context):
-    assert context.outcome["collected"] == {"hn": "locked"}
-
-
-@then("each story was delivered to each publication only once")
+@then("each delivered story was delivered to each publication only once")
 def step_once(context):
-    assert len(context.delivery.calls) == 9
+    assert len(context.delivery.calls) == 3
+
+
+@then("the first run wrote a pointer for each of the three jobs")
+def step_first_backfill(context):
+    assert context.backfills[0][0]["written"] == 3
+    assert len([k for k in context.table_.items if k[1].startswith("JOB#")]) == 3
+
+
+@then("the second run wrote nothing and changed nothing")
+def step_second_backfill(context):
+    result, before = context.backfills[1]
+    assert result["written"] == 0 and result["alreadyThere"] == 3 and context.table_.items == before
+
+
+@then("a decision-ready event for the first story's job delivers it")
+def step_delivers_after_backfill(context):
+    ring(context, decision_event(jobId=context.first_job))
+    step_delivered_story(context)
+    assert tr.routing_of(context.table_)["DISC#101#000001"] == "routed"
 
 
 @then("it is not treated as a decision-ready event")

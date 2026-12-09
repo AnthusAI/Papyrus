@@ -110,7 +110,7 @@ export type SiteBrand = {
   contentItemStages?: readonly ContentItemStageDefinition[];
   /**
    * The board reads one row per story from the head stage index (listItemsByHeadStageAndUpdatedAt) instead of every saved version from
-   * the stage index. Set it once the site's backend has the index and `papyrus stories head-index` (its dry run) has nothing left to
+   * the stage index. Set it once the site's backend has the index and `papyrus stories backfill-head-index` (its dry run) has nothing left to
    * write; a column would otherwise miss the stories nobody has saved since the deploy. Leave it unset on a shared (multi-tenant) stack:
    * the head key is tenant-prefixed there and the console does not read with a tenant prefix yet. docs/plans/console-loading-audit.md.
    */

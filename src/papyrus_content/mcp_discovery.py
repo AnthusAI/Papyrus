@@ -1,0 +1,84 @@
+"""``stories list``, ``stories search``, ``references list`` and ``references search``: ranked discovery from the site's search document (PPY-388a28).
+
+``StaffDiscovery`` is mixed into ``mcp_tools.StaffReads``, so the hosted tools and the papyrus command line run the same handlers. They read the search
+document (``search_document``) kept in the site's storage bucket and never scan a table. This module imports nothing from ``mcp_tools`` at load time
+(``mcp_tools`` imports it), so every error class is imported where it is raised.
+"""
+from __future__ import annotations
+
+import time
+from typing import Any
+
+from .staff_groups import STAFF_GROUPS, claim_groups
+
+PRIMARY_LANGUAGE_TTL_SECONDS = 600.0
+_PRIMARY_LANGUAGE: dict[Any, tuple[float, str]] = {}
+
+
+def primary_language_of(client: Any, *, clock=time.monotonic) -> str:
+    """The site's primary language, asked of the site at most once in ten minutes per endpoint."""
+    key = getattr(client, "endpoint", None) or id(client)
+    found = _PRIMARY_LANGUAGE.get(key)
+    if found is None or clock() - found[0] >= PRIMARY_LANGUAGE_TTL_SECONDS:
+        found = (clock(), str(client.primary_language()))
+        _PRIMARY_LANGUAGE[key] = found
+    return found[1]
+
+
+class StaffDiscovery:
+    #: The caller's Cognito groups, set by the hosted tools function from the verified ID token. The hosted path refuses a caller with neither ``editor``
+    #: nor ``admin``; the command line has no groups to check, because the storage bucket's own access rule decides there.
+    groups: frozenset[str] = frozenset()
+    #: A ``SearchDocumentReader`` (or a stand-in), set by the hosted tools function; None reads the signed-in person's storage bucket (the command line).
+    search_store: Any = None
+
+    def story_list(self, principal, *, stage=None, status=None, type=None, section=None, minStars=None, since=None, includeArchived=False, language=None,
+                   sort="quality", limit=20, nextToken=None) -> dict:
+        return self._discover(principal, "stories", None, dict(stage=stage, status=status, type=type, section=section, minStars=minStars, since=since,
+                                                             includeArchived=includeArchived, language=language), sort, limit, nextToken)
+
+    def story_search(self, principal, *, query, stage=None, status=None, type=None, section=None, minStars=None, since=None, includeArchived=False,
+                     language=None, sort="quality", limit=20, nextToken=None) -> dict:
+        return self._discover(principal, "stories", query, dict(stage=stage, status=status, type=type, section=section, minStars=minStars, since=since,
+                                                              includeArchived=includeArchived, language=language), sort, limit, nextToken)
+
+    def reference_list(self, principal, *, status=None, section=None, minStars=None, minPrediction=None, since=None, sort="quality", limit=20,
+                       nextToken=None, backend=None) -> dict:
+        if backend is not None:   # --backend is the command line's choice of where to list from; the grammar takes it out before the tool runs
+            from .mcp_tools import InvalidArgument
+
+            raise InvalidArgument("Invalid argument: backend. It is only available on the command line.", field="backend")
+        return self._discover(principal, "references", None, dict(status=status, section=section, minStars=minStars, minPrediction=minPrediction, since=since),
+                              sort, limit, nextToken)
+
+    def reference_search(self, principal, *, query, status=None, section=None, minStars=None, minPrediction=None, since=None, sort="quality", limit=20,
+                         nextToken=None) -> dict:
+        return self._discover(principal, "references", query, dict(status=status, section=section, minStars=minStars, minPrediction=minPrediction, since=since),
+                              sort, limit, nextToken)
+
+    def _discover(self, principal, kind: str, query: str | None, filters: dict, sort: str, limit: int | None, next_token: str | None) -> dict:
+        from .editorial_context import find_section
+        from .mcp_tools import InvalidArgument, SearchNotBuilt, ToolForbidden
+        from .search_document.query import discover
+        from .search_document.store import reader_for_cli
+
+        store = self.search_store   # the hosted tools function sets it (its environment's reader) and the caller's groups
+        if store is None:
+            store = reader_for_cli()   # the command line: the storage bucket's access rule decides who may read
+        elif not principal.is_operator and not ({group.lower() for group in claim_groups(self.groups)} & STAFF_GROUPS):
+            raise ToolForbidden("Finding Stories and References is for editors and admins.")
+        if kind == "references":
+            self._reference_scope()
+        if filters.get("language") is not None:
+            if not isinstance(filters["language"], str) or not filters["language"].strip():
+                raise InvalidArgument("Invalid argument: language.", field="language")
+            filters["language"] = filters["language"].strip()
+        if store.built() is None:
+            raise SearchNotBuilt("Search is not built on this site yet; an operator runs papyrus system search-document rebuild --write.")
+        if filters.get("section"):
+            section = find_section(self.client, filters["section"])
+            if not section:
+                raise InvalidArgument(f"Invalid argument: section. No section is named {' '.join(str(filters['section']).split())[:80]!r}.", field="section")
+            filters["section"] = section["id"]
+        return discover(store.entries(kind), kind=kind, query=query, filters=filters, sort=sort, limit=limit or 20, next_token=next_token,
+                        primary_language=primary_language_of(self.client) if kind == "stories" else "", document_updated_at=store.document_updated_at(kind))

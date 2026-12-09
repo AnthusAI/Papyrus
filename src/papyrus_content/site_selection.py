@@ -26,7 +26,27 @@ from .user_auth_mode import user_auth_requested
 
 SITE_VARIABLE = 'PAPYRUS_SITE'
 ENDPOINT_VARIABLE = 'PAPYRUS_GRAPHQL_ENDPOINT'
-UPGRADE_HINT = 'Upgrade with `pipx upgrade papyrus-newsroom` (or `uv tool upgrade papyrus-newsroom`).'
+PACKAGE = 'papyrus-newsroom'
+
+
+def installer(prefix: str | None = None) -> str:
+    """How this papyrus was installed, from the running interpreter's environment path: `uv` (a uv tools directory), `pipx` (a pipx venv), else `pip`."""
+    normalized = (prefix or sys.prefix).replace('\\', '/')
+    if '/uv/tools/' in normalized:
+        return 'uv'
+    if '/pipx/venvs/' in normalized:
+        return 'pipx'
+    return 'pip'
+
+
+def upgrade_command(prefix: str | None = None) -> str:
+    """The one command that upgrades this install, for the installer that put it here."""
+    return {'uv': f'uv tool upgrade {PACKAGE}', 'pipx': f'pipx upgrade {PACKAGE}'}.get(installer(prefix), f'python -m pip install --upgrade {PACKAGE}')
+
+
+def upgrade_hint() -> str:
+    return f'Upgrade with `{upgrade_command()}`.'
+
 
 
 @dataclass(frozen=True)
@@ -76,7 +96,7 @@ def outputs_endpoint() -> str | None:
 
 def choose() -> Choice | None:
     """The signed-in site the registry decides on, or None when the environment or an amplify_outputs.json decides."""
-    from .cli_user_auth import AuthError, load_registry, registered_site, site_host
+    from .cli_user_auth import AuthError, SiteRequired, load_registry, registered_site, site_host
     named = os.environ.get(SITE_VARIABLE, '').strip()
     from_environment = os.environ.get(ENDPOINT_VARIABLE, '').strip()
     if named:
@@ -102,8 +122,9 @@ def choose() -> Choice | None:
         raise AuthError(f'This directory belongs to {host}, and you are not signed in to it (signed in: {hosts}). '
                         f'Run `papyrus login {host}`, or name a signed-in site with `papyrus --site <site> <group> <command>`.')
     if len(sites) > 1:
-        raise AuthError(f'Several sites are signed in ({hosts}) and nothing says which one to use. Name one with '
-                        f'`papyrus --site {site_host(sites[0])} <group> <command>` (or PAPYRUS_SITE), or run from the site\'s checkout.')
+        raise SiteRequired(f'Several sites are signed in ({hosts}) and nothing says which one to use. Name one with '
+                           f'`papyrus --site {site_host(sites[0])} <group> <command>` (or PAPYRUS_SITE), or run from the site\'s checkout.',
+                           [site_host(config) for config in sites])
     return Choice(sites[0], f'the only signed-in site ({site_host(sites[0])})')
 
 
@@ -143,6 +164,20 @@ def tenant_for(endpoint: str | None = None) -> str | None:
     """The tenant published by the signed-in site that owns this endpoint (default: the one in use). Only on the signed-in lane."""
     owner = _owner(endpoint)
     return site_document.for_site(owner.publication).get('tenant_id') if owner else None
+
+
+def single_publication_for(endpoint: str | None = None) -> bool:
+    """Whether the signed-in site that owns this endpoint declares, in its own site file, that its backend serves one publication. Only on the signed-in lane.
+
+    A kept copy written before the site published the declaration has no such field; it is refreshed once, and the answer then stays kept.
+    A site that says nothing, or whose file cannot be read, does not declare it."""
+    owner = _owner(endpoint)
+    if owner is None:
+        return False
+    document = site_document.for_site(owner.publication)
+    if 'single_publication' not in document and document.get('tenant_id'):
+        document = site_document.for_site(owner.publication, refresh=True)
+    return document.get('single_publication') is True and bool(document.get('tenant_id'))
 
 
 def published(name: str, endpoint: str | None = None) -> str | None:
@@ -189,7 +224,7 @@ def newer_site_hint(*, installed: str | None = None, sites=None, opener=None) ->
     if not newer:
         return None
     runs = ' and '.join(f'{host} runs {version}' for host, version in newer)
-    return f'This papyrus is {current}, and {runs}, so the command may exist there. '+UPGRADE_HINT
+    return f'This papyrus is {current}, and {runs}, so the command may exist there. '+upgrade_hint()
 
 
 def unsupported_command(what: str) -> ValueError:
@@ -207,6 +242,6 @@ def older_cli_warning(config, *, installed: str | None = None, opener=None) -> s
         theirs = site_document.for_site(config.publication, refresh=True, opener=opener).get('papyrus_version')
         if not theirs or not _release(theirs) or not _release(mine) or _release(theirs) <= _release(mine):
             return None
-        return f'This papyrus is {mine}, older than {site_host(config)}, which runs {theirs}. '+UPGRADE_HINT
+        return f'This papyrus is {mine}, older than {site_host(config)}, which runs {theirs}. '+upgrade_hint()
     except Exception:
         return None

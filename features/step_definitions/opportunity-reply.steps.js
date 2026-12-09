@@ -19,7 +19,7 @@ async function frontend() {
     },
     write: false, bundle: true, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" },
     plugins: [{ name: "fixture-apis", setup(build) {
-      build.onResolve({ filter: /^next\/image$|announcements-client$|announcements-door-client$|announcement-review-door$|\/announcement-lines$/ },
+      build.onResolve({ filter: /^next\/image$|announcements-client$|announcements-door-client$|announcement-review-door$|news-desk-taxonomy-client$|\/announcement-lines$/ },
         ({ path }) => ({ path, namespace: "fixture" }));
       build.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ contents:
         path === "next/image" ? "export default () => null;" :
@@ -27,16 +27,35 @@ async function frontend() {
           export const callAnnouncements = async (operation, input) => {
             window.calls.push({operation, input});
             if (operation === "announcementsSettings") return {ok: true, settings: {mode: "off", budget: null, pause: {paused: false},
-              rules: {minStars: 5, storyTypes: [], sections: []}, prices: {createPost: .015, createPostWithUrl: .2, deletePost: .01, readPost: .005, asOf: "2026-11-12"}, opportunities: {enabled: true, budget: ".15", postPrice: ".005", userPrice: ".01"}}};
+              rules: [], prices: {createPost: .015, createPostWithUrl: .2, deletePost: .01, readPost: .005, asOf: "2026-11-12"}, opportunities: {enabled: true, budget: ".15", postPrice: ".005", userPrice: ".01"}}};
             if (operation === "announcementsXStatus") return {ok: true, status: {connection: "connected", scopes: [], refreshHealth: {healthy: true}}};
             if (operation === "announcementsXUsage") return {ok: true, usage: {}};
-            if (operation === "opportunitiesXSearch") return {ok: true, capture: {audit: {data: [
+            if (operation === "opportunitiesXSearch") return {ok: true, runId: "test-run", ...(input.brief ? {candidate: {
+              reference_id: "ref-a-v1", target_post_id: "${TARGET}", conversation_id: "${ROOT}",
+              post_text: "An audit question", reference_title: "Official audit", source_url: "https://example.org/audit",
+              supporting_passage: input.brief.evidence, contribution_to_review: input.brief.contribution,
+              coverage: {root_seen: false, more_available: true}, source_already_linked: false,
+            }} : {}), capture: {audit: {data: [
               {id: "${ROOT}", conversation_id: "${ROOT}", text: "Original audit conversation"},
               {id: "${TARGET}", conversation_id: "${ROOT}", text: "A recent reply in that thread"},
             ], meta: {}}}, receipt: {publicPosts: 2, estimatedUsd: "0.03", reservedUsd: "0.15"}};
+            if (operation === "opportunitiesDecide") {
+              window.savedOpportunity = {...input, decidedAt: "2026-12-06T15:00:00Z"};
+              return {ok: true, outcome: "recorded", decision: window.savedOpportunity};
+            }
+            if (operation === "opportunitiesInbox") return {ok: true, decisions: window.savedOpportunity ? [window.savedOpportunity] : [], nextCursor: null};
             if (operation === "opportunitiesRunHistory") return {ok: true, runs: [], nextCursor: null};
             throw Error(operation);
           };` :
+        path.endsWith("news-desk-taxonomy-client") ? `export const searchReferences = async () => ({items: [{reference: {id: "ref-a-v1", title: "Official audit", starRating: 4}}]});
+          export const loadReferenceFeedCorpusIds = async () => ["corpus-fixture"];
+          export const readReferenceStarStream = async ({feedStateKey}) => ({nextToken: null, items: feedStateKey.endsWith("#5") ? [
+            {id: "old-v1", title: "Old five-star source", starRating: 5, versionState: "current", curationStatus: "accepted", feedArrivalAt: "2020-01-01T00:00:00Z"},
+            {id: "five-v1", title: "Recent five-star source", starRating: 5, versionState: "current", curationStatus: "accepted", feedArrivalAt: new Date(Date.now()-3600000).toISOString()},
+          ] : [
+            {id: "ref-a-v1", title: "Official audit", starRating: 4, versionState: "current", curationStatus: "accepted", feedArrivalAt: new Date(Date.now()-120000).toISOString()},
+            {id: "pending-v1", title: "Pending four-star source", starRating: 4, versionState: "current", curationStatus: "pending", feedArrivalAt: new Date(Date.now()-60000).toISOString()},
+          ]});` :
         path.endsWith("announcements-door-client") ? "export const announcementsDoor = {};" :
         path.endsWith("announcement-review-door") ? "export const callAnnouncementReview = {};" :
         "export const readDoor = async () => { throw Error('no spend in fixture'); }; export const AnnouncementsList = () => null;",
@@ -123,3 +142,46 @@ Then("no additional API request is made", async function () {
 });
 
 After(async function () { await this.replyBrowser?.close(); });
+
+When("I run a ranked search from an accepted Reference and save the edited suggestion", async function () {
+  const page = this.replyPage;
+  await page.getByLabel("Find a Reference").fill("audit");
+  await page.getByRole("button", {name: "Find accepted References"}).click();
+  await page.getByLabel("Accepted Reference").selectOption("ref-a-v1");
+  await page.getByLabel(/Phrases to match/).fill("audit");
+  await page.getByLabel("Supporting passage").fill("The audit names the gap.");
+  await page.getByLabel("What we could add").fill("Our original contribution.");
+  await page.getByRole("button", {name: /Search X/}).click();
+  const offer = page.getByRole("region", {name: "Top opportunity"});
+  await offer.getByText("The audit names the gap.", {exact: false}).waitFor();
+  await offer.getByRole("textbox", {name: "Reply draft"}).fill("Edited contribution.");
+  await offer.getByRole("button", {name: "Save opportunity"}).click();
+  await offer.getByText("Saved to the newsroom. Nothing was posted.").waitFor();
+});
+
+Then("I can reopen that exact decision without another X search or an outbound request", async function () {
+  const page = this.replyPage;
+  await page.getByRole("button", {name: "Open opportunity decisions"}).click();
+  const inbox = page.getByRole("region", {name: "Saved opportunity decisions"});
+  await inbox.getByText("Edited contribution.").waitFor();
+  assert.equal(await inbox.getByRole("link", {name: "Open exact post on X"}).getAttribute("href"), `https://x.com/i/web/status/${TARGET}`);
+  const calls = await page.evaluate(() => window.calls);
+  assert.equal(calls.filter(({operation}) => operation === "opportunitiesXSearch").length, 2);
+  const {input} = calls.find(({operation}) => operation === "opportunitiesDecide");
+  assert.equal(input.reference_id, "ref-a-v1");
+  assert.equal(input.target_post_id, TARGET);
+  assert.equal(input.conversation_id, ROOT);
+  assert.equal(input.draft, "Edited contribution.");
+  assert.deepEqual(this.network, []);
+});
+
+When("I open the recent highly rated Reference shortlist", async function () {
+  await this.replyPage.getByRole("button", {name: "Show recent 4–5 star References"}).click();
+});
+
+Then("it shows recent accepted References with higher ratings first without another X search", async function () {
+  const page = this.replyPage;
+  const options = await page.getByLabel("Accepted Reference").locator("option").allTextContents();
+  assert.deepEqual(options, ["Choose a Reference", "Recent five-star source · 5 stars", "Official audit · 4 stars"]);
+  assert.deepEqual(await page.evaluate(() => window.calls), this.callsBefore);
+});

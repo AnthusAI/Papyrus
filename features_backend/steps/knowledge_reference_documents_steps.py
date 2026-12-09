@@ -14,6 +14,8 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.knowledge_snapshot import commands  # noqa: E402
+from papyrus_content.knowledge_snapshot import review_drivers_test as drivers  # noqa: E402
+from papyrus_content.knowledge_snapshot.commands_test import snapshot_context  # noqa: E402
 from papyrus_content.knowledge_snapshot.reference_documents import biblicus_reference_id  # noqa: E402
 from papyrus_content.knowledge_snapshot.reference_documents_test import FakeStore, reference  # noqa: E402
 
@@ -21,7 +23,9 @@ from papyrus_content.knowledge_snapshot.reference_documents_test import FakeStor
 def command(context, function, *flags):
     context.error = None
     try:
-        with mock.patch.object(commands, "create_authoring_client", lambda *args, **kwargs: (context.client, {})):
+        with mock.patch.object(commands, "create_authoring_client", lambda *args, **kwargs: (context.client, {})), mock.patch.object(
+            commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"]))  # the site's projector, which places each article
+        ):
             function(list(flags))
     except ValueError as error:
         context.error = str(error)
@@ -208,7 +212,7 @@ def step_link(context):
 
 @when('an editor accepts the entity "{entity}"')
 def step_accept(context, entity):
-    command(context, commands.knowledge_entities_accept, "--key", node_of(context, entity)["nodeKey"], "--actor", "ai")
+    command(context, drivers.knowledge_entities_accept, "--key", node_of(context, entity)["nodeKey"], "--actor", "ai")
     assert context.error is None, context.error
 
 

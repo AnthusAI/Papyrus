@@ -3,7 +3,7 @@
   "title": "P6-08: Threat Intelligence: create the CMS app in papyrus-production (domain-free), GitHub App, repairs, first builds",
   "description": "## Goal\nGoogle sign-in works against the new TI pool using the EXISTING TI Google client (project 778847915037), the editors have access, and legacy sign-in is untouched.\n\n## Context (FACT)\n- Same approach as Pilobol.us P6-03: add the new Cognito domain's JavaScript origin `https://papyrus-threat-intelligence-cms.auth.us-east-1.amazoncognito.com` and redirect URI `https://papyrus-threat-intelligence-cms.auth.us-east-1.amazoncognito.com/oauth2/idpresponse` to the same client; keep the `papyrus-threat-intelligence` entries until the retire ticket; hostnames never appear in Google. Count the entries against the 10-unverified-domain limit first (the old pool lAtce7ZTu hex b1f1d3a11a4545ba5318 is a candidate to remove, Ryan's call).\n- Legacy pool t1A6sJX55 has 1 user (external provider, admin group). The earlier assessment said 2 editors are still to be named by Ryan; users do not move: each person signs in with Google once, then `admin-add-user-to-group` puts them in admin or editor of the NEW pool.\n- SSM path in production: /amplify/<newTiAppId>/main-branch-<first 10 hex of sha512(appId + branch)>/GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.\n\n## Exact steps\n1. Ryan: add the two entries on the client.\n2. Pipe-copy the two SSM values legacy -> production (never printed); verify the project number prefix without printing the id.\n3. Rebuild main (IdP config pushed on deploy); verify callbacks and IdP with `describe-user-pool-client`.\n4. Ryan signs in at the default URL; groups assigned; the named editors sign in and are added; a non-editor test account is denied the newsroom.\n\n## Acceptance checks\n- Sign-in lands on /newsroom, groups correct, legacy https://threat-intelligence.anth.us/newsroom sign-in still works.\n\n## Rollback\nRemove the two Google entries; delete the production SSM parameters.\n\n## Needs Ryan\nGoogle console edits, sign-ins, the two editors' identities (never written into the repo).\n\n## Common rules (Phase 6, PPY-7d8cd0)\n- Read ~/Projects/Papyrus/AGENTS.local.md first. Assert the account with `aws sts get-caller-identity --query Account --output text` before EVERY call: profile legacy = 335163751677, profile papyrus-production = 712236451410. Never use papyrus-development; papyrus-staging (494166748521) is not used by this phase.\n- Every write needs Ryan's explicit yes in chat for that step. Legacy is READ-ONLY except the steps this ticket names (each with a yes). No SCPs on legacy; never risk legacy access; no `cdk deploy` and no `ampx` against the legacy stacks of these sites.\n- Never print secret values (names only; SSM values move by pipe, never to the terminal or a ticket). Ryan deletes retired resources. Do not touch Anth.us production d2hbn1ig6nqyhy or the other anth.us apps (apricity d2n7w4kwqyfwn4, babulus d3epcqvzbxdaq, tactus dfkbdffs2viq8, primus divicqm3nhcwt).\n- Baselines and scratch live under ~/Projects/.baselines/phase6-<date>/ (outside any repo); clones go under ~/Projects/ and are deleted afterwards (disk is tight). Only kbs writes in the Papyrus checkout (never git add/commit there); never `git stash`.\n- The committed infra/site.json in each site repo still describes the LEGACY stack until the cutover ticket; production deploys use an out-of-repo, domain-free copy (as PPY-aa93b3 did for p.apyr.us).",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -33,11 +33,25 @@
         "model": "gpt-6",
         "name": "papyrus-monitoring"
       }
+    },
+    {
+      "id": "69cbdd09-4e1f-42fc-875a-84846d4c7be1",
+      "author": "home",
+      "text": "2026-12-08 board review: title/body mismatch (noted in the 2026-10-11 plan comment on PPY-7d8cd0). Title says 'create the CMS app (domain-free), GitHub...'; the body is TI Google sign-in on the new Cognito domain (the P6-09 title). The body's work cannot be verified from the repo (AWS/Google console steps); left open under the Phase 6 decision with Ryan.",
+      "created_at": "2026-12-08T21:44:12.036605Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "79bb1245-8750-44bd-ab0d-3ff764d59cfd",
+      "author": "home",
+      "text": "Done per Ryan 2026-12-08",
+      "created_at": "2026-12-09T00:14:14.078825Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-10T17:17:37.613148Z",
-  "updated_at": "2026-10-20T12:32:04.849071Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:14.199612Z",
+  "closed_at": "2026-12-09T00:14:14.199570Z",
   "right_now_summary": "The CMS app setup awaits Google configuration, secret transfer, a rebuild, and sign-in checks.",
   "right_now_updated_at": "2026-10-10T17:19:19.768982Z",
   "custom": {}

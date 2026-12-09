@@ -11,6 +11,14 @@ export type SiteBackendFeatureFlags = {
   /** The CLI signs in on the site's registered Prospectus federation client instead of the main web client. */
   cliOnFederationClient: boolean;
   mcp: boolean;
+  /** Renewable staff MCP access: a distinct Google-only Cognito app client for connected agents. Needs `mcp`. Off unless a site turns it on. */
+  mcpRenewableStaff: boolean;
+  /**
+   * The always-on agents stack (wake queue, schedule group, change feeds; amplify/agents/stack.ts). The one feature that is on unless a site turns it off:
+   * every site deployed before the switch has the stack, and turning it off removes it. A site whose account has no shared procedure runner
+   * (`papyrus-procedure-runner`, infra/procedures/papyrus-procedure-runner.yaml) turns it off, because the wake queue's mapping targets that function.
+   */
+  agents: boolean;
 };
 
 export type SiteBackendFeatureInput = Partial<SiteBackendFeatureFlags> | undefined;
@@ -85,7 +93,10 @@ export function resolveSiteBackendFeatureFlags(
     // Off for every site, the legacy production pipeline included: it adds a public function URL and a Cognito callback.
     cliRemoteLogin: features?.cliRemoteLogin ?? readBooleanEnvFlag(environment, "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", false),
     mcp: features?.mcp ?? readBooleanEnvFlag(environment, "PAPYRUS_ENABLE_MCP", false),
+    mcpRenewableStaff: features?.mcpRenewableStaff ?? readBooleanEnvFlag(environment, "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", false),
     cliOnFederationClient: features?.cliOnFederationClient ?? readBooleanEnvFlag(environment, "PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT", false),
+    // The exception to "off unless turned on" (see the type): existing sites have the agents stack, so it stays unless a site says false.
+    agents: features?.agents ?? readBooleanEnvFlag(environment, "PAPYRUS_ENABLE_AGENTS", true),
   };
 }
 

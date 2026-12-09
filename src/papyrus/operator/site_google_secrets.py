@@ -1,4 +1,4 @@
-"""`papyrus site google-secrets set|check`: the Google OAuth client id and secret of a site's CMS app.
+"""`papyrus system site set-google-secrets` and `check-google-secrets`: the Google OAuth client id and secret of a site's CMS app.
 
 Amplify's `secret("GOOGLE_CLIENT_ID")` and `secret("GOOGLE_CLIENT_SECRET")` (amplify/auth/resource.ts) read SSM
 SecureStrings at `/amplify/<appId>/<branch>-branch-<hash>/<NAME>`, where `<hash>` is the first 10 hex digits of
@@ -31,13 +31,13 @@ DEFAULT_REGION = "us-east-1"
 DISABLE_SWITCH = "PAPYRUS_DISABLE_GOOGLE_OAUTH"
 
 USAGE = """\
-Usage: papyrus site google-secrets <set|check> [options]
+Usage: papyrus system site <set-google-secrets|check-google-secrets> [options]
 
 Run from a site repository. Reads infra/site.json for the CMS app, branch secrets path and Cognito domain.
 
-  set     Store the Google client id and secret as the CMS app's Amplify secrets (SSM SecureString)
-  check   Report whether both parameters exist, their fingerprints, and whether the deployed Cognito
-          Google provider uses the same client id. Shows no values.
+  set-google-secrets    Store the Google client id and secret as the CMS app's Amplify secrets (SSM SecureString)
+  check-google-secrets  Report whether both parameters exist, their fingerprints, and whether the deployed Cognito
+                        Google provider uses the same client id. Shows no values.
 
 Options:
   --site PATH        Site config (default infra/site.json)
@@ -47,7 +47,7 @@ Options:
   --app-id ID        Amplify CMS app id (default: the stack's CmsAppId output, then lookup by app name)
   --branch NAME      Amplify branch whose secrets are used (default main)
 
-set only:
+set-google-secrets only:
   --client-id ID     Google client id (otherwise prompted, visible)
   --secret-stdin     Read the client secret from stdin (otherwise prompted, hidden). Requires --client-id.
                      There is deliberately no --secret argument: it would land in shell history.
@@ -120,11 +120,11 @@ class Context:
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message: str) -> None:  # noqa: D401 - argparse hook
-        raise OperatorError(f"papyrus site google-secrets: {message}\n\n{USAGE}")
+        raise OperatorError(f"papyrus system site: {message}\n\n{USAGE}")
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = _Parser(prog="papyrus site google-secrets", add_help=False)
+    parser = _Parser(prog="papyrus system site", add_help=False)
     sub = parser.add_subparsers(dest="action")
     for name in ("set", "check"):
         action = sub.add_parser(name, add_help=False)
@@ -144,7 +144,7 @@ def _default_session(profile: str | None, region: str) -> Any:
     try:
         import boto3
     except ImportError:
-        raise OperatorError("papyrus site google-secrets needs boto3. Install it with `pip install 'papyrus-newsroom[markus]'`.") from None
+        raise OperatorError("papyrus system site set-google-secrets and check-google-secrets need boto3. Install it with `pip install 'papyrus-newsroom[markus]'`.") from None
     return boto3.Session(profile_name=profile, region_name=region)
 
 
@@ -312,7 +312,7 @@ def run_set(options: argparse.Namespace, *, env: dict[str, str], cwd: Path, out:
     print("", file=out)
     print("Next: redeploy the CMS app's branch so the Cognito Google provider picks up the values:", file=out)
     print(f"  aws amplify start-job --app-id {ctx.app_id} --branch-name {ctx.branch} --job-type RELEASE --region {ctx.region}", file=out)
-    print("Then run `papyrus site google-secrets check` to confirm the deployed provider uses this client id.", file=out)
+    print("Then run `papyrus system site check-google-secrets` to confirm the deployed provider uses this client id.", file=out)
     _print_disable_note(out)
     return 0
 
@@ -354,7 +354,7 @@ def run_check(options: argparse.Namespace, *, env: dict[str, str], cwd: Path, ou
         parameter = _read_parameter(ssm, f"{ctx.path}/{name}")
         if parameter is None:
             healthy = False
-            print(f"  {name:<20} MISSING  (run `papyrus site google-secrets set`)", file=out)
+            print(f"  {name:<20} MISSING  (run `papyrus system site set-google-secrets`)", file=out)
             continue
         values[name] = parameter["Value"]
         modified = parameter.get("LastModifiedDate")
@@ -409,7 +409,7 @@ def command(
     getpass_fn: Callable[[str], str] = getpass.getpass,
     session_factory: Callable[[str | None, str], Any] = _default_session,
 ) -> int:
-    """`args` is everything after `papyrus site google-secrets`."""
+    """`args` is `set` or `check`, then the flags of that command."""
     out = out or sys.stdout
     if not args or args[0] in {"--help", "-h"}:
         print(USAGE, file=out)
@@ -423,11 +423,11 @@ def command(
     return run_check(options, env=env, cwd=cwd, out=out, session_factory=session_factory)
 
 
-def site_command(command_name: str | None, flags: list[str]) -> int:
-    """Entry for `papyrus site <command> [flags]`."""
-    if command_name is None or command_name in {"--help", "-h"}:
-        print("Usage: papyrus site <command> [options]\n\nCommands:\n  google-secrets  set | check: the CMS app's Google OAuth client id and secret")
-        return 0
-    if command_name != "google-secrets":
-        raise ValueError(f"Unsupported papyrus site command: {command_name}")
-    return command(flags)
+# --- operator and session groups (PPY-6326a5): the grammar's system site verbs pass the words after them (--site PATH included) to the one command above ---
+def set_google_secrets_command(argv: list[str]) -> int:
+    return command(["set", *argv])
+
+
+def check_google_secrets_command(argv: list[str]) -> int:
+    return command(["check", *argv])
+# --- end operator and session groups ---

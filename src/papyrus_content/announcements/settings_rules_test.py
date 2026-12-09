@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 
 from papyrus_content.announcements.fakes import MemoryDocument
-from papyrus_content.announcements.settings import AnnouncementSettings, DEFAULT_SETTINGS, stamp_effective_from, validate, validate_rules
+from papyrus_content.announcements.settings import (
+    DEFAULT_SETTINGS,
+    AnnouncementSettings,
+    stamp_effective_from,
+    validate,
+    validate_rules,
+)
 from papyrus_content.announcements.x_account import AnnouncementError
 
 PRICES = {"createPost": 1, "createPostWithUrl": 1, "deletePost": 1, "readPost": 1, "asOf": "2026-11-12"}
@@ -87,6 +93,15 @@ def test_dry_run_and_on_need_a_rule_but_off_does_not():
         assert error.value.code == "rules_needed" and error.value.message == "Add at least one rule before choosing Dry run or On."
 
 
+def test_native_cover_is_off_by_default_and_requires_a_site_configured_upload_price_when_enabled():
+    assert validate(base(), "not_connected")["requireNativeImage"] is False
+    with pytest.raises(AnnouncementError) as error:
+        validate(base(requireNativeImage=True), "connected")
+    assert error.value.code == "native_image_price_needed"
+    saved = validate(base(requireNativeImage=True, prices={**PRICES, "mediaUpload": 0.01}), "connected")
+    assert saved["requireNativeImage"] is True and saved["prices"]["mediaUpload"] == 0.01
+
+
 def test_reviewed_only_is_one_setting_of_the_site_beside_the_rules():
     saved = validate(base(requireReviewedSource=True, rules=[{"storyTypes": ["article"], "minStars": 5}]), "connected")
     assert saved["requireReviewedSource"] is True and "requireReviewedSource" not in saved["rules"][0]
@@ -110,3 +125,14 @@ def test_the_old_single_rule_is_never_read():
     with pytest.raises(AnnouncementError) as error:
         AnnouncementSettings(document, lambda: 0.0).read()
     assert error.value.code == "settings_not_migrated" and "being moved to the new list shape" in error.value.message
+
+
+def test_article_threads_are_off_by_default_need_a_boolean_and_a_checked_upload_price():
+    assert DEFAULT_SETTINGS["articleThreads"] is False and validate(base(), "not_connected")["articleThreads"] is False
+    with pytest.raises(AnnouncementError) as error:
+        validate(base(articleThreads="yes"), "connected")
+    assert error.value.code == "article_threads_invalid"
+    with pytest.raises(AnnouncementError) as error:
+        validate(base(articleThreads=True), "connected")
+    assert error.value.code == "thread_price_needed"
+    assert validate(base(articleThreads=True, prices={**PRICES, "mediaUpload": 0.01}), "connected")["articleThreads"] is True

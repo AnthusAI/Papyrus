@@ -1,0 +1,41 @@
+/* The draft editor for one Delivery. Flat tone fills and rounded rectangles: no borders, no rules. Every state is a mark and words together; a fill only repeats them, so nothing
+   here depends on colour. The tones are mixed from the text colour, so they follow light and dark. */
+.dde{display:grid;gap:14px}
+.dde-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dde-head h1{margin:0;font:700 20px/1.25 var(--kb-theme-ui-font)}
+.dde-head p{margin:2px 0 0}
+.dde-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:900px){.dde-grid{grid-template-columns:minmax(0,1fr)}}
+.dde-panel{display:grid;gap:10px;padding:14px;border-radius:12px;background:color-mix(in oklab,currentColor 6%,transparent)}
+.dde-panel__title{display:flex;align-items:center;gap:6px;margin:0;font:700 14px/1.3 var(--kb-theme-ui-font)}
+.dde-panel__sub{margin:4px 0 0;font:600 13px/1.3 var(--kb-theme-ui-font)}
+.dde-field{display:grid;gap:4px}
+.dde-field__label{font:600 12px/1.3 var(--kb-theme-ui-font)}
+.dde-quiet,.dde-render__quiet{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0;font:400 12px/1.45 var(--kb-theme-ui-font);opacity:.82}
+.dde-quiet svg,.dde-render__quiet svg,.dde-render__meter svg{flex:none}
+.dde-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.dde-notice{display:grid;gap:8px;padding:8px 10px;border-radius:10px;background:color-mix(in oklab,currentColor 10%,transparent)}
+.dde-notice--stale,.dde-notice--refused{background:color-mix(in oklab,currentColor 18%,transparent)}
+.dde-notice p{display:flex;align-items:flex-start;gap:6px;margin:0;font:500 13px/1.45 var(--kb-theme-ui-font)}
+.dde-notice svg{margin-top:2px;flex:none}
+.dde-problem{display:flex;align-items:flex-start;gap:6px;margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in oklab,currentColor 14%,transparent);font:500 13px/1.45 var(--kb-theme-ui-font)}
+.dde-render{display:grid;gap:8px}
+.dde-render__meter{display:inline-flex;align-items:center;gap:6px;justify-self:start;margin:0;padding:3px 9px;border-radius:8px;background:color-mix(in oklab,currentColor 10%,transparent);font:600 12px/1.4 var(--kb-theme-ui-font)}
+.dde-render__meter[data-over="true"]{background:color-mix(in oklab,currentColor 22%,transparent);font-weight:700}
+.dde-post{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:color-mix(in oklab,currentColor 8%,transparent);font:400 14px/1.45 var(--kb-theme-ui-font);overflow-wrap:anywhere}
+.dde-post p{margin:0}
+.dde-email{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0;padding:10px 12px;border-radius:10px;background:color-mix(in oklab,currentColor 8%,transparent);font:400 13px/1.45 var(--kb-theme-ui-font)}
+.dde-email dt{font-weight:600}
+.dde-email dd{margin:0;overflow-wrap:anywhere}
+.dde-verdict{display:inline-flex;align-items:center;gap:6px;justify-self:start;margin:0;padding:3px 9px;border-radius:8px;background:color-mix(in oklab,currentColor 10%,transparent);font:700 12px/1.4 var(--kb-theme-ui-font)}
+.dde-verdict[data-preview-verdict="failed"]{background:color-mix(in oklab,currentColor 22%,transparent)}
+.dde-checks,.dde-versions{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.dde-check{display:grid;gap:2px;padding:6px 10px;border-radius:10px;background:color-mix(in oklab,currentColor 6%,transparent);font:400 13px/1.4 var(--kb-theme-ui-font)}
+.dde-check__head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dde-check__problem{padding-left:20px;font-size:12px}
+.dde-version{display:grid;gap:2px;padding:8px 10px;border-radius:10px;background:color-mix(in oklab,currentColor 6%,transparent)}
+.dde-version__head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font:500 13px/1.4 var(--kb-theme-ui-font)}
+.dde-version__who{display:inline-flex;align-items:center;gap:5px;font-weight:400}
+.dde-tag{padding:1px 7px;border-radius:7px;background:color-mix(in oklab,currentColor 14%,transparent);font:600 11px/1.4 var(--kb-theme-ui-font)}
+.dde-link{justify-self:start;padding:0;border:0;background:none;color:inherit;font:600 12px var(--kb-theme-ui-font);text-decoration:underline;cursor:pointer}
+.dde-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}

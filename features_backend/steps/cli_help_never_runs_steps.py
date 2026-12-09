@@ -66,12 +66,19 @@ def run_command(context, command):
 
 @when('the operator asks every route for "{flag}"')
 def run_every_route(context, flag):
+    from papyrus_content.command_registry import CLI_GROUPS, GRAMMAR
+
+    # A group (or sub-noun) that moved to the grammar answers with its own help, which names it, instead of a usage line.
+    grammar_routes = {(group,) for group in CLI_GROUPS} | {(verb.noun, verb.sub_noun) for verb in GRAMMAR if verb.sub_noun}
     context.failures = []
     for route in all_routes():
         if route == ["monitors"]:
             continue
         _run(context, [*route, flag])
-        if context.status != 0 or "usage" not in context.output.lower():
+        if tuple(route) in grammar_routes:
+            if context.status != 0 or not context.output.startswith(f"papyrus {' '.join(route)} "):
+                context.failures.append(route)
+        elif context.status != 0 or "usage" not in context.output.lower():
             context.failures.append(route)
 
 
@@ -101,9 +108,9 @@ def every_route(context):
     assert context.failures == [], context.failures
 
 
-@then("the error says the command is unsupported and lists the group's commands")
+@then("the error says the command is unknown and lists the group's commands")
 def unsupported(context):
-    assert "Unsupported papyrus" in context.error and "Usage" in context.error and "list" in context.error, context.error
+    assert "Unknown command" in context.error and "Usage" in context.error and "list" in context.error, context.error
 
 
 @then("nothing was touched")

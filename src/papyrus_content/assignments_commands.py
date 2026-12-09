@@ -108,6 +108,37 @@ def assignments_create_reporting(flags: list[str]) -> None:
         print(json.dumps({"ok": True, **result}, indent=2))
 
 
+def assignments_run(argv: list[str]) -> None:
+    """``papyrus assignments run <id> [flags]``: run the Assignment by its type. ``<id>`` becomes ``--assignment``; the other flags pass through unchanged.
+
+    research.multi is the multi-search research, research.tavily-deep the Tavily deep research, any other research.* the research run and reporting.* the reporting run. A handoff
+    (responsibility.*) is refused: it woke its agent when it was made."""
+    flags = list(argv)
+    if flags and not flags[0].startswith("--"):
+        flags = ["--assignment", flags[0], *flags[1:]]
+    options = parse_options(flags)
+    assignment_id = normalize_string(options.get("assignment"))
+    if not assignment_id:
+        raise ValueError("papyrus assignments run needs the Assignment's id: papyrus assignments run <id>.")
+    client, _ = create_authoring_client()
+    row = client.get_record("Assignment", assignment_id)
+    if not row:
+        raise ValueError(f"Assignment not found: {assignment_id}")
+    type_key = str(row.get("assignmentTypeKey") or "")
+    if type_key == "research.multi":
+        research_multi_command(flags)
+    elif type_key == "research.tavily-deep":
+        run_tavily_deep_research(flags)
+    elif type_key.startswith("research."):
+        run_research_assignment(flags)
+    elif type_key.startswith("reporting."):
+        run_reporting_assignment(flags)
+    elif type_key.startswith("responsibility."):
+        raise ValueError("A handoff wakes its agent when it is made; use procedures wake to wake it again.")
+    else:
+        raise ValueError(f"Assignment {assignment_id} is of type {type_key or 'none'}, which papyrus assignments run does not run.")
+
+
 def assignments_run_research(flags: list[str]) -> None:
     run_research_assignment(flags)
 

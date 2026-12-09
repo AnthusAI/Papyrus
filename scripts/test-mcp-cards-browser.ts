@@ -20,14 +20,16 @@ async function main() {
         const reply = (result: unknown) => frame.contentWindow!.postMessage({jsonrpc:'2.0',id:msg.id,result},'*');
         if (msg.method === 'ui/initialize') reply({protocolVersion:'2026-01-26',hostCapabilities:{},hostInfo:{name:'fixture',version:'1'}});
         if (msg.method === 'ui/notifications/initialized') {
-          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-input',params:{arguments:{lineageId:'r1'}}},'*');
-          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{reference:{id:'v1',lineageId:'r1',updatedAt:'3',title:'<img src=x onerror=alert(1)>',storyLineageId:'s1'}},_meta:{papyrus:{availableTools:['references_decide','stories_evidence','stories_next']}}}},'*');
+          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{reference:{id:'v1',lineageId:'r1',updatedAt:'3',title:'<img src=x onerror=alert(1)>',storyLineageId:'s1'}}},_meta:{papyrus:{availableCommands:['references approve','references reject','stories list-evidence','stories next-steps']}}}},'*');
         }
         if (msg.method === 'tools/call') {
-          if (msg.params.name === 'references_decide') reply({isError:true,structuredContent:{code:'stale_revision',message:'Changed'}});
-          else if (msg.params.name === 'references_show') reply({structuredContent:{reference:{id:'v2',lineageId:'r1',updatedAt:'4',title:'Refreshed'}}});
-          else if (msg.params.name === 'stories_show') reply({structuredContent:{story:{id:'s1v1',lineageId:'s1',title:'Story'}},_meta:{papyrus:{availableTools:['stories_evidence','stories_next']}}});
-          else reply({structuredContent:{evidence:[{referenceLineageId:'r1'}]}});
+          const tool = msg.params.name, argv = msg.params.arguments.argv, words = argv.slice(0, 2).join(' ');
+          if (tool === 'papyrus_write' && words === 'references approve') reply({isError:true,structuredContent:{ok:false,error:{code:'stale_revision',message:'Changed',usage:'papyrus references approve <id>'}}});
+          else if (tool === 'papyrus' && words === 'references show') reply({structuredContent:{ok:true,result:{reference:{id:'v2',lineageId:'r1',updatedAt:'4',title:'Refreshed'}}},_meta:{papyrus:{availableCommands:['references approve','references reject']}}});
+          else if (tool === 'papyrus' && words === 'stories show') reply({structuredContent:{ok:true,result:{story:{id:'s1v1',lineageId:'s1',title:'Story'}}},_meta:{papyrus:{availableCommands:['stories list-evidence','stories next-steps']}}});
+          else if (tool === 'papyrus' && words === 'stories list-evidence') reply({structuredContent:{ok:true,result:{evidence:[{referenceLineageId:'r1'}]}}});
+          else if (tool === 'papyrus' && words === 'stories next-steps') reply({structuredContent:{ok:true,result:{procedure:{stage:'draft'}}}});
+          else reply({isError:true,structuredContent:{ok:false,error:{code:'unexpected',message:'Unexpected call ' + tool + ' ' + words,usage:''}}});
         }
       });
       frame.srcdoc = source;
@@ -46,11 +48,35 @@ async function main() {
     await frame.getByRole('heading',{name:'Refreshed'}).waitFor();
     assert.match(await frame.locator('#status').innerText(), /changed/i);
     const calls = await page.evaluate(() => (window as any).calls);
-    const decision = calls.find((x: any) => x.params?.name === 'references_decide');
-    assert.deepEqual(decision.params.arguments,{lineageId:'r1',expectedCurrentVersionId:'v1',expectedRevision:'3',decision:'accept'});
-    assert.ok(calls.some((x: any) => x.params?.name === 'references_show'));
+    const decision = calls.find((x: any) => x.method === 'tools/call' && x.params.name === 'papyrus_write');
+    assert.deepEqual(decision.params, {name:'papyrus_write',arguments:{argv:['references','approve','r1','--version-id=v1','--revision=3']}});
+    assert.ok(calls.some((x: any) => x.params?.name === 'papyrus' && x.params.arguments.argv.join(' ') === 'references show r1'));
+    assert.deepEqual(calls.filter((x: any) => x.method === 'tools/call').map((x: any) => x.params.name).filter((name: string) => name !== 'papyrus' && name !== 'papyrus_write'), []);
     assert.doesNotMatch(JSON.stringify(calls), /Bearer|authorization/i);
-    const storyHtml = readMcpAppResource(listMcpAppResources()[1].uri).contents[0].text;
+    // A result that is neither a Story nor a Reference leaves no card behind.
+    const quietPage = await browser.newPage();
+    quietPage.setDefaultTimeout(5000);
+    await quietPage.setContent('<iframe title="quiet card"></iframe>');
+    await quietPage.evaluate(() => { (window as any).__name = (value: unknown) => value; });
+    await quietPage.evaluate((source) => {
+      const frame = document.querySelector('iframe')!;
+      (window as any).calls = [];
+      window.addEventListener('message', event => {
+        const msg = event.data; (window as any).calls.push(msg);
+        const reply = (result: unknown) => frame.contentWindow!.postMessage({jsonrpc:'2.0',id:msg.id,result},'*');
+        if (msg.method === 'ui/initialize') reply({protocolVersion:'2026-01-26',hostCapabilities:{},hostInfo:{name:'fixture',version:'1'}});
+        if (msg.method === 'ui/notifications/initialized') frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{text:'help'}}}},'*');
+      });
+      frame.srcdoc = source;
+    }, html);
+    await quietPage.waitForFunction(() => (window as any).calls.some((x: any) => x.method === 'ui/notifications/size-changed'));
+    const quietFrame = quietPage.frameLocator('iframe');
+    assert.equal(await quietFrame.getByRole('heading').count(), 0);
+    assert.equal(await quietFrame.getByRole('button').count(), 0);
+    assert.equal(await quietFrame.locator('main').isHidden(), true);
+    assert.deepEqual((await quietPage.evaluate(() => (window as any).calls)).find((x: any) => x.method === 'ui/notifications/size-changed').params, {height:0});
+    await quietPage.close();
+    const storyHtml = html;
     const reviewPage = await browser.newPage();
     reviewPage.setDefaultTimeout(5000);
     reviewPage.on("pageerror", error => console.error(error));
@@ -64,19 +90,23 @@ async function main() {
         const reply = (result: unknown) => frame.contentWindow!.postMessage({ jsonrpc:'2.0', id:msg.id, result }, '*');
         if (msg.method === 'ui/initialize') reply({ protocolVersion:'2026-01-26', hostCapabilities:{}, hostInfo:{name:'fixture',version:'1'} });
         if (msg.method === 'ui/notifications/initialized') {
-          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-input',params:{arguments:{lineageId:'s1'}}},'*');
-          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{story:{id:'v1',lineageId:'s1',title:'Story',updatedAt:'date-1',revision:'opaque-revision'}},_meta:{papyrus:{availableTools:['reviews_list','reviews_answer','stories_set-stars']}}}},'*');
+          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',updatedAt:'date-1',revision:'opaque-revision'}}},_meta:{papyrus:{availableCommands:['reviews list','reviews answer','stories set-rating']}}}},'*');
         }
-        if (msg.method === 'tools/call' && msg.params.name === 'stories_set-stars') reply({structuredContent:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'opaque-revision'}}});
-        if (msg.method === 'tools/call' && msg.params.name === 'stories_show') reply({structuredContent:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'next-revision'}},_meta:{papyrus:{availableTools:['reviews_list','reviews_answer','stories_set-stars']}}});
-        if (msg.method === 'tools/call' && msg.params.name === 'reviews_list') reply({structuredContent:{reviews: [
-          {id:'review-1',state:'open',raisedBy:'editor',mode:'soft_review',updatedAt:revision,reason:'Check'},
-          {id:'publish',state:'open',raisedBy:'publish-gate',mode:'hard_gate',updatedAt:'g1',reason:'Publish gate'},
-          {id:'missing',state:'open',raisedBy:'editor',mode:'soft_review',reason:'Missing revision'},
-        ]}});
-        if (msg.method === 'tools/call' && msg.params.name === 'reviews_answer') {
-          if (++answers === 1) { revision = 'r2'; reply({isError:true,structuredContent:{code:'stale_revision',message:'Changed'}}); }
-          else reply({structuredContent:{review:{id:'review-1',state:'answered'}}});
+        if (msg.method === 'tools/call') {
+          const tool = msg.params.name, argv = msg.params.arguments.argv, words = argv.slice(0, 2).join(' ');
+          const commands = {papyrus:{availableCommands:['reviews list','reviews answer','stories set-rating']}};
+          if (tool === 'papyrus_write' && words === 'stories set-rating') reply({structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'opaque-revision'}}}});
+          else if (tool === 'papyrus' && words === 'stories show') reply({structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'next-revision'}}},_meta:commands});
+          else if (tool === 'papyrus' && words === 'reviews list') reply({structuredContent:{ok:true,result:{reviews: [
+            {id:'review-1',state:'open',raisedBy:'editor',mode:'soft_review',updatedAt:revision,reason:'Check'},
+            {id:'publish',state:'open',raisedBy:'publish-gate',mode:'hard_gate',updatedAt:'g1',reason:'Publish gate'},
+            {id:'missing',state:'open',raisedBy:'editor',mode:'soft_review',reason:'Missing revision'},
+          ]}}});
+          else if (tool === 'papyrus_write' && words === 'reviews answer') {
+            if (++answers === 1) { revision = 'r2'; reply({isError:true,structuredContent:{ok:false,error:{code:'stale_revision',message:'Changed',usage:'papyrus reviews answer <id>'}}}); }
+            else reply({structuredContent:{ok:true,result:{review:{id:'review-1',state:'answered'}}}});
+          }
+          else reply({isError:true,structuredContent:{ok:false,error:{code:'unexpected',message:'Unexpected call ' + tool + ' ' + words,usage:''}}});
         }
       }); frame.srcdoc = source;
     }, storyHtml);
@@ -93,11 +123,12 @@ async function main() {
     await reviewFrame.getByRole('button',{name:'Accept'}).click();
     await reviewFrame.getByText('Saved.').waitFor();
     const reviewCalls = await reviewPage.evaluate(() => (window as any).calls);
-    assert.deepEqual(reviewCalls.find((x: any) => x.params?.name === 'stories_set-stars').params.arguments, {lineageId:'s1',expectedCurrentVersionId:'v1',expectedRevision:'opaque-revision',stars:4});
-    const answers = reviewCalls.filter((x: any) => x.params?.name === 'reviews_answer');
-    assert.deepEqual(answers.map((x: any) => x.params.arguments), [
-      {id:'review-1',expectedRevision:'r1',decision:'approve'},
-      {id:'review-1',expectedRevision:'r2',decision:'approve',feedback:'Looks good'},
+    const rating = reviewCalls.find((x: any) => x.method === 'tools/call' && x.params.arguments.argv.slice(0, 2).join(' ') === 'stories set-rating');
+    assert.deepEqual(rating.params, {name:'papyrus_write',arguments:{argv:['stories','set-rating','s1','--version-id=v1','--revision=opaque-revision','--stars=4']}});
+    const answers = reviewCalls.filter((x: any) => x.method === 'tools/call' && x.params.arguments.argv.slice(0, 2).join(' ') === 'reviews answer');
+    assert.deepEqual(answers.map((x: any) => [x.params.name, x.params.arguments.argv]), [
+      ['papyrus_write', ['reviews','answer','review-1','--revision=r1','--decision=approve']],
+      ['papyrus_write', ['reviews','answer','review-1','--revision=r2','--decision=approve','--feedback=Looks good']],
     ]);
     await reviewPage.close();
   } finally { await browser.close(); }

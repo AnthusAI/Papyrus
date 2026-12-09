@@ -44,18 +44,35 @@ class SpendLedger:
         return str(Decimal(held.microUsd) / MICRO)
 
 
-    def reserve_search(self, account_id: str, start: Any, maximum: Decimal, cap: Decimal, moment: datetime) -> str | None:
+    def last_post(self, account_id: str) -> str | None:
+        """When the account last posted, or may have (``spend_ledger.last_post``): None when nothing is recorded yet, an empty string when the record says there is no post."""
+        return spend_ledger.last_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id))
+
+    def last_post_slot(self, account_id: str) -> dict | None:
+        return spend_ledger.last_post_slot(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id))
+
+    def claim_post(self, account_id: str, *, seen: str | None, previous: str, at: str, event_id: str, pacing: dict | None = None) -> bool:
+        """Record the account's post time as ``at``, only if the record still says ``seen``. False: another writer got there first."""
+        return spend_ledger.claim_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id), seen=seen, previous=previous, at=at, event_id=event_id, moment=self.clock(), pacing=pacing)
+
+    def release_post(self, account_id: str, event_id: str) -> bool:
+        """The attempt ``event_id`` was refused, so it made no post: give its slot back."""
+        return spend_ledger.release_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id), event_id=event_id, moment=self.clock())
+
+    def reserve_search(self, account_id: str, start: Any, maximum: Decimal, cap: Decimal, moment: datetime, *, purpose: str = "opportunities") -> str | None:
         """Atomically count the page's worst-case charge against its separate, per-cycle read allowance.
 
         A reservation is intentionally not released: provider billing cannot be inferred after a failed/timed-out request.
         Returning None means no reservation was made, so the caller must not search.
         """
+        if purpose not in {"opportunities", "bookmarks"}:
+            raise ValueError("Unknown X read allowance.")
         charge, ceiling = spend_ledger.micro_usd(maximum), spend_ledger.micro_usd(cap)
         if charge <= 0 or charge > ceiling:
             return None
         try:
             answer = self.table.update_item(
-                Key={"pk": spend_ledger.partition_key(self.tenant_id, f"{scope_of(account_id)}:opportunities", start),
+                Key={"pk": spend_ledger.partition_key(self.tenant_id, f"{scope_of(account_id)}:{purpose}", start),
                      "sk": spend_ledger.TOTAL_SORT_KEY},
                 ConditionExpression="attribute_not_exists(microUsd) OR microUsd <= :remaining",
                 UpdateExpression="ADD microUsd :charge, calls :one SET updatedAt = :stamp",
@@ -99,3 +116,12 @@ class FunctionLedger:
 
     def add_spend(self, account_id: str, start: Any, amount: Any, *, now: str | None = None) -> str:
         raise spend_ledger.SpendError("A charge is added by the X consumer, never from a person's client.")
+
+    def last_post(self, account_id: str) -> str | None:
+        raise spend_ledger.SpendError("The account's last post is read by the X sender, never from a person's client.")
+
+    def claim_post(self, account_id: str, **_: Any) -> bool:
+        raise spend_ledger.SpendError("A post is recorded by the X sender, never from a person's client.")
+
+    def release_post(self, account_id: str, event_id: str) -> bool:
+        raise spend_ledger.SpendError("A post is recorded by the X sender, never from a person's client.")

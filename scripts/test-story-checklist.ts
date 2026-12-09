@@ -11,6 +11,8 @@ import {
   stepChangeProblem,
   noteProblem,
   storyStepNotes,
+  storyClaims,
+  claimsProgressText,
   VISIBLE_STEP_NOTES,
   storyChecklistSummary,
   storyStepsFromItems,
@@ -106,7 +108,7 @@ test("a reason or findings note is stored with every skipped, not-applicable and
 });
 
 test("a step is read from the sub-task Item: the newest version is the step, its entry says who and when", () => {
-  const meta = (state: string, entry: Record<string, unknown>) => JSON.stringify({ checklist: { stepKey: "review_search", stepOrder: 8, templateVersion: 2, command: "papyrus stories step --story s1 --step review_search", entry: { state, ...entry } } });
+  const meta = (state: string, entry: Record<string, unknown>) => JSON.stringify({ checklist: { stepKey: "review_search", stepOrder: 8, templateVersion: 2, command: "papyrus stories complete-step s1 --step review_search", entry: { state, ...entry } } });
   const items = [
     { id: "step-s1-review_search-v2", lineageId: "step-s1-review_search", versionNumber: 2, type: "sub-task", status: "done", title: "Reviewed for search", parentLineageId: "s1", versionCreatedAt: "2026-11-07T10:00:00Z",
       metadata: meta("done", { at: "2026-11-07T10:00:00Z", actorKind: "person", actorLabel: "Ryan", note: "Reads well in results." }) },
@@ -183,7 +185,7 @@ test("a note needs text, and the preview appends it whatever the step's state an
   resetLocalPreviewStoryChecklists();
 });
 
-/** The Story procedure (src/papyrus_content/newsroom_process.py) is the one template; the preview mirrors its live steps, so the newsroom UI and `papyrus stories next` list the same ones. */
+/** The Story procedure (src/papyrus_content/newsroom_process.py) is the one template; the preview mirrors its live steps, so the newsroom UI and `papyrus stories next-steps` list the same ones. */
 function pythonTemplate(): { version: number; steps: { key: string; title: string; status: string; optional: boolean }[] } {
   const source = readFileSync(new URL("../src/papyrus_content/newsroom_process.py", import.meta.url), "utf8");
   const version = Number(source.match(/^TEMPLATE_VERSION = (\d+)/m)?.[1]);
@@ -224,5 +226,29 @@ test("a stored Rated step is shown like any other, named by the command that rat
   assert.ok(rated, "the panel has a Rated step");
   assert.equal(rated.title, "Rate the Story");
   assert.equal(rated.state, "open");
-  assert.match(String(rated.command), /papyrus stories set-stars --story preview-item-lineage-copywriting-0 --stars/);
+  assert.match(String(rated.command), /papyrus stories set-rating preview-item-lineage-copywriting-0 --version-id <version-id> --revision <revision> --stars/);
+});
+
+test("the claim list is read from a version's metadata: each cited sentence with its status and the line quoted from its sources", () => {
+  const claims = storyClaims(JSON.stringify({ factCheckClaims: [
+    { passage: "p1", text: "The order renames AI.", status: "checked", sources: [{ key: "order", label: "[@order]", primary: true, sourceKind: "government record", quote: "Agencies shall use the term Super Intelligence" }] },
+    { passage: "p2", text: "Researchers disagree.", status: "unchecked", sources: [] },
+    { passage: "p3", status: "checked" },
+  ] }));
+  assert.equal(claims.length, 2);
+  assert.deepEqual(claims[0], { passage: "p1", text: "The order renames AI.", status: "checked", sources: [{ key: "order", label: "[@order]", primary: true, sourceKind: "government record", quote: "Agencies shall use the term Super Intelligence" }] });
+  assert.equal(claims[1].status, "unchecked");
+  assert.equal(claimsProgressText(claims), "1 of 2 cited claims checked");
+  assert.equal(claimsProgressText(claims.slice(0, 1)), "1 of 1 cited claim checked");
+  assert.deepEqual(storyClaims(null), []);
+  assert.deepEqual(storyClaims({ checklist: summary }), []);
+});
+
+test("a Story card carries its claims, and one with none carries no claims field", () => {
+  const [withClaims, without] = projectContentItemBoard({ contentItemVersions: [
+    { ...createLocalPreviewContentItemVersions()[0], lineageId: "a", id: "a-v1", metadata: { factCheckClaims: [{ passage: "p1", text: "A claim.", status: "unchecked", sources: [] }] } },
+    { ...createLocalPreviewContentItemVersions()[0], lineageId: "b", id: "b-v1", metadata: {} },
+  ] });
+  assert.equal(withClaims.claims?.[0].text, "A claim.");
+  assert.equal("claims" in without, false);
 });

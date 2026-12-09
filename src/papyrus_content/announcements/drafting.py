@@ -5,8 +5,9 @@ The draft is then checked automatically, and a draft that fails any check is not
 
 * ``length``: the whole post (draft, blank line, tagged link) weighs at most what X allows (``post.py``);
 * ``markup``: no mention, hashtag or cashtag the Story does not already contain (X would make them live), and no link of its own (the link is added);
-* ``hashtags``: the draft may add hashtags, but only ones from the list of the Story's own tagged concepts (``hashtags.py``), at most ``MAX_HASHTAGS``, and none when no concept fits;
-* ``rules``: the editorial rule lane (``papyrus editorial check``), when the site has it wired;
+* ``hashtags``: the draft proposes hashtags and X's recent counts choose among them (``hashtags.py``): at most ``MAX_HASHTAGS``, each with real activity, and none when none has any. This check never fails;
+  it records the candidates, their counts and the choice;
+* ``rules``: the editorial rule lane (``papyrus guidelines run-editorial-checks``), when the site has it wired;
 * ``facts``: the layered fact check (``fact_check.check_claims``) with the Story's own text as the only source. Every sentence of the draft must be verified.
 
 Nothing here trims or rewrites a draft. One thing is retried: a draft whose only failed check is ``length`` is drafted once more, with the model told its own text and by how
@@ -22,7 +23,9 @@ from typing import Any, Callable, Mapping
 from papyrus_content import fact_check
 from papyrus_content.model_defaults import DEFAULT_LLM_MODEL
 
+from . import previous_said
 from .eligibility import StoryFacts
+from .hashtags import MAX_CANDIDATES, MAX_TAG_LENGTH, Activity, candidates_from, choose_by_activity, hashtag_check
 from .post import LINK_WEIGHT, MAXIMUM_WEIGHT, SEPARATOR, compose, live_markup, too_long_by, weighted_length
 
 Llm = Callable[[str, str, dict], dict]
@@ -39,15 +42,15 @@ SYSTEM = (
     "changes the claim, and a shorter post is better than an overstated one. The post must weigh at most {limit} on X (most letters count 1, emoji and many non-Latin characters count 2). "
     "Write it in the publication's voice, following the guidelines.\n\n{guidelines}"
 )
-HASHTAGS_WITH_CHOICES = (
-    "\n\nHashtags matter (Ryan, 2026-11-20: a good hashtag is worth more than a few words of the text). The Story's own concepts are offered as hashtagChoices, each with its cost. "
-    "Put at most {maximum} of them in `hashtags`, copied exactly: the ones a reader would search for to find this Story. Return an empty list only when none is relevant. "
-    "The text limit above already leaves room for a hashtag, so keep `text` within it. Never write a hashtag in `text`."
+HASHTAGS_PROPOSED = (
+    "\n\nHashtags matter (Ryan, 2026-11-20: a good hashtag is worth more than a few words of the text), but only a hashtag people actually use on X reaches anyone. Put up to {candidates} candidates "
+    "in `hashtags`: short hashtags (one word or a short CamelCase phrase, at most {length} characters, no spaces) that a reader would search for to find a Story like this, "
+    "grounded in what the Story says. Prefer the terms people use for the topic, a product, a field or an event over the Story's own coined phrases; the Story's concepts, when given, are context for that, "
+    "not a list to copy. Their activity on X is checked afterwards and the best are kept, so offer a range from broad to specific. The text limit above already leaves room for a hashtag, so keep `text` "
+    "within it. Never write a hashtag in `text`."
 )
-HASHTAGS_NONE = "\n\nThe Story offers no hashtags: return an empty `hashtags` list."
-#: How many hashtags a post may carry. Derived from practice on X (more than two reads as spam), not from the API.
-MAX_HASHTAGS = 2
-#: How far under the limit the draft is told to stay when hashtags are offered: the model cannot count X's weight exactly, and a post over the limit is blocked.
+HASHTAGS_NONE = "\n\nReturn an empty `hashtags` list."
+#: How far under the limit the draft is told to stay when hashtags are proposed: the model cannot count X's weight exactly, and a post over the limit is blocked.
 COUNTING_MARGIN = 20
 SCHEMA = {
     "type": "json_schema", "name": "announcement_draft", "strict": True,
@@ -91,17 +94,22 @@ def story_source(story: StoryFacts) -> str:
     return "\n\n".join(part for part in (story.title, story.dek, story.summary, story.body) if part)
 
 
-def prompt(story: StoryFacts, guidelines: str, learned: str = "", hashtags: list[str] | None = None) -> tuple[str, str]:
+#: Told to the drafter when the account already said something about this subject (``previous_said``): the check that follows holds the draft to it.
+PREVIOUS = ("\n\nThis account already said the following about the same subject. Do not open the way it did and do not repeat any of its sentences; say what is new in this Story:\n"
+            "{previous}")
+
+
+def prompt(story: StoryFacts, guidelines: str, learned: str = "", concepts: list[str] | None = None, *, propose: bool = False, previous: str = "") -> tuple[str, str]:
     """``learned`` is what people's edits taught (``learned_examples.Read.prompt``): it goes after the guidelines, so a rule in them still outranks an example.
-    ``hashtags`` are the Story's own concepts the draft may choose from."""
-    # A hashtag takes room from the words, and the model counts weight loosely: the limit it is given leaves room for the longest hashtag offered and a margin,
-    # so whichever it chooses still fits and the words need not be squeezed (squeezed words drop qualifiers, which the facts check then refuses; PPY-1dd783).
-    limit = DRAFT_WEIGHT - max(weighted_length(f" {tag}") for tag in hashtags) - COUNTING_MARGIN if hashtags else DRAFT_WEIGHT
-    system = SYSTEM.format(limit=limit, guidelines=guidelines) + (f"\n\n{learned}" if learned else "")
-    system += HASHTAGS_WITH_CHOICES.format(maximum=MAX_HASHTAGS) if hashtags else HASHTAGS_NONE
+    ``propose`` asks for hashtag candidates (only when their activity can be counted); ``concepts`` are the Story's own, given as context for them."""
+    # A hashtag takes room from the words, and the model counts weight loosely: the limit it is given leaves room for the longest hashtag allowed and a margin,
+    # so whichever is chosen still fits and the words need not be squeezed (squeezed words drop qualifiers, which the facts check then refuses; PPY-1dd783).
+    limit = DRAFT_WEIGHT - weighted_length(" #" + "x" * MAX_TAG_LENGTH) - COUNTING_MARGIN if propose else DRAFT_WEIGHT
+    system = SYSTEM.format(limit=limit, guidelines=guidelines) + (f"\n\n{learned}" if learned else "") + (PREVIOUS.format(previous=previous) if previous else "")
+    system += HASHTAGS_PROPOSED.format(candidates=MAX_CANDIDATES, length=MAX_TAG_LENGTH) if propose else HASHTAGS_NONE
     content: dict[str, Any] = {"title": story.title, "dek": story.dek, "summary": story.summary}
-    if hashtags:
-        content["hashtagChoices"] = [{"tag": tag, "cost": weighted_length(f" {tag}")} for tag in hashtags]
+    if propose and concepts:
+        content["concepts"] = list(concepts)
     return system, json.dumps(content, ensure_ascii=False)
 
 
@@ -109,26 +117,21 @@ def with_hashtags(text: str, chosen: list[str]) -> str:
     return f"{text} {' '.join(chosen)}" if chosen else text
 
 
-def choose_hashtags(answer: Mapping[str, Any], offered: list[str], *, room: int | None = None) -> tuple[list[str], list[str]]:
-    """``(the hashtags to post, the ones the draft chose that were not offered)``: each offered hashtag once, in the order chosen, at most ``MAX_HASHTAGS``.
-    ``room`` is the weight left after the drafted words: a hashtag that does not fit is left off (it is optional, so it never fails the post)."""
-    allowed = {tag.lower(): tag for tag in offered}
-    kept: list[str] = []
-    refused: list[str] = []
-    for value in (answer or {}).get("hashtags") or []:
-        tag = "#" + str(value).strip().lstrip("#")
-        if tag.lower() in allowed:
-            if allowed[tag.lower()] not in kept:
-                kept.append(allowed[tag.lower()])
-        else:
-            refused.append(tag)
+def choose_hashtags(answer: Mapping[str, Any], activity: Activity | None, *, room: int | None = None) -> tuple[list[str], dict[str, Any] | None]:
+    """``(the hashtags to post, the record of the choice)``. The draft's candidates are counted (once each), the ones with real activity are chosen (``hashtags.choose_by_activity``), and the record says what
+    was counted and chosen (``hashtags.hashtag_check``); ``None`` when there was nothing to count. ``room`` is the weight left after the drafted words: a hashtag that does not fit is left off (it is
+    optional, so it never fails the post)."""
+    candidates = candidates_from((answer or {}).get("hashtags"))
+    if activity is None or not candidates:
+        return [], None
+    counts = activity.counts(candidates)
     fitting: list[str] = []
-    for tag in kept[:MAX_HASHTAGS]:
+    for tag in choose_by_activity(counts):
         cost = weighted_length(f" {tag}")
         if room is None or cost <= room:
             fitting.append(tag)
             room = None if room is None else room - cost
-    return fitting, refused
+    return fitting, hashtag_check(candidates, counts, fitting, activity.error)
 
 
 def sentences(text: str) -> list[str]:
@@ -136,9 +139,10 @@ def sentences(text: str) -> list[str]:
 
 
 def check_draft(text: str, link: str, story: StoryFacts, *, judge: fact_check.Judge, rule_lane: RuleLane | None = None, hashtags: list[str] | None = None,
-                refused_hashtags: list[str] | None = None) -> list[dict[str, Any]]:
+                hashtag_record: dict[str, Any] | None = None, previous: previous_said.Said | None = None) -> list[dict[str, Any]]:
     """Every check's result: ``{"name", "passed", "problems": [plain words]}``. All checks run, so an editor sees every problem at once.
-    ``text`` is the drafted words; the chosen ``hashtags`` count toward the length and are checked as hashtags, and are not claims."""
+    ``text`` is the drafted words; the chosen ``hashtags`` count toward the length and are not claims; ``hashtag_record`` is the record of how they were chosen.
+    ``previous`` is the account's previous sent Delivery about the same subject: when there is one, ``repeats`` fails a draft that opens the way it did or repeats a sentence of it."""
     checks: list[dict[str, Any]] = []
     over = too_long_by(compose(with_hashtags(text, hashtags or []), link))
     checks.append({"name": "length", "passed": over == 0, "problems": [f"Too long for X by {over} characters"] if over else []})
@@ -146,9 +150,11 @@ def check_draft(text: str, link: str, story: StoryFacts, *, judge: fact_check.Ju
     if re.search(r"https?://|www\.", text):
         markup.append("The draft has its own link; the announcement adds the Story's link")
     checks.append({"name": "markup", "passed": not markup, "problems": markup})
-    if hashtags or refused_hashtags:
-        invented = [f"The draft chose {tag}, which is not one of the Story's concepts" for tag in refused_hashtags or []]
-        checks.append({"name": "hashtags", "passed": not invented, "problems": invented})
+    if hashtag_record is not None:
+        checks.append(hashtag_record)
+    if previous is not None:
+        said = previous_said.problems(text, previous)
+        checks.append({"name": "repeats", "passed": not said, "problems": said})
     if rule_lane is not None:
         problems = rule_lane(text)
         checks.append({"name": "rules", "passed": not problems, "problems": problems})
@@ -164,16 +170,20 @@ def check_draft(text: str, link: str, story: StoryFacts, *, judge: fact_check.Ju
 
 
 def draft_announcement(story: StoryFacts, link: str, *, guidelines: str, llm: Llm, judge: fact_check.Judge, rule_lane: RuleLane | None = None,
-                       model: str = DEFAULT_LLM_MODEL, learned: str = "", hashtags: list[str] | None = None) -> Draft:
-    """One model call, then every check. Returns the draft with its checks; it is posted only when ``passed``. ``hashtags`` are the Story's own concepts the draft may
-    choose from (``hashtags.story_hashtags``); the draft's words and its chosen hashtags are checked as what they are."""
+                       model: str = DEFAULT_LLM_MODEL, learned: str = "", hashtags: list[str] | None = None,
+                       activity: Callable[[str], int] | None = None, previous: previous_said.Said | None = None) -> Draft:
+    """One model call, then every check. Returns the draft with its checks; it is posted only when ``passed``. ``hashtags`` are the Story's own concepts
+    (``hashtags.story_hashtags``), context for the hashtags the draft proposes. ``activity`` counts a hashtag's posts on X over the last seven days (it raises when it cannot); without it
+    no hashtag is asked for or posted. ``previous`` is the account's previous sent Delivery about the same subject (``previous_said``): the draft is told it and checked against it."""
     if not guidelines.strip():
-        raise DraftRefused("This publication has no writing guidelines, so there is no voice to draft in. Save them with papyrus guidelines save --kind writing.")
-    system, user = prompt(story, guidelines, learned, hashtags)
-    draft = _draft_once(story, link, system, user, llm=llm, judge=judge, rule_lane=rule_lane, model=model, hashtags=hashtags)
+        raise DraftRefused("This publication has no writing guidelines, so there is no voice to draft in. Save them with papyrus guidelines save-version --kind writing.")
+    system, user = prompt(story, guidelines, learned, hashtags, propose=activity is not None, previous=previous.text if previous else "")
+    counter = Activity(activity) if activity is not None else None   # one per draft: the retry never counts a hashtag again
+    draft = _draft_once(story, link, system, user, llm=llm, judge=judge, rule_lane=rule_lane, model=model, activity=counter, previous=previous)
     over = _only_too_long(draft)
     unsupported = _only_unsupported(draft)
-    if not over and not unsupported:
+    repeated = _only_repeated(draft)
+    if not over and not unsupported and not repeated:
         return draft
     # The one retry: the same Story and rules, plus the model's own text and what was wrong with it (how far over it ran, or the sentences the Story does not support).
     feedback: dict[str, Any] = {"previousText": draft.text}
@@ -182,27 +192,36 @@ def draft_announcement(story: StoryFacts, link: str, *, guidelines: str, llm: Ll
     if unsupported:
         feedback.update(unsupported=unsupported, instruction=(feedback.get("instruction", "") + " " if over else "") +
                         "These sentences of your previous text say more than the Story does. Write it again from the same Story, keeping its qualifiers and attributions.")
+    if repeated:
+        feedback.update(repeated=repeated, instruction=(feedback.get("instruction", "") + " " if "instruction" in feedback else "") +
+                        "Your previous text repeats the account's earlier post. Write it again from the same Story, opening differently and with new sentences.")
     again = json.dumps({**json.loads(user), **feedback}, ensure_ascii=False)
-    second = _draft_once(story, link, system, again, llm=llm, judge=judge, rule_lane=rule_lane, model=model, hashtags=hashtags)
+    second = _draft_once(story, link, system, again, llm=llm, judge=judge, rule_lane=rule_lane, model=model, activity=counter, previous=previous)
     second.redrafts = 1
     return second
 
 
 def _draft_once(story: StoryFacts, link: str, system: str, user: str, *, llm: Llm, judge: fact_check.Judge, rule_lane: RuleLane | None, model: str,
-                hashtags: list[str] | None) -> Draft:
+                activity: Activity | None, previous: previous_said.Said | None = None) -> Draft:
     answer = llm(system, user, SCHEMA)
     text = str((answer or {}).get("text") or "").strip()
-    chosen, refused = choose_hashtags(answer or {}, hashtags or [], room=DRAFT_WEIGHT - weighted_length(text))
+    chosen, record = choose_hashtags(answer or {}, activity, room=DRAFT_WEIGHT - weighted_length(text))
     return Draft(text=with_hashtags(text, chosen), link=link, model=model, hashtags=chosen,
-                 checks=check_draft(text, link, story, judge=judge, rule_lane=rule_lane, hashtags=chosen, refused_hashtags=refused))
+                 checks=check_draft(text, link, story, judge=judge, rule_lane=rule_lane, hashtags=chosen, hashtag_record=record, previous=previous))
 
 
 def _only_unsupported(draft: Draft) -> list[str]:
-    """The facts check's problems when it, and at most the length check, failed; empty otherwise. Any other failure (markup, an invented hashtag, a rule) is a person's to see."""
+    """The facts check's problems when it, and at most the length check, failed; empty otherwise. Any other failure (markup, a rule) is a person's to see."""
     failed = {check["name"] for check in draft.checks if not check["passed"]}
     if "facts" not in failed or not failed <= {"facts", "length"}:
         return []
     return [problem for check in draft.checks if check["name"] == "facts" for problem in check["problems"]]
+
+
+def _only_repeated(draft: Draft) -> list[str]:
+    """The repeats check's problems when it alone failed (a draft that is also too long or unsupported has more to fix than its opening); empty otherwise."""
+    failed = {check["name"] for check in draft.checks if not check["passed"]}
+    return [problem for check in draft.checks if check["name"] == "repeats" for problem in check["problems"]] if failed == {"repeats"} else []
 
 
 def _only_too_long(draft: Draft) -> int:

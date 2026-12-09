@@ -114,12 +114,12 @@ def step_deploy(context):
     ensure_item_decks(context.client, context.store, now=lambda: "t", echo=lambda line: None)
 
 
-@when('the deck repair is run as a dry run, as "papyrus stories decks --dry-run" does')
+@when('the deck repair is run as a dry run, as "papyrus stories backfill-decks --dry-run" does')
 def step_dry(context):
     run_decks(context.client, dry_run=True, rate=0, echo=context.lines.append)
 
 
-@when('the deck repair is run, as "papyrus stories decks" does')
+@when('the deck repair is run, as "papyrus stories backfill-decks" does')
 def step_run(context):
     context.second_start = len(context.client.updates)
     run_decks(context.client, rate=0, echo=context.lines.append)

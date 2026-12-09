@@ -2,7 +2,7 @@
 
 An agent does the reading and the judging, and code proves what it can. For every source the draft cites, the agent confirms that the source exists,
 quotes the line in it that supports each passage citing it, and looks for the most primary source there is (an official transcript, a government
-record, the original paper, the organization's own report) in place of a blog or a news write-up. ``papyrus stories fact-check --story LINEAGE``
+record, the original paper, the organization's own report) in place of a blog or a news write-up. ``papyrus stories check-facts --story LINEAGE``
 prints the worklist; ``--record FILE`` checks the agent's answers against the draft and against the sources themselves, and only a check that
 passes is recorded on the version (metadata ``citationCheck``) and closes the step. The record is tied to the text it checked by a digest, so any
 change to the text leaves the step open until the check is run again. Code never decides that a source supports a claim: it proves that the quoted
@@ -328,7 +328,7 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     read_source = read_source or fetch_source_reading
     findings: list[dict[str, str]] = []
     if _text(answers.get("textDigest")) != checked_text_digest(body, entries):
-        findings.append(_finding("story", "stale", f"The answers were made for other text than version {version_number}. Run `papyrus stories fact-check` again for the current version."))
+        findings.append(_finding("story", "stale", f"The answers were made for other text than version {version_number}. Run `papyrus stories check-facts` again for the current version."))
         return CitationCheckOutcome(False, findings)
     passages = cited_passages(body)
     cited_keys = list(dict.fromkeys(key for passage in passages for key in passage.citation_keys))
@@ -428,6 +428,44 @@ def citation_check_evidence(metadata: Mapping[str, Any], body: str) -> tuple[str
                   f"{counts.get('sources', 0)} sources, {counts.get('primarySources', 0)} primary")
 
 
+CLAIM_CHECKED = "checked"
+CLAIM_UNCHECKED = "unchecked"
+
+
+def claim_statuses(metadata: Mapping[str, Any], body: str) -> list[dict[str, Any]]:
+    """The status of every cited passage of the current text, for the editor's console (the per-claim view of the ``fact_check`` step).
+
+    A passage is ``checked`` when the recorded passing check answered this very sentence with the same citations and every source it cites is still at the
+    address the check read; it then carries the supporting line quoted from each source. Anything else is ``unchecked``: no check is recorded, or the sentence,
+    its citations or a source address changed since, so a rewritten sentence does not keep the status of the one it replaced. Code only reports what the record
+    proves; it never decides that a source supports a claim."""
+    entries = entries_with_inline_links(body, citation_entries_of_metadata(metadata))
+    record = metadata.get(CITATION_CHECK_METADATA_KEY) if isinstance(metadata, Mapping) else None
+    recorded_passages = {}
+    recorded_sources: Mapping[str, Any] = {}
+    if isinstance(record, Mapping) and record.get("passed"):
+        recorded_sources = record.get("sources") if isinstance(record.get("sources"), Mapping) else {}
+        for row in record.get("passages") or []:
+            if isinstance(row, Mapping):
+                recorded_passages[(_text(row.get("text")), tuple(row.get("citations") or ()))] = row
+    statuses: list[dict[str, Any]] = []
+    for passage in cited_passages(body):
+        row = recorded_passages.get((passage.text, passage.citation_keys))
+        sources = []
+        unchanged = row is not None
+        for key in passage.citation_keys:
+            source = recorded_sources.get(key) if isinstance(recorded_sources.get(key), Mapping) else None
+            if source is None or source.get("address") != source_address(entries.get(key) or {}):
+                unchanged = False
+                continue
+            quote = ((row or {}).get("quotes") or {}).get(key)
+            sources.append({"key": key, "label": _recorded_source_label(key, {"sources": recorded_sources}), "primary": source.get("primary") is True,
+                            "sourceKind": source.get("sourceKind") or None, "quote": quote})
+        statuses.append({"passage": passage.passage_id, "text": passage.text, "status": CLAIM_CHECKED if unchanged else CLAIM_UNCHECKED,
+                         "sources": sources if unchanged else []})
+    return statuses
+
+
 def _recorded_source_label(key: str, record: Mapping[str, Any]) -> str:
     source = (record.get("sources") or {}).get(key) or {}
     return f"<{source.get('address')}>" if is_inline_link_key(key) and source.get("address") else f"[@{key}]"
@@ -447,6 +485,6 @@ def step_note(record: Mapping[str, Any]) -> str:
 
 def resolution(lineage: str) -> str:
     """How to close an open Fact-check step, in the words every refusal uses."""
-    return (f"Run the citation check: `papyrus stories fact-check --story {lineage}` prints the worklist; confirm each source, quote the line that supports "
-            f"each cited passage and look for a more primary source, then `papyrus stories fact-check --story {lineage} --record answers.yaml`. "
-            "A person can record an exception instead with `papyrus stories step --step fact_check --state skipped --reason <why>`.")
+    return (f"Run the citation check: `papyrus stories check-facts --story {lineage}` prints the worklist; confirm each source, quote the line that supports "
+            f"each cited passage and look for a more primary source, then `papyrus stories check-facts --story {lineage} --record answers.yaml`. "
+            "A person can record an exception instead with `papyrus stories complete-step --step fact_check --state skipped --reason <why>`.")

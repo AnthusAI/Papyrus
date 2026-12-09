@@ -1,4 +1,4 @@
-"""``papyrus handoffs request``: a thin adapter over the operation table, like ``papyrus ratings``."""
+"""``papyrus assignments create <story> --kind handoff``: a thin adapter over the operation table, like the rating commands."""
 from __future__ import annotations
 
 from typing import Mapping, TextIO

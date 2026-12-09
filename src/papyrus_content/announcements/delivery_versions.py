@@ -19,16 +19,19 @@ follows every rule above. The ones not chosen are kept.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Mapping, Sequence
 
 from . import delivery_text as dt
+from . import thread
 from .deliveries import Conflict, Deliveries
 from .records import (
     BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, LIVE_STATES, NONE, READY, SENT, SUPERSEDED, SYSTEM, RecordError, now_iso, open_attempt_of,
 )
 
 SAVED, PREFERRED, UNCHANGED, DROPPED = "saved", "preferred", "unchanged", "dropped"
+#: The fields of a version's log line that an assembly keeps beside its words (``assembly.py``): each later version carries them forward, whoever saves it, so a person's ordinary save never loses them.
+CARRIED = ("stories", "removed")
 EDITABLE_STATES = (DRAFTED, READY, BLOCKED)
 
 
@@ -103,6 +106,12 @@ class Saved:
 
 
 Compose = Callable[[dict[str, Any], "dict[str, Any] | None", str, int], Composed]
+
+
+def _kept_plan(row: Mapping[str, Any], checks: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """What a person's save keeps of a thread: its plan (which post is which, and the picture each carries), because the words do not say it. A save that brings its own plan (a redraft) replaces it."""
+    plan = thread.plan_of(row)
+    return [plan] if plan is not None and not any(check.get("name") == thread.CHECK for check in checks) else []
 
 
 class Versions:
@@ -187,6 +196,7 @@ class Versions:
             head_text = self.deliveries.text(row) if head else ""
             number = int(row["version"]) + (1 if head else 0)   # a draft with no words yet is at version 1 and its first words are that version
             made = compose(row, head, head_text or "", number)
+            made = replace(made, entry_extra={**{name: head[name] for name in CARRIED if head and name in head}, **made.entry_extra})   # what an assembly keeps beside the words rides along every save
             text = made.text if made.text is not None else dt.join_blocks(made.texts)
             if not text.strip():
                 raise RecordError("A version has words: a Delivery's words are not saved empty.")
@@ -200,7 +210,7 @@ class Versions:
             entry = dt.version_entry(number, name, described, image_key=made.image_key, by=by, owner=owner, at=now, replaces=int(row["version"]) if head else None, texts=blocks, flags=flags,
                                      preferred=True if mode == PREFERRED else None, **dict(made.entry_extra))
             changes: dict[str, Any] = {"version": number, "textKey": described["key"], "contentHash": entry["contentHash"], "imageKey": made.image_key,
-                                       "versions": [*dt.versions_of(row), entry], "checks": [dict(check) for check in checks] or None, **dict(made.row_changes)}
+                                       "versions": [*dt.versions_of(row), entry], "checks": [dict(check) for check in [*checks, *_kept_plan(row, checks)]] or None, **dict(made.row_changes)}
             if mode == PREFERRED:
                 changes["preferredVersion"] = number
             elif row.get("approval") == NONE:   # fully automatic: the policy approves the new version at once, as it does a Story's next version

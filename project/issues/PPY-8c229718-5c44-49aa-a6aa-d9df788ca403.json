@@ -3,7 +3,7 @@
   "title": "M9 Extension points: plugin protocol extracted from a signup-form plugin",
   "description": "## Outcome\nA simple deploy-time extension protocol, extracted from one real plugin (a signup form), lets a plugin contribute backend models/mutations, a newsroom panel, and a Markus directive with a self-contained web component on static pages.\n\n## Design\n~/Projects/markus-publication-architecture-v2.md section 7 (Extension points, later).\n\n## Checklist\n- [ ] SignupEntry model (not guest-readable)\n- [ ] Guest submitSignup custom mutation: validation, honeypot, WAF rate rule\n- [ ] Newsroom list + CSV export panel (editor/admin)\n- [ ] :::signup directive via Markus Registry.register(DirectiveSpec) emitting <papyrus-signup> placeholder + versioned script; web component uploaded by project_all\n- [ ] Extract the protocol (backend contribution through site-backend.ts like features switches; resolver waves; pinned versions; no compatibility shims) into docs\n\n## Acceptance\n- A page with :::signup on a test site renders statically; submitting the form creates a SignupEntry visible in the newsroom panel; 21st request per minute from one IP is blocked.\n\n## Out of scope\nA plugin registry, runtime hot-plugging, a second plugin.\n\n## Dependencies\nBlocked by M8 (public surface, WAF pattern) and M1 (projection Lambda).\n\n## Risk\nAbuse of guest writes; mitigated by WAF, validation, non-public storage.\n\n## Estimate\n6-10 agent-hours.",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "assignee": null,
   "creator": null,
@@ -35,11 +35,18 @@
       "text": "M9 built and proven. Papyrus PR #201 merged (a85ddb2): signup plugin + plugin protocol, docs/plugins.md. Throwaway sandbox papyrus-m9-test in 712236451410, fully deleted (stack, WAF, CloudFront, bucket). Evidence: guest via real <papyrus-signup> on a CloudFront page accepted and stored; repeat/honeypot/too-fast stored nothing; guest list/get/create/delete on SignupEntry and listItems all 401; IAM admin listed entries; CSV exported; 20 accepted then throttled from the 21st per address even with forged x-forwarded-for; WAF returned 429 on a sustained burst. Finding: AppSync passes x-forwarded-for through, so a forged header bypassed the first version; fixed to last identity.sourceIp. Existing sites: backend templates before/after differ in 0 of 48 (two configs, after normalizing asset hashes, API key expiry, secret timestamp); app-shell templates for 5 site.json files byte-identical. Cost: WAF about 6 USD/month plus 0.60/M requests; waf:false leaves function counters. Status left for Ryan.",
       "created_at": "2026-10-13T15:16:22.215900Z",
       "comment_type": "default"
+    },
+    {
+      "id": "2e100b57-c290-4308-af20-7d8e17cc56b4",
+      "author": "home",
+      "text": "Done on develop: PR #201 (a85ddb211) plugin protocol and signup plugin, proven in a throwaway sandbox, docs/plugins.md.",
+      "created_at": "2026-12-08T21:39:44.302194Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-12T18:28:05.983321Z",
-  "updated_at": "2026-10-13T15:16:22.215928Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:39:44.423031Z",
+  "closed_at": "2026-12-08T21:39:44.422991Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",

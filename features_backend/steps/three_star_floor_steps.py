@@ -217,7 +217,7 @@ def week(rig, ratings: list[int | None]) -> None:
 
 
 def draft_body(rig, assembled: dict) -> str:
-    return rig.content.items[rig.service.issues.get(assembled["issueId"])["itemId"]]["bodyMarkus"]
+    return rig.words(assembled["issueId"])
 
 
 @given("a site with the quality floor on and a week of five published Stories, two rated three stars or more")

@@ -200,3 +200,69 @@ def test_other_site_cannot_exchange_refresh_or_revoke_shared_store():
     with pytest.raises(g.InvalidGrant): other.refresh(tokens['refresh_token'], client='client', resource=args['resource'])
     other.revoke(tokens['refresh_token'], client='client')
     assert site.verify(tokens['access_token'], resource=args['resource']) is not None
+
+
+def _staff_grants(now, audit=None):
+    store = Store()
+    grants = g.Grants(store, 'https://cms.example', clock=lambda: now[0], audit=audit)
+    args = {'client': 'client', 'redirect': 'https://client.example/cb', 'resource': 'https://cms.example/api/mcp'}
+    person = {'kind': 'staff', 'subject': 's', 'accessToken': 'upstream-access-fixture', 'idToken': 'upstream-id-fixture'}
+    code = grants.issue_code(**args, challenge=g.pkce('v' * 43), principal=person, upstream_expiry=100000, transaction_id=g.token())
+    return store, grants, args, code
+
+
+def test_legacy_grants_are_never_renewable_by_inference():
+    import pytest
+    now = [1000]
+    store, grants, args, code = _staff_grants(now)
+    tokens = grants.exchange(code, **args, verifier='v' * 43)
+    key = code.split('.')[0]
+    assert store.items[key]['schema'] == g.SCHEMA
+    del store.items[key]['schema']  # a record written before renewable grants
+    assert grants.verify(tokens['access_token'], resource=args['resource']) is None
+    with pytest.raises(g.InvalidGrant): grants.refresh(tokens['refresh_token'], client='client', resource=args['resource'])
+    assert store.items[key]['version'] == 1 and not store.spent
+    grants.revoke(tokens['refresh_token'], client='client')
+    assert store.items[key]['state'] == 'revoked'
+
+
+def test_legacy_authorization_code_cannot_be_exchanged():
+    import pytest
+    store, grants, args, code = _staff_grants([1000])
+    del store.items[code.split('.')[0]]['schema']
+    with pytest.raises(g.InvalidGrant): grants.exchange(code, **args, verifier='v' * 43)
+
+
+def test_refresh_frequency_is_bounded_without_changing_the_grant():
+    import pytest
+    now = [1000]
+    store, grants, args, code = _staff_grants(now)
+    tokens = grants.exchange(code, **args, verifier='v' * 43)
+    now[0] += 1
+    successor = grants.refresh(tokens['refresh_token'], client='client', resource=args['resource'])
+    version = store.items[code.split('.')[0]]['version']
+    now[0] += g.MIN_REFRESH_INTERVAL - 2
+    with pytest.raises(g.RateLimited): grants.refresh(successor['refresh_token'], client='client', resource=args['resource'])
+    assert store.items[code.split('.')[0]]['version'] == version
+    assert grants.verify(successor['access_token'], resource=args['resource']) is not None
+    now[0] += 2
+    assert grants.refresh(successor['refresh_token'], client='client', resource=args['resource'])
+
+
+def test_audit_events_carry_only_stage_outcome_and_opaque_grant():
+    import json
+    import pytest
+    events, now = [], [1000]
+    store, grants, args, code = _staff_grants(now, audit=events.append)
+    tokens = grants.exchange(code, **args, verifier='v' * 43)
+    now[0] += 10
+    grants.refresh(tokens['refresh_token'], client='client', resource=args['resource'])
+    with pytest.raises(g.InvalidGrant): grants.refresh(tokens['refresh_token'], client='client', resource=args['resource'])
+    with pytest.raises(g.InvalidGrant): grants.refresh('bad.value', client='client', resource=args['resource'])
+    assert [(e['stage'], e['outcome']) for e in events] == [
+        ('issue', 'ok'), ('exchange', 'ok'), ('refresh', 'ok'), ('refresh', 'replay_revoked'), ('refresh', 'refused')]
+    assert all({'stage', 'outcome', 'grant'} <= set(e) <= {'stage', 'outcome', 'grant', 'kind', 'expires'} for e in events)
+    text = json.dumps(events)
+    key = code.split('.')[0]
+    for secret in (key, code, tokens['access_token'], tokens['refresh_token'], 'upstream-access-fixture', 'upstream-id-fixture', 'v' * 43):
+        assert secret not in text

@@ -2,6 +2,7 @@ import { Stack } from "aws-cdk-lib";
 import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import type { Function as LambdaFunction } from "aws-cdk-lib/aws-lambda";
 import { allowFollowUpTimers } from "../../agents/schedule-group";
+import { setModelKeyParameter } from "../../agents/model-key";
 import { connectToSiteApi } from "../../site-api-access";
 
 /**
@@ -32,6 +33,11 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   // The announcements write door: one Delivery read and its review changed (a person's approval), with the row's own revision as the condition.
   "Query/fields/getDelivery",
   "Mutation/fields/updateDelivery",
+  // A person's correction (PPY-e7a232): the next generation of a sent Delivery is created, and the ``supersedes`` relation between the two is written (read, then created or updated).
+  "Mutation/fields/createDelivery",
+  "Query/fields/getSemanticRelation",
+  "Mutation/fields/createSemanticRelation",
+  "Mutation/fields/updateSemanticRelation",
   // ...and the edits of a Delivery's words (PPY-e7a232): each version is one attachment, uploaded and read through presigned slots.
   "Mutation/fields/createModelAttachmentUpload",
   "Mutation/fields/completeModelAttachmentUpload",
@@ -52,8 +58,14 @@ export const IMAGE_SERVICE_BUCKET_ACTIONS = ["s3:GetObject", "s3:PutObject"];
  */
 export type ImageServiceFollowUps = { brandId: string; tenantId: string };
 
-/** The function's environment: the site's own API. It holds no secret and calls no provider in this step. */
-export function wireImageService(backend: any, followUps?: ImageServiceFollowUps): void {
+/**
+ * What a person's correction needs to check its words (the facts of an X post are judged by a model): the NAME of the SSM parameter the model key is read from
+ * (`agents.openAiKeyParameter`, as the agent runs do: `model-key.ts`) and the site's public origin, which the post's link is built from. Neither is a secret.
+ */
+export type ImageServiceCorrections = { openAiKeyParameter?: string; siteOrigin?: string };
+
+/** The function's environment: the site's own API, and (for a correction's checks) the name of the model key's parameter, which it reads with its own role and never stores. */
+export function wireImageService(backend: any, followUps?: ImageServiceFollowUps, corrections: ImageServiceCorrections = {}): void {
   const lambda = backend.imageService.resources.lambda as LambdaFunction;
   connectToSiteApi(lambda, backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string);
   // Read and write of the guideline documents, on the payload prefix of Item versions only (the role, not a bucket policy, as the other functions do it,
@@ -66,6 +78,18 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
       resources: [`${bucket.bucketArn}/${IMAGE_SERVICE_BUCKET_PREFIX}*`],
     }),
   );
+  setModelKeyParameter(lambda, corrections.openAiKeyParameter);
+  if (corrections.openAiKeyParameter !== undefined) {
+    const stack = Stack.of(lambda);
+    lambda.addToRolePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ["ssm:GetParameter"],
+        resources: [`arn:${stack.partition}:ssm:${stack.region}:${stack.account}:parameter${corrections.openAiKeyParameter}`],
+      }),
+    );
+  }
+  if (corrections.siteOrigin) lambda.addEnvironment("SITE_ORIGIN", corrections.siteOrigin);
   lambda.addEnvironment("PAPYRUS_MEDIA_BUCKET_NAME", bucket.bucketName);
   lambda.addEnvironment("papyrusMedia_BUCKET_NAME", bucket.bucketName);
   if (followUps !== undefined && followUps.tenantId !== "") {

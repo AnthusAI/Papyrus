@@ -1,4 +1,4 @@
-"""``papyrus ops content publish`` reports each stage on its own, with an exit code per failed stage (PPY-f3b296, PPY-4611d5, PPY-0515e1).
+"""``papyrus stories publish`` reports each stage on its own, with an exit code per failed stage (PPY-f3b296, PPY-4611d5, PPY-0515e1).
 
 The page-building function is a fake: it answers with the same JSON the content-actions function does, or it is too slow for the client.
 """
@@ -41,6 +41,8 @@ class SlowOrFakeFunction(FakeAuthoringClient):
         yield
 
     def graphql(self, query, variables=None):
+        if "publishItem" not in query:
+            return super().graphql(query, variables)   # a read the publish itself makes (the site's settings): not the function being asked
         self.mutations += 1
         if self.errors:
             raise self.errors.pop(0)

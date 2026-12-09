@@ -20,6 +20,25 @@ Parameters:
       Reserved concurrency for the collector (1 keeps runs serial). 0 or less leaves it
       unreserved, for accounts whose Lambda concurrency quota is too low to reserve any.
       The table lease lock serializes runs either way.
+  BookmarkMonitorConfig:
+    Type: String
+    Default: '{}'
+    NoEcho: true
+    Description: Trusted bookmark monitor binding JSON. No tokens or OAuth secrets.
+  BookmarkConnectionFunctionArns:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Exact existing site announcements Lambda ARNs for the configured X monitors.
+  BookmarkMonitorConfigSsm:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^/papyrus/monitoring/[a-z0-9/-]+:[1-9][0-9]*$'
+    Description: Optional versioned AWS Parameter Store path for the destination binding.
+  BookmarkConnectionArnSsm:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^/papyrus/monitoring/[a-z0-9/-]+:[1-9][0-9]*$'
+    Description: Optional versioned AWS Parameter Store path for one existing connection ARN.
   RouterCodeKey:
     Type: String
     Description: S3 key of the router zip (content-hash named by build.py --router), in CodeBucket.
@@ -63,7 +82,7 @@ Parameters:
     Description: AppSync API id of the Shipped backend (a Cyclotron-decided publication, like Anth.us, Papyrus and Threat Intelligence).
   DistinctiveApiId:
     Type: String
-    Default: xcobakwl4jagvhdq54qc55flii
+    Default: orgjgrh3pbb67g3k2uf2ygehme
     Description: AppSync API id of the Distinctive Mark backend (the TTAB decisions monitor delivers there).
   MachinesOnMachinesApiId:
     Type: String
@@ -153,6 +172,14 @@ Parameters:
     Type: String
     Default: ENABLED
     AllowedValues: [ENABLED, DISABLED]
+    Description: The monitors' schedules (routing, feedback, monitor stories, status and the other passes that start work).
+  DecisionCollectionState:
+    Type: String
+    Default: ENABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: >-
+      The decision collector, apart from the monitors: the Decision Ready doorbell and the 2-minute collect schedule. Collect posts
+      nothing new; it delivers the Cyclotron decisions on jobs already posted, so it can run while ScheduleState keeps the monitors off.
   EditorUserPoolArns:
     Type: CommaDelimitedList
     Default: ""
@@ -281,6 +308,11 @@ Parameters:
     Description: Optional GROBID service URL. Empty leaves research papers with the typed skip grobid_not_configured.
 
 Conditions:
+  HasBookmarkBindingInSsm: !Not [!Equals [!Ref BookmarkMonitorConfigSsm, '']]
+  HasBookmarkConnectionInSsm: !Not [!Equals [!Ref BookmarkConnectionArnSsm, '']]
+  HasBookmarkMonitors: !Or
+    - !Condition HasBookmarkBindingInSsm
+    - !Not [!Equals [!Ref BookmarkMonitorConfig, '{}']]
   HasEmailReferenceMonitor: !Not [!Equals [!Ref EmailReferenceMonitorId, ""]]
   HasReferencePredictionMonitor: !And
     - !Not [!Equals [!Ref ReferencePredictionMonitorId, ""]]
@@ -403,6 +435,26 @@ Resources:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
                 Resource: !Sub "${CollectorLogGroup.Arn}:*"
+  CollectorBookmarkAccess:
+    Type: AWS::IAM::ManagedPolicy
+    Condition: HasBookmarkMonitors
+    Properties:
+      ManagedPolicyName: !Sub "${AWS::StackName}-bookmark-source-access"
+      Roles: [!Ref CollectorRole]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: BookmarkConnection
+            Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !If
+              - HasBookmarkConnectionInSsm
+              - !Sub '{{resolve:ssm:${BookmarkConnectionArnSsm}}}'
+              - !Ref BookmarkConnectionFunctionArns
+          - Sid: BookmarkIntake
+            Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt RouterFunction.Arn
 
   CollectorFunction:
     Type: AWS::Lambda::Function
@@ -426,6 +478,11 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref MonitoringTable
+          PAPYRUS_BOOKMARK_MONITORS: !If
+            - HasBookmarkBindingInSsm
+            - !Sub '{{resolve:ssm:${BookmarkMonitorConfigSsm}}}'
+            - !Ref BookmarkMonitorConfig
+          PAPYRUS_BOOKMARK_INTAKE_FUNCTION: !Ref RouterFunction
           PAPYRUS_TAVILY_KEY_PARAMETER: !If [HasTavilyKey, !Ref TavilyKeyParameter, !Ref AWS::NoValue]
           WEB_SEARCH_PROVIDERS: !If [HasWebSearchChain, !Ref WebSearchProviders, !Ref AWS::NoValue]
           PAPYRUS_OPENAI_KEY_PARAMETER: !If [HasOpenAiSearchKey, !Ref OpenAiSearchKeyParameter, !Ref AWS::NoValue]
@@ -602,7 +659,7 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-collect
       Description: >-
-        Run every web-search monitor (web-<publication>) whose stored next-due time has passed, the longest-overdue first, sharing
+        Run due web-search and configured private bookmark monitors, the longest-overdue first, sharing
         one pass's read time. A monitor that is disabled, not yet seeded or not due is skipped.
       ScheduleExpression: rate(5 minutes)
       FlexibleTimeWindow: { Mode: "OFF" }
@@ -962,6 +1019,10 @@ Resources:
                   - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/*/types/Query/fields/listNewsroomSections"
                   - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/*/types/Query/fields/listKnowledgeCorporaByRoleAndName"
                   - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/*/types/Query/fields/listReferencesByLineageAndVersion"
+                  # A step reads its item's neighbours (their Reference rows above, their summaries here: the Message that holds a summary, found through the Reference's
+                  # incoming links): the plan stores only the links, so the neighbour reads are the step's own.
+                  - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/*/types/Query/fields/listSemanticRelationsByObjectState"
+                  - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/*/types/Query/fields/getMessage"
                   - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/*/types/Query/fields/getSiteDocument"
                   - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/*/types/Query/fields/getSiteDocumentVersion"
                   - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/*/types/Mutation/fields/createModelAttachmentDownload"
@@ -1090,6 +1151,7 @@ Resources:
                   - dynamodb:UpdateItem
                   - dynamodb:DeleteItem
                   - dynamodb:Query
+                  - dynamodb:BatchWriteItem   # the monitor-stories plan writes its step rows 25 to a request (story_plan.ROW_BATCH, monitoring_router batch_writer)
                 Resource:
                   - !GetAtt MonitoringTable.Arn
                   - !Sub "${MonitoringTable.Arn}/index/routing"
@@ -1215,6 +1277,10 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref MonitoringTable
+          PAPYRUS_BOOKMARK_MONITORS: !If
+            - HasBookmarkBindingInSsm
+            - !Sub '{{resolve:ssm:${BookmarkMonitorConfigSsm}}}'
+            - !Ref BookmarkMonitorConfig
           PAPYRUS_ROOT: /var/task
           PAPYRUS_RUNS_DIR: /tmp/.papyrus-runs
           PAPYRUS_GRAPHQL_AUTH: iam
@@ -1975,13 +2041,34 @@ Resources:
       Description: Collect the HN router's posted lab jobs every 2 minutes and deliver the finished ones. It posts nothing new and takes the same per-monitor router lock as the route run, so it never races it.
       ScheduleExpression: rate(2 minutes)
       FlexibleTimeWindow: { Mode: "OFF" }
-      State: !Ref ScheduleState
+      State: !Ref DecisionCollectionState
       Target:
         Arn: !GetAtt RouterFunction.Arn
         RoleArn: !GetAtt RouterScheduleRole.Arn
         Input: '{"monitorId":"hn","task":"collect"}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 120
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  HeldRouterCollectSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-held-router-collect
+      Description: >-
+        Safety net for the held monitors (decisions "hold" with a cyclotron block): every 15 minutes, one collect per held monitor (read from the router config roster and the stored configs), each in its own
+        invocation, delivers the decisions on the Cyclotron jobs they posted before the hold. The Decision Ready doorbell delivers each job as it
+        finishes; this catches a bell that was missed. It posts nothing and the monitors' own schedules stay off (DecisionCollectionState, not ScheduleState).
+      ScheduleExpression: rate(15 minutes)
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref DecisionCollectionState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"collect","heldMonitors":true}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 600
           MaximumRetryAttempts: 0
         DeadLetterConfig:
           Arn: !GetAtt RouterDeadLetterQueue.Arn
@@ -2012,7 +2099,7 @@ Resources:
       Name: papyrus-monitoring-decision-ready
       Description: Doorbell. A Decision Ready event from the Cyclotron lab runs the router's collect task; the event carries no decision.
       EventBusName: !Ref CyclotronDecisionsBus
-      State: !Ref ScheduleState
+      State: !Ref DecisionCollectionState
       EventPattern:
         source: [cyclotron.lab]
         detail-type: [Decision Ready]

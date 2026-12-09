@@ -61,6 +61,13 @@ class Site(tpr.NewsroomClient):
         if model == "ReviewRequest":
             self.pending.append(("MODIFY", copy.deepcopy(old), copy.deepcopy(new)))
 
+    def update_record_if(self, model, changes, condition):
+        row = self.get_record(model, changes["id"])
+        if row is None or any(row.get(field) != expected["eq"] for field, expected in condition.items()):
+            return False
+        self.update_record(model, changes)
+        return True
+
     def graphql(self, query, variables):
         if "startNewsroomProcedureRun" in query:
             run_id = "procedure-run-wake-" + hashlib.sha256(variables["wakeKey"].encode()).hexdigest()[:32]   # as the newsroom derives it (wake-key.ts)
@@ -300,8 +307,7 @@ def review_count(context, count):
 
 @then('the gate allowed "{operation}" for that run because the person approved it in the review request')
 def gate_allowed_by_approval(context, operation):
-    record = _site(context).runs[_last_result(context)["runId"]]
-    answers = json.loads(record["output"])["gate"]["gate"]
+    answers = _site(context).stored_body(_last_result(context)["runId"])["output"]["gate"]["gate"]
     request_id = _only_review(context)["id"]
     assert [(a["operation"], a["answer"], a.get("approvedIn")) for a in answers] == [(operation, "allowed", request_id)], answers
 

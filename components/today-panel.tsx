@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FIXTURE_TODAY } from "../lib/today-fixture";
-import { REFRESH_MILLISECONDS, withoutAttentionRun, type AcknowledgeResult, type OverdueWakeOutcome, type TodayResult } from "../lib/today-overview";
+import { REFRESH_MILLISECONDS, withoutAttentionRun, withoutGoingOut, type AcknowledgeResult, type OverdueWakeOutcome, type StopDeliveryOutcome, type TodayResult } from "../lib/today-overview";
 import { TodayView } from "./today-view";
 
 /** Why acknowledging did not happen, in words for the editor; null when the run is off the list. */
@@ -73,5 +73,17 @@ export function TodayPanel({ isDemo }: { isDemo: boolean }) {
     return outcome;
   }, [isDemo]);
 
-  return <TodayView demo={isDemo} onAcknowledge={acknowledge} onWakeOverdue={wakeOverdue} result={result} />;
+  /** Stop on a Delivery that goes out unless a person stops it. The demo stops nothing and says so; a site stops it through the announcements write door. */
+  const stop = useCallback(async (deliveryId: string): Promise<StopDeliveryOutcome> => {
+    if (isDemo) {
+      setResult((current) => (current && "state" in current && current.state === "ready" ? withoutGoingOut(current, deliveryId) : current));
+      return { state: "stopped", words: "Demo: stopped in this page only. On a site, the announcement is withdrawn and will not go out." };
+    }
+    const { stopGoingOut } = await import("../lib/today-client");
+    const outcome = await stopGoingOut(deliveryId);
+    if (outcome.state === "stopped") void refreshRef.current();
+    return outcome;
+  }, [isDemo]);
+
+  return <TodayView demo={isDemo} onAcknowledge={acknowledge} onStop={stop} onWakeOverdue={wakeOverdue} result={result} />;
 }

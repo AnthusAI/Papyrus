@@ -48,7 +48,7 @@ def test_a_saved_story_is_written_in_its_own_language_and_a_new_one_in_the_prima
 def test_a_saved_row_without_a_language_is_refused_never_read_as_the_primary():
     from papyrus_content.item_language import ItemLanguageMissing
 
-    with pytest.raises(ItemLanguageMissing, match="papyrus stories languages"):
+    with pytest.raises(ItemLanguageMissing, match="papyrus stories backfill-languages"):
         story_language({"id": "story-v1"}, MOM)
 
 

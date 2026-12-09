@@ -1,11 +1,11 @@
-"""``papyrus account plan|up|render``: a customer's AWS account as one checked-in definition (epic PPY-0758a1, slice PPY-29a172).
+"""``papyrus system account plan|apply|write-stacks-file``: a customer's AWS account as one checked-in definition (epic PPY-0758a1, slice PPY-29a172).
 
 The definition (``infra/account.yaml`` in the deployment repository) is the whole account setup. ``plan`` reads the live account and reports, for every
-stack, "no changes" or the field and kind of drift; ``up`` is the same read plus a refusal to pretend it applied anything (applying is a later slice);
-``render`` writes the engine's config, ``infra/stacks.json``, from the definition. ``plan`` and ``up`` use only read calls (describe, get-template, the
+stack, "no changes" or the field and kind of drift; ``apply`` is the same read plus a refusal to pretend it applied anything (applying is a later slice);
+``write-stacks-file`` writes the engine's config, ``infra/stacks.json``, from the definition. ``plan`` and ``apply`` use only read calls (describe, get-template, the
 discovery lists), create no change set and ask nothing.
 
-Exit status: 0 done and, for plan and up, no changes (plan exits 0 on drift too, unless --check); 4 drift or a pending change under --check, or up with
+Exit status: 0 done and, for plan and apply, no changes (plan exits 0 on drift too, unless --check); 4 drift or a pending change under --check, or apply with
 changes; 3 the AWS sign-in has expired (the command prints the login to run); 2 a refusal or an invalid definition, before anything was read.
 
 The deployer and the templates are the ones in this Papyrus checkout (infra/pipeline, infra/account). Packaging them into the installed wheel is a later
@@ -24,16 +24,14 @@ from papyrus_content.operator_errors import OperatorError
 
 ROUTES = {"plan": {}, "up": {}, "render": {}}
 USAGE = {
-    "plan": "papyrus account plan [--definition PATH] [--check]",
-    "up": "papyrus account up [--definition PATH]",
-    "render": "papyrus account render [--definition PATH] [--check]",
+    "plan": "papyrus system account plan [--definition PATH] [--check]",
+    "up": "papyrus system account apply [--definition PATH]",
+    "render": "papyrus system account write-stacks-file [--definition PATH] [--check]",
 }
+# The words a person types for each internal name.
+WORDS = {"plan": "plan", "up": "apply", "render": "write-stacks-file"}
 PIPELINE = Path(__file__).resolve().parents[3] / "infra" / "pipeline"
 EXPIRED = re.compile(r"Token has expired|SSO session.*expired|Error loading SSO Token|ExpiredToken|The SSO session|refresh failed", re.IGNORECASE)
-
-
-def route_tree() -> dict:
-    return {name: dict(node) for name, node in ROUTES.items()}
 
 
 def _engine():
@@ -59,10 +57,10 @@ def _options(args: list[str], name: str, flags: set[str]) -> dict:
         elif flag == "--definition":
             value, rest = (inline, rest[1:]) if separator else (rest[1] if len(rest) > 1 else "", rest[2:])
             if not value:
-                raise ValueError(f"papyrus account {name} --definition needs a path.")
+                raise ValueError(f"papyrus system account {WORDS[name]} --definition needs a path.")
             found["definition"] = Path(value)
         else:
-            raise ValueError(f"papyrus account {name} does not take {rest[0]!r}; the usage is {USAGE[name]}.")
+            raise ValueError(f"papyrus system account {WORDS[name]} does not take {rest[0]!r}; the usage is {USAGE[name]}.")
     return found
 
 
@@ -70,7 +68,7 @@ def command(argv: list[str], *, stdout: TextIO | None = None, cloud=None, checko
     """`cloud` and `checkout` are for tests: a fake with the AwsCli read methods, and a replacement for the clean-checkout check."""
     out = stdout or sys.stdout
     if not argv or argv[0] not in ROUTES:
-        raise ValueError("papyrus account requires <command>: plan, up or render.")
+        raise ValueError("papyrus system account requires <command>: plan, apply or write-stacks-file.")
     name, rest = argv[0], argv[1:]
     options = _options(rest, name, {"--check"} if name != "up" else set())
     ad, _ = _engine()
@@ -94,7 +92,7 @@ def _render(ad, definition: dict, options: dict, out: TextIO) -> int:
         if current == text:
             print(f"{target.name} is what the definition renders.", file=out)
             return 0
-        print(f"{target.name} is not what the definition renders: run `papyrus account render` and commit the result. Nothing was written.", file=out)
+        print(f"{target.name} is not what the definition renders: run `papyrus system account write-stacks-file` and commit the result. Nothing was written.", file=out)
         return 4
     target.write_text(text, encoding="utf-8")
     print(f"Wrote {target.name}: {len(ad.render(definition)['stacks'])} stack(s) the CloudFormation service role applies. Do not edit it by hand.", file=out)
@@ -148,8 +146,22 @@ def _plan(ad, sd, definition: dict, options: dict, name: str, out: TextIO, cloud
     print(ad.format_plan(definition, plans), file=out)
     changed = any(p.changed for p in plans)
     if name == "up" and changed:
-        print("up applies nothing in this version (the apply stages are PPY-849f7e): it only reads. The changes above are pending. Nothing was changed.", file=out)
+        print("apply applies nothing in this version (the apply stages are PPY-849f7e): it only reads. The changes above are pending. Nothing was changed.", file=out)
         return 4
     if name == "up":
         print("Nothing to do.", file=out)
     return 4 if changed and options.get("check") else 0
+
+
+# --- operator and session groups (PPY-6326a5): the grammar's system account verbs pass the words after them to the one command above ---
+def plan_command(argv: list[str]) -> int:
+    return command(["plan", *argv])
+
+
+def apply_command(argv: list[str]) -> int:
+    return command(["up", *argv])
+
+
+def write_stacks_file_command(argv: list[str]) -> int:
+    return command(["render", *argv])
+# --- end operator and session groups ---

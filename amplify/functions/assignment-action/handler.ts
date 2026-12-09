@@ -11,6 +11,7 @@ import { Amplify } from "aws-amplify";
 import { generateClient } from "aws-amplify/data";
 import type { Schema } from "../../data/resource";
 import { putJsonModelPayload, readJsonModelPayload, readEditorialAttachment } from "../shared/model-payloads";
+import { readRunBody, writeRunBody } from "../shared/run-bodies";
 
 type AssignmentHandler =
   | Schema["claimAssignment"]["functionHandler"]
@@ -220,15 +221,19 @@ async function cloneProcedureRunForRetry(client: DataClient, assignment: any, no
     requestedAt: now,
     startedAt: null,
     finishedAt: null,
-    input: toAwsJson(priorRun.input ?? {}),
-    normalizedInput: toAwsJson(priorRun.normalizedInput ?? priorRun.input ?? {}),
     resultSummary: null,
     errorSummary: null,
-    output: null,
-    error: null,
     attempt: nextAttempt,
     newsroomFeedKey: priorRun.newsroomFeedKey ?? "procedures",
   }), `create ProcedureRun retry ${retryRunId}`);
+  // The retry is given what the first run was given; both are stored bodies (PPY-8b131e).
+  const priorBody = await readRunBody(client as any, sourceRunId);
+  await writeRunBody(client as any, retryRunId, {
+    input: priorBody.input ?? {},
+    normalizedInput: priorBody.normalizedInput ?? priorBody.input ?? {},
+    output: null,
+    error: null,
+  }, now);
   return retryRunId;
 }
 
@@ -628,7 +633,8 @@ async function executeImmediateProcedureRun(client: DataClient, assignment: any,
   const version = await getRequiredRecord((client.models as any).ProcedureVersion, normalizeRequiredString(run.procedureVersionId, "procedureVersionId"), "ProcedureVersion");
   const definition = await getRequiredRecord((client.models as any).ProcedureDefinition, normalizeRequiredString(run.procedureId, "procedureId"), "ProcedureDefinition");
   const attempt = normalizeOptionalPositiveInteger(run.attempt) ?? 1;
-  const inputPayload = parseJsonObject(run.normalizedInput) ?? parseJsonObject(run.input) ?? {};
+  const runBody = await readRunBody(client as any, run.id);
+  const inputPayload = parseJsonObject(runBody.normalizedInput) ?? parseJsonObject(runBody.input) ?? {};
   const startedAt = run.startedAt ?? now;
   try {
     const procedureKey = normalizeOptionalString(definition.procedureKey) ?? "unknown";
@@ -653,6 +659,7 @@ async function executeImmediateProcedureRun(client: DataClient, assignment: any,
       ...payload,
     };
     const finishedAt = new Date().toISOString();
+    await writeRunBody(client as any, run.id, { output: executionOutput, error: null }, finishedAt);
     await requireDataResult((client.models as any).ProcedureRun.update({
       id: run.id,
       runStatus: "completed",
@@ -662,8 +669,6 @@ async function executeImmediateProcedureRun(client: DataClient, assignment: any,
       finishedAt,
       resultSummary: `Completed immediate run for ${definition.procedureKey} v${version.versionNumber}.`,
       errorSummary: null,
-      output: toAwsJson(executionOutput),
-      error: null,
       attempt,
     }), `update ProcedureRun ${run.id}`);
     return {
@@ -674,6 +679,14 @@ async function executeImmediateProcedureRun(client: DataClient, assignment: any,
   } catch (error) {
     const finishedAt = new Date().toISOString();
     const errorMessage = error instanceof Error ? error.message : "Procedure execution failed.";
+    await writeRunBody(client as any, run.id, {
+      output: null,
+      error: {
+        message: errorMessage,
+        procedureKey: normalizeOptionalString(definition.procedureKey),
+        procedureVersionId: normalizeOptionalString(version.id),
+      },
+    }, finishedAt);
     await requireDataResult((client.models as any).ProcedureRun.update({
       id: run.id,
       runStatus: "failed",
@@ -683,12 +696,6 @@ async function executeImmediateProcedureRun(client: DataClient, assignment: any,
       finishedAt,
       resultSummary: null,
       errorSummary: errorMessage,
-      output: null,
-      error: toAwsJson({
-        message: errorMessage,
-        procedureKey: normalizeOptionalString(definition.procedureKey),
-        procedureVersionId: normalizeOptionalString(version.id),
-      }),
       attempt,
     }), `update failed ProcedureRun ${run.id}`);
     throw error;
@@ -781,7 +788,7 @@ function runIngestionReferenceRegisterViaCli(input: {
         "content",
         "--",
         "references",
-        "register-catalog",
+        "create-from-catalog",
         "--catalog",
         catalogPath,
         "--corpus-key",
@@ -799,7 +806,7 @@ function runIngestionReferenceRegisterViaCli(input: {
       { encoding: "utf8" },
     );
     if (register.status !== 0) {
-      throw new Error((register.stderr || register.stdout || "register-catalog failed").trim());
+      throw new Error((register.stderr || register.stdout || "create-from-catalog failed").trim());
     }
     const fetch = spawnSync(
       "npm",
@@ -808,7 +815,7 @@ function runIngestionReferenceRegisterViaCli(input: {
         "content",
         "--",
         "references",
-        "fetch-url-text",
+        "extract-text",
         "--corpus-key",
         corpusKey,
         "--external-item-id",
@@ -822,7 +829,7 @@ function runIngestionReferenceRegisterViaCli(input: {
       { encoding: "utf8" },
     );
     if (fetch.status !== 0) {
-      throw new Error((fetch.stderr || fetch.stdout || "fetch-url-text failed").trim());
+      throw new Error((fetch.stderr || fetch.stdout || "extract-text failed").trim());
     }
     const generate = spawnSync(
       "npm",
@@ -856,12 +863,12 @@ function runIngestionReferenceRegisterViaCli(input: {
       registerExitCode: register.status ?? 0,
       fetchExitCode: fetch.status ?? 0,
       generateExitCode: generate.status ?? 0,
-      fetchedTextChanges: parseTsvMetric(fetch.stdout, "references", "fetch-url-text", "changes"),
-      fetchedTextFailures: parseTsvMetric(fetch.stdout, "references", "fetch-url-text", "failures"),
-      metadataAttempted: parseTsvMetric(generate.stdout, "references", "generate-metadata-from-text", "attempted"),
-      metadataGenerated: parseTsvMetric(generate.stdout, "references", "generate-metadata-from-text", "generated"),
-      metadataSkippedMissingText: parseTsvMetric(generate.stdout, "references", "generate-metadata-from-text", "skipped-missing-text"),
-      metadataGenerationFailures: parseTsvMetric(generate.stdout, "references", "generate-metadata-from-text", "generation-failures"),
+      fetchedTextChanges: parseTsvMetric(fetch.stdout, "references", "process-fetch-url-text", "changes"),
+      fetchedTextFailures: parseTsvMetric(fetch.stdout, "references", "process-fetch-url-text", "failures"),
+      metadataAttempted: parseTsvMetric(generate.stdout, "references", "process-generate-metadata", "attempted"),
+      metadataGenerated: parseTsvMetric(generate.stdout, "references", "process-generate-metadata", "generated"),
+      metadataSkippedMissingText: parseTsvMetric(generate.stdout, "references", "process-generate-metadata", "skipped-missing-text"),
+      metadataGenerationFailures: parseTsvMetric(generate.stdout, "references", "process-generate-metadata", "generation-failures"),
     };
   } finally {
     rmSync(tempDir, { recursive: true, force: true });

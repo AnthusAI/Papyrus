@@ -77,3 +77,24 @@ def test_another_rule_that_took_effect_earlier_can_still_announce_it():
 def test_refusal_is_the_code_and_the_words_or_nothing():
     assert refusal(story(), {"mode": "on", "rules": [POSTS]}) is None
     assert refusal(story(stars=3), {"mode": "on", "rules": [POSTS]})[0] == "below_bar"
+
+
+def test_a_persons_review_is_part_of_when_a_story_became_announceable_only_on_a_reviewed_only_site():
+    reviewed = story(published_at="2026-11-01T09:00:00Z", rated_at="2026-11-02T09:00:00Z")
+    from dataclasses import replace
+
+    reviewed = replace(reviewed, reviewed_at="2026-11-20T09:00:00Z")
+    assert trigger_moment(reviewed, reviewed_only=True).day == 20
+    assert trigger_moment(reviewed).day == 2
+    assert trigger_moment(replace(reviewed, reviewed_at=""), reviewed_only=True).day == 2
+
+
+def test_a_review_stamped_after_the_rule_took_effect_makes_an_earlier_story_announceable():
+    from dataclasses import replace
+
+    rules = [{"storyTypes": ["post"], "sections": [], "minStars": 4, "effectiveFrom": "2026-11-13T09:00:00Z"}]
+    early = story(published_at="2026-11-01T09:00:00Z", rated_at="2026-11-02T09:00:00Z")
+    settings = {"mode": "on", "rules": rules, "requireReviewedSource": True}
+    assert verdict(early, settings).reason == "before_rule"
+    assert verdict(replace(early, reviewed_at="2026-11-14T09:00:00Z"), settings).eligible
+    assert verdict(replace(early, reviewed_at="2026-11-12T09:00:00Z"), settings).reason == "before_rule"

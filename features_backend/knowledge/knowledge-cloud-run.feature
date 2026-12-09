@@ -48,14 +48,14 @@ Feature: The scheduled cloud knowledge run
     Given the site already holds the archive entry of the week from run "run9da9"
     When the stage "archive" runs
     Then the stage succeeded
-    And no command was given "knowledge archive"
+    And no command was given "knowledge snapshot archive"
     And the ledger details for "archive" say "kept-existing (run run9da9)"
 
   Scenario: A corrupt archive entry fails the stage instead of being skipped or replaced
     Given the site holds a corrupt archive entry for the week
     When the stage "archive" runs
     Then the stage failed
-    And no command was given "knowledge archive"
+    And no command was given "knowledge snapshot archive"
     And no command was given "--replace"
 
   Scenario: An archive entry for another week fails the stage
@@ -66,7 +66,7 @@ Feature: The scheduled cloud knowledge run
   Scenario: A week without an entry is archived without replacing anything
     When the stage "archive" runs
     Then the stage succeeded
-    And the commands include "knowledge archive"
+    And the commands include "knowledge snapshot archive"
     And no command was given "--replace"
 
   Scenario: Wiki pages are published without projecting
@@ -114,7 +114,7 @@ Feature: The scheduled cloud knowledge run
     Given the pinned release lacks the projection lease
     When the stage "projection" runs
     Then the stage failed
-    And no command was given "ops content project"
+    And no command was given "system pages project"
 
   Scenario: Every stage is recorded in the ledger by publication, week and execution
     When the stage "snapshot" runs
@@ -132,7 +132,7 @@ Feature: The scheduled cloud knowledge run
     And the commands include "knowledge snapshot"
 
   Scenario: A failed command fails the stage and the ledger keeps the reason
-    Given the command "knowledge archive" fails
+    Given the command "knowledge snapshot archive" fails
     When the stage "archive" runs
     Then the stage failed
     And the ledger says "archive" failed for "shipped" in "2026-W44"
@@ -187,7 +187,7 @@ Feature: The scheduled cloud knowledge run
     Given the deployed site enables the plugins "reader-steering" only
     When the stage "projection" runs
     Then the stage failed
-    And no command was given "ops content project"
+    And no command was given "system pages project"
     And the ledger error names "newsletter"
 
   Scenario: Every site-writing stage checks the plugins first
@@ -250,13 +250,13 @@ Feature: The scheduled cloud knowledge run
     Given the site asks for its accepted References as the Reference documents
     And the stages "corpus-sync", "topic-model", "typed-extraction" have run
     When the stages "publish-run", "snapshot", "archive", "wiki-sync" run
-    Then each of the commands "knowledge publish-run", "knowledge snapshot", "knowledge archive", "knowledge wiki sync" was given "--reference-documents" with the week's Reference documents file
+    Then each of the commands "knowledge runs publish", "knowledge snapshot", "knowledge snapshot archive", "knowledge wiki sync" was given "--reference-documents" with the week's Reference documents file
 
   Scenario: The import, the snapshot, the archive and the wiki read the same Reference documents file
     Given the site sets the Reference documents bucket "media-bucket" with the extractor "markitdown"
     And the stages "corpus-sync", "topic-model", "typed-extraction" have run
     When the stages "publish-run", "snapshot", "archive", "wiki-sync" run
-    Then each of the commands "knowledge publish-run", "knowledge snapshot", "knowledge archive", "knowledge wiki sync" was given "--reference-documents" with the week's Reference documents file
+    Then each of the commands "knowledge runs publish", "knowledge snapshot", "knowledge snapshot archive", "knowledge wiki sync" was given "--reference-documents" with the week's Reference documents file
 
   Scenario: Reference documents and monitor records are separate sources
     Given the site sets the monitor sources "routed" for 26 weeks and the Reference documents bucket "media-bucket"
@@ -269,13 +269,13 @@ Feature: The scheduled cloud knowledge run
     Given the site sets the monitor sources "huggingface" for 26 weeks
     And the stages "corpus-sync", "topic-model", "typed-extraction" have run
     When the stages "publish-run", "snapshot", "archive", "wiki-sync" run
-    Then each of the commands "knowledge publish-run", "knowledge snapshot", "knowledge archive", "knowledge wiki sync" was given "--monitor-records" with the week's records file
+    Then each of the commands "knowledge runs publish", "knowledge snapshot", "knowledge snapshot archive", "knowledge wiki sync" was given "--monitor-records" with the week's records file
 
   Scenario: Only the import is given the ledger of what it wrote before, kept with the corpus so it outlives the week
     Given the site sets the monitor sources "huggingface" for 26 weeks
     And the stages "corpus-sync", "topic-model" have run
     When the stages "typed-extraction", "publish-run", "snapshot" run
-    Then the command "knowledge publish-run" was given "--monitor-ledger" with the corpus's import ledger
+    Then the command "knowledge runs publish" was given "--monitor-ledger" with the corpus's import ledger
     And no command "knowledge snapshot" was given "--monitor-ledger"
 
   Scenario: A publication that belongs to a tenant runs every papyrus command under that tenant

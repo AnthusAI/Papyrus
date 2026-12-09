@@ -118,19 +118,19 @@ Feature: A confident prediction nobody voted on is accepted automatically, once 
 
   Scenario: The backfill lists the pending deliveries of a rule monitor without changing them
     Given the site "distinctive" whose monitor "ttab" delivered 35 pending References by its rule
-    When the operator runs references auto-accept for "distinctive" as a dry run
+    When the operator runs references accept-automatically for "distinctive" as a dry run
     Then the backfill lists 35 deliveries from "ttab" and nothing was written
 
   Scenario: The backfill accepts them by rule, and an editor's own vote is left alone
     Given the site "distinctive" whose monitor "ttab" delivered 35 pending References by its rule
     And an editor already rejected one of them
-    When the operator runs references auto-accept for "distinctive"
+    When the operator runs references accept-automatically for "distinctive"
     Then 34 deliveries are accepted by "auto:rule" and the editor's Reject stands
 
   Scenario: The backfill leaves Cyclotron-decided deliveries to the confidence rules
     Given the site "distinctive" whose monitor "ttab" delivered 35 pending References by its rule
     And the monitor "hn" delivered 3 pending References the Cyclotron judged relevant
-    When the operator runs references auto-accept for "distinctive" as a dry run
+    When the operator runs references accept-automatically for "distinctive" as a dry run
     Then the backfill lists 35 deliveries from "ttab" and nothing was written
 
   Scenario: An automatic acceptance moves the Newsroom's reference counts as an editor's Accept does
@@ -157,7 +157,7 @@ Feature: A confident prediction nobody voted on is accepted automatically, once 
   Scenario: The backfill tells the summary once for the whole pass
     Given the site "distinctive" whose monitor "ttab" delivered 35 pending References by its rule
     And an editor already rejected one of them
-    When the operator runs references auto-accept for "distinctive"
+    When the operator runs references accept-automatically for "distinctive"
     Then 34 deliveries are accepted by "auto:rule" and the editor's Reject stands
     And the Newsroom summary was told 34 References moved from pending to accepted in "knowledge-corpus-distinctive"
 

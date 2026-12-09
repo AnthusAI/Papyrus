@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -160,11 +161,20 @@ def _stories(context):
 
 
 def _list_stories(context, flags):
-    with mock.patch.object(story_commands, "create_authoring_client", return_value=(context.client, {})):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            _call(context, lambda: story_commands.stories_list(flags))
-    context.listed = [line.split("\t")[2] for line in out.getvalue().splitlines()[:-1]]
+    """``papyrus stories list`` over the search document the stream consumer would have written for the site's Stories."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from ranked_discovery_support import SearchSite
+
+    site = SearchSite()
+    site.built()
+    for row in context.client.tables["Item"].values():
+        if row.get("type") not in ("wiki_page", "doctrine", "page", "sub-task"):
+            site.stream("Item", None, {**row, "headStageKey": row["stage"]})
+    context.client.primary_language = lambda: "en"
+    site.client = context.client
+    status, out, err = site.cli("stories", "list", "--json", *flags)
+    assert status == 0, err
+    context.listed = [story["lineageId"] for story in json.loads(out)["result"]["stories"]]
 
 
 @when("a signed-in person lists the Stories")
@@ -265,36 +275,6 @@ def _asks(context):
 def _not_used(context):
     requested, publication_found = _requested(context)
     assert requested is True and publication_found == {}
-
-
-def _run_references_command(context, name, arguments):
-    from papyrus.operator.commands import references as reference_commands
-    from papyrus.operator.config import OperatorConfig
-
-    config = OperatorConfig("cloud", None, None, None, None, None, None, None)
-    cloud, patches = support.backend(context.client)
-    context.failure, context.result = None, None
-    with patches[0], patches[1], mock.patch.object(reference_commands, "create_backend", return_value=cloud), contextlib.redirect_stdout(io.StringIO()) as out:
-        try:
-            getattr(reference_commands, f"run_references_{name}")(config, arguments.split())
-        except OperatorError as error:
-            context.failure = error
-    context.output = out.getvalue()
-
-
-@when('a signed-in person runs references show with "{arguments}"')
-def _run_show(context, arguments):
-    _run_references_command(context, "show", arguments)
-
-
-@when("a signed-in person runs references show with no arguments")
-def _run_show_bare(context):
-    _run_references_command(context, "show", "")
-
-
-@when('a signed-in person runs references text with "{arguments}"')
-def _run_text(context, arguments):
-    _run_references_command(context, "text", arguments)
 
 
 @then('the command fails with exit code 2 saying "{message}"')

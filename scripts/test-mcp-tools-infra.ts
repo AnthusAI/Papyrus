@@ -15,3 +15,68 @@ assert.equal(readerPublication(undefined), ''); assert.equal(readerPublication('
 assert.deepEqual(mcpBrowserOptions({}), { appsEnabled: false, allowedOrigins: [] });
 assert.deepEqual(mcpBrowserOptions({ PAPYRUS_MCP_APPS: 'true', PAPYRUS_MCP_ALLOWED_ORIGINS: 'https://one.example,https://two.example' }).allowedOrigins, ['https://one.example', 'https://two.example']);
 for (const bad of ['*', 'http://one.example', 'https://one.example/path']) assert.throws(() => mcpBrowserOptions({ PAPYRUS_MCP_ALLOWED_ORIGINS: bad }));
+
+// A tenant-scoped backend decides References only when it declares one publication; the decision's guard gets the table and only the transactional actions.
+import { Table, AttributeType } from 'aws-cdk-lib/aws-dynamodb';
+import { wireMcpReferenceDecisionTable } from '../amplify/mcp-tools/reference-availability';
+const toolsEnvironment = (options: { tenant: string; singlePublication?: boolean; storyPublishRequests?: boolean }) => {
+  const scoped = new Stack(new App(), 'Scoped', { env: { account: '123456789012', region: 'us-east-1' } });
+  addMcpTools(scoped, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', publication: '', referenceSingleTenant: true, ...options }, Code.fromInline('def handler(event, context): pass'));
+  const functions = Object.values(Template.fromStack(scoped).findResources('AWS::Lambda::Function')) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
+  return functions[0].Properties.Environment.Variables;
+};
+const declared = toolsEnvironment({ tenant: 'tenant-one', singlePublication: true });
+assert.equal(declared.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT, 'true');
+assert.equal(declared.PAPYRUS_SINGLE_PUBLICATION_BACKEND, 'true');
+assert.equal(toolsEnvironment({ tenant: 'tenant-one' }).PAPYRUS_MCP_REFERENCE_SINGLE_TENANT, undefined, 'a tenant-scoped backend that does not declare one publication offers no Reference decision');
+assert.equal(toolsEnvironment({ tenant: '' }).PAPYRUS_SINGLE_PUBLICATION_BACKEND, undefined);
+// A publish request is offered on a tenant backend only where it declares one publication.
+assert.equal(toolsEnvironment({ tenant: 'tenant-one', singlePublication: true, storyPublishRequests: true }).PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED, 'true');
+assert.equal(toolsEnvironment({ tenant: 'tenant-one', storyPublishRequests: true }).PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED, undefined);
+assert.equal(toolsEnvironment({ tenant: '', storyPublishRequests: true }).PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED, 'true');
+const guardStack = new Stack(new App(), 'Guard', { env: { account: '123456789012', region: 'us-east-1' } });
+const referenceTable = new Table(guardStack, 'Reference', { partitionKey: { name: 'id', type: AttributeType.STRING } });
+const guarded = new LambdaFunction(guardStack, 'Guarded', { runtime: Runtime.NODEJS_20_X, handler: 'index.handler', code: Code.fromInline('exports.handler = async () => {}') });
+wireMcpReferenceDecisionTable(guarded, { Reference: referenceTable });
+const guardTemplate = Template.fromStack(guardStack);
+guardTemplate.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: { PAPYRUS_REFERENCE_TABLE: Match.anyValue() } } });
+guardTemplate.hasResourceProperties('AWS::IAM::Policy', { PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+  Action: ['dynamodb:UpdateItem', 'dynamodb:ConditionCheckItem'], Condition: { 'ForAnyValue:StringEquals': { 'dynamodb:EnclosingOperation': ['TransactWriteItems'] } },
+})]) } });
+assert.throws(() => wireMcpReferenceDecisionTable(guarded, {}), /Reference table/);
+
+// The papyrus tools have no switch: every site with MCP carries the names --site may use when they are given, and never the removed unified-tools variable.
+const siteEnvironment = (withNames: boolean) => {
+  const stack = new Stack(new App(), 'Names', { env: { account: '123456789012', region: 'us-east-1' } });
+  addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: '', publication: withNames ? readerPublication('https://public.example') : '', ...(withNames ? { siteId: 'public-site', publicationName: 'Public Times' } : {}) }, Code.fromInline('def handler(event, context): pass'));
+  const functions = Object.values(Template.fromStack(stack).findResources('AWS::Lambda::Function')) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
+  return functions[0].Properties.Environment.Variables;
+};
+assert.equal(Object.keys(siteEnvironment(true)).some(name => name.includes('UNIFIED')), false);
+assert.equal(siteEnvironment(true).PAPYRUS_SITE_HOST, 'public.example');
+assert.equal(siteEnvironment(true).PAPYRUS_SITE_ID, 'public-site');
+assert.equal(siteEnvironment(true).PAPYRUS_PUBLICATION_NAME, 'Public Times');
+assert.equal(siteEnvironment(false).PAPYRUS_SITE_HOST, undefined);
+assert.equal(siteEnvironment(false).PAPYRUS_PUBLICATION_NAME, undefined);
+
+// The papyrus system reads (PPY-7f1d9e): the narrow read grants and their environment are wired whenever the site gives its system reads.
+const systemReads = {
+  cmsAppId: 'cms1', cmsBranch: 'main', stagingEnabled: false, tenant: 'news', siteBucketName: 'site-bucket', siteBucketArn: 'arn:aws:s3:::site-bucket',
+  siteConfig: { publication: 'news.example', tenant: 'news', tenancyMode: 'dedicated', cmsAppId: 'cms1', branch: 'main', papyrusVersion: '1.0.0', mcp: { referenceDecisions: false, storyDrafts: true, storyPublishRequests: false } },
+};
+const systemStack = (withReads: boolean) => {
+  const stack = new Stack(new App(), `System${withReads}`, { env: { account: '123456789012', region: 'us-east-1' } });
+  addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: 'news', publication: '', ...(withReads ? { systemReads } : {}) }, Code.fromInline('def handler(event, context): pass'));
+  return Template.fromStack(stack);
+};
+const toolsVariables = (template: Template) => (Object.values(template.findResources('AWS::Lambda::Function'))[0] as { Properties: { Environment: { Variables: Record<string, string> } } }).Properties.Environment.Variables;
+const policyActions = (template: Template) => Object.values(template.findResources('AWS::IAM::Policy')).flatMap((policy: any) => policy.Properties.PolicyDocument.Statement.flatMap((statement: any) => [statement.Action].flat()));
+const on = systemStack(true);
+assert.equal(toolsVariables(on).PAPYRUS_CMS_AMPLIFY_APP_ID, 'cms1');
+assert.equal(toolsVariables(on).PAPYRUS_SITE_BUCKET, 'site-bucket');
+assert.equal('unifiedTools' in JSON.parse(toolsVariables(on).PAPYRUS_SITE_CONFIG).mcp, false);
+assert.ok(policyActions(on).includes('amplify:ListJobs') && policyActions(on).includes('dynamodb:GetItem') && policyActions(on).includes('s3:GetObject'));
+const off = systemStack(false);
+assert.equal(toolsVariables(off).PAPYRUS_CMS_AMPLIFY_APP_ID, undefined);
+assert.equal(toolsVariables(off).PAPYRUS_SITE_CONFIG, undefined);
+assert.equal(policyActions(off).some((action: string) => ['amplify:ListJobs', 'dynamodb:GetItem', 's3:GetObject', 'ssm:GetParameter'].includes(action)), false);

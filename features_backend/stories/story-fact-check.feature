@@ -6,7 +6,7 @@ Feature: Every citation is checked before a Story publishes
   government record, the original paper, the organization's own report) in place of a blog or a news write-up. A claim no source supports is fixed or
   cut before publishing.
 
-  "papyrus stories fact-check --story LINEAGE" prints the worklist: each cited source with its address and each cited passage with the sources it cites,
+  "papyrus stories check-facts --story LINEAGE" prints the worklist: each cited source with its address and each cited passage with the sources it cites,
   every answer empty. "--record ANSWERS" checks the filled-in answers against the version's text and against each source as fetched. The quoted line
   must be in the source, word for word; a source that is gone fails; a site that refuses programs is read from a text file the checker saved; a source
   that is not primary needs a note saying where the checker looked for a more primary one. Only a check with no finding is recorded on the version and
@@ -130,13 +130,13 @@ Feature: Every citation is checked before a Story publishes
     And the draft now reads "The order renames AI. [@order] Researchers disagree with the name. [@order; @paper]"
     And the checker records the answers
     Then the procedure command was refused saying "did not pass"
-    And the citation check found "Run `papyrus stories fact-check` again" for "story"
+    And the citation check found "Run `papyrus stories check-facts` again" for "story"
 
   Scenario: The step cannot be marked done by hand
     Given the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step fact_check --state done --note 'Looks right'"
+    When I run "stories complete-step" with "story-1 --step fact_check --state done --note 'Looks right'"
     Then the procedure command was refused saying "Fact-check cannot be marked done by hand"
-    And the procedure command was refused saying "papyrus stories fact-check --story story-1"
+    And the procedure command was refused saying "papyrus stories check-facts --story story-1"
     And the checklist item "fact_check" is "open"
 
   Scenario: Only a person records an exception
@@ -151,7 +151,7 @@ Feature: Every citation is checked before a Story publishes
     When the Story is published by an editor
     Then publishing was refused saying "Fact-check the draft (fact_check)"
     And publishing was refused saying "no citation check is recorded for this version"
-    And publishing was refused saying "papyrus stories fact-check --story story-1"
+    And publishing was refused saying "papyrus stories check-facts --story story-1"
 
   Scenario: A checked Story publishes
     Given every required step except Fact-check is closed
@@ -187,6 +187,29 @@ Feature: Every citation is checked before a Story publishes
     And every required step except Fact-check is closed
     When the Story is published by an editor
     Then publishing was refused saying "Fact-check the draft (fact_check)"
+
+  Scenario: The console lists each claim's status, with the supporting line, and a changed sentence loses its status
+    Given the Story's checklist exists
+    When the checker asks for the worklist
+    And the checker confirms "order" exists as a primary "government record"
+    And the checker confirms "paper" exists as a primary "original paper"
+    And the checker quotes "Agencies shall use the term Super Intelligence in place of Artificial Intelligence" from "order" for "p1"
+    And the checker quotes "Agencies shall use the term Super Intelligence" from "order" for "p2"
+    And the checker quotes "Most researchers we surveyed disagree with renaming the field" from "paper" for "p2"
+    And the checker records the answers
+    Then the claim "The order renames AI. It takes effect at once." is "checked" in the console
+    And the claim "The order renames AI. It takes effect at once." shows the line "Agencies shall use the term Super Intelligence in place of Artificial Intelligence" from "[@order]"
+    And the claim "Researchers disagree with the name." is "checked" in the console
+    When the draft now reads "The order renames AI. It takes effect at once. [@order] Researchers disagree with the name and call it wrong. [@order; @paper]"
+    And the checklist is brought up to date after a change
+    Then the claim "The order renames AI. It takes effect at once." is "checked" in the console
+    And the claim "Researchers disagree with the name and call it wrong." is "unchecked" in the console
+
+  Scenario: Before any check every cited claim is unchecked in the console
+    Given the Story's checklist exists
+    When the checklist is brought up to date after a change
+    Then the claim "The order renames AI. It takes effect at once." is "unchecked" in the console
+    And the claim "Researchers disagree with the name." is "unchecked" in the console
 
   Scenario: A quote in Chinese is compared character by character, so a quote the source does not contain is refused
     Given the draft cites "plan" titled "新一代人工智能发展规划" at "https://www.gov.cn/plan"

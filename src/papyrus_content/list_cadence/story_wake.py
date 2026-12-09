@@ -30,6 +30,7 @@ import os
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Collection, Mapping
 
+from papyrus_content import agent_run_writes as writes
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.link_reads import StoryRef
 from papyrus_content.announcements.records import EMAIL, RecordError
@@ -207,7 +208,7 @@ def site_delivery_timers(environ: Mapping[str, str], client: Any) -> Any:
 
 
 def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, announcements: Announcements, *, lists: Callable[[], Mapping[str, Any]],
-                  functions: Any = None) -> tuple[Callable[[str | None], list[dict[str, Any]]], Callable[[str | None], list[dict[str, Any]]]]:
+                  functions: Any = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None, story_loader: Any = None) -> tuple[Callable[[str | None], list[dict[str, Any]]], Callable[[str | None], list[dict[str, Any]]]]:
     """The deliver steps of a real run, X then email, over ``deliveries`` (which hold the site's timers): ``now -> the Deliveries handed over``. The announce agent runs them after it
     decides, and the engine's ``deliver_due`` run when a Delivery's time comes. ``lists`` reads the lists' settings, which only the email channel needs."""
     from papyrus_content.announcements.handlers import Functions
@@ -225,7 +226,12 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     broadcaster = wired.broadcaster if wired is not None else remote_broadcaster(environ)
     # Email goes to Caducus through the router and delivery log of the site's own notifications function; a site without its email queue has no email channel.
     email = CaducusEmail(wired.router, wired.log, wired.settings.site_id, alert_facts, lists=lists()) if wired is not None else None
-    return (lambda now: send_due(deliveries, announcements, control, broadcaster, now)), (lambda now: send_due_email(deliveries, email, now))
+    send_args = {"site_origin": (environ.get("SITE_ORIGIN") or "").strip(),
+                 "item_url_style": environ.get("ITEM_URL_STYLE", "html"),
+                 "fetch_page": fetch_page, "fetch_image": fetch_image, "fetch_sitemap": fetch_sitemap}
+    if story_loader is not None:
+        send_args["story_loader"] = story_loader
+    return (lambda now: send_due(deliveries, announcements, control, broadcaster, now, **send_args)), (lambda now: send_due_email(deliveries, email, now))
 
 
 def remote_broadcaster(environ: Mapping[str, str]) -> Any:
@@ -238,6 +244,23 @@ def remote_broadcaster(environ: Mapping[str, str]) -> Any:
 
 #: The Delivery change feed's change when a person approved a version: the run sends what is due and decides nothing (PPY-1de948).
 APPROVED = "approved"
+
+
+def writes_of(result: Result | None, sent: list[Mapping[str, Any]], story: str = "") -> list[dict[str, Any]]:
+    """What a wake wrote, for the run record (``agent_run_writes.py``): each Delivery it made (with its Announcement, or added to one a person may already have seen), each
+    Announcement it cancelled, and each Delivery that went out. A Delivery that went is listed once, as sent: nothing can recall it."""
+    went = {row["id"]: row for row in sent}
+    listed: list[dict[str, Any]] = []
+    outcome = result.outcome if result is not None else None
+    if outcome is not None:
+        wanted = None if outcome.created else set(result.added)   # a new Announcement made all of its Deliveries; an old one only the channels added to it
+        listed += [writes.entry(writes.DELIVERY_CREATED, row["id"], "announce", announcement=outcome.announcement["id"], channel=row.get("channel"))
+                   for row in outcome.deliveries if row["id"] not in went and (wanted is None or row.get("channel") in wanted)]
+    for key in (result.cancelled if result is not None else ()):
+        listed.append(writes.not_reversible(key, "announce", f"Cancelled the earlier issue {key}, which never went, so its items carry forward; no operation un-cancels an Announcement."))
+    if result is not None and result.worked and not result.added and not (outcome is not None and outcome.created):
+        listed.append(writes.not_reversible(story, "announce", "Re-checked a blocked X Delivery: drafted it again (the earlier version of its words stays in its version history) or put it back to ready after the site's address changed."))
+    return listed + [writes.entry(writes.DELIVERY_SENT, row["id"], "announce", channel=row.get("channel")) for row in went.values()]
 
 
 def send_only(services: Services, now: str | None = None) -> dict[str, Any]:
@@ -283,4 +306,4 @@ def announce_story(story: str, version: str, change: str, what: str = "", stage:
     sent = services.send_x(now) if services.send_x is not None else []
     emailed = services.send_email(now) if services.send_email is not None else []
     return {"story": story, "x_sent": [row["id"] for row in sent], "email_sent": [row["id"] for row in emailed], "summary": result.reason + (" (" + "; ".join(result.notes) + ")" if result.notes else ""), "lists": list(result.list_ids), "notes": list(result.notes), "announcement": result.outcome.announcement["id"] if result.outcome else None,
-            "created": bool(result.outcome and result.outcome.created), "run_outcome": declared.get(OUTCOME_KEY, "acted"), "run_outcome_reason": declared.get(REASON_KEY, "announced")}
+            "created": bool(result.outcome and result.outcome.created), writes.KEY: writes_of(result, [*sent, *emailed], story), "run_outcome": declared.get(OUTCOME_KEY, "acted"), "run_outcome_reason": declared.get(REASON_KEY, "announced")}

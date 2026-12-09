@@ -1,0 +1,47 @@
+{
+  "id": "PPY-d28fdf04-bad3-4da4-830c-6f9ed1ecebf3",
+  "title": "05 · Capture missing editorial activity once per change",
+  "description": "Use the signed-off writer matrix for creation, edits, headline, rating set/change/clear, tags, evidence, related stories, notes, image operations, stage moves, approvals, publish, withdrawal and republication. Reuse durable entries and reserve new events for actual gaps. Record old/new values or immutable refs, operation IDs and actors. Prove no-op, failure, retry, concurrent updates and version-plus-stage saves yield honest history.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-bae61541-1c29-491f-9e00-f445a091659b",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-2f158ae8-0430-4fa8-98f9-a35b818f3061",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "076ab285-59e3-4147-be2c-6b2897c5a897",
+      "author": "ryan",
+      "text": "Implementing rating mutation and feed coverage in feature/PPY-f2bd73-spimes-local with atomic private prior/new rating history and a verified actor.",
+      "created_at": "2026-12-08T17:50:13.489245Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    }
+  ],
+  "created_at": "2026-12-08T17:22:39.495598Z",
+  "updated_at": "2026-12-09T01:04:51.162839Z",
+  "closed_at": "2026-12-09T01:04:51.162812Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

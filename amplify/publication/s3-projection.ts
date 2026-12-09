@@ -244,7 +244,7 @@ export function addS3ProjectionPublication(
     distributionArn,
     distributionId: distribution?.distributionId,
     publicHostName: distribution !== undefined
-      ? (props.distribution?.aliases?.[0] ?? distribution.distributionDomainName)
+      ? (props.distribution?.publicOrigin?.slice("https://".length) ?? props.distribution?.aliases?.[0] ?? distribution.distributionDomainName)
       : undefined,
     cache: props.cache,
     projector: props.projector,

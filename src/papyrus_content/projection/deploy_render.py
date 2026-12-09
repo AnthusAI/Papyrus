@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 import os
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
-from .engine import ProjectionContext, ReconcileReport, project_all, reconcile
+from .engine import ProjectionContext, ReconcileReport, project_all, reconcile, remove_superseded_pages
 from .model import ProjectionReport
 
 METRIC_NAMESPACE = "Papyrus/Projection"
@@ -19,6 +19,7 @@ LISTED_KEYS_LIMIT = 25
 class DeployRenderReport:
     render: ProjectionReport
     drift: ReconcileReport
+    superseded_removed: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -41,7 +42,8 @@ class DeployRenderReport:
         return {
             "ok": self.ok,
             "written": len(self.render.written),
-            "deleted": len(self.render.deleted),
+            "deleted": len(self.render.deleted) + len(self.superseded_removed),
+            "supersededRemoved": len(self.superseded_removed),
             "redirectsWritten": self.render.redirects_written,
             "errors": [*self.render.errors, *self.drift.errors],
             "unrenderable": self.render.unrenderable[:LISTED_KEYS_LIMIT],
@@ -52,20 +54,33 @@ class DeployRenderReport:
                 "removedItems": self.drift.removed_items[:LISTED_KEYS_LIMIT],
                 "staleListings": self.drift.stale_listings[:LISTED_KEYS_LIMIT],
                 "orphanPages": self.drift.orphan_pages[:LISTED_KEYS_LIMIT],
+                "orphanGroups": orphan_groups(self.drift.orphan_pages),
                 "redirectsToRepair": self.drift.redirects_repaired,
                 "redirectsUnexpected": self.drift.redirects_unexpected,
             },
         }
 
 
+def orphan_groups(keys: list[str]) -> dict[str, int]:
+    """How many orphan pages sit under each directory (two levels, ``es/reference-lists``): the list of keys is cut at ``LISTED_KEYS_LIMIT``, this is not."""
+    counts: dict[str, int] = {}
+    for key in keys:
+        group = "/".join(key.split("/")[:2]) if key.count("/") >= 2 else key.rpartition("/")[0] or key
+        counts[group] = counts.get(group, 0) + 1
+    return dict(sorted(counts.items()))
+
+
 def deploy_render(context: ProjectionContext) -> DeployRenderReport:
-    """Render everything, then run reconcile as a dry run: orphans and other drift are reported, never deleted.
+    """Render everything, then run reconcile as a dry run: orphans and other drift are reported, never deleted, except the orphan pages the projector
+    proves nothing renders any more (the pages an edition wrote before its path segments were translated, once their replacement and redirect are in place,
+    and the files of Reference list chunks that a list no longer has, in every language edition).
 
     A Story whose own content cannot be rendered does not fail the render: it is reported (``unrenderable``, and in the drift
     count the alarm watches) and the others are rendered. A failure of the platform (storage, the projector) still raises."""
     render = project_all(replace(context, tolerate_unrenderable=True))
     drift = reconcile(context, dry_run=True)
-    return DeployRenderReport(render=render, drift=drift)
+    removed = remove_superseded_pages(context, drift)
+    return DeployRenderReport(render=render, drift=drift, superseded_removed=removed)
 
 
 def skipped_metric_line(reason: str) -> str:

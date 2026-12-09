@@ -30,6 +30,7 @@ Imports stay light: stdlib, boto3/botocore (Lambda runtime) and the existing mod
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import math
@@ -120,12 +121,16 @@ AUTO_ACCEPT_LOCK_PREFIX = "LOCK#auto-accept#"            # the same for an auto-
 RESEARCH_ASSIGNMENTS_LOCK_PREFIX = "LOCK#research-assignments#"   # the same for the editors' research assignments task
 FAN_OUT_TASKS = {"monitor-stories": MONITOR_STORIES_LOCK_PREFIX, "auto-accept": AUTO_ACCEPT_LOCK_PREFIX, "research-assignments": RESEARCH_ASSIGNMENTS_LOCK_PREFIX}   # tasks that run once per publication, each in its own invocation
 LEASE_SECONDS = 660                    # longer than the 600 s Lambda timeout
+JOB_POINTER_PREFIX = "JOB#"            # pk=MONITOR#<id> sk=JOB#<jobId>: which route holds that Cyclotron job (a Decision Ready doorbell reads it)
+ROUTE_CLAIM_PREFIX = "LOCK#route#"     # pk=MONITOR#<id> sk=LOCK#route#ROUTE#<sourceId>#<rev>: one writer at a time on one route, whatever pass it is
+ROUTE_CLAIM_SECONDS = LEASE_SECONDS    # a claim left by a crashed invocation expires on its own, like the router lock
 TASK_LEASE_SECONDS = {"research-assignments": 960}   # a task with its own, longer Lambda timeout (900 s) holds its lock longer
 RECEIPT_TTL_SECONDS = 30 * 86400
 STALE_FINAL_REASON = "job pending longer than the allowed time; reconcile manually"   # an old limit's finals, reopened by hand
 AWAITING = "awaiting"
 NEW_REFERENCE = "monitor.new_reference"   # what a monitor wake is about, in its wake key
 MIN_REMAINING_SECONDS = 120            # do not start another item with less time than this
+PLAN_RESERVE_SECONDS = 30              # a monitor-stories plan writes no further step rows with less time than this: the head, the pointer and the queue messages need it
 WORKER_ACTOR = "papyrus-monitoring-worker"   # the intake's own curation actor; never a human
 # A human curator is recorded as `user:<x>` (CLI), the editor's sign-in email, a Cognito username
 # (`google_<digits>`) or a Cognito sub (UUID). Everything else (worker, `ai`, `system:*`, `worker:*`,
@@ -185,11 +190,18 @@ LAB_BACKOFF_SK = "STATE#labBackoff"
 LAB_REQUESTS_PER_SECOND = 4
 LAB_THROTTLE_WAIT, LAB_THROTTLE_RETRIES, LAB_THROTTLE_SLOWEST_INTERVAL = (1.0, 2.0), 3, 2.0
 LAB_BACKOFF_FIRST, LAB_BACKOFF_MAX, LAB_RETRY_AFTER_MAX = 60, 1800, 3600
-#: A job that is still running is not asked about again until its own `nextPollAt`: POLL_BACKOFF_FIRST * 2**n seconds
-#: after its n-th unanswered check, capped at the collector cadence times POLL_BACKOFF_CADENCES. Backoff, not a limit; the
-#: counter is cleared when the job completes, and a Decision Ready doorbell for the job bypasses the wait.
-COLLECT_CADENCE_SECONDS, POLL_BACKOFF_CADENCES, POLL_BACKOFF_FIRST = 120, 8, 30
-POLL_BACKOFF_MAX = COLLECT_CADENCE_SECONDS * POLL_BACKOFF_CADENCES
+#: The Decision Ready doorbell is how a finished decision reaches the router, and it is immediate. The scheduled collect is only the safety
+#: net for a job whose bell never came, so it asks about a job only once the job is OVERDUE: posted longer ago than a healthy decision takes.
+#: A healthy decision answers inside the router's own wait for it (`cyclotron.pollSeconds`, 150 s in router-config/hn.json) and rings the bell
+#: seconds after it was posted; 600 s is four times that wait, so a job that old with no answer is slow or its bell was lost, not normal.
+DECISION_OVERDUE_SECONDS = 600
+#: After each safety-net check of a job that is still running, its next check waits twice as long as the last one (first wait
+#: POLL_BACKOFF_FIRST), up to POLL_BACKOFF_MAX, so a stuck job costs O(log t) checks until the cap. The cap bounds how long a lost bell
+#: can leave a slow job's decision undelivered once the job has already been overdue for hours; it is a delay, not a limit on anything. The wait
+#: lives on the job's pointer row (`nextPollAt`, `pollBackoffs`, indexed by `gsi1sk`), never on the 36 KB route, and a doorbell bypasses it.
+POLL_BACKOFF_FIRST = DECISION_OVERDUE_SECONDS
+POLL_BACKOFF_MAX = 6 * 3600
+PARTITION_JOB_POLLS = "job-polls"   # the `routing` GSI partition of the pointers of jobs still waiting for a decision, sorted by when each is next due
 PENDING_STATUSES = frozenset({"pending", "queued", "running", "accepted", "in_progress"})
 SOURCE_ID = re.compile(r"^[0-9A-Za-z_-]{1,64}$")
 #: The `source` a Cyclotron item names, by the discovery's sourceType (HN discoveries carry none).
@@ -248,7 +260,20 @@ class JobGone(Exception):
 class JobFailed(Exception):
     """Polling a stored job answered a terminal failed state: nothing more will come from it. The router discards it
     and re-posts once under a new id; it is never a run-stopping event. The lab gives no reason, and the usual one is its
-    own storage, which says nothing about the story, so a repeat backs the story off instead of ending it."""
+    own storage, which says nothing about the story, so a repeat backs the story off instead of ending it. `code` is what the lab
+    said: its refusal code, `reconciliation_required`, or `failed` when it named none."""
+
+    def __init__(self, code: str = "failed"):
+        super().__init__(code)
+        self.code = code
+
+
+class JobEnded(Exception):
+    """A settle-only (held) monitor's job ended failed and cannot be re-posted. The job stays on the route, marked `ended` with the lab's code."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
 
 
 class AllBindingsNotReady(Exception):
@@ -303,7 +328,7 @@ def validate_router_config(raw: dict) -> dict:
         print(json.dumps({"router": "ignored_retired_config", "fields": retired}))
     decisions = str(raw.get("decisions") or "cyclotron")
     if decisions not in DECISIONS:
-        raise ValueError("router decisions must be cyclotron or direct")
+        raise ValueError("router decisions must be cyclotron, direct or hold")
     publications = validate_router_publications(raw)
     if decisions != "direct" and raw.get("rule") is not None:
         raise ValueError("router rule applies only to decisions: direct")
@@ -313,11 +338,23 @@ def validate_router_config(raw: dict) -> dict:
                 "holdDecisions": raw.get("holdDecisions") is True,
                 "decisions": decisions, "feedback": False, "publications": publications,
                 "cyclotron": None, "rule": rule, **account_scope}
-    if decisions == "hold":   # no Cyclotron yet (Distinctive Mark): collect and enrich, never decide; no cyclotron block needed
+    if decisions == "hold":
+        # Hold never posts a decision. Without a cyclotron block there is no Cyclotron at all (Distinctive Mark). With one, hold means
+        # "settle only": the Cyclotron jobs the monitor already posted are still collected and delivered (the collector and the doorbell
+        # build a client from the block); routing and feedback stay off. The block is validated exactly as a cyclotron monitor's.
         return {"mode": mode, "enabled": raw.get("enabled", True) is not False, "holdDecisions": True,
                 "decisions": decisions, "feedback": False, "publications": publications,
-                "cyclotron": None, "rule": None, **account_scope}
-    cyclotron = raw.get("cyclotron") or {}
+                "cyclotron": validate_cyclotron_block(raw["cyclotron"], mode) if raw.get("cyclotron") is not None else None,
+                "rule": None, **account_scope}
+    return {"mode": mode, "enabled": raw.get("enabled", True) is not False,
+            "holdDecisions": raw.get("holdDecisions") is True,
+            "decisions": decisions, "feedback": True,   # always: editors' votes on Cyclotron-decided stories are sent in live mode
+            "publications": publications, "cyclotron": validate_cyclotron_block(raw.get("cyclotron") or {}, mode), **account_scope}
+
+
+def validate_cyclotron_block(cyclotron: dict, mode: str) -> dict:
+    if not isinstance(cyclotron, dict):
+        raise ValueError("router cyclotron must be an object")
     endpoint = urlsplit(str(cyclotron.get("endpoint") or ""))
     match = EXECUTE_API_HOST.match(endpoint.netloc)
     if (endpoint.scheme != "https" or not match or endpoint.path not in ("", "/") or endpoint.query
@@ -337,14 +374,9 @@ def validate_router_config(raw: dict) -> dict:
     rate = cyclotron.get("maxRequestsPerSecond", LAB_REQUESTS_PER_SECOND)
     if isinstance(rate, bool) or not isinstance(rate, (int, float, Decimal)) or not rate > 0:
         raise ValueError("router cyclotron.maxRequestsPerSecond must be a positive number")
-    return {"mode": mode, "enabled": raw.get("enabled", True) is not False,
-            "holdDecisions": raw.get("holdDecisions") is True,
-            "decisions": decisions, "feedback": True,   # always: editors' votes on Cyclotron-decided stories are sent in live mode
-           
-            "publications": publications,
-            "cyclotron": {"endpoint": f"https://{endpoint.netloc}", "region": match.group(1), "accountId": account,
-                          "runId": run_id, "bindingRevision": revision, "roleArn": role_arn, "pollSeconds": poll,
-                          "maxRequestsPerSecond": float(rate)}, **account_scope}
+    return {"endpoint": f"https://{endpoint.netloc}", "region": match.group(1), "accountId": account,
+            "runId": run_id, "bindingRevision": revision, "roleArn": role_arn, "pollSeconds": poll,
+            "maxRequestsPerSecond": float(rate)}
 
 
 def email_routing_fingerprint(config: dict) -> str:
@@ -722,6 +754,22 @@ def body_excerpt(status: int, payload) -> str:
     return f"http {status}: {'; '.join(parts) or 'no detail'}"[:300]
 
 
+def job_ended_failed(status: int, payload: dict) -> bool:
+    """A job poll that says the job is terminally failed: 200 {"status":"failed"}, a 409 reconciliation_required, or the lab's failed receipt,
+    HTTP 409 {"status":"failed","code":<refusal code>} (Cyclotron hosted_publications.receipt_response), whatever the refusal code. A stop code
+    (run_busy and the rest) is the lab refusing the caller, not a job that ended, so it keeps its own handling."""
+    if status == 200:
+        return str(payload.get("status") or "") == "failed"
+    code = refusal_code(status, payload)
+    return status == 409 and (code == RECONCILIATION_CODE or (str(payload.get("status") or "") == "failed" and code not in STOP_CODES))
+
+
+def job_failure_code(status: int, payload: dict) -> str:
+    """What the lab said about a job that ended failed: its refusal code, `reconciliation_required`, or `failed` when it named none."""
+    code = refusal_code(status, payload)
+    return str(payload.get("status") or "failed") if code == f"http_{status}" else code
+
+
 def refusal_code(status: int, payload: dict) -> str:
     error = payload.get("error")
     code = payload.get("code") or (error.get("code") if isinstance(error, dict) else error)
@@ -849,9 +897,8 @@ class CyclotronClient:
                 return payload
             if status == 404:
                 raise JobGone()
-            if status == 200 and str(payload.get("status") or "") == "failed" or \
-                    status == 409 and refusal_code(status, payload) == RECONCILIATION_CODE:
-                raise JobFailed()   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
+            if job_ended_failed(status, payload):
+                raise JobFailed(job_failure_code(status, payload))   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
             if not self._transient(status, payload):
                 raise self.classify(status, payload)
             if not wait:
@@ -886,9 +933,8 @@ class CyclotronClient:
                 return payload
             if status == 404:
                 raise JobGone()
-            if status == 200 and str(payload.get("status") or "") == "failed" or \
-                    status == 409 and refusal_code(status, payload) == RECONCILIATION_CODE:
-                raise JobFailed()   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
+            if job_ended_failed(status, payload):
+                raise JobFailed(job_failure_code(status, payload))   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
             if not self._transient(status, payload):
                 raise self.classify(status, payload)
             if not wait:
@@ -1020,6 +1066,12 @@ class RouterStore(DynamoStore):
     def put_any(self, monitor_id, record):
         self.table.put_item(Item=decimalize(record))
 
+    def put_many(self, monitor_id, records):
+        """Writes the records in one batched request (the caller hands over at most DynamoDB's 25); unprocessed items are sent again by the batch writer."""
+        with self.table.batch_writer() as batch:
+            for record in records:
+                batch.put_item(Item=decimalize(record))
+
     def acquire_router_lock(self, monitor_id, owner, now, lease=LEASE_SECONDS, sk=ROUTER_LOCK_SK) -> bool:
         try:
             self._conditional_put({"pk": pk(monitor_id), "sk": sk, "owner": owner,
@@ -1070,6 +1122,19 @@ class RouterStore(DynamoStore):
     def delete_any(self, monitor_id, sk):
         self.table.delete_item(Key={"pk": pk(monitor_id), "sk": sk})
 
+    def due_job_pointers(self, monitor_id: str, now: float) -> list[dict]:
+        """The pointers of the jobs whose next safety-net check is due at `now`, the longest overdue first: a range read of the `job-polls`
+        partition of the sparse `routing` index up to now (all pages). The cost follows the jobs that are due, never the jobs that wait."""
+        rows, start = [], {}
+        while True:
+            result = self.table.query(IndexName="routing", KeyConditionExpression="gsi1pk = :p AND gsi1sk <= :t",
+                                      ExpressionAttributeValues={":p": gsi_partition(monitor_id, PARTITION_JOB_POLLS), ":t": f"{_iso(int(now))}#~"},
+                                      ScanIndexForward=True, **start)
+            rows.extend(self._clean(item) for item in result.get("Items", []))
+            if not result.get("LastEvaluatedKey"):
+                return rows
+            start = {"ExclusiveStartKey": result["LastEvaluatedKey"]}
+
     def query_partition(self, partition: str) -> list[dict]:
         """Every row of the partition, oldest first, from the sparse `routing` GSI (all pages)."""
         rows, start = [], {}
@@ -1089,6 +1154,70 @@ def park_item_prefix(pub_id: str) -> str:
 def park_item_sk(pub_id: str, source_id: str, revision: int) -> str:
     """One row per parked item: PARK#<pub>#<sourceId>#<rev>."""
     return f"{park_item_prefix(pub_id)}{source_id}#{revision:06d}"
+
+
+def row_digest(row: dict) -> str:
+    """A short fingerprint of a row's content, to tell whether a row changed since it was read."""
+    return sha256(json.dumps(row, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
+
+
+def job_pointer_sk(job_id: str) -> str:
+    return f"{JOB_POINTER_PREFIX}{job_id}"
+
+
+def job_pointer(monitor_id: str, job_id: str, disc: dict, now: float, next_poll_at: float | None = None, backoffs: int = 0) -> dict:
+    """The row that finds a job's route by key: no text, only where the route is. It expires with the receipts; a job is done long before.
+    While the job waits for a decision it also says when the safety-net collect may next ask about it (`nextPollAt`) and carries the keys of the
+    sparse `routing` index that sorts waiting jobs by that time, so the collect reads the overdue ones and never the whole partition. A settled
+    job's pointer is written without them and leaves the index."""
+    row = {"pk": pk(monitor_id), "sk": job_pointer_sk(job_id), "jobId": job_id, "routeSk": route_key(disc),
+           "sourceId": disc["sourceId"], "revision": int(disc["revision"]), "ttl": int(now + RECEIPT_TTL_SECONDS)}
+    if next_poll_at is not None:
+        due = int(next_poll_at)
+        row |= {"nextPollAt": due, "pollBackoffs": int(backoffs),
+                "gsi1pk": gsi_partition(monitor_id, PARTITION_JOB_POLLS), "gsi1sk": f"{_iso(due)}#{job_id}"}
+    return row
+
+
+def job_open(job: dict) -> bool:
+    """The job was posted and nothing has come of it: no checked receipt, and the lab has not ended it for a monitor that cannot re-post it."""
+    return bool(job.get("jobId")) and not job.get("checked") and not job.get("ended")
+
+
+def route_jobs(route: dict) -> list[dict]:
+    return [route.get("combinedJob") or {}, *(route.get("jobs") or {}).values()]
+
+
+def route_job_ids(route: dict) -> set[str]:
+    """The ids of the jobs the route still waits for (posted, no receipt checked yet, not ended)."""
+    return {job["jobId"] for job in route_jobs(route) if job_open(job)}
+
+
+def index_route_jobs(store, monitor_id: str, disc: dict, route: dict, now: float) -> dict:
+    """Make sure each job the route waits for has a pointer with its place in the due index: a missing pointer is written; one written before the
+    due index existed gets its index keys; one that has them is left alone. A job not yet overdue is due when it will be, one already overdue now."""
+    written = indexed = already = 0
+    posted = {job["jobId"]: int(job.get("postedAt", 0)) for job in route_jobs(route) if job_open(job)}
+    for job_id in sorted(posted):
+        fresh = job_pointer(monitor_id, job_id, disc, now, max(now, posted[job_id] + DECISION_OVERDUE_SECONDS))
+        if store.put_new(monitor_id, fresh):
+            written += 1
+        elif "gsi1pk" not in (store.get_any(monitor_id, job_pointer_sk(job_id)) or {}):
+            store.put_any(monitor_id, fresh)
+            indexed += 1
+        else:
+            already += 1
+    return {"written": written, "indexed": indexed, "alreadyThere": already}
+
+
+def backfill_job_pointers(store, monitor_id: str, now: float) -> dict:
+    """One-off and idempotent: a pointer, with its place in the due index, for every job a route in the `collected` partition (the sparse `routing`
+    GSI, an index) still waits for (see `index_route_jobs`). Run once per monitor after the release that adds the due index; a second run writes nothing."""
+    total = {"written": 0, "indexed": 0, "alreadyThere": 0}
+    for disc in store.query_partition(gsi_partition(monitor_id, PARTITION_COLLECTED)):
+        for key, count in index_route_jobs(store, monitor_id, disc, store.get_any(monitor_id, route_key(disc)) or {}, now).items():
+            total[key] += count
+    return total
 
 
 def gsi_partition(monitor_id: str, name: str) -> str:
@@ -1316,8 +1445,12 @@ class Router:
         self.story_transport, self.story_drafter = story_transport, story_drafter   # the model transport and the per-publication drafting of the daily monitor-stories task
         self.store, self.config, self.monitor_id, self.now, self.run_id = store, config, monitor_id, now, run_id
         self.rung = {j for j in rung_job_ids if j}   # jobs a Decision Ready doorbell named: asked about despite their backoff
-        self._fresh: set = set()     # jobs posted by this run: checked at once, their backoff starts with the next run
-        self._grown: set = set()     # jobs whose backoff already grew this run: one growth per run
+        self._fresh: set = set()     # jobs posted by this run: checked at once, their wait starts with the next run
+        self._still_running: set = set()   # jobs the lab was asked about this run and has not finished: their next check is pushed out once the route is done
+        self._postponed: set = set()       # jobs whose wait already grew this run: one growth per run
+        self._pointers: dict = {}          # job id -> its pointer row as read or written this run (None: none exists)
+        self._ended_jobs: dict = {}        # job id -> the code the lab ended it with, learned this run: its other bindings are not asked again
+        self._persisted: dict = {}         # route sk -> digest of the row as last read or written: an unchanged route is not written again
         self._lab_state = None
         self.start_procedure = start_procedure
         self.cognito = cognito
@@ -1332,7 +1465,8 @@ class Router:
         self.active_publications = None
         self.nowait = False        # live Cyclotron sweeps post and check once; the collect window does the waiting
         self.post_allowed = True   # the collector sets this False: it never sends a new POST
-        self.holding = config.get("holdDecisions") is True and not hold_override   # CONFIG#router holdDecisions: no decide POST; enrichment, polling and feedback still run. hold_override (event holdOverride=false) lifts it for this invocation only
+        self.settle_only = config.get("decisions") == "hold"   # a held monitor: its jobs are settled and nothing is ever posted, so a job the lab ended cannot be re-posted
+        self.holding = config.get("decisions") == "hold" or (config.get("holdDecisions") is True and not hold_override)   # CONFIG#router holdDecisions: no decide POST; enrichment, polling and feedback still run. hold_override (event holdOverride=false) lifts it for this invocation only
         self.max_decisions, self.posted, self.capped = max_decisions, [], False   # canary: at most max_decisions new decide POSTs this run (combined or per publication); `posted` is what was sent
         self.combined_unavailable = False   # a 404 from POST /machine/decisions, remembered for the run
         self._prefetched_references: dict[tuple[str, str], dict | None] = {}   # (publicationId, referenceId) -> row read in a batch of 25
@@ -1360,8 +1494,7 @@ class Router:
 
     def lab_paused(self) -> bool:
         """True while the lab asked this monitor to wait (a 429/503 earlier): no run calls the lab until then."""
-        return (self.cyclotron is not None and self.config["mode"] == "live" and self.config["decisions"] == "cyclotron"
-                and self.lab_backoff_until() > self.now)
+        return self.cyclotron is not None and self.config["mode"] == "live" and self.lab_backoff_until() > self.now
 
     def paused_result(self) -> dict:
         return {"status": "stopped", "stoppedBy": "lab_backoff", "errors": [],
@@ -1390,21 +1523,46 @@ class Router:
 
     # per-job backoff --------------------------------------------------------------------------------
 
-    def job_due(self, job: dict) -> bool:
-        return (int(job.get("nextPollAt", 0)) <= self.now or job.get("jobId") in self.rung
-                or job.get("jobId") in self._fresh)
+    def pointer(self, job_id: str) -> dict | None:
+        if job_id not in self._pointers:
+            self._pointers[job_id] = self.store.get_any(self.monitor_id, job_pointer_sk(job_id))
+        return self._pointers[job_id]
 
-    def note_still_running(self, job: dict, route: dict):
-        """The lab answered 'running': the job waits POLL_BACKOFF_FIRST * 2**n seconds before the next check."""
+    def job_due(self, job: dict) -> bool:
+        """The lab is asked about a job when its bell rang, when this run just posted it, or when it is overdue (its pointer's `nextPollAt` has
+        passed). A job with no pointer yet (posted before pointers, not yet backfilled) is asked about; the pointer is written when it is not done."""
         job_id = job.get("jobId")
+        if job_id in self.rung or job_id in self._fresh:
+            return True
+        pointer = self.pointer(job_id)
+        return pointer is None or int(pointer.get("nextPollAt", 0)) <= self.now
+
+    def postpone(self, job_id: str, disc: dict):
+        """The lab answered 'not done': the job's next safety-net check waits POLL_BACKOFF_FIRST * 2**n seconds (n = checks so far), up to
+        POLL_BACKOFF_MAX. Only the small pointer row is written (and its index entry moves), never the route."""
         self.rung.discard(job_id)   # a doorbell buys one check, not a standing bypass
-        if job_id in self._fresh or job_id in self._grown:
+        if job_id in self._fresh or job_id in self._postponed:
             return
-        checks = int(job.get("pollBackoffs", 0))
-        job["nextPollAt"] = int(self.now + min(POLL_BACKOFF_FIRST * 2 ** min(checks, 32), POLL_BACKOFF_MAX))
-        job["pollBackoffs"] = checks + 1
-        self._grown.add(job_id)
-        self.save(route)
+        checks = int((self.pointer(job_id) or {}).get("pollBackoffs", 0))
+        due = int(self.now + min(POLL_BACKOFF_FIRST * 2 ** min(checks, 32), POLL_BACKOFF_MAX))
+        self._pointers[job_id] = job_pointer(self.monitor_id, job_id, disc, self.now, due, checks + 1)
+        self.store.put_any(self.monitor_id, self._pointers[job_id])
+        self._postponed.add(job_id)
+
+    def clear_poll(self, job_id: str, disc: dict):
+        """The route no longer waits for the job: its pointer stays (a late bell answers `settled`) but leaves the due index."""
+        if "gsi1pk" in (self.pointer(job_id) or {}):
+            self._pointers[job_id] = job_pointer(self.monitor_id, job_id, disc, self.now)
+            self.store.put_any(self.monitor_id, self._pointers[job_id])
+
+    def settle_pointers(self, disc: dict, route: dict, before: set, fresh_before: set):
+        """After a route was worked on: jobs it stopped waiting for leave the due index; jobs the lab said are not done move out in it."""
+        open_now = route_job_ids(route) if not route.get("final") else set()   # a finished route is no longer in the collected partition: nothing asks about its jobs
+        for job_id in (before | (self._fresh - fresh_before)) - open_now:
+            self.clear_poll(job_id, disc)
+        for job_id in open_now & self._still_running:
+            self.postpone(job_id, disc)
+        self._still_running -= open_now
 
     @staticmethod
     def job_done(job: dict):
@@ -1430,10 +1588,73 @@ class Router:
         return self._contexts[key]
 
     def get_route(self, disc: dict) -> dict:
-        return self.store.get_any(self.monitor_id, route_key(disc)) or new_route(self.monitor_id, disc)
+        row = self.store.get_any(self.monitor_id, route_key(disc))
+        if row is None:
+            return new_route(self.monitor_id, disc)
+        self._persisted[row["sk"]] = row_digest(row)
+        return row
 
-    def save(self, route: dict):
+    def save(self, route: dict, force: bool = False):
+        """Writes the route unless it is the row as it was read or last written: a poll that learned nothing costs no write (a route is about 36 KB,
+        so a write is 36 write units). The comparison is a digest, never a copy. `force` is for the writes that record a job BEFORE it is sent."""
+        digest = row_digest(route)
+        if not force and self._persisted.get(route["sk"]) == digest:
+            return
         self.store.put_any(self.monitor_id, route)
+        self._persisted[route["sk"]] = digest
+
+    def point_at(self, job_id: str, disc: dict):
+        """After the route records the job: the pointer a Decision Ready doorbell finds the route by, and the safety-net collect finds an overdue
+        job by (due DECISION_OVERDUE_SECONDS after it was posted). Written second, so a job is never lost to it."""
+        self._pointers[job_id] = job_pointer(self.monitor_id, job_id, disc, self.now, self.now + DECISION_OVERDUE_SECONDS)
+        self.store.put_any(self.monitor_id, self._pointers[job_id])
+
+    @contextlib.contextmanager
+    def route_claim(self, disc: dict):
+        """Yields True while this invocation is the only writer of the route. The route pass, the collector and a doorbell each take the claim
+        around `live`, so a bell can deliver one route while a pass holds the router lock for minutes, and neither overwrites the other's save."""
+        if self.config["mode"] != "live" or self.config.get("cyclotron") is None:
+            yield True
+            return
+        sk = ROUTE_CLAIM_PREFIX + route_key(disc)
+        if not self.store.acquire_router_lock(self.monitor_id, self.run_id, self.now, lease=ROUTE_CLAIM_SECONDS, sk=sk):
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            self.store.release_router_lock(self.monitor_id, self.run_id, sk=sk)
+
+    def claimed_live(self, disc: dict):
+        """`live` under the route's claim; a route someone else is working on stays awaiting for the next look."""
+        with self.route_claim(disc) as held:
+            return self.live(disc) if held else AWAITING
+
+    def deliver_job(self, job_id: str) -> dict:
+        """A Decision Ready doorbell: find the one route that holds the job by its pointer (a key read, never a scan) and run `live` on it, polling
+        the lab once. Posts nothing and takes no pass-wide lock. A job nobody points at (a held web or papers monitor's, or one this monitor
+        does not own) and a job whose route no longer waits for it are left alone."""
+        if self.config["mode"] != "live" or self.config.get("cyclotron") is None:
+            return {"status": "ignored", "reason": "not a live Cyclotron monitor"}
+        if self.lab_paused():
+            return {"status": "lab_backoff"}
+        pointer = self.store.get_any(self.monitor_id, job_pointer_sk(job_id))
+        disc = pointer and self.store.get_any(self.monitor_id, f"DISC#{pointer['sourceId']}#{int(pointer['revision']):06d}")
+        if not disc:
+            return {"status": "unknown_job"}
+        if job_id not in route_job_ids(self.store.get_any(self.monitor_id, pointer["routeSk"]) or {}):
+            return {"status": "settled"}   # a duplicate bell, or a job the route dropped: nothing waits for it
+        self.nowait, self.post_allowed = True, False
+        self.rung.add(job_id)
+        request_meter.add_units(1)
+        with self.route_claim(disc) as held:
+            if not held:
+                return {"status": "busy"}
+            try:
+                outcome = self.live(disc)
+            except StopSweep as stop:
+                return {"status": "stopped", "stoppedBy": stop.code}
+        return {"status": "awaiting" if outcome == AWAITING else "checked"}
 
     # candidates -----------------------------------------------------------------------------------
 
@@ -1872,7 +2093,7 @@ class Router:
                 todo.append(publication)
         if todo:
             self.enrichment_for(disc, route)   # curation BEFORE the decision: capture, summary, GROBID; raises EnrichmentPending
-        running = False
+        running, ended = False, {}
         for publication in self.decide_combined(todo, disc, route, item_id):
             pub_id = publication["publicationId"]
             try:
@@ -1883,11 +2104,16 @@ class Router:
             except JobRunning:
                 running = True   # post the story's other bindings now; all of them are collected together
                 continue
+            except JobEnded as error:
+                ended[pub_id] = error.code   # a held monitor's job the lab ended: the other bindings are still settled
+                continue
             self.note_ready(pub_id)
         if running:
             raise JobRunning()
         active = self.active_publications or self.config["publications"]
         if not any(jobs.get(p["publicationId"], {}).get("checked") for p in active):
+            if ended:
+                raise ItemRefused(f"the lab ended the job posted for this story: {', '.join(sorted(set(ended.values())))}")
             raise AllBindingsNotReady()
         checked = {pid: jobs[pid]["checked"] for pid in (p["publicationId"] for p in active)
                    if jobs.get(pid, {}).get("checked")}
@@ -1920,6 +2146,9 @@ class Router:
                                                  "recordedAt": _iso(self.now)})
         return checked
 
+    def ended_record(self, code: str) -> dict:
+        return {"code": code, "at": _iso(self.now)}
+
     def posted_under(self) -> dict:
         """The run and binding revision a job is being posted under, stored with it."""
         cyclotron = self.config["cyclotron"]
@@ -1950,7 +2179,7 @@ class Router:
             stored = route["combinedJob"] = {"requestId": built["body"]["requestId"], "postedAt": int(self.now),
                                              "publications": list(built["body"]["payload"]["bindings"]),
                                              "via": VIA_DECISIONS, **self.posted_under()}
-            self.save(route)   # recorded BEFORE sending: an interrupted run must not POST again
+            self.save(route, force=True)   # recorded BEFORE sending: an interrupted run must not POST again
             self.posted.append(sent := {"requestId": stored["requestId"], "jobId": None, "sourceId": disc["sourceId"]})
             try:
                 job_id, response = self.cyclotron.post_combined(built["body"])
@@ -1978,13 +2207,14 @@ class Router:
                 stored["jobId"] = sent["jobId"] = job_id
                 self._fresh.add(job_id)
                 self.save(route)
+                self.point_at(job_id, disc)
         if response is None:
             if not self.job_due(stored):
                 raise JobRunning()   # still inside its own backoff: no call to the lab
             try:
                 response = self.cyclotron.poll_combined(stored["jobId"], wait=not self.nowait)
             except JobRunning:
-                self.note_still_running(stored, route)
+                self._still_running.add(stored["jobId"])
                 raise
             except BindingNotReady:
                 del route["combinedJob"]   # a pending output in the set: the per-publication path finds out which
@@ -1996,7 +2226,12 @@ class Router:
                 if reposted:
                     raise ItemInvalid("lab does not know the job posted for this story (404 after a re-post)")
                 return self.decide_combined(todo, disc, route, item_id, True)
-            except JobFailed:
+            except JobFailed as failed:
+                if self.settle_only:
+                    # a held monitor posts nothing, so the job cannot be re-posted: it is recorded as ended, once, and the story is refused with the lab's code
+                    stored["ended"] = self.ended_record(failed.code)
+                    self.save(route)
+                    raise ItemRefused(f"the lab ended the job posted for this story: {failed.code}")
                 del route["combinedJob"]   # the job ended failed: re-post once under a new id
                 route["attempt"] = int(route.get("attempt", 0)) + 1
                 self.save(route)
@@ -2048,6 +2283,8 @@ class Router:
         job = jobs.get(pub_id)
         if job and job.get("checked"):
             return   # already decided under an earlier request id; the shared decision is cached
+        if job and job.get("ended"):
+            raise JobEnded(job["ended"]["code"])   # the lab ended it and this monitor cannot re-post it: recorded once, never asked again
         # a stored job is polled by its jobId whatever request id or run it was posted under
         if job and not job.get("jobId"):
             raise ItemUncertain("an earlier POST had no recorded answer")
@@ -2059,7 +2296,7 @@ class Router:
                 raise NotPosting()
             jobs[pub_id] = {"requestId": built["body"]["requestId"], "postedAt": int(self.now),
                             "via": VIA_PUBLICATION, **self.posted_under()}
-            self.save(route)   # recorded BEFORE sending: an interrupted run must not POST again
+            self.save(route, force=True)   # recorded BEFORE sending: an interrupted run must not POST again
             self.posted.append(sent := {"requestId": jobs[pub_id]["requestId"], "jobId": None, "sourceId": disc["sourceId"]})
             try:
                 job_id, immediate = self.cyclotron.post(pub_id, built["body"])
@@ -2081,10 +2318,15 @@ class Router:
                 jobs[pub_id]["jobId"] = sent["jobId"] = job_id
                 self._fresh.add(job_id)
                 self.save(route)
+                self.point_at(job_id, disc)
             else:
                 jobs[pub_id]["checked"] = self.check_decision(immediate, publication, item_id)
                 self.save(route)
                 return
+        if self.settle_only and jobs[pub_id].get("jobId") in self._ended_jobs:
+            jobs[pub_id]["ended"] = self.ended_record(self._ended_jobs[jobs[pub_id]["jobId"]])   # another binding of the same combined job just learned it ended
+            self.save(route)
+            raise JobEnded(jobs[pub_id]["ended"]["code"])
         if not self.job_due(jobs[pub_id]):
             raise JobRunning()   # still inside its own backoff: no call to the lab
         try:
@@ -2094,7 +2336,7 @@ class Router:
             else:
                 response = self.cyclotron.poll(pub_id, jobs[pub_id]["jobId"], wait=not self.nowait)
         except JobRunning:
-            self.note_still_running(jobs[pub_id], route)
+            self._still_running.add(jobs[pub_id]["jobId"])
             raise
         except BindingNotReady:
             del jobs[pub_id]   # nothing ran at the provider; the park decides when to ask again
@@ -2106,7 +2348,12 @@ class Router:
             if reposted:
                 raise ItemInvalid("lab does not know the job posted for this publication (404 after a re-post)")
             return self.decide_binding(publication, disc, route, item_id, True)
-        except JobFailed:
+        except JobFailed as failed:
+            if self.settle_only:
+                self._ended_jobs[jobs[pub_id]["jobId"]] = failed.code
+                jobs[pub_id]["ended"] = self.ended_record(failed.code)   # kept on the route: what the lab said, recorded once
+                self.save(route)
+                raise JobEnded(failed.code)
             del jobs[pub_id]   # the job ended failed: re-post once under a new id
             route["attempt"] = int(route.get("attempt", 0)) + 1
             self.save(route)
@@ -2375,6 +2622,7 @@ class Router:
         """Returns AWAITING when the story's job is still running (its job stays recorded for the collector)."""
         route = self.get_route(disc)
         original_active_publications = self.active_publications
+        before, fresh_before = route_job_ids(route), set(self._fresh)
         try:
             validate_email_discovery_scope(disc, self.config)
             if is_prediction_request(disc):
@@ -2406,7 +2654,7 @@ class Router:
                         key: value for key, value in route["decision"].get("publications", {}).items()
                         if key in allowed}
             if not route.get("decision"):
-                if self.config["decisions"] == "hold":
+                if self.config["decisions"] == "hold" and not (route.get("combinedJob") or route.get("jobs")):
                     self.enrichment_for(disc, route)   # captured and summarized now; decided once a Cyclotron is bound
                     raise NotPosting()
                 if self.config["decisions"] == "direct":
@@ -2435,11 +2683,13 @@ class Router:
         except ItemUncertain as error:
             self.finish(disc, route, "uncertain", str(error))
         except ItemRetryLater as error:
+            self._still_running |= route_job_ids(route)   # the lab answered something that may clear: its jobs wait before they are asked about again
             self.back_off(route, str(error))
         except ItemInvalid as error:
             self.finish(disc, route, "error", str(error))
         finally:
             self.active_publications = original_active_publications
+            self.settle_pointers(disc, route, before, fresh_before)
 
     def prefetch_prediction_reads(self, candidates: list[dict]) -> None:
         """Read the Reference of every prediction request in the pass, and the relations of those that may need a decision copied, 25 to a request,
@@ -2563,7 +2813,7 @@ class Router:
                 break
             self.counts["examined"] += 1
             try:
-                if (self.dry_run if self.config["mode"] == "dry-run" else self.live)(disc) == AWAITING:
+                if (self.dry_run if self.config["mode"] == "dry-run" else self.claimed_live)(disc) == AWAITING:
                     awaiting.append(disc)
             except StopSweep as stop:
                 status, stopped = "stopped", stop.code
@@ -2610,7 +2860,7 @@ class Router:
             still = []
             for disc in awaiting:
                 try:
-                    if self.live(disc) == AWAITING:
+                    if self.claimed_live(disc) == AWAITING:
                         still.append(disc)
                 except StopSweep:
                     raise
@@ -2621,44 +2871,46 @@ class Router:
         return awaiting
 
     def collect(self) -> dict:
-        """The collector task: poll the stored jobs, deliver the finished ones, post nothing."""
-        if self.config["mode"] != "live" or self.config["decisions"] != "cyclotron":
+        """The safety-net collector task: ask the lab about the jobs that are overdue (their pointer's `nextPollAt` has passed), deliver the finished
+        ones, post nothing. The Decision Ready doorbell delivers a decision the moment it is ready; this finds the ones whose bell never came. The overdue
+        jobs are read from the due index (a range read that costs what is due, not what waits), one question each; a job still running is pushed out,
+        twice as far each time, on its pointer row (see `postpone`), so a stuck job costs O(log t) questions and no write of its route."""
+        if self.config["mode"] != "live" or self.config.get("cyclotron") is None:   # a held monitor with a cyclotron block settles what it posted
             return {"status": "complete", "stoppedBy": None, "errors": [], "waitingForClassifier": []}
         if self.lab_paused():
             return self.paused_result()
         self.nowait, self.post_allowed = True, False
         errors: list = []
-        pending = []
-        for disc in self.store.query_partition(gsi_partition(self.monitor_id, PARTITION_COLLECTED)):
-            route = self.store.get_any(self.monitor_id, route_key(disc)) or {}
-            if (route.get("combinedJob") or {}).get("jobId") or any(
-                    job.get("jobId") and not job.get("checked") for job in (route.get("jobs") or {}).values()):
-                pending.append((oldest_posted_at(route), disc))
-        pending = [disc for _, disc in sorted(pending, key=lambda pair: pair[0])]   # oldest job first; the first 429 ends the pass
+        pending, routes = [], set()
+        for pointer in self.store.due_job_pointers(self.monitor_id, self.now):   # the longest overdue first; the first 429 ends the pass
+            if pointer["routeSk"] in routes:
+                continue   # a story with several overdue jobs is looked at once
+            routes.add(pointer["routeSk"])
+            disc = self.store.get_any(self.monitor_id, f"DISC#{pointer['sourceId']}#{int(pointer['revision']):06d}")
+            if disc is not None and disc.get("gsi1pk") == gsi_partition(self.monitor_id, PARTITION_COLLECTED):
+                pending.append(disc)
+            else:
+                self._pointers[pointer["jobId"]] = pointer
+                self.clear_poll(pointer["jobId"], pointer)   # the story is finished (or gone): nothing waits for this job, so it leaves the index
         self.counts["examined"] = len(pending)
         request_meter.add_units(len(pending))
-        status, stopped = "complete", None
+        status, stopped, still = "complete", None, 0
         try:
-            # one pass first, so jobs that finished while nobody was looking are delivered without waiting
-            still = []
             for index, disc in enumerate(pending):
                 if self.time_left() < MIN_REMAINING_SECONDS:
                     status, stopped = "stopped", "time_budget"
-                    still += pending[index:]
+                    still += len(pending) - index
                     break
                 try:
-                    if self.live(disc) == AWAITING:
-                        still.append(disc)
+                    still += self.claimed_live(disc) == AWAITING
                 except StopSweep:
                     raise
                 except Exception as error:
                     errors.append({"sourceId": disc.get("sourceId"), "message": short(error)})
                     self.counts["error"] += 1
-            if still and stopped is None:
-                still = self.collect_jobs(still, errors)
         except StopSweep as stop:
             return {"status": "stopped", "stoppedBy": stop.code, "errors": self.with_lab_errors(errors), "waitingForClassifier": []}
-        self.counts["awaiting"] = len(still)
+        self.counts["awaiting"] = still
         if errors and status == "complete":
             status = "partial"
         if still and stopped is None:
@@ -2772,14 +3024,15 @@ class Router:
                 continue
         return handled
 
-    def monitor_stories(self, publication_id: str | None = None) -> dict:
+    def monitor_stories(self, publication_id: str | None = None, plan_id: str | None = None) -> dict:
         """Daily, per publication: a cited story draft for every accepted, monitored, not yet drafted Reference (src/papyrus_content/monitoring_stories.py).
         On unless the publication's `monitorStories` says `enabled: false`; live mode only. Bounded only by the Lambda's remaining time (shared
         equally by the publications still to run, so none starves another; a publication the time stopped gets another turn while time is
         left) and a filing error. Its spend is the site's like any agent's: the spend brake is asked before a publication's paid work starts (halted or at
         the site's budget it waits and says so), and what each run spent is added to the spend ledger and judged by the unusual-cost flag
         (monitor_stories_spend.py). One JSON log line per publication, after the last pass.
-        With `publication_id` only that publication runs, and it has the whole time budget to itself."""
+        With `publication_id` only that publication runs, and it has the whole time budget to itself. With `plan_id` too it is the FOLLOW-UP of a plan the earlier
+        invocation could not write in full (ideas/story_plan.py): it continues that plan, or does nothing when the plan has finished."""
         results: dict = {}
         if self.config["mode"] != "live":
             return results   # dry-run mode never writes to a publication
@@ -2838,7 +3091,8 @@ class Router:
                     if self.story_queue is not None:
                         # The plan: read once, queue each step; a worker drafts one step per invocation (ideas/story_plan.py).
                         sqs, queue_url = self.story_queue
-                        result = self.story_planner(self.client(publication), publication, store=self.store, monitor_id=self.monitor_id, sqs=sqs, queue_url=queue_url, **options)
+                        result = self.story_planner(self.client(publication), publication, store=self.store, monitor_id=self.monitor_id, sqs=sqs, queue_url=queue_url,
+                                                    write_out_of_time=lambda: self.time_left() < PLAN_RESERVE_SECONDS, continue_plan=plan_id, **options)
                     else:
                         result = self.story_drafter(self.client(publication), publication, **options)
                 except Exception as error:  # noqa: BLE001 - never fails the run
@@ -3034,16 +3288,10 @@ class Router:
         return {k: v for k, v in row.items() if k not in ("gsi1pk", "gsi1sk")} | {"feedback": state}
 
 
-def oldest_posted_at(route: dict) -> int:
-    posted = [int(job.get("postedAt", 0)) for job in [route.get("combinedJob") or {}, *(route.get("jobs") or {}).values()]
-              if job.get("jobId") and not job.get("checked")]
-    return min(posted) if posted else 0
-
-
-def reopen_stale_finals(store, monitor_id: str) -> int:
+def reopen_stale_finals(store, monitor_id: str, now: float) -> int:
     """One-off recovery for stories an old pending-age limit finalized as errors while the lab still held their jobs.
     Their stored jobs are kept; `final` is removed and the discovery returns to the collected partition, where the
-    collector polls the jobs again. Returns how many routes were reopened."""
+    collector polls the jobs again (their pointers go back into the due index). Returns how many routes were reopened."""
     reopened = 0
     for route in store.query_prefix(monitor_id, "ROUTE#"):
         if (route.get("final") or {}).get("reason") != STALE_FINAL_REASON:
@@ -3056,6 +3304,7 @@ def reopen_stale_finals(store, monitor_id: str) -> int:
         disc = {k: v for k, v in disc.items() if k != "gsi1sk"} | {
             "gsi1sk": f"{disc['observedAt']}#{disc['sourceId']}#{int(disc['revision']):06d}"}
         set_routing(store, monitor_id, disc, PARTITION_COLLECTED, PARTITION_COLLECTED)
+        index_route_jobs(store, monitor_id, disc, route, now)
         reopened += 1
     return reopened
 
@@ -3208,7 +3457,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                story_drafter: Callable[..., dict] = draft_publication_stories, embedding_key: str | None = None,
                publication_id: str | None = None, fan_out: Callable[[str], None] | None = None,
                suggest_queue: tuple[Any, str] | None = None, write: bool = False, predict=None, story_queue: tuple[Any, str] | None = None,
-               story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None) -> dict:
+               story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None,
+               job_id: str | None = None, plan_id: str | None = None) -> dict:
     now = time.time() if now is None else now
     owner, run_id = owner or uuid.uuid4().hex, run_id or uuid.uuid4().hex
     raw = store.get_router_config(monitor_id)
@@ -3217,6 +3467,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
     config = validate_router_config(raw)
     if not config["enabled"]:
         return {"monitorId": monitor_id, "runId": run_id, "status": "disabled"}
+    if plan_id is not None and (task != "monitor-stories" or publication_id is None):
+        return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "planId is only for one publication's monitor-stories task"}
     if task in FAN_OUT_TASKS and publication_id is None and fan_out is not None:
         # No publication named: this run only starts one run per publication that has the task on, each in its own invocation
         # (the whole time budget and its own lock). It takes no lock and does nothing itself.
@@ -3231,6 +3483,19 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         print(json.dumps({{"monitor-stories": "monitorStories", "research-assignments": "researchAssignments"}.get(task, "autoAccept"): "fanned-out", "monitorId": monitor_id, "publications": started}))
         return {"monitorId": monitor_id, "runId": run_id, "status": "fanned-out", "publications": started}
     lock_sk = CYCLOTRON_STATUS_LOCK_SK if task == "cyclotron-status" else ROUTER_LOCK_SK
+    if task == "doorbell":
+        # A Decision Ready bell delivers its one job. It takes no pass-wide lock, which a route pass or collector holds for minutes:
+        # the route's own claim (Router.route_claim) is what keeps it from a pass working on the same route.
+        if not job_id:
+            return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "the doorbell task needs a jobId"}
+        if cyclotron is None and config["mode"] == "live" and config.get("cyclotron") is not None:
+            cyclotron = (cyclotron_factory or (lambda c: CyclotronClient(c, sign=sigv4_signer(c, assume_invoker(c)))))(config)
+        router = Router(store, config, monitor_id=monitor_id, now=now, run_id=run_id, cyclotron=cyclotron,
+                        appsync=appsync, deliver=deliver, context_receipt=context_receipt, time_left=time_left,
+                        start_procedure=start_procedure, cognito=cognito, enricher=enricher, previewer=previewer)
+        rung = router.deliver_job(job_id)
+        router.settle_lab_backoff()
+        return {"monitorId": monitor_id, "runId": run_id, "counts": router.counts, **rung}
     if publication_id is not None:
         # One publication of a per-publication task (the daily monitor-stories, the hourly auto-accept): validated against the monitor's config, and
         # locked per publication so the runs of one monitor's publications (each up to the Lambda's 10 minutes) neither wait for each other nor hold up
@@ -3244,8 +3509,10 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         return {"monitorId": monitor_id, "runId": run_id, "status": "locked"}
     try:
         if task == "reopen-stale-finals":
-            return {"monitorId": monitor_id, "runId": run_id, "status": "complete", "reopened": reopen_stale_finals(store, monitor_id)}
-        if cyclotron is None and config["mode"] == "live" and config["decisions"] == "cyclotron":
+            return {"monitorId": monitor_id, "runId": run_id, "status": "complete", "reopened": reopen_stale_finals(store, monitor_id, now)}
+        if task == "backfill-job-pointers":
+            return {"monitorId": monitor_id, "runId": run_id, "status": "complete", **backfill_job_pointers(store, monitor_id, now)}
+        if cyclotron is None and config["mode"] == "live" and config.get("cyclotron") is not None:
             cyclotron = (cyclotron_factory or (lambda c: CyclotronClient(c, sign=sigv4_signer(c, assume_invoker(c)))))(config)
         if task == "cyclotron-status":
             # Its own task: no Router, no sweep, no feedback, no receipt, no lab-wide pause; the newsroom home page reads what it writes.
@@ -3262,7 +3529,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                    {"status": "skipped"} if task in ("feedback", "auto-accept", "monitor-stories", "research-assignments", "suggest-unchecked") else router.collect() if task == "collect" else router.sweep())
         feedback = {"status": "skipped"} if task in ("route", "collect", "email-references", "auto-accept", "monitor-stories", "research-assignments", "suggest-unchecked") else router.feedback()
         auto_accepted = router.auto_accept(publication_id) if task == "auto-accept" else {}   # its own task: the hourly schedule fans it out, one invocation per publication
-        monitor_stories = router.monitor_stories(publication_id) if task == "monitor-stories" else {}
+        monitor_stories = router.monitor_stories(publication_id, plan_id) if task == "monitor-stories" else {}
         suggest_unchecked = router.suggest_unchecked(publication_id, write) if task == "suggest-unchecked" else {}
         research_assignments = router.research_assignments(publication_id) if task == "research-assignments" else {}
         paused_until = router.settle_lab_backoff()
@@ -3273,6 +3540,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         if task == "research-assignments" and not any(row.get(key) for row in research_assignments.values() for key in ("ran", "failed", "expired", "leftOpen")) \
                 and not any(row.get("status") == "failed" for row in research_assignments.values()):
             return result   # an idle tick (nothing to run) writes no receipt: it would be 288 rows a day for each publication
+        if task == "collect" and result["status"] == "complete" and not any(router.counts.values()) and not result["errors"]:
+            return result   # a collect with no overdue job found nothing and changed nothing: it writes no receipt (the log line above still says so)
         store.put_receipt(monitor_id, {
             "pk": pk(monitor_id), "sk": f"ROUTERUN#{result['startedAt']}#{run_id}", "runId": run_id,
             "startedAt": result["startedAt"], "mode": config["mode"], "status": result["status"],
@@ -3285,7 +3554,28 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         store.release_router_lock(monitor_id, owner, sk=lock_sk)
 
 
-DOORBELL_MONITORS = ("hn", "huggingface", "ttab")   # monitors that may carry a CONFIG#router item
+ROSTER_FILE = "monitors.txt"   # infra/monitoring/router-config/monitors.txt, shipped in the router zip beside the router config files
+
+
+def monitor_roster() -> tuple[str, ...]:
+    """Every monitor that can hold a router config, held ones included: a held monitor with a cyclotron block still settles the jobs it posted, so its
+    bell must ring too. The list is a file the release ships (configuration, not code); a monitor with no stored config costs one key read."""
+    from .monitoring_router_config import config_directory
+
+    lines = (line.split("#")[0].strip() for line in (config_directory() / ROSTER_FILE).read_text().splitlines())
+    return tuple(line for line in lines if line)
+
+
+def held_settling_monitors(store) -> list[str]:
+    """The roster's monitors whose stored config is live, enabled and holds decisions with a cyclotron block: the ones with jobs left to settle."""
+    held = []
+    for monitor_id in monitor_roster():
+        raw = store.get_router_config(monitor_id) or {}
+        if raw.get("decisions") == "hold" and isinstance(raw.get("cyclotron"), dict) and raw.get("mode") == "live" and raw.get("enabled", True) is not False:
+            held.append(monitor_id)
+    return held
+
+
 DECISION_SOURCE, DECISION_DETAIL_TYPE = "cyclotron.lab", "Decision Ready"
 DECISION_FIELDS = ("accountId", "runId", "jobId", "requestId", "itemId")
 
@@ -3308,15 +3598,16 @@ def parse_decision_event(event: dict) -> dict | None:
     return detail
 
 
-def handle_decision_ready(store, event, collect: Callable[..., dict]) -> dict:
-    """A doorbell: the event carries no decision. Run the collect task for every monitor whose router config is
-    bound to the event's Account and run, then let `collect` fetch the answer with the signed GET as usual."""
+def handle_decision_ready(store, event, deliver: Callable[..., dict], monitors: tuple[str, ...] | None = None) -> dict:
+    """A doorbell: the event carries no decision, only the job that finished. For every monitor whose router config is bound to the event's
+    Account and run, `deliver(monitor_id, job_id)` finds the one route holding that job by its pointer and delivers just that route, polling the
+    lab with the signed GET as usual. A job no monitor points at is ignored with one log line."""
     detail = parse_decision_event(event) if isinstance(event, dict) else None
     if detail is None:
         print(json.dumps({"doorbell": "malformed"}))
         return {"status": "malformed", "collected": {}}
     collected, ignored = {}, 0
-    for monitor_id in DOORBELL_MONITORS:
+    for monitor_id in monitors if monitors is not None else monitor_roster():
         raw = store.get_router_config(monitor_id)
         cyclotron = (raw or {}).get("cyclotron") if isinstance((raw or {}).get("cyclotron"), dict) else None
         if cyclotron is None:
@@ -3325,13 +3616,13 @@ def handle_decision_ready(store, event, collect: Callable[..., dict]) -> dict:
             ignored += 1
             continue
         try:
-            collected[monitor_id] = collect(monitor_id, detail["jobId"]).get("status")
+            collected[monitor_id] = deliver(monitor_id, detail["jobId"]).get("status")
         except Exception as error:   # one monitor's failure must not stop the others or cause an EventBridge retry storm
             collected[monitor_id] = "error"
-            print(json.dumps({"doorbell": "collect_failed", "monitorId": monitor_id, "error": short(error)}))
-    status = "collected" if collected else "ignored"
+            print(json.dumps({"doorbell": "deliver_failed", "monitorId": monitor_id, "error": short(error)}))
+    status = "delivered" if any(value not in ("unknown_job", "settled") for value in collected.values()) else "ignored"
     print(json.dumps({"doorbell": status, "jobId": detail["jobId"], "requestId": detail["requestId"],
-                      "collected": collected, "ignoredMonitors": ignored}))
+                      "monitors": collected, "ignoredMonitors": ignored}))
     return {"status": status, "collected": collected, "ignoredMonitors": ignored}
 
 
@@ -3442,6 +3733,13 @@ def monitor_stories_spend_for(store, event: dict):
     return MonitorStoriesSpend.from_environment(store.table)
 
 
+def plan_follow_ups(result: dict, monitor_id: str) -> list[dict]:
+    """The invocations a monitor-stories run asks for: one for each publication whose plan the time stopped after it wrote steps (``continuePlan`` on its line). They start
+    after the run has released its lock, which is why the handler sends them and the run does not: a follow-up that arrived while its parent held the lock would find it ``locked``."""
+    return [{"task": "monitor-stories", "monitorId": monitor_id, "publicationId": pid, "planId": line["continuePlan"]}
+            for pid, line in (result.get("monitorStories") or {}).items() if isinstance(line, dict) and line.get("continuePlan")]
+
+
 def invoke_self(context, payload: dict) -> None:
     """Starts this function again, asynchronously, with `payload`. The function's own ARN comes from the Lambda context. The function's event
     invoke config sets zero async retries, so a publication run that fails is not repeated (the next day's fan-out, or a hand run, covers it);
@@ -3453,12 +3751,17 @@ def invoke_self(context, payload: dict) -> None:
 
 @request_meter.metered_handler("router")
 def handler(event, context):
-    """EventBridge Scheduler entry point. `{"task": "route"|"collect"|"feedback"|"monitor-stories"|"auto-accept"|"research-assignments"|"cyclotron-status"|"suggest-unchecked"}` limits the pass (operator debugging).
+    """EventBridge Scheduler entry point. `{"task": "route"|"collect"|"backfill-job-pointers"|"feedback"|"monitor-stories"|"auto-accept"|"research-assignments"|"cyclotron-status"|"suggest-unchecked"}` limits the pass (operator debugging).
+    `{"task": "collect", "heldMonitors": true}` starts one collect per held monitor with a cyclotron block (the settle-only schedule).
     `{"task": "monitor-stories"|"auto-accept"|"research-assignments", "monitorId": "hn", "publicationId": "anth-us"}` runs only that publication, with the whole time budget and its own lock;
     without a publicationId the task only fans out one such invocation per publication."""
     import boto3  # provided by the Lambda runtime
 
     event = event if isinstance(event, dict) else {}
+    if event.get("task") == "bookmark-intake":
+        from .announcements.bookmark_intake import run_bookmark_intake
+
+        return run_bookmark_intake(event, os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}"), make_appsync_client)
     store = RouterStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
     if is_story_queue_event(event):
         from .monitor_stories_spend import MonitorStoriesSpend
@@ -3472,22 +3775,35 @@ def handler(event, context):
     enricher = lambda_enricher()   # None unless the stack set ENRICHMENT_BUCKET
     from .reference_images import attach_preview
     if is_decision_event(event):
-        return handle_decision_ready(store, event, lambda monitor_id, job_id=None: run_router(
-            store, monitor_id, task="collect", time_left=remaining, cognito=cognito, start_procedure=starter,
-            rung_job_ids=[job_id], enricher=enricher, previewer=attach_preview))
+        return handle_decision_ready(store, event, lambda monitor_id, job_id: run_router(
+            store, monitor_id, task="doorbell", job_id=job_id, time_left=remaining, cognito=cognito, start_procedure=starter,
+            enricher=enricher, previewer=attach_preview))
     # The model key is read from SSM only for the daily monitor-stories task; every other invocation leaves it alone.
     story_transport = lambda_story_transport() if event.get("task") == "monitor-stories" and event.get("publicationId") else None   # the fan-out run drafts nothing
     embedding_key = lambda_openai_key() if event.get("task") == "monitor-stories" and event.get("publicationId") else None
     cap = event.get("maxDecisions")
+    if "planId" in event and not (isinstance(event["planId"], str) and event["planId"]):
+        raise ValueError("planId must be a plan's id")
     if "maxDecisions" in event and (not isinstance(cap, int) or isinstance(cap, bool) or cap < 1):
         raise ValueError("maxDecisions must be a positive integer")
+    if event.get("task") == "collect" and event.get("heldMonitors") is True:
+        # The held monitors' safety-net collect: one collect per held monitor that has a cyclotron block, each in its own invocation (own time budget and lock).
+        started = held_settling_monitors(store)
+        for monitor_id in started:
+            invoke_self(context, {"task": "collect", "monitorId": monitor_id})
+        print(json.dumps({"collect": "fanned-out", "monitors": started}))
+        return {"status": "fanned-out", "monitors": started}
     result = run_router(store, str(event.get("monitorId") or "hn"), task=event.get("task"), time_left=remaining, source_ids=event.get("sourceIds"),
                         cognito=cognito, start_procedure=starter, enricher=enricher, previewer=attach_preview, max_decisions=cap,
                         story_transport=story_transport, embedding_key=embedding_key,
                         hold_override=event.get("holdOverride") is False,
-                        publication_id=event.get("publicationId"),
+                        publication_id=event.get("publicationId"), plan_id=event.get("planId"),
                         suggest_queue=suggest_queue_from_environment(), story_queue=story_queue_from_environment() if event.get("task") == "monitor-stories" else None,
                         write=event.get("write") is True, monitor_stories_spend=monitor_stories_spend_for(store, event),
                         fan_out=lambda pid: invoke_self(context, {**event, "publicationId": pid}))   # only false lifts the hold, and only for this invocation
     print(json.dumps({k: v for k, v in result.items() if k != "errors"} | {"errors": result.get("errors", [])[:3]}))
+    follow_ups = plan_follow_ups(result, str(event.get("monitorId") or "hn"))
+    for payload in follow_ups:
+        invoke_self(context, payload)
+        print(json.dumps({"monitorStories": "continuing", "monitorId": payload["monitorId"], "publicationId": payload["publicationId"], "planId": payload["planId"]}))
     return {k: result.get(k) for k in ("runId", "status", "reopened", "mode", "stoppedBy", "counts", "feedback", "autoAccept", "monitorStories", "suggestUnchecked", "researchAssignments", "waitingForClassifier", "posted", "reason", "publications")}

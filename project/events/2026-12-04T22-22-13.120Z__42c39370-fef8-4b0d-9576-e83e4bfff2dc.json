@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "42c39370-fef8-4b0d-9576-e83e4bfff2dc",
+  "issue_id": "PPY-2345db7d-4e79-4329-88a7-7ad48c8e17bc",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-04T22:22:13.120Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "labels": {
+        "from": [],
+        "to": [
+          "always-on-agents"
+        ]
+      },
+      "parent": {
+        "from": null,
+        "to": "PPY-6505b3d6-bc1e-4d66-9c9d-3b80ea70a43b"
+      }
+    }
+  }
+}

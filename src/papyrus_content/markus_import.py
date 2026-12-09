@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .content_item_lifecycle import is_story_item_type
+from .story_provenance import media_change
 from .markus_renderer.build import slugify
 from .markus_renderer.content_markup import split_front_matter
 from .markus_renderer.derive import derive_body
@@ -553,7 +554,7 @@ def _superseded_note(planned: PlannedItem, existing: dict, client) -> str:
     return (
         f"{planned.source.relative_path}: matches {existing['id']}, a superseded version of {lineage_id} "
         f"(current version {current_id}); not written. Save a new version with "
-        f"`papyrus stories save-version --story {lineage_id}` instead."
+        f"`papyrus stories save-revision {lineage_id} --version-id <version-id>` instead."
     )
 
 
@@ -622,7 +623,7 @@ def _apply_item(planned: PlannedItem, client) -> None:
     if planned.media_changed:
         wanted_ids = set()
         for entry in planned.media:
-            client.upsert("MediaAsset", entry.row)
+            client.upsert("MediaAsset", media_change(entry.row))
             wanted_ids.add(entry.row["id"])
         for row in client.list_by_index("mediaAssetsByItemAndSortKey", item_id):
             if row["id"] not in wanted_ids:

@@ -61,11 +61,11 @@ Feature: A review stamp in a pod stays a claim after the load
     Given the pod is loaded
     And the pod file "slow-water.md" has "title: Slow water" replaced by "title: Slow water, slowly"
     And the pod's changes are committed
-    When I load the pod again with "papyrus pod load POD"
+    When I load the pod again with "papyrus pods load POD"
     Then the story for the note "slow-water.md" has 2 versions
     And the story for the note "slow-water.md" carries the pod key "reviewedBy" with the value "Ada Example"
     And the story for the note "slow-water.md" has no star rating in the newsroom
 
   Scenario: The load report says the review is a claim
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the pod report says "slow-water.md: review recorded as a claim, not verified; a person confirms it in the newsroom"

@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
+from .story_provenance import media_change
 from .content_item_lifecycle import CONTENT_ITEM_STAGES, head_stage_fields, require_content_item_stage
 from .machine_writes import apply_stamp
 from .ids import hash_short, safe_id
@@ -64,6 +65,13 @@ def story_versions(client, lineage_id: str) -> list[dict[str, Any]]:
     """Every saved version of the story, newest first."""
     rows = client.list_by_index("itemsByLineageAndVersion", lineage_id)
     return sorted(rows, key=lambda row: int(row.get("versionNumber") or 0), reverse=True)
+
+
+def working_rows(versions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The version rows a Story can be read and changed through: the one marked ``current``. A Story that was created and never saved has only its first version,
+    which ``create_story`` writes as ``draft``; that row is the working record until the first save makes a ``current`` one (the editor and ``current_story_version``
+    treat it the same way). A published Story's versions are all ``current`` or ``superseded``, so this never offers a draft beside a current version."""
+    return [row for row in versions if row.get("versionState") == "current"] or [row for row in versions if row.get("versionState") == "draft"]
 
 
 def _current_of(versions: list[dict[str, Any]]) -> dict[str, Any]:
@@ -179,11 +187,11 @@ def save_story_version(
 ) -> dict[str, Any]:
     """Records the next draft version of a story and marks the previous latest version superseded.
 
-    ``media_rows`` maps the new version's id to the ``MediaAsset`` rows to store on it (``stories save-version --images``).
+    ``media_rows`` maps the new version's id to the ``MediaAsset`` rows to store on it (``stories save-revision --images``).
     ``item_type`` gives the new version another Story type (the type is a field of the version, not of the lineage); the published version keeps the
     type it was published with, so the live address does not move until the new version is published.
     ``measurements`` (``story_measure.story_measurements``) are kept in the new version's metadata; a version saved without them has none, never the previous version's.
-    ``overrides`` replaces columns of the new row (``papyrus pod load`` sets the section this way); ``metadata_updates`` replaces keys of the new version's metadata.
+    ``overrides`` replaces columns of the new row (``papyrus pods load`` sets the section this way); ``metadata_updates`` replaces keys of the new version's metadata.
 
     When supplied, ``expected_current_id`` requires ``atomic_persist``. The hook must
     atomically check the exact lineage and current state, require the new ID to be
@@ -199,18 +207,18 @@ def save_story_version(
     if (expected_current_id is None) != (atomic_persist is None):
         raise ValueError("Expected current version and atomic persistence must be supplied together.")
     if expected_current_id is not None:
-        current = [row for row in versions if row.get("versionState") == "current"]
+        current = working_rows(versions)
         if len(current) != 1 or current[0]["id"] != expected_current_id:
             raise ValueError("stale_version: The current Story changed; reload it before saving.")
     next_number = max(int(row.get("versionNumber") or 1) for row in versions) + 1
     record_id = next_version_record_id(lineage_id, next_number, {row["id"] for row in versions})
     fields = ItemFields(
         type=require_story_type(item_type, "The Story type") if item_type and item_type != latest["type"] else latest["type"],
-        slug=latest["slug"],
+        slug=(overrides or {}).get("slug", latest["slug"]),
         section=(overrides or {}).get("section", latest.get("section")),
         front_matter_yaml=front_matter_yaml,
         body_markus=body_markus,
-        aliases=list(latest.get("aliases") or []),
+        aliases=list((overrides or {}).get("aliases", latest.get("aliases")) or []),
     )
     envelope = _derive_or_raise(fields.front_matter_yaml, fields.body_markus)
     columns = columns_from_front_matter(_load_front_matter(fields.front_matter_yaml))
@@ -249,6 +257,14 @@ def save_story_version(
         "versionPublishedBy": None,
         "type": fields.type,
     }
+    from .story_provenance import current_provenance
+    from uuid import uuid4
+
+    # A version can copy text and metadata from its predecessor; authorship belongs to this save.
+    record.pop("provenance", None)
+    record["operationId"] = str(uuid4())
+    if current_provenance() is not None:
+        record["provenance"] = current_provenance()
     if stage:
         record["stage"] = require_content_item_stage(stage)
     record.update(head_stage_fields(record))   # the new version is the head; the rows superseded below leave the head stage index
@@ -259,7 +275,7 @@ def save_story_version(
         client.create_record("Item", compact_dict(record))
     if not skip_media:
         for row in (media_rows(record_id) if media_rows else []):
-            client.upsert("MediaAsset", row)
+            client.upsert("MediaAsset", media_change(row))
         _carry_media_forward(client, record_id, envelope, fields.front_matter_yaml, versions)
     if atomic_persist is None:
         for row in versions:
@@ -327,7 +343,7 @@ def _carry_media_forward(client, new_item_id: str, envelope: dict[str, Any], fro
             row = {k: v for k, v in _without_server_fields(by_src[src]).items()}
             row["id"] = media_id_for(new_item_id, src)
             row["itemId"] = new_item_id
-            client.upsert("MediaAsset", row)
+            client.upsert("MediaAsset", media_change(row))
             pending.remove(src)
 
 
@@ -376,8 +392,12 @@ STAGE_MOVES_KEY = "stageMoves"
 MAX_STAGE_MOVES = 20
 
 
-def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason: str | None = None, now: str | None = None) -> dict[str, Any]:
-    """Moves a story to a board stage (the Item stage update a card move makes). The move is recorded on the Item version's metadata (``stageMoves``), never as a Message."""
+def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason: str | None = None, now: str | None = None,
+                     persist: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+    """Moves a story to a board stage (the Item stage update a card move makes). The move is recorded on the Item version's metadata (``stageMoves``), never as a Message.
+
+    ``persist`` receives the one update to write (the row's id and the changed fields) in place of ``client.update_record("Item", ...)``: the stories commands pass a
+    write that is conditional on the version and revision the caller read."""
     require_content_item_stage(stage)
     latest = latest_story_version(client, lineage_id)
     previous = latest.get("stage") or "idea"
@@ -387,9 +407,14 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
     # The stage changes in place on the version, so the version itself keeps who moved it, when and why (`stories show` lists them).
     metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
     moves = [move for move in metadata.get(STAGE_MOVES_KEY) or [] if isinstance(move, dict)]
-    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason})
+    from .story_provenance import version_authorship
+    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason, **version_authorship()})
     metadata[STAGE_MOVES_KEY] = moves[-MAX_STAGE_MOVES:]
-    client.update_record("Item", {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)})
+    update = {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)}
+    if persist is not None:
+        persist(update)
+    else:
+        client.update_record("Item", update)
     from .story_checklist import sync_quietly
 
     sync_quietly(client, lineage_id)   # a change: the checklist catches up with the template and the evidence
@@ -500,6 +525,9 @@ def link_reference_to_story(
         "metadata": json.dumps(metadata, sort_keys=True),
         "newsroomFeedKey": "story-references",
     }
+    from .reference_links import story_relationship_operation
+
+    record.update(story_relationship_operation(record["subjectKind"], record["objectKind"]))
     try:
         outcome = client.upsert("SemanticRelation", record)
     except Exception as error:  # noqa: BLE001 - only the one refusal below is answered; anything else is raised as it was
@@ -514,8 +542,8 @@ def link_reference_to_story(
 
 
 SET_STORY_REFERENCE_ROLE_MUTATION = """
-mutation SetStoryReferenceRole($relationId: ID!, $role: String!, $citationKey: String, $note: String) {
-  setStoryReferenceRole(relationId: $relationId, role: $role, citationKey: $citationKey, note: $note) {
+mutation SetStoryReferenceRole($relationId: ID!, $role: String!, $citationKey: String, $note: String, $provenance: StoryActorProvenanceInput, $operationId: String!) {
+  setStoryReferenceRole(relationId: $relationId, role: $role, citationKey: $citationKey, note: $note, provenance: $provenance, operationId: $operationId) {
     ok relationId role previousRole citationKey
   }
 }
@@ -532,7 +560,9 @@ def set_story_reference_role(client, relation_id: str, *, role: str, citation_ke
     The site stamps who changed it from the sign-in and refuses any relation that is not a Story source, so no other relation can be rewritten this way."""
     if role not in STORY_REFERENCE_ROLES:
         raise ValueError(f"role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
-    variables = {"relationId": relation_id, "role": role, "citationKey": citation_key, "note": note}
+    from .story_provenance import version_authorship
+
+    variables = {"relationId": relation_id, "role": role, "citationKey": citation_key, "note": note, **version_authorship()}
     try:
         data = client.graphql(SET_STORY_REFERENCE_ROLE_MUTATION, variables)
     except Exception as error:  # noqa: BLE001 - re-raised with the reason a site that predates the route gives

@@ -10,6 +10,7 @@ from typing import Any, Callable
 from papyrus_content.options import normalize_positive_integer, normalize_string, parse_boolean_option, parse_options
 from papyrus_content.record_helpers import to_aws_json
 
+from ..story_provenance import media_change
 from .config import SUPPORTED_VOICEOVER_PROVIDERS, THEMES, VideoConfig, load_video_config, resolve_video_config_path
 from .dsl import fetch_item_by_slug, resolve_dsl_for_render
 from .pipeline import (
@@ -149,7 +150,7 @@ def videos_seed(flags: list[str], *, client: Any = None, config: VideoConfig | N
     explicit_slug = normalize_string(options.get("slug"))
     slugs = [explicit_slug] if explicit_slug else list(video_config.lead_slugs)
     if not slugs:
-        raise ValueError("videos seed needs --slug <slug> or leadSlugs in the video config.")
+        raise ValueError("videos render-lead-stories needs --slug <slug> or leadSlugs in the video config.")
     themes = resolve_themes(parse_theme_option(options.get("theme")))
     jobs = parse_jobs_option(options.get("jobs"))
     from_article = parse_boolean_option(options.get("from-article"), False, "--from-article")
@@ -255,7 +256,7 @@ def attach_rendered_video(client: Any, store: Any, config: VideoConfig, slug: st
         "alt": f"Video for {headline}",
         "metadata": to_aws_json(metadata),
     }
-    action = client.upsert("MediaAsset", payload)
+    action = client.upsert("MediaAsset", media_change(payload))
     return {"ok": True, "slug": slug, "mediaAssetId": media_id, "media": action, "uploads": uploads}
 
 

@@ -1,0 +1,419 @@
+"""Illustrated X threads for Articles (features_backend/announcements/announcement-article-threads.feature, PPY-3a265b).
+
+The pieces are the real ones of the announcement specs (``announcements_steps``): the announce agent's worker with its X part, the records, the spend guard, the one account worker and the
+runner. What is stood in for is the world: the model (it answers a thread's schema with the thread a spec describes), the published page's pictures (the link guard answers with the pictures'
+descriptions), and Caducus's x channel (``fakes.FakeX``, which posts a thread one post at a time as the proposed Caducus contract says). No network, no AWS, and never a real post.
+"""
+from __future__ import annotations
+
+import hashlib
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+from behave import given, then, when
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+for entry in (REPO_ROOT / "src", Path(__file__).resolve().parent):
+    if str(entry) not in sys.path:
+        sys.path.insert(0, str(entry))
+
+from papyrus_content.announcements import actions, channel, edit_handlers, operations, post, records, thread  # noqa: E402
+from papyrus_content.announcements.delivery_versions import Versions  # noqa: E402
+from papyrus_content.announcements.link_guard import VerifiedShare  # noqa: E402
+from papyrus_content.announcements.x_account import AnnouncementError  # noqa: E402
+from papyrus_content.images.handlers import Caller  # noqa: E402
+
+from announcements_steps import (  # noqa: E402,F401  (the same world as the announcement specs)
+    ORIGIN, PRICES, NOW_ISO, announcement_of, mom, runner, save, services, story, wake, x_row, x_row_fresh,
+)
+
+MEDIA_PRICE = 0.005
+BODY = """## Secrets
+
+A system can keep a secret from itself.
+
+::image{src="assets/a/one.png" srcDark="assets/a/one.dark.png" alt="A box with a secret inside" caption="One box"}
+
+## Channels
+
+Information flows along channels.
+
+![Two boxes joined by an arrow](assets/a/two.png)
+![Two boxes joined by an arrow](assets/a/two.dark.png)
+
+## Layers
+
+Layers matter here.
+
+::image{src="assets/a/three.png" alt="Three layers" caption="Three layers"}
+"""
+LEAD = "A system can keep a secret from itself."
+POINTS = ["A box can hold a secret inside.", "Information flows along channels.", "Layers matter here."]
+SUMMARY = "Information flows along channels."
+CLOSING = "The full essay is here:"
+
+
+def thread_answer(*, summary_after=None, leave_out_last=False):
+    entries = [{"illustration": number, "text": text} for number, text in enumerate(POINTS)]
+    if leave_out_last:
+        entries = entries[:2]
+    if summary_after is not None:
+        entries.insert(summary_after + 1, {"illustration": -1, "text": SUMMARY})
+    return {"lead": LEAD, "entries": entries, "closing": CLOSING}
+
+
+def _capability(context):
+    """Whether the installed Caducus can post a thread, as every check of it asks (the settings checks, and the fake channel's own answer)."""
+    if getattr(context, "thread_patch", None) is None:
+        context.thread_caducus = True
+        # The Caducus that sends is the backend's: the function's own check (``actions``) and the X status it serves (``capabilities``) both read it. The caller never asks its own install.
+        context.thread_patch = patch.object(channel, "thread_supported", lambda: context.thread_caducus)
+        context.thread_patch_actions = patch.object(actions, "thread_supported", lambda: context.thread_caducus)
+        context.thread_patch.start()
+        context.thread_patch_actions.start()
+        context.add_cleanup(context.thread_patch.stop)
+        context.add_cleanup(context.thread_patch_actions.stop)
+    context.x.threads_supported = context.thread_caducus
+    context.functions.connected = {**context.functions.connected, "capabilities": channel.capabilities()}
+
+
+def _guard(context):
+    """The link guard's answer for a thread: the Story's page, and each picture the plan names with a description of its (stand-in) bytes."""
+    def guard(row, text):
+        plan = thread.plan_of(row)
+        media = tuple({"url": f"{ORIGIN}/m/{post_['media']['src'].split('/')[-1]}", "sha256": hashlib.sha256(post_["media"]["alt"].encode()).hexdigest(), "contentType": "image/png", "size": 1000}
+                      for post_ in (plan["posts"] if plan else []) if post_.get("media"))
+        return VerifiedShare(canonical_url=ORIGIN, image={"url": f"{ORIGIN}/share.jpg", "sha256": "0" * 64, "contentType": "image/jpeg", "size": 1000}, media=media)
+
+    context.link_guard = guard
+
+
+def _site(context, *, mode, threads, rules, connected=False):
+    mom(context, mode="dry_run")
+    changes = {"mode": mode, "rules": [{"storyTypes": rules, "sections": [], "minStars": 5}], "prices": {**PRICES, "mediaUpload": MEDIA_PRICE}}
+    if threads:
+        changes["articleThreads"] = True
+    context.functions.connected = {"connection": "connected", "accountId": "mom", "handle": "@mom_test", "scopes": ["tweet.write", "media.write"]}
+    _capability(context)
+    save(context, **changes)
+    context.thread_answer = thread_answer()
+    _guard(context)
+
+
+def _with_illustrations(context, stars=5, story_type="article", body=BODY):
+    story(context, stars=stars, story_type=story_type)
+    for table in (context.backend.items, context.backend.published):
+        for row in table.values():
+            if row.get("lineageId") == context.lineage:
+                row["bodyMarkus"] = body
+    wake(context)
+
+
+# --- givens -------------------------------------------------------------------------------------------------------------------------------------------
+
+
+@given("the site announces Articles and Posts rated 5 stars, in Dry run")
+def _plain_dry(context):
+    _site(context, mode="dry_run", threads=False, rules=["article", "post"])
+
+
+@given("the site announces Articles and Posts rated 5 stars as threads, in Dry run")
+def _threads_dry(context):
+    _site(context, mode="dry_run", threads=True, rules=["article", "post"])
+
+
+@given("the site announces Articles and Posts rated 5 stars as threads, with announcements On")
+def _threads_on(context):
+    _site(context, mode="on", threads=True, rules=["article", "post"])
+
+
+@given("the model drafts a thread with a text-only summary after the first picture")
+def _thread_with_summary(context):
+    context.thread_answer = thread_answer(summary_after=0)
+
+
+@given("the model drafts a thread that leaves out the last picture")
+def _thread_without_last(context):
+    context.thread_answer = thread_answer(leave_out_last=True)
+
+
+@given("Caducus cannot post a thread yet")
+def _cannot(context):
+    _capability(context)
+    context.thread_caducus = False
+    _capability(context)
+
+
+@given("the backend's Caducus can post a thread but this machine has no Caducus")
+def _backend_only(context):
+    _capability(context)
+    context.thread_caducus = False   # this machine's own answer
+    context.functions.connected = {**context.functions.connected, "capabilities": {"articleThreads": True, "nativeImageUpload": True}}   # the backend's, as its X status reports it
+
+
+@given("the backend's Caducus cannot post a thread but this machine has one")
+def _machine_only(context):
+    _capability(context)
+    context.thread_caducus = True
+    context.functions.connected = {**context.functions.connected, "capabilities": {"articleThreads": False, "nativeImageUpload": False}}
+
+
+@given("the backend's X status does not report what its Caducus can do")
+def _backend_silent(context):
+    _capability(context)
+    context.thread_caducus = True
+    context.functions.connected = {key: value for key, value in context.functions.connected.items() if key != "capabilities"}
+
+
+@given("the budget is ${amount} for the cycle")
+def _budget(context, amount):
+    save(context, budget=amount)
+
+
+@given("X will accept only {count:d} posts of it")
+def _accept_only(context, count):
+    context.thread_run = {"stop_after": count}
+
+
+@given("X gives no clear answer after {count:d} posts of it")
+def _no_clear_answer(context, count):
+    context.thread_run = {"stop_after": count, "ambiguous": True}
+
+
+@given("X accepts the rest")
+def _accepts_rest(context):
+    context.thread_run = {}
+
+
+@when("X accepts the rest")
+def _accepts_rest_when(context):
+    context.thread_run = {}
+
+
+@given("a person removes the second post from the Delivery's words")
+def _remove_post(context):
+    row = x_row_fresh(context)
+    posts = thread.split_posts(context.deliveries.text(row))
+    Versions(context.deliveries).save(row["id"], replaces=int(row["version"]), text=thread.join_posts([posts[0], *posts[2:]]), by="ellie", now=context.now)
+
+
+@given("the X Delivery reads \"{words}\"")
+def _reads_given(context, words):
+    from announcements_steps import words_of
+
+    assert words_of(x_row_fresh(context)) == words, (words_of(x_row_fresh(context)), x_row_fresh(context).get("blockedReason"))
+
+
+# --- whens --------------------------------------------------------------------------------------------------------------------------------------------
+
+
+@when("a 5-star Article with three illustrations is published")
+def _publish_article(context):
+    _with_illustrations(context)
+
+
+@given("a 5-star Article with three illustrations is published")
+def _publish_article_given(context):
+    _with_illustrations(context)
+
+
+@when("a 5-star Article whose last picture has no alt text is published")
+def _publish_no_alt(context):
+    _with_illustrations(context, body=BODY.replace('alt="Three layers" ', ""))
+
+
+@when("the owner turns threads on without a media-upload price")
+def _no_price(context):
+    try:
+        save(context, articleThreads=True, prices=PRICES)
+    except AnnouncementError as refused:
+        context.settings_refusal = refused
+
+
+@when("the owner turns threads on and announcements On")
+def _on_unsupported(context):
+    try:
+        save(context, articleThreads=True, mode="on", prices={**PRICES, "mediaUpload": MEDIA_PRICE})
+    except AnnouncementError as refused:
+        context.settings_refusal = refused
+
+
+@when("a person checks turning threads and announcements On")
+def _check_on(context):
+    context.settings_refusal, context.checked = None, None
+    try:
+        context.checked = operations.check_settings(services(context), {"articleThreads": True, "mode": "on", "prices": {**PRICES, "mediaUpload": MEDIA_PRICE}})
+    except AnnouncementError as refused:
+        context.settings_refusal = refused
+
+
+@when("a person retries the X Delivery")
+def _retry(context):
+    operations.retry_delivery(services(context), x_row(context)["id"], by="ellie")
+
+
+@when("a person reads the account and reconciles the {count:d} posts that are there")
+def _reconcile(context, count):
+    row = x_row_fresh(context)
+    confirmed = [post_["id"] for post_ in context.x.thread_posts][:count]
+    thread.reconcile(context.deliveries, row, confirmed, by="ellie", now=context.now)
+
+
+# --- thens --------------------------------------------------------------------------------------------------------------------------------------------
+
+
+@then("the announcement settings say Articles are not announced as threads")
+def _threads_off(context):
+    assert context.functions.read()["articleThreads"] is False
+
+
+@then("the announcement settings say Articles are announced as threads")
+def _threads_on_then(context):
+    assert context.functions.read()["articleThreads"] is True
+
+
+@then("the X Delivery is one post with no thread plan")
+def _single(context):
+    row = x_row_fresh(context)
+    assert thread.plan_of(row) is None and not thread.is_thread_text(context.deliveries.text(row)), context.deliveries.text(row)
+    assert context.deliveries.text(row).count("https://machines.example/") == 1
+
+
+def _plan(context):
+    plan = thread.plan_of(x_row_fresh(context))
+    assert plan is not None, "the X Delivery is not a thread"
+    return plan
+
+
+@then("the thread has these posts in order")
+def _posts_in_order(context):
+    plan = _plan(context)
+    words = thread.split_posts(context.deliveries.text(x_row_fresh(context)))
+    assert len(words) == len(context.table.rows) == len(plan["posts"]), (words, plan["posts"])
+    for row, entry in zip(context.table, plan["posts"]):
+        assert entry["kind"] == row["kind"], (entry, dict(row.items()))
+        media = entry.get("media")
+        assert (media["src"] if media else "") == row["picture"], entry
+        assert (media["alt"] if media else "") == row["alt text"], entry
+
+
+@then("the three pictures are distinct although the first and the second also have dark versions")
+def _distinct(context):
+    media = [entry["media"] for entry in _plan(context)["posts"] if entry.get("media")]
+    assert len(media) == 3 and len({item["src"] for item in media}) == 3
+    assert [item["srcDark"] for item in media] == ["assets/a/one.dark.png", "assets/a/two.dark.png", None]
+
+
+@then("the lead has no link and the thread has exactly one link, the Article's tagged utm_source=x, utm_medium=social and utm_campaign=announcement, in its last post")
+def _one_link(context):
+    words = thread.split_posts(context.deliveries.text(x_row_fresh(context)))
+    assert "http" not in words[0] and sum(part.count("http") for part in words) == 1
+    assert words[-1].endswith(f"https://machines.example/{context.lineage}?utm_source=x&utm_medium=social&utm_campaign=announcement"), words[-1]
+
+
+@then("every post of the thread weighs no more than {limit:d}")
+def _weights(context, limit):
+    assert all(post.weighted_length(part) <= limit for part in thread.split_posts(context.deliveries.text(x_row_fresh(context))))
+
+
+@then("the Delivery lists the checks structure, length, markup, media, cost, facts and thread as passed")
+def _checks(context):
+    checks = {check["name"]: check["passed"] for check in records.json_list(x_row_fresh(context)["checks"]) if check["name"] != "inputs"}
+    assert checks == {name: True for name in ("structure", "length", "markup", "media", "cost", "facts", "thread")}, checks
+
+
+@then("the preview of the X Delivery shows {count:d} posts and an estimated total cost of {total}")
+def _preview(context, count, total):
+    row = x_row_fresh(context)
+    caller = Caller(kind="person", subject="ellie", is_admin=False)
+    shown = edit_handlers.preview(context.backend, {"delivery": row["id"]}, caller, context.policy, context.files, now=context.now,
+                                  rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}).result
+    assert shown["rendering"]["thread"] and len(shown["rendering"]["posts"]) == count, shown["rendering"]
+    assert shown["plan"]["estimate"]["total"] == total and shown["plan"]["estimate"]["posts"] == count, shown["plan"]
+    assert shown["passed"] is True, shown
+
+
+@then("the check passes with Articles announced as threads and announcements On")
+def _check_passes(context):
+    assert context.settings_refusal is None, context.settings_refusal
+    assert context.checked["articleThreads"] is True and context.checked["mode"] == "on", context.checked
+
+
+@then('the settings are refused saying "{words}"')
+def _refused(context, words):
+    assert words in context.settings_refusal.message, context.settings_refusal.message
+
+
+@then('the X Delivery reads, starting with "{words}"')
+def _starts(context, words):
+    from announcements_steps import words_of
+
+    assert words_of(x_row_fresh(context)).startswith(words), words_of(x_row_fresh(context))
+
+
+def _thread_events(context):
+    return [event for event in context.x.events.values() if "thread" in event]
+
+
+@then("that event holds the thread's {count:d} posts in order, the last carrying the Article's link")
+def _event_posts(context, count):
+    (event,) = _thread_events(context)
+    assert [item["text"] for item in event["thread"]] == thread.split_posts(context.deliveries.text(x_row_fresh(context)))
+    assert len(event["thread"]) == count and event["url"] in event["thread"][-1]["text"] and event["after"] == []
+
+
+@then("the event describes three pictures, each with the bytes' SHA-256 and the alt text, and no post is made yet")
+def _event_pictures(context):
+    (event,) = _thread_events(context)
+    media = [item["media"] for item in event["thread"] if item["media"]]
+    assert len(media) == 3 and all(len(item["sha256"]) == 64 and item["alt"] and item["contentType"] == "image/png" for item in media)
+    assert context.x.thread_posts == []
+
+
+@then("Caducus made {count:d} posts, each a reply to the one before it")
+def _replies(context, count):
+    made = context.x.thread_posts
+    assert len(made) == count and made[0]["replyTo"] is None
+    assert all(made[i]["replyTo"] == made[i - 1]["id"] for i in range(1, count)), made
+
+
+@then("the X Delivery's attempt records the {count:d} posts confirmed")
+@given("the X Delivery's attempt records the {count:d} posts confirmed")
+def _records_posts(context, count):
+    assert len(thread.posted_before(x_row_fresh(context))) == count, x_row_fresh(context)["attempts"]
+
+
+@then("the second event was handed the {count:d} confirmed posts to continue after")
+def _second_event(context, count):
+    first, second = _thread_events(context)
+    assert first["after"] == [] and len(second["after"]) == count and second["after"] == [item["id"] for item in context.x.thread_posts][:count]
+
+
+@then("Caducus made {count:d} posts in all, none of them twice")
+def _none_twice(context, count):
+    made = context.x.thread_posts
+    assert len(made) == count, [item["text"] for item in made]
+    assert [item["text"] for item in made] == thread.split_posts(context.deliveries.text(x_row_fresh(context))), "the posts are the thread's, once each, in order"
+
+
+@then('a review request about the Delivery says "{words}"')
+def _delivery_flag(context, words):
+    from papyrus_content.announcements.attempts import flag_id
+    from papyrus_content.review_requests import get_review
+
+    request = get_review(context.backend, flag_id(x_row_fresh(context)["id"], thread.RECONCILE_CODE))
+    assert words in request["reason"] + " " + str(request.get("ask") or ""), request
+
+
+@then("the deliver side does not send it again")
+def _not_again(context):
+    before = list(context.x.submissions)
+    runner(context).send_due(context.now)
+    assert context.x.submissions == before
+
+
+@then("announcements are paused for the budget")
+def _paused_for_budget(context):
+    settings = context.functions.read()
+    assert settings["pause"]["paused"] is True and settings["pause"]["reason"] == "budget", settings["pause"]

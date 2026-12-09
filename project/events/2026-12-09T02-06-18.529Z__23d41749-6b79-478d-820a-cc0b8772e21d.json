@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "23d41749-6b79-478d-820a-cc0b8772e21d",
+  "issue_id": "PPY-2087e478-4251-415a-8059-060bf399328c",
+  "event_type": "state_transition",
+  "occurred_at": "2026-12-09T02:06:18.529Z",
+  "actor_id": "ryan",
+  "payload": {
+    "from_status": "open",
+    "to_status": "closed"
+  }
+}

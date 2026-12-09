@@ -3,7 +3,7 @@
   "title": "Persist restored CMS workflows through an injectable backend",
   "description": "Verify the actual restored CMS component paths. Add typed injectable persistence boundaries with an isolated local fixture backend, optimistic concurrency and failure handling. Keep live Amplify/auth and production data disconnected. Inventory every module integration and report exact remaining cloud requirements.",
   "type": "task",
-  "status": "backlog",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -310,11 +310,18 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile"
       }
+    },
+    {
+      "id": "6ce21d78-5f40-4562-b273-6f99bdb91bdd",
+      "author": "home",
+      "text": "Closed per Ryan 2026-12-08: stale October local prototype, dropped.",
+      "created_at": "2026-12-09T00:23:21.788990Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-15T02:35:53.309208Z",
-  "updated_at": "2026-10-20T18:43:07.395086Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:23:21.914746Z",
+  "closed_at": "2026-12-09T00:23:21.914703Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6.1-Sol",

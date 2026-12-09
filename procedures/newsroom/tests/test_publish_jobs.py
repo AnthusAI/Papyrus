@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fake_client import FakeAuthoringClient  # noqa: E402
 
+from papyrus_content.localize import auto  # noqa: E402
 from papyrus_content.projection.lease import ProjectionLeaseHeld  # noqa: E402
 from papyrus_content.projection.model import ProjectionReport  # noqa: E402
 from papyrus_content.projection.publish_jobs import DONE, QUEUED, RUNNING, STALE_SECONDS, PublishJobs  # noqa: E402
@@ -162,7 +163,7 @@ class AsynchronousPublishTest(LockTableCase):
             mock.patch.object(handler, "projection_context", side_effect=lambda client: fake_context(client, self.lease)),
             mock.patch.object(handler, "schedule_projection_task", side_effect=lambda task, reason: self.scheduled.append(task) or True),
             mock.patch.object(handler, "project", side_effect=self.project),
-            mock.patch.object(handler, "story_is_live"),
+            mock.patch("papyrus_content.localize.auto.request_translations", return_value={"requested": [], "reason": "a test"}),
         ]
         for patcher in self.patches:
             patcher.start()
@@ -245,7 +246,7 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertEqual(self.jobs_status("story-2")["state"], DONE)
 
     def test_the_status_follows_the_build_to_its_end(self) -> None:
-        published_story(self.client, "story-3", publish=False)   # a first publish: its follow-up work is asked for once the page is live
+        published_story(self.client, "story-3", publish=False)   # a first publish: the publish asks for its translations, the build does not
         answer = self.publish("story-3")
         self.assertEqual(self.status("story-3")["projection"]["state"], QUEUED)
         result = handler.handler({"projectionTask": self.scheduled[0]}, None)
@@ -254,7 +255,7 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertEqual(status["state"], DONE)
         self.assertEqual(status["jobId"], answer["projection"]["jobId"])
         self.assertEqual(status["itemPaths"], ["story-3/index.html"])
-        handler.story_is_live.assert_called_once()
+        self.assertEqual(auto.request_translations.call_count, 1)   # asked once, by the publish, not again by the build
 
     def test_a_build_that_finds_the_site_busy_leaves_the_story_queued_and_fails_for_a_retry(self) -> None:
         self.publish()
@@ -362,7 +363,7 @@ class CliWaitsForTheJobTest(unittest.TestCase):
         outcome, _client = self.trigger([{"ok": True, "projection": {"jobId": "job-1", "state": "running"}}], timeout="10", unpublished=True)
         self.assertIsNone(outcome["ok"])
         self.assertEqual(outcome["status"], "still-running")
-        self.assertIn("papyrus ops content unpublish --id story-1", outcome["retry"])
+        self.assertIn("papyrus stories unpublish --id story-1", outcome["retry"])
 
     def test_a_build_still_going_when_the_wait_ends_is_still_running_not_failed(self) -> None:
         from papyrus_content.publish_stages import projected_stage

@@ -22,7 +22,7 @@ Use the title/subtitle resolver when a new or existing Reference lacks usable
 display copy:
 
 ```bash
-poetry run papyrus references title-subtitle resolve \
+poetry run papyrus references resolve-subtitles resolve \
   --reference <reference-id> \
 
 ```
@@ -30,7 +30,7 @@ poetry run papyrus references title-subtitle resolve \
 Batch missing values:
 
 ```bash
-poetry run papyrus references title-subtitle batch \
+poetry run papyrus references resolve-subtitles batch \
   --corpus-key <corpus-key> \
   --status all \
   --only-missing true \
@@ -88,7 +88,7 @@ not zero.
 Manual quality setting does not require an LLM:
 
 ```bash
-poetry run papyrus references quality set \
+poetry run papyrus references curate-quality set \
   --reference <reference-id> \
   --rating 4 \
   --note "Strong source for context building." \
@@ -99,9 +99,9 @@ poetry run papyrus references quality set \
 Inspect quality:
 
 ```bash
-poetry run papyrus references quality get --reference <reference-id>
+poetry run papyrus references curate-quality get --reference <reference-id>
 
-poetry run papyrus references quality list \
+poetry run papyrus references curate-quality list \
   --corpus-key <corpus-key> \
   --min-rating 4
 ```
@@ -225,7 +225,7 @@ record `doctrineContextStatus = "not_used_manual_summary"`.
 Generate or dry-run a single summary:
 
 ```bash
-poetry run papyrus references summarize \
+poetry run papyrus references refresh-summary \
   --reference <reference-id> \
   --max-tokens 100 \
   --summary-text "Manual or externally generated summary."
@@ -234,7 +234,7 @@ poetry run papyrus references summarize \
 Apply the write:
 
 ```bash
-poetry run papyrus references summarize \
+poetry run papyrus references refresh-summary \
   --reference <reference-id> \
   --max-tokens 100 \
   --summary-text "Manual or externally generated summary." \
@@ -248,7 +248,7 @@ passing `--source-text-file` when local source text resolution is uncertain.
 Batch missing summaries:
 
 ```bash
-poetry run papyrus references summarize-batch \
+poetry run papyrus references summarize-corpus \
   --corpus-key <corpus-key> \
   --budgets 100,200,500 \
   --only-missing true \
@@ -260,7 +260,7 @@ Remove `--dry-run` only after reviewing the dry-run output.
 Read summaries already linked to a reference:
 
 ```bash
-poetry run papyrus references summaries \
+poetry run papyrus references show-summary \
   --reference <reference-id> \
   --max-tokens 100
 ```
@@ -291,7 +291,7 @@ available.
    valid and should be recorded directly:
 
    ```bash
-   poetry run papyrus references quality set \
+   poetry run papyrus references curate-quality set \
      --reference <reference-id> \
      --rating <1-5> \
      --note "<why this rating was chosen>" \
@@ -303,7 +303,7 @@ available.
    quality rubric, use the assessor instead:
 
    ```bash
-   poetry run papyrus references quality assess \
+   poetry run papyrus references curate-quality assess \
      --reference <reference-id> \
 
    ```
@@ -313,7 +313,7 @@ available.
    enough to justify richer downstream context:
 
    ```bash
-   poetry run papyrus references summarize-batch \
+   poetry run papyrus references summarize-corpus \
      --corpus-key <corpus-key> \
      --budgets 100,200,500 \
      --only-missing true \
@@ -327,7 +327,7 @@ available.
 
    ```bash
    AWS_PROFILE=<profile> AWS_REGION=<region> PYTHONPATH=src \
-     poetry run papyrus knowledge vector-index --action sync \
+     poetry run papyrus knowledge corpus update-vector-index --action sync \
      --corpus-id <corpus-id> \
      --max-references 25 \
      --dry-run
@@ -345,7 +345,7 @@ available.
   update fails or drift is suspected, run:
 
   ```bash
-  poetry run papyrus sections recount-summary
+  poetry run papyrus system content recount-newsroom-summary
   ```
 
 - Do not store raw source text in `Message.summary`, `Message` payloads, or

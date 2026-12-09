@@ -3,7 +3,7 @@
   "title": "Implement fail-closed artifact gates and coaching",
   "description": "# Implement fail-closed artifact gates and coaching\n\n## Purpose\n\nUse existing Kanbus policy guidance and lifecycle hooks to teach and enforce the editorial sequence for Slice 1.\n\n## Deliverables\n\n- Define the prerequisite artifact for every guarded transition.\n- Reject missing, empty, or invalid artifacts before the transition mutates state.\n- Emit actionable guidance that names the missing work and explains the editorial reason.\n- Give every coaching and blocking rule a stable identity suitable for evidence capture.\n- Preserve the current stage and all story files after a refusal.\n- Keep newsroom-specific file and front-matter validation in hooks rather than Kanbus core.\n\n## Implements\n\n- PPY-13bf6d: coaching and stage enforcement.\n- PPY-7625aa: gated revision recovery.\n\n## Verification\n\nExecutable scenarios demonstrate coaching, refusal, recovery, successful transition, and unchanged state after failure.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -15,10 +15,20 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "82e9cd77-14e6-45a1-a6b1-ec6b9cdb7aab",
+      "author": "home",
+      "text": "Done/superseded by papyrus pods and the always-on newsroom (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:28.104672Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-08-27T13:27:01.442762Z",
-  "updated_at": "2026-08-27T13:27:01.442762Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:28.223891Z",
+  "closed_at": "2026-12-09T00:14:28.223849Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
   "custom": {
     "project_label": "PPY",
     "source": "shared"

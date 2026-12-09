@@ -1,4 +1,4 @@
-"""papyrus stories lens-check and the deterministic lens checks (features_backend/stories/lens-check.feature). Nothing here calls a model or the network: the share picture is a fake."""
+"""papyrus stories check-lenses and the deterministic lens checks (features_backend/stories/lens-check.feature). Nothing here calls a model or the network: the share picture is a fake."""
 
 from __future__ import annotations
 
@@ -273,12 +273,12 @@ def run_command(context, flags: str) -> None:
     context.output, context.errors, context.reads = out.getvalue(), err.getvalue(), client.calls[before:]
 
 
-@when('I run "stories lens-check" with "{flags}"')
+@when('I run "stories check-lenses" with "{flags}"')
 def run_lens_check(context, flags):
     run_command(context, flags)
 
 
-@when('I run "stories lens-check" with "{flags}" and that web directory')
+@when('I run "stories check-lenses" with "{flags}" and that web directory')
 def run_lens_check_static(context, flags):
     run_command(context, f"{flags} {context.web_directory}")
 

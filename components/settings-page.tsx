@@ -6,6 +6,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SITE_BRAND, getForcedPresentation } from "../lib/site-brand";
 import { configureAmplifyClient } from "./amplify-client-provider";
+import { Unplug } from "lucide-react";
+import { MCP_CONNECTIONS_PATH } from "../lib/mcp/connections-link";
+import { useMcpConnectionsLink } from "./use-mcp-connections-link";
 import { PublicHandleField } from "./public-handle-field";
 import { loadReaderSessionSnapshot, type ReaderAuthSnapshot } from "./reader-auth-state";
 import {
@@ -36,6 +39,7 @@ export function SettingsPage() {
   const [publicHandle, setPublicHandle] = useState<string | null>(null);
   const [canSetPublicHandle, setCanSetPublicHandle] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const showConnections = useMcpConnectionsLink();
   const [authError, setAuthError] = useState<string | null>(null);
   const userEditedRef = useRef(false);
   const presentationLocked = Boolean(getForcedPresentation());
@@ -147,6 +151,7 @@ export function SettingsPage() {
               </button>
             ) : null}
           </p>
+          {authState.status === "signedIn" && showConnections ? <p className="settings-account__connections"><a href={MCP_CONNECTIONS_PATH}><Unplug aria-hidden="true" size={16} /> Agent connections</a></p> : null}
           {authError ? <p className="settings-account__error">{authError}</p> : null}
         </div>
         <div className="settings-status" data-settings-state={status.state} aria-live="polite">

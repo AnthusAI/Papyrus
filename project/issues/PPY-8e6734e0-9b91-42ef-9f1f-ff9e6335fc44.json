@@ -3,17 +3,25 @@
   "title": "Procedure tools for story work: save a story version, link a reference, read a story's editorial context",
   "description": "execute_tactus exposes reads, Assignment/Reference/MessageThread resources and reference notes, but not the story operations an analysis procedure needs: create a story, save a version with front matter and body (what papyrus stories save-version does), link a reference as consulted or cited, and move stage. Add them to the papyrus host module with the same rules the CLI applies.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-6f55cc96-c9a3-4dda-bb22-58eb6a875cae",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ef73ee84-b3e8-48c6-8a5a-5eaa57ada6e7",
+      "author": "home",
+      "text": "Done on develop: feat(procedures): ship Tactus tools in the package for story work and opinions (PPY-8e6734, PPY-6283c0) (0c89b3ea0).",
+      "created_at": "2026-12-08T21:31:02.560516Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-21T12:12:49.451629Z",
-  "updated_at": "2026-10-21T12:12:49.451663Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:02.683228Z",
+  "closed_at": "2026-12-08T21:31:02.683193Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

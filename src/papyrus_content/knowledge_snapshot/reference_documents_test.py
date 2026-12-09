@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 from . import commands
+from . import review_drivers_test as drivers
 from .commands_test import HUB_CORPUS, client, routed_story, run, snapshot_to, with_published_rows  # noqa: F401
 from .reference_documents import ReferenceText, biblicus_reference_id, export_reference_documents, load_reference_documents, read_documents_file
 
@@ -193,7 +194,7 @@ def test_an_entity_extracted_from_a_reference_document_is_a_mention_from_that_re
     run(commands.knowledge_publish_run, *flags)  # again: nothing is written twice
     assert len([row for row in corpus.rows["SemanticRelation"].values() if row["subjectKind"] == "reference"]) == 1
 
-    run(commands.knowledge_entities_accept, "--key", node["nodeKey"], "--actor", "ai")
+    run(drivers.knowledge_entities_accept, "--key", node["nodeKey"], "--actor", "ai")
     confirmed = json.loads(corpus.rows["SemanticRelation"][mention["id"]]["metadata"])
     assert confirmed["confirmed"] is True
 

@@ -1,4 +1,4 @@
-"""`papyrus automations list|show|runs|run` and `papyrus knowledge query` signed in: no AWS credentials, no boto3. Synthetic data."""
+"""`papyrus procedures list|show|list-runs|run` and `papyrus knowledge corpus query` signed in: no AWS credentials, no boto3. Synthetic data."""
 import json
 import sys
 from contextlib import redirect_stderr, redirect_stdout
@@ -12,7 +12,7 @@ from papyrus_content import automations as au
 from papyrus_content.automations import MonitoringReader
 from procedures.newsroom.tests.test_monitoring_view_cli import Env, FakeResponse, graphql_answer
 
-AUTOMATIONS = ("automations",)
+PROCEDURES = ("procedures",)
 
 
 def overview_for(*ids):
@@ -40,69 +40,73 @@ OVERVIEW = overview_for("distinctive.ttab")
 
 
 def run(env, monkeypatch, *argv):
-    return env.run(list(argv), monkeypatch, group=AUTOMATIONS)
+    code, out, err = env.run(list(argv), monkeypatch, group=PROCEDURES)
+    return code, out, "\n".join(line for line in err.splitlines() if not line.startswith("papyrus requests:")) + ("\n" if err.endswith("\n") and err.strip() != "" and not err.splitlines()[-1].startswith("papyrus requests:") else "")
 
 
-def test_list_asks_the_site_with_the_signed_in_token_and_prints_the_automation(env, monkeypatch):
+def test_list_asks_the_site_with_the_signed_in_token_and_prints_the_procedure(env, monkeypatch):
     code, out, err = run(env, monkeypatch, "list")
     assert code == 0 and err == ""
     method, body, headers = env.requests[0]
     assert "automationOverview" in body["query"] and body["variables"] == {"automationId": None}
     assert headers["Authorization"] and not [name for name in headers if name.lower().startswith("x-amz")]
-    assert "distinctive.ttab" in out and "monitor" in out
+    row = json.loads(out)["procedures"][0]
+    assert row["id"] == "distinctive.ttab" and row["trigger"] == "monitor" and row["enabled"] is True
     assert not any(name.startswith("boto") for name in sys.modules if sys.modules[name] is not None)
 
 
-def test_show_names_one_automation_and_the_router_link(env, monkeypatch):
-    code, out, _ = run(env, monkeypatch, "show", "--id", "distinctive.ttab")
-    assert code == 0 and "title\tAutomation distinctive.ttab" in out and "router\t" in out
+def test_show_names_one_procedure_and_the_router_link(env, monkeypatch):
+    code, out, _ = run(env, monkeypatch, "show", "distinctive.ttab")
+    procedure = json.loads(out)["procedure"]
+    assert code == 0 and procedure["title"] == "Automation distinctive.ttab" and procedure["link"] is not None and "runs" not in procedure
     assert env.requests[0][1]["variables"] == {"automationId": "distinctive.ttab"}
 
 
-def test_runs_prints_each_run_and_the_cost_line(env, monkeypatch):
-    code, out, _ = run(env, monkeypatch, "runs", "--id", "distinctive.ttab")
-    assert code == 0 and "run-1" in out and "cost\t" in out
+def test_list_runs_prints_each_run_with_its_cost(env, monkeypatch):
+    code, out, _ = run(env, monkeypatch, "list-runs", "distinctive.ttab")
+    runs = json.loads(out)["runs"]
+    assert code == 0 and runs[0]["sourceId"] == "97752246-EXA_26" and runs[0]["triggerStatus"] == "started" and "costNote" in runs[0]
 
 
-def test_runs_limit_cuts_the_list_and_a_longer_one_is_refused(env, monkeypatch):
-    code, out, _ = run(env, monkeypatch, "runs", "--id", "distinctive.ttab", "--limit", "1")
-    assert code == 0 and len([line for line in out.splitlines() if line.startswith("run\t")]) == 1
+def test_list_runs_limit_cuts_the_list_and_a_longer_one_is_refused(env, monkeypatch):
+    code, out, _ = run(env, monkeypatch, "list-runs", "distinctive.ttab", "--limit", "1")
+    assert code == 0 and len(json.loads(out)["runs"]) == 1
     count = len(env.requests)
-    code, _, err = run(env, monkeypatch, "runs", "--id", "distinctive.ttab", "--limit", "500")
-    assert code == 2 and len(err.strip().splitlines()) == 1 and "--limit above" in err and len(env.requests) == count
+    code, _, err = run(env, monkeypatch, "list-runs", "distinctive.ttab", "--limit", "500")
+    assert code == 2 and "--limit must be a whole number from 1 to 10" in err and len(env.requests) == count
 
 
-def test_json_prints_the_site_response_with_the_ok_envelope(env, monkeypatch):
+def test_json_prints_the_result_in_the_ok_envelope(env, monkeypatch):
     code, out, _ = run(env, monkeypatch, "list", "--json")
     printed = json.loads(out)
-    assert code == 0 and printed["ok"] is True and printed["command"] == "automations list" and printed["automations"][0]["id"] == "distinctive.ttab"
+    assert code == 0 and printed["ok"] is True and printed["result"]["procedures"][0]["id"] == "distinctive.ttab"
 
 
-def test_an_unknown_automation_and_a_missing_id_are_one_line(env, monkeypatch):
+def test_an_unknown_procedure_and_a_missing_id_are_one_line(env, monkeypatch):
     env.answer = lambda request: FakeResponse(200, json.dumps({"data": {"automationOverview": json.dumps({"state": "empty", "automations": [], "monitoring": "ready"})}}))
-    code, _, err = run(env, monkeypatch, "show", "--id", "nope")
-    assert code == 2 and err.strip() == "automation nope does not exist."
-    code, _, err = run(env, monkeypatch, "runs")
-    assert code == 2 and "needs --id" in err
+    code, _, err = run(env, monkeypatch, "show", "nope")
+    assert code == 1 and err.splitlines()[0] == "Procedure 'nope' was not found."
+    code, _, err = run(env, monkeypatch, "list-runs")
+    assert code == 2 and "Missing <id>." in err
 
 
-def test_runs_without_the_monitoring_table_is_refused(env, monkeypatch):
+def test_list_runs_without_the_monitoring_table_is_refused(env, monkeypatch):
     env.answer = lambda request: FakeResponse(200, json.dumps({"data": {"automationOverview": json.dumps({**OVERVIEW, "monitoring": "not_configured"})}}))
-    code, _, err = run(env, monkeypatch, "runs", "--id", "distinctive.ttab")
-    assert code == 2 and "monitoring table" in err
+    code, _, err = run(env, monkeypatch, "list-runs", "distinctive.ttab")
+    assert code == 1 and "monitoring table" in err
 
 
 def test_run_sends_the_input_to_run_automation_and_never_touches_lambda(env, monkeypatch):
     env.answer = graphql_answer("runAutomation", {"state": "started", "automationId": "distinctive.ttab", "requestedBy": "editor@example.test", "key": "MANUAL#x"})
-    code, out, err = run(env, monkeypatch, "run", "--id", "distinctive.ttab", "--input", '{"proceeding": "1"}')
-    assert code == 0 and err == "" and "started" in out and "MANUAL#x" in out
+    code, out, err = run(env, monkeypatch, "run", "distinctive.ttab", "--input", '{"proceeding": "1"}')
+    assert code == 0 and err == "" and json.loads(out)["state"] == "started" and "MANUAL#x" in out
     body = env.requests[0][1]
     assert "runAutomation" in body["query"] and body["variables"] == {"automationId": "distinctive.ttab", "input": '{"proceeding": "1"}'}
 
 
-def test_run_dry_run_is_refused_with_nothing_sent(env, monkeypatch):
-    code, out, err = run(env, monkeypatch, "run", "--id", "distinctive.ttab", "--dry-run")
-    assert code == 2 and out == "" and "--dry-run is not available" in err and len(err.strip().splitlines()) == 1 and env.requests == []
+def test_run_dry_run_is_for_the_operator_lane_and_sends_nothing(env, monkeypatch):
+    code, out, err = run(env, monkeypatch, "run", "distinctive.ttab", "--dry-run")
+    assert code == 1 and out == "" and "dryRun" in err and "papyrus --auth iam procedures run --dry-run" in err and env.requests == []
 
 
 @pytest.mark.parametrize("answer, words", [
@@ -112,14 +116,14 @@ def test_run_dry_run_is_refused_with_nothing_sent(env, monkeypatch):
 ])
 def test_run_refusals_from_the_site_are_one_line(env, monkeypatch, answer, words):
     env.answer = graphql_answer("runAutomation", answer)
-    code, out, err = run(env, monkeypatch, "run", "--id", "distinctive.ttab")
-    assert code == 2 and out == "" and len(err.strip().splitlines()) == 1 and words in err
+    code, out, err = run(env, monkeypatch, "run", "distinctive.ttab")
+    assert code == 1 and out == "" and words in err and len(err.strip().splitlines()) == 2   # the message, then the usage line
 
 
 def test_a_user_who_is_not_an_editor_is_refused_on_list(env, monkeypatch):
     env.answer = lambda request: FakeResponse(200, json.dumps({"data": None, "errors": [{"message": "Not Authorized", "errorType": "Unauthorized"}]}))
     code, out, err = run(env, monkeypatch, "list")
-    assert code == 2 and out == "" and "editors and admins" in err and len(err.strip().splitlines()) == 1
+    assert code == 1 and out == "" and "editors and admins" in err
 
 
 def test_signed_out_with_no_lane_named_refuses_and_names_login_and_the_operator_lane(tmp_path, monkeypatch):
@@ -144,13 +148,14 @@ def test_signed_out_with_the_iam_lane_named_keeps_the_operator_path(tmp_path, mo
             run_command("list", [])
 
 
-# --- papyrus knowledge query ---------------------------------------------------------------------------------
+# --- papyrus knowledge corpus query ---------------------------------------------------------------------------------
 
 RESULT = {"context": {"text": "synthetic context"}, "debug": {}, "provenance": {}}
 
 
 def knowledge(env, monkeypatch, *argv):
     from papyrus import cli
+    import papyrus_knowledge_query.cli  # noqa: F401 - loaded before the patches, so it binds the real IAM signer
     for name in [m for m in sys.modules if m == "boto3" or m == "botocore" or m.startswith(("boto3.", "botocore."))]:
         monkeypatch.delitem(sys.modules, name)
     monkeypatch.setitem(sys.modules, "boto3", None)
@@ -179,7 +184,7 @@ def knowledge(env, monkeypatch, *argv):
          patch("papyrus_knowledge_query.cli.urllib.request.urlopen", fake_urlopen), \
          redirect_stdout(out), redirect_stderr(err):
         try:
-            code = cli.main(["knowledge", "query", *argv])
+            code = cli.main(["knowledge", "corpus", "query", *argv])
         except SystemExit as stop:
             code = stop.code
     return code, out.getvalue(), err.getvalue(), seen

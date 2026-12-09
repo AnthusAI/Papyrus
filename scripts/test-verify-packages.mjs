@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderCodeHashDocument } from "../amplify/functions/shared/render-code-hash.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const verifier = path.resolve(here, "../packages/verify-packages.mjs");
@@ -26,6 +27,12 @@ function buildFixture(root, { omit, requiresDist }) {
   for (const file of baseFiles.filter((f) => f !== omit)) {
     fs.mkdirSync(path.dirname(path.join(packageRoot, file)), { recursive: true });
     fs.writeFileSync(path.join(packageRoot, file), "");
+  }
+  // A real tarball ships the render-code hash of the checkout it was staged from (packages/papyrus/scripts/stage.mjs).
+  const renderHashFile = "amplify/functions/content-actions/render-code-hash.json";
+  if (omit !== renderHashFile) {
+    fs.mkdirSync(path.dirname(path.join(packageRoot, renderHashFile)), { recursive: true });
+    fs.writeFileSync(path.join(packageRoot, renderHashFile), renderCodeHashDocument(path.resolve(here, "..")));
   }
   fs.writeFileSync(
     path.join(packageRoot, "package.json"),
@@ -60,5 +67,6 @@ function expectFailure(label, options, expectedText) {
   }
 }
 
+expectFailure("missing render-code hash is rejected", { omit: "amplify/functions/content-actions/render-code-hash.json", requiresDist: "PyYAML>=6" }, "render-code-hash.json");
 expectFailure("missing src/backend.js is rejected", { omit: "src/backend.js", requiresDist: "PyYAML>=6" }, "src/backend.js");
 expectFailure("file:// requirement in wheel METADATA is rejected", { omit: null, requiresDist: "tactus @ file:///x" }, "non-registry");

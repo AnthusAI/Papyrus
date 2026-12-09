@@ -136,10 +136,12 @@ assert.deepEqual(resolveSiteBackendFeatureFlags(undefined, allOff, newSiteMain),
   cliRemoteLogin: false,
   cliOnFederationClient: false,
   mcp: false,
+  mcpRenewableStaff: false,
+  agents: true,
 });
 assert.deepEqual(
   resolveSiteBackendFeatureFlags(undefined, { ...allOff, PAPYRUS_ENABLE_INBOUND_EMAIL: "true", PAPYRUS_ENABLE_STORAGE_BACKUPS: "1" }, newSiteMain),
-  { consoleResponder: false, inboundEmail: true, slack: false, storageBackups: true, cliRemoteLogin: false, cliOnFederationClient: false, mcp: false },
+  { consoleResponder: false, inboundEmail: true, slack: false, storageBackups: true, cliRemoteLogin: false, cliOnFederationClient: false, mcp: false, mcpRenewableStaff: false, agents: true },
 );
 assert.equal(
   resolveSiteBackendFeatureFlags({ inboundEmail: false }, { PAPYRUS_ENABLE_INBOUND_EMAIL: "true" }, newSiteMain).inboundEmail,
@@ -152,8 +154,8 @@ assert.equal(defaultsNewSite.storageBackups, false);
 assert.equal(defaultsNewSite.slack, false);
 const defaultsLegacy = resolveSiteBackendFeatureFlags(undefined, {}, legacyMain);
 for (const defaults of [defaultsNewSite, defaultsLegacy]) {
-  assert.deepEqual(defaults, { consoleResponder: false, inboundEmail: false, slack: false, storageBackups: false, cliRemoteLogin: false, cliOnFederationClient: false, mcp: false },
-    "every optional feature is off when nothing says otherwise, for every site");
+  assert.deepEqual(defaults, { consoleResponder: false, inboundEmail: false, slack: false, storageBackups: false, cliRemoteLogin: false, cliOnFederationClient: false, mcp: false, mcpRenewableStaff: false, agents: true },
+    "every optional feature is off when nothing says otherwise, for every site; agents, which every existing site has, are on");
 }
 assert.equal(resolveSiteBackendFeatureFlags(undefined, { PAPYRUS_ENABLE_CONSOLE_RESPONDER: "true" }, newSiteMain).consoleResponder, true, "and on when the site says so");
 

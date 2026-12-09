@@ -1,10 +1,10 @@
-"""``papyrus knowledge run undo|restore``: take back everything one knowledge run wrote, as one step (PPY-5b5a5d).
+"""``papyrus knowledge runs undo|restore``: take back everything one knowledge run wrote, as one step (PPY-5b5a5d).
 
 ``undo --run-id ID`` plans which Items run ``ID`` created (``machine_writes.py``), unpublishes the live ones and moves them all to the
 ``retired`` stage. It is a dry run unless ``--apply`` is passed: unlike most mutation commands of this CLI, it writes nothing by default.
 Nothing is deleted. ``restore --run-id ID`` puts the Items back in the stage they had (a page that was live comes back as a draft).
 
-``--live-out FILE`` (with ``--apply``) writes the ids of the Item rows whose pages were live, the list ``papyrus ops content project
+``--live-out FILE`` (with ``--apply``) writes the ids of the Item rows whose pages were live, the list ``papyrus system pages project
 --unpublished-items FILE`` needs to remove those pages from the site: a bulk projection never deletes the pages of an unpublished Item.
 """
 
@@ -59,11 +59,11 @@ def knowledge_run_undo(flags: list[str]) -> None:
     if not plan.items:
         print("knowledge\trun-undo\tnothing\tno Item records this run as its creator")
     elif not apply:
-        print("knowledge\trun-undo\tapply\tskipped\tpass --apply to write; `papyrus knowledge run restore` reverses it", file=sys.stdout)
+        print("knowledge\trun-undo\tapply\tskipped\tpass --apply to write; `papyrus knowledge runs restore` reverses it", file=sys.stdout)
     else:
         print(f"knowledge\trun-undo\tdone\tretired {done['retired']}\tunpublished {done['unpublished']}")
         if plan.live and not live_out:
-            print("knowledge\trun-undo\tnote\tpass --live-out FILE, then `papyrus ops content project --unpublished-items FILE`, to remove the pages from the site")
+            print("knowledge\trun-undo\tnote\tpass --live-out FILE, then `papyrus system pages project --unpublished-items FILE`, to remove the pages from the site")
 
 
 def knowledge_run_restore(flags: list[str]) -> None:

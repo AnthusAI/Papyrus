@@ -492,3 +492,30 @@ def console_marks_are_lucide(context):
     source = MARKS_FILE.read_text(encoding="utf-8")
     imported = set(re.findall(r"\b([A-Z][A-Za-z0-9]+)\b", re.search(r"import \{([^}]*)\} from \"lucide-react\"", source, re.DOTALL).group(1)))
     assert set(_console_marks().values()) <= imported, set(_console_marks().values()) - imported
+
+
+# --- the effort on a Delivery (PPY-9c6b89) -----------------------------------------------------------------------------------------------------------
+
+
+@then('the line for "{channel:L}" "{account:L}" shows the edit window "{words:L}" with the mark "{mark:L}" until "{until:L}"')
+def line_window(context, channel, account, words, mark, until):
+    editing = _line(context, channel, account)["editing"]
+    assert (editing["words"], editing["mark"], editing["until"]) == (words, mark, until), editing
+
+
+@then('the line for "{channel:L}" "{account:L}" shows the edit window "{words:L}" with the mark "{mark:L}" until no time')
+def line_window_no_time(context, channel, account, words, mark):
+    editing = _line(context, channel, account)["editing"]
+    assert (editing["words"], editing["mark"], editing["until"]) == (words, mark, None), editing
+
+
+@then('the line for "{channel:L}" "{account:L}" shows the last editor "{words:L}" at version {number:d}')
+def line_editor(context, channel, account, words, number):
+    editor = _line(context, channel, account)["lastEditor"]
+    assert editor and (editor["words"], editor["version"]) == (words, number), editor
+
+
+@then('the line for "{channel:L}" "{account:L}" shows "{words:L}" with the mark "{mark:L}"')
+def line_touched(context, channel, account, words, mark):
+    touched = _line(context, channel, account)["humanTouched"]
+    assert (touched["words"], touched["mark"]) == (words, mark), touched

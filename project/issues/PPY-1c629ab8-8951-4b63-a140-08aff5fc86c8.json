@@ -1,0 +1,38 @@
+{
+  "id": "PPY-1c629ab8-8951-4b63-a140-08aff5fc86c8",
+  "title": "09 · Expose both Spime modes through the standard Markus template",
+  "description": "Extend the existing standard projector directive and Python hook paths with the same current-story component. Test summary/detailed modes, locale, no-history and non-story contexts, static rendering and opting in on a second generic site. Ensure cached/projected outputs refresh when visible history changes.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-fc07f4ca-80b0-44e5-bf1f-e7b2b2d48736",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-a82df4d2-23d1-4213-8294-49b8fb9856eb",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-3a2fea40-c04b-45b5-92a2-8933139a4642",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-08T17:22:40.687496Z",
+  "updated_at": "2026-12-09T01:04:51.560871Z",
+  "closed_at": "2026-12-09T01:04:51.560850Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

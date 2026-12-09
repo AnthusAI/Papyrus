@@ -16,7 +16,7 @@ An article video is the article in video form: the same argument adapted for the
 ## Pipeline stages
 
 1. Author `editorial.video.scenes` on the article `Item` (or let the fallback structure generate one).
-2. `papyrus videos seed --dry-run` (or `render --probe-only`) to check the config, the scripts and the key without rendering.
+2. `papyrus videos render-lead-stories --dry-run` (or `render --probe-only`) to check the config, the scripts and the key without rendering.
 3. `papyrus videos render --article <slug>` renders dark and light MP4s into the configured output directory.
 4. Inspect a frame (not black, components visible) and measure the duration with `ffprobe`.
 5. `papyrus videos attach --article <slug>`, then publish the item so the video reaches the reader.

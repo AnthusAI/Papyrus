@@ -848,7 +848,7 @@ def research_multi(
     if not is_multi_assignment(assignment, meta):
         raise ValueError(
             f"Assignment {assignment_id} is not {MULTI_ASSIGNMENT_TYPE}. "
-            f"Create one with: papyrus research create --type {MULTI_ASSIGNMENT_TYPE} --title ..."
+            f"Create one with: papyrus assignments create <story> --kind research --type {MULTI_ASSIGNMENT_TYPE} --title ..."
         )
     research_mode = normalize_research_mode(options.get("research-mode") or meta.get("researchMode") or "source_discovery")
     corpus_key = normalize_string(options.get("corpus-key")) or normalize_string(meta.get("corpusKey")) or _own_corpus_key(client)

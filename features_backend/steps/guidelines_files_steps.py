@@ -1,4 +1,4 @@
-"""The guideline file form and papyrus guidelines check (features_backend/guidelines/guidelines-files.feature). Files in a temporary folder; the network is closed."""
+"""The guideline file form and papyrus guidelines check-files (features_backend/guidelines/guidelines-files.feature). Files in a temporary folder; the network is closed."""
 from __future__ import annotations
 
 import contextlib
@@ -19,7 +19,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content.guidelines import cli as guidelines_cli  # noqa: E402
+from papyrus_content import grammar_cli  # noqa: E402
 from papyrus_content.guidelines import files as guideline_files  # noqa: E402
 
 ID = "https://example.org/id/{name}"
@@ -132,8 +132,10 @@ def _check(context, *flags):
         raise AssertionError("the offline check opened a network connection")
 
     with patch.object(socket.socket, "connect", closed), patch("papyrus_content.graphql_authoring.create_authoring_client", side_effect=closed), contextlib.redirect_stdout(out):
-        context.status = guidelines_cli.command(["check", "--dir", str(_folder(context)), *flags, str(context.gl_target)], stdout=out)
+        context.status = grammar_cli.run(["guidelines", "check-files", str(_folder(context)), str(context.gl_target), *flags, "--json"], client=object(), out=out, err=io.StringIO())
     context.answer = json.loads(out.getvalue())
+    if context.answer["ok"]:   # the command's own answer: the checks' result, and whether an error guideline found something
+        context.answer = {"ok": context.answer["result"]["ok"], "op": "guidelines_check", "result": context.answer["result"], "warnings": []}
 
 
 @when("the file is checked offline with the network closed")
@@ -143,7 +145,7 @@ def step_check(context):
 
 @when('the file is checked offline for the scope "{scope}"')
 def step_check_scope(context, scope):
-    _check(context, "--scope", scope)
+    _check(context, "--scopes", scope)
 
 
 @when('the file is checked offline in the language "{language}"')
@@ -226,8 +228,7 @@ def step_no_finding(context, name):
 
 @then('the command refuses the guidelines, names "{key}" and exits with status {status:d}')
 def step_refuses(context, key, status):
-    problems = context.answer["error"]["details"]["problems"]
-    assert context.status == status and context.answer["error"]["code"] == "invalid_input" and any(p["key"] == key for p in problems), context.answer
+    assert context.status == status and context.answer["error"]["code"] == "invalid_argument" and key in context.answer["error"]["message"], context.answer
 
 
 @then("nothing was checked")
@@ -235,17 +236,17 @@ def step_unchecked(context):
     assert "result" not in context.answer
 
 
-@when('an agent runs "papyrus guidelines check --help" with no site and no sign-in')
+@when('an agent runs "papyrus guidelines check-files --help" with no site and no sign-in')
 def step_help(context):
     from papyrus import cli
 
     opened = []
     out, err = io.StringIO(), io.StringIO()
-    environment = {name: value for name, value in os.environ.items() if not name.startswith(("PAPYRUS_", "AWS_"))}
+    environment = {name: value for name, value in os.environ.items() if name == "PAPYRUS_PROVENANCE" or not name.startswith(("PAPYRUS_", "AWS_"))}
     with patch.dict(os.environ, environment, clear=True), patch("papyrus_content.graphql_authoring.create_authoring_client", side_effect=lambda *a, **k: opened.append(1)), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            context.status = cli.main(["guidelines", "check", "--help"])
+            context.status = cli.main(["guidelines", "check-files", "--help"])
         except SystemExit as stop:
             context.status = int(stop.code or 0)
     context.help_output, context.opened = out.getvalue(), opened
@@ -253,4 +254,4 @@ def step_help(context):
 
 @then('the printed usage shows "{flag}" and says it is read only')
 def step_help_text(context, flag):
-    assert context.status == 0 and flag in context.help_output and "read only" in context.help_output, context.help_output
+    assert context.status == 0 and flag in context.help_output and "Reads only" in context.help_output, context.help_output

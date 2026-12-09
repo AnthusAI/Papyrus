@@ -74,7 +74,7 @@ export type TodayOverdue = {
   shown: string;
 };
 
-export type TodayActionKind = "answer" | "open" | "settle" | "acknowledge" | "wake_now";
+export type TodayActionKind = "answer" | "open" | "settle" | "acknowledge" | "wake_now" | "stop";
 
 /** The one action beside an item. `available: false` means the operation is not there yet; `note` says what it does, or what does it meanwhile. */
 export type TodayAction = {
@@ -104,6 +104,26 @@ export type TodayReview = {
   /** The deadline in the site's time zone. */
   deadlineLocal: string | null;
   action: TodayAction;
+};
+
+/** A Delivery under soft approval that goes at its time on its own unless a person stops it, under "Going out unless you stop it" (src/papyrus_content/today_attention.py `going_out`).
+ *  Its one action is Stop: the operation `announcements_withdraw`, which stops what has not gone. */
+export type TodayGoingOut = {
+  kind: "going_out";
+  id: string;
+  announcementId: string;
+  channel: string;
+  accountId: string;
+  story: { lineageId: string | null; title: string | null };
+  goesAt: string;
+  /** When it goes, in the site's time zone. */
+  goesLocal: string | null;
+  lockAt: string | null;
+  lockLocal: string | null;
+  mark: string;
+  /** For example "X post for Explainable Journalism goes at 12:01 PM unless you stop it". */
+  words: string;
+  action: TodayAction & { kind: "stop"; deliveryId: string };
 };
 
 /** A run on the attention list: Outcome unknown (Settle) or a failure nobody has acknowledged (Acknowledge). */
@@ -152,6 +172,8 @@ export type TodayOverview = {
   start: string;
   end: string;
   waiting: TodayReview[];
+  /** Deliveries that go on their own unless a person stops them (absent from an older site's answer). */
+  goingOut?: TodayGoingOut[];
   attention: TodayAttentionEntry[];
   due: TodayDue[];
   overdue: TodayOverdue[];
@@ -251,6 +273,21 @@ export type AcknowledgeResult =
 /** The overview with one run taken off Needs attention: what the page shows once a run is acknowledged or settled, before the next read. */
 export function withoutAttentionRun(overview: TodayOverview, runId: string): TodayOverview {
   return { ...overview, attention: overview.attention.filter((entry) => !(entry.kind === "run" && entry.id === runId)) };
+}
+
+/** What stopping a Delivery answered, in words beside a mark: stopped, or refused with why. Nothing was stopped when it was refused. */
+export type StopDeliveryOutcome = { state: "stopped"; words: string } | { state: "refused"; words: string };
+
+export function stopRefusedText(code: string, message?: string | null): string {
+  if (message) return message;
+  if (code === "forbidden" || code === "not_authorized") return "Only editors and admins stop an announcement. Nothing was stopped.";
+  if (code === "not_found") return "That announcement is no longer there. Nothing was stopped.";
+  return "It could not be stopped right now. Nothing was stopped; try again in a minute.";
+}
+
+/** The overview without one Delivery that was stopped: what the page shows once Stop answers, before the next read. */
+export function withoutGoingOut(overview: TodayOverview, deliveryId: string): TodayOverview {
+  return { ...overview, goingOut: (overview.goingOut ?? []).filter((entry) => entry.id !== deliveryId) };
 }
 
 /** What Wake now on an Overdue record answered (the operation `agents_wake_overdue`, src/papyrus_content/overdue.py `wake_now`). */

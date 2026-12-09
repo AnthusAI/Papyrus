@@ -36,6 +36,15 @@ Feature: An announcement is posted through Caducus's x channel and recorded, onc
     And the fake X server holds 1 post
     And every request to the fake X server carried the account's access token
 
+  Scenario: A sent X Delivery records the post's address on the attempt and the Delivery
+    Given the mode is On
+    And a 5-star Article is published
+    And the deliver side sends the X Delivery
+    When the x queue runs
+    And the deliver side reads what Caducus recorded
+    Then the X Delivery's result address is the post's address at X
+    And the Delivery's last attempt names the post id and the post's address
+
   Scenario: Sending the same Delivery again posts once
     Given the mode is On
     And a 5-star Article is published
@@ -101,6 +110,28 @@ Feature: An announcement is posted through Caducus's x channel and recorded, onc
     Then the fake X server holds 0 posts
     And the X Delivery's history says it was withdrawn by "ada"
     And the X Delivery's cost is 0.210
+
+  Scenario: A hashtag's recent posts are counted through Caducus and charged to the budget
+    Given X says 1200 posts used "#NewsroomAI" in the last 7 days
+    When the site counts the recent posts of "#NewsroomAI" through its X channel
+    Then the site is told 1200
+    And the fake X server was asked to count once
+    And the account's spend this cycle is $0.005
+    And every request to the fake X server carried the account's access token
+
+  Scenario: A paused site counts nothing
+    Given announcements are paused
+    When the site counts the recent posts of "#NewsroomAI" through its X channel
+    Then the count is refused saying "paused"
+    And the fake X server holds 0 posts
+    And the fake X server was not asked to count
+    And the account's spend this cycle is $0
+
+  Scenario: A refusal by X is reported and costs nothing
+    Given X refuses the next post with "Forbidden"
+    When the site counts the recent posts of "#NewsroomAI" through its X channel
+    Then the count is refused saying "403 Forbidden"
+    And the account's spend this cycle is $0
 
   Scenario: An announcement for an account that is not the connected one is refused
     When Caducus is handed an announcement for an account that is not the connected one

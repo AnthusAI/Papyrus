@@ -32,6 +32,7 @@ class TactusToolsModuleTests(unittest.TestCase):
             [
                 "execute_tactus",
                 "papyrus_announce_story",
+                "papyrus_assemble_issue",
                 "papyrus_check_story_version",
                 "papyrus_copy_edit_story_version",
                 "papyrus_create_story",

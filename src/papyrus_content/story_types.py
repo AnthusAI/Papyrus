@@ -70,6 +70,25 @@ def read_projection_settings(static_directory: Path | None) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path is not None and path.is_file() else {}
 
 
+def offered_story_types(static_directory: Path | None = None) -> tuple[str, ...]:
+    """The Story types the site offers, from the ``projection.json`` in ``static_directory``, in ``PAPYRUS_SITE_STATIC_DIR`` or in ``./web``; no types when none is found."""
+    directory = static_directory
+    if directory is None:
+        configured = (os.environ.get(SITE_STATIC_DIRECTORY_ENV) or "").strip()
+        directory = Path(configured) if configured else (Path("web") if Path("web/projection.json").is_file() else None)
+    return story_types_from_mapping(read_projection_settings(directory)).offered if directory is not None else ()
+
+
+def checked_story_type(raw: object, static_directory: Path | None = None) -> str:
+    """The ``--type`` of a command, checked: a lowercase Story type name that is not a system type and, when the site's own list is known (see ``offered_story_types``),
+    one of the types the site offers. With no list the name is accepted: it is never guessed against nothing."""
+    name = require_story_type(raw, "--type")
+    offered = offered_story_types(static_directory)
+    if offered and name not in offered:
+        raise ValueError(f"--type {name!r} is not one of this site's Story types ({', '.join(offered)}).")
+    return name
+
+
 def site_story_types(environ: Mapping[str, str] | None = None) -> StoryTypes:
     """The site's Story types: from the ``projection.json`` in ``PAPYRUS_SITE_STATIC_DIR``, or no types and no default when there is none."""
     environment = os.environ if environ is None else environ

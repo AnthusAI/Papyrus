@@ -3,7 +3,7 @@
   "title": "Write 404.html with the right headers natively",
   "description": "The renderer writes 404.html with the projection's default headers, so bin/fix_404_headers.py has to rewrite it (text/html, no Cache-Control) after every full render, because CloudFront serves it through the error-response path. Write it correctly in the first place and retire the script. Done: check-404 passes right after a render with no follow-up step.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile"
       }
+    },
+    {
+      "id": "2d5603ae-4ec5-41c3-884a-5eb909249a64",
+      "author": "home",
+      "text": "Done on develop: feat(projection): post-deploy render with drift check, native 404 headers (PPY-65689b, PPY-14d542) (#204) (7cfffa174).",
+      "created_at": "2026-12-08T21:31:03.060932Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-13T23:09:08.223983Z",
-  "updated_at": "2026-10-20T14:02:43.072781Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:03.183334Z",
+  "closed_at": "2026-12-08T21:31:03.183299Z",
   "right_now_summary": "The renderer still writes 404.html with wrong headers, so a cleanup script is needed after each full render.",
   "right_now_updated_at": "2026-10-13T23:09:10.248463Z",
   "custom": {

@@ -11,7 +11,7 @@ import { applySiteCostTags } from "./cost-attribution";
 import { addSharedStackDeny } from "./shared-stack-deny";
 import { PERMISSIONS_BOUNDARY_ENV, addPermissionsBoundary } from "./permissions-boundary";
 import { SCOPED_BUILD_ROLE_GRANTS_POLICY_ID, buildRoleDescription, buildRoleManagedPolicies, resolveBuildRoleKind, scopedBuildRoleStatements } from "./build-role";
-import { AmplifyAppShellSiteConfig, PROSPECTUS_PAPYRUS_SITE_ROUTES, ReaderCustomHeaderRule, hasCmsApp, hasReceiptGate, resolveGithubStatusTokenParameterName, isStagingEnabled, resolveRedirectSubDomainPrefix, resolveCmsHostName, resolveSiteOrigin, githubOidcSubjects, resolveGithubRepository, resolveProspectusAccountsEndpoint, resolveProspectusSessionSealingParameterName, resolveReaderPollSecretParameterName, resolveRevalidateSecretParameterName, resolveStackName, resolveStagingDomainName, resolveChatStackName, chatExportName, CHAT_EXPORTED_RESOURCES, CHAT_ENVIRONMENT_NAMES, CHAT_PRIVATE_ASSISTANT_ID, CHAT_PRIVATE_ASSISTANT_NAME, resolveStoragePreviewPrefix, resolveBuildTimeoutMinutes, hostedZoneIdFromEnvironment, HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE } from "./site-config";
+import { AmplifyAppShellSiteConfig, PROSPECTUS_PAPYRUS_SITE_ROUTES, ReaderCustomHeaderRule, hasCmsApp, hasReceiptGate, resolveCiReceiptSource, resolveCiReceiptsPath, resolveGithubStatusTokenParameterName, isStagingEnabled, resolveRedirectSubDomainPrefix, resolveCmsHostName, resolveSiteOrigin, githubOidcSubjects, resolveGithubRepository, resolveProspectusAccountsEndpoint, resolveProspectusSessionSealingParameterName, resolveReaderPollSecretParameterName, resolveRevalidateSecretParameterName, resolveStackName, resolveStagingDomainName, resolveChatStackName, chatExportName, CHAT_EXPORTED_RESOURCES, CHAT_ENVIRONMENT_NAMES, CHAT_PRIVATE_ASSISTANT_ID, CHAT_PRIVATE_ASSISTANT_NAME, resolveStoragePreviewPrefix, resolveBuildTimeoutMinutes, hostedZoneIdFromEnvironment, HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE } from "./site-config";
 
 function environmentVariables(variables: Record<string, string>): amplify.CfnBranch.EnvironmentVariableProperty[] {
   return Object.entries(variables).map(([name, value]) => ({ name, value }));
@@ -92,6 +92,23 @@ function repositoryConnectionProperties(config: AmplifyAppShellSiteConfig): { re
  */
 function addCiReceiptGate(scope: Construct, config: AmplifyAppShellSiteConfig, buildServiceRole: iam.Role): void {
   if (!hasReceiptGate(config)) return;
+  if (resolveCiReceiptSource(config) === "aws-ssm") {
+    // No stored secret: `leftblock ci` writes each receipt as `<path>/<sha>` with the operator's own credentials and the
+    // build may only read them. Nothing else is created.
+    buildServiceRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: "ReadCiReceipts",
+        actions: ["ssm:GetParameter"],
+        resources: [Stack.of(scope).formatArn({
+          service: "ssm",
+          resource: "parameter",
+          resourceName: `${resolveCiReceiptsPath(config).slice(1)}/*`,
+          arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+        })],
+      }),
+    );
+    return;
+  }
   const token = (scope.node.tryFindChild("GithubStatusTokenParameter") as SecureStringParameter | undefined)
     ?? new SecureStringParameter(scope, "GithubStatusTokenParameter", {
       parameterName: resolveGithubStatusTokenParameterName(config),
@@ -314,6 +331,17 @@ export class AmplifyAppShellStack extends Stack {
         ...(config.cms.cliRemoteLogin
           ? { PAPYRUS_ENABLE_CLI_REMOTE_LOGIN: "true", PAPYRUS_CLI_INVOKER_ROLE_ARN: computeRole.roleArn }
           : {}),
+        ...(config.cms.mcp?.enabled
+          ? {
+              PAPYRUS_ENABLE_MCP: "true",
+              PAPYRUS_MCP_INVOKER_ROLE_ARN: computeRole.roleArn,
+              PAPYRUS_MCP_OAUTH_CLIENTS: JSON.stringify(config.cms.mcp.oauthClients),
+              ...(config.cms.mcp.apps ? { PAPYRUS_MCP_APPS: "true" } : {}),
+              ...(config.cms.mcp.referenceSingleTenant ? { PAPYRUS_MCP_REFERENCE_SINGLE_TENANT: "true" } : {}),
+              ...(config.cms.mcp.renewableStaff ? { PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF: "true" } : {}),
+              ...(config.cms.mcp.splitReader ? { PAPYRUS_MCP_SPLIT_READER: "true" } : {}),
+            }
+          : {}),
         ...(config.cms.cliOnFederationClient ? { PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT: "true" } : {}),
         ...(config.cms.alarmTopicArn ? { PAPYRUS_ALARM_TOPIC_ARN: config.cms.alarmTopicArn } : {}),
         ...(revalidateSecretParameterName ? { PAPYRUS_REVALIDATE_SECRET_PARAMETER: revalidateSecretParameterName } : {}),
@@ -404,7 +432,7 @@ export class AmplifyAppShellStack extends Stack {
       // A separate policy, not the role's own, because the grants name the app and the app names the role.
       new iam.Policy(this, SCOPED_BUILD_ROLE_GRANTS_POLICY_ID, {
         roles: [cmsServiceRole],
-        statements: [...scopedBuildRoleStatements(this, config), ...this.authoringStatements(config, cmsApp.attrAppId, amplifyAppIds)],
+        statements: [...scopedBuildRoleStatements(this, config, cmsApp.attrAppId), ...this.authoringStatements(config, cmsApp.attrAppId, amplifyAppIds)],
       });
     }
 

@@ -1,4 +1,4 @@
-"""``papyrus cyclotron export-priming``: a publication's editor labels as JSON Lines for a Cyclotron's priming import.
+"""``papyrus system cyclotron export-priming``: a publication's editor labels as JSON Lines for a Cyclotron's priming import.
 
 Read-only. Two sources, one row per item, in the lab's priming import shape (docs/cyclotron-priming.md, "Exporting a
 publication's labels"):
@@ -27,6 +27,7 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
 from typing import Any
 
+from . import run_bodies
 from .graphql_authoring import create_authoring_client
 from .monitoring_router import WORKER_ACTOR, human_actor
 from .options import normalize_string, parse_options
@@ -181,7 +182,8 @@ def ttab_rows(client, publication: str, references: list[Mapping[str, Any]], rea
     keys = set(ttab_procedure_keys(client, publication))
     # Each procedure's runs are one indexed read, found through the definitions of its key; the whole run table is never listed.
     definition_ids = sorted({str(definition["id"]) for key in keys for definition in client.list_by_index("procedureDefinitionsByKey", key)})
-    runs = sorted((run for procedure_id in definition_ids for run in client.list_by_index("procedureRunsByProcedure", procedure_id)
+    # A run's output and input are its stored body: read for the completed runs of these procedures, and a run with none stops the export, naming it.
+    runs = sorted((run_bodies.with_body(client, run) for procedure_id in definition_ids for run in client.list_by_index("procedureRunsByProcedure", procedure_id)
                    if run.get("procedureKey") in keys and run.get("runStatus") == "completed"),
                   key=lambda run: str(run.get("requestedAt") or ""))
     latest_run_of_story: dict[str, Mapping[str, Any]] = {}
@@ -267,11 +269,11 @@ def s3_extracted_text_reader() -> BodyReader:
 
 
 def cyclotron_export_priming(flags: list[str]) -> None:
-    """papyrus cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]"""
+    """papyrus system cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]"""
     options = parse_options(flags)
     publication, corpus_key = normalize_string(options.get("publication")), normalize_string(options.get("corpus-key"))
     if not publication or not corpus_key:
-        raise ValueError("Usage: papyrus cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]")
+        raise ValueError("Usage: papyrus system cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]")
     out = normalize_string(options.get("out"))
     client, _ = create_authoring_client()
     rows, skipped = export_priming(client, publication, corpus_key, include_unlabeled=bool(options.get("include-unlabeled")),

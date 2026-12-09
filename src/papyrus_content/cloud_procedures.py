@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .env import PAPYRUS_ROOT, resolve_corpora_file
-from . import run_attention, run_outcomes, wake_keys
+from . import run_attention, run_bodies, run_outcomes, wake_keys
 from .graphql_authoring import PapyrusGraphQLAuthoringClient
 
 REQUIRED_PROCEDURES_CONFIG_PATH = resolve_corpora_file("corpora/papyrus-required-procedures.json")
@@ -62,8 +62,6 @@ UPDATE_PROCEDURE_RUN_MUTATION = """
       runStatus
       outcome
       outcomeReason
-      output
-      error
     }
   }
 """
@@ -211,8 +209,10 @@ def cloud_procedure_tactus_command(source_path: Path, input_payload: dict[str, A
 
 
 def update_cloud_procedure_run_record(client: PapyrusGraphQLAuthoringClient, payload: dict[str, Any]) -> dict[str, Any]:
-    output = payload.get("output")
-    error = payload.get("error")
+    # The run's output and error are its stored body, not fields of the row (PPY-8b131e). The body goes first, so a row never says a run finished without it.
+    finished = {name: payload[name] for name in ("output", "error") if name in payload}
+    if finished:
+        run_bodies.update_run_body(client, payload["id"], finished, now=payload.get("finishedAt") or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
     data = client.graphql(
         UPDATE_PROCEDURE_RUN_MUTATION,
         {
@@ -232,8 +232,6 @@ def update_cloud_procedure_run_record(client: PapyrusGraphQLAuthoringClient, pay
                 "finishedAt": payload.get("finishedAt"),
                 "resultSummary": payload.get("resultSummary"),
                 "errorSummary": payload.get("errorSummary"),
-                "output": None if output is None else json.dumps(output),
-                "error": None if error is None else json.dumps(error),
                 "attempt": payload.get("attempt"),
                 # A run that needs a person (failed, or outcome unknown) joins the sparse attention index (PPY-577310).
                 **run_attention.attention_fields(payload["outcome"], payload.get("finishedAt")),

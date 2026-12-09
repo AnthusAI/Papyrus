@@ -55,9 +55,9 @@ Feature: The CLI runs as the signed-in person by default and never picks AWS cre
     Then it refuses with a message that names "papyrus --auth iam"
 
   Scenario: The leading flags combine in either order and leave the command's own flags alone
-    When the command line is "--auth iam --site a.anth.us home-page snapshot --auth user"
+    When the command line is "--auth iam --site a.anth.us system pages write-home-page-snapshot --auth user"
     Then the lane is "iam" and the site is "a.anth.us"
-    And the command that runs is "home-page snapshot --auth user"
+    And the command that runs is "system pages write-home-page-snapshot --auth user"
 
   Scenario: Knowledge query with no sign-in refuses instead of running the local engine
     When a knowledge query runs with execution "auto"

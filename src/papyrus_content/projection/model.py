@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .spimes import PublicStorySpime
 
 from .site_relations import EMPTY as EMPTY_RELATIONS, SiteRelations
 
@@ -55,6 +59,8 @@ class SiteIndex:
     story_stars: Mapping[str, int] = field(default_factory=dict)
     #: The published Stories' ``based_on`` Reference addresses and concept links, read when the index was (``site_relations.py``).
     relations: SiteRelations = EMPTY_RELATIONS
+    #: Loads an authorized reader view on demand for templates that display the history.
+    load_spime: Callable[[ItemSummary], PublicStorySpime | None] | None = None
 
 
 @dataclass

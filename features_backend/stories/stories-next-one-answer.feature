@@ -1,11 +1,21 @@
 @checklist-gate
-Feature: "papyrus stories next" gives one answer about what remains
-  The Story's stored checklist is the record of what was done, so "papyrus stories next" reads every step's state from it.
+Feature: "papyrus stories next-steps" gives one answer about what remains
+  The Story's stored checklist is the record of what was done, so "papyrus stories next-steps" reads every step's state from it.
   The records (the research packet, the outline, the draft, the copy-edit check) only add a hint where they differ; they never
   contradict a step's state. A review lens or the copy edit that was recorded done against an earlier version of the Story is
   shown as stale, with the version it was recorded against, and it still remains until it is recorded again for the current
   version. One list says what remains, and its count always agrees with the checklist progress.
 
+  Scenario: The next-steps command shows a review recorded against an earlier version as stale
+    Given a Story at the "copywriting" stage
+    And the Story's checklist exists
+    And the review step "review_people" is done with the note "Read as a reader would."
+    And a new version of the Story is saved
+    When I run "stories next-steps" with "story-1"
+    Then the procedure output has a "step" line for "review_people" showing "stale"
+
+  # The scenarios below read the full view of the procedure (the stored checklist beside the records) from the library that builds it: the grammar's
+  # next-steps answers an editor's compact view and does not print the remaining, lens, version and hint rows.
   Scenario: Step rows agree with the stored items when the records cannot prove a manual step
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
@@ -15,7 +25,7 @@ Feature: "papyrus stories next" gives one answer about what remains
     And the review step "review_social" is done with the note "Card title is clear."
     And the review step "concepts" is done with the note "Tagged: Surveillance."
     And the review step "related_content" is done with the note "Linked one story."
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "step" line for "review_people" showing "done"
     And the procedure output has a "step" line for "review_social" showing "done"
     And the procedure output has a "step" line for "concepts" showing "done"
@@ -29,7 +39,7 @@ Feature: "papyrus stories next" gives one answer about what remains
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "status" line reading "blocked"
     And the "remaining" lines are in order "direction, research, outline, fact_check, copy_edit, review_reader_agents, review_search, review_social, concepts, related_content, illustration, publish"
     And the "status" line counts as many as there are "remaining" lines
@@ -41,7 +51,7 @@ Feature: "papyrus stories next" gives one answer about what remains
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And a new version of the Story is saved
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "step" line for "review_people" showing "stale"
     And the procedure output has a "version" line for "review_people" saying "STALE: recorded against v1, story is now v2"
     And the procedure output has a "remaining" line for "review_people"
@@ -54,7 +64,7 @@ Feature: "papyrus stories next" gives one answer about what remains
     And the Story's checklist exists
     And the checklist item "review_search" is marked "skipped" by the person "Ryan" with the reason "Not for search"
     And a new version of the Story is saved
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "step" line for "review_search" showing "skipped"
     And the procedure output has a "version" line for "review_search" saying "carried: skipped on v1"
     And the procedure output has no "remaining" line for "review_search"
@@ -64,11 +74,11 @@ Feature: "papyrus stories next" gives one answer about what remains
     And the Story's checklist exists
     And the checklist item "copy_edit" is marked "done" by the person "Ryan" with the reason "Checked v1"
     And a new version of the Story is saved
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "step" line for "copy_edit" showing "stale"
     And the procedure output has a "version" line for "copy_edit" saying "STALE: recorded against v1, story is now v2"
     When a finished check of the current version with no violation passes
-    And I run "stories next" with "--story story-1"
+    And the full procedure view of the Story is read
     Then the procedure output has a "step" line for "copy_edit" showing "done"
     And the procedure output has a "version" line for "copy_edit" saying "the records prove it for v2"
     And the procedure output has no "remaining" line for "copy_edit"
@@ -78,8 +88,8 @@ Feature: "papyrus stories next" gives one answer about what remains
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And a new version of the Story is saved
-    When I run "stories step" with "--story story-1 --step review_people --state done --note 'Read v2 again.' --actor-label Editor"
-    And I run "stories next" with "--story story-1"
+    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read v2 again.'"
+    And the full procedure view of the Story is read
     Then the procedure output has a "step" line for "review_people" showing "done"
     And the procedure output has a "version" line for "review_people" saying "recorded against v2"
     And the procedure output has no "remaining" line for "review_people"
@@ -89,13 +99,13 @@ Feature: "papyrus stories next" gives one answer about what remains
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And the step "review_people" has no recorded version
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "version" line for "review_people" saying "inferred from the time it was recorded"
 
   Scenario: Nothing remains when every step is done
     Given a Story at the "copywriting" stage
     And every step of the Story is closed
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "status" line reading "complete"
     And the procedure output mentions "15/15"
     And the procedure output has no "remaining" line
@@ -105,7 +115,7 @@ Feature: "papyrus stories next" gives one answer about what remains
   Scenario: Only publishing is left
     Given a Story at the "copywriting" stage
     And every step of the Story is closed except publishing
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "status" line reading "ready"
     And the "remaining" lines are in order "publish"
 
@@ -114,7 +124,7 @@ Feature: "papyrus stories next" gives one answer about what remains
     And an Assignment on the Story with a direction
     And the Story's checklist exists
     And the Assignment has a research packet
-    When I run "stories next" with "--story story-1"
+    When the full procedure view of the Story is read
     Then the procedure output has a "step" line for "research" showing "not_done"
     And the procedure output has a "hint" line for "research"
     And the procedure output has a "remaining" line for "research"
@@ -124,5 +134,5 @@ Feature: "papyrus stories next" gives one answer about what remains
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And a new version of the Story is saved
-    When I run "stories next" with "--story story-1 --json"
+    When the full procedure view of the Story is read as JSON
     Then the JSON answer has the status "blocked" and lists "review_people" as stale

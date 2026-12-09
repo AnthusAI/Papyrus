@@ -25,16 +25,16 @@ PAPYRUS_GRAPHQL_ENDPOINT=<from amplify_outputs.json>
 Run the CLI with AWS credentials (no token to mint):
 
 ```bash
-AWS_PROFILE=<profile> PYTHONPATH=src python -m papyrus.cli ops content inspect
+AWS_PROFILE=<profile> PYTHONPATH=src python -m papyrus.cli system config check-access
 ```
 
 ## Materialize newsroom config
 
 ```bash
-PYTHONPATH=src python -m papyrus.cli sections import-doctrine --config corpora/example-publication-doctrine.yml
-PYTHONPATH=src python -m papyrus.cli sections import --config corpora/threat-intelligence-newsroom-sections.yml
+PYTHONPATH=src python -m papyrus.cli knowledge doctrine import-from-file --config corpora/example-publication-doctrine.yml
+PYTHONPATH=src python -m papyrus.cli knowledge sections import-from-file --config corpora/threat-intelligence-newsroom-sections.yml
 PYTHONPATH=src python -m papyrus.cli ops categories import-config --config corpora/papyrus-steering.yml
-PYTHONPATH=src python -m papyrus.cli knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml
+PYTHONPATH=src python -m papyrus.cli knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml
 PAPYRUS_SEED_PROFILE=threat-intelligence npm run seed:amplify
 ```
 
@@ -69,7 +69,7 @@ PYTHONPATH=src python -m papyrus.cli references create-from-catalog \
 Sync accession to S3:
 
 ```bash
-PYTHONPATH=src python -m papyrus.cli ops corpora sync-to-cloud \
+PYTHONPATH=src python -m papyrus.cli system corpora sync-to-cloud \
   --config corpora/papyrus-steering.yml \
   --corpus-key threat-intelligence
 ```
@@ -105,7 +105,7 @@ PYTHONPATH=src python -m papyrus_newsroom.cli knowledge-query \
 Vector index sync (after text attachments exist):
 
 ```bash
-PYTHONPATH=src python -m papyrus.cli knowledge vector-index --action sync
+PYTHONPATH=src python -m papyrus.cli knowledge corpus update-vector-index --action sync
 ```
 
 ## Newsroom sections

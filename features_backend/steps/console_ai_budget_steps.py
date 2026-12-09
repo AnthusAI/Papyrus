@@ -209,6 +209,6 @@ def written_by_function(context):
     assert context.shared.writers and all(writer == "agent-policy function" for _, _, writer in context.shared.writers), context.shared.writers
 
 
-@then('the help for "papyrus agents set-budget" says the site\'s budget is set in the newsroom console')
+@then('the help for "papyrus procedures set-budget" says the site\'s budget is set in the newsroom console')
 def help_points_to_console(context):
     assert "newsroom console" in agents_cli.SET_BUDGET_USAGE and "human_required" in agents_cli.SET_BUDGET_USAGE

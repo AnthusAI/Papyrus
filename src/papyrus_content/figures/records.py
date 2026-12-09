@@ -12,7 +12,7 @@ Two kinds of file are attached to a version:
   its hash and size; and
 * one **asset** (role ``doctrine_asset``, ``sortKey`` = the font's path) for each font file, which is media and not text.
 
-Keeping the files verbatim means ``papyrus design-system pull`` hands back the folder that was pushed, and a ``BackendSource`` answers the three
+Keeping the files verbatim means ``papyrus figures download-design-system`` hands back the folder that was pushed, and a ``BackendSource`` answers the three
 ``DesignSystemSource`` questions (``read_text``, ``read_bytes``, ``list_examples``) without anything about the design system changing. The document's content
 hash covers the fonts through their hashes. The design system belongs to the site, so there is one lineage per site and tenant (a row carries ``tenantSlug``
 exactly as the other guidelines do); a section has none of its own.
@@ -37,7 +37,7 @@ SETTINGS_FILE = "settings.json"        # in a design system folder only: the sit
 SETTINGS = {
     "requireDarkFigures": "refuse to save a figure that has no dark picture",
     "illustrationRequiredTypes": "the Story types whose checklist needs a stored cover before publishing (a list; articles when unset)",
-    "publishRequiresRating": "opt in to requiring an editor's star rating (papyrus stories set-stars) before a Story publishes or republishes (off when unset)",
+    "publishRequiresRating": "opt in to requiring an editor's star rating (papyrus stories set-rating) before a Story publishes or republishes (off when unset)",
 }
 LIST_SETTINGS = ("illustrationRequiredTypes",)   # the other settings are true or false
 TOP_LEVEL = ("schemaVersion", "publication", "files", "media", "settings")
@@ -292,11 +292,12 @@ def site_requires_dark_figures(client) -> bool:
     return bool(DesignSystemRecords(client).settings().get("requireDarkFigures"))
 
 
-def open_records() -> DesignSystemRecords:
-    """The records of the site the CLI is signed in to (or the backend the IAM lane points at)."""
-    from papyrus_content.graphql_authoring import create_authoring_client
+def open_records(client=None) -> DesignSystemRecords:
+    """The records of the site ``client`` reads, or of the site the CLI is signed in to (or the backend the IAM lane points at)."""
+    if client is None:
+        from papyrus_content.graphql_authoring import create_authoring_client
 
-    client, _ = create_authoring_client()
+        client, _ = create_authoring_client()
     return DesignSystemRecords(client)
 
 

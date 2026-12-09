@@ -1,4 +1,4 @@
-"""``papyrus knowledge cloud-run --stage NAME``: one stage of the scheduled knowledge run (the container's command)."""
+"""``papyrus knowledge runs run-cloud-stage --stage NAME``: one stage of the scheduled knowledge run (the container's command)."""
 
 from __future__ import annotations
 

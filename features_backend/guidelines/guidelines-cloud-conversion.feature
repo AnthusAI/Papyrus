@@ -1,6 +1,6 @@
 Feature: Each site's JSON writing guidelines are converted to guideline files once, with the resolved result unchanged
   Before this change a site's writing guidelines were one JSON document for the publication, one for each section and one for each language overlay. A command,
-  papyrus guidelines convert, converts them. It is a dry run unless it is given --apply, and it never runs by itself: for every lineage it writes the document as its
+  papyrus system content convert-guideline-files, converts them. It is a dry run unless it is given --apply, and it never runs by itself: for every lineage it writes the document as its
   fixed-name files, reads those files back, and refuses the lineage unless the document it reads back is the document it started with. Only an admin who is a person
   may apply it, each lineage is saved as its next version naming the version it replaces, and running it again converts nothing. The old versions stay as history and
   say they were saved before guidelines became files; nothing else reads the JSON shape, and the conversion module is deleted once the last site has been converted.

@@ -51,7 +51,7 @@ class ItemFields:
     overrides: dict | None = None
     #: ``{"runId", "writer"}`` of a machine write: recorded in ``metadata.machineWrite`` (machine_writes.py).
     machine_write: dict | None = None
-    #: Keys merged into the Item's ``metadata`` as the row is written (``pod`` from ``papyrus pod load``); a key given here replaces the stored one.
+    #: Keys merged into the Item's ``metadata`` as the row is written (``pod`` from ``papyrus pods load``); a key given here replaces the stored one.
     metadata: dict | None = None
 
 
@@ -62,6 +62,7 @@ class PublishResult:
     published_item_id: str
     version_number: int | None
     deleted_media_ids: list[str] = field(default_factory=list)
+    public_event_id: str | None = None
 
 
 LOGGER = logging.getLogger(__name__)
@@ -263,8 +264,16 @@ def save_item(
         "contentHash": _source_content_hash(fields),
     }
     record.update(head_stage_fields(record))   # a save in place keeps the row in the head stage index while it is the head
-    client.upsert("Item", compact_dict(record))
-    return record
+    payload = compact_dict(record)
+    if existing is None or existing.get("contentHash") != record["contentHash"]:
+        from .story_provenance import current_provenance, version_authorship
+        if current_provenance() is not None:
+            payload.update(version_authorship())
+        elif existing is not None:
+            # An unattributed in-place edit must clear the previous writer. The stream identifies its own operation.
+            payload.update(provenance=None, operationId=None)
+    client.upsert("Item", payload)
+    return {**record, **payload}
 
 
 def _media_src_paths(media: list[dict]) -> set[str]:
@@ -299,6 +308,9 @@ def project_item_to_published(
     published_id = published_item_id_for(lineage_id)
     section = item.get("section")
     metadata = _parse_json_object(item.get("metadata"))
+    # A board move carries private reasons, signed-in subjects and delegated actor details.
+    from .story_reporting import STAGE_MOVES_KEY
+    metadata.pop(STAGE_MOVES_KEY, None)
     metadata["sourceContentHash"] = item.get("contentHash")
     # The person who reviewed this version (published_reviewer.py), or nothing: never carried over from an Item's own metadata.
     metadata.pop(REVIEWED_BY_KEY, None)
@@ -368,7 +380,8 @@ def _delete_published_media(client, lineage_id: str, rows: list[dict]) -> list[s
 
 
 def publish_item(
-    client, item_id: str, *, actor: str, now: str | None = None, approved_by: str | None = None
+    client, item_id: str, *, actor: str, now: str | None = None, approved_by: str | None = None,
+    publication_activity=None, correction: dict | None = None,
 ) -> PublishResult:
     """Publish an item. ``approved_by`` names the signed-in person whose action this is (the console editor); a site that requires
     approval (see ``publish_gate``) refuses every publish that has neither that nor an approved review request for this version.
@@ -396,11 +409,23 @@ def publish_item(
 
     existing = client.get_record("PublishedItem", published_id)
     existing_metadata = _parse_json_object((existing or {}).get("metadata"))
-    already_projected = existing is not None and existing_metadata.get("sourceContentHash") == item.get("contentHash")
+    already_projected = (existing is not None and existing.get("sourceItemId") == item_id
+                         and existing_metadata.get("sourceContentHash") == item.get("contentHash"))
     reviewed_by = reviewed_by_for_publish(client, item)
     # A review recorded after the version went live is carried by publishing it again: the same version, with its reviewer.
-    if already_projected and item.get("status") == "published" and existing_metadata.get(REVIEWED_BY_KEY) == reviewed_by:
-        return PublishResult(False, item_id, published_id, existing.get("versionNumber"))
+    unchanged_publication = already_projected and existing_metadata.get(REVIEWED_BY_KEY) == reviewed_by
+    if correction and publication_activity is None:
+        raise PublishError("history-disabled", "Enable story history before publishing a dated correction.")
+    public_event_id = None
+    if correction:
+        if already_projected:
+            public_event_id = publication_activity.existing_correction(client, lineage_id, item_id, correction)
+            if public_event_id is None:
+                raise PublishError("correction-needs-revision", "Save a revised version to correct the current publication.")
+        elif not existing or existing.get("sourceItemId") == item_id:
+            raise PublishError("correction-needs-revision", "A correction publishes a new version of an earlier public version.")
+    if unchanged_publication and item.get("status") == "published":
+        return PublishResult(False, item_id, published_id, existing.get("versionNumber"), public_event_id=public_event_id)
     from .localization_publish import original_of, require_publishable
     from .publish_gate import ensure_publish_approval
     from .story_checklist import ChecklistError, require_checklist_closed
@@ -441,13 +466,23 @@ def publish_item(
         reviewed_by=reviewed_by,
     )
 
+    from .spime_media import retain_publication_media
+    retain_publication_media(client, projectable, media, existing, now)
+
     for row in published_media:
         client.upsert("PublishedMediaAsset", row)
     keep_ids = {row["id"] for row in published_media}
     deleted = _delete_published_media(
         client, lineage_id, [row for row in client.list_by_index("publishedMediaAssetsByItemAndSortKey", published_id) if row["id"] not in keep_ids]
     )
-    client.upsert("PublishedItem", published)
+    if unchanged_publication:
+        # The public transaction succeeded but the Item status update may have failed on a previous attempt.
+        now = existing.get("versionPublishedAt") or now
+    elif publication_activity is None:
+        client.upsert("PublishedItem", published)
+    else:
+        public_event_id = publication_activity.commit(client, existing, published, at=now, correction=correction,
+                                                     approved_label=(reviewed_by or {}).get("name"))
     client.update_record(
         "Item",
         {
@@ -475,10 +510,15 @@ def publish_item(
         from .story_checklist import mark_published
 
         mark_published(client, lineage_id, actor_label=actor)
-    return PublishResult(True, item_id, published_id, version_number, deleted)
+    if not isinstance(client, DryRunClient):
+        # The one place every publish ends in, so no path (the console's, the command line's, a schedule's, an import's) can publish without it.
+        from .localize.auto import request_after_publish
+
+        request_after_publish(client, item_id)
+    return PublishResult(True, item_id, published_id, version_number, deleted, public_event_id)
 
 
-def unpublish_item(client, item_id: str, *, actor: str, now: str | None = None) -> PublishResult:
+def unpublish_item(client, item_id: str, *, actor: str, now: str | None = None, publication_activity=None) -> PublishResult:
     now = now or utc_now_iso()
     item = _load_item(client, item_id)
     lineage_id = item.get("lineageId") or item_id
@@ -490,7 +530,10 @@ def unpublish_item(client, item_id: str, *, actor: str, now: str | None = None) 
 
     deleted = _delete_published_media(client, lineage_id, media_rows)
     if published is not None:
-        client.delete_record("PublishedItem", published_id)
+        if publication_activity is None:
+            client.delete_record("PublishedItem", published_id)
+        else:
+            publication_activity.commit(client, published, None, at=now)
     client.update_record(
         "Item",
         {

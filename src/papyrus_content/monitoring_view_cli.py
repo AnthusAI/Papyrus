@@ -1,4 +1,4 @@
-"""Read-only `papyrus monitors overview` and `papyrus monitors page`.
+"""Read-only `papyrus monitors list` and `papyrus monitors list --section`.
 
 They ask the site's signed-in editor/admin API (the `monitoringOverview` and `monitoringPage` queries the newsroom
 Monitoring page uses), authenticated with the `papyrus login` session. There is no AWS lane here: this module and the

@@ -1,4 +1,4 @@
-"""Editing and describing the serving keys of the languages setting (the console form and `papyrus editorial languages` share these)."""
+"""Editing and describing the serving keys of the languages setting (the console form and `papyrus guidelines list-languages` share these)."""
 import pytest
 
 from papyrus_content.language_serving import describe_serving, edit_serving

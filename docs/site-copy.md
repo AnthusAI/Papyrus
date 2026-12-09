@@ -1,11 +1,11 @@
-# Copying one site's backend into another (`papyrus ops site copy`)
+# Copying one site's backend into another (`papyrus system site copy`)
 
 Status: Beta. Built for moving the read.p.apyr.us publication (site id `p-apyr-us`) to Machines on Machines (site id and corpus key `machines-on-machines`, domain machines-on-machines.anth.us), whose backend is new. Decision (Ryan, 2026-11-01): a new backend plus a copy, with the sections kept as they are.
 
 The command reads each model's DynamoDB table in the source backend and writes the records to the same model's table in the target backend, and copies the media objects between the two buckets. It does not use AppSync, so it needs no sign-in and does not go through resolvers. It never deletes anything.
 
 ```
-papyrus ops site copy \
+papyrus system site copy \
   --from-api 36xh4ckhhvfyrlxxbltoy246ea --to-api <new api id> \
   --corpus-key-map p-apyr-us=machines-on-machines \
   --from-media-bucket <source bucket> --to-media-bucket <target bucket> \

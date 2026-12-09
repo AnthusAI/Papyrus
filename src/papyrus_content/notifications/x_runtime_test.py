@@ -72,6 +72,28 @@ def test_the_x_queue_posts_what_the_broadcaster_hands_over_and_withdraws_it(aws:
         fake.close()
 
 
+def test_a_hashtag_is_counted_through_the_channel_and_charged_to_the_budget_and_a_pause_refuses_it(aws: None) -> None:  # noqa: F811
+    from papyrus_content.announcements.records import RecordError
+
+    fake = FakeX()
+    fake.counts["#NewsroomAI"] = 1200
+    try:
+        env = prepare(fake)
+        rt = runtime_module.build_runtime(env)
+        assert rt.broadcaster.recent_count(account_id=X_USER_ID, query="#NewsroomAI") == 1200
+        assert fake.requests[-1]["path"].startswith("/2/tweets/counts/recent?query=%23NewsroomAI")
+        totals = [item for item in boto3.resource("dynamodb").Table("spend-ledger").scan()["Items"] if item["sk"] == "TOTAL"]
+        assert len(totals) == 1 and Decimal(totals[0]["microUsd"]) == Decimal("5000")
+        paused = {"paused": True, "reason": "manual", "detail": "paused by the owner", "by": "ada", "at": "2026-12-04T00:00:00Z"}
+        DynamoSettings(boto3.resource("dynamodb").Table("announcement-settings"), time.time).put(with_defaults({"mode": "on", "budget": "10.00", "billingCycleDay": 1, "pause": paused}))
+        asked = len(fake.requests)
+        with pytest.raises(RecordError, match="paused"):
+            rt.broadcaster.recent_count(account_id=X_USER_ID, query="#NewsroomAI")
+        assert len(fake.requests) == asked
+    finally:
+        fake.close()
+
+
 def test_a_site_without_an_x_queue_has_no_x_channel(aws: None) -> None:  # noqa: F811
     create_table()
     sqs, ssm = boto3.client("sqs"), boto3.client("ssm")

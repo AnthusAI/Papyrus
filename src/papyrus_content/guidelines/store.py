@@ -90,7 +90,7 @@ class GuidelineStore:
         if not wanted:
             if any(a.get("role") == ROLE for a in live):
                 raise GuidelineError("legacy_version", f"The guidelines {row.get('slug')} version {row.get('versionNumber')} were saved before guidelines became files; the version is kept as history only.",
-                                     {"itemId": row["id"], "convert": "papyrus guidelines convert"})
+                                     {"itemId": row["id"], "convert": "papyrus system content convert-guideline-files"})
             raise GuidelineError("not_found", f"The guidelines {row.get('slug')} version {row.get('versionNumber')} have no stored files.", {"itemId": row["id"]})
         files: dict[str, str] = {}
         for attachment in wanted:

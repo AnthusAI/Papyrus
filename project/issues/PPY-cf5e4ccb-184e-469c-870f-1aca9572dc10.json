@@ -3,17 +3,25 @@
   "title": "Content shapes: publication-defined story types as backend data, shown on the newsroom board",
   "description": "Each publication defines the shapes of content it publishes, and every story in the newsroom carries one. A trademark-law publication (the pilot) uses: feature or investigation, analysis, running story, tracker entry, wire post, guide, data page, newsletter issue; other publications will define different lists. Today a content item has one fixed board type (lib/newsroom-board.ts contentItemBoardConfig builds a single type with stage columns) and Item.type is only article or page.\n\nDesign principles:\n- Shapes are backend data, like the editorial mission, policy and sections (4.0.0): configured in the newsroom Administration and via the CLI/API, never in repo YAML or seed files.\n- No generated Kanbus YAML: the newsroom board's KanbanConfig is already built at runtime, so it reads the shape list and emits one Kanbus type per shape (name, color, icon), keeping the existing stage columns. Board filters, list view and the desk board work by shape.\n- Each shape carries editorial and presentation attributes that later work can use: description, typical length, front-page shelf life, whether it can be pinned (pin-until date), whether it gets its own page, default section(s), and guidance for writers and the Cyclotron.\n- Shape guidance joins the effective editorial context (publication > section > shape > assignment) so drafting, editorial checks and classifiers see it.\nPilot: Distinctive Mark (Markus static site on 4.0.0).",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "9e68326e-5798-478c-8cd1-0ff9a5349621",
+      "author": "home",
+      "text": "Superseded by 'Story types belong to the site' (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:33.117024Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-21T01:08:00.819666Z",
-  "updated_at": "2026-10-21T01:08:00.819696Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:33.238640Z",
+  "closed_at": "2026-12-09T00:14:33.238614Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

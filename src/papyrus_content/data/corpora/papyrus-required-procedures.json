@@ -17,6 +17,7 @@
   },
   "procedures": {
     "announce_story": "announce_story.tac",
+    "assemble_issue": "assemble_issue.tac",
     "deliver_due": "deliver_due.tac",
     "ingestion.reference.register": "ingestion_reference_register.tac",
     "newsroom.copywriter": "copywriter.tac",
@@ -75,6 +76,44 @@
         "stage": ""
       }
     },
+    "assemble_issue": {
+      "title": "Assemble the coming issue",
+      "category": "newsroom",
+      "description": "The newsletter assembler agent's run for one wake: a Story's page went live or its rating changed. It fills the coming issue of each periodic list whose working document is the Delivery from every Story that qualified since the list's last sent issue, as the records are now, and never approves, locks or sends an issue. At the rung observe it writes nothing.",
+      "parameterSchema": {
+        "type": "object",
+        "properties": {
+          "story": {
+            "type": "string",
+            "description": "The Story's lineage id from the wake that started the run; the run does not read it, it fills from every Story that qualified"
+          },
+          "version": {
+            "type": "string",
+            "description": "The version row the change was made on, from the wake"
+          },
+          "change": {
+            "type": "string",
+            "description": "stage_entered (the page went live) or rated, from the wake"
+          },
+          "what": {
+            "type": "string",
+            "description": "What changed, as the wake key names it"
+          },
+          "stage": {
+            "type": "string",
+            "description": "The stage the Story entered, from the wake"
+          }
+        },
+        "required": []
+      },
+      "defaults": {
+        "story": "",
+        "version": "",
+        "change": "",
+        "what": "",
+        "stage": ""
+      }
+    },
     "ingestion.reference.register": {
       "title": "Reference Registration",
       "category": "ingestion",
@@ -122,7 +161,7 @@
           },
           "editorial_context_text": {
             "type": "string",
-            "description": "Required resolved live editorial context; fetch with papyrus editorial context"
+            "description": "Required resolved live editorial context; fetch with papyrus guidelines show-editorial-context"
           },
           "editorial_context_hash": {
             "type": "string",
@@ -295,7 +334,7 @@
           },
           "editorial_context_text": {
             "type": "string",
-            "description": "Required resolved live editorial context; fetch with papyrus editorial context"
+            "description": "Required resolved live editorial context; fetch with papyrus guidelines show-editorial-context"
           },
           "editorial_context_hash": {
             "type": "string",
@@ -421,7 +460,7 @@
           },
           "editorial_context_text": {
             "type": "string",
-            "description": "Required resolved live editorial context; fetch with papyrus editorial context"
+            "description": "Required resolved live editorial context; fetch with papyrus guidelines show-editorial-context"
           },
           "editorial_context_hash": {
             "type": "string",

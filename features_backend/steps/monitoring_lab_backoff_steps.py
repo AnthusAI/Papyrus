@@ -6,6 +6,7 @@ from behave import given, then, when
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"))
 import test_monitoring_router as tr  # noqa: E402
 from papyrus_content.monitoring_cloud import DynamoStore, run_collection  # noqa: E402
+from papyrus_content import monitoring_router as mr  # noqa: E402
 from papyrus_content.monitoring_router import RouterStore  # noqa: E402
 
 PAUSE = ("MONITOR#hn", "STATE#labBackoff")
@@ -20,7 +21,8 @@ def lab_calls(context):
 
 
 def job_row(context):
-    return context.table_.items[("MONITOR#hn", "ROUTE#101#000001")]["combinedJob"]
+    """The first job's pointer: the wait before the next question is kept there, not on the story."""
+    return context.table_.items[("MONITOR#hn", "JOB#cjob-0")]
 
 
 @given("a router with three stories whose lab jobs are still running")
@@ -84,7 +86,7 @@ def step_twice(context):
 
 @when("the collector asks again after the wait")
 def step_after_wait(context):
-    collect(context, 3031)
+    collect(context, 3000 + mr.POLL_BACKOFF_FIRST)
 
 
 @then("the monitor records that the lab is paused for ninety seconds")
@@ -112,12 +114,12 @@ def step_waits(context):
 def step_once(context):
     assert context.after_first - context.gets_before == 3
     assert len(tr.lab_gets(context.cyclotron)) == context.after_first
-    assert job_row(context)["nextPollAt"] == 3030
+    assert job_row(context)["nextPollAt"] == 3000 + mr.POLL_BACKOFF_FIRST
 
 
 @then("each job's next wait is twice as long")
 def step_double(context):
-    assert job_row(context)["nextPollAt"] == 3031 + 60 and job_row(context)["pollBackoffs"] == 2
+    assert job_row(context)["nextPollAt"] == 3000 + 3 * mr.POLL_BACKOFF_FIRST and job_row(context)["pollBackoffs"] == 2
 
 
 @then("the collector asked the lab about only the oldest job")

@@ -1,4 +1,4 @@
-"""``papyrus agents apply`` as the deploy runs it: the command's flags, its output and its exit codes (the rules are in agent-definitions-on-release.feature)."""
+"""``papyrus procedures apply-definitions`` as the deploy runs it: the command's flags, its output and its exit codes (the rules are in agent-definitions-on-release.feature)."""
 import io
 import json
 import shutil
@@ -46,7 +46,7 @@ def test_apply_writes_then_writes_nothing(core, tmp_path):
     site = Site()
     code, body = run([], site, core, tmp_path)
     assert code == 0 and body["result"]["action"] == "apply"
-    assert [(item["definitionId"], item["status"], item["applied"]) for item in body["result"]["definitions"]] == [("announce", "new", True), ("rate", "new", True), ("translate", "new", True)]
+    assert [(item["definitionId"], item["status"], item["applied"]) for item in body["result"]["definitions"]] == [("announce", "new", True), ("assembler", "new", True), ("rate", "new", True), ("translate", "new", True)]
     record = site.rows["rate"]
     assert record["enabled"] is False and record["definitionVersion"] == 1 and "responsibility" not in record
     written = site.writes
@@ -67,7 +67,7 @@ def test_check_exits_2_on_drift_and_0_when_in_step(core, tmp_path):
     assert code == 2 and body["error"]["code"] == "constraint_conflict" and "announce is missing" in body["error"]["message"] and "rate is missing" in body["error"]["message"]
     run([], site, core, tmp_path)
     code, body = run(["--check"], site, core, tmp_path)
-    assert code == 0 and body["result"]["action"] == "check" and site.writes == 6
+    assert code == 0 and body["result"]["action"] == "check" and site.writes == 8
 
 
 def test_unknown_procedure_stops_before_any_write(core, tmp_path):
@@ -153,8 +153,78 @@ def test_a_signed_in_session_cannot_write_the_listener_index_and_nothing_is_read
     assert code == 2 and error["code"] == "not_authorized" and "PAPYRUS_GRAPHQL_AUTH=iam" in error["message"]
 
 
-def test_listeners_needs_the_site_tenant(core, tmp_path, monkeypatch):
+def test_listeners_on_an_untenanted_site_write_no_index_and_do_not_stop_the_build(core, tmp_path, monkeypatch):
+    # No change feed reads an untenanted site's index (the feed needs PAPYRUS_TENANT_ID), so none is written and the deploy goes on.
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
-    out = io.StringIO()
-    code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: Site(), site_store_factory=lambda client: None)
-    assert code == 2 and "tenant" in json.loads(out.getvalue())["error"]["message"]
+    out, stores = io.StringIO(), []
+    code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: Site(), site_store_factory=stores.append)
+    envelope = json.loads(out.getvalue())
+    assert code == 0 and envelope["result"] == {"action": "skipped", "index": None} and stores == []
+    assert "tenanted site" in envelope["warnings"][0]
+
+
+def test_an_untenanted_site_has_no_periodic_lists_and_reads_no_site_store():
+    stores = []
+    assert cli._lists_for_site(Site(), stores.append) == {} and stores == []
+
+
+def _real_client(tenant, rows):
+    """The real authoring client over an in-memory API: the tenantId index is sparse, and a whole-table list returns every row."""
+    from procedures.newsroom.tests.test_tenancy import InMemoryGraphQLBackend, tenant_client
+
+    class Backend(InMemoryGraphQLBackend):
+        def _read(self, field, variables):
+            if field == "listAutomations":
+                return {"items": [dict(row) for row in self.tables.get("Automation", {}).values()], "nextToken": None}
+            return super()._read(field, variables)
+
+    backend = Backend()
+    backend.tables["Automation"] = {row["id"]: dict(row) for row in rows}
+    return tenant_client(backend, tenant), backend
+
+
+def _stored(automation_id, **extra):
+    from papyrus_content import automations as au
+
+    record = au.build_record({"id": automation_id, "title": automation_id, "enabled": False, "procedureKey": "rate_items",
+                              "trigger": {"kind": "schedule", "config": {}}}, actor="seed", now="2026-11-17T04:00:00Z")
+    return {**au.stored_payload(record), **extra}
+
+
+def test_an_untenanted_site_plans_from_its_own_untenanted_rows(core):
+    from papyrus_content.agent_definitions import release
+
+    client, backend = _real_client(None, [_stored("rate"), _stored("elsewhere", tenantId="other-site")])
+    entries, _ = release.plan(client, release.load(None, core), {"rate_items", "announce_story", "assemble_issue", "story.localize"})
+    assert {entry.definition_id: entry.status for entry in entries}["rate"] != "new", "the untenanted row 'rate' was not found"
+    assert not any("ListAutomationsByTenant" in query for query, _ in backend.queries)
+    assert "elsewhere" not in {row["id"] for row in client.list_tenant_rows("Automation", "id")}
+
+
+def test_a_tenanted_site_still_reads_through_its_tenant_index():
+    client, backend = _real_client("alpha", [_stored("rate", tenantId="alpha"), _stored("untenanted"), _stored("other", tenantId="beta")])
+    assert {row["id"] for row in client.list_tenant_rows("Automation", "id")} == {"rate"}
+    assert all("ListAutomations(" not in query for query, _ in backend.queries)
+    assert any("ListAutomationsByTenant" in query for query, _ in backend.queries)
+
+
+def test_an_untenanted_apply_creates_then_writes_nothing(core, tmp_path):
+    client, backend = _real_client(None, [])
+    argv = ["--core", str(core), "--root", str(tmp_path)]
+    assert cli.apply_command(argv, io.StringIO(), client_factory=lambda: client) == 0
+    assert "rate" in backend.tables["Automation"]
+    before = {name: dict(row) for name, row in backend.tables["Automation"].items()}
+    assert cli.apply_command(argv, io.StringIO(), client_factory=lambda: client) == 0
+    assert backend.tables["Automation"] == before
+
+
+def test_folded_by_is_agent_and_only_for_a_paid_agent():
+    import copy
+
+    from papyrus_content.agent_definitions import definition as agent_definition
+
+    data = copy.deepcopy(yaml.safe_load((agent_definition.CORE_DIRECTORY / "assembler.yaml").read_text(encoding="utf-8")))
+    assert agent_definition.validate_definition("assembler", data) == []
+    for change in ({"foldedBy": "subject"}, {"paid": False}):
+        refused = agent_definition.validate_definition("assembler", {**data, **change})
+        assert [problem.line for problem in refused] == ["foldedBy"], refused

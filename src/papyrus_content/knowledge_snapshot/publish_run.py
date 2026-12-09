@@ -1,4 +1,4 @@
-"""Plan what ``papyrus knowledge publish-run`` writes. Pure: rows in, records out; the command applies them.
+"""Plan what ``papyrus knowledge runs publish`` writes. Pure: rows in, records out; the command applies them.
 
 Three sources feed the plan:
 

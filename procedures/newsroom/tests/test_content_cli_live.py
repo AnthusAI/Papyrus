@@ -22,23 +22,23 @@ STEERING_CONFIG = REPO_ROOT / "corpora" / "papyrus-steering.yml"
 ANALYSIS_PROFILES = REPO_ROOT / "corpora" / "papyrus-analysis-profiles.yml"
 
 LOCAL_PYTHON_COMMANDS: list[tuple[list[str], str]] = [
-    (["analysis", "profiles", "--profiles", str(ANALYSIS_PROFILES)], "Analysis profile summary"),
-    (["analysis", "validate-profiles", "--profiles", str(ANALYSIS_PROFILES)], "Analysis profile validation"),
+    (["system", "analysis", "list-profiles", "--profiles", str(ANALYSIS_PROFILES)], "Analysis profile summary"),
+    (["system", "analysis", "validate-profiles", "--profiles", str(ANALYSIS_PROFILES)], "Analysis profile validation"),
 ]
 
 GRAPHQL_PYTHON_COMMANDS: list[tuple[list[str], str]] = [
-    (["content", "inspect"], "GraphQL auth and reachability"),
-    (["content", "schema-check", "--type", "Assignment"], "Assignment schema introspection"),
-    (["content", "list", "articles"], "Published article listing"),
+    (["system", "config", "check-access"], "GraphQL auth and reachability"),
+    (["system", "config", "check-schema", "--type", "Assignment"], "Assignment schema introspection"),
+    (["system", "content", "list-published", "articles"], "Published article listing"),
     (
-        ["corpora", "status", "--config", str(STEERING_CONFIG), "--corpus-key", "AI-ML-research", "--json"],
+        ["system", "corpora", "check-local", "--config", str(STEERING_CONFIG), "--corpus-key", "AI-ML-research", "--json"],
         "Corpus worker readiness",
     ),
     (["assignments", "list", "--status", "open"], "Open assignment queue listing"),
     (
         [
             "references",
-            "process-status",
+            "show-process-status",
             "--config",
             str(STEERING_CONFIG),
             "--corpus-key",
@@ -51,7 +51,7 @@ GRAPHQL_PYTHON_COMMANDS: list[tuple[list[str], str]] = [
     ),
     (["assignments", "orphan-research-packets", "--json"], "Orphan research packet scan"),
     (
-        ["analysis", "reindex-plan", "--profile", "canonical-topic-classifier", "--corpus-key", "AI-ML-research"],
+        ["--auth", "iam", "system", "analysis", "preview-reindex", "--profile", "canonical-topic-classifier", "--corpus-key", "AI-ML-research"],
         "Analysis reindex dry plan",
     ),
 ]
@@ -60,12 +60,14 @@ NODE_FALLBACK_COMMANDS: list[tuple[list[str], str]] = []
 
 
 def _run_papyrus_content(argv: list[str]) -> subprocess.CompletedProcess[str]:
+    from features_backend.fixtures.tool_session import AGENT_ENV
+
     return subprocess.run(
         ["poetry", "run", "papyrus", *argv],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
-        env=os.environ.copy(),
+        env={**os.environ, **AGENT_ENV},
         check=False,
     )
 
@@ -74,7 +76,7 @@ def _run_papyrus_content(argv: list[str]) -> subprocess.CompletedProcess[str]:
 def graphql_live_available() -> bool:
     if not os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT", "").strip():
         return False
-    result = _run_papyrus_content(["content", "inspect"])
+    result = _run_papyrus_content(["system", "config", "check-access"])
     return result.returncode == 0
 
 

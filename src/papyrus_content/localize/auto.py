@@ -12,6 +12,7 @@ working stops at its next check and saves nothing (``run.py``).
 from __future__ import annotations
 
 import json
+import sys
 from typing import Any
 
 from ..content_item_lifecycle import is_story_item_type
@@ -31,9 +32,36 @@ def _skipped(reason: str) -> dict[str, Any]:
     return {"requested": [], "reason": reason}
 
 
+def _log(event: str, **fields: Any) -> None:
+    """One structured line on stderr (stdout is a command's answer, which a script parses; the function's stderr reaches its log all the same)."""
+    print(json.dumps({"event": event, **fields}), file=sys.stderr)
+
+
+def site_automation(client, settings: dict[str, Any] | None = None) -> str | None:
+    """The Automation the site translates on publish with (``languages.auto``), or None when it does not translate on publish."""
+    settings = settings or settings_from(GraphQLEditorialStore(execute=client.graphql, tenant_id=getattr(client, "tenant_id", None)))
+    auto = serving_languages(settings).auto
+    return auto.automation if auto is not None else None
+
+
+def request_after_publish(client, item_id: str) -> None:
+    """The one call every publish makes (``publishing.publish_item``, which the console, the command line, a schedule and an import all end in): request the
+    Story's translations and say what happened in the log, whatever it was. A skip names its reason; a failure names its cause. It never raises: the publish is
+    already done, and ``papyrus stories localize --all`` writes any request that was not."""
+    try:
+        outcome = request_translations(client, item_id)
+    except Exception as error:  # noqa: BLE001 - the publish stands; the log names the cause and the backfill command repairs it
+        _log("papyrus_translation_request_failed", itemId=item_id, error=f"{type(error).__name__}: {error}"[:500])
+        return
+    if outcome["requested"]:
+        _log("papyrus_translations_requested", itemId=item_id, requests=outcome["requested"])
+    else:
+        _log("papyrus_translations_skipped", itemId=item_id, reason=outcome["reason"])
+
+
 def request_translations(client, item_id: str, *, settings: dict[str, Any] | None = None, now: str | None = None) -> dict[str, Any]:
     """After ``item_id`` was published: request its translations. Returns ``{"requested": [record ids], "reason": why none}``. Raises when a record cannot be
-    written (the caller reports it; the publish itself is already done and the next ``papyrus stories localize --all`` writes what is missing)."""
+    written (:func:`request_after_publish` reports it; the publish itself is already done and the next ``papyrus stories localize --all`` writes what is missing)."""
     settings = settings or settings_from(GraphQLEditorialStore(execute=client.graphql, tenant_id=getattr(client, "tenant_id", None)))
     serving = serving_languages(settings)
     if serving.auto is None:

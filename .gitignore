@@ -67,3 +67,6 @@ preview-screenshots/
 
 # Federation review packets hold client and pool ids; never committed
 federation-packet-*.md
+
+# Local MCP development (npm run mcp:dev): generated outputs and certificate
+.mcp-dev/

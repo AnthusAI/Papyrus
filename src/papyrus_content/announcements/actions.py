@@ -8,17 +8,26 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Mapping
 
-from ..actor_identity import PERSON_CLIENT_IDS_VARIABLE, credential_is_person, person_client_ids  # noqa: F401
+from ..actor_identity import (  # noqa: F401
+    PERSON_CLIENT_IDS_VARIABLE,
+    credential_is_person,
+    person_client_ids,
+)
 from ..appsync_event import NoOperation, operation_name
+from . import opportunity_inbox, opportunity_runs, opportunity_search
+from . import thread
+from .channel import native_image_upload_supported, thread_supported
+from .opportunity_decisions import DecisionStore
 from .settings import AnnouncementSettings
-from . import opportunity_runs, opportunity_search
-from .x_account import AnnouncementError, XAccounts
+from .x_account import AnnouncementError, XAccounts, has_media_permission
 
 READS = {"announcementsSettings", "announcementsXStatus", "announcementsXUsage", "announcementsXSpend"}
 CHANGES = {"announcementsSaveSettings", "announcementsPause", "announcementsXSaveApp", "announcementsXBegin",
            "announcementsXComplete", "announcementsXDisconnect"}
 PAID_SEARCH = "opportunitiesXSearch"
 RUN_HISTORY = "opportunitiesRunHistory"
+INBOX = "opportunitiesInbox"
+DECIDE = "opportunitiesDecide"
 OPERATIONS = sorted(READS | CHANGES | {PAID_SEARCH})
 
 
@@ -37,7 +46,8 @@ def is_operator_of_this_account(identity: Mapping[str, Any], account_id: str | N
 
 
 def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None = None,
-                 *, account_id: str | None = None, run_store: Callable[[], Any] | None = None) -> dict[str, Any]:
+                 *, account_id: str | None = None, run_store: Callable[[], Any] | None = None,
+                 reference_lookup: Callable[[str], Any] | None = None) -> dict[str, Any]:
     """What the function does with one AppSync request: the operation is the GraphQL field (``appsync_event.operation_name``),
     the payload is the ``input`` argument, and the caller's groups and name come from the identity."""
     try:
@@ -54,7 +64,7 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
         payload = _payload((event.get("arguments") or {}).get("input"))
     except ValueError:
         return {"ok": False, "error": "invalid_input", "message": "The request input must be a JSON object."}
-    if operation in {PAID_SEARCH, RUN_HISTORY}:
+    if operation in {PAID_SEARCH, RUN_HISTORY, INBOX, DECIDE}:
         try:
             if not {"editor", "admin"}.intersection(groups):
                 raise AnnouncementError("forbidden", "Your role cannot search for this site.")
@@ -67,17 +77,44 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
                     return {"ok": True, **run_store().list_recent(cursor)}
                 except Exception:
                     raise AnnouncementError("history_unavailable", "Saved search history is unavailable.") from None
+            ranked_search = operation == PAID_SEARCH and "brief" in payload
+            brief_input = payload.pop("brief") if ranked_search else None
+            wants_inbox = operation in {INBOX, DECIDE} or ranked_search
+            if wants_inbox and run_store is None:
+                raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom inbox is not configured on this site.")
             if run_store is None:
                 return {"ok": True, **opportunity_search.search(payload, accounts, settings, ledger)}
-            query, limit = opportunity_search.validated_query(payload)
+            if operation == PAID_SEARCH:
+                query, limit = opportunity_search.validated_query(payload)
             try:
                 store = run_store()
             except Exception:
                 raise AnnouncementError("search_run_store_unavailable",
                                         "The search history is unavailable. Nothing was searched.") from None
+            decisions = DecisionStore(store.table, store.tenant_id, store.clock) if wants_inbox else None
+            if operation == INBOX:
+                try:
+                    if set(payload) - {"cursor"} or ("cursor" in payload and not isinstance(payload["cursor"], str)):
+                        raise ValueError("Invalid cursor")
+                    return {"ok": True, **decisions.list_page(payload.get("cursor"))}
+                except ValueError:
+                    raise AnnouncementError("opportunity_invalid_cursor", "Use an inbox cursor from the previous page.") from None
+                except Exception:
+                    raise AnnouncementError("opportunity_inbox_unavailable", "Saved opportunities are unavailable.") from None
+            if wants_inbox and reference_lookup is None:
+                raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom inbox is not configured on this site.")
+            try:
+                if operation == DECIDE:
+                    return opportunity_inbox.decide(payload, identity["sub"], store, decisions, reference_lookup)
+                brief = opportunity_inbox.parse_brief(brief_input, query, reference_lookup, store.tenant_id) if wants_inbox else None
+            except AnnouncementError:
+                raise
+            except Exception:
+                raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom could not verify or save the opportunity.") from None
             return opportunity_runs.record_search(
                 store, query, limit, identity["sub"],
                 lambda reserve: opportunity_search.search(payload, accounts, settings, ledger, on_reserved=reserve),
+                select_candidate=(lambda result: opportunity_inbox.rank(result, brief, decisions)) if brief else None,
             )
         except AnnouncementError as error:
             return {"ok": False, "error": error.code, "message": error.message}
@@ -123,10 +160,23 @@ def handle(operation: str, payload: dict[str, Any], groups: list[str], actor: st
             raise AnnouncementError("forbidden", "Your role cannot do this.")
         if not person_credential and turns_announcements_on(operation, payload, settings):
             raise AnnouncementError("person_only", "Only a person signed in to the console can turn announcements On. This credential is not one. Nothing was saved.")
-        if operation == "announcementsSaveSettings" and changes_search_settings(payload.get("settings"), settings.read()):
-            if authorize_search_settings is None:
-                raise AnnouncementError("person_only", "Only an admin signed in to the newsroom can change X search settings.")
-            authorize_search_settings()
+        if operation == "announcementsSaveSettings":
+            proposed = payload.get("settings") or {}
+            current = settings.read()
+            if proposed.get("requireNativeImage", current.get("requireNativeImage", False)) is True:
+                if not native_image_upload_supported():
+                    raise AnnouncementError("native_image_unsupported", "The installed Caducus release cannot attach required native cover images yet. No post was sent.")
+                granted = set((accounts.status() or {}).get("scopes") or ())
+                if not has_media_permission(granted):
+                    raise AnnouncementError("media_scope_needed", "Reconnect the connected X account and grant it permission to upload media before requiring native cover images. No post was sent.")
+            threads = thread.setting_refusal({"articleThreads": proposed.get("articleThreads", current.get("articleThreads", False)), "mode": proposed.get("mode", current.get("mode"))},
+                                             (accounts.status() or {}).get("scopes") or (), thread_supported())
+            if threads:
+                raise AnnouncementError(*threads)
+            if changes_search_settings(proposed, current):
+                if authorize_search_settings is None:
+                    raise AnnouncementError("person_only", "Only an admin signed in to the newsroom can change X search settings.")
+                authorize_search_settings()
         return {"ok": True, **_run(operation, payload, actor, accounts, settings, ledger)}
     except KeyError as error:
         return {"ok": False, "error": "missing_field", "message": f"The request is missing {error.args[0]}."}
@@ -142,9 +192,11 @@ def _run(operation: str, payload: dict[str, Any], actor: str, accounts: XAccount
         "announcementsXUsage": lambda: {"usage": accounts.usage()},
         "announcementsXSpend": lambda: {"spent": _spent(ledger, payload["accountId"], payload["cycleStart"])},
         "announcementsSaveSettings": lambda: {"settings": settings.save(payload["settings"], status()["connection"])},
-        "announcementsPause": lambda: {"settings": settings.manual_pause(bool(payload["paused"]), actor)},
+        "announcementsPause": lambda: {"settings": settings.manual_pause(bool(payload["paused"]), actor, payload.get("reason"))},
         "announcementsXSaveApp": lambda: {"status": accounts.save_app(payload["clientId"], payload["clientSecret"], actor)},
-        "announcementsXBegin": lambda: accounts.begin(payload["redirectUri"]),
+        "announcementsXBegin": lambda: accounts.begin(payload["redirectUri"],
+            reference_reads=payload.get("referenceReads") is True,
+            media_write=payload.get("mediaWrite") is True),
         "announcementsXComplete": lambda: {"status": accounts.complete(payload["code"], payload["state"], payload["redirectUri"], actor)},
         "announcementsXDisconnect": lambda: {"status": accounts.disconnect(actor), "settings": settings.read()},
     }

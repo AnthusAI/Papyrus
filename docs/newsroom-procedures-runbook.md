@@ -84,7 +84,7 @@ Operator verification checklist:
 1. Open `/newsroom` -> Administration -> Procedures.
 2. Select a procedure row and verify `Version Draft -> Tactus/Lua Source`
    shows real code, not a placeholder.
-3. Run `poetry run papyrus assignments run-research --assignment <id> ...` and
+3. Run `poetry run papyrus assignments run --assignment <id> ...` and
    confirm it resolves and runs the cloud procedure.
 4. Inspect `.papyrus-runs/<run-id>/llm-context/summary.json` and
    `.papyrus-runs/<run-id>/llm-context/calls.jsonl` to verify the exact per-call

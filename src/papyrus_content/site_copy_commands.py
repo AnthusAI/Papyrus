@@ -1,4 +1,4 @@
-"""CLI entry for ``papyrus ops site copy``: copy one site's backend data into another site's backend.
+"""CLI entry for ``papyrus system site copy``: copy one site's backend data into another site's backend.
 
 Dry run is the default. Writing needs an explicit ``--apply``. See docs/site-copy.md.
 """
@@ -14,7 +14,7 @@ from .site_copy import DEFAULT_SKIP_MEDIA_PREFIXES, CopyConfig, SiteCopier, Site
 
 DEFAULT_REGION = "us-east-1"
 USAGE = (
-    "papyrus ops site copy --from-api ID --corpus-key-map OLD=NEW [--to-api ID] "
+    "papyrus system site copy --from-api ID --corpus-key-map OLD=NEW [--to-api ID] "
     "[--from-media-bucket B] [--to-media-bucket B] [--models A,B] [--media-prefixes P,Q] [--skip-media-prefix P ...] "
     "[--owner-map FILE] [--keep-unmapped-owners] [--region R] [--from-profile P] [--to-profile P] "
     "[--apply | --dry-run] [--verify] [--json]"
@@ -120,6 +120,6 @@ def site_copy(flags: list[str], session_factory: Callable[[str | None, str], Any
         print(json.dumps(plan.to_dict(), indent=2, default=str))
     else:
         mode = "verify" if verify and not apply else ("applied" if plan.applied else "dry run, nothing written")
-        print(f"ops site copy ({mode}): ok={plan.ok}")
+        print(f"system site copy ({mode}): ok={plan.ok}")
         print(render_plan(plan))
     return 0 if plan.ok else 1

@@ -134,7 +134,7 @@ def readiness(cli, stack: str, report: Reporter) -> tuple[bool, str, str]:
         names = cli.parameter_names(f"/amplify/{app_id}/")
         missing = [s.lstrip("/") for s in GOOGLE_SUFFIXES if not any(n.endswith(s) for n in names)]
         if missing:
-            return False, f"the Google sign-in parameters are missing in SSM: {', '.join(missing)} (person step: papyrus site google-secrets set)", app_id
+            return False, f"the Google sign-in parameters are missing in SSM: {', '.join(missing)} (person step: papyrus system site set-google-secrets)", app_id
     except AwsError as error:
         return False, f"could not read the app's state: {error}", ""
     return True, "the repository is connected and the Google client parameters exist", app_id

@@ -76,7 +76,7 @@ For each request, the runner does these steps:
    without a reason, or any other value, is recorded as `failed` with the reason `invalid_outcome`. A procedure error is
    `failed` with `procedure_error` (`timed_out` for a deadline). `unknown` is never set here: only settling an interrupted
    run sets it. Runs recorded before outcomes have none and are shown as "Recorded before outcomes"; they are not rewritten.
-   `papyrus automations runs` and the console show each outcome as a word with a mark (✓ Did it, – Nothing to do, ? Asked,
+   `papyrus procedures list-runs` and the console show each outcome as a word with a mark (✓ Did it, – Nothing to do, ? Asked,
    ✗ Failed, ! Outcome unknown). **Release order:** the site backend (which carries the new `ProcedureRun` fields,
    including `wakeKey`) goes out before the runner image and the CLI that write them.
 7. **Before anything is loaded, the runner reads the site's agent policy** (PPY-c8175e; `agent_policy/run_gate.py`). It reads the
@@ -84,7 +84,7 @@ For each request, the runner does these steps:
    `SiteDocument` row, the live `SiteDocumentVersion` row, and the version's body from S3, all by key), and asks `decide_start`.
    The request names where the policy is with `tenantId` and `siteBucket`, which the router and Run now copy from the router
    publication (`tenantId`, `siteBucket`); a request without them is refused and starts nothing. Run now refuses a publication without them up front, and a wake without them that reaches the runner anyway has its run record made, failed with the reason `no_site_policy` and the automation's id, so the automation's run list shows it (not only the monitoring row).
-   * No automation named, or an automation with no `responsibility` (not yet adopted with `papyrus automations adopt`): the run
+   * No automation named, or an automation with no `responsibility` (not yet adopted with `papyrus procedures adopt`): the run
      record is finished as `nothing` with the reason `not_adopted`.
    * The responsibility is `off` (including a responsibility the policy does not name, and a site with no policy document) or
      paused (the site or the agent): `nothing` with the reason `rung_off` or `paused`, and the words in `resultSummary`.
@@ -154,7 +154,7 @@ listener. A message there is a wake nothing could run; the run record, if any, s
 
 **Callers.** `agent_wakes.wake_sender()` is the one way to start a procedure. It finds the queue by the request's `publicationId`, and puts the wake on it. It
 raises when the queue does not exist, and the caller records the start as failed (`startFailed`); nothing invokes the runner another way. The callers are the
-monitoring router, `papyrus automations run` and the console's Run now, the story-stage triggers (in the console function, the CLI and the runner after a
+monitoring router, `papyrus procedures run` and the console's Run now, the story-stage triggers (in the console function, the CLI and the runner after a
 stage run) and translate-on-publish.
 
 **Who may do what (IAM).** A site's functions (Run now, translate-on-publish) may look up and send to their own site's queue only. The monitoring router and the
@@ -215,7 +215,7 @@ The second prints, and exits 0 only when the second answer was a duplicate of th
 ```
 
 If the site answers anything else, the command exits non-zero with `Expected created, then duplicate of <run id>; got ...` and still finishes the first
-record. Record the JSON on PPY-a5513c and PPY-567bf9. A second look at the site (`papyrus automations runs`, or the console's recent runs
+record. Record the JSON on PPY-a5513c and PPY-567bf9. A second look at the site (`papyrus procedures list-runs`, or the console's recent runs
 for the procedure) shows exactly one record for that wake key, with the outcome `nothing` and the reason `wake_guard_check`. Run it again with a
 new time in the key for another proof; never reuse a request id.
 
@@ -349,7 +349,7 @@ Spend is checked before a run, not only counted after it (`src/papyrus_content/s
 * One follow-up timer per site and cycle (`follow-up-<digest of budget-cycle:<tenant>|<dueAt>>` in the site's schedule group) is due at that start; its message is the latest wake that waited.
 * One flag per cycle tells the admins: the ReviewRequest `rr-budget-<period>-<cycle start>` (mode `flag`). Every later wake in the cycle finds it and raises no other.
 * **Release.** When the timer's wake arrives and the budget allows paid work, it runs nothing itself: it reads the site's waiting runs from the run status index (`runStatus = waiting`, oldest request first) and puts each wake back on the queue, marked `trigger.releasedFrom: budget cycle`, in that order, each with its own deduplication id. A released wake finds its record waiting, sets it back to `started` and runs under its own key; a copy delivered again finds the record no longer waiting and is a duplicate. A released wake re-checks the budget, so one that is still reached waits again for the next cycle.
-* **Raising the budget** is a person's decision, made in the newsroom console: Administration, Automation (`/newsroom/administration/automations`), the AI budget card. It shows the budget now (or the $10 a month every site without one gets) and the wakes waiting for it, and has a form for the amount, the period and a required reason. **Preview the change** names the budget before and after, the policy version it would be and the waiting wakes, and writes nothing; **Save the budget** keeps it as a new policy version with who, when and why and puts every waiting wake back on the site's queue, oldest first. The console sends `agents_budget` and `agents_set_budget` (`apply` false for the preview) to the site's `agent-policy` function (`agent_policy/console_budget.py`), admins only and only through the console's own app client, and the function releases the wakes with its own role (it reads the run status index and sends to the site's own wake queue, as a resume does); a release that fails after the save says so and the budget stays saved. The command `papyrus --site SITE agents set-budget --amount USD --period day|week|month --reason TEXT [--apply]` runs the same change, but a CLI login is not a person's console sign-in, so the function refuses its `--apply` as `human_required`; from a CLI login only the dry run works, as a preview. The per-agent figure (`--agent R --per-run USD`) is not in the console. The console does not show the spend so far this cycle: the ledger is not readable by the function.
+* **Raising the budget** is a person's decision, made in the newsroom console: Administration, Automation (`/newsroom/administration/automations`), the AI budget card. It shows the budget now (or the $10 a month every site without one gets) and the wakes waiting for it, and has a form for the amount, the period and a required reason. **Preview the change** names the budget before and after, the policy version it would be and the waiting wakes, and writes nothing; **Save the budget** keeps it as a new policy version with who, when and why and puts every waiting wake back on the site's queue, oldest first. The console sends `agents_budget` and `agents_set_budget` (`apply` false for the preview) to the site's `agent-policy` function (`agent_policy/console_budget.py`), admins only and only through the console's own app client, and the function releases the wakes with its own role (it reads the run status index and sends to the site's own wake queue, as a resume does); a release that fails after the save says so and the budget stays saved. The command `papyrus --site SITE procedures set-budget --amount USD --period day|week|month --reason TEXT [--apply]` runs the same change, but a CLI login is not a person's console sign-in, so the function refuses its `--apply` as `human_required`; from a CLI login only the dry run works, as a preview. The per-agent figure (`--agent R --per-run USD`) is not in the console. The console does not show the spend so far this cycle: the ledger is not readable by the function.
 
 The check is before the run, so a run that starts under the budget can end over it by what was in flight. A site's own pause (`site.paused` in the agent policy) remains the per-site stop that needs no table access.
 
@@ -359,19 +359,19 @@ The check is before the run, so a run that starts under the budget can end over 
 
 * **The history** is three running sums in the spend ledger (`pk = SPEND#<tenant>#ai:<responsibility>#history`, `sk = RUNS`): how many fully priced runs, and the sum and the sum of squares of the natural logarithm of each run's cost in millionths of a dollar. They are added in the same transaction as the run's ledger markers, so a redelivered wake adds once. A run with an unpriced call or no cost stays out of it. No run record is read.
 * **The statistic.** A run is unusual when its log cost is above the one-sided upper prediction bound for one more run from that history at a tail probability of one in a thousand: `mean + t(0.999, n-1) * sd * sqrt(1 + 1/n)` over the log costs. Costs multiply, so their logarithm is close to normal; Student's t makes the bound wider when the history is short. With fewer than two earlier priced runs, or no spread among them, the run is not judged and the log line says why.
-* **The owner's per-run budget** is `agents.<responsibility>.budgetUsdPerRun` in the agent policy (`papyrus agents set-budget --agent R --per-run USD --reason TEXT [--apply]`, an admin who is a person). A run over it is flagged the same way.
+* **The owner's per-run budget** is `agents.<responsibility>.budgetUsdPerRun` in the agent policy (`papyrus procedures set-budget --agent R --per-run USD --reason TEXT [--apply]`, an admin who is a person). A run over it is flagged the same way.
 * **One flag a run**: the ReviewRequest `rr-run-cost-<digest of the run id>` (mode `flag`, subject `automation_run`), with the cost, the earlier runs, the typical (geometric mean) cost and the bound, and the words "The run was not stopped." Nothing waits on it. The runner prints `{"unusualCost": "flagged" | "judged" | "not judged", ...}` for every run that spent anything.
 
 The monitoring router's monitor-stories job does not run through the procedure runner, but its paid work goes through the same brake, ledger and flag (`monitor_stories_spend.py`, PPY-45c2ef; spec `features_backend/monitoring/monitor-stories-spend.feature`). Its fixed 0.50 dollar backstops are gone.
 
-* **Two agents.** `monitor_stories` is the drafting: one queued step (one pack or one single item) is one run, or the whole in-process drafting of a publication for a router with no story queue. `monitor_stories_index` is one daily plan's vector pass (its embedding requests). Their costs differ by orders of magnitude, so each has its own history; `papyrus agents set-budget --agent monitor_stories --per-run USD` sets an owner's per-run figure as for any agent.
+* **Two agents.** `monitor_stories` is the drafting: one queued step (one pack or one single item) is one run, or the whole in-process drafting of a publication for a router with no story queue. `monitor_stories_index` is one daily plan's vector pass (its embedding requests). Their costs differ by orders of magnitude, so each has its own history; `papyrus procedures set-budget --agent monitor_stories --per-run USD` sets an owner's per-run figure as for any agent.
 * **The brake.** The plan of a publication asks `SpendBrake` before its vector pass, and each step asks again before it drafts. Halted, nothing starts (`not_started`, `halted`). At the site's budget nothing paid starts (`waiting`, `budget_reached`, with `dueAt` the next cycle start) and the cycle's one flag `rr-budget-<period>-<start>` is raised, the same flag the runner's waiting wakes raise. A step that waits records a DONE row saying so, the plan finishes (`heldBackSteps`, `heldBackBy`, and no curation flag), and the candidate, neither drafted nor rejected, is planned again by the first daily plan under the budget: the next cycle, or the next morning after a person raises the budget. A ledger or a policy that cannot be read starts nothing (`spend_unreadable`, `policy_unreadable`); a step then goes back to the queue.
 * **The ledger and the flag.** Each run's calls and cost are added to the site's `ai` scope and the agent's scope with `unusual_cost.watch_run`, once by the run id (a step's id names its plan, its number and its try, and is kept on the step's DONE row so a redelivered message counts it again as a no-op). A model with no price makes every call unpriced, never free.
 * **Where the site is.** The ledger's site is the router publication's `tenantId`; the policy is read from its `siteBucket` through the site's API (`getSiteDocument`, `getSiteDocumentVersion` and the body under `tenants/*/site/agents/`, granted to the router and story worker roles). A publication on a site with no tenant names neither: it has no agent policy, so it is counted as its own site, `publication:<publicationId>`, under the default monthly budget (`spend_brake.DEFAULT_BUDGET_USD`), with the halt switch and the flags. A router entry that names one and not the other does not start its monitor stories (`not_located`) and says which is missing.
 
 ## Who changes the agent policy
 
-A signed-in admin changes the agent policy (the console's rung board, pause and resume, announcement review and AI budget controls; `papyrus agents set-rung --apply`, pause, resume, loop limit, overrides) only through the site's `agent-policy` function (`agentPolicyChange`). The function checks that the caller is an admin and that the token was issued to a person-only app client (`PERSON_ONLY_CLIENT_IDS`); with none configured nobody qualifies. It refuses `publish_auto` while the hard floor stands, and it writes the version object and catalogue rows with its own role. The admin group's S3 grant on the policy objects is read-only. A CLI token still passes the client check while the CLI signs in on the console's own app client (`cliOnFederationClient` separates them). Operators with AWS credentials write directly, as the deploy does.
+A signed-in admin changes the agent policy (the console's rung board, pause and resume, announcement review and AI budget controls; `papyrus procedures set-rung --apply`, pause, resume, loop limit, overrides) only through the site's `agent-policy` function (`agentPolicyChange`). The function checks that the caller is an admin and that the token was issued to a person-only app client (`PERSON_ONLY_CLIENT_IDS`); with none configured nobody qualifies. It refuses `publish_auto` while the hard floor stands, and it writes the version object and catalogue rows with its own role. The admin group's S3 grant on the policy objects is read-only. A CLI token still passes the client check while the CLI signs in on the console's own app client (`cliOnFederationClient` separates them). Operators with AWS credentials write directly, as the deploy does.
 
 ## Deploying
 
@@ -385,13 +385,13 @@ The release deploys the runner, like every shared stack: a merge to `main` build
 - **The router.** The router role may put wakes on the site queues (`RouterWakeQueuePolicy`). Register the site's procedure (above), and add `openaiKeyParameter` and `procedureTriggers` to its
   router publication in `infra/monitoring/router-config/hn.json` (a pull request; the release applies it: [router config in Git](monitoring-cloud.md#router-config-in-git)).
 
-To run a procedure by hand, use `papyrus automations run` (or Run now in the console), which puts the wake on the site's queue. Nothing invokes the runner directly.
+To run a procedure by hand, use `papyrus procedures run` (or Run now in the console), which puts the wake on the site's queue. Nothing invokes the runner directly.
 
 ## Granting a newsroom to the runner
 
 The runner may call a newsroom's API only if the role's `PublicationNewsrooms` statement names it. To grant a new site: add its `<Site>ApiId` parameter and its two resources (every Query field, every Mutation field) to
 `infra/procedures/papyrus-procedure-runner.yaml`, add its `ApiId<Site>` output to `infra/monitoring/papyrus-monitoring.yaml`, and its `<Site>ApiId` parameter line to the runner entry in `infra/pipeline/stacks.json`. Merge; the release's change set modifies only the runner role.
-No image rebuild is needed for a grant. The first run of a procedure on a newly granted newsroom shows in `papyrus automations runs`; an AppSync "not authorized" error on a run means the grant is not live.
+No image rebuild is needed for a grant. The first run of a procedure on a newly granted newsroom shows in `papyrus procedures list-runs`; an AppSync "not authorized" error on a run means the grant is not live.
 
 ## Limits
 
@@ -401,9 +401,21 @@ No image rebuild is needed for a grant. The first run of a procedure on a newly 
   procedure's tools may call any of them. The stack grants every site's API (see Deploying); the template also
   names Anth.us (`AnthUsApiId`), which takes effect when the change set below is executed. Grant a new publication
   by adding its API id to the template.
-- **Records.** Logs go to CloudWatch (`/aws/lambda/papyrus-procedure-runner`). The ProcedureRun keeps the
-  output, the error and its log tail, and the run's model usage and estimated cost (`usage`, `costUsd`).
+- **Records.** Logs go to CloudWatch (`/aws/lambda/papyrus-procedure-runner`). The ProcedureRun row keeps keys, short summaries
+  (`resultSummary`, `errorSummary`), and the run's model usage and estimated cost (`usage`, `costUsd`). What the run was given
+  and what it made (its input, normalized input, output and error with its log tail) are the run's stored body: one JSON file in
+  S3, the run's `ModelAttachment` of owner kind `procedureRun` and role `run_body` (`src/papyrus_content/run_bodies.py`; the
+  newsroom functions use `amplify/functions/shared/run-bodies.ts`). The runner writes it through the same attachment mutations a
+  person's session uses, so it needs no S3 grant of its own. A run whose stored body is missing is said so, naming the run; it is
+  never shown as an empty body.
 - **Interactive runs.** A procedure that waits for a human is not supported. It fails.
+
+### Moving the bodies of runs recorded before the stored body
+
+Done, on every site (PPY-8b131e): each run's input, output and error were moved into its stored body, and the four fields (`input`,
+`normalizedInput`, `output`, `error`) were then dropped from the `ProcedureRun` data schema. No run row can hold a body now, and no
+reader looks at the row for one. `papyrus procedures convert-run-bodies [--json]` remains only so that an old script or runbook gets a
+plain answer: it reports `nothing-to-convert` by design, reads nothing and writes nothing.
 
 ### Publication tenant context
 

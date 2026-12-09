@@ -6,8 +6,8 @@
     "modelCases": 505,
     "indexCases": 232,
     "subscriptionCases": 9,
-    "operationCases": 147,
-    "functionCases": 78,
+    "operationCases": 150,
+    "functionCases": 82,
     "surfaceCases": 9
   },
   "cases": [
@@ -6040,7 +6040,15 @@
       "kind": "operation",
       "subject": "agentSetItemStars",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls agentSetItemStars with \"beta\"'s ids for itemId, lineageId",
+      "probe": "alpha calls agentSetItemStars with \"beta\"'s ids for operationId, itemId, lineageId",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:agentSetReferenceStars",
+      "kind": "operation",
+      "subject": "agentSetReferenceStars",
+      "operation": "call-with-foreign-ids",
+      "probe": "alpha calls agentSetReferenceStars with \"beta\"'s ids for referenceId, lineageId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6224,7 +6232,7 @@
       "kind": "operation",
       "subject": "completeModelAttachmentUpload",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls completeModelAttachmentUpload with \"beta\"'s ids for uploadId, ownerId, ownerLineageId, ownerVersionKey, sortKey, importRunId",
+      "probe": "alpha calls completeModelAttachmentUpload with \"beta\"'s ids for operationId, uploadId, ownerId, ownerLineageId, ownerVersionKey, sortKey, importRunId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6248,7 +6256,7 @@
       "kind": "operation",
       "subject": "createConceptLink",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls createConceptLink with \"beta\"'s ids for subjectLineageId, objectLineageId",
+      "probe": "alpha calls createConceptLink with \"beta\"'s ids for operationId, subjectLineageId, objectLineageId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6296,7 +6304,7 @@
       "kind": "operation",
       "subject": "createReferenceLink",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls createReferenceLink with \"beta\"'s ids for subjectLineageId, objectLineageId",
+      "probe": "alpha calls createReferenceLink with \"beta\"'s ids for operationId, subjectLineageId, objectLineageId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6312,7 +6320,7 @@
       "kind": "operation",
       "subject": "decideReferenceLink",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls decideReferenceLink with \"beta\"'s ids for relationId",
+      "probe": "alpha calls decideReferenceLink with \"beta\"'s ids for operationId, relationId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -7016,7 +7024,7 @@
       "kind": "operation",
       "subject": "setItemStars",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls setItemStars with \"beta\"'s ids for itemId",
+      "probe": "alpha calls setItemStars with \"beta\"'s ids for operationId, itemId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -7056,7 +7064,7 @@
       "kind": "operation",
       "subject": "setStoryReferenceRole",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls setStoryReferenceRole with \"beta\"'s ids for relationId, citationKey",
+      "probe": "alpha calls setStoryReferenceRole with \"beta\"'s ids for operationId, relationId, citationKey",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -7073,6 +7081,22 @@
       "subject": "startNewsroomProcedureRun",
       "operation": "call-with-foreign-ids",
       "probe": "alpha calls startNewsroomProcedureRun with \"beta\"'s ids for procedureId, procedureKey, procedureVersionId, wakeKey",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:storyActivityPage",
+      "kind": "operation",
+      "subject": "storyActivityPage",
+      "operation": "call-with-foreign-ids",
+      "probe": "alpha calls storyActivityPage with \"beta\"'s ids for lineageId",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:storyCommand",
+      "kind": "operation",
+      "subject": "storyCommand",
+      "operation": "call-scope",
+      "probe": "alpha calls storyCommand with input chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -7428,6 +7452,22 @@
       "expect": "refused before any read"
     },
     {
+      "id": "function:linked-reference-acceptance",
+      "kind": "function",
+      "subject": "linked-reference-acceptance",
+      "operation": "invoke-with-foreign-tenant-input",
+      "probe": "alpha reaches amplify/functions/linked-reference-acceptance (directly or through an operation) with an event naming \"beta\"",
+      "expect": "reads and writes nothing of \"beta\""
+    },
+    {
+      "id": "function:linked-reference-acceptance:iam-without-tenant",
+      "kind": "function",
+      "subject": "linked-reference-acceptance",
+      "operation": "iam-call-without-tenant",
+      "probe": "the platform operator role invokes amplify/functions/linked-reference-acceptance without naming a tenant",
+      "expect": "refused before any read"
+    },
+    {
       "id": "function:localization-dispatch",
       "kind": "function",
       "subject": "localization-dispatch",
@@ -7697,6 +7737,22 @@
       "subject": "renditions",
       "operation": "iam-call-without-tenant",
       "probe": "the platform operator role invokes amplify/functions/renditions without naming a tenant",
+      "expect": "refused before any read"
+    },
+    {
+      "id": "function:search-document",
+      "kind": "function",
+      "subject": "search-document",
+      "operation": "invoke-with-foreign-tenant-input",
+      "probe": "alpha reaches amplify/functions/search-document (directly or through an operation) with an event naming \"beta\"",
+      "expect": "reads and writes nothing of \"beta\""
+    },
+    {
+      "id": "function:search-document:iam-without-tenant",
+      "kind": "function",
+      "subject": "search-document",
+      "operation": "iam-call-without-tenant",
+      "probe": "the platform operator role invokes amplify/functions/search-document without naming a tenant",
       "expect": "refused before any read"
     },
     {

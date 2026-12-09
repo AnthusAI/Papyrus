@@ -1,7 +1,7 @@
 /**
  * The console's door to the site's AI budget (src/papyrus_content/agent_policy/console_budget.py): what paid agent work may spend in each cycle, read and set with a
  * person's ordinary admin sign-in. Both go to the site's agent-policy function (`agentPolicyChange`), which admits only an admin signed in to the console and runs the
- * same change as `papyrus agents set-budget`: a new version of the agent policy with who, when and why, and, on a save, the wakes that waited for the budget put back
+ * same change as `papyrus procedures set-budget`: a new version of the agent policy with who, when and why, and, on a save, the wakes that waited for the budget put back
  * on the site's queue, oldest first. A preview (`apply` false) writes nothing and names the budget before and after and the waiting wakes.
  */
 import { AGENT_POLICY_CHANGE } from "./announcement-review-client";

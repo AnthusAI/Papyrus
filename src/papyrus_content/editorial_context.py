@@ -1,7 +1,6 @@
 """Resolve private editorial policy once; render the same contract for agents and workers."""
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -85,7 +84,7 @@ def hosted_publication(client, requested_key: str | None = None, tenant_id: str 
     if (len(corpora) != 1 or corpora[0].get('role') != 'canonical' or not str(corpora[0].get('name') or '').strip()
             or not is_corpus_id(str(corpora[0].get('id') or ''))):
         raise ValueError('The hosted backend has no single canonical corpus; missing or ambiguous publication binding. '
-                         'On a fresh backend create it with `papyrus publication init --key <key> --name <name>`.')
+                         'On a fresh backend create it with `papyrus system site create-publication --key <key> --name <name>`.')
     key = corpus_key_of(corpora[0]['id'])
     if requested_key and requested_key != key:
         raise ValueError(f'Requested publication {requested_key} does not match the hosted canonical corpus {key}; publication binding mismatch.')
@@ -119,7 +118,7 @@ def resolve_editorial_context(client, *, endpoint: str, publication_key: str | N
     ``visual-style`` entries with the version, hash and sha256); a scope with no document has no entry. Context packs leave it off: their guidelines layers carry the documents in full.
 
     ``include_design_system`` adds a short pointer when the site stores a design system for figures (PPY-74ef89): that it exists, its version and hash, and the commands
-    that read it. It costs one index query and no download; the design system itself is read with ``papyrus design-system show`` or pulled when a figure is drawn."""
+    that read it. It costs one index query and no download; the design system itself is read with ``papyrus figures show-design-system`` or pulled when a figure is drawn."""
     if not endpoint:
         raise ValueError('An endpoint is required for hosted editorial context.')
     publication = hosted_publication(client, publication_key)
@@ -256,21 +255,6 @@ def configured_context(*, publication_key=None, section_id=None, story_lineage_i
     return resolve_editorial_context(client, endpoint=graphql_endpoint(), publication_key=publication_key,
                                      section_id=section_id, story_lineage_id=story_lineage_id,
                                      assignment_id=assignment_id, max_characters=max_characters, include_visual_style=True, include_design_system=True, include_guidelines=True)
-
-
-def editorial_context_command(flags: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog='papyrus editorial context')
-    parser.add_argument('--backend', choices=['cloud'], default='cloud')
-    parser.add_argument('--publication', help='Optional assertion of the hosted publication key.')
-    parser.add_argument('--section')
-    parser.add_argument('--story')
-    parser.add_argument('--assignment')
-    parser.add_argument('--max-characters', type=int, default=0)
-    parser.add_argument('--format', choices=['json', 'text'], default='json')
-    args = parser.parse_args(flags)
-    pack = configured_context(publication_key=args.publication, section_id=args.section, story_lineage_id=args.story,
-                              assignment_id=args.assignment, max_characters=args.max_characters)
-    print(json.dumps(pack, indent=2, ensure_ascii=False) if args.format == 'json' else pack['text'])
 
 
 EDITORIAL_WORKER_ALIASES = frozenset({'assignments.run-research', 'assignments.run-reporting', 'story-cycle.research', 'story-cycle.reporting'})

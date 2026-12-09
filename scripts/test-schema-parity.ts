@@ -18,6 +18,11 @@ const REQUIRED_FIELDS: Record<string, string[]> = {
   NewsroomSection: ["tenantId"],
 };
 
+// A run's input, normalized input, output and error are its stored body in S3, not fields of the row (features_backend/agents/run-bodies-in-s3.feature, PPY-8b131e).
+const FORBIDDEN_FIELDS: Record<string, string[]> = {
+  ProcedureRun: ["input", "normalizedInput", "output", "error"],
+};
+
 // Indexes the References page reads through (features_backend/references/reference-feed-keys.feature): each must exist, with its sort key, in both files.
 const REQUIRED_INDEXES = [
   'index("feedStateKey").sortKeys(["predictionSortKey"]).queryField("listReferencesByFeedStateAndPrediction")',
@@ -97,6 +102,16 @@ if (missingOperations.length) {
   console.error(`operations declared in ${SCHEMA_FILES[1]} but not deployed by ${SCHEMA_FILES[0]}: ${missingOperations.join(", ")}`);
 }
 console.log(`operations: ${deployedOperations.size} in schema.ts, ${typedOperations.size} in resource.ts`);
+
+for (const [modelName, names] of Object.entries(FORBIDDEN_FIELDS)) {
+  for (const file of SCHEMA_FILES) {
+    const present = names.filter((name) => extractFieldNames(readFileSync(join(process.cwd(), file), "utf8"), modelName).has(name));
+    if (present.length) {
+      failed = true;
+      console.error(`${modelName} must not carry ${present} in ${file}`);
+    }
+  }
+}
 
 // Every tenant-owned model carries an optional tenantId (features_backend/tenancy/tenant-field-everywhere.feature, PPY-94d609); the global identity
 // models do not. Models declared by a function or plugin schema are shared by both files, so each declaration is read where it lives.

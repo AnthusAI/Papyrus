@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from . import front_matter
 
@@ -179,15 +179,11 @@ def load_guideline(folder: Path) -> tuple[Guideline | None, list[Problem]]:
     return parse_text(name, text)
 
 
-def load_directory(directory: Path) -> Loaded:
-    """Read every guideline folder under ``directory``. A set is valid or refused: any problem is reported and the caller does not go on."""
+def _gather(parsed: list[tuple[Guideline | None, list[Problem]]], where: str) -> Loaded:
+    """The set of guidelines from each file's parse. A set is valid or refused: any problem is reported and the caller does not go on."""
     loaded = Loaded()
-    if not directory.is_dir():
-        loaded.problems.append(Problem(str(directory), "", "is not a folder", "not_a_folder"))
-        return loaded
     seen: dict[str, str] = {}
-    for folder in sorted(entry for entry in directory.iterdir() if entry.is_dir() and not entry.name.startswith(".")):
-        guideline, problems = load_guideline(folder)
+    for guideline, problems in parsed:
         loaded.problems += problems
         if guideline is None:
             continue
@@ -197,8 +193,27 @@ def load_directory(directory: Path) -> Loaded:
             continue
         loaded.guidelines.append(guideline)
     if not loaded.guidelines and not loaded.problems:
-        loaded.problems.append(Problem(str(directory), "", "holds no guideline folders", "empty"))
+        loaded.problems.append(Problem(where, "", "holds no guideline folders", "empty"))
     return loaded
+
+
+def load_directory(directory: Path) -> Loaded:
+    """Read every guideline folder under ``directory``."""
+    if not directory.is_dir():
+        loaded = Loaded()
+        loaded.problems.append(Problem(str(directory), "", "is not a folder", "not_a_folder"))
+        return loaded
+    return _gather([load_guideline(folder) for folder in sorted(entry for entry in directory.iterdir() if entry.is_dir() and not entry.name.startswith("."))], str(directory))
+
+
+def load_texts(files: dict[str, str]) -> Loaded:
+    """The same set as ``load_directory``, from the files' text in memory (``{"plain-claims/GUIDELINE.md": text}``, as a site stores them)."""
+    parsed = []
+    for path, text in sorted(files.items()):
+        folder, _, name = path.partition("/")
+        if name == FILE_NAME:
+            parsed.append(parse_text(folder, text))
+    return _gather(parsed, "the guideline files")
 
 
 # --- the offline check ---------------------------------------------------------------------------------------------------------------------------------
@@ -209,16 +224,22 @@ def _phrase(word: str) -> re.Pattern[str]:
 
 def findings_for(guideline: Guideline, text: str, file: str) -> list[dict[str, Any]]:
     """What the rules a program can decide find in ``text``: a listed word or phrase (whole words, any case), a pattern, a length over the limit."""
-    meta, found = guideline.meta, []
+    return rule_findings(guideline.meta, name=guideline.name, scope=guideline.scope, severity=guideline.severity, text=text, file=file)
+
+
+def rule_findings(meta: Mapping[str, Any], *, name: str, scope: str, severity: str, text: str, file: str) -> list[dict[str, Any]]:
+    """The findings of one rule over ``text``, from the rule's own fields (``avoid``, ``pattern``, ``maxLength``). A rule file read from the files of a folder and one resolved
+    from the cloud's store have these same fields, so the same function decides both."""
+    found: list[dict[str, Any]] = []
 
     def add(rule: str, message: str, line: int | None = None, match: str | None = None) -> None:
-        found.append({"file": file, "guideline": guideline.name, "scope": guideline.scope, "severity": guideline.severity, "rule": rule, "message": message,
+        found.append({"file": file, "guideline": name, "scope": scope, "severity": severity, "rule": rule, "message": message,
                       **({"line": line} if line else {}), **({"match": match} if match else {})})
 
-    for word in meta.get("avoid", []):
+    for word in meta.get("avoid") or []:
         for hit in _phrase(word).finditer(text):
             add("avoid", f"uses {word!r}, which this guideline says to avoid", text.count("\n", 0, hit.start()) + 1, hit.group(0))
-    for pattern in meta.get("pattern", []):
+    for pattern in meta.get("pattern") or []:
         for hit in re.finditer(pattern, text, re.M):
             add("pattern", f"matches the pattern {pattern!r}", text.count("\n", 0, hit.start()) + 1, hit.group(0)[:80])
     limit = meta.get("maxLength")
@@ -228,7 +249,12 @@ def findings_for(guideline: Guideline, text: str, file: str) -> list[dict[str, A
 
 
 def check_files(guidelines: list[Guideline], files: list[Path], *, scopes: list[str], language: str | None) -> dict[str, Any]:
-    """The answer of ``papyrus guidelines check``: findings, the rules not checked offline, and the exit rule (``error`` findings only).
+    """``check_texts`` over files read from disk."""
+    return check_texts(guidelines, {str(path): path.read_text(encoding="utf-8") for path in files}, scopes=scopes, language=language)
+
+
+def check_texts(guidelines: list[Guideline], texts: dict[str, str], *, scopes: list[str], language: str | None) -> dict[str, Any]:
+    """The answer of ``papyrus guidelines check-files``: findings, the rules not checked offline, and the exit rule (``error`` findings only).
 
     The publication's guidelines always apply; each scope in ``scopes`` (``section/<id>``, ``channel/<name>``) adds its own. A guideline for a language other than
     the one given (or any, when none is given) is not decided: it is listed as not checked, never guessed at."""
@@ -242,13 +268,12 @@ def check_files(guidelines: list[Guideline], files: list[Path], *, scopes: list[
             unchecked[(guideline.name, "language")] = {"guideline": guideline.name, "reason": f"written for {guideline.language}; pass --language to check it"}
         elif not guideline.decidable():
             unchecked[(guideline.name, "judgement")] = {"guideline": guideline.name, "reason": "needs judgement"}
-    for path in files:
-        text = path.read_text(encoding="utf-8")
+    for path, text in texts.items():
         for guideline in applying:
             if guideline.severity != "guidance" and (guideline.language == "*" or (language and guideline.language.split("-")[0].lower() == language.split("-")[0].lower())):
-                findings += findings_for(guideline, text, str(path))
+                findings += findings_for(guideline, text, path)
     errors = sum(1 for item in findings if item["severity"] == "error")
-    return {"checked": [str(path) for path in files], "guidelinesApplied": [item.name for item in applying], "findings": findings,
+    return {"checked": list(texts), "guidelinesApplied": [item.name for item in applying], "findings": findings,
             "notCheckedOffline": sorted(unchecked.values(), key=lambda item: item["guideline"]),
             "summary": {"errors": errors, "warnings": len(findings) - errors}}
 

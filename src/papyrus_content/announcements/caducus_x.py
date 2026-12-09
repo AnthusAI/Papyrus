@@ -14,12 +14,13 @@ so an event naming any other account is refused as "no audience". Nothing here r
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, Sequence
 
+from caducus.notify.channels.x import UnknownOutcome, XRefused
 from caducus.notify.directory import ChannelAccount, Directory, account_key
 from caducus.notify.prices import Price
 
-from .channel import KIND, DeliveryView, prices_from_settings, view_of
+from .channel import KIND, ChannelNotAvailable, DeliveryView, prices_from_settings, thread_supported, view_of
 from .records import RecordError
 
 CHANNEL = "x"
@@ -43,10 +44,16 @@ class SettingsPrices:
         amount, note = prices_from_settings(self._read())[name]
         return Price(str(amount), "USD", note)
 
+    def _optional_price(self, name: str) -> Price | None:
+        value = prices_from_settings(self._read()).get(name)
+        return Price(str(value[0]), "USD", value[1]) if value else None
+
     post = property(lambda self: self._price("post"))
     post_with_url = property(lambda self: self._price("post_with_url"))
     delete = property(lambda self: self._price("delete"))
     read_per_post = property(lambda self: self._price("read_per_post"))
+    count_recent = property(lambda self: self._price("count_recent"))
+    media_upload = property(lambda self: self._optional_price("media_upload"))
 
 
 class SiteAccounts(Directory):
@@ -78,10 +85,30 @@ class CaducusBroadcaster:
     def __init__(self, router: Any, log: Any, channel: Any, site_id: str, clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
         self.router, self.log, self.channel, self.site_id, self.clock = router, log, channel, site_id, clock
 
-    def submit(self, *, account_id: str, event_id: str, text: str, url: str) -> None:
+    def submit(self, *, account_id: str, event_id: str, text: str, url: str,
+               image: Mapping[str, Any] | None = None, image_required: bool = False) -> None:
+        facts: dict[str, Any] = {"title": "Story announcement", "text": text, "url": url, "imageRequired": image_required}
+        if image is not None:
+            facts["image"] = dict(image)
         result = self.router.handle_detail({
             "schema": 1, "eventId": event_id, "kind": KIND, "product": PRODUCT, "site": self.site_id, "severity": "info",
-            "occurredAt": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "audience": account_key(CHANNEL, account_id), "facts": {"title": "Story announcement", "text": text, "url": url},
+            "occurredAt": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "audience": account_key(CHANNEL, account_id), "facts": facts,
+        })
+        if result.outcome == "refused":
+            raise SubmitRefused(f"Caducus refused the announcement {event_id}: {result.reason}.")
+
+    def supports_threads(self) -> bool:
+        return thread_supported()
+
+    def submit_thread(self, *, account_id: str, event_id: str, posts: Sequence[Mapping[str, Any]], url: str, after: Sequence[str] = ()) -> None:
+        """One ``story.announce`` event whose ``facts.thread`` is the ordered posts and the ids already confirmed (see ``thread.py``). Refused here, in words, when the installed Caducus has no
+        thread capability: nothing is handed over and nothing is posted, and Papyrus never calls X itself."""
+        if not thread_supported():
+            raise ChannelNotAvailable("The installed Caducus release cannot post a thread yet (it has no reply or thread capability), so nothing was handed over or posted.")
+        facts = {"title": "Story announcement", "text": str(posts[0]["text"]), "url": url, "thread": {"posts": [dict(post) for post in posts], "after": list(after)}}
+        result = self.router.handle_detail({
+            "schema": 1, "eventId": event_id, "kind": KIND, "product": PRODUCT, "site": self.site_id, "severity": "info",
+            "occurredAt": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "audience": account_key(CHANNEL, account_id), "facts": facts,
         })
         if result.outcome == "refused":
             raise SubmitRefused(f"Caducus refused the announcement {event_id}: {result.reason}.")
@@ -93,6 +120,15 @@ class CaducusBroadcaster:
     def delivery(self, event_id: str) -> DeliveryView | None:
         row = self._row(event_id)
         return view_of(row) if row is not None else None
+
+    def recent_count(self, *, account_id: str, query: str) -> int:
+        """Caducus's ``XChannel.recent_count``: the posts that matched ``query`` in the last seven days, held by the same pause and budget as a post and charged to the same budget. What Caducus
+        refuses (paused, budget reached, X's refusal or no answer) is raised in words as a ``RecordError``."""
+        account = ChannelAccount(key=account_key(CHANNEL, account_id), address="", channel=CHANNEL, external_id=account_id)
+        try:
+            return self.channel.recent_count(account, query)
+        except (XRefused, UnknownOutcome) as error:
+            raise RecordError(f"X hashtag activity for {query} was not counted: {error}.") from error
 
     def withdraw(self, event_id: str, *, by: str) -> DeliveryView:
         row = self._row(event_id)

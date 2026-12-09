@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "89da977b-d8e7-42c5-af00-072a50d829fe",
+  "issue_id": "PPY-8e918c22-1937-497a-aae9-a0c05357d9e0",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-08T17:25:12.069Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Add a reusable template value or include for the latest eligible editorial event. Original publication stays stable. Test a later rating, link, tag or image change, private-only activity under approved policy, pre-publication-only activity, equal dates and publish/republish. Cache and render work must never advance the date.",
+        "to": "Add a reusable template value or include for the latest eligible editorial event. Original publication stays stable. Test a later rating, link, tag or image change, private-only activity under approved policy, pre-publication-only activity, equal dates and publish/republish. Cache and render work must never advance the date. Ryan decided private ratings, notes and unpublished drafts do not advance public Updated. Only changes to public content or public metadata qualify."
+      }
+    }
+  }
+}

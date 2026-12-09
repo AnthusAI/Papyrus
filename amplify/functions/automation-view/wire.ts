@@ -15,10 +15,17 @@ import { PUBLICATION_TIME_ZONE_ENV } from "../../publication/scheduled-publishin
  *  and the day's email sends through the released-Announcements index, each one's Deliveries and its `announces` links. Today's top (PPY-b6d5ad) reads the open review requests through the state index,
  *  the runs that need a person through the attention index, the Deliveries due through the due index and the Stories scheduled to publish through the schedule index. Wake now on an
  *  Overdue record (PPY-97180c) reads that one Delivery or review request by its id. Its one write is `updateProcedureRun`, which acknowledging or settling a run makes (it clears the
- *  run's attention key and records who and when). */
+ *  run's attention key and records who and when).
+ *  Undoing a run (PPY-e6f31e, `agents_undo`) takes back what the run's record says it wrote, only where the record still stands as the run left it: it reads a Story's versions and its
+ *  suggestion fields and clears the suggestion (`updateItem`), takes Stories out of a review (`updateReviewRequest`), and withdraws a Delivery that had not gone with its Announcement
+ *  (`updateDelivery`, `updateAnnouncementDecision`), each as a write conditional on the record's own state. It writes no Delivery text and sends nothing.
+ *  A run's input, output and error are its stored body, a model attachment (PPY-8b131e): the run view reads it (the attachment list and a download slot), and undoing a run
+ *  records itself in the stored output (an upload slot and its completion). */
 export const AUTOMATION_VIEW_FUNCTION_FIELDS = [
   "Query/fields/getAutomation",
+  "Query/fields/getAnnouncementDecision",
   "Query/fields/getDelivery",
+  "Query/fields/getItem",
   "Query/fields/getNewsroomProcedureDefinition",
   "Query/fields/getProcedureRun",
   "Query/fields/getReviewRequest",
@@ -27,14 +34,23 @@ export const AUTOMATION_VIEW_FUNCTION_FIELDS = [
   "Query/fields/listAutomationsByTenant",
   "Query/fields/listDeliveriesByAnnouncementAndCreatedAt",
   "Query/fields/listDeliveriesByDueKeyAndDueAt",
+  "Query/fields/listItemsByLineageAndVersion",
   "Query/fields/listItemsByScheduleStateAndScheduledPublishAt",
+  "Query/fields/listModelAttachmentsByOwnerRoleAndSortKey",
   "Query/fields/listProcedureRunsByAttentionKeyAndDueAt",
   "Query/fields/listProcedureRunsByAutomationAndRequestedAt",
   "Query/fields/listProcedureRunsByProcedureAndRequestedAt",
   "Query/fields/listProcedureRunsByStatusAndRequestedAt",
   "Query/fields/listReviewRequestsByReviewStateKeyAndUpdatedAt",
   "Query/fields/listSemanticRelationsBySubjectState",
+  "Mutation/fields/completeModelAttachmentUpload",
+  "Mutation/fields/createModelAttachmentDownload",
+  "Mutation/fields/createModelAttachmentUpload",
+  "Mutation/fields/updateAnnouncementDecision",
+  "Mutation/fields/updateDelivery",
+  "Mutation/fields/updateItem",
   "Mutation/fields/updateProcedureRun",
+  "Mutation/fields/updateReviewRequest",
 ];
 
 /** Run now writes one row of its own to the monitoring table, in a monitor's partition (`MONITOR#<id>`), and nothing else. */

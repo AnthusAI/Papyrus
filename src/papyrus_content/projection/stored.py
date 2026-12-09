@@ -36,9 +36,9 @@ def parse_front_matter(front_matter_yaml: str | None) -> dict:
     return json.loads(json.dumps(loaded, default=_json_default))
 
 
-_CARD_IMAGE_KEYS = ("image", "cover", "ogImage", "thumbnail")
-_NIGHT_IMAGE_KEYS = ("imageDark", "coverDark", "thumbnailDark")
-FRONT_MATTER_IMAGE_KEYS = _CARD_IMAGE_KEYS + _NIGHT_IMAGE_KEYS
+CARD_IMAGE_KEYS = ("image", "cover", "ogImage", "thumbnail")
+NIGHT_IMAGE_KEYS = ("imageDark", "coverDark", "ogImageDark", "thumbnailDark")
+FRONT_MATTER_IMAGE_KEYS = CARD_IMAGE_KEYS + NIGHT_IMAGE_KEYS
 _RENDITION_TAIL = re.compile(r"\d+\.\w+")
 
 
@@ -75,8 +75,8 @@ def night_image_for(card_image: str, body_markus: str) -> str | None:
 def projection_metadata(front_matter_yaml: str | None, body_markus: str | None = None) -> dict:
     """What a listing reads. With the body, a card image that is a figure with a Day and Night pair also stores its Night picture as ``imageDark`` (an author's own ``imageDark`` stays)."""
     front_matter = parse_front_matter(front_matter_yaml)
-    if body_markus and not any(front_matter.get(key) for key in _NIGHT_IMAGE_KEYS):
-        shown = next((str(front_matter[key]) for key in _CARD_IMAGE_KEYS if front_matter.get(key)), "")
+    if body_markus and not any(front_matter.get(key) for key in NIGHT_IMAGE_KEYS):
+        shown = next((str(front_matter[key]) for key in CARD_IMAGE_KEYS if front_matter.get(key)), "")
         night = night_image_for(shown, body_markus) if shown else None
         if night:
             front_matter["imageDark"] = night

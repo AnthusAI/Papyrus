@@ -15,7 +15,6 @@ Merging two Stories into one article leaves the retired Story's public addresses
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -150,7 +149,7 @@ def plan_retire(client, story: str, redirect_to: str | None, *, undo: bool = Fal
         else:
             plan.note = (
                 f"{lineage_id} has a newer working version than the one that was live, so nothing is republished. "
-                f"The redirects go; publish when ready: papyrus ops content publish --id {head['id']}"
+                f"The redirects go; publish when ready: papyrus stories publish --id {head['id']}"
             )
             plan.changes.append(("keep", "the story unpublished (a newer working version exists)"))
         return plan
@@ -166,7 +165,7 @@ def plan_retire(client, story: str, redirect_to: str | None, *, undo: bool = Fal
     plan.served = served_summaries(versions, head, live)
     plan.version_ids = [row["id"] for row in _served_rows(versions, head, live)]
     if info is None and live is None and not any(_was_published(row) for row in versions):
-        raise RetireRefused(f"{lineage_id} was never published, so it has no address to redirect. Spike it instead: papyrus stories move --story {lineage_id} --stage spiked")
+        raise RetireRefused(f"{lineage_id} was never published, so it has no address to redirect. Spike it instead: papyrus stories move-stage {lineage_id} --version-id <version-id> --revision <revision> --stage spiked")
     if info is not None and info["toLineageId"] == target:
         plan.unchanged = True
         return plan
@@ -250,71 +249,3 @@ def withdraw_announcements(client, lineage_id: str, actor: str) -> None:
         label = "withdrew" if result["outcome"] == WITHDRAWN else "NOT withdrawn"
         print(f"stories\tretire\t{label}\t{result['delivery']}\t{result['words']}")
 
-
-def stories_retire(flags: list[str]) -> None:
-    """papyrus stories retire --story LINEAGE|ID --redirect-to LINEAGE|ID [--static-dir DIR] [--no-trigger] [--dry-run] | --story LINEAGE|ID --undo [--no-trigger] [--dry-run]"""
-    from .graphql_authoring import create_authoring_client
-    from .options import normalize_string, parse_options, resolve_mutation_apply
-    from .projection_trigger import SKIP_LINE, item_task, projection_requested, trigger_projection, trigger_projection_as_user
-    from .publish_stages import invalidated_stage, projected_stage
-    from .user_auth_mode import user_auth_requested
-
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "stories retire")
-    story = normalize_string(options.get("story"))
-    if not story:
-        raise ValueError("--story is required.")
-    undo = bool(options.get("undo"))
-    redirect_to = normalize_string(options.get("redirect-to"))
-    if undo and redirect_to:
-        raise ValueError("--undo restores the story; it takes no --redirect-to.")
-    client, claims = create_authoring_client()
-    actor = normalize_string((claims or {}).get("sub")) or DEFAULT_ACTOR
-    try:
-        plan = plan_retire(client, story, redirect_to, undo=undo)
-    except RetireRefused as error:
-        raise ValueError(str(error)) from error
-    if not undo and not plan.unchanged:
-        from .home_page.commands import require_standard_site
-        from .project_commands import _projection_environment
-        from .projection.runtime import load_projector
-
-        require_standard_site(options, _projection_environment(options))
-        plan.redirects = public_redirects(plan, load_projector(_projection_environment(options)))
-    if apply and not plan.unchanged and plan.republish:
-        from .publish_gate import REQUIRED, publish_approval
-
-        if publish_approval(client) == REQUIRED:
-            raise ValueError("This site needs a person's approval to publish, and an undo republishes the story: restore it from the newsroom console.")
-    print_plan(plan, dry_run=not apply)
-    if not apply or plan.unchanged:
-        return
-    if plan.scheduled:
-        from .story_schedule import call_remote, refused_message
-
-        removed = call_remote(client, "schedule", {"storyLineageId": plan.lineage_id, "clear": True})
-        if removed.get("ok") is False:
-            raise ValueError(f"stories retire stopped before changing anything: the schedule could not be removed: {refused_message(removed)}")
-        print(f"stories\tretire\tunscheduled\t{plan.lineage_id}\t{', '.join(removed.get('itemIds') or [])}")
-    apply_retire(client, plan, actor=actor)
-    print(f"stories\tretire\tsaved\t{plan.lineage_id}")
-    if not undo:
-        withdraw_announcements(client, plan.lineage_id, actor)
-    if not projection_requested():
-        return
-    if options.get("no-trigger"):
-        print(SKIP_LINE)
-        return
-    published = bool(undo and plan.republish)
-    task = item_task(plan.live_id or plan.head_id if published else plan.head_id, unpublished=not published)
-    outcome = trigger_projection_as_user(client, task) if user_auth_requested() else trigger_projection(task)
-    print(f"stories\tretire\tprojection\t{json.dumps(outcome)}")
-    stage, invalidated = projected_stage(outcome), invalidated_stage(outcome)
-    for page in stage.get("pages") or []:
-        print(f"stories\tretire\tpage\t{page}")
-    for path in invalidated.get("paths") or []:
-        print(f"stories\tretire\tpurged\t{path}")
-    for path in invalidated.get("skippedPaths") or []:
-        print(f"stories\tretire\tNOT purged\t{path}")
-    if outcome.get("ok") is False:
-        raise SystemExit(1)

@@ -18,11 +18,12 @@ from .tenant_knowledge_keys import REFERENCE_LINK_FEED_KEY as _REFERENCE_LINK_FE
 from .ids import hash_short
 from .publishing import utc_now_iso
 from .relation_types import semantic_relation_type_fields_for_predicate
+from .story_provenance import version_authorship
 from .story_reporting import current_reference, latest_story_version
 
 RELATED_TO = "related_to"
 # Concept tagging (a story or a Reference "tagged with" a concept) is `tagged_with`. `related_to` was the name before 2026-11-09; rows under it still exist
-# (written before the rename), so every reader accepts both until `papyrus relations migrate-concept-tags` has run: CONCEPT_TAG_PREDICATES. Every writer now writes
+# (written before the rename), so every reader accepts both until `papyrus knowledge concepts migrate-tags` has run: CONCEPT_TAG_PREDICATES. Every writer now writes
 # CONCEPT_TAG_PREDICATE; the legacy name is only read, and migrated.
 TAGGED_WITH = "tagged_with"
 CONCEPT_TAG_PREDICATE = TAGGED_WITH
@@ -71,6 +72,32 @@ def _stored_metadata(row: dict[str, Any] | None) -> dict[str, Any]:
     if isinstance(metadata, str):
         return json.loads(metadata or "{}")
     return dict(metadata or {})
+
+
+SUPERSEDED = "superseded"
+
+def story_relationship_operation(subject_kind: str, object_kind: str) -> dict:
+    if "item" not in (subject_kind, object_kind):
+        return {}
+    # A fresh operation without an actor must not inherit the previous link author's identity.
+    return {"provenance": None, **version_authorship()}
+
+
+
+def retract_relation(client, relation: dict[str, Any] | None, *, actor: str, now: str | None = None) -> dict[str, Any]:
+    """Takes a current edge back: it becomes ``superseded`` (its state keys move with it, so every reader of ``...#current`` stops seeing it) and records who and when.
+    The row is kept, so a later link of the same pair writes it again. An edge that is absent or not current is ``{"outcome": "absent"}`` and nothing is written."""
+    if not relation or relation.get("relationState") != "current":
+        return {"outcome": "absent"}
+    now = now or utc_now_iso()
+    metadata = {**_stored_metadata(relation), "retractedBy": actor, "retractedAt": now}
+    client.update_record("SemanticRelation", {
+        "id": relation["id"], "relationState": SUPERSEDED,
+        **story_relationship_operation(relation["subjectKind"], relation["objectKind"]),
+        **_state_keys(relation["subjectKind"], relation["subjectLineageId"], relation["objectKind"], relation["objectLineageId"], relation["predicate"], SUPERSEDED),
+        "reviewRecommended": False, "updatedAt": now, "metadata": json.dumps(metadata, sort_keys=True),
+    })
+    return {"outcome": "retracted", "relationId": relation["id"]}
 
 
 def _require_provenance(provenance: str) -> None:
@@ -155,6 +182,7 @@ def _write_edge(
         "relationState": state,
         "predicate": predicate,
         **semantic_relation_type_fields_for_predicate(predicate),
+        **story_relationship_operation(subject["kind"], object_["kind"]),
         "subjectKind": subject["kind"],
         "subjectId": subject["id"],
         "subjectLineageId": subject["lineageId"],
@@ -443,6 +471,7 @@ def decide(
         "SemanticRelation",
         {
             "id": relation_id,
+            **story_relationship_operation(row["subjectKind"], row["objectKind"]),
             "relationState": state,
             **_state_keys(row["subjectKind"], row["subjectLineageId"], row["objectKind"], row["objectLineageId"], row["predicate"], state),
             "reviewRecommended": False,

@@ -12,11 +12,14 @@ import hashlib
 from typing import Any, Mapping
 
 from .deliveries import Deliveries
-from .records import BLOCKED, CHECK_FAILED_CODE
+from .link_guard import LINK_BLOCKED_CODE
+from .records import BLOCKED, BUDGET_REACHED_CODE, CHECK_FAILED_CODE, PAUSED_CODE, json_list
 
 FLAG_SUBJECT = "announcement"
 FLAG_RAISER = "announce"
 FLAG_PREFIX = "blocked-draft-"
+#: The name of the line among a Delivery's checks that records what the draft was written under (the Story's version, the guidelines, the examples and the site origin).
+INPUTS = "inputs"
 
 
 def flag_id(announcement_id: str) -> str:
@@ -48,3 +51,45 @@ def open_flag(client: Any, announcement_id: str) -> dict[str, Any] | None:
 
 def blocked_for_check(row: Mapping[str, Any]) -> bool:
     return row.get("state") == BLOCKED and row.get("blockedReason") == CHECK_FAILED_CODE
+
+
+def blocked_for_link(row: Mapping[str, Any]) -> bool:
+    """Blocked at send time because the link or share image could not be verified. The reason is the code and what the guard said after it."""
+    return row.get("state") == BLOCKED and str(row.get("blockedReason") or "").startswith(LINK_BLOCKED_CODE)
+
+
+def recorded_origin(row: Mapping[str, Any]) -> str | None:
+    """The site origin the link of this Delivery was last built or checked under, or None when none was recorded (a Delivery from before it was recorded)."""
+    entry = next((check for check in json_list(row.get("checks")) if check.get("name") == INPUTS), None)
+    return entry.get("siteOrigin") if entry and "siteOrigin" in entry else None
+
+
+def record_origin(deliveries: Deliveries, row: Mapping[str, Any], origin: str, *, by: str, now: str | None = None) -> dict[str, Any]:
+    """Write the origin a link check ran under among the Delivery's recorded inputs, so the next wake can tell whether the site's configuration changed since. One conditional write."""
+    checks = [dict(check) for check in json_list(row.get("checks"))]
+    entry = next((check for check in checks if check.get("name") == INPUTS), None)
+    if entry is None:
+        checks.append({"name": INPUTS, "passed": True, "siteOrigin": origin})
+    elif entry.get("siteOrigin") == origin:
+        return dict(row)
+    else:
+        entry["siteOrigin"] = origin
+    return deliveries._change(row, {"checks": checks}, by=by, note="recorded the site origin the link check ran under", now=now)
+
+
+def next_step(row: Mapping[str, Any]) -> str:
+    """What a person can do that moves this blocked Delivery on, for the reason it is blocked. Only commands that act on that reason are named."""
+    reason = str(row.get("blockedReason") or "")
+    delivery = row.get("id") or "<delivery>"
+    if reason == CHECK_FAILED_CODE:
+        return (f"Edit its words with `papyrus announcements save-draft {delivery} --replaces {row.get('version') or 1}`, then let them go with "
+                f"`papyrus announcements set-delivery-review {delivery} --approval none`; or edit the Story or the writing guidelines, and the announce agent drafts it again the next time it wakes for the Story. "
+                "`papyrus announcements retry` only tries a failed Delivery again.")
+    if reason.startswith(LINK_BLOCKED_CODE):
+        return ("Fix what the reason names (the site's public address, the Story's page or its share image). The link is checked again the next time the announce agent wakes for the Story "
+                "after the site's public address, the Story or the words changed. `papyrus announcements retry` only tries a failed Delivery again.")
+    if reason == PAUSED_CODE:
+        return "Run `papyrus announcements resume`: it puts the paused Deliveries back to ready."
+    if reason == BUDGET_REACHED_CODE:
+        return ("Raise the budget with `papyrus announcements set-budget --amount <dollars>` or wait for the next billing cycle, then run `papyrus announcements resume`.")
+    return f"Run `papyrus announcements explain --delivery {delivery}` to see what it waits for. `papyrus announcements retry` only tries a failed Delivery again."

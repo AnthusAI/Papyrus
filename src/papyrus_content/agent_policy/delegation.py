@@ -1,4 +1,4 @@
-"""An agent changing the agent policy on a named person's instruction (the way ``stories set-stars --agent`` rates for the signed-in person).
+"""An agent changing the agent policy on a named person's instruction (the way ``stories set-rating --agent`` rates for the signed-in person).
 
 The signed-in session is that person's (an admin, read from the token), or the agent holds the site's operator credentials (``--auth iam``), the agent is named and recorded, and the person's own words are kept in the reason. The agent
 must name the person the session belongs to and quote them, and may not raise a rung above ``DELEGATED_RUNG_CEILING``: anything higher is the person's own change.

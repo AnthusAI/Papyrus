@@ -15,7 +15,7 @@ import { wireSpendLedger } from "../amplify/functions/announcements/spend-ledger
 import { announcementsParameterPrefix, wireAnnouncements, X_ENDPOINTS } from "../amplify/functions/announcements/wire";
 import { announcementOperationDocument, announcementsApi, type AnnouncementOperation } from "../lib/announcements-client";
 import {
-  callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, modeBlockers, newRule, pauseText, ruleWords, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS,
+  callbackUrl, connectionWords, hasMediaPermission, effectiveFromWords, failureText, formatDate, formatMoney, modeBlockers, newRule, pauseHistoryWords, pauseText, ruleWords, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS,
   type AnnouncementSettings, type XStatus,
 } from "../lib/announcements-model";
 import { createFixtureApi } from "../lib/announcements-fixture";
@@ -97,8 +97,12 @@ const opportunitiesPolicies = JSON.stringify(Template.fromStack(opportunitiesSta
 assert.equal(opportunitiesPolicies.match(/OPPORTUNITY_RUN#mom/g)?.length, 1, "only the newsroom handler can record runs");
 assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_RUN#mom"\]\}/, "receipt reads and writes are scoped to the exact tenant partition");
 
-assert.equal(opportunitiesPolicies.match(/dynamodb:Query/g)?.length, 1, "only the newsroom handler can query the run partition");
+assert.equal(opportunitiesPolicies.match(/dynamodb:Query/g)?.length, 2, "only the newsroom handler can query the run and decision partitions");
 assert.match(announcementOperationDocument("opportunitiesRunHistory"), /^query /);
+assert.match(announcementOperationDocument("opportunitiesInbox"), /announcementsRead\(op:/);
+assert.match(announcementOperationDocument("opportunitiesDecide"), /announcementsWrite\(op:/);
+assert.doesNotMatch(base, /(?:opportunitiesInbox|opportunitiesDecide)\(/, "review reuses existing schema fields");
+assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:LeadingKeys":\["OPPORTUNITY_DECISION#mom"\]\}/, "the inbox grant is scoped to the exact tenant");
 
 // The page's words.
 assert.equal(callbackUrl("https://mom.example/", "/newsroom"), "https://mom.example/newsroom/settings/announcements/x/callback");
@@ -115,6 +119,12 @@ assert.deepEqual(toggled(["a", "b"], "a"), ["b"]);
 const notPaused = { paused: false, reason: null, detail: null, by: null, at: null } as const;
 assert.equal(pauseText(notPaused), "Posts follow the mode below.");
 assert.equal(pauseText({ paused: true, reason: "manual", detail: "Paused by hand.", by: "Ryan", at: "2026-11-13T10:02:00Z" }), "Paused by Ryan, 13 Nov 10:02 UTC: paused by hand.");
+// A pause that was lifted still says who paused and who resumed, when and why, so it can be checked.
+assert.deepEqual(pauseHistoryWords(notPaused), []);
+assert.deepEqual(pauseHistoryWords({ ...notPaused, lastPause: { reason: "manual", detail: "Checking the X drafts", by: "Ryan", at: "2026-11-13T10:02:00Z" }, lastResume: { by: "Ryan", at: "2026-11-13T10:09:00Z", detail: "Drafts look right" } }),
+  [{ kind: "pause", text: "Last paused by Ryan, 13 Nov 10:02 UTC: Checking the X drafts" }, { kind: "resume", text: "Last resumed by Ryan, 13 Nov 10:09 UTC: Drafts look right" }]);
+assert.deepEqual(pauseHistoryWords({ paused: true, reason: "manual", detail: "Paused by hand.", by: "Ryan", at: "2026-11-14T08:00:00Z", lastResume: { by: "system", at: "2026-11-13T10:09:00Z" } }),
+  [{ kind: "resume", text: "Last resumed by the system, 13 Nov 10:09 UTC" }], "while paused the pause itself is the line above; the last resume is kept");
 assert.match(pauseText({ paused: true, reason: "budget", detail: null, by: "system", at: "2026-11-13T10:02:00Z" }), /budget for this X billing cycle was reached/);
 assert.match(pauseText({ paused: true, reason: "disconnected", detail: "X refused.", by: "system", at: null }), /the X account is not connected\. X refused\./);
 const status = (connection: XStatus["connection"]): XStatus => ({ clientId: "c", secretSaved: true, secretSavedAt: null, connection, handle: "mom_test", accountId: "1", scopes: [], connectedAt: null, lastRefreshAt: null, refreshHealth: { healthy: connection === "connected", error: null } });
@@ -220,4 +230,22 @@ async function ruleListBehaviour(): Promise<void> {
   assert.equal((await read()).requireReviewedSource, true, "the site-wide setting is kept");
 }
 
-void ruleListBehaviour().then(pageCallsReachTheirOperations).then(() => console.log("announcements ok"), (error) => { console.error(error); process.exit(1); });
+/** The demo's pause keeps the last pause and the last resume, as the site's settings do. */
+async function pauseKeepsItsHistory() {
+  const demo = createFixtureApi();
+  await demo("announcementsPause", { paused: true, reason: "Checking the X drafts" });
+  await demo("announcementsPause", { paused: false, reason: "Drafts look right" });
+  const settings = ((await demo("announcementsSettings")) as unknown as { settings: AnnouncementSettings }).settings;
+  assert.equal(settings.pause.paused, false);
+  assert.equal(settings.pause.lastPause?.detail, "Checking the X drafts");
+  assert.equal(settings.pause.lastResume?.detail, "Drafts look right");
+  assert.equal(pauseHistoryWords(settings.pause).length, 2);
+}
+
+// X renamed its upload scope to media; connections that hold the older media.write alias keep working.
+assert.equal(hasMediaPermission(["tweet.write", "media"]), true);
+assert.equal(hasMediaPermission(["tweet.write", "media.write"]), true);
+assert.equal(hasMediaPermission(["tweet.write", "tweet.read"]), false);
+assert.equal(hasMediaPermission(undefined), false);
+
+void ruleListBehaviour().then(pauseKeepsItsHistory).then(pageCallsReachTheirOperations).then(() => console.log("announcements ok"), (error) => { console.error(error); process.exit(1); });

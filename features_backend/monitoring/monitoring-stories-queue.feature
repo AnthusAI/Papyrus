@@ -111,3 +111,34 @@ Feature: The daily monitor-stories run plans the day's drafting and a queue does
     Then no row of the plan is near DynamoDB's 400 KB item limit
     And the ratings are held in more than one row
     And the worker that finishes the plan reads back all 6000 candidates and all 6000 ratings
+
+  Scenario: The plan makes no request for any neighbour and each step reads only the neighbours of its own item
+    Given 6 accepted References for the queued run, each linked to the next
+    When the router plans its daily monitor stories
+    Then the plan asked for no neighbour of any item and stored each item's links with its step
+    When the story worker takes only the first step off the queue
+    Then that step read the neighbours of its own item and did not read the link feed again
+
+  Scenario: A plan that has no time left to write its first request stores itself with no step and says so
+    Given 4 accepted References for the queued run
+    And the router has no time left for a plan to write
+    When the router plans its daily monitor stories
+    Then no step is queued and the plan is stored with no step, still being planned
+    And the log line for "example-site" says stopped by time with 4 steps left unplanned
+
+  Scenario: A plan the time stops commits the steps it wrote and the next plan offers the rest
+    Given 8 accepted References for the queued run
+    And a plan writes 3 steps to a request, and has the time for one request
+    When the router plans its daily monitor stories
+    Then the log line for "example-site" says stopped by time with 3 steps planned and 5 left unplanned
+    And 3 steps are on the story queue, in the message group "example-site"
+    When the story worker takes every step off the queue
+    And the router plans its daily monitor stories the next day
+    Then the second plan has 3 steps of the 5 that were left, and is stopped by time again
+
+  Scenario: More candidates than one plan can write are drafted in full by the plans that follow it
+    Given 8 accepted References for the queued run
+    And a plan writes 3 steps to a request, and has the time for one request
+    When the router plans and the story worker drafts, day after day, until nothing is left
+    Then the plans had 3, 3 and 2 steps
+    And 8 story drafts are filed by the workers, one per Reference

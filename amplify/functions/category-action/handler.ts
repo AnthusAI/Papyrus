@@ -1,4 +1,7 @@
+import { commitRating, verifiedStoryActor } from "./story-rating-activity";
+import { DynamoDBClient, TransactWriteItemsCommand } from "@aws-sdk/client-dynamodb";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
+import { guardedReferenceDecisionTransaction, isGuardCancellation } from "./reference-lineage-guard";
 import { createHash, randomUUID } from "node:crypto";
 import { getAmplifyDataClientConfig } from "@aws-amplify/backend/function/runtime";
 import { Amplify } from "aws-amplify";
@@ -30,7 +33,7 @@ import { referenceContentNeededKey, referenceFeedArrivalAt, referenceFeedKeys, r
 import { claimGroups, hasEditorRights } from "../../../lib/staff-groups";
 import {
   classifyCurationCaller,
-  cliClientIdFromEnvironment,
+  curationClientsFromEnvironment,
   requireDelegationAgent,
   requireDelegationApprover,
   requireDelegationWithdrawer,
@@ -60,6 +63,7 @@ type ReferenceSectionHandler = Schema["setReferenceSection"]["functionHandler"];
 type RecordDelegatedStarsHandler = Schema["recordDelegatedStars"]["functionHandler"];
 type ItemStarsHandler = Schema["setItemStars"]["functionHandler"];
 type AgentItemStarsHandler = Schema["agentSetItemStars"]["functionHandler"];
+type AgentReferenceStarsHandler = Schema["agentSetReferenceStars"]["functionHandler"];
 type ReferenceQualityHandler = Schema["setReferenceQualityRating"]["functionHandler"];
 type ReferenceNoteHandler = Schema["createReferenceNote"]["functionHandler"];
 type MoveReferenceCorpusHandler = Schema["moveReferenceCorpus"]["functionHandler"];
@@ -104,6 +108,7 @@ type CategoryActionEvent =
   | Parameters<ReferenceStarsHandler>[0]
   | Parameters<ItemStarsHandler>[0]
   | Parameters<AgentItemStarsHandler>[0]
+  | Parameters<AgentReferenceStarsHandler>[0]
   | Parameters<ReferenceQualityHandler>[0]
   | Parameters<ReferenceNoteHandler>[0]
   | Parameters<MoveReferenceCorpusHandler>[0]
@@ -181,7 +186,7 @@ async function handleField(event: CategoryActionEvent) {
   if (fieldName === "reviewSteeringProposal") return reviewSteeringProposal(event as Parameters<ReviewHandler>[0]);
   if (fieldName === "reviewReferenceCuration") return reviewReferenceCuration(event as Parameters<ReferenceCurationHandler>[0]);
   if (fieldName === "agentReviewReferenceCuration") {
-    if (process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT !== "true") throw new Error("Reference agent decisions are not enabled for this backend.");
+    requireAgentReferenceDecisions(event);
     const agentEvent = event as Parameters<AgentReferenceCurationHandler>[0];
     const { lineageId, expectedRevision } = agentEvent.arguments;
     return reviewReferenceCuration(agentEvent as unknown as Parameters<ReferenceCurationHandler>[0], null, { lineageId, expectedRevision });
@@ -198,6 +203,7 @@ async function handleField(event: CategoryActionEvent) {
   if (fieldName === "setReferenceSection") return setReferenceSection(event as Parameters<ReferenceSectionHandler>[0]);
   if (fieldName === "setReferenceStars") return setReferenceStars(event as Parameters<ReferenceStarsHandler>[0]);
   if (fieldName === "setItemStars") return setItemStars(event as Parameters<ItemStarsHandler>[0]);
+  if (fieldName === "agentSetReferenceStars") return agentSetReferenceStars(event as Parameters<AgentReferenceStarsHandler>[0]);
   if (fieldName === "agentSetItemStars") return agentSetItemStars(event as Parameters<AgentItemStarsHandler>[0]);
   if (fieldName === "setReferenceQualityRating") return setReferenceQualityRating(event as Parameters<ReferenceQualityHandler>[0]);
   if (fieldName === "createReferenceNote") return createReferenceNote(event as Parameters<ReferenceNoteHandler>[0]);
@@ -276,9 +282,9 @@ async function reviewSteeringProposal(event: Parameters<ReviewHandler>[0]) {
 async function reviewReferenceCuration(
   event: Parameters<ReferenceCurationHandler>[0],
   delegation: { delegationId: string; relayedBy: string; instruction: string } | null = null,
-  agentCondition: { lineageId: string; expectedRevision: string } | null = null,
+  agentCondition: AgentReferenceCondition | null = null,
 ) {
-  if (!delegation && getIdentitySub(event)) requireEditorGroups(event, "accept, reject or rate");   // a person's session, CLI or Newsroom; operators on AWS credentials have no sub
+  if (!delegation) requireCurationDecisionCaller(event);   // a person's session, CLI or Newsroom; operators on AWS credentials have no sub
   const client = await getDataClient();
   const referenceId = normalizeRequiredString(event.arguments.referenceId, "referenceId");
   const action = normalizeReferenceCurationAction(event.arguments.action);
@@ -297,9 +303,12 @@ async function reviewReferenceCuration(
     throw new Error("stale_revision: The Reference changed. Refresh the card and try again.");
   }
   if (agentCondition) {
+    requireReferenceInBackendScope(reference);
     const current = (await listReferenceVersionsByLineage(client, agentCondition.lineageId)).filter((row) => row.versionState === "current");
     if (current.length !== 1 || current[0].id !== referenceId) throw new Error("stale_revision: The Reference has moved or has ambiguous current versions.");
-    // A concurrent version creator can still insert a second current row after this read. Closing that window requires a lineage-level transaction.
+    // A version creator can still write the next version after this read; the write below commits with a check on the next version's row
+    // (reference-lineage-guard.ts), and the read-back after it reports a creator that wrote later.
+    agentCondition = { ...agentCondition, versionNumber: Number(reference.versionNumber), tenant: currentTenantContext().tenantId ?? null };
   }
   const requestedSectionId = normalizeOptionalString(event.arguments.sectionId);
   const sectionRecord = requestedSectionId
@@ -346,6 +355,7 @@ async function reviewReferenceCuration(
     }, agentCondition),
     "update Reference curation status",
   );
+  if (agentCondition) await requireDecisionOnCurrentVersion(client, agentCondition.lineageId, referenceId);
 
   await updateNewsroomSummaryForReferenceCuration(client, {
     corpusId: normalizeOptionalString(reference.corpusId),
@@ -370,29 +380,57 @@ function nextReferenceRevision(previous: unknown, requested: string = new Date()
   return new Date(Math.max(requestedMs, Number.isFinite(previousMs) ? previousMs + 1 : 0)).toISOString();
 }
 
-/** Use the generated AppSync conditional mutation; the model convenience client omits conditions. */
-async function updateReferenceCuration(client: DataClient, input: Record<string, unknown>, condition: { lineageId: string; expectedRevision: string } | null) {
+type AgentReferenceCondition = { lineageId: string; expectedRevision: string; versionNumber?: number; tenant?: string | null };
+
+/**
+ * An agent's Reference decision commits as one transaction with a check on the lineage's next version (reference-lineage-guard.ts), so a
+ * version created concurrently cannot leave the decision on a replaced row. The function has no other way to write one: with no table
+ * configured the decision is refused rather than written unguarded.
+ */
+async function updateReferenceCuration(client: DataClient, input: Record<string, unknown>, condition: AgentReferenceCondition | null) {
   if (!condition) return client.models.Reference.update(input as Parameters<DataClient["models"]["Reference"]["update"]>[0]);
-  const query = `mutation AgentConditionalReference($input: UpdateReferenceInput!, $condition: ModelReferenceConditionInput) {
-    updateReference(input: $input, condition: $condition) { id }
-  }`;
-  let result;
+  const tableName = normalizeOptionalString(process.env.PAPYRUS_REFERENCE_TABLE);
+  if (!tableName) throw new Error("Reference agent decisions are not enabled for this backend.");
+  const transaction = guardedReferenceDecisionTransaction({
+    tableName, referenceId: String(input.id), lineageId: condition.lineageId, versionNumber: Number(condition.versionNumber),
+    expectedRevision: condition.expectedRevision, tenant: condition.tenant ?? null, fields: input,
+  });
   try {
-    result = await client.graphql({ query, variables: { input, condition: {
-      lineageId: { eq: condition.lineageId }, versionState: { eq: "current" }, updatedAt: { eq: condition.expectedRevision },
-    } } });
+    await new DynamoDBClient({}).send(new TransactWriteItemsCommand(transaction));
   } catch (error) {
-    if (String(error).includes("ConditionalCheckFailed")) throw new Error("stale_revision: The Reference changed. Refresh the card and try again.");
+    if (isGuardCancellation(error)) throw new Error("stale_revision: The Reference changed. Refresh the card and try again.");
     throw error;
   }
-  if ((result as { errors?: { message?: string }[] }).errors?.some((error) => error.message?.includes("ConditionalCheckFailed")))
-    throw new Error("stale_revision: The Reference changed. Refresh the card and try again.");
-  return { data: (result as { data?: { updateReference?: { id: string } } }).data?.updateReference ?? null,
-    errors: (result as { errors?: { message: string }[] }).errors };
+  return { data: { id: String(input.id) }, errors: undefined };
+}
+
+/** After the write: the decided row must still be the lineage's one current version, or the card it came from is stale. */
+async function requireDecisionOnCurrentVersion(client: DataClient, lineageId: string, referenceId: string) {
+  const current = (await listReferenceVersionsByLineage(client, lineageId)).filter((row) => row.versionState === "current");
+  if (current.length !== 1 || current[0].id !== referenceId) throw new Error("stale_revision: The Reference moved while the decision was saved. Refresh the card and try again.");
+}
+
+/** The deployment's own switch for hosted-MCP Reference decisions (never a request argument), and the scope it was given. */
+function requireAgentReferenceDecisions(event: { identity?: unknown }) {
+  // The agent route is for the hosted MCP agent's client, as for Story agent stars: never the CLI's own session, an IAM caller or an unreadable client.
+  const lane = curationCaller(event).lane;
+  if (lane === "cli-session" || lane === "iam" || lane === "unreadable-client-session") throw new Error("This session cannot decide or rate References through this action.");
+  if (process.env.PAPYRUS_MCP_REFERENCE_SINGLE_TENANT !== "true") throw new Error("Reference agent decisions are not enabled for this backend.");
+  const context = currentTenantContext();
+  if (context.mode === "shared") throw new Error("Reference agent decisions are not available on a shared stack.");
+  // A backend that carries a tenant decides References only when it declares one publication: Reference rows carry no tenant authorization.
+  if (context.tenantId && !context.singlePublication) throw new Error("Reference agent decisions are not enabled for this backend.");
+}
+
+/** The tenant the Reference was stamped for, when it was stamped, is the backend's tenant. */
+function requireReferenceInBackendScope(reference: { tenantId?: unknown }) {
+  const tenant = currentTenantContext().tenantId ?? null;
+  const stamped = normalizeOptionalString(reference.tenantId) ?? null;
+  if (tenant && stamped && stamped !== tenant) throw new Error("Reference is outside this site's scope.");
 }
 
 function curationCaller(event: { identity?: unknown }): CurationCaller {
-  return classifyCurationCaller(event.identity, cliClientIdFromEnvironment());
+  return classifyCurationCaller(event.identity, curationClientsFromEnvironment());
 }
 
 /**
@@ -401,7 +439,7 @@ function curationCaller(event: { identity?: unknown }): CurationCaller {
  */
 function withViaNote(actor: string, event: { identity?: unknown }, agentLabel: string | null | undefined): string {
   const lane = curationCaller(event).lane;
-  const via = lane === "cli-session" ? "cli" : lane === "unseparated-session" || lane === "unreadable-client-session" ? "signed-in" : null;
+  const via = lane === "cli-session" ? "cli" : lane === "unseparated-session" || lane === "unreadable-client-session" || lane === "mcp-session" || lane === "direct-session" ? "signed-in" : null;
   if (!via) return actor;
   return `${actor} via ${via}${agentLabel ? ` (${agentLabel})` : ""}`;
 }
@@ -654,7 +692,7 @@ async function recordDelegatedCuration(event: Parameters<RecordDelegatedCuration
  * no `feedArrivalAt` gets one, because the star index sorts by it and a row without it is not in the index.
  */
 async function setReferenceStars(event: Parameters<ReferenceStarsHandler>[0]) {
-  if (getIdentitySub(event)) requireEditorGroups(event, "accept, reject or rate");
+  requireCurationDecisionCaller(event);
   const client = await getDataClient();
   const actor = withViaNote(
     normalizeOptionalString(event.arguments.actorLabel) ?? getIdentityLabel(event) ?? normalizeOptionalString(event.arguments.actorSub) ?? getIdentitySub(event) ?? "Papyrus newsroom",
@@ -696,6 +734,10 @@ async function setReferenceSection(event: Parameters<ReferenceSectionHandler>[0]
   const requestedSectionId = normalizeOptionalString(event.arguments.sectionId);
   const decisionRelationId = normalizeOptionalString((event.arguments as { decisionRelationId?: string | null }).decisionRelationId);
   const reference = await getRequiredRecord(client.models.Reference, referenceId, "Reference");
+  const expectedRevision = normalizeOptionalString((event.arguments as { expectedRevision?: string | null }).expectedRevision);
+  if (expectedRevision && (reference.updatedAt !== expectedRevision || reference.versionState !== "current")) {
+    throw new Error("stale_revision: The Reference changed. Read it again and retry with the new revision.");
+  }
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
   const previousSectionId = normalizeOptionalString(reference.curationSectionId);
   const previousKind = normalizeOptionalString((reference as { curationSectionActorKind?: string | null }).curationSectionActorKind);
@@ -777,6 +819,55 @@ function starsAcceptNote(stars: number): string {
   return `Accepted by rating it ${stars} of 5 stars.`;
 }
 
+/**
+ * A hosted-MCP Reference star rating: the same 1-5 stars the newsroom sets, from the signed-in editor's own session, under the same scope and
+ * guard as `agentReviewReferenceCuration` (the deployment's switch, the single-publication declaration on a tenant backend, no row stamped for
+ * another tenant, the exact current version and revision, and the lineage's next-version transaction). A star on a pending Reference accepts it,
+ * as in the newsroom, through the same guarded decision.
+ */
+async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandler>[0]) {
+  requireAgentReferenceDecisions(event);
+  if (getIdentitySub(event)) requireEditorGroups(event, "rate");
+  const sub = normalizeRequiredString(getIdentitySub(event), "identity.sub");
+  const client = await getDataClient();
+  const referenceId = normalizeRequiredString(event.arguments.referenceId, "referenceId");
+  const lineageId = normalizeRequiredString(event.arguments.lineageId, "lineageId");
+  const expectedRevision = normalizeRequiredString(event.arguments.expectedRevision, "expectedRevision");
+  const clear = (event.arguments as { clear?: boolean | null }).clear === true;
+  const stars = normalizeReferenceStars(event.arguments.stars);
+  if (clear && stars !== null) throw new Error("Give stars or clear, not both.");
+  if (!clear && stars === null) throw new Error("stars must be an integer from 1 to 5");
+  const reference = await getRequiredRecord(client.models.Reference, referenceId, "Reference");
+  if (reference.lineageId !== lineageId || reference.versionState !== "current" || reference.updatedAt !== expectedRevision) {
+    throw new Error("stale_revision: The Reference changed. Refresh the card and try again.");
+  }
+  requireReferenceInBackendScope(reference);
+  const current = (await listReferenceVersionsByLineage(client, lineageId)).filter((row) => row.versionState === "current");
+  if (current.length !== 1 || current[0].id !== referenceId) throw new Error("stale_revision: The Reference has moved or has ambiguous current versions.");
+  const condition: AgentReferenceCondition = { lineageId, expectedRevision, versionNumber: Number(reference.versionNumber), tenant: currentTenantContext().tenantId ?? null };
+  const now = nextReferenceRevision(reference.updatedAt);
+  await requireDataResult(
+    updateReferenceCuration(client, {
+      id: referenceId,
+      ...referenceStarFields(stars, `agent:${sub}`, now),
+      starFeedKey: starFeedKeyFor(normalizeOptionalString(reference.corpusId), stars),
+      updatedAt: now,
+      ...(normalizeOptionalString(reference.feedArrivalAt) ? {} : { feedArrivalAt: referenceFeedArrivalAt(reference as Parameters<typeof referenceFeedArrivalAt>[0]) }),
+    }, condition),
+    "update Reference stars",
+  );
+  await requireDecisionOnCurrentVersion(client, lineageId, referenceId);
+  const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
+  if (stars !== null && status === "pending") {
+    const accepted = await reviewReferenceCuration(
+      { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars) } } as unknown as Parameters<ReferenceCurationHandler>[0],
+      null, { lineageId, expectedRevision: now },
+    );
+    return { ok: true, referenceId, stars, status: accepted.status };
+  }
+  return { ok: true, referenceId, stars, status };
+}
+
 async function writeReferenceStars(
   client: DataClient,
   input: {
@@ -815,19 +906,21 @@ async function writeReferenceStars(
  * does not republish it. Stars are private editorial signals and are never copied to `PublishedItem` or any projection.
  */
 async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
-  if (getIdentitySub(event)) requireEditorGroups(event, "accept, reject or rate");
+  requireCurationDecisionCaller(event);
   const client = await getDataClient();
   const itemId = normalizeRequiredString(event.arguments.itemId, "itemId");
   const stars = normalizeReferenceStars(event.arguments.stars);
   const item = await getRequiredRecord(client.models.Item, itemId, "Item");
   if (!isStoryItemType(normalizeOptionalString(item.type) ?? "")) throw new Error("Only Stories can be rated.");
   const lineageId = normalizeOptionalString(item.lineageId) ?? itemId;
+  const tenant = currentTenantContext().tenantId ?? null;
+  if ((item.tenantId ?? null) !== tenant) throw new Error("Story is outside this site's scope.");
   const versions: Array<{ id: string; versionNumber?: number | null; versionState?: string | null; versionCreatedAt?: string | null }> = [];
   let nextToken: string | null | undefined;
   do {
     const page = await client.models.Item.listItemsByLineageAndVersion({ lineageId }, { limit: 200, nextToken });
     if (page.errors?.length) throw new Error(page.errors[0]?.message ?? "Could not read the Story's versions.");
-    versions.push(...(page.data ?? []).filter(Boolean));
+    versions.push(...(page.data ?? []).filter(row => row && (row.tenantId ?? null) === tenant));
     nextToken = page.nextToken;
   } while (nextToken);
   // The working record, as `current_story_version` reads it: the row marked current (the most recently created if there are several), else the highest version.
@@ -836,16 +929,15 @@ async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
   const newest = pool.length
     ? pool.reduce((best, row) => (`${row.versionCreatedAt ?? ""}|${String(row.versionNumber ?? 0).padStart(9, "0")}` > `${best.versionCreatedAt ?? ""}|${String(best.versionNumber ?? 0).padStart(9, "0")}` ? row : best))
     : { id: itemId };
-  const now = new Date().toISOString();
+  const target = newest.id === item.id ? item : await getRequiredRecord(client.models.Item, newest.id, "Item");
+  if ((target.tenantId ?? null) !== tenant || (target.lineageId ?? target.id) !== lineageId) throw new Error("Story is outside this site's scope.");
+  if (newest.versionState && target.versionState !== newest.versionState) throw new Error("stale_revision: The Story changed. Refresh and try again.");
   const actor = withViaNote(
-    normalizeOptionalString(event.arguments.actorLabel) ?? getIdentityLabel(event) ?? normalizeOptionalString(event.arguments.actorSub) ?? getIdentitySub(event) ?? "Papyrus newsroom",
+    getIdentityLabel(event) ?? getIdentitySub(event) ?? "Papyrus newsroom",
     event,
     normalizeOptionalString((event.arguments as { agentLabel?: string | null }).agentLabel),
   );
-  await requireDataResult(
-    client.models.Item.update({ id: newest.id, ...referenceStarFields(stars, actor, now), starRevision: randomUUID() }),
-    "update Story stars",
-  );
+  await commitRating(target, lineageId, stars, actor, curationCaller(event), event.arguments);
   await requestStoryStarsProjection(newest.id);
   return { ok: true, itemId: newest.id, lineageId, stars };
 }
@@ -853,14 +945,18 @@ async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
 /** Agent rating with an atomic condition on the exact Story card, never an assertion of a person's judgement. */
 async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   const caller = curationCaller(event);
-  if (caller.lane === "cli-session" || caller.lane === "iam" || caller.lane === "unreadable-client-session")
+  if (caller.lane === "iam" || caller.lane === "unreadable-client-session")
     throw new Error("This session cannot rate Stories through this action.");
+  requireEditorGroups(event, "rate Stories");
   const sub = normalizeRequiredString(getIdentitySub(event), "identity.sub");
+  const agentLabel = normalizeOptionalString((event.arguments as { agentLabel?: string | null }).agentLabel);
+  const clear = (event.arguments as { clear?: boolean | null }).clear === true;
   const itemId = normalizeRequiredString(event.arguments.itemId, "itemId");
   const lineageId = normalizeRequiredString(event.arguments.lineageId, "lineageId");
   const updatedAt = normalizeRequiredString(event.arguments.expectedUpdatedAt, "expectedUpdatedAt");
   const starRevision = normalizeOptionalString(event.arguments.expectedStarRevision);
-  const stars = normalizeReferenceStars(event.arguments.stars);
+  // clear removes the rating through the same conditional write; stars is then ignored.
+  const stars = clear ? null : normalizeReferenceStars(event.arguments.stars);
   const client = await getDataClient();
   const item = await getRequiredRecord(client.models.Item, itemId, "Item");
   const tenant = currentTenantContext().tenantId ?? null;
@@ -873,24 +969,9 @@ async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   const current = (page.data ?? []).filter((row) => row?.versionState === "current" && (normalizeOptionalString(row.tenantId) ?? null) === tenant);
   if (page.nextToken || current.length !== 1 || current[0].id !== itemId)
     throw new Error("stale_revision: The Story has moved or has ambiguous current versions.");
-  const now = new Date().toISOString();
-  const input = { id: itemId, ...referenceStarFields(stars, `agent:${sub}`, now), starRevision: randomUUID() };
-  const condition = { lineageId: { eq: lineageId }, versionState: { eq: "current" }, updatedAt: { eq: updatedAt },
-    starRevision: starRevision === null ? { attributeExists: false } : { eq: starRevision },
-    tenantId: tenant === null ? { attributeExists: false } : { eq: tenant } };
-  const query = `mutation AgentConditionalStoryStars($input: UpdateItemInput!, $condition: ModelItemConditionInput) {
-    updateItem(input: $input, condition: $condition) { id }
-  }`;
-  let result;
-  try { result = await client.graphql({ query, variables: { input, condition } }); }
-  catch (error) {
-    if (String(error).includes("ConditionalCheckFailed")) throw new Error("stale_revision: The Story changed. Refresh the card and try again.");
-    throw error;
-  }
-  const response = result as { data?: { updateItem?: { id: string } }; errors?: { message?: string }[] };
-  if (response.errors?.some((error) => error.message?.includes("ConditionalCheckFailed"))) throw new Error("stale_revision: The Story changed. Refresh the card and try again.");
-  assertNoDataErrors(response.errors, "rate Story");
-  if (!response.data?.updateItem) throw new Error("The site did not confirm the Story rating.");
+  // An agent's own client rates as that agent; a person's session (the Newsroom, or the CLI an editor is signed in to) rates as the person, with a note on how.
+  const ratedBy = caller.lane === "mcp-session" ? `agent:${sub}` : withViaNote(getIdentityLabel(event) ?? sub, event, agentLabel);
+  await commitRating(item, lineageId, stars, ratedBy, caller, event.arguments);
   await requestStoryStarsProjection(itemId);
   return { ok: true, itemId, lineageId, stars };
 }
@@ -1184,10 +1265,14 @@ async function setStoryReferenceRoleAction(event: Parameters<SetStoryReferenceRo
       getRelation: async (id) => {
         const response = await client.models.SemanticRelation.get({ id });
         assertNoDataErrors(response.errors, "get SemanticRelation");
-        return (response.data as any) ?? null;
+        if ((response.data?.tenantId ?? null) !== (currentTenantContext().tenantId ?? null)) throw new Error("Story source is outside this site's scope.");
+        return response.data ?? null;
       },
       updateRelation: async (patch) => {
-        await requireDataResult(client.models.SemanticRelation.update(patch as any), "update Story source SemanticRelation");
+        await requireDataResult(client.models.SemanticRelation.update({
+          ...patch, operationId: event.arguments.operationId || randomUUID(),
+          provenance: verifiedStoryActor(curationCaller(event), event.arguments.provenance),
+        }), "update Story source SemanticRelation");
       },
     },
     {
@@ -1217,6 +1302,16 @@ async function createConceptLinkAction(event: Parameters<CreateConceptLinkHandle
   });
 }
 
+/** A malformed user-pool identity is never an IAM operator. */
+function requireCurationDecisionCaller(event: { identity?: unknown }) {
+  const caller = curationCaller(event);
+  if (caller.lane === "iam") return;
+  if (caller.lane === "invalid-identity") throw new Error("A verified caller identity is required.");
+  // A token from a client the backend does not know (or names no client) is untrusted: the user pool admits it, this gate does not.
+  if (caller.lane === "unreadable-client-session") throw new Error("This session's sign-in client is not recognized, so it cannot accept, reject or rate. Sign in again.");
+  requireEditorGroups(event, "accept, reject or rate");
+}
+
 /** The schema lets only the editor and admin groups call these routes; this repeats the check, so a rule loosened by mistake still does not open them. */
 function requireEditorGroups(event: { identity?: unknown }, doing: string) {
   const claims = (event.identity as { claims?: Record<string, unknown> } | null | undefined)?.claims ?? {};
@@ -1243,6 +1338,14 @@ async function applyKnowledgeReviewAction(event: Parameters<ApplyKnowledgeReview
     },
     updateRelation: async (patch) => {
       await requireDataResult(client.models.SemanticRelation.update(patch as any), "update SemanticRelation");
+    },
+    getProposal: async (id) => {
+      const response = await client.models.SteeringProposal.get({ id });
+      assertNoDataErrors(response.errors, "get SteeringProposal");
+      return (response.data as any) ?? null;
+    },
+    updateProposal: async (patch) => {
+      await requireDataResult(client.models.SteeringProposal.update(patch as any), "update SteeringProposal");
     },
   };
   return applyKnowledgeReview(store, { patches: event.arguments.patches, origin: editOriginOfIdentity(event.identity) });

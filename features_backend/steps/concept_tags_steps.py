@@ -28,19 +28,51 @@ def _relations(context) -> list[dict]:
 
 
 def _tag(context, kind: str, target: str, concept: str, extra: str = "") -> None:
-    command = concept_tags_commands.stories_link_concept if kind == "story" else concept_tags_commands.references_link_concept
-    flags = ["--story" if kind == "story" else "--reference", target, "--concept", concept, *shlex.split(extra)]
-    out, err = io.StringIO(), io.StringIO()
+    if kind == "reference":
+        _tag_reference(context, target, concept)
+        return
+    from papyrus_content.command_grammar import CommandLineError, Run, parse_command, tokenize
+    from papyrus_content.story_operations import Caller, Services, run_story_operation
+
+    # `papyrus stories link-concept` is a grammar command that runs on the site: parse it as typed, then run the operation as the signed-in person.
+    lineage = TARGETS.get(target, ("story", target))[1]
     context.failure = None
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
-            mock.patch.object(concept_tags_commands, "create_authoring_client", return_value=(context.site, {})), \
-            mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=True), \
-            mock.patch("papyrus_content.cli_user_auth.signed_in_label", return_value=context.person):
-        try:
-            command(flags)
-        except BaseException as error:  # noqa: BLE001
-            context.failure = error
-    context.out, context.err = out.getvalue(), err.getvalue()
+    context.out = context.err = ""
+    try:
+        parsed = parse_command(tokenize(f"stories link-concept {lineage} --concept {shlex.quote(concept)} {extra}".strip()))
+        if not isinstance(parsed, Run):
+            raise CommandLineError("this command was not run")
+    except CommandLineError as error:
+        context.failure = error
+        return
+    answer = run_story_operation("link_concept", dict(parsed.arguments), context.site, Caller(context.person, "editor-sub", "cli-session"), Services(clock=lambda: "2026-12-07T10:00:00Z"))
+    if not answer.get("ok"):
+        context.failure = ValueError(" ".join(error["message"] for error in answer["errors"]))
+        return
+    lines, warnings = [], []
+    for row in answer["concepts"]:
+        page = "public page" if row["publicPage"] else "no public page"
+        lines.append("\t".join(["stories", "link-concept", row["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]))
+        if row.get("warning"):
+            warnings.append(f"stories\tlink-concept\twarning\t{row['warning']}")
+    context.out, context.err = "\n".join(lines) + "\n", "\n".join(warnings) + "\n"
+
+
+def _tag_reference(context, target: str, concept: str) -> None:
+    """`papyrus references link-concept` is the grammar handler now: it answers with the tag row, which this prints in the tab-separated shape the Then steps read."""
+    from papyrus_content.mcp_tools import Principal, StaffReads, ToolError
+
+    context.failure = None
+    context.out = context.err = ""
+    try:
+        answer = StaffReads(context.site).reference_link_concept(Principal("staff", context.person), lineageId=target, concept=concept)
+    except ToolError as error:
+        context.failure = error
+        return
+    row = answer["concept"]
+    page = "public page" if row["publicPage"] else "no public page"
+    context.out = "\t".join(["references", "link-concept", answer["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]) + "\n"
+    context.err = f"references\tlink-concept\twarning\t{row['warning']}\n" if row.get("warning") else ""
 
 
 @given('a site with a published article "A big story", an accepted Reference, and these concepts: an accepted "Voice Cloning" with a public page, an accepted "Unpublished idea" with none, accepted "Translation" concepts of three kinds, and a rejected "Spam"')

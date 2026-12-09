@@ -171,6 +171,23 @@ Feature: The site owner decides what is announced
     When ryan resumes announcements
     Then announcements are not paused
 
+  Scenario: Resuming keeps who paused and who resumed, so the settings can still answer
+    When ryan pauses announcements because "Checking the X drafts"
+    Then announcements are paused with the reason "manual"
+    And the pause says "Checking the X drafts"
+    When ryan resumes announcements because "Drafts look right"
+    Then announcements are not paused
+    And the settings keep the last pause by "ryan" for "Checking the X drafts"
+    And the settings keep the last resume by "ryan" saying "Drafts look right"
+    When ryan pauses announcements
+    Then the pause names "ryan"
+    And the settings still keep the last resume by "ryan" saying "Drafts look right"
+
+  Scenario: Resuming announcements that are not paused changes nothing
+    When ryan resumes announcements
+    Then announcements are not paused
+    And the settings keep no last resume
+
   Scenario: An editor can read the settings but not change them
     When ellie tries to save the announcement settings with the mode "off"
     Then the announcement request is refused with "Your role cannot do this."

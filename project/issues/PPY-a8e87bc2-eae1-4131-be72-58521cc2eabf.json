@@ -3,7 +3,7 @@
   "title": "Monitor-stories plan for machines-on-machines runs past the router's 10-minute limit",
   "description": "A hand-started monitor-stories run for machines-on-machines (2026-12-02 17:17Z, router 5.161.0 with the PPY-9a8072 head fix) hit the router Lambda's 10-minute timeout at 17:27:43Z (REPORT Status: timeout, 600000 ms, 407 of 512 MB). It wrote 465 step rows (STORYPLAN#machines-on-machines#monitor-stories-run-20261202T1717...#E#nnnnn) and no part rows, HEAD or pointer, so nothing was queued, drafted or spent. The daily runs before the fix were already reaching the head write at about 9 minutes, so the plan sits at the edge of the Lambda limit.\n\nWhere the time goes (router log): over 600 AppSync requests before planning (top: SemanticRelations.ListSemanticRelationsByNewsroomFeedAndCreatedAt x346, Stories.ListStories x129, References.ListReferencesByCurationStatusKeyAndUpdatedAt x85), unbounded lists of Automation, NewsroomSection, MessageThread, SemanticNode and Item, then about 470 sequential put_any calls in QueuePlanner. The plan sink does not check time_left, so the run dies mid-write instead of stopping cleanly.\n\n**Acceptance criteria**\n* The machines-on-machines plan completes well inside the Lambda limit: its reads use indexes, not unbounded lists (indexes over scans), and its rows are written in batches.\n* A plan that cannot finish in the time left stops before writing, says so in the log line, and leaves nothing half-written that a later run trips over.\n* Narrative Gherkin scenarios for both.\n* Live proof: one run logs a planId with queued steps, and SPEND#machines-on-machines#ai:monitor_stories#2026-12-01 appears (closes the proof for PPY-9a8072 and PPY-45c2ef).",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,37 @@
     "always-on-agents"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2f3a4f00-f4a0-4605-9c90-e3bb7ae7c5ce",
+      "author": "home",
+      "text": "2026-12-06: fix in PR (branch fix/PPY-a8e87b-monitor-stories-time-budget). Part of it was already on develop and released in 5.164.0 (#2032: the plan reads the link feed once, each step reads its own neighbours, step rows are written 25 to a request, no request starts with under 30 s left). Still missing, added by this PR:\n\n1. The plan continues. A plan the time stopped after it wrote steps marks its head planning=open and its log line says continuePlan. The router handler, after the run released its lock, invokes the function again with {task, monitorId, publicationId, planId}. The follow-up skips the steps the stored plan holds (by subject), writes the rest under the same plan with the next numbers, closes the head and finishes the plan if its steps are done. No worker finishes an open plan. A follow-up that wrote nothing asks for none; the next daily task continues an open plan by its pointer.\n2. A stage is not begun without time: no context read after the vector pass, no signals after the context.\n3. A follow-up for a finished, replaced or expired plan does nothing.\n\nSpecs: features_backend/monitoring/monitoring-stories-continuation.feature (6 scenarios); tests in test_monitor_stories_queue.py.\n\nNot done here, still open: the reading itself (vector pass 54 s, context 26 s, signals about 190 s on 12-02; unbounded Automation, NewsroomSection, MessageThread, SemanticNode and Item lists and 600+ AppSync requests) is not resumable and not yet on indexes, so each follow-up reads again.\n\nLive proof still needed after release: one manual run {\"task\":\"monitor-stories\",\"monitorId\":\"hn\",\"publicationId\":\"machines-on-machines\"} logs a planId with queued steps, and SPEND#machines-on-machines#ai:monitor_stories#<day> appears.\n",
+      "created_at": "2026-12-06T16:06:36.985628Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude",
+        "model": "claude-opus-5-5",
+        "name": "claude-code"
+      }
+    },
+    {
+      "id": "b922dab8-6586-4c0d-8c64-f38f44244530",
+      "author": "home",
+      "text": "Manual run 2026-12-06 22:47Z on router deployed 19:40Z (5.169.0, includes #2088), payload {task: monitor-stories, monitorId: hn, publicationId: machines-on-machines}: stoppedBy time after 507 s; timings vectors 115.6 s, signals 233.2 s, planning 152.8 s, collect 12.4 s. planned = planId monitor-stories-run-20261206T224748Z-879f63, steps 0, queued 0, unplanned 482. drafted 0, packs 40, ideasFromPacks 0, indexed 1198, suggestionsQueued 1198. No STORYPLAN HEAD row and no STATE#storyPlan pointer were stored, and no follow-up was invoked (a plan of no step asks for none). Spend: only ai:monitor_stories_index counted (0.005816 USD, 26 calls, unusual-cost not judged: 0 earlier runs); no ai:monitor_stories row because nothing was drafted. Live proof NOT met: the reading still eats the time budget before the first step is planned.",
+      "created_at": "2026-12-06T23:00:11.088562Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "dfa6b063-994f-4aea-bcda-bde82ff36a0a",
+      "author": "home",
+      "text": "Live proof 2026-12-07 (Ryan-approved manual run 03:41Z, router with #2120 and #2128): first invocation stopped by time after reading and stored plan monitor-stories-run-20261207T034118Z-5aaf30 with 0 steps and 41 unplanned; the follow-up resumed it at 03:59Z and queued 41 pack steps. Story worker by 04:07Z: 7 drafted, 21 rejected by the checks, step cost 0.045 USD; every step counted under ai:monitor_stories with the unusual-cost flag judged (not unusual).",
+      "created_at": "2026-12-07T04:07:07.311245Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-02T17:40:37.960843Z",
-  "updated_at": "2026-12-02T17:40:37.960951Z",
-  "closed_at": null,
+  "updated_at": "2026-12-07T04:07:07.712179Z",
+  "closed_at": "2026-12-07T04:07:07.711814Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",

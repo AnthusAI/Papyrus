@@ -118,6 +118,16 @@ def papyrus_announce_story(story: str = "", version: str = "", change: str = "",
     return announce_story(story, version, change, what, stage)
 
 
+def papyrus_assemble_issue(story: str = "", version: str = "", change: str = "", what: str = "", stage: str = "") -> dict:
+    """The newsletter assembler agent's run for one wake: a Story's page went live (stage_entered into published) or its rating changed (rated). Fills the coming issue of each
+    periodic list whose working document is the Delivery from every Story that qualified since the list's last sent issue, as the records are now. At the rung observe it writes
+    nothing. Never approves, locks, releases or sends. Returns what was added, left out and taken out for each list."""
+
+    from papyrus_content.list_cadence.assembler import assemble_issue
+
+    return assemble_issue(story, version, change, what, stage)
+
+
 def papyrus_create_story(title: str, section: str, author_label: str, stage: str = "reporting", summary: str = "", based_on_references: str = "") -> dict:
     """Create a story (a new item lineage) in a section at the idea, assignment or reporting stage.
     Pass the Reference ids the story is based on, comma separated, in based_on_references: each is linked to the story.

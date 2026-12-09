@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "96837e6b-7a81-4e68-ba9a-696f7aaf8253",
+  "issue_id": "PPY-3a2fea40-c04b-45b5-92a2-8933139a4642",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-08T17:25:11.733Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Design and review summary and detailed states on fixtures. Clearly label event, time and actor, expand the whole history and each entry, and show rendered comparisons side by side on wide screens and stacked on narrow screens. Verify keyboard use, screen-reader names, long histories and readable before/after labels. Iterate locally.",
+        "to": "Design and review summary and detailed states on fixtures. Clearly label event, time and actor, expand the whole history and each entry, and show rendered comparisons side by side on wide screens and stacked on narrow screens. Verify keyboard use, screen-reader names, long histories and readable before/after labels. Iterate locally. On Machines on Machines the timeline initially opens newest first and comparisons start collapsed."
+      }
+    }
+  }
+}

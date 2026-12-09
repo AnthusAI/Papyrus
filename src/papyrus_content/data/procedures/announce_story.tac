@@ -8,7 +8,7 @@
 -- goes only through its own approval and attempt. A Delivery's approval (the Delivery change feed's "approved") wakes it too: that run decides nothing and only
 -- sends what is due, so an approved post goes when it is approved and does not wait for an unrelated Story change (PPY-1de948).
 --
--- It runs only on an agent's wake adopted as the responsibility "announce": `papyrus automations adopt --id announce --responsibility announce`.
+-- It runs only on an agent's wake adopted as the responsibility "announce": `papyrus procedures adopt --id announce --responsibility announce`.
 -- Specs: features_backend/announcements/announce-durable-triggers.feature, features_backend/announcements/announce-agent-definition.feature
 
 Toolset "papyrus_announce_story" {

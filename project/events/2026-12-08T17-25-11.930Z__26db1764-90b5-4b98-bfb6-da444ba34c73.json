@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "26db1764-90b5-4b98-bfb6-da444ba34c73",
+  "issue_id": "PPY-87464144-1333-445f-8348-3a121e695ed2",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-08T17:25:11.930Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Feature: Read a public Spine\nScenario: Follow an edit to a published story\nGiven a published story with private earlier drafts and a later published correction\nWhen a reader opens its Spine and expands the correction\nThen the timeline starts at first publication and compares eligible rendered versions\nAnd the earlier private copy stays private\nScenario: Remove sensitive past content\nGiven a public comparison contains an image an editor subsequently suppresses\nWhen a reader opens any historical entry on the site\nThen a dated correction is shown and the suppressed image and its public history renditions are unavailable",
+        "to": "Feature: Read a public Spime\nScenario: Follow an edit to a published story\nGiven a published story with private earlier drafts and a later published correction\nWhen a reader opens its Spime and expands the correction\nThen the timeline starts at first publication and compares eligible rendered versions\nAnd the earlier private copy stays private\nScenario: Remove sensitive past content\nGiven a public comparison contains an image an editor subsequently suppresses\nWhen a reader opens any historical entry on the site\nThen a dated correction is shown and the suppressed image and its public history renditions are unavailable"
+      }
+    }
+  }
+}

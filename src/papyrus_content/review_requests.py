@@ -240,6 +240,9 @@ def raise_review(client, *, subject: dict[str, Any], mode: str, reason: str, rai
         "history": _history(None, "raised", by=by, at=raised_at, note=mode), "appliedIn": None, "updatedAt": raised_at,
     }
     stored = _stored(request)
+    if request["subject"]["type"] == "story":
+        from .story_provenance import version_authorship
+        stored.update(version_authorship())
     client.create_record("ReviewRequest", stored)
     if stored.get("dueAt"):
         deadline_timers.sync(stored)   # after the row exists, so the wake always finds what it was set for
@@ -340,10 +343,14 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
         raise ReviewError("only a flag is acknowledged; a soft review or hard gate is approved or rejected.")
     at = now_iso(moment)
     answer = {"decision": decision, "feedback": note, "steer": steer, "by": _text(by, "by", required=True, limit=200), "at": at}
-    client.update_record("ReviewRequest", {
-        "id": request_id, **state_fields("answered"), "answer": json.dumps(answer), "updatedAt": at,
+    from .story_provenance import current_provenance
+    tracking = {"operationId": str(uuid.uuid4()), "provenance": current_provenance()} if request["subject"].get("type") == "story" else {}
+    saved = client.update_record_if("ReviewRequest", {
+        **tracking, "id": request_id, **state_fields("answered"), "answer": json.dumps(answer), "updatedAt": at,
         "history": json.dumps(_history(request["history"], "answered", by=answer["by"], at=at, note=decision)),
-    })
+    }, {"state": {"eq": "open"}})
+    if not saved:
+        raise ReviewError(f"review request {request_id} is no longer open.")
     _clear_deadline(deadline_timers, request)
     return get_review(client, request_id)
 
@@ -598,8 +605,9 @@ def operator_reviews_list(client, *, state=None, mode=None, raised_by=None, subj
     return {"reviews": [request for request in found if subject_type is None or request["subject"].get("type") == subject_type]}
 
 
-def operator_review_answer(client, request_id: str, *, decision: str, feedback: str | None = None, steer: str | None = None) -> dict[str, Any]:
-    return {"review": answer_review(client, request_id, decision=decision, by=os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli", feedback=feedback, steer=steer)}
+def operator_review_answer(client, request_id: str, *, decision: str, feedback: str | None = None, steer: str | None = None, by: str | None = None) -> dict[str, Any]:
+    """Answer as the operator. ``by`` is who answers (a person on the command line is recorded as that person); it defaults to PAPYRUS_ACTOR_LABEL, then papyrus-cli."""
+    return {"review": answer_review(client, request_id, decision=decision, by=by or os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli", feedback=feedback, steer=steer)}
 
 
 def run_command(command: str, flags: list[str]) -> None:
@@ -676,3 +684,38 @@ def run_command(command: str, flags: list[str]) -> None:
         show(changed, f"reviews\tindex-backfill\t{len(changed['requests'])} request(s) {'written' if changed['applied'] else 'to write (pass --apply)'}")
     else:
         raise ValueError(f"Unsupported papyrus reviews command: {command}")
+
+
+# --- PPY-50ce3b: the commands of ``papyrus reviews`` that run an old route, called by the grammar with the words after the command ---
+def raise_command(argv: list[str]) -> None:
+    run_command("raise", argv)
+
+
+def withdraw_command(argv: list[str]) -> None:
+    run_command("withdraw", argv)
+
+
+def wait_command(argv: list[str]) -> None:
+    run_command("wait", argv)
+
+
+def list_steering_command(argv: list[str]) -> None:
+    run_command("steering", argv)
+
+
+def mark_applied_command(argv: list[str]) -> None:
+    run_command("applied", argv)
+
+
+def show_recipients_command(argv: list[str]) -> None:
+    if "--set" in argv:
+        raise ReviewError("papyrus reviews show-recipients only reads; change them with papyrus reviews set-recipients.")
+    run_command("recipients", argv)
+
+
+def set_recipients_command(argv: list[str]) -> None:
+    run_command("recipients", ["--set", *argv])
+
+
+def backfill_state_index_command(argv: list[str]) -> None:
+    run_command("index-backfill", argv)

@@ -71,3 +71,51 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     Given every managed policy in the execution policy has a fixed name
     When a new PolicyVersion changes their statements
     Then no policy's Description changes, because CloudFormation would replace the policy and the fixed name makes that fail
+
+  Scenario: CloudFormation can read the CDK bootstrap version, and nothing else of the bootstrap
+    Given a CDK stack such as the app shell, whose template checks the bootstrap version from /cdk-bootstrap/<qualifier>/version
+    When the cfn-exec role creates its change set under the narrowed execution policy
+    Then the policy allows ssm:GetParameters on parameter/cdk-bootstrap/*/version only
+    And no other SSM action is allowed on any bootstrap parameter
+
+  Scenario: Amplify can find the zone of the newsroom's domain, and writes stay in the one zone
+    Given the app shell's Amplify domain, which looks up the zone with route53:ListHostedZones when it is created
+    When the cfn-exec role creates the domain under the narrowed execution policy
+    Then the policy allows route53:ListHostedZones and route53:ListHostedZonesByName on every zone
+    And every Route 53 write, and every read of a record set or zone, outside the one zone is still denied
+
+  Scenario: CloudFormation can read the CDK assets of a stack, and nothing else in the bootstrap bucket is granted
+    Given a CDK stack such as the app shell, whose Lambda code is a zip CDK uploads to the bootstrap assets bucket
+    When the cfn-exec role creates the function under the narrowed execution policy
+    Then the policy allows s3:GetObject on the objects of cdk-*-assets-<account>-* only
+    And no other S3 action is allowed on the bootstrap buckets
+
+  Scenario: CloudFormation can pass its own execution role to the nested stacks it creates
+    Given a CDK app whose root stack creates nested stacks, such as the Amplify backend's auth, data and storage stacks
+    When the cfn-exec role creates an AWS::CloudFormation::Stack under the narrowed execution policy
+    Then the policy allows iam:PassRole on the CDK CloudFormation execution role of this account and region, and only for cloudformation.amazonaws.com
+    And no other bootstrap role, and no execution role of another account or region, can be passed
+
+  Scenario: CloudFormation can hand the newsroom's roles to every service that a newsroom resource gives a role
+    Given the Amplify backend's auth stack, whose admin, editor and curator groups and identity pool role attachment each name a newsroom role
+    When the cfn-exec role creates them under the narrowed execution policy
+    Then the policy allows iam:PassRole on the newsroom's roles to cognito-idp.amazonaws.com and cognito-identity.amazonaws.com
+    And every resource type of the synthesized newsroom that takes a role has its service in the condition, so a pass to a service not listed is refused
+
+  Scenario: CloudFormation can give the newsroom's Cognito group roles to the user pool, which names no service when it checks the pass
+    Given the auth stack's admin, editor and curator groups, whose roles are named amplify-<app>-...GroupRole-...
+    When the cfn-exec role creates the groups and Cognito checks iam:PassRole without iam:PassedToService
+    Then the policy allows the pass of those group roles, and of no other newsroom role, when the key is absent or is a Cognito service
+    And a pass of a group role to any other service is still refused
+
+  Scenario: Names that CDK and Amplify generate without a newsroom stem can be created
+    Given a dedicated newsroom's backend, whose BucketDeployment layers, Amplify table waiter state machine, Amplify Data model roles and unnamed log groups are named by CDK, Amplify or CloudFormation
+    When the cfn-exec role creates them under the narrowed execution policy
+    Then the policy allows layer *AwsCliLayer*, stateMachine AmplifyTableWaiterStateMachine*, role *-NONE and log-group amplify-<app>-*
+    And the model roles are still created only with the permissions boundary and passed only to a listed service
+
+  Scenario: A newsroom's event source mapping can be created with its tags
+    Given the reference word stream's mapping, which CloudFormation creates with the Amplify backend's tags
+    When the cfn-exec role creates it under the narrowed execution policy
+    Then tagging, untagging and listing the tags of a mapping is allowed when the request or the mapping carries the newsroom's amplify:app-id tag
+    And creating, changing and deleting a mapping is still allowed only for the newsroom's functions

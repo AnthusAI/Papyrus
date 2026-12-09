@@ -101,10 +101,24 @@
       "text": "2026-12-01: Ryan found the M1 operator experience ad hoc (long typed change set names, a shell export block, three mechanisms, no record). Follow-up epic PPY-0758a1 (plan: docs/plans/account-operator-experience.md, Papyrus PR #1991) makes account setup one repeatable CLI path. It is additive: M1 continues on the 5.159.0 runbook, and DataParade moves onto the command afterwards (PPY-23608b). No status change here.",
       "created_at": "2026-12-01T14:48:24.540712Z",
       "comment_type": "default"
+    },
+    {
+      "id": "6abc8761-2f31-480a-8042-62b0feada0a3",
+      "author": "home",
+      "text": "2026-12-08 ~10:50 PM ET, Ryan asked to import the existing stories: copy-backend (default models plus media/) from the old Anthus-account backend into the new one: 7 published stories, 32 versions, 2 sections, 20 media rows, 10 media files; a second run planned zero changes. Then stories backfill-languages (39 rows lacked language, written by 5.92) and system pages project --all (65 pages; reconcile shows no drift). All 7 pages and their images return 200 on articles.dataparade.io. Not copied yet: References (1,320), comments (112 messages), editorial policies and check runs, review requests. dataparade.io/articles still serves the old origin until cutover (M5).",
+      "created_at": "2026-12-09T03:35:33.899099Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "25500897-79a1-4676-8c6f-7777e96b866c",
+      "author": "home",
+      "text": "2026-12-09 ~1 AM ET (Ryan said yes to copying the rest): copy-backend --apply for KnowledgeCorpus, KnowledgeImportRun 1146, KnowledgeRawPayload 3, Reference 1320, ReferenceAttachment 3753, SemanticNode 1, SemanticRelation 3793, MessageThread 1, Message 112, ModelAttachment 2567, EditorialCheckRun 16, ReviewRequest 5, newsroom/ 2567 objects; a verification dry run over every copied model and both prefixes shows all rows and objects unchanged. Editorial policies NOT copied by copy-backend (old ids lack the language segment, so they would duplicate): the 24 stock policies were unedited and already present; the 6 dp-* policies were rebuilt as a policy-pack-v1 from the old rows and added with guidelines add-policies. Migrations from 5.92 applied: backfill-languages, backfill-head-index (15), backfill-published-dates (14 rows), backfill-checklists (211 items), backfill-feed-fields (2629), recount-newsroom-summary, search-document rebuild (15 stories, 1320 References). Skipped for now: references backfill-monitor-deliveries (its dry run lists other sites' monitors), backfill-publication-dates (web enrichment, not migration). Reconcile: no drift.",
+      "created_at": "2026-12-09T06:10:52.878877Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:16:22.325232Z",
-  "updated_at": "2026-12-01T14:48:38.162605Z",
+  "updated_at": "2026-12-09T06:10:52.879332Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
