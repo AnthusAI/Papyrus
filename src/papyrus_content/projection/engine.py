@@ -23,7 +23,6 @@ idempotent.
 from __future__ import annotations
 
 import functools
-import hashlib
 import logging
 import re
 from collections.abc import Collection
@@ -34,6 +33,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from ..edge_invalidation import InvalidationCapped
+from ..edge_routes import store_key as _store_key
 from ..item_language import is_localization_of
 from ..url_paths import encoded_path
 from .body_cache import BodyCache
@@ -346,15 +346,6 @@ def _redirected_moves(projector, states, redirects: dict[str, str], rendered) ->
             if former not in rendered and all(source in redirects for source in _former_sources(projector, former)):
                 moved.add(former)
     return moved
-
-
-REDIRECT_KEY_BYTES = 512
-
-
-def _store_key(path: str) -> str:
-    """The key the redirect store holds a path under: a path longer than 512 UTF-8 bytes is stored as ``h:`` and the SHA-256 of its text, so ``list_all()``
-    returns that key. (A local equivalent of the edge's ``edge_routes.store_key``; the two must agree.)"""
-    return path if len(path.encode("utf-8")) <= REDIRECT_KEY_BYTES else "h:" + hashlib.sha256(path.encode("utf-8")).hexdigest()
 
 
 def _follow(target: str, merged: dict[str, str], origin: str) -> str:

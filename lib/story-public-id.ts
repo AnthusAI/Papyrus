@@ -5,11 +5,11 @@ import { createHash } from "node:crypto";
  *
  * Computed, never stored: the first eight hex characters of the SHA-256 of the Story's language group (the primary Story's lineage id; a Story of its own is its own
  * group), or of its lineage when the row has no group. Every version of a Story and every translation shares it. A person may pin another with `metadata.publicId`
- * (8 to 12 lowercase hex characters). `src/papyrus_content/story_public_id.py` is the Python twin; scripts/fixtures/story-public-id-cases.json holds the cases both run.
+ * (exactly 8 lowercase hex characters, the one length the edge routes). `src/papyrus_content/story_public_id.py` is the Python twin; scripts/fixtures/story-public-id-cases.json holds the cases both run.
  * Server side only (node:crypto).
  */
 export const PUBLIC_ID_LENGTH = 8;
-const OVERRIDE_SHAPE = /^[0-9a-f]{8,12}$/;
+const OVERRIDE_SHAPE = /^[0-9a-f]{8}$/;
 
 export type PublicIdRow = {
   id?: string | null;
@@ -33,7 +33,7 @@ export function computedPublicId(groupOrLineageId: string): string {
 export function checkedOverride(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
   const text = String(value);
-  if (!OVERRIDE_SHAPE.test(text)) throw new PublicIdError(`metadata.publicId must be 8 to 12 lowercase hex characters, not ${JSON.stringify(text)}.`);
+  if (!OVERRIDE_SHAPE.test(text)) throw new PublicIdError(`metadata.publicId must be exactly 8 lowercase hex characters (no more, no fewer, no capitals), not ${JSON.stringify(text)}.`);
   return text;
 }
 

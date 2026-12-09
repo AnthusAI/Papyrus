@@ -36,7 +36,7 @@ class ItemSummary:
     #: A translation's kind from its version's ``metadata.localization.translation`` (``machine`` or ``imported``). The page's translation notice says an AI
     #: translated a machine translation and nothing of who wrote an imported one; None for a Story of its own.
     translation_kind: str | None = None
-    #: ``metadata.publicId``: the 8 to 12 hex characters a person pinned as the Story's public id (``story_public_id.py``); None when the id is computed.
+    #: ``metadata.publicId``: the 8 hex characters a person pinned as the Story's public id (``story_public_id.py``); None when the id is computed.
     public_id_override: str | None = None
 
 

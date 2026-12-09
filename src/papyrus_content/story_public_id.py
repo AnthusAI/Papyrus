@@ -2,7 +2,7 @@
 
 The id is computed, never stored: the first eight hex characters of the SHA-256 of the Story's language group (the primary Story's lineage id; a Story
 of its own is its own group), or of its lineage when the row has no group. Every version of a Story and every translation shares it. A person may pin
-another with ``metadata.publicId`` (8 to 12 lowercase hex characters).
+another with ``metadata.publicId`` (exactly 8 lowercase hex characters, the one length the edge routes).
 
 ``lib/story-public-id.ts`` is the TypeScript twin and gives the same result; ``scripts/fixtures/story-public-id-cases.json`` holds the cases both run.
 """
@@ -21,7 +21,7 @@ PUBLIC_ID_KEY = "publicId"
 #: An id as the edge matches it: the segment after the type base. Only ids of this shape are routed by the id.
 COMPUTED_ID_SHAPE = re.compile(r"^[0-9a-f]{8}$")
 #: What ``metadata.publicId`` may be.
-OVERRIDE_SHAPE = re.compile(r"^[0-9a-f]{8,12}$")
+OVERRIDE_SHAPE = re.compile(r"^[0-9a-f]{8}$")
 
 
 def ID_SEGMENT_KEY_SHAPE(key: str) -> bool:
@@ -50,7 +50,7 @@ def checked_override(value: object) -> str | None:
         return None
     text = str(value)
     if not OVERRIDE_SHAPE.match(text):
-        raise PublicIdError(f"metadata.publicId must be 8 to 12 lowercase hex characters, not {text!r}.")
+        raise PublicIdError(f"metadata.publicId must be exactly 8 lowercase hex characters (no more, no fewer, no capitals), not {text!r}.")
     return text
 
 
@@ -105,5 +105,5 @@ def check_unique(placed: Iterable[tuple[str, object]], slugs_by_base: Mapping[st
     if problems:
         raise PublicIdError(
             "Stories must have distinct public ids: " + "; ".join(problems[:10]) + (f" and {len(problems) - 10} more" if len(problems) > 10 else "")
-            + ". Set metadata.publicId on one of them to a different 8 to 12 character lowercase hex id."
+            + ". Set metadata.publicId on one of them to a different id of exactly 8 lowercase hex characters."
         )

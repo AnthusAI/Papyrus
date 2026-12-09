@@ -26,9 +26,9 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
 
   Scenario: A Story can pin its id
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
-    And the English article "the-sound" is published with its public id pinned to "0a1b2c3d4e"
-    Then the id site stores the page "articles/0a1b2c3d4e/index.html"
-    And the id site page "articles/0a1b2c3d4e/index.html" is canonical to "/articles/0a1b2c3d4e/the-sound/"
+    And the English article "the-sound" is published with its public id pinned to "0a1b2c3d"
+    Then the id site stores the page "articles/0a1b2c3d/index.html"
+    And the id site page "articles/0a1b2c3d/index.html" is canonical to "/articles/0a1b2c3d/the-sound/"
 
   Scenario: Two different Stories with the same id are refused
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
