@@ -65,9 +65,14 @@ export function StoryXThread({ lineageId, door, demo }: { lineageId: string; doo
   };
 
   return (
-    <section className="dde-panel" aria-label="X announcement" data-story-x-thread>
+    <section className="dde-panel" aria-label="X announcement" data-story-x-thread data-story-x-thread-frame>
       <h3 className="dde-panel__title"><Megaphone aria-hidden="true" size={16} /> X announcement</h3>
-      {read.status === "loading" ? <p className="dde-quiet" data-x-thread-loading>Reading…</p> : null}
+      {read.status === "loading" ? (
+        <>
+          <p className="dde-quiet" data-x-thread-loading>Reading the X announcement of this Story…</p>
+          <div className="dde-actions" aria-hidden="true" style={{ visibility: "hidden" }}><Button type="button" tabIndex={-1} disabled>Write the X thread</Button></div>
+        </>
+      ) : null}
       {read.status === "problem" ? <p className="dde-problem" role="alert" data-x-thread-problem><TriangleAlert aria-hidden="true" size={14} /> {read.text}</p> : null}
       {read.status === "ready" ? <Step read={read} starting={starting} onStart={() => void start()} door={draftDoor} writeDoor={writeDoor} onChanged={() => void open(started)} /> : null}
       {notice ? (

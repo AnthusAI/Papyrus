@@ -659,6 +659,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
           <div className="rounded-md bg-muted" data-skeleton-toolbar />
           {!isNew && scheduleZone !== null ? <div className="rounded-md bg-muted" data-skeleton-schedule /> : null}
           {!isNew ? <div className="rounded-md bg-muted" data-skeleton-announcements /> : null}
+          {!isNew ? <div className="rounded-md bg-muted" data-skeleton-x-thread /> : null}
           {!isNew ? <div className="max-w-md rounded-md bg-muted" data-skeleton-stars /> : null}
           <div className="rounded-md bg-muted" data-skeleton-headline />
           <div className="grid gap-6">
