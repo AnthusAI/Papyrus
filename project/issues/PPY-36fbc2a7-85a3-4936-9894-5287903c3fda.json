@@ -3,17 +3,25 @@
   "title": "Editors can attribute human and AI work across story mutations",
   "description": "Feature: Attribute editorial work\nScenario: An AI edits for a signed-in person\nGiven a configured interactive AI session and a person with an approved public display name\nWhen the AI edits the story and the eligible revision is published\nThen the stored record distinguishes the AI from the authenticated person\nAnd an expanded public entry shows the AI product and model details and the approved human display name\nScenario: View a legacy revision\nGiven a revision with no recorded actor classification\nWhen its public entry is opened\nThen its classification is unknown",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "5c16e6ea-2751-4fcb-86af-5b11e5fd86cb",
+      "author": "ryan",
+      "text": "Provenance support landed in #2273. The production body edit displays OpenAI Codex, the declared model and the unavailable version. The other actor cases were covered by implementation verification.",
+      "created_at": "2026-12-09T02:06:18.624945Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-08T17:24:14.906213Z",
-  "updated_at": "2026-12-08T17:24:14.906249Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T02:06:18.720390Z",
+  "closed_at": "2026-12-09T02:06:18.720370Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6",
