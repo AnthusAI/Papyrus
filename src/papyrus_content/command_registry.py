@@ -310,6 +310,8 @@ class Verb:
     fixed: dict[str, Any] = field(default_factory=dict)
     required: tuple[str, ...] = ()
     body: str = ""
+    # The MCP Apps card may offer this verb (it reads the site-filtered list from the result's availableCommands).
+    card: bool = False
     # --- CLI front end (PPY-6326a5 slice) ---
     # Operator-only arguments (JSON name -> CLI spelling without dashes) that the papyrus CLI accepts and passes through. The hosted tools never accept them.
     cli_flags: dict[str, str] = field(default_factory=dict)
