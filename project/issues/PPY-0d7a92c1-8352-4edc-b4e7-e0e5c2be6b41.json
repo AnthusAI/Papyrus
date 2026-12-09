@@ -3,7 +3,7 @@
   "title": "Set default expansion for public story history",
   "description": "Full story spimes start collapsed. Published revisions keep the expanded detailed timeline. Allow the site template and Python hook to explicitly expand or collapse the panel. Individual entries start collapsed, and Off hides the panel. Verify the modes and override in the local review before release.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
         "model": "GPT-6.2 Sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "03d5574a-50f8-4764-af11-a30665bca215",
+      "author": "ryan",
+      "text": "Merged into develop in https://github.com/AnthusAI/Papyrus/pull/2321. Verified Full collapsed and Published revisions expanded over the iPad preview URL. All 53 local spime scenarios passed, including explicit overrides in both directions.",
+      "created_at": "2026-12-09T12:58:53.907309Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T12:55:57.182507Z",
-  "updated_at": "2026-12-09T12:57:41.442175Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T12:58:54.239613Z",
+  "closed_at": "2026-12-09T12:58:54.239242Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6.2 Sol",
