@@ -198,7 +198,13 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
 def _staff(client, verb: Verb):
     from .mcp_tools import StaffReads
 
-    staff = StaffReads(client)
+    # The signed-in lane is a person's own session: it decides References as that person, and takes the site's own one-publication declaration
+    # from the site file it publishes (never from a flag or this process's environment). The IAM lane is neither.
+    from . import env, user_auth_mode
+
+    signed_in = not user_auth_mode.iam_requested()
+    declared = signed_in and bool(getattr(client, "tenant_id", None)) and env.site_single_publication(getattr(client, "endpoint", None))
+    staff = StaffReads(client, single_publication=declared, decides_as_signed_in_person=signed_in)
     # --- PPY-9ee137, PPY-7f1d9e: whether the signed-in token puts the person in the site's admin group (guidelines are saved, and the system is read, by it) ---
     staff.site_admin = _signed_in_admin(client)
     # --- end PPY-9ee137, PPY-7f1d9e ---

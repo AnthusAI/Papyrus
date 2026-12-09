@@ -166,6 +166,20 @@ def tenant_for(endpoint: str | None = None) -> str | None:
     return site_document.for_site(owner.publication).get('tenant_id') if owner else None
 
 
+def single_publication_for(endpoint: str | None = None) -> bool:
+    """Whether the signed-in site that owns this endpoint declares, in its own site file, that its backend serves one publication. Only on the signed-in lane.
+
+    A kept copy written before the site published the declaration has no such field; it is refreshed once, and the answer then stays kept.
+    A site that says nothing, or whose file cannot be read, does not declare it."""
+    owner = _owner(endpoint)
+    if owner is None:
+        return False
+    document = site_document.for_site(owner.publication)
+    if 'single_publication' not in document and document.get('tenant_id'):
+        document = site_document.for_site(owner.publication, refresh=True)
+    return document.get('single_publication') is True and bool(document.get('tenant_id'))
+
+
 def published(name: str, endpoint: str | None = None) -> str | None:
     """A value the signed-in site that owns this endpoint publishes in its site file (`media_bucket`, `identity_pool_id`), or None.
     A kept copy written before the site published the value is refreshed once, so a site that was upgraded since is found."""

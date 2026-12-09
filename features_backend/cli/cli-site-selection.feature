@@ -173,6 +173,38 @@ Feature: An editor picks a signed-in site and runs any newsroom command from any
     When the person opens an authoring client for a command that reads every row
     Then the client has no tenant
 
+  Scenario: A site that declares one publication in its site file is read as declaring it (PPY-2602b8)
+    Given the person is signed in to "a.anth.us" only
+    And "a.anth.us" publishes the tenant "machines-on-machines" and declares that it serves one publication
+    When the CLI asks whether the site serves one publication
+    Then the site is said to serve one publication
+
+  Scenario: A site that publishes a tenant and says nothing about publications does not declare one
+    Given the person is signed in to "a.anth.us" only
+    And "a.anth.us" publishes the tenant "machines-on-machines" in its site file
+    When the CLI asks whether the site serves one publication
+    Then the site is not said to serve one publication
+
+  Scenario: A copy of the site file kept before the declaration existed is refreshed once
+    Given the person is signed in to "a.anth.us" only
+    And the CLI kept an older site file for "a.anth.us" that names a tenant only
+    And "a.anth.us" publishes the tenant "machines-on-machines" and declares that it serves one publication
+    When the CLI asks whether the site serves one publication
+    Then the site is said to serve one publication
+
+  Scenario: A site that has not been upgraded declares nothing
+    Given the person is signed in to "a.anth.us" only
+    And "a.anth.us" publishes no site file
+    When the CLI asks whether the site serves one publication
+    Then the site is not said to serve one publication
+
+  Scenario: An operator on the IAM lane who named no site never borrows a signed-in site's declaration
+    Given the person is signed in to "a.anth.us" only
+    And the operator chose the IAM lane
+    And "a.anth.us" publishes the tenant "machines-on-machines" and declares that it serves one publication
+    When the CLI asks whether the site serves one publication
+    Then the site is not said to serve one publication
+
   Scenario: The sign-in file is not given any new field
     Given the person is signed in to "a.anth.us" only
     When the person asks which public files the CLI reads from "a.anth.us"

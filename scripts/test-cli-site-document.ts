@@ -19,9 +19,27 @@ const behaviours: Record<string, () => Promise<unknown>> = {
   async tenant_and_version() {
     const result = await serve({ PAPYRUS_TENANT_ID: "machines-on-machines", PAPYRUS_ENGINE_VERSION: "5.81.0" });
     assert.equal(result.status, 200);
-    assert.deepEqual(result.body, { tenant_id: "machines-on-machines", papyrus_version: "5.81.0" });
+    assert.deepEqual(result.body, { tenant_id: "machines-on-machines", single_publication: false, papyrus_version: "5.81.0" });
     assert.equal(result.cache, "public, max-age=300");
     return result;
+  },
+  async single_publication_is_declared_beside_a_tenant() {
+    const declared = await serve({ PAPYRUS_TENANT_ID: "machines-on-machines", PAPYRUS_SINGLE_PUBLICATION_BACKEND: "true" });
+    assert.deepEqual(declared.body, { tenant_id: "machines-on-machines", single_publication: true });
+    const spaced = await serve({ PAPYRUS_TENANT_ID: "machines-on-machines", PAPYRUS_SINGLE_PUBLICATION_BACKEND: " true " });
+    assert.equal(spaced.body.single_publication, true, "the build variable is trimmed as site-backend.ts trims it");
+    for (const value of ["True", "1", "yes", "", undefined]) {
+      const result = await serve({ PAPYRUS_TENANT_ID: "machines-on-machines", PAPYRUS_SINGLE_PUBLICATION_BACKEND: value });
+      assert.equal(result.body.single_publication, false, `only exactly "true" declares (${value})`);
+    }
+    return declared;
+  },
+  async single_publication_needs_a_tenant_and_a_shared_stack_never_declares_it() {
+    const none = await serve({ PAPYRUS_SINGLE_PUBLICATION_BACKEND: "true" });
+    assert.ok(!("single_publication" in none.body), "no tenant, no declaration");
+    const shared = await serve({ PAPYRUS_TENANT_ID: "alpha", PAPYRUS_SINGLE_PUBLICATION_BACKEND: "true", PAPYRUS_TENANCY_MODE: "shared" });
+    assert.equal(shared.body.single_publication, false);
+    return shared;
   },
   async no_tenant() {
     const result = await serve({ PAPYRUS_ENGINE_VERSION: "5.81.0" });
@@ -44,6 +62,7 @@ const behaviours: Record<string, () => Promise<unknown>> = {
     const result = await serve({ PAPYRUS_TENANT_ID: "machines-on-machines", PAPYRUS_ENGINE_VERSION: "5.81.0" }, OUTPUTS);
     assert.deepEqual(result.body, {
       tenant_id: "machines-on-machines",
+      single_publication: false,
       papyrus_version: "5.81.0",
       media_bucket: "example-site-media-bucket",
       identity_pool_id: "us-east-1:00000000-0000-4000-8000-000000000000",

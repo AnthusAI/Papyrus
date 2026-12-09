@@ -121,6 +121,12 @@ def site_tenant_id(endpoint: str | None = None) -> str | None:
     return _site_selection.tenant_for(endpoint) if _site_selection is not None else None
 
 
+def site_single_publication(endpoint: str | None = None) -> bool:
+    """Whether the signed-in site that owns this endpoint declares in its public site file that it serves one publication; False for a Lambda
+    and for a site that does not declare it. Never read from a flag or the caller's environment."""
+    return _site_selection.single_publication_for(endpoint) if _site_selection is not None else False
+
+
 def site_published(name: str) -> str | None:
     """A public value (`media_bucket`, `identity_pool_id`) the signed-in site in use publishes in its site file; None for a Lambda
     and for a site that does not publish it."""
