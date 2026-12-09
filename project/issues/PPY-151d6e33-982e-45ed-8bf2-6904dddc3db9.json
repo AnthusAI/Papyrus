@@ -19,10 +19,17 @@
       "text": "Pull request https://github.com/AnthusAI/Papyrus/pull/2365 (branch feature/PPY-151d6e-thread-editor, based on PPY-6e1170's #2358). Thread post cards, X-style preview with N/M, checks and cost, one Save per version, refusals beside their post, send time picker. Cucumber newsroomThreadEditor 27/27; backend additions: preview takes posts, versions lists thread/releaseAt/state, save refusal carries details.problems. Not merged.",
       "created_at": "2026-12-09T19:14:34.759427Z",
       "comment_type": "default"
+    },
+    {
+      "id": "041b67a6-12a4-4ea1-b26e-49efb8c64326",
+      "author": "home",
+      "text": "merged to develop via #2365, not released",
+      "created_at": "2026-12-09T22:33:47.119667Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T17:47:49.958373Z",
-  "updated_at": "2026-12-09T19:14:34.759750Z",
+  "updated_at": "2026-12-09T22:33:47.119944Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
