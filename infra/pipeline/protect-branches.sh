@@ -1,21 +1,28 @@
 #!/usr/bin/env bash
-# Create (or bring back to the intended settings) the repository ruleset that keeps red changes off main and develop.
+# Create (or bring back to the intended settings) the two repository rulesets that keep red changes off main and develop.
 #
 #   infra/pipeline/protect-branches.sh [--repo OWNER/REPO] [--dry-run]
 #
-# It asks no person for anything at merge time. The rules are all automatic:
+# It asks no person for anything at merge time. The rules are all automatic, and the same on both branches:
 #   - main and develop take changes only through a pull request (no required reviewers, zero approvals)
 #   - the checks `ts` and `python` of tests.yml must have passed on the pull request's tip (a skipped check, which is how a reused green run
 #     reports, passes; a pull request that changes only the board is covered by tests-board-only.yml)
 #   - no force-push, no deletion
-#   - nobody bypasses it: release.yml's back-merge of main into develop is a pull request from a back-merge/vX branch, tests dispatched on it, auto-merge on.
-#     That needs the repository settings "Allow GitHub Actions to create pull requests" and "Allow auto-merge" (both set by the person who runs this script).
-# The release workflow runs the same tests before it publishes (release.yml, job `tests`), so a direct push that slips past still publishes nothing red.
-# Needs admin rights on the repository and the gh CLI (gh auth login). Safe to run again: it updates the ruleset of the same name.
+# The bypass differs (Ryan, 2026-12-09):
+#   - main: nobody bypasses it. release.yml's back-merge of main into develop is a pull request from a back-merge/vX branch, tests dispatched on
+#     it, auto-merge on. That needs the repository settings "Allow GitHub Actions to create pull requests" and "Allow auto-merge".
+#   - develop: repository admins may push directly, so board-only commits (project/, Kanbus) go straight to develop without a pull request.
+#     GitHub cannot limit a bypass to paths, so the rule that code always goes through a pull request is a working rule, not an enforced one.
+# The release workflow runs the same tests before it publishes (release.yml, job `tests`), so a direct push to develop still publishes nothing red.
+# Needs admin rights on the repository and the gh CLI (gh auth login). Safe to run again: it updates the rulesets of the same names, and turns
+# the older single ruleset (main-and-develop-need-green-tests) into the main one.
 set -u
 
 REPO="AnthusAI/Papyrus"
-RULESET_NAME="main-and-develop-need-green-tests"
+MAIN_RULESET="main-needs-green-tests"
+DEVELOP_RULESET="develop-needs-green-tests"
+OLD_RULESET="main-and-develop-need-green-tests"
+REPOSITORY_ADMIN_ROLE_ID=5
 DRY_RUN=0
 
 refuse() { printf 'REFUSED: %s\n' "$*" >&2; exit 2; }
@@ -25,20 +32,21 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) refuse "unknown argument $1 (see --help)" ;;
   esac
 done
 case "$REPO" in */*) ;; *) refuse "--repo must be OWNER/REPO" ;; esac
 command -v gh >/dev/null 2>&1 || refuse "the gh CLI is needed (https://cli.github.com), then gh auth login"
 
-BODY="$(cat <<JSON
+ruleset_body() {  # name, branch ref, bypass actors (JSON array)
+  cat <<JSON
 {
-  "name": "$RULESET_NAME",
+  "name": "$1",
   "target": "branch",
   "enforcement": "active",
-  "conditions": {"ref_name": {"include": ["refs/heads/main", "refs/heads/develop"], "exclude": []}},
-  "bypass_actors": [],
+  "conditions": {"ref_name": {"include": ["$2"], "exclude": []}},
+  "bypass_actors": $3,
   "rules": [
     {"type": "deletion"},
     {"type": "non_fast_forward"},
@@ -47,21 +55,28 @@ BODY="$(cat <<JSON
   ]
 }
 JSON
-)"
+}
 
-if [ "$DRY_RUN" = 1 ]; then printf '%s\n' "$BODY"; exit 0; fi
+MAIN_BODY="$(ruleset_body "$MAIN_RULESET" refs/heads/main '[]')"
+DEVELOP_BODY="$(ruleset_body "$DEVELOP_RULESET" refs/heads/develop "[{\"actor_id\": $REPOSITORY_ADMIN_ROLE_ID, \"actor_type\": \"RepositoryRole\", \"bypass_mode\": \"always\"}]")"
 
-echo "1. Looking for an existing ruleset named $RULESET_NAME on $REPO"
-EXISTING_ID="$(gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$RULESET_NAME\") | .id" 2>/dev/null)" || fail "could not list rulesets (admin rights on $REPO are needed)"
+if [ "$DRY_RUN" = 1 ]; then printf '[%s,\n%s]\n' "$MAIN_BODY" "$DEVELOP_BODY"; exit 0; fi
 
-if [ -n "$EXISTING_ID" ]; then
-  echo "2. Updating ruleset $EXISTING_ID"
-  printf '%s' "$BODY" | gh api --method PUT "repos/$REPO/rulesets/$EXISTING_ID" --input - >/dev/null || fail "could not update the ruleset"
-else
-  echo "2. Creating the ruleset"
-  printf '%s' "$BODY" | gh api --method POST "repos/$REPO/rulesets" --input - >/dev/null || fail "could not create the ruleset"
-fi
+ruleset_id() { gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$1\") | .id" 2>/dev/null; }
 
-echo "3. Reading it back"
-gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$RULESET_NAME\") | {id, enforcement, target}" || fail "could not read the ruleset back"
-echo "Done. main and develop now need a pull request with green ts and python checks; nobody has to click anything."
+apply() {  # name, body, fallback id to rename from
+  local id; id="$(ruleset_id "$1")" || fail "could not list rulesets (admin rights on $REPO are needed)"
+  [ -z "$id" ] && id="${3:-}"
+  if [ -n "$id" ]; then
+    echo "Updating ruleset $id as $1"
+    printf '%s' "$2" | gh api --method PUT "repos/$REPO/rulesets/$id" --input - >/dev/null || fail "could not update $1"
+  else
+    echo "Creating ruleset $1"
+    printf '%s' "$2" | gh api --method POST "repos/$REPO/rulesets" --input - >/dev/null || fail "could not create $1"
+  fi
+}
+
+apply "$MAIN_RULESET" "$MAIN_BODY" "$(ruleset_id "$OLD_RULESET")"
+apply "$DEVELOP_RULESET" "$DEVELOP_BODY"
+gh api "repos/$REPO/rulesets" --jq '.[] | {id, name, enforcement}' || fail "could not read the rulesets back"
+echo "Done. main and develop need a pull request with green ts and python checks; repository admins may push directly to develop only."

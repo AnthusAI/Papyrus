@@ -50,42 +50,49 @@ def group_includes_workflow_name(context):
     assert '${{ github.workflow }}' in context.concurrency_group, context.concurrency_group
 
 
-@given('the branch ruleset the protect-branches script would create')
-def ruleset_from_script(context):
+@given('the branch rulesets the protect-branches script would create')
+def rulesets_from_script(context):
     output = subprocess.run(['bash', str(PROTECT_BRANCHES_SCRIPT), '--dry-run'], capture_output=True, text=True, check=True).stdout
-    context.ruleset = json.loads(output)
+    context.rulesets = {ruleset['conditions']['ref_name']['include'][0]: ruleset for ruleset in json.loads(output)}
 
 
-@when('its rules are read')
-def ruleset_rules_read(context):
-    context.rules_by_type = {rule['type']: rule.get('parameters', {}) for rule in context.ruleset['rules']}
+def _rules_by_type(ruleset):
+    return {rule['type']: rule.get('parameters', {}) for rule in ruleset['rules']}
 
 
-@then('main and develop are covered')
-def ruleset_covers_both_branches(context):
-    assert context.ruleset['conditions']['ref_name']['include'] == ['refs/heads/main', 'refs/heads/develop']
-    assert context.ruleset['enforcement'] == 'active'
+@then('there is one ruleset for main and one for develop')
+def one_ruleset_per_branch(context):
+    assert sorted(context.rulesets) == ['refs/heads/develop', 'refs/heads/main']
+    assert all(ruleset['enforcement'] == 'active' for ruleset in context.rulesets.values())
 
 
-@then('the required checks are ts and python')
-def ruleset_requires_ts_and_python(context):
-    checks = context.rules_by_type['required_status_checks']['required_status_checks']
-    assert sorted(check['context'] for check in checks) == ['python', 'ts']
+@then('each requires the checks ts and python')
+def each_requires_ts_and_python(context):
+    for ruleset in context.rulesets.values():
+        checks = _rules_by_type(ruleset)['required_status_checks']['required_status_checks']
+        assert sorted(check['context'] for check in checks) == ['python', 'ts'], ruleset['name']
 
 
-@then('a pull request is required with no approving reviews')
-def ruleset_requires_pull_request_without_approvals(context):
-    assert context.rules_by_type['pull_request']['required_approving_review_count'] == 0
+@then('each requires a pull request with no approving reviews')
+def each_requires_pull_request(context):
+    for ruleset in context.rulesets.values():
+        assert _rules_by_type(ruleset)['pull_request']['required_approving_review_count'] == 0, ruleset['name']
 
 
-@then('force pushes and deletion are refused')
-def ruleset_refuses_force_push_and_deletion(context):
-    assert {'non_fast_forward', 'deletion'} <= set(context.rules_by_type)
+@then('each refuses force pushes and deletion')
+def each_refuses_force_push_and_deletion(context):
+    for ruleset in context.rulesets.values():
+        assert {'non_fast_forward', 'deletion'} <= set(_rules_by_type(ruleset)), ruleset['name']
 
 
-@then('nobody may bypass it')
-def ruleset_has_no_bypass(context):
-    assert context.ruleset['bypass_actors'] == []
+@then('nobody may bypass the main ruleset')
+def main_has_no_bypass(context):
+    assert context.rulesets['refs/heads/main']['bypass_actors'] == []
+
+
+@then('only the repository admin role may bypass the develop ruleset')
+def develop_admin_bypass_only(context):
+    assert context.rulesets['refs/heads/develop']['bypass_actors'] == [{'actor_id': 5, 'actor_type': 'RepositoryRole', 'bypass_mode': 'always'}]
 
 
 @when('its back-merge job is read')

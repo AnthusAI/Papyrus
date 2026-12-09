@@ -15,16 +15,19 @@ Feature: A red change cannot be merged to the release branches or published as a
     When its concurrency group is read
     Then the group includes the name of the calling workflow
 
-  Scenario: The branch ruleset requires a pull request and the two test checks without asking a person
-    Given the branch ruleset the protect-branches script would create
-    When its rules are read
-    Then main and develop are covered
-    And the required checks are ts and python
-    And a pull request is required with no approving reviews
-    And force pushes and deletion are refused
-    And nobody may bypass it
+  Scenario: Both branch rulesets require a pull request and the two test checks without asking a person
+    Given the branch rulesets the protect-branches script would create
+    Then there is one ruleset for main and one for develop
+    And each requires the checks ts and python
+    And each requires a pull request with no approving reviews
+    And each refuses force pushes and deletion
 
-  Scenario: The release back-merge goes up as a pull request whose tests are dispatched, because nobody bypasses the ruleset
+  Scenario: Nobody bypasses main, and repository admins may push board commits straight to develop
+    Given the branch rulesets the protect-branches script would create
+    Then nobody may bypass the main ruleset
+    And only the repository admin role may bypass the develop ruleset
+
+  Scenario: The release back-merge goes up as a pull request whose tests are dispatched, because it runs as GitHub Actions, which bypasses nothing
     Given the release workflow
     When its back-merge job is read
     Then it pushes a back-merge branch and opens a pull request into develop instead of pushing develop
