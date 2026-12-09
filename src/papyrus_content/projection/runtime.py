@@ -205,9 +205,13 @@ def context_from_environment(
     )
 
 
-def public_item_url(environ: Mapping[str, str], item_paths: list[str]) -> str | None:
+def public_item_url(environ: Mapping[str, str], item_paths: list[str], projector: Any = None) -> str | None:
+    """The public address of a Story's page. On a site that addresses its Stories by id (the ``projector`` says so) it names the Story with the slug it has
+    now (``/articles/<id>/<slug>/``); on every other site it is the page key, as always."""
     base = (environ.get(PUBLIC_URL_ENV) or "").strip().rstrip("/")
     if not base or not item_paths:
         return None
     path = item_paths[0]
+    if projector is not None and getattr(projector, "id_addresses", False) and path.endswith(".html"):
+        return base + projector.canonical_path(path)
     return f"{base}/" if path == "index.html" else f"{base}/{path}"

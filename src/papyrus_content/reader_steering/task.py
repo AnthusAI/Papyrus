@@ -17,6 +17,7 @@ from typing import Any
 
 from ..projection.source import summary_from_row
 from ..publishing import published_item_id_for
+from ..story_public_path import story_public_path
 from .retirement import (
     DisabledRetirementPoll,
     HttpRetirementPoll,
@@ -152,14 +153,13 @@ def published_entries(client: Any, projector: Any) -> list[dict]:
     ``subject`` is the lineage id, the key votes use. The URL is the one the projector places the page at; an item without a page
     (a link-only section) is left out. Nothing here is private: every field is already on the public page.
     """
-    policy = getattr(projector, "policy", None)
     entries: list[dict] = []
     for row in client.list_published_item_summaries():
         if row.get("status") != "published":
             continue
         summary = summary_from_row(row)
-        keys = projector.item_page_paths(summary)
-        if not keys:
+        path = story_public_path(projector, summary)
+        if path is None:
             continue
         title = str(summary.front_matter.get("title") or summary.page_title or summary.title or summary.slug).strip()
         published_at = row.get("publishedAt")
@@ -167,7 +167,7 @@ def published_entries(client: Any, projector: Any) -> list[dict]:
             {
                 "subject": row.get("itemLineageId") or summary.item_id,
                 "title": title,
-                "url": policy.url_for_key(keys[0]) if policy is not None else "/" + keys[0],
+                "url": path,
                 "section": summary.section,
                 "date": published_at[:10] if published_at else None,
                 "publishedAt": published_at,

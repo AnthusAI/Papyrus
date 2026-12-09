@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
+from ...story_public_path import id_path
 from ...url_paths import encoded_path
 from ..model import ItemSummary
 from . import components
@@ -174,6 +175,9 @@ class StandardPage:
         page's language is linked there; one that does not keeps its own address and ``leaves_the_language`` is True, so the site marks the link. The
         translator never chooses the target: the published language groups do."""
         found = self.link_map.get(path)
+        if found is None and self.settings.story_address == "id":   # a Story is named by its id: a link with an earlier slug of it finds its page in every language
+            reduced = id_path(path)
+            found = self.link_map.get(reduced) if reduced is not None else None
         if found is None:
             if not self.primary_language or self.language == self.primary_language or not _same_site_page(path):
                 return path, False
