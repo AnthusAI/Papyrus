@@ -1,0 +1,25 @@
+{
+  "id": "PPY-a5279142-17e7-4262-91b0-3d58de66e9f1",
+  "title": "Consumer bump: wait for npm and show papyrus-infra stderr when the build spec cannot be printed",
+  "description": "2026-12-09: the MoM bump failed about a minute after 5.181.1 reached npm with only 'papyrus-infra 5.181.1 could not print the cms-production build spec'; a rerun minutes later passed (registry propagation). bump_consumer.py now waits (bounded, 5 min) until npm view returns the new version before regenerating amplify.yml, and the failure message carries the command's stderr.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T14:56:58.001317Z",
+  "updated_at": "2026-12-09T14:57:01.425876Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Opus 5.5",
+    "name": "Claude Code desktop"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
