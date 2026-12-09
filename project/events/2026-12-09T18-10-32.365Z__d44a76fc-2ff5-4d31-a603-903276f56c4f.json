@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "d44a76fc-2ff5-4d31-a603-903276f56c4f",
+  "issue_id": "PPY-cc6a6c5c-ef65-4873-8f01-a6c447fa391c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:10:32.365Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Verify the spime updates on Machines on Machines and document the public settings",
+    "description": "Run browser and crawler acceptance on a large production history, perform the normal approved release and existing-page regeneration, and verify the outcome at the public edge.\n\n- Compare initial HTML bytes, historical asset bytes and requests against Vibe Journalism. Check Full (collapsed), Published revisions (expanded) and Off. Exercise representative English, Spanish and Simplified Chinese pages and a released correction with suppression.\n- Verify the history path is excluded by the effective crawler policy, the current page remains in the sitemap, and old comparison excerpts are gone from HTML and the Markus twin. Record what changed on the edge and any follow-up recrawl work.\n- Enable the citation check display for the acceptance site with approval. Verify the existing dated Explainable Journalism check is visible on demand, with corresponding supporting quotes, and verify the disabled state too.\n- Update the public Papyrus Story spimes guide with load behavior, crawler scope, and the site-wide setting and defaults. Update the operator guide for regeneration and cache/suppression behavior. Link the live checks and docs in the closeout.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6.2 Sol",
+      "name": "Codex"
+    }
+  }
+}

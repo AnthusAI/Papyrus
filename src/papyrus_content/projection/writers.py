@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
+from ..edge_routes import store_key
 from ..edge_invalidation import InvalidationCapped, invalidate_distribution, invalidate_exact_paths
 from ..page_refresh.paths import paths_for_page_keys
 from ..url_paths import decoded_path, encoded_path  # noqa: F401 - re-exported: the page writer's paths
@@ -363,7 +364,11 @@ def key_value_store_conflict(error: Exception) -> bool:
 
 
 class KeyValueStoreRedirects:
-    """CloudFront KeyValueStore: request path to redirect target, read by the edge function."""
+    """CloudFront KeyValueStore: request path to redirect target, read by the edge function.
+
+    A path longer than 512 bytes (a store key's limit) is keyed as ``h:`` + its SHA-256 hex, as the edge function looks it up
+    (``store_key``). ``list_all`` returns the keys as stored, so a long path appears there under its hashed key.
+    """
 
     def __init__(self, key_value_store_arn: str, kvs_client: Any = None) -> None:
         if kvs_client is None:
@@ -392,18 +397,18 @@ class KeyValueStoreRedirects:
                 time.sleep(random.random() * 0.05 * (attempt + 1))
 
     def put_all(self, redirects: dict[str, str]) -> None:
-        entries = [{"Key": source, "Value": target} for source, target in redirects.items()]
+        entries = [{"Key": store_key(source), "Value": target} for source, target in redirects.items()]
         for start in range(0, len(entries), KEY_VALUE_STORE_BATCH_SIZE):
             self._update(puts=entries[start : start + KEY_VALUE_STORE_BATCH_SIZE], deletes=[])
 
     def delete_all(self, sources: list[str]) -> None:
-        entries = [{"Key": source} for source in sources]
+        entries = [{"Key": store_key(source)} for source in sources]
         for start in range(0, len(entries), KEY_VALUE_STORE_BATCH_SIZE):
             self._update(puts=[], deletes=entries[start : start + KEY_VALUE_STORE_BATCH_SIZE])
 
     def get(self, source: str) -> str | None:
         try:
-            return str(self._kvs.get_key(KvsARN=self._arn, Key=source)["Value"])
+            return str(self._kvs.get_key(KvsARN=self._arn, Key=store_key(source))["Value"])
         except Exception as error:  # noqa: BLE001 - only "no such key" is an expected absence
             if str(getattr(error, "response", {}).get("Error", {}).get("Code", "")) == "ResourceNotFoundException":
                 return None
