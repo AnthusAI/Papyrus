@@ -3,7 +3,7 @@
  * once, by the backend (`src/papyrus_content/announcements/lines.py`), so the console, `papyrus announcements` and the agents' tools show the same sentence. This module holds the
  * shapes of the answer, the door that asks for it, and the few plain labels the page adds (a channel's name, a kind's name).
  */
-import type { AnnouncementsAccountStatusResult, AnnouncementsPreviewResult, AnnouncementsVersionsResult, ImageEnvelope, ImageOperations } from "./images/operations.generated";
+import type { AnnouncementsAccountStatusResult, AnnouncementsPreviewResult, AnnouncementsThreadShowResult, AnnouncementsVersionsResult, ImageEnvelope, ImageOperations } from "./images/operations.generated";
 
 export type Marked = { words: string; mark: string };
 
@@ -63,13 +63,14 @@ export type AnnouncementEntry = {
 export type AnnouncementsWhere = { story: string; announcements: AnnouncementEntry[] };
 export type AnnouncementsRecent = { announcements: AnnouncementEntry[]; overdue: DeliveryLine[]; next: string | null };
 
-type DoorOperation = "announcements_where" | "announcements_recent" | "announcements_account_status" | "announcements_versions" | "announcements_preview";
+type DoorOperation = "announcements_where" | "announcements_recent" | "announcements_account_status" | "announcements_versions" | "announcements_preview" | "announcements_thread_show";
 type DoorResult = {
   announcements_where: AnnouncementsWhere;
   announcements_recent: AnnouncementsRecent;
   announcements_account_status: AnnouncementsAccountStatusResult;
   announcements_versions: AnnouncementsVersionsResult;
   announcements_preview: AnnouncementsPreviewResult;
+  announcements_thread_show: AnnouncementsThreadShowResult;
 };
 
 /** The announcements door: reads only (the list, a Story's lines, and the draft editor's versions and channel preview). The console's own sends GraphQL (`lib/announcements-door-client.ts`); the demo answers from seeded data. */

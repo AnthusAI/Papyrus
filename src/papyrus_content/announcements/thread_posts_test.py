@@ -340,6 +340,7 @@ def test_a_refused_thread_is_a_plain_sentence_with_every_problem(world):
     refusal = world.run("announcements_thread_save", {"delivery": delivery, "replaces": 1, "posts": posts})
     assert not refusal["ok"] and refusal["error"]["code"] == "constraint_conflict"
     assert "Post 1 has a link" in refusal["error"]["message"] and "has no alt text" in refusal["error"]["message"] and refusal["error"]["message"].endswith("Nothing was saved.")
+    assert any(problem.startswith("Post 1 has a link") for problem in refusal["error"]["details"]["problems"])   # each problem on its own, for the console to show beside its post
 
 
 def test_an_agent_may_save_a_draft_and_a_stale_one_is_dropped(world):
@@ -405,6 +406,18 @@ def test_the_preview_names_what_each_post_and_the_whole_get_wrong(world):
     assert result["passed"] is False
     assert any("Post 2 is too long for X by" in problem for check in shown["posts"][1]["checks"] for problem in check["problems"])
     assert any(check["name"] == "link" and not check["passed"] and "Post 3 has a link" in check["problems"][0] for check in shown["checks"])
+
+
+def test_the_preview_of_an_unsaved_thread_follows_the_posts_as_given(world):
+    delivery = world.thread()
+    posts = [post.record() for post in drafted()]
+    moved = [posts[0], posts[2], posts[1], posts[3]]
+    moved.insert(1, {"text": "", "kind": "summary", "picture": None})   # a new post with no words yet is shown with its problem, not refused
+    result = world.run("announcements_preview", {"delivery": delivery, "posts": moved})["result"]
+    shown = result["thread"]
+    assert result["saved"] is False and [post["label"] for post in shown["posts"]] == ["1/5", "2/5", "3/5", "4/5", "5/5"]
+    assert shown["posts"][3]["picture"]["alt"] == "A box with a secret inside" and shown["passed"] is False
+    assert world.row(delivery)["version"] == 1   # nothing was saved
 
 
 # --- schedule -------------------------------------------------------------------------------------------------------------------------------------
