@@ -1,4 +1,4 @@
-Feature: A signed-in CLI session decides References as that person (PPY-a14b5a)
+Feature: A signed-in CLI session decides References as that person
   The signed-in lane of the papyrus CLI is an editor's or admin's own session, even when an agent runs the commands. Approving, rejecting,
   rating and clearing a rating therefore go through the person's direct routes, which record the person with a note on how the decision
   arrived ("via cli (Claude)"). The routes that take an agent's own decision belong to the hosted MCP agent client only, and the site keeps

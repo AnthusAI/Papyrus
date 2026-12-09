@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { handleSiteDocument, type SiteOutputs } from "../lib/cli-site-document";
+import { TENANCY_MODE_ENVIRONMENT_VARIABLE } from "../lib/tenant-keys";
 
 // Obviously made-up values: the bucket and pool of a fictional site.
 const OUTPUTS: SiteOutputs = {
@@ -37,7 +38,7 @@ const behaviours: Record<string, () => Promise<unknown>> = {
   async single_publication_needs_a_tenant_and_a_shared_stack_never_declares_it() {
     const none = await serve({ PAPYRUS_SINGLE_PUBLICATION_BACKEND: "true" });
     assert.ok(!("single_publication" in none.body), "no tenant, no declaration");
-    const shared = await serve({ PAPYRUS_TENANT_ID: "alpha", PAPYRUS_SINGLE_PUBLICATION_BACKEND: "true", PAPYRUS_TENANCY_MODE: "shared" });
+    const shared = await serve({ PAPYRUS_TENANT_ID: "alpha", PAPYRUS_SINGLE_PUBLICATION_BACKEND: "true", [TENANCY_MODE_ENVIRONMENT_VARIABLE]: "shared" });
     assert.equal(shared.body.single_publication, false);
     return shared;
   },

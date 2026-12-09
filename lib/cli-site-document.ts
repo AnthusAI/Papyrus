@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readAmplifyOutputsFile } from "./amplify-outputs-path";
 import { getPublicNewsroomBasePath } from "./newsroom-base-path";
+import { isSharedStack, TENANCY_MODE_ENVIRONMENT_VARIABLE } from "./tenant-keys";
 
 /**
  * What the CLI may know about a site besides how to sign in, served at `/.well-known/papyrus-site.json`: the site's tenant id
@@ -42,7 +43,7 @@ export interface SiteDocumentEnvironment {
   PAPYRUS_TENANT_ID?: string;
   PAPYRUS_ENGINE_VERSION?: string;
   PAPYRUS_SINGLE_PUBLICATION_BACKEND?: string;
-  PAPYRUS_TENANCY_MODE?: string;
+  [TENANCY_MODE_ENVIRONMENT_VARIABLE]?: string;
   /** The public site's origin; the console is at this origin unless PAPYRUS_CONSOLE_ORIGIN says it has its own host. */
   PAPYRUS_SITE_ORIGIN?: string;
   PAPYRUS_CONSOLE_ORIGIN?: string;
@@ -68,7 +69,7 @@ export function siteDocument(environment: SiteDocumentEnvironment, outputs: Site
     ...(TENANT_ID_PATTERN.test(tenant) ? { tenant_id: tenant } : {}),
     // Mirrors amplify/site-backend.ts: honoured only beside a tenant and only when exactly "true"; a shared stack never honours it.
     ...(TENANT_ID_PATTERN.test(tenant)
-      ? { single_publication: (environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true" && (environment.PAPYRUS_TENANCY_MODE ?? "").trim() !== "shared" }
+      ? { single_publication: (environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true" && !isSharedStack({ [TENANCY_MODE_ENVIRONMENT_VARIABLE]: environment[TENANCY_MODE_ENVIRONMENT_VARIABLE] }) }
       : {}),
     ...(VERSION_PATTERN.test(version) ? { papyrus_version: version } : {}),
     ...(BUCKET_PATTERN.test(bucket) ? { media_bucket: bucket } : {}),
@@ -92,7 +93,7 @@ export function handleSiteDocument(
     PAPYRUS_TENANT_ID: process.env.PAPYRUS_TENANT_ID,
     PAPYRUS_ENGINE_VERSION: process.env.PAPYRUS_ENGINE_VERSION,
     PAPYRUS_SINGLE_PUBLICATION_BACKEND: process.env.PAPYRUS_SINGLE_PUBLICATION_BACKEND,
-    PAPYRUS_TENANCY_MODE: process.env.PAPYRUS_TENANCY_MODE,
+    [TENANCY_MODE_ENVIRONMENT_VARIABLE]: process.env[TENANCY_MODE_ENVIRONMENT_VARIABLE],
     PAPYRUS_SITE_ORIGIN: process.env.PAPYRUS_SITE_ORIGIN,
     PAPYRUS_CONSOLE_ORIGIN: process.env.PAPYRUS_CONSOLE_ORIGIN,
     newsroomBasePath: getPublicNewsroomBasePath(),
