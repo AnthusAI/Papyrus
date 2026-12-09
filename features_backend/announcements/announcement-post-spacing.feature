@@ -145,3 +145,23 @@ Feature: Post spacing on one account
     And the X runner sends the Delivery of "story-published:slow-water:second" for "x" "handle-1"
     Then the Delivery of "story-published:slow-water:second" for "x" "handle-1" is "sent"
     And exactly 3 posts were made
+
+  Scenario: Two runners on one account share the featured group clock and never both post a featured announcement
+    Given the Story "slow-water" has distribution tier "featured"
+    And the Story "tide-pools" has distribution tier "featured"
+    And one X runner serves the account "handle-1" with a 60-minute gap and a 720-minute featured group
+    And a second X runner serves the same account with the same pacing
+    When the X runner sends the Delivery of "story-published:slow-water" for "x" "handle-1"
+    And the second X runner sends the Delivery of "story-published:tide-pools" for "x" "handle-1"
+    Then the Delivery of "story-published:slow-water" for "x" "handle-1" is "sent"
+    And the Delivery of "story-published:tide-pools" for "x" "handle-1" is waiting for "post spacing" until "2026-11-17T21:00:00Z"
+    And exactly 1 posts were made
+
+  Scenario: One pass over due featured announcements posts one per group window, and an account with no policy is not held
+    Given the Story "slow-water" has distribution tier "featured"
+    And the Story "tide-pools" has distribution tier "featured"
+    And one X runner serves the account "handle-1" with a 60-minute gap and a 720-minute featured group
+    When the runner sends what is due
+    Then exactly 2 posts were made
+    And the Delivery of "story-published:slow-water" for "x" "handle-2" is "sent"
+    And one of the Deliveries of "story-published:slow-water" and "story-published:tide-pools" for "x" "handle-1" is "sent" and the other is waiting for "post spacing" until "2026-11-17T21:00:00Z"
