@@ -41,6 +41,7 @@ from ...renditions import PrefixedRenditionStore, RenditionCatalog
 
 from ...item_language import translation_kind
 from ...story_from_reference import url_key
+from ...story_public_id import ID_SEGMENT_KEY_SHAPE, check_unique, public_id_of
 from ..model import ItemSummary, ProjectedItem, SiteIndex
 from ..site_relations import EMPTY as EMPTY_RELATIONS, SiteRelations
 from ..plugins import plugin_static_files
@@ -61,7 +62,7 @@ import inspect
 from . import spimes
 from . import alexa_pages, blocks, card_images, components, forum_pages, home_page_blocks, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
 from .config import STANDARD_KEYS, CollectionConfig, CustomPage, SectionConfig, StandardSettings, standard_settings_from_mapping
-from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, newest_first, order_of, sorted_by
+from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, is_id_addressed, newest_first, order_of, sorted_by
 from .environment import SiteEnvironment, resolve_environment
 from .feeds import feed_files, feed_selection
 from .story_order import rank_entries
@@ -420,6 +421,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         """Every edition with the site as it sees it, the primary first; on a one-language site, this projector and the site unchanged."""
         serving = self._serving_languages()
         if serving is None:
+            self._check_public_ids(site)
             return [(self, site)]
         self._full_site = site   # before the view: an edition's listings are kept by what the primary language has (`_kept_empty`)
         view = self._language_view(site)
@@ -428,6 +430,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         for edition, own in found:
             edition._view = view
             edition._check_segments_against_slugs(own)
+        self._check_public_ids(site)
         self._full_site = site
         return found
 
@@ -1085,11 +1088,32 @@ class StandardMarkusProjector(MarkusSiteProjector):
     # ------------------------------------------------------------------ model
 
     def _entries(self, site: SiteIndex) -> list[StandardEntry]:
-        floored = (apply_floor(entry, self.standard, site.story_stars) for entry in build_entries(site.items, self.standard, self.policy, self.hooks.derive, self.hooks.item_filter))
+        built = build_entries(site.items, self.standard, self.policy, self.hooks.derive, self.hooks.item_filter)
+        for entry in built:
+            self._remember_address(entry)
+        floored = (apply_floor(entry, self.standard, site.story_stars) for entry in built)
         return newest_first([entry for entry in floored if entry is not None])
 
     def _entry(self, summary: ItemSummary) -> StandardEntry | None:
-        return entry_for_summary(summary, self.standard, self.policy, self.hooks.derive, self.hooks.item_filter)
+        entry = entry_for_summary(summary, self.standard, self.policy, self.hooks.derive, self.hooks.item_filter)
+        if entry is not None:
+            self._remember_address(entry)
+        return entry
+
+    def _remember_address(self, entry: StandardEntry) -> None:
+        """A Story at its id address is stored under a key that has no slug; the path that names it does (``/articles/<id>/<slug>/``). The key's path is
+        remembered, by the primary projector for every edition, so ``canonical_path`` can answer for a key alone."""
+        if entry.key and entry.url and self.standard.story_address == "id" and entry.url != self.policy.url_for_key(entry.key):
+            (self._primary_edition or self)._named_addresses[entry.key] = entry.url
+
+    @cached_property
+    def _named_addresses(self) -> dict[str, str]:
+        return {}
+
+    @property
+    def id_addresses(self) -> bool:
+        """Whether the Stories of this site are stored and addressed by their public id (``urls.storyAddress: "id"``)."""
+        return self.standard.story_address == "id"
 
     def _image_url_root(self) -> str | None:
         """Under ``urls.basePath`` images are addressed from the base path (``/articles/assets/responsive/...``), as the stylesheets are; at the root they stay relative to the page."""
@@ -1494,6 +1518,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             selection = feed_selection(entries, self.standard) if listed else []
             for key, body in (feed_files(selection, self.standard, self.environment) if listed else {}).items():
                 plan[key] = (hashlib.sha256(body).hexdigest()[:16], lambda body=body: body)
+            self._check_page_keys_are_not_id_addresses(plan)
             self._plan_cache = (site.items, plan, full_items, self._view)
             self._plan_meta = meta
             return plan
@@ -1569,6 +1594,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         for key, body in {**sitemap, **feed_files(selection, self.standard, self.environment)}.items():
             plan[key] = (hashlib.sha256(body).hexdigest()[:16], lambda body=body: body)
         self._add_llms_files(plan, site, entries, listed)
+        self._check_page_keys_are_not_id_addresses(plan)
         self._plan_cache = (site.items, plan, full_items, self._view)
         self._plan_meta = meta
         return plan
@@ -2100,10 +2126,14 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if settings is None:
             return []
         return [
-            entry_for(entry.summary, entry.key, settings, date=entry.date, image=self.head.og_image(entry.image), publication=self.standard.feeds.title)
+            self._public_entry(entry, settings)
             for entry in self._entries(site)
             if entry.listed and entry.key and not entry.noindex and not hidden_from_public_data(entry.summary)
         ]
+
+    def _public_entry(self, entry: StandardEntry, settings):
+        found = entry_for(entry.summary, entry.key, settings, date=entry.date, image=self.head.og_image(entry.image), publication=self.standard.feeds.title)
+        return dataclasses.replace(found, url=entry.url) if self.id_addresses and entry.url else found   # a Story at its id address is named with its slug
 
     def _public_data_inputs(self, site):
         settings = self._settings.public_data
@@ -2161,8 +2191,43 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return files
 
     def canonical_path(self, key: str) -> str:
-        """The public path of a page key (what rename redirects point at)."""
-        return self.policy.url_for_key(key)
+        """The public path of a page key (what rename redirects point at). A Story at its id address is named with its current slug."""
+        named = (self._primary_edition or self)._named_addresses.get(key)
+        return named if named is not None else self.policy.url_for_key(key)
+
+    def _check_public_ids(self, site: SiteIndex) -> None:
+        """On a site whose Stories are addressed by id: refuses two different Stories with one public id, an id that is also the slug of a Story at the
+        same base (it would be two pages), and any page that is not a Story but whose key has the shape of an id address (the edge would serve it as one)."""
+        if not self.id_addresses:
+            return
+        if self._checked_ids is not None and self._checked_ids is site.items:
+            return
+        placed, slugs = [], {}
+        for summary in site.items:
+            entry = self._entry(summary)
+            if entry is None or not entry.key or entry.section is None:
+                continue
+            slugs.setdefault(entry.section.base, set()).add(summary.slug)
+            if is_id_addressed(summary, entry.section, self.standard):
+                placed.append((entry.section.base, summary))
+        check_unique(placed, slugs)
+        self._check_page_keys_are_not_id_addresses(
+            entry.key for entry in map(self._entry, site.items) if entry is not None and entry.key and not (entry.section is not None and is_id_addressed(entry.summary, entry.section, self.standard))
+        )
+        self._checked_ids = site.items
+
+    _checked_ids: tuple | None = None
+
+    def _check_page_keys_are_not_id_addresses(self, plan_keys) -> None:
+        """A generated page (a listing, a tag page, an authored page) must not sit where the edge would take it for a Story: ``<anything>/<8 hex>/<one segment>``."""
+        if not self.id_addresses:
+            return
+        found = sorted(key for key in plan_keys if ID_SEGMENT_KEY_SHAPE(key))
+        if found:
+            raise ValueError(
+                "urls.storyAddress is \"id\": these pages are not Stories but their addresses have the shape of one (a segment of 8 lowercase hex characters followed by one more segment), "
+                "so the edge would serve a Story there: " + ", ".join(found[:10]) + (f" and {len(found) - 10} more" if len(found) > 10 else "") + "."
+            )
 
     def _check_segments_against_slugs(self, site: SiteIndex) -> None:
         """Refuses a Story whose slug, served at the root of the edition (its section has no base), is also a translated segment: one address, two pages."""
@@ -2181,7 +2246,9 @@ class StandardMarkusProjector(MarkusSiteProjector):
         pairs = sorted(self.standard.moved_paths, key=lambda pair: len(pair[1]), reverse=True)
         if not pairs:
             return {}
-        keys = set(self._plan(site)) | {key for summary in site.items for key in self._own_item_page_paths(summary)}
+        keys = set(self._plan(site))
+        if not self.id_addresses:   # a Story at its id address has no translated segment in its key: its old addresses are the item's former keys (engine._moved_redirects)
+            keys |= {key for summary in site.items for key in self._own_item_page_paths(summary)}
         found: dict[str, str] = {}
         for key in keys:
             relative = self.policy.relative_key(key)
@@ -2201,7 +2268,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             paths = self._own_item_page_paths(summary)
             for alias in summary.aliases if paths else ():
                 source = alias if alias.startswith("/") else "/" + alias
-                mapping[source] = self.policy.url_for_key(paths[0])
+                mapping[source] = self.canonical_path(paths[0])
         if self.hooks.redirects is not None:
             mapping.update(self.hooks.redirects(self._hook_site(site)))
         for source, target in self.standard.exact_redirects:

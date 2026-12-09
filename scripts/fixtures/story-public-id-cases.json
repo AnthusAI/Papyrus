@@ -1,0 +1,15 @@
+{
+  "cases": [
+    { "name": "a Story of its own is its own group", "row": { "id": "v1", "lineageId": "lineage-1", "languageGroupId": "lineage-1" }, "id": "a38bc527" },
+    { "name": "a later version has the same id", "row": { "id": "v2", "lineageId": "lineage-1", "languageGroupId": "lineage-1", "versionNumber": 2 }, "id": "a38bc527" },
+    { "name": "a translation shares the id of its group", "row": { "id": "t1", "lineageId": "lineage-1--es-419", "languageGroupId": "lineage-1" }, "id": "a38bc527" },
+    { "name": "a tenant prefix is not part of the group", "tenantId": "tenant-a", "row": { "id": "v1", "lineageId": "lineage-1", "languageGroupId": "tenant-a#lineage-1" }, "id": "a38bc527" },
+    { "name": "a row with no group uses its lineage", "row": { "id": "x", "lineageId": "01J9ZK3Q" }, "id": "1b47cd93" },
+    { "name": "a published row names its lineage as itemLineageId", "row": { "id": "p", "itemLineageId": "01J9ZK3Q" }, "id": "1b47cd93" },
+    { "name": "non-ASCII text is hashed as UTF-8", "row": { "id": "x", "lineageId": "héllo", "languageGroupId": "héllo" }, "id": "3c48591d" },
+    { "name": "metadata.publicId pins the id (object)", "row": { "id": "v1", "lineageId": "lineage-1", "languageGroupId": "lineage-1", "metadata": { "publicId": "0a1b2c3d" } }, "id": "0a1b2c3d" },
+    { "name": "metadata.publicId pins the id (JSON text, 12 characters)", "row": { "id": "v1", "lineageId": "lineage-1", "languageGroupId": "lineage-1", "metadata": "{\"publicId\": \"0a1b2c3d4e5f\"}" }, "id": "0a1b2c3d4e5f" },
+    { "name": "an id of the wrong shape is refused", "row": { "id": "v1", "lineageId": "lineage-1", "metadata": { "publicId": "ABCDEF12" } }, "error": "metadata.publicId" },
+    { "name": "an id that is too short is refused", "row": { "id": "v1", "lineageId": "lineage-1", "metadata": { "publicId": "abc123" } }, "error": "metadata.publicId" }
+  ]
+}

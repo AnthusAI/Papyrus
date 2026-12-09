@@ -23,6 +23,7 @@ idempotent.
 from __future__ import annotations
 
 import functools
+import hashlib
 import logging
 import re
 from collections.abc import Collection
@@ -34,6 +35,7 @@ from typing import Callable
 
 from ..edge_invalidation import InvalidationCapped
 from ..item_language import is_localization_of
+from ..url_paths import encoded_path
 from .body_cache import BodyCache
 from .lease import ProjectionLease
 from .item_state import (
@@ -299,18 +301,86 @@ def _request_paths(projector, key: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys((_canonical_path(projector, key), *request_paths_for_key(key))))
 
 
+def _former_sources(projector, former: str) -> tuple[str, ...]:
+    """Every path a page that is gone answered to. On a site whose Stories are addressed by id, the Markdown twin of a directory page (``x/index.md``) is also
+    asked for as the bare ``/x.md`` (the edge rewrites that to the twin), so that path is a source too."""
+    paths = _request_paths(projector, former)
+    if getattr(projector, "id_addresses", False) and former.endswith("/index.md"):
+        paths = (*paths, encoded_path("/" + former[: -len("/index.md")] + ".md"))
+    return paths
+
+
 def _moved_redirects(projector, state: ItemState | None, live_keys: set[str]) -> dict[str, str]:
+    """``{old path: where it is now}`` for the pages an item used to have. On a site whose Stories are addressed by id a Markdown twin goes to the new
+    twin (``/x/index.md`` to the id address' ``index.md``) and the page to the page, in one hop."""
     if state is None or not state.page_keys or not state.former_page_keys:
         return {}
+    by_id = getattr(projector, "id_addresses", False)
+    if by_id:
+        projector.item_page_paths(state.summary)   # the projector learns the item's current slug, so its address names it
     target = _canonical_path(projector, state.page_keys[0])
+    twin_key = next((key for key in state.page_keys[1:] if key.endswith(".md")), None) if by_id else None
+    twin_target = _canonical_path(projector, twin_key) if twin_key else None
     moved: dict[str, str] = {}
     for former in state.former_page_keys:
         if former in live_keys:
             continue
-        for source in _request_paths(projector, former):
-            if source != target:
-                moved[source] = target
+        destination = twin_target if twin_target is not None and former.endswith(".md") else target
+        for source in _former_sources(projector, former):
+            if source != destination:
+                moved[source] = destination
     return moved
+
+
+def _redirected_moves(projector, states, redirects: dict[str, str], rendered) -> set[str]:
+    """The former page keys of the items in ``states`` whose replacement page is among ``rendered`` and whose every old address has a redirect in ``redirects``.
+
+    Such a key is a page that moved, not one that was lost: the deletion guard does not count it, because the redirect is written before the page is deleted."""
+    moved: set[str] = set()
+    if not getattr(projector, "id_addresses", False):
+        return moved   # only the switch to id addresses moves every page at once; elsewhere remembered pages that nothing renders are the guard's business
+    for state in states:
+        if not any(key in rendered for key in state.page_keys):
+            continue
+        for former in state.former_page_keys:
+            if former not in rendered and all(source in redirects for source in _former_sources(projector, former)):
+                moved.add(former)
+    return moved
+
+
+REDIRECT_KEY_BYTES = 512
+
+
+def _store_key(path: str) -> str:
+    """The key the redirect store holds a path under: a path longer than 512 UTF-8 bytes is stored as ``h:`` and the SHA-256 of its text, so ``list_all()``
+    returns that key. (A local equivalent of the edge's ``edge_routes.store_key``; the two must agree.)"""
+    return path if len(path.encode("utf-8")) <= REDIRECT_KEY_BYTES else "h:" + hashlib.sha256(path.encode("utf-8")).hexdigest()
+
+
+def _follow(target: str, merged: dict[str, str], origin: str) -> str:
+    seen = {_store_key(origin)}
+    while _store_key(target) in merged and _store_key(target) not in seen:
+        seen.add(_store_key(target))
+        target = merged[_store_key(target)]
+    return target
+
+
+def _collapse_chains(existing: dict[str, str], planned: dict[str, str], served: set[str]) -> tuple[dict[str, str], dict[str, str]]:
+    """Make every redirect one hop. ``planned`` is what this projection wants; ``existing`` is what the store holds. A target that is itself redirected is
+    replaced by where that leads: in ``planned``, and in the entries of the store that ``planned`` does not mention (a Story renamed twice, then moved to its id
+    address, would otherwise be two hops). A path that is a page now is no redirect. Returns the planned redirects and the stored entries to rewrite."""
+    merged = {_store_key(source): target for source, target in {**existing, **planned}.items() if _store_key(source) not in {_store_key(path) for path in served}}
+    collapsed = {source: _follow(target, merged, source) for source, target in planned.items()}
+    rewritten = {}
+    planned_keys = {_store_key(source) for source in planned}
+    served_keys = {_store_key(path) for path in served}
+    for source, target in existing.items():
+        if source in planned_keys or source in served_keys:
+            continue
+        final = _follow(target, merged, source)
+        if final != target and final != source:
+            rewritten[source] = final
+    return {source: target for source, target in collapsed.items() if source != target}, rewritten
 
 
 def _read_retired(context: ProjectionContext) -> Registry:
@@ -816,26 +886,36 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
     report.unrenderable.extend(found for found in skipped_by_listings if found["itemId"] not in known)
     live_keys = _item_keys(context, site)
     redirects = {**registry_redirects(projector, site, _read_retired(context)), **projector.redirects(site)}
+    legacy: dict[str, str] = {}
     for state in states:
-        redirects.update(_moved_redirects(context.projector, state, live_keys))
+        legacy.update(_moved_redirects(context.projector, state, live_keys))
+    redirects.update(legacy)
     planned = leftovers - live_keys - set(inputs)
-    _guard_deletions(context, planned, dropped)
+    _guard_deletions(context, planned - _redirected_moves(projector, states, redirects, rendered), dropped)
     _write_static(context, report, projector.static_files())
     _write_item_pages(context, report, rendered, _versions_by_page(context, site))
     _write_listing_pages(context, report, listings, inputs)
     if context.redirect_store is not None:
         current = context.redirect_store.list_all()
-        changed = {source: target for source, target in redirects.items() if current.get(source) != target}
-        if changed:
-            context.redirect_store.put_all(changed)
-        report.redirects_written = len(changed)
         # A path that is a page now never stays a redirect: an entry left by an earlier layout (a basePath that moved
         # back and forth) would otherwise loop with the redirect that points at the page.
         served = {path for key in (*rendered, *listings) for path in _request_paths(projector, key)}
-        shadowing = sorted(source for source in current if source in served and source not in redirects)
+        if getattr(projector, "id_addresses", False):
+            redirects, rewritten = _collapse_chains(current, redirects, served)   # one hop, never a chain, also for the entries earlier layouts left
+        else:
+            rewritten = {}
+        changed = {source: target for source, target in {**redirects, **rewritten}.items() if current.get(_store_key(source)) != target}
+        if changed:
+            context.redirect_store.put_all(changed)
+        report.redirects_written = len(changed)
+        served_keys = {_store_key(path) for path in served}
+        redirect_keys = {_store_key(source) for source in redirects}
+        shadowing = sorted(source for source in current if source in served_keys and source not in redirect_keys)
         if shadowing:
             context.redirect_store.delete_all(shadowing)
             report.redirects_deleted += len(shadowing)
+        report.redirect_store_count = len(({*current, *(_store_key(source) for source in changed)}) - set(shadowing))
+        report.legacy_sources = sum(1 for source in legacy if source in redirects)
     # After the redirects: a page an old address pointed at is removed only once the edge already answers that address with a redirect,
     # so a layout change (a translated path segment) never leaves a window in which an old address is a 404.
     _delete_pages(context, report, planned)
