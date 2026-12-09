@@ -1047,6 +1047,7 @@ def stories_set_slug(flags: list[str]) -> None:
     """Library function behind the Tactus tool papyrus_set_story_slug: set-slug --story <lineage|id> --slug <new> [--force] [--no-trigger] [--dry-run]"""
     from .projection_trigger import SKIP_LINE, item_task, projection_requested, trigger_projection
     from .publishing import ItemFields, publish_item, published_item_id_for, save_item
+    from .story_types import stories_addressed_by_id
 
     options = parse_options(flags)
     apply = resolve_mutation_apply(options, "stories set-slug")
@@ -1073,7 +1074,8 @@ def stories_set_slug(flags: list[str]) -> None:
     if clashes:
         raise ValueError(f"Slug {slug!r} is already used by {clashes[0]['id']} in this publication section.")
     published = item.get("status") == "published" or client.get_record("PublishedItem", published_item_id_for(lineage_id)) is not None
-    if published and not options.get("force"):
+    by_id = stories_addressed_by_id()   # the slug is only decoration after the id: no --force, no alias, no redirect
+    if published and not by_id and not options.get("force"):
         raise ValueError(
             f"{item_id} is already published; changing its address needs --force "
             "(the old address is kept as a redirect)."
@@ -1089,7 +1091,7 @@ def stories_set_slug(flags: list[str]) -> None:
     metadata = item.get("metadata")
     metadata = json.loads(metadata) if isinstance(metadata, str) and metadata else (metadata or {})
     aliases = list(item.get("aliases") or [])
-    if published and item.get("slug") and item["slug"] not in aliases:
+    if published and not by_id and item.get("slug") and item["slug"] not in aliases:
         aliases.append(item["slug"])
     fields = ItemFields(
         type=item["type"], slug=slug, section=item.get("section"), front_matter_yaml=metadata.get("frontMatterYaml"),

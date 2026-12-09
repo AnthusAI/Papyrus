@@ -24,6 +24,8 @@ export type SiteStoryTypes = {
   typeBases: Record<string, string>;
   /** The public base of each declared section (aliases included). A declared section decides the address before the type does. */
   sectionBases: Record<string, string>;
+  /** The site addresses its Stories by id (`urls.storyAddress: "id"`): the slug is only decoration after the id, so it can change at any time. */
+  addressedById: boolean;
   /** The Item types the projection builds pages for. */
   projected: string[];
   /** The site declares URL groups, so an Item in an undeclared section has no page. */
@@ -75,6 +77,7 @@ export function storyTypesFromProjection(projection: unknown): SiteStoryTypes {
     sectionBases,
     projected: [...new Set([...ALWAYS_PROJECTED, ...listed, ...Object.keys(urlTypes)])],
     sectioned: Object.keys(urlTypes).length + Object.keys(urlSections).length > 0,
+    addressedById: urls.storyAddress === "id",
   };
 }
 

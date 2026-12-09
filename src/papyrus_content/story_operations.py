@@ -425,7 +425,13 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
     published = _is_published(client, lineage)
     answer = {"changed": True, "lineageId": lineage, "versionId": record["id"], "versionNumber": record["versionNumber"], "revision": _revision_after(client, record["id"])}
     if published and ("slug" in overrides and overrides["slug"] != row.get("slug") or section != row.get("section") or item_type):
-        answer["note"] = "This Story is published. Its address moves only when this new version is published."
+        from .story_types import stories_addressed_by_id
+
+        slug_only = section == row.get("section") and not item_type
+        if slug_only and stories_addressed_by_id():
+            answer["note"] = "This Story is published. Its address is its id, which does not change; the new slug is shown in it once this new version is published, and the old slug keeps working."
+        else:
+            answer["note"] = "This Story is published. Its address moves only when this new version is published."
     return answer
 
 

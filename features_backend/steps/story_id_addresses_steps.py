@@ -471,3 +471,197 @@ def step_same_as_unsaid(context):
     mine = {key: site.text(key) for key in site.keys()}
     theirs = {key: other.text(key) for key in other.keys()}
     assert mine == theirs and mine, sorted(set(mine) ^ set(theirs))
+
+
+# ------------------------------------------------------------------ editable slugs, feed identities and the no-growth proof
+# (features_backend/site/story-id-address-editable-slugs.feature)
+
+import io  # noqa: E402
+import os  # noqa: E402
+from contextlib import redirect_stdout  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from papyrus_content import story_commands  # noqa: E402
+from papyrus_content.edge_routes import EdgeFlags, route, store_key  # noqa: E402
+
+
+def _row(context, slug: str) -> dict:
+    return _site(context).client.tables["Item"][f"{slug}-v1"]
+
+
+def _remember_baseline(context) -> None:
+    site = _site(context)
+    context.redirects_before_edit = dict(site.redirects.mapping)
+    context.operations_before = len(site.store.operations)
+
+
+@when('an editor saves the published article "{slug}" in the console with the slug "{new_slug}" and republishes it')
+def step_console_slug_change(context, slug, new_slug):
+    site = _site(context)
+    row = _row(context, slug)
+    _remember_baseline(context)
+
+    def save_and_republish():
+        fields = ItemFields(type="article", slug=new_slug, section=None, front_matter_yaml=row["metadata"]["frontMatterYaml"], body_markus=row["bodyMarkus"],
+                            aliases=list(row.get("aliases") or []), id=row["id"])
+        save_item(site.client, fields, actor="editor", now=NOW)   # what the console's save runs for a Story saved in place
+        publish_item(site.client, row["id"], actor="editor", now=NOW)
+        context.last_report = site.project(row["id"])
+
+    # The content-actions function finds the site's settings in PAPYRUS_SITE_STATIC_DIR, as the command line finds them in ./web.
+    with mock.patch.dict(os.environ, {"PAPYRUS_SITE_STATIC_DIR": str(site.work / "web")}):
+        _attempt(context, save_and_republish)
+
+
+@when('the command "papyrus stories set-slug" changes the slug of the published article "{slug}" to "{new_slug}" without --force')
+def step_cli_slug_change(context, slug, new_slug):
+    site = _site(context)
+    row = _row(context, slug)
+    _remember_baseline(context)
+    context.projected_after_command = []
+
+    def trigger(task):
+        context.projected_after_command.append(task)
+        context.last_report = site.project(row["id"])
+        return {"ok": True, "ran": "projection", "via": "local"}
+
+    output = io.StringIO()
+
+    def run():
+        with redirect_stdout(output):
+            story_commands.stories_set_slug(["--story", row["lineageId"], "--slug", new_slug])
+
+    environment = {"PAPYRUS_SITE_STATIC_DIR": str(site.work / "web")}
+    with mock.patch.dict(os.environ, environment), \
+            mock.patch.object(story_commands, "create_authoring_client", lambda *args, **kwargs: (site.client, {})), \
+            mock.patch("papyrus_content.projection_trigger.projection_requested", lambda: True), \
+            mock.patch("papyrus_content.projection_trigger.trigger_projection", trigger), \
+            mock.patch("papyrus_content.projection_trigger.trigger_projection_as_user", lambda client, task: trigger(task)):
+        _attempt(context, run)
+    context.command_output = output.getvalue()
+
+
+@then("the save was not refused")
+def step_save_not_refused(context):
+    assert context.refusal is None, repr(context.refusal)
+
+
+@then("the save was refused as slug-locked")
+def step_save_slug_locked(context):
+    assert isinstance(context.refusal, PublishError) and context.refusal.code == "slug-locked", repr(context.refusal)
+
+
+@then("the command printed no refusal and the Story was republished and its page projected again")
+def step_command_ran(context):
+    assert context.refusal is None, repr(context.refusal)
+    assert "set-slug\tsaved" in context.command_output, context.command_output
+    assert context.projected_after_command, "the command did not ask for the page to be projected"
+
+
+@then("the command was refused saying it needs --force")
+def step_command_needs_force(context):
+    assert isinstance(context.refusal, ValueError) and "--force" in str(context.refusal), repr(context.refusal)
+
+
+@then('the Story "{slug}" has the slug "{new_slug}" and no alias')
+def step_has_slug_no_alias(context, slug, new_slug):
+    site = _site(context)
+    row = _row(context, slug)
+    published = next(iter(site.client.tables["PublishedItem"].values()))
+    assert row["slug"] == new_slug and not row.get("aliases"), (row["slug"], row.get("aliases"))
+    assert published["slug"] == new_slug and not published.get("aliases"), (published["slug"], published.get("aliases"))
+
+
+@then('the Story "{slug}" still has the slug "{old}"')
+def step_still_has_slug(context, slug, old):
+    assert _row(context, slug)["slug"] == old, _row(context, slug)["slug"]
+
+
+@then('the old slug\'s address "{path}" still serves "{served}"')
+def step_edge_serves_old_slug(context, path, served):
+    mapping = _site(context).redirects.mapping
+    answer = route(path, store={store_key(source): target for source, target in mapping.items()}, rules=(), flags=EdgeFlags(story_address_id=True, directory_twins=True))
+    assert (answer.status, answer.uri) == (None, served), answer
+
+
+# ---- feeds
+
+def _guided(text: str) -> str:
+    return text.replace("ID-of-the-new", public_id("the-new"))
+
+
+def _feed_entry(context, feed: str, title: str) -> str:
+    site = _site(context)
+    body = site.text("feed.xml" if feed == "RSS" else "atom.xml")
+    tag = "item" if feed == "RSS" else "entry"
+    entries = [part.split(f"</{tag}>")[0] for part in body.split(f"<{tag}>")[1:]]
+    found = [entry for entry in entries if f"<title>{title}</title>" in entry]
+    assert len(found) == 1, (title, [re.search(r"<title>(.*?)</title>", entry).group(1) for entry in entries])
+    return found[0]
+
+
+@given('the RSS feed names "{title}" with the identity "{identity}" as a permalink')
+@then('the RSS feed names "{title}" with the identity "{identity}" as a permalink')
+def step_rss_permalink(context, title, identity):
+    entry = _feed_entry(context, "RSS", title)
+    assert f'<guid isPermaLink="true">{_guided(identity)}</guid>' in entry, entry
+
+
+@then('the RSS feed names "{title}" with the identity "{identity}" not as a permalink')
+def step_rss_not_permalink(context, title, identity):
+    entry = _feed_entry(context, "RSS", title)
+    assert f'<guid isPermaLink="false">{_guided(identity)}</guid>' in entry, entry
+
+
+@then('the Atom feed names "{title}" with the identity "{identity}"')
+def step_atom_identity(context, title, identity):
+    entry = _feed_entry(context, "Atom", title)
+    assert f"<id>{_guided(identity)}</id>" in entry, entry
+
+
+@when("the whole site is rendered again")
+def step_render_again(context):
+    context.deploy = deploy_render(_site(context).context)
+
+
+# ---- no growth: a slug edit calls no redirect writer and deletes no page
+
+@given("the whole site is rendered and its pages counted")
+def step_render_and_count(context):
+    site = _site(context)
+    deploy_render(site.context)
+    context.keys_before = site.keys()
+    context.operations_before_ten = len(site.store.operations)
+    context.redirect_writes = []
+    for name in ("put_all", "delete_all"):
+        original = getattr(site.redirects, name)
+        setattr(site.redirects, name, lambda *args, _name=name, _original=original: (context.redirect_writes.append((_name, args)), _original(*args))[1])
+
+
+@when('the English article "{slug}" is published again with the slugs "{first}" to "{last}" one after another')
+def step_ten_edits(context, slug, first, last):
+    site = _site(context)
+    prefix, low = first.rsplit("-", 1)
+    high = int(last.rsplit("-", 1)[1])
+    context.edit_reports = []
+    for number in range(int(low), high + 1):
+        site.publish(f"{slug}-v1", lineage=slug, slug=f"{prefix}-{number}", title=f"About {prefix}-{number}")
+        context.edit_reports.append(site.project(f"{slug}-v1"))
+
+
+@then("nothing called the redirect writer during the ten edits")
+def step_no_redirect_writer(context):
+    assert len(context.edit_reports) == 10, len(context.edit_reports)
+    assert context.redirect_writes == [], context.redirect_writes
+    assert not [op for op in _site(context).store.operations[context.operations_before_ten:] if op[0] == "redirect"]
+
+
+@then("every one of the ten edits deleted no page")
+def step_ten_edits_deleted_nothing(context):
+    assert all(report.deleted == [] for report in context.edit_reports), [report.deleted for report in context.edit_reports]
+    assert not [op for op in _site(context).store.operations[context.operations_before_ten:] if op[0] == "delete"]
+
+
+@then("the site stores the same pages as before")
+def step_same_pages(context):
+    assert _site(context).keys() == context.keys_before, sorted(set(_site(context).keys()) ^ set(context.keys_before))
