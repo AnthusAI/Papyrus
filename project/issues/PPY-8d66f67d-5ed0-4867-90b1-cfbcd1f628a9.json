@@ -3,7 +3,7 @@
   "title": "Generate command docs from the registry; one copy of the agent guide and of provenance",
   "description": "## Problem\n- `docs/agent-cli-guide.md` (824 lines) is copied to `src/papyrus_content/data/agent-cli-guide.md` and kept equal by a test.\n- The provenance explanation is written four times: `docs/mcp.md`, `docs/agent-cli-guide.md`, `data/guides/provenance.md` and `PAPYRUS_WRITE_DESCRIPTION`.\n- `docs/mcp.md:141` hand-lists verbs per tenant mode.\n- Tests catch removed names only, not missing or stale ones.\n\n## Change\n- `src/papyrus_content/data/` is the one source. Delete `docs/agent-cli-guide.md` and point to the packaged guide (`papyrus guide`) and its path, or render it as a generated file with a \"generated, do not edit\" header.\n- Add `scripts/generate_command_docs.py`. It rewrites the regions between `<!-- generated:commands:<group> -->` markers in docs/mcp.md, docs/operator-cli.md and the guide from GRAMMAR (words, summary, flags, lane, MCP or CLI-only, tenant modes from `hosted_commands`).\n- The provenance text lives only in `data/guides/provenance.md`. Other docs link to it. `PAPYRUS_WRITE_DESCRIPTION` keeps one sentence that points to `papyrus guide provenance`.\n\n## Acceptance\n- A test runs the generator in check mode and fails when any generated region differs from the registry, so missing, stale and removed commands are all caught.\n- grep finds the provenance paragraph in exactly one file.\n- The docs build or link checks still pass, and Papyrus-web docs pages that copy these files are noted on the issue if any exist.",
   "type": "sub-task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -13,10 +13,18 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ce9dedd2-2604-41d1-909a-d2dcd6f613df",
+      "author": "home",
+      "text": "Merged to develop via #2347 (e0127defc), not released.",
+      "created_at": "2026-12-09T17:37:27.230658Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T13:41:18.001785Z",
-  "updated_at": "2026-12-09T16:43:54.547522Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T17:37:27.364755Z",
+  "closed_at": "2026-12-09T17:37:27.364420Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
