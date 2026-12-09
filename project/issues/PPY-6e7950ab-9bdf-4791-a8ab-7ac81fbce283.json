@@ -20,10 +20,17 @@
       "text": "PR https://github.com/AnthusAI/Papyrus/pull/2287. Verified locally: new pytest and behave scenarios pass; intake no longer reads the page in the request. Live check pending after release.",
       "created_at": "2026-12-09T01:58:15.467359Z",
       "comment_type": "default"
+    },
+    {
+      "id": "67517b6c-bddf-4f14-94bd-9b47850fe405",
+      "author": "home",
+      "text": "Fix: intake no longer reads the source page inside the request; see PR 2287.",
+      "created_at": "2026-12-09T01:58:21.722740Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T01:37:45.174433Z",
-  "updated_at": "2026-12-09T01:58:15.467868Z",
+  "updated_at": "2026-12-09T01:58:26.093883Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
