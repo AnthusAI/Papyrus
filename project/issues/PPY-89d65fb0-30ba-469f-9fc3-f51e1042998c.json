@@ -3,7 +3,7 @@
   "title": "Prove all three site-wide modes and release through the standard deployment",
   "description": "Exercise stories with drafts, a first publication, later private drafts, and subsequent public changes, including human and AI edits, metadata changes and media uploads. Toggle the site setting once and verify that every applicable story follows it without editor intervention. Use an existing published story with retained drafts and published changes from before both activation and the original public-history rollout. Verify Full shows every available eligible version through the current public version, labels true gaps, and shows the same history again after Off → Full. Verify private-only work stays private. Cover cache invalidation, tenant isolation and downgrade behavior. Preserve the existing Machines on Machines experience. Demonstrate Full on a test site before opting any live site into Full.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -39,11 +39,18 @@
         "model": "GPT-6.2 Sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "c81cc6a0-4b77-4d37-91d6-8799ee8a7154",
+      "author": "ryan",
+      "text": "Released and verified. Papyrus 5.181.1 is available on npm and PyPI at https://github.com/AnthusAI/Papyrus/releases/tag/v5.181.1. Engine release retry #2328 passed publishing. Machines on Machines #467 and #466 deployed on Amplify job 211. Verified live 5.181.1, the existing Published revisions mode and the article comparison on The interview still gave you away. Ryan accepted Full collapsed, Published expanded and Off in the development preview.",
+      "created_at": "2026-12-09T14:36:12.410992Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T11:53:01.062198Z",
-  "updated_at": "2026-12-09T13:19:48.308494Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T14:36:12.505260Z",
+  "closed_at": "2026-12-09T14:36:12.505239Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6.2 Sol",
