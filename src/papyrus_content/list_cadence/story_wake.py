@@ -259,7 +259,7 @@ def writes_of(result: Result | None, sent: list[Mapping[str, Any]], story: str =
     for key in (result.cancelled if result is not None else ()):
         listed.append(writes.not_reversible(key, "announce", f"Cancelled the earlier issue {key}, which never went, so its items carry forward; no operation un-cancels an Announcement."))
     if result is not None and result.worked and not result.added and not (outcome is not None and outcome.created):
-        listed.append(writes.not_reversible(story, "announce", "Drafted a blocked X Delivery again; the earlier version of its words stays in its version history."))
+        listed.append(writes.not_reversible(story, "announce", "Re-checked a blocked X Delivery: drafted it again (the earlier version of its words stays in its version history) or put it back to ready after the site's address changed."))
     return listed + [writes.entry(writes.DELIVERY_SENT, row["id"], "announce", channel=row.get("channel")) for row in went.values()]
 
 

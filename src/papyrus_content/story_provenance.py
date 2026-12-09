@@ -8,6 +8,7 @@ from contextvars import ContextVar
 
 DECLARATION_ENV = "PAPYRUS_PROVENANCE"
 _current: ContextVar[dict | None] = ContextVar("story_edit_provenance", default=None)
+PERSON_COMMAND = """export PAPYRUS_PROVENANCE='{"actorKind":"person"}'"""
 AI_FIELDS = ("executionMode", "agentVendor", "agentProduct", "modelName", "modelVersionStatus", "modelVersion")
 
 
@@ -42,7 +43,8 @@ def cli_declaration() -> dict:
         value = json.loads(os.environ.get(DECLARATION_ENV) or "null")
         return declaration(value, agent_only=actor_kind() == AGENT)
     except ValueError as error:
-        raise ValueError(f"Set {DECLARATION_ENV} for the CLI session. {error}") from error
+        raise ValueError(f"Set {DECLARATION_ENV} for the CLI session. {error} A person runs this one line: {PERSON_COMMAND} "
+                         "An agent declares itself instead, with actorKind agent and its model: run `papyrus guide provenance` for the form.") from error
 
 
 def verified_declaration(value, *, lane: str, subject: str | None, client=None) -> dict:

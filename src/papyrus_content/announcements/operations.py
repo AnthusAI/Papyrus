@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Mapping
 
 from papyrus_content import console_links
 
+from . import blocked_drafts
 from . import budget as budget_module
 from . import link_reads
 from .channel import native_image_upload_supported
@@ -206,7 +207,7 @@ def blocked_stories(services: Services) -> list[dict[str, Any]]:
             continue
         stories = [{"lineageId": link["objectLineageId"]} for link in link_reads.stories_of_announcement(services.client, row["announcementId"])]
         waiting.append({"delivery": row["id"], "announcementId": row["announcementId"], "stories": stories, "reason": row.get("blockedReason") or "", "words": f"Blocked: {row.get('blockedReason') or 'waiting'}",
-                        "since": row.get("updatedAt")})
+                        "nextStep": blocked_drafts.next_step(row), "since": row.get("updatedAt")})
     return waiting
 
 

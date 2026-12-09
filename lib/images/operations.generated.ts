@@ -1374,7 +1374,7 @@ export type AnnouncementsHashtagsResult = {
   hashtags: string[];
 };
 
-/** List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check). */
+/** List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check) and the next step that moves it. */
 export type AnnouncementsBlockedInput = Record<string, unknown>;
 
 export type AnnouncementsBlockedResult = {
@@ -1386,6 +1386,7 @@ export type AnnouncementsBlockedResult = {
     }[];
     reason: string;
     words: string;
+    nextStep?: string;
     since?: string;
   }[];
 };

@@ -43,7 +43,7 @@ def x_runner(deliveries: Deliveries, announcements: Any, control: SpendControl, 
         return verify_delivery(deliveries.client, row, text, site_origin=site_origin, item_url_style=item_url_style,
                                fetch_page=fetch_page, fetch_image=fetch_image, fetch_sitemap=fetch_sitemap, story_loader=story_loader)
 
-    return XRunner(deliveries, Withdrawals(deliveries, announcements, removers=lambda row: channel), channel, control, by=by, link_guard=guard)
+    return XRunner(deliveries, Withdrawals(deliveries, announcements, removers=lambda row: channel), channel, control, by=by, link_guard=guard, site_origin=site_origin)
 
 
 def send_due(deliveries: Deliveries, announcements: Any, control: SpendControl, broadcaster: Broadcaster | None, now: str | None = None, *,

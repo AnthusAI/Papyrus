@@ -36,7 +36,7 @@ VERBS: tuple[Verb, ...] = (
        "--language previews a translation.", ("papyrus announcements preview-delivery delivery-9 --version 2",), positionals=(D,), body="text"),
     _v("list-for-story", "Discover", "Where a Story was announced.", "Where a Story was announced: each Announcement that announces it, one line for each live Delivery, with its review and what it waits for.",
        ("papyrus announcements list-for-story story-1",), positionals=(S,)),
-    _v("list-blocked", "Discover", "List the Stories that qualified and are waiting.", "List the Stories that qualified for X and are waiting, each with its reason. Resuming, a bigger budget or a reconnected account puts them back to ready.",
+    _v("list-blocked", "Discover", "List the Stories that qualified and are waiting.", "List the Stories that qualified for X and are waiting, each with its reason and the next step that moves it for that reason (resume for a pause, the words or the Story for a failed check). Resuming, a bigger budget or a reconnected account puts them back to ready.",
        ("papyrus announcements list-blocked",)),
     _v("explain", "Discover", "Why a Story was or was not announced.", "Give --story to learn why a Story was or was not announced, for each channel, naming the rule; or --delivery to learn what a Delivery's draft read. Reads the rules and writes nothing.",
        ("papyrus announcements explain --story story-1",)),

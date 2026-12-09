@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "18b7b2f5-56c8-4d36-9090-a45f1be4a89f",
+  "issue_id": "PPY-4ecc6afe-c3bb-4968-907e-64e36b3a1456",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T01:46:54.614Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Re-check blocked link announcements after a site-config fix; clearer CLI first-run messages",
+    "description": "Five snags Ryan hit retrying two blocked X announcements: (1) a Delivery blocked by the link check is never re-checked after the site origin is fixed (record the origin among the recorded inputs; re-check at the next wake for that Story, no sweep); (2) announcements list-blocked and the retry refusal name the action that moves each reason; (3) papyrus login with a bare site slug says login takes a host name; (4) the version notice names only the upgrade command for the real installer; (5) the missing-provenance error shows the export line and points to papyrus guide provenance.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

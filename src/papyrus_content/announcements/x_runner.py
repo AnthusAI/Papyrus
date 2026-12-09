@@ -27,6 +27,7 @@ from .pacing import for_delivery
 from .spend import SpendLedger
 from .withdrawals import Withdrawals
 from .x_channel import CHANNEL, XChannel
+from . import blocked_drafts
 from .link_guard import LINK_BLOCKED_CODE, LinkGuardRejected, VerifiedShare
 
 
@@ -127,9 +128,10 @@ class SpendControl:
 
 class XRunner:
     def __init__(self, deliveries: Deliveries, withdrawals: Withdrawals, channel: XChannel, control: SpendControl, *, by: str = "deliver",
-                 link_guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None = None):
+                 link_guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None = None, site_origin: str = ""):
         self.deliveries, self.withdrawals, self.channel, self.control, self.by = deliveries, withdrawals, channel, control, by
         self.link_guard = link_guard
+        self.site_origin = site_origin.strip().rstrip("/")   # what the link check ran under; recorded on a Delivery it blocks, so a later change of it is seen
 
     def send(self, delivery: str, *, now: str | None = None) -> dict[str, Any]:
         """Send one X Delivery through its account's worker. Nothing is sent, and no attempt opens, when X is not ready (``NotSendable``) or the Delivery may not go yet
@@ -168,6 +170,8 @@ class XRunner:
         """A refusal for the budget also pauses announcements, with the reason, and tells the editors."""
         if written.get("state") == BLOCKED and written.get("blockedReason") == BUDGET_REACHED_CODE:
             self.control.pause_for_budget()
+        if blocked_drafts.blocked_for_link(written):
+            written = blocked_drafts.record_origin(self.deliveries, written, self.site_origin, by=self.by)
         return written
 
     def send_due(self, now: str | None = None) -> list[dict[str, Any]]:
