@@ -3,17 +3,25 @@
   "title": "Re-check blocked link announcements after a site-config fix; clearer CLI first-run messages",
   "description": "Five snags Ryan hit retrying two blocked X announcements: (1) a Delivery blocked by the link check is never re-checked after the site origin is fixed (record the origin among the recorded inputs; re-check at the next wake for that Story, no sweep); (2) announcements list-blocked and the retry refusal name the action that moves each reason; (3) papyrus login with a bare site slug says login takes a host name; (4) the version notice names only the upgrade command for the real installer; (5) the missing-provenance error shows the export line and points to papyrus guide provenance.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "cb7b847f-dc3e-450f-b8b1-26b6aaf46cd0",
+      "author": "home",
+      "text": "Merged: https://github.com/AnthusAI/Papyrus/pull/2285",
+      "created_at": "2026-12-09T02:03:22.290512Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T01:46:54.614071Z",
-  "updated_at": "2026-12-09T01:46:57.772623Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T02:03:40.549389Z",
+  "closed_at": "2026-12-09T02:03:40.549035Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
