@@ -3,7 +3,8 @@ import pytest
 from .command_grammar import parse_command, tokenize
 from .command_registry import GRAMMAR, REGISTRY, STAFF
 from features_backend.fixtures.tool_session import call_tool
-from .mcp_tools import Principal, StaffReads, ToolForbidden, list_tools, run_command
+from .command_runner import Principal, StaffReads, ToolForbidden, run_command
+from .mcp_tools import list_tools
 
 PRINCIPAL = Principal("staff", "someone", is_agent=True)
 READER = Principal("reader", "someone", site_subject="reader-1")
@@ -259,7 +260,7 @@ def test_hosted_unavailable_verbs_are_unavailable():
 
 
 def test_a_story_command_has_no_tool_name_and_runs_by_its_words():
-    from .mcp_tools import ToolForbidden
+    from .command_runner import ToolForbidden
 
     staff = Recorder()
     with pytest.raises(ToolForbidden):

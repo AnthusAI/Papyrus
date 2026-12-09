@@ -2,7 +2,7 @@ from features_backend.fixtures.tool_session import connection_arguments
 from behave import given, when, then
 from papyrus_content.command_registry import BY_PATH
 from features_backend.fixtures.tool_session import call_tool
-from papyrus_content.mcp_tools import Principal, StaffReads
+from papyrus_content.command_runner import Principal, StaffReads
 
 
 def envelope(context, *argv, body=None):
@@ -757,7 +757,7 @@ def short_and_rated(context):
 
 @when('the editor asks for a Story that does not exist')
 def ask_missing_story(context):
-    from papyrus_content.mcp_tools import ToolError
+    from papyrus_content.command_runner import ToolError
     try:
         papyrus(context, 'stories', 'show', 'does-not-exist-123')
     except ToolError as error:

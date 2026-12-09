@@ -8,7 +8,7 @@ import pytest
 
 from . import env, grammar_cli, site_document
 from .mcp_reference_curation_test import AGENT, EDITOR, Site
-from .mcp_tools import StaffReads, ToolForbidden
+from .command_runner import StaffReads, ToolForbidden
 from .story_provenance import editing_as
 
 VERB = SimpleNamespace(route="references:list")
@@ -56,7 +56,7 @@ def test_a_signed_in_session_clears_a_rating_by_sending_no_stars():
 
 
 def test_a_stale_card_is_still_refused_before_anything_is_sent():
-    from .mcp_tools import StaleRevision
+    from .command_runner import StaleRevision
 
     site = Site()
     with pytest.raises(StaleRevision):

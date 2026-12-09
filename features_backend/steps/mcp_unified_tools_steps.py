@@ -4,7 +4,7 @@ import os
 
 from behave import given, then, when
 
-from papyrus_content.mcp_tools import StaffReads
+from papyrus_content.command_runner import StaffReads
 
 
 

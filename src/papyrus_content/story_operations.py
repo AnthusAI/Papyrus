@@ -187,7 +187,7 @@ def _versions(client: Any, lineage: str) -> list[dict]:
 
 
 def _revision_of(row: dict) -> str | None:
-    from .mcp_tools import _revision
+    from .command_runner import _revision
 
     return _revision(row)
 

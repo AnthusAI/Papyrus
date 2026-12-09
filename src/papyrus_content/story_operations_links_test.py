@@ -186,7 +186,7 @@ def test_a_story_is_created_with_its_reference_linked_as_based_on():
 
 
 # --- update: what the removed set-slug and set-type tests proved ------------------------------------------------------------------------------------
-from .mcp_tools import _revision   # noqa: E402
+from .command_runner import _revision   # noqa: E402
 
 
 def quoted(world, lineage="item-big"):

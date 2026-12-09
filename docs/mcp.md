@@ -173,7 +173,7 @@ The commands that only exist on a machine with AWS credentials (running a worker
 
 ## One command registry for the CLI and the MCP server
 
-Every command is defined once in `src/papyrus_content/command_registry.py`. A command is reached by its grammar words, `papyrus <group> <verb>`, on the `papyrus` and `papyrus_write` tools and on the CLI; no tool name equals a route, and no MCP tool exists for a single command. The CLI flag `--lineage-id` is the argument `lineageId`. Help, descriptions and input schemas are generated from the registry, and the CLI and the hosted tools run the same `StaffReads` handlers through `mcp_tools.run_command`. `command_registry_test.py` fails when the two surfaces drift apart. Reader commands (`reader_comment`, `reader_submit`) are MCP-only by design, and `references show` stays on the operator pod-backend transport; these three are the named exceptions in the test. A handler that serves both surfaces branches on the principal: the operator CLI principal (`is_operator`) gets wider filters and richer data, while an external MCP principal keeps its story-scoped, tenant-checked reach and is refused the operator-only options. The CLI only renders the handler's data as tab rows, or prints it as JSON. The test also fails for any new MCP tool table defined outside the registry; the few modules on its shrink-only list are not served by the hosted MCP.
+Every command is defined once in `src/papyrus_content/command_registry.py`. A command is reached by its grammar words, `papyrus <group> <verb>`, on the `papyrus` and `papyrus_write` tools and on the CLI; no tool name equals a route, and no MCP tool exists for a single command. The CLI flag `--lineage-id` is the argument `lineageId`. Help, descriptions and input schemas are generated from the registry, and the CLI and the hosted tools run the same `StaffReads` handlers through `command_runner.run_command`. `command_registry_test.py` fails when the two surfaces drift apart. Reader commands (`reader_comment`, `reader_submit`) are MCP-only by design, and `references show` stays on the operator pod-backend transport; these three are the named exceptions in the test. A handler that serves both surfaces branches on the principal: the operator CLI principal (`is_operator`) gets wider filters and richer data, while an external MCP principal keeps its story-scoped, tenant-checked reach and is refused the operator-only options. The CLI only renders the handler's data as tab rows, or prints it as JSON. The test also fails for any new MCP tool table defined outside the registry; the few modules on its shrink-only list are not served by the hosted MCP.
 
 ## The stories group (PPY-617c64, PPY-802c06)
 
@@ -206,7 +206,7 @@ The AWS SDK sends those calls to the stand-ins through `AWS_ENDPOINT_URL_LAMBDA`
 export PAPYRUS_PYTHON=$(poetry env info --executable)
 
 npm run mcp:dev:check   # starts everything, checks it, stops it: about 6 seconds once Next has compiled the routes
-npm run mcp:dev         # starts it and leaves it running; edit lib/mcp/*, app/api/mcp/*, src/papyrus_content/mcp_tools.py and call again
+npm run mcp:dev         # starts it and leaves it running; edit lib/mcp/*, app/api/mcp/*, src/papyrus_content/mcp_tools.py, src/papyrus_content/command_runner.py and call again
 npx tsx scripts/mcp-local-check.ts   # the same check against the running server
 ```
 

@@ -9,7 +9,7 @@ from behave import given, then, when
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from papyrus_content.mcp_reference_curation_test import AGENT, EDITOR, Site  # noqa: E402
-from papyrus_content.mcp_tools import StaffReads  # noqa: E402
+from papyrus_content.command_runner import StaffReads  # noqa: E402
 from papyrus_content.story_provenance import editing_as  # noqa: E402
 
 REVISION = {"lineageId": "ref", "expectedCurrentVersionId": "ref-v1", "expectedRevision": "2026-12-07T10:00:00Z"}

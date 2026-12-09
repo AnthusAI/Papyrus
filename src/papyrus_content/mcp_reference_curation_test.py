@@ -6,7 +6,7 @@ import json
 import pytest
 
 from . import concept_tags
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision
+from .command_runner import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision
 
 EDITOR = Principal("staff", "sub-1")
 AGENT = Principal("staff", "sub-1", is_agent=True)

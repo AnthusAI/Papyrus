@@ -200,7 +200,7 @@ def _failure_of(monkeypatch, error):
 
 
 def test_errors_carry_distinct_safe_codes_and_messages(monkeypatch):
-    from papyrus_content.mcp_tools import InvalidArgument, NotFound, StaleRevision, ToolForbidden
+    from papyrus_content.command_runner import InvalidArgument, NotFound, StaleRevision, ToolForbidden
 
     assert _failure_of(monkeypatch, NotFound("Story 'x' was not found.")) == {"code": "not_found", "message": "Story 'x' was not found."}
     assert _failure_of(monkeypatch, InvalidArgument("Invalid argument: limit (a whole number from 1 to 100).", field="limit"))["code"] == "invalid_argument"

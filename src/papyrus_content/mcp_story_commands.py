@@ -12,10 +12,10 @@ from typing import Any
 
 
 def _tools():
-    """``mcp_tools`` holds the error classes and imports this module, so it is read when a handler runs, not when this module loads."""
-    from . import mcp_tools
+    """``command_runner`` holds the error classes and imports this module, so it is read when a handler runs, not when this module loads."""
+    from . import command_runner
 
-    return mcp_tools
+    return command_runner
 
 
 REMOTE_MESSAGE_LIMIT = 4000   # a bound on text that came back from the site; the messages this code writes itself are never cut

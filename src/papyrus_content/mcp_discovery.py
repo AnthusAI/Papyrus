@@ -1,8 +1,8 @@
 """``stories list``, ``stories search``, ``references list`` and ``references search``: ranked discovery from the site's search document (PPY-388a28).
 
-``StaffDiscovery`` is mixed into ``mcp_tools.StaffReads``, so the hosted tools and the papyrus command line run the same handlers. They read the search
-document (``search_document``) kept in the site's storage bucket and never scan a table. This module imports nothing from ``mcp_tools`` at load time
-(``mcp_tools`` imports it), so every error class is imported where it is raised.
+``StaffDiscovery`` is mixed into ``command_runner.StaffReads``, so the hosted tools and the papyrus command line run the same handlers. They read the search
+document (``search_document``) kept in the site's storage bucket and never scan a table. This module imports nothing from ``command_runner`` at load time
+(``command_runner`` imports it), so every error class is imported where it is raised.
 """
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ class StaffDiscovery:
     def reference_list(self, principal, *, status=None, section=None, minStars=None, minPrediction=None, since=None, sort="quality", limit=20,
                        nextToken=None, backend=None) -> dict:
         if backend is not None:   # --backend is the command line's choice of where to list from; the grammar takes it out before the tool runs
-            from .mcp_tools import InvalidArgument
+            from .command_runner import InvalidArgument
 
             raise InvalidArgument("Invalid argument: backend. It is only available on the command line.", field="backend")
         return self._discover(principal, "references", None, dict(status=status, section=section, minStars=minStars, minPrediction=minPrediction, since=since),
@@ -58,7 +58,7 @@ class StaffDiscovery:
 
     def _discover(self, principal, kind: str, query: str | None, filters: dict, sort: str, limit: int | None, next_token: str | None) -> dict:
         from .editorial_context import find_section
-        from .mcp_tools import InvalidArgument, SearchNotBuilt, ToolForbidden
+        from .command_runner import InvalidArgument, SearchNotBuilt, ToolForbidden
         from .search_document.query import discover
         from .search_document.store import reader_for_cli
 

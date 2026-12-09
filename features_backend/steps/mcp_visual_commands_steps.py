@@ -17,7 +17,7 @@ from papyrus_content.guidelines.handlers import with_client as guideline_handler
 from papyrus_content.images.candidates import InMemoryCandidateStore
 from papyrus_content.images.generation import generation_handlers
 from papyrus_content.images.profile_fakes import FakeBackend
-from papyrus_content.mcp_tools import StaffReads
+from papyrus_content.command_runner import StaffReads
 
 ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_SITE_HOST")
 
@@ -164,7 +164,7 @@ Say what happened, plainly.
 
 @given('a site with MCP whose writing guidelines avoid "{word}"')
 def guidelines_site(context, word):
-    from papyrus_content.mcp_tools import Principal
+    from papyrus_content.command_runner import Principal
 
     connect(context)
     adapter = StaffReads(context.backend)

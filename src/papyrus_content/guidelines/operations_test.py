@@ -293,7 +293,7 @@ def run(backend, files, argv, *, admin=True, environ=None):
     from unittest import mock
 
     from papyrus_content import grammar_cli
-    from papyrus_content.mcp_tools import StaffReads
+    from papyrus_content.command_runner import StaffReads
 
     out, err = io.StringIO(), io.StringIO()
     with mock.patch.dict(os.environ, {"PAPYRUS_SITE": "", **(environ or {})}), mock.patch.object(StaffReads, "document_files", files), \
@@ -310,7 +310,7 @@ def a_person_at_a_terminal(monkeypatch):
 
 def staff(backend, files, *, admin=True):
     """The staff adapter the command line and the hosted tools share, bound to the fake backend and its files."""
-    from papyrus_content.mcp_tools import StaffReads
+    from papyrus_content.command_runner import StaffReads
 
     adapter = StaffReads(backend)
     adapter.site_admin = admin
@@ -319,7 +319,7 @@ def staff(backend, files, *, admin=True):
 
 
 def principal(*, agent=False):
-    from papyrus_content.mcp_tools import Principal
+    from papyrus_content.command_runner import Principal
 
     return Principal("staff", "Ada Admin", is_agent=agent)
 
@@ -338,7 +338,7 @@ def test_save_version_writes_and_diff_shows_the_change_and_stores_nothing():
 
 
 def test_an_editor_and_an_agent_are_refused_a_rule_change():
-    from papyrus_content.mcp_tools import ToolForbidden
+    from papyrus_content.command_runner import ToolForbidden
 
     backend, files = world()
     guard = read(backend)["result"]["expectedCurrentVersionId"]
@@ -362,7 +362,7 @@ def test_diff_resolve_and_list_versions_send_no_writes():
 
 
 def test_a_missing_or_doubled_document_and_an_unknown_kind_are_plain_errors():
-    from papyrus_content.mcp_tools import InvalidArgument, ToolError
+    from papyrus_content.command_runner import InvalidArgument, ToolError
 
     backend, files = world()
     adapter = staff(backend, files)

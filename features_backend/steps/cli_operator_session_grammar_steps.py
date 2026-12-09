@@ -18,7 +18,7 @@ for _path in (str(ROOT / "src"), str(ROOT)):
         sys.path.insert(0, _path)
 
 from papyrus import cli  # noqa: E402
-from papyrus_content import cli_user_auth, grammar_cli, mcp_tools  # noqa: E402
+from papyrus_content import cli_user_auth, grammar_cli, command_runner  # noqa: E402
 from papyrus_content.figures import design_system_cli, records  # noqa: E402
 
 
@@ -97,8 +97,8 @@ def stores_design_system(context, number):
 
 @when('the agent runs "{command}" on the papyrus tool')
 def tool_runs(context, command):
-    staff = mcp_tools.StaffReads(object())
-    context.tool_answer = configured_tool(mcp_tools.Principal("staff", "agent", is_agent=True), "papyrus", {"command": command}, staff=staff)
+    staff = command_runner.StaffReads(object())
+    context.tool_answer = configured_tool(command_runner.Principal("staff", "agent", is_agent=True), "papyrus", {"command": command}, staff=staff)
 
 
 @then("the tool answers with the design system at version {number:d}")

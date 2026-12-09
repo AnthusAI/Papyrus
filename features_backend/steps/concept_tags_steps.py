@@ -60,7 +60,7 @@ def _tag(context, kind: str, target: str, concept: str, extra: str = "") -> None
 
 def _tag_reference(context, target: str, concept: str) -> None:
     """`papyrus references link-concept` is the grammar handler now: it answers with the tag row, which this prints in the tab-separated shape the Then steps read."""
-    from papyrus_content.mcp_tools import Principal, StaffReads, ToolError
+    from papyrus_content.command_runner import Principal, StaffReads, ToolError
 
     context.failure = None
     context.out = context.err = ""

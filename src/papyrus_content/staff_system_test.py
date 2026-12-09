@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, ToolForbidden
+from .command_runner import InvalidArgument, NotFound, Principal, StaffReads, ToolForbidden
 from .staff_system import SYSTEM_READ_COMMANDS, SystemSources, configured_system_commands
 
 ADMIN = Principal("staff", "ada", is_agent=True)

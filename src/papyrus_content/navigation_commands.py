@@ -1,6 +1,6 @@
 """The ``sites list`` and ``today`` commands of the papyrus grammar (PPY-ad528a, PPY-50ce3b).
 
-``StaffNavigation`` is mixed into ``mcp_tools.StaffReads``, so the hosted ``papyrus`` tool and the papyrus CLI run the same handlers. Both are reached by their words, on the papyrus tools and the CLI.
+``StaffNavigation`` is mixed into ``command_runner.StaffReads``, so the hosted ``papyrus`` tool and the papyrus CLI run the same handlers. Both are reached by their words, on the papyrus tools and the CLI.
 
 ``sites list`` answers from what the caller already holds and nothing on the server. A hosted server is bound to one site, so it lists that one. The
 CLI lists the sites the person has signed in to. The role shown is read from an already-trusted token: it describes the person's access and never
@@ -116,7 +116,7 @@ def page_attention(overview: dict, limit: int | None, token: str | None) -> dict
     """One page of Needs attention. A site can have hundreds of unacknowledged items, so Today carries the first ``ATTENTION_PAGE`` (the order Needs attention
     already has: unknown outcomes, failures, overdue records, then flags), ``attentionCount`` says how many there are, and ``attentionNextToken`` (the offset of the
     next item) is present while more remain. The token and ``--attention-limit`` page through the rest, as ``--next-token`` does for the list commands."""
-    from .mcp_tools import InvalidArgument
+    from .command_runner import InvalidArgument
 
     try:
         start = int(token) if token is not None else 0
@@ -140,7 +140,7 @@ class StaffNavigation:
 
     def today(self, principal, *, day: str | None = None, timeZone: str | None = None, runs: bool = False, attentionLimit: int | None = None,
               attentionNextToken: str | None = None) -> dict:
-        from .mcp_tools import InvalidArgument, ToolForbidden, Unavailable
+        from .command_runner import InvalidArgument, ToolForbidden, Unavailable
         from .operator_errors import GraphQLRequestError
         from .today import OVERVIEW_QUERY
 

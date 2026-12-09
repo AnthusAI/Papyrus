@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from . import cli_user_auth, mcp_tools, navigation_commands as navigation, site_document, site_selection
+from . import cli_user_auth, command_runner, mcp_tools, navigation_commands as navigation, site_document, site_selection
 from .navigation_commands import SiteEntry, StaffNavigation, cli_site_entries, jwt_claims, role_from_claims, server_site_names, site_entry_for_server
 
 
@@ -112,16 +112,16 @@ def test_today_strips_runs_unless_asked():
 def test_today_maps_forbidden_bad_request_and_unavailable():
     from .operator_errors import GraphQLRequestError
 
-    with pytest.raises(mcp_tools.ToolForbidden, match="Today is for editors and admins."):
+    with pytest.raises(command_runner.ToolForbidden, match="Today is for editors and admins."):
         Server({"error": "forbidden"}).make().today(None)
-    with pytest.raises(mcp_tools.ToolForbidden):
+    with pytest.raises(command_runner.ToolForbidden):
         Server(GraphQLRequestError("no", status_code=403)).make().today(None)
-    with pytest.raises(mcp_tools.InvalidArgument, match="'x' is not a date"):
+    with pytest.raises(command_runner.InvalidArgument, match="'x' is not a date"):
         Server({"error": "bad_request", "message": "'x' is not a date."}).make().today(None, day="x")
-    with pytest.raises(mcp_tools.InvalidArgument, match="Give --day as YYYY-MM-DD"):
+    with pytest.raises(command_runner.InvalidArgument, match="Give --day as YYYY-MM-DD"):
         Server({"error": "bad_request"}).make().today(None)
     for answer in ({"state": "unavailable"}, "not json", {"error": "other"}):
-        with pytest.raises(mcp_tools.Unavailable, match="Today is unavailable for this site right now.") as caught:
+        with pytest.raises(command_runner.Unavailable, match="Today is unavailable for this site right now.") as caught:
             Server(answer).make().today(None)
         assert caught.value.code == "unavailable"
     with pytest.raises(GraphQLRequestError):
@@ -129,14 +129,14 @@ def test_today_maps_forbidden_bad_request_and_unavailable():
 
 
 def test_the_commands_have_no_tool_of_their_own_and_are_refused_by_name():
-    principal = mcp_tools.Principal("staff", "x", is_agent=True)
-    staff = mcp_tools.StaffReads(object())
+    principal = command_runner.Principal("staff", "x", is_agent=True)
+    staff = command_runner.StaffReads(object())
     assert {tool["name"] for tool in mcp_tools.list_tools(principal, staff=staff)} == {"papyrus", "papyrus_write"}
     for name in ("sites_list", "today_show"):
-        with pytest.raises(mcp_tools.ToolForbidden, match="Tool is unavailable to this identity. This server offers papyrus and papyrus_write."):
+        with pytest.raises(command_runner.ToolForbidden, match="Tool is unavailable to this identity. This server offers papyrus and papyrus_write."):
             configured_tool(principal, name, {}, staff=staff)
     staff.sites = (SiteEntry("alpha", "Alpha", "a.example", None, True),)
-    assert mcp_tools.run_command(principal, "sites list", {}, staff=staff)["count"] == 1
+    assert command_runner.run_command(principal, "sites list", {}, staff=staff)["count"] == 1
 
 
 def test_today_shows_the_first_page_of_attention_and_says_how_to_read_the_rest():
@@ -152,5 +152,5 @@ def test_today_shows_the_first_page_of_attention_and_says_how_to_read_the_rest()
 
 
 def test_today_refuses_a_next_token_it_did_not_give():
-    with pytest.raises(mcp_tools.InvalidArgument, match="attentionNextToken"):
+    with pytest.raises(command_runner.InvalidArgument, match="attentionNextToken"):
         Server(OVERVIEW).make().today(None, attentionNextToken="abc")

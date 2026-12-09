@@ -134,7 +134,7 @@ class CommandAndToolTests(unittest.TestCase):
         self.assertIn("papyrus stories link-story s0 --to s1", text)
         data = json.loads(self.run_command("s0", "--json", "--kinds", "articles"))["result"]
         self.assertEqual(list(data["candidates"]), ["articles"])
-        from papyrus_content.mcp_tools import Principal, StaffReads
+        from papyrus_content.command_runner import Principal, StaffReads
 
         related = StaffReads(site()).knowledge_concept_related(Principal("staff", "editor"), concept="privacy")
         self.assertEqual(related["concept"]["name"], "Privacy")
