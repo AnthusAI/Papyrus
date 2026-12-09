@@ -1,7 +1,7 @@
-"""`papyrus guide [TASK | --list]`: print the agent CLI guide (docs/agent-cli-guide.md), whole or one task's section.
+"""`papyrus guide [TASK | --list]`: print the agent CLI guide (src/papyrus_content/data/agent-cli-guide.md), whole or one task's section.
 
-Read only; it needs no sign-in and no network. The text is the packaged copy `data/agent-cli-guide.md`; a test fails when it differs
-from `docs/agent-cli-guide.md`, so the guide, the CLI and the usage table cannot drift apart unnoticed.
+Read only; it needs no sign-in and no network. The text is `data/agent-cli-guide.md`, the one copy; a test fails when a command in it
+is not in the CLI, so the guide, the CLI and the usage table cannot drift apart unnoticed.
 """
 from __future__ import annotations
 

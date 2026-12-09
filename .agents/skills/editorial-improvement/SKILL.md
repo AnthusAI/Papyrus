@@ -19,7 +19,7 @@ description: >
 
 # Editorial improvement
 
-> **CLI syntax:** the exact `papyrus` commands are in [docs/agent-cli-guide.md](../../../docs/agent-cli-guide.md) (or run `papyrus guide`). Write commands run by default. Preview with `--dry-run`. Never guess a flag.
+> **CLI syntax:** the exact `papyrus` commands are in [agent-cli-guide.md](../../../src/papyrus_content/data/agent-cli-guide.md) (or run `papyrus guide`). Write commands run by default. Preview with `--dry-run`. Never guess a flag.
 
 This skill is the trusted, whole-article mode. Whoever assigned the work has
 handed you editorial judgment. They want to come back to a finished,
@@ -46,7 +46,7 @@ skill](../figures/SKILL.md). For new sources and reporting notes, see
 - **Headline, dek and blurb.** The dek sits under the headline. The blurb is
   shown on index pages and cards. Each makes the point at once, and the two
   must say it differently (see [Write the dek and the blurb
-  differently](../../../docs/agent-cli-guide.md#write-the-dek-and-the-blurb-differently)).
+  differently](../../../src/papyrus_content/data/agent-cli-guide.md#write-the-dek-and-the-blurb-differently)).
 - **Body copy.** Copy editing, plain-language rewrites, tone, length and a
   little humour where it fits.
 - **Facts and sources.** New research, new References, corrected or narrowed

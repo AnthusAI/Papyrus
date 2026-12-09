@@ -10,7 +10,7 @@ summary, the usage (flags), the lane and what the command does to the site:
 
 Hand-written entries here win over the drafted ones in `command_usage_generated.py`. A command with no entry at all still prints a
 usage block that says so. `procedures/newsroom/tests/test_agent_cli_guide.py` fails when a route has no usage, and it checks every
-`--flag` that `docs/agent-cli-guide.md` uses against the usage text printed here, so change an entry when you change a command.
+`--flag` that `src/papyrus_content/data/agent-cli-guide.md` uses against the usage text printed here, so change an entry when you change a command.
 """
 from __future__ import annotations
 
