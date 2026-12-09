@@ -1,0 +1,20 @@
+{
+  "id": "PPY-8319b9f8-730a-4b73-b938-6e6acd583345",
+  "title": "Video embeds: playable YouTube videos in Stories (::video)",
+  "description": "Machines on Machines editors (owner instruction) want playable YouTube videos in Stories, like images, to feature aircraft-sound geolocation demonstrations. A new Markus directive ::video modelled on ::image: click-to-play poster served from our own storage, privacy-enhanced iframe only after a click, per-site embeds setting (default off), CSP frame-src tied to the setting, lens checks, Markdown twin verbatim, docs and a p.apyr.us page. Definition of done: PR green on develop, docs (markus-content-markup, standard-site, site-hosting), Gherkin, p.apyr.us page PR.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bcfd2d11-540a-4ef7-ae33-92f46c4a78ed",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-11-08T22:25:29.019431Z",
+  "updated_at": "2026-11-08T22:25:29.019469Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

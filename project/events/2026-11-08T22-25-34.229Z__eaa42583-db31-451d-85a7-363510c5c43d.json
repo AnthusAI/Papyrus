@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "eaa42583-db31-451d-85a7-363510c5c43d",
+  "issue_id": "PPY-6604aedc-937d-4c1a-aa73-e5f4d9518736",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T22:25:34.229Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "::video directive: parsed, rendered as a click-to-play poster, gated by the site's embeds setting, checked",
+    "description": "As a news desk editor, I want a ::video{} directive that embeds a YouTube video in a Story like an image, so that readers can play a demonstration without the page contacting YouTube or Google before they click. Gherkin: features_backend/video-embed.feature (parsing, five address shapes, rejected providers, required fields, poster/button/no-JS link, no iframe in static HTML, embeds-off fallback link, verbatim Markdown twin, CSP generation, lens checks); script unit test in Node. Not included: other providers, autoplay without a click, uploads.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8319b9f8-730a-4b73-b938-6e6acd583345",
+    "labels": []
+  }
+}
