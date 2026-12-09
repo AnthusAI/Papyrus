@@ -10,9 +10,17 @@
   "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "dcfef841-cbbf-44ad-9238-2ddb5524a985",
+      "author": "home",
+      "text": "Ryan 2026-12-08: KEEP. Manual localization (stories localize --all by a signed-in editor) is still needed, because automatic localization is currently broken. Leave open.",
+      "created_at": "2026-12-09T00:13:57.751556Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-02T01:34:15.977916Z",
-  "updated_at": "2026-12-02T01:34:19.652011Z",
+  "updated_at": "2026-12-09T00:13:57.751819Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

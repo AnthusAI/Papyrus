@@ -3,7 +3,7 @@
   "title": "Rehearse the complete pod workflow with a disposable fixture",
   "description": "# Rehearse the complete pod workflow with a disposable fixture\n\n## Purpose\n\nProve that the mechanics and evidence capture are safe enough for the real post without allowing a dummy story to satisfy Slice 1.\n\n## Deliverables\n\n- Initialize a disposable story through the supported Kanbus path.\n- Exercise every forward transition and each configured revision path.\n- Deliberately trigger at least one coaching event and one fail-closed block, then recover through the documented path.\n- Verify deterministic publication and a deliberate divergence failure in an isolated target.\n- Confirm that evidence scoring distinguishes coaching, blocking, recovery, false positives, and intervention.\n- Remove or clearly retain the fixture as test data so it cannot be confused with publication content.\n\n## Verification\n\nAll Slice 1 executable specifications pass against the rehearsal environment, and the real-story completion story remains open.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -27,10 +27,20 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "5738a056-4db5-4095-99f5-227436eb0cc6",
+      "author": "home",
+      "text": "Done/superseded by papyrus pods and the always-on newsroom (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:25.617781Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-08-27T13:27:01.648605Z",
-  "updated_at": "2026-08-27T13:27:01.648605Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:25.739871Z",
+  "closed_at": "2026-12-09T00:14:25.739829Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
   "custom": {
     "project_label": "PPY",
     "source": "shared"

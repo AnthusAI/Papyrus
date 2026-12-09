@@ -3,7 +3,7 @@
   "title": "Inventory the Anthus account's hand-made resources and plan the imports (read-only)",
   "description": "Read-only calls with profile papyrus-production. Design and dry-run only. Includes the hand-made CDKToolkit stack. Import change sets come to Ryan before anything is applied.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "Delivered 2026-11-11 (Papyrus PRs 1404, 1405, 1407, 1408, 1409). First real use: Humorus account pipeline run https://github.com/AnthusAI/Humorus/actions/runs/43117405856: roles applied with no approval, zone and budget imported (name servers and budget unchanged), SES created. docs/account-pipeline.md has the person-only list. Anthus imports (PPY-b5ddec) and the client-owned account (PPY-1f6e73) are still open design and dry-run work.",
       "created_at": "2026-11-11T23:15:40.967091Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f94d8d7c-d615-4c10-b496-cab2e3faa688",
+      "author": "home",
+      "text": "Done: delivered 2026-11-11 (Papyrus PRs 1404, 1405, 1407, 1408, 1409); inventory and plan are in the comments, first real use was the Humorus account pipeline run. Closed in the 2026-12-08 review of open children of closed epics.",
+      "created_at": "2026-12-09T00:14:39.728029Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-11T20:37:05.724662Z",
-  "updated_at": "2026-11-11T23:15:40.967368Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:39.861211Z",
+  "closed_at": "2026-12-09T00:14:39.861178Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -3,7 +3,7 @@
   "title": "AN-01: Anth.us pre-flight and baselines (live crawl, 402 redirects, TLS, AWS JSON, zone) - read-only",
   "description": "Plan: ~/Projects/anthus-move-plan.md section 2 G8 and section 4 AN-01. Rules: assert account before every AWS call (legacy=335163751677 read-only, papyrus-production=712236451410); no AWS/GitHub writes; never print secrets/emails; do not touch Anth.us d2hbn1ig6nqyhy or other anth.us apps. Site repo is AnthusAI/Anth.us-Papyrus (not AnthusAI/Anth.us). Capture under ~/Projects/.baselines/anthus-phase6-<date>/ : 194 sitemap URLs + referenced assets (status, bytes, sha256, content-type, cache-control), 402 redirect sources (status+Location), 404 probes, robots, sitemap-index/0, TLS serial+notAfter+SAN, DNS answers, get-app/list-branches/get-domain-association for d2hbn1ig6nqyhy, list-domain-associations for the other anth.us apps, zone (36 records) sha256, 10 key-page screenshots. Identify the deployed commit by building candidate Anth.us-Papyrus main commits locally and matching the live manifest. ACCEPT: two runs give identical checksums.txt; manifest has 194 pages and 402 redirects; deployed commit identified or the gap listed.",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -13,10 +13,18 @@
     "anthus-move-plan"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b75d498c-4775-4a32-8352-5130e43126ce",
+      "author": "home",
+      "text": "Done per Ryan 2026-12-08",
+      "created_at": "2026-12-09T00:14:17.913670Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-11T16:24:26.348340Z",
-  "updated_at": "2026-10-11T16:24:26.348690Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:18.029493Z",
+  "closed_at": "2026-12-09T00:14:18.029462Z",
   "right_now_summary": "A read-only baseline is being prepared for the live site, redirects, TLS, AWS settings, DNS, and deployed commit.",
   "right_now_updated_at": "2026-10-11T16:24:28.166574Z",
   "custom": {}
