@@ -3,7 +3,7 @@
   "title": "knowledge, assignments, and reviews groups are unavailable on papyrus-mom (and guide --list still advertises them)",
   "description": "## User impact\nDuring live acceptance testing on `papyrus-mom`:\n- `papyrus knowledge --help` → `{\"ok\": false, \"error\": {\"code\": \"unavailable\", \"message\": \"papyrus knowledge is not available on this site.\"}}`\n- `papyrus assignments --help` → `unavailable`\n- `papyrus reviews --help` → `unavailable`\n- `stories link-concept`, `stories link-reference`, and `stories request-publish` are also absent from `stories --help`.\n- Meanwhile, `papyrus guide --list` still advertises `curate-knowledge` and `answer-reviews`.\n\n## Expected behavior (Product / User acceptance)\n1. Enable `knowledge`, `assignments`, `reviews`, and story linking/publish-request commands on `papyrus-mom` (check whether `PAPYRUS_TENANT_ID` or an opt-in env flag is hiding them on single-tenant MoM).\n2. Keep `guide --list` consistent with what is actually enabled on the connected site (or clearly note site availability).",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -19,11 +19,18 @@
       "text": "Fix: https://github.com/AnthusAI/Papyrus/pull/2256",
       "created_at": "2026-12-08T21:12:59.786555Z",
       "comment_type": "default"
+    },
+    {
+      "id": "fabe46ce-1247-4fbd-a59d-b0029110de31",
+      "author": "ryan",
+      "text": "Verified live on papyrus-mom (2026-12-08 20:28 EST): papyrus help now lists knowledge, assignments, and reviews; knowledge --help, assignments --help, reviews --help, and knowledge sections list (9 sections) all succeeded live. Closing.",
+      "created_at": "2026-12-09T01:30:46.525803Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T20:44:38.911582Z",
-  "updated_at": "2026-12-08T21:45:51.445780Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T01:30:46.618600Z",
+  "closed_at": "2026-12-09T01:30:46.618576Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
