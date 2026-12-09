@@ -1,4 +1,4 @@
-"""The ``papyrus system`` read commands (PPY-7f1d9e), mixed into ``mcp_tools.StaffReads``.
+"""The ``papyrus system`` read commands (PPY-7f1d9e), mixed into ``command_runner.StaffReads``.
 
 They read the site's infrastructure: build jobs (Amplify), the AI spend ledger (the shared monitoring table), corpus catalog files (S3) and the deployed
 configuration. They are for the site's admin group: over the hosted tools ``call_unified_tool`` refuses anyone else and the help never lists them, and each
@@ -78,13 +78,13 @@ class StaffSystemReads:
         return self.system_sources
 
     def _require_site_admin(self, principal) -> None:
-        from .mcp_tools import ToolForbidden
+        from .command_runner import ToolForbidden
 
         if not (getattr(principal, "is_operator", False) or self.site_admin):
             raise ToolForbidden("papyrus system is for the site's admin group (admin). Ask an admin, or run it on the command line with operator credentials.")
 
     def system_deployments_status(self, principal, *, limit: int = 5) -> dict:
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
         from .rebuild_trigger import DEFAULT_READER_BRANCH, READER_APP_ID_ENV, READER_BRANCH_ENV
 
         self._require_site_admin(principal)
@@ -117,7 +117,7 @@ class StaffSystemReads:
 
     def system_costs_summary(self, principal, *, period: str | None = None, responsibility: str | None = None) -> dict:
         from . import spend_ledger
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
 
         self._require_site_admin(principal)
         tenant = self._tenant()
@@ -137,7 +137,7 @@ class StaffSystemReads:
         from .catalog import catalog_items
         from .corpora import parse_s3_uri
         from .steering import VALID_CORPUS_ROLES
-        from .mcp_tools import NotFound
+        from .command_runner import NotFound
         from .tenant_knowledge_keys import corpus_key_of, own_corpora
 
         self._require_site_admin(principal)

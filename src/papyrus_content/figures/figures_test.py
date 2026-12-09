@@ -279,13 +279,13 @@ def test_an_approval_credit_on_a_figure_is_a_problem():
 # -- the commands ------------------------------------------------------------------------------------------------------
 
 def staff():
-    from papyrus_content.mcp_tools import StaffReads
+    from papyrus_content.command_runner import StaffReads
 
     return StaffReads(client=object())
 
 
 def principal():
-    from papyrus_content.mcp_tools import Principal
+    from papyrus_content.command_runner import Principal
 
     return Principal("staff", "someone", is_agent=True)
 
@@ -315,7 +315,7 @@ def test_directive_prints_the_image_line(tmp_path):
 
 
 def test_rendering_refuses_two_design_systems_and_a_site_with_none():
-    from papyrus_content.mcp_tools import InvalidArgument
+    from papyrus_content.command_runner import InvalidArgument
 
     with pytest.raises(InvalidArgument, match="not both"):
         staff().figure_render(principal(), folders="folder", designSystem="dir", neutralDefault=True)

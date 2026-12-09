@@ -2,7 +2,7 @@
 
 A command is reached by its grammar words, ``papyrus <group> <verb>``, on the hosted ``papyrus`` and ``papyrus_write`` tools and on the CLI; there is no
 per-command MCP tool. Its arguments are the same on both: the CLI flag ``--lineage-id`` is the argument ``lineageId``. The CLI and the hosted tools both
-end in the same handler on ``StaffReads`` (``mcp_tools.run_command``), so a command has one implementation, one argument schema and one description.
+end in the same handler on ``StaffReads`` (``command_runner.run_command``), so a command has one implementation, one argument schema and one description.
 Only the two reader commands are named tools (``READER_TOOLS``), and only for a reader principal.
 
 A command whose CLI route predates the registry keeps its own CLI implementation (``cli_native``); ``CLI_NATIVE_ROUTES_OUTSIDE_THE_REGISTRY_SCHEMA``

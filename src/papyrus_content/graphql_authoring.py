@@ -522,7 +522,7 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "itemLanguageFieldsByVersionState": {"field": "listItemsByVersionStateAndUpdatedAt", "partitionKey": "versionState", "fields": ITEM_LANGUAGE_ROW_FIELDS},
     # The rows of one version-state partition with what `stories backfill-decks` needs: the stored deck and the front matter it derives from.
     "itemDeckFieldsByVersionState": {"field": "listItemsByVersionStateAndUpdatedAt", "partitionKey": "versionState", "fields": ITEM_DECK_ROW_FIELDS},
-    # Every current Story row, newest change first, with the text `stories search` reads (src/papyrus_content/mcp_tools.py): a key-condition query on the existing version-state index, never a table scan.
+    # Every current Story row, newest change first, with the text `stories search` reads (src/papyrus_content/command_runner.py): a key-condition query on the existing version-state index, never a table scan.
     "itemSearchFieldsByVersionState": {"field": "listItemsByVersionStateAndUpdatedAt", "partitionKey": "versionState", "sortKey": "updatedAt",
                                        "fields": "id tenantId lineageId versionNumber versionState type stage status section slug title headline deck bodyMarkus metadata updatedAt publishedAt starRating starRevision language sourceLineageId"},
     "itemsBySectionStatus": {"field": "listItemsBySectionStatusAndPublishedAt", "partitionKey": "sectionStatus", "fields": STORY_SECTION_LINK_FIELDS},

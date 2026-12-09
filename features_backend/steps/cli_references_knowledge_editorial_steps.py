@@ -17,7 +17,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content import mcp_tools, signed_in_concepts  # noqa: E402
+from papyrus_content import command_runner, signed_in_concepts  # noqa: E402
 from papyrus_content.command_registry import BY_PATH  # noqa: E402
 from features_backend.steps.cli_concepts_signed_in_steps import run, sent  # noqa: E402
 from features_backend.steps.cli_grammar_front_end_steps import Backend, _world  # noqa: E402
@@ -55,7 +55,7 @@ def never_called(context, words):
 
 def _handler(context, name, answer):
     _world(context)
-    started = patch.object(mcp_tools.StaffReads, name, lambda self, principal, **arguments: dict(answer))
+    started = patch.object(command_runner.StaffReads, name, lambda self, principal, **arguments: dict(answer))
     started.start()
     context.add_cleanup(started.stop)
 
@@ -71,10 +71,10 @@ def pack_handler(context):
 
 
 def _tool(tool: str, command: str):
-    staff = mcp_tools.StaffReads(Backend())
+    staff = command_runner.StaffReads(Backend())
     staff.site_admin = True
     staff.site_names = frozenset({"x"})
-    return configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), tool, {"command": command}, staff=staff)
+    return configured_tool(command_runner.Principal("staff", "x", is_agent=True), tool, {"command": command}, staff=staff)
 
 
 @then('the CLI output is the result papyrus_write returns for "{command}"')

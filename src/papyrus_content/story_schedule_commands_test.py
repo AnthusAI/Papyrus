@@ -26,13 +26,13 @@ def cli(monkeypatch: pytest.MonkeyPatch):
 
 
 def staff_for(session):
-    from papyrus_content.mcp_tools import StaffReads
+    from papyrus_content.command_runner import StaffReads
 
     return StaffReads(session)
 
 
 def principal():
-    from papyrus_content.mcp_tools import Principal
+    from papyrus_content.command_runner import Principal
 
     return Principal("staff", "sam-sub")
 
@@ -45,7 +45,7 @@ def test_schedule_publish_pins_the_quoted_version(cli) -> None:
 
 
 def test_cancel_schedule_removes_it_and_a_refused_time_says_why(cli) -> None:
-    from papyrus_content.mcp_tools import InvalidArgument
+    from papyrus_content.command_runner import InvalidArgument
 
     session, scheduler, _clock, newest = cli
     staff = staff_for(session)
@@ -99,7 +99,7 @@ def test_retiring_removes_the_schedule_before_anything_else(tmp_path: Path) -> N
         add_item(site, item_id, slug)
         site.project_item(item_id)
     scheduler, clock = FakeScheduler(), Clock("2026-11-10T15:00:00Z")
-    from papyrus_content.mcp_tools import _revision
+    from papyrus_content.command_runner import _revision
     from papyrus_content.story_reporting import save_story_version
 
     newer = save_story_version(site.client, "item-old", front_matter_yaml="title: Old\n", body_markus="Newer.\n", actor="Alex", change_reason="edit", now="2026-11-09T12:00:00Z")

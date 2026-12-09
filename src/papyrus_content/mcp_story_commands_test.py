@@ -6,7 +6,7 @@ import json
 import pytest
 
 from features_backend.fixtures.tool_session import call_tool
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden
+from .command_runner import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden
 
 EDITOR = Principal("staff", "someone", is_agent=True)
 CLI = Principal("staff", "cli")
@@ -156,7 +156,7 @@ def test_set_rating_dry_run_writes_nothing():
 
 
 def _revision():
-    from .mcp_tools import _revision
+    from .command_runner import _revision
 
     return _revision(CURRENT)
 

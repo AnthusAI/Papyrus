@@ -14,7 +14,8 @@ import urllib.request
 from typing import Any
 
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
-from papyrus_content.mcp_tools import UNIFIED_TOOLS, Principal, ReaderSteeringInvoke, StaffReads, ToolError, ToolForbidden, call_tool, list_tools
+from papyrus_content.command_runner import Principal, StaffReads, ToolError, ToolForbidden
+from papyrus_content.mcp_tools import UNIFIED_TOOLS, ReaderSteeringInvoke, call_tool, list_tools
 from papyrus_content.hosted_commands import hosted_commands
 from papyrus_content.navigation_commands import server_site_names, site_entry_for_server
 from papyrus_content.operator_errors import GraphQLRequestError

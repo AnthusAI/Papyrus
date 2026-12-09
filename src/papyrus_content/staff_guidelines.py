@@ -1,4 +1,4 @@
-"""The handlers of ``papyrus guidelines`` (PPY-9ee137), mixed into ``mcp_tools.StaffReads``.
+"""The handlers of ``papyrus guidelines`` (PPY-9ee137), mixed into ``command_runner.StaffReads``.
 
 Reading, diffing and saving a kind of guidelines run the guideline operations (``guidelines/handlers.py``) bound to the staff client, so the permission rules stay
 where they were: only an admin saves, and changing a binding rule needs a person. The checks of a draft, the editorial checks and the languages run the library

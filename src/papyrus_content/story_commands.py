@@ -104,7 +104,7 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
 
     The answer also carries the version's measurements and how much it changed from the version it replaces (``stories measure-text``'s numbers; guidance from Humanus,
     never a limit), which are stored with the version (metadata.measurements). The version's language (its saved row) is required."""
-    from .mcp_tools import InvalidArgument, StaleRevision
+    from .command_runner import InvalidArgument, StaleRevision
 
     latest = current_story_version(client, lineage_id)
     if latest["id"] != expected:

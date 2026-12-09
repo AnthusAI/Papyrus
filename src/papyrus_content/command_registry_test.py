@@ -15,7 +15,8 @@ from .command_registry import (
     argument_name,
     option_name,
 )
-from .mcp_tools import Principal, StaffReads, list_tools
+from .command_runner import Principal, StaffReads
+from .mcp_tools import list_tools
 from .registered_commands import arguments_from_options, run_registered_command
 
 STAFF_PRINCIPAL = Principal("staff", "someone", is_agent=True)
@@ -157,10 +158,10 @@ def test_running_a_registered_command_calls_the_tool_the_mcp_service_calls(monke
             return {"evidence": []}
 
     import papyrus_content.graphql_authoring as graphql_authoring
-    import papyrus_content.mcp_tools as mcp_tools
+    import papyrus_content.command_runner as command_runner
 
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
-    monkeypatch.setattr(mcp_tools, "StaffReads", RecordingStaff)
+    monkeypatch.setattr(command_runner, "StaffReads", RecordingStaff)
     run_registered_command("stories:list-evidence", ["--lineage-id", "story-1", "--limit", "5"])
     assert calls == [{"lineageId": "story-1", "limit": 5}]
     assert '"evidence"' in capsys.readouterr().out
@@ -203,17 +204,17 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
             return {"versions": []}
 
     import papyrus_content.graphql_authoring as graphql_authoring
-    import papyrus_content.mcp_tools as mcp_tools
+    import papyrus_content.command_runner as command_runner
 
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
-    monkeypatch.setattr(mcp_tools, "StaffReads", RecordingStaff)
+    monkeypatch.setattr(command_runner, "StaffReads", RecordingStaff)
     run_registered_command("stories:list-versions", ["--lineage-id", "story-1"])
     assert seen == [True]
     assert STAFF_PRINCIPAL.is_operator is False
 
 
 def test_set_stars_always_needs_the_version_and_revision_and_a_rating_from_1_to_5():
-    from .mcp_tools import run_command
+    from .command_runner import run_command
 
     staff = StaffReads(client=object())
     for principal in (STAFF_PRINCIPAL, Principal("staff", "cli", is_operator=True)):
@@ -224,7 +225,7 @@ def test_set_stars_always_needs_the_version_and_revision_and_a_rating_from_1_to_
 
 
 def test_a_rating_dry_run_checks_the_revision_and_sends_nothing():
-    from .mcp_tools import StaleRevision, run_command
+    from .command_runner import StaleRevision, run_command
 
     class Site(StaffReads):
         def _story_current(self, principal, *, lineageId):
@@ -239,7 +240,7 @@ def test_a_rating_dry_run_checks_the_revision_and_sends_nothing():
 
 
 def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
-    from .mcp_tools import run_command
+    from .command_runner import run_command
 
     with pytest.raises(ValueError, match="Missing required"):
         run_command(STAFF_PRINCIPAL, "assignments list", {}, staff=StaffReads(client=object()))
@@ -256,7 +257,7 @@ def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for
 
 
 def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
-    from .mcp_tools import run_command
+    from .command_runner import run_command
 
     staff = StaffReads(client=object())
     with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
@@ -277,7 +278,7 @@ def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_o
 
 def test_story_show_gives_every_principal_the_card_with_signals_and_schedule_and_the_operator_the_newsroom_rows(monkeypatch):
     import papyrus_content.story_commands as story_commands
-    from .mcp_tools import run_command
+    from .command_runner import run_command
 
     monkeypatch.setattr(story_commands, "operator_story_show", lambda client, lineage_id, bucket: {"lineageId": lineage_id, "bucket": bucket})
 
@@ -698,7 +699,7 @@ def test_new_story_commands_are_signed_in_writes_or_operation_rows():
 
 def test_a_story_command_cannot_be_called_by_its_old_tool_name():
     from features_backend.fixtures.tool_session import call_tool
-    from .mcp_tools import ToolForbidden
+    from .command_runner import ToolForbidden
 
     staff = StaffReads(client=object())
     with pytest.raises(ToolForbidden, match="papyrus and papyrus_write"):

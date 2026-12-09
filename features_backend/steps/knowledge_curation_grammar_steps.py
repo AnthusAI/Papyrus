@@ -14,10 +14,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from papyrus_content import grammar_cli, mcp_tools, signed_in_concepts  # noqa: E402
+from papyrus_content import grammar_cli, command_runner, signed_in_concepts  # noqa: E402
 from papyrus_content.knowledge_snapshot.actors import decode_review  # noqa: E402
 from papyrus_content.mcp_knowledge_test import AGENT, EDITOR, OPERATOR, REVISION, Site, section  # noqa: E402
-from papyrus_content.mcp_tools import InvalidArgument, StaffReads, StaleRevision, ToolForbidden  # noqa: E402
+from papyrus_content.command_runner import InvalidArgument, StaffReads, StaleRevision, ToolForbidden  # noqa: E402
 
 FIRST_CLUSTER = "cluster:steering-proposal-cluster-tc-1"
 
@@ -182,7 +182,7 @@ def _merge(context):
     handlers = staff(context)
     handlers.available_commands = handlers.available_commands - {"knowledge concepts merge"}   # the hosted function never offers it
     handlers.site_names = frozenset({"x"})
-    context.answer = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus_write",
+    context.answer = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus_write",
                                          {"command": "knowledge concepts merge model--tern --into maker--lab --revision r"}, staff=handlers)
 
 

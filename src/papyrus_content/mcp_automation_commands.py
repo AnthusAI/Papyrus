@@ -2,7 +2,7 @@
 operation table (``announcements``, the agent controls under ``procedures``).
 
 They are methods of ``StaffAutomationCommands``, a base of ``StaffReads``, so the papyrus command line and the hosted ``papyrus`` and ``papyrus_write`` tools reach the same
-code. Public methods are exactly the registered handlers; helpers start with an underscore. Error classes are imported inside the methods from ``.mcp_tools``, which imports this
+code. Public methods are exactly the registered handlers; helpers start with an underscore. Error classes are imported inside the methods from ``.command_runner``, which imports this
 module.
 """
 from __future__ import annotations
@@ -15,9 +15,9 @@ from typing import Any
 
 
 def _tools():
-    from . import mcp_tools
+    from . import command_runner
 
-    return mcp_tools
+    return command_runner
 
 
 def _refusal(code: str, message: str):

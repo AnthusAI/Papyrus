@@ -7,7 +7,8 @@ from behave import given, then, when
 
 from features_backend.fixtures.tool_session import AGENT, AGENT_ENV
 from papyrus_content import grammar_cli
-from papyrus_content.mcp_tools import Principal, StaffReads, call_tool
+from papyrus_content.command_runner import Principal, StaffReads
+from papyrus_content.mcp_tools import call_tool
 
 
 class ReadOnlyNewsroom:

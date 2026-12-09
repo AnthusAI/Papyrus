@@ -1,4 +1,4 @@
-"""The handlers of ``papyrus images`` and ``papyrus figures`` (PPY-9ee137), mixed into ``mcp_tools.StaffReads``.
+"""The handlers of ``papyrus images`` and ``papyrus figures`` (PPY-9ee137), mixed into ``command_runner.StaffReads``.
 
 An images command runs one operation of the image operation table (``images/operations.py``) through ``images.handlers.execute``, so the checks, the
 agent gate and the answer are the ones the old command and the image service already had. The handlers are bound to the staff client: in the tools
@@ -27,9 +27,9 @@ VISUAL_COMMANDS = frozenset(verb.words for verb in GRAMMAR if verb.route and ver
 
 
 def _errors():
-    from . import mcp_tools
+    from . import command_runner
 
-    return mcp_tools
+    return command_runner
 
 
 def _with_details(message: str, details: dict) -> str:

@@ -128,7 +128,7 @@ class CommandAndToolTests(unittest.TestCase):
     """`knowledge concepts search` is the handler `knowledge_concept_search`: one answer for the hosted tool and the command line."""
 
     def search(self, *, index=None, **arguments):
-        from papyrus_content.mcp_tools import Principal, StaffReads
+        from papyrus_content.command_runner import Principal, StaffReads
 
         with mock.patch("papyrus_content.concept_search.default_provider", return_value=index):
             return StaffReads(with_extra_nodes(site())).knowledge_concept_search(Principal("staff", "editor"), **arguments)
@@ -143,7 +143,7 @@ class CommandAndToolTests(unittest.TestCase):
         self.assertEqual(listed["acceptedConcepts"], len(listed["results"]))
 
     def test_a_missing_query_is_an_error(self):
-        from papyrus_content.mcp_tools import InvalidArgument
+        from papyrus_content.command_runner import InvalidArgument
 
         with self.assertRaises(InvalidArgument):
             self.search(index=FakeIndex())
@@ -224,7 +224,7 @@ class MissingKeyTests(unittest.TestCase):
         self.assertTrue(result["embeddingKeyProblem"])
         for phrase in ("OPENAI_API_KEY", "signed-in editor lane has no embedding key", "references search", "follow-up"):
             self.assertIn(phrase, result["indexNote"])
-        from papyrus_content.mcp_tools import Principal, StaffReads
+        from papyrus_content.command_runner import Principal, StaffReads
 
         with mock.patch("papyrus_content.concept_search.default_provider", return_value=Broken()):
             answer = StaffReads(site()).knowledge_concept_search(Principal("staff", "editor"), query="no such name")

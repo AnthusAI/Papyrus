@@ -15,7 +15,7 @@ if str(REPO_ROOT / "src") not in sys.path:
 
 from papyrus_content import concept_tags, grammar_cli  # noqa: E402
 from papyrus_content.mcp_reference_curation_test import ADD, AGENT, EDITOR, Site, TagSite  # noqa: E402,F401
-from papyrus_content.mcp_tools import InvalidArgument, StaffReads, StaleRevision  # noqa: E402
+from papyrus_content.command_runner import InvalidArgument, StaffReads, StaleRevision  # noqa: E402
 
 REVISION = "2026-12-07T10:00:00Z"
 

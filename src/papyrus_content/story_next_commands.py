@@ -82,7 +82,7 @@ def _line(words: str, lineage_id: str, **flags: str) -> str:
 def suggestions(lineage_id: str, current: dict[str, Any], steps: list[dict[str, Any]], *, next_stage: str | None = None) -> list[dict[str, Any]]:
     """One entry per command worth running now: ``{"step", "command", "needs", "body"}``. ``needs`` maps the flags to add to plain words; ``body`` is true when the
     Story's Markdown goes in the body. ``steps`` are the assessment's rows; only live steps still to do get a suggestion."""
-    from .mcp_tools import _revision
+    from .command_runner import _revision
 
     version, revision = current["id"], _revision(current) or ""
     found: list[dict[str, Any]] = []

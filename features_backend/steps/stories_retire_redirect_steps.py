@@ -152,7 +152,7 @@ def command_run(context, command: str) -> None:
     """`papyrus stories retire` is a grammar command that runs on the site. A person quotes the story's current version and revision, read with `stories show`: the step reads them
     the same way and adds them, so the feature shows the command as it is typed after that read. The answer's redirects print in the tab-separated lines the Then steps read."""
     from papyrus_content.command_grammar import CommandLineError, Run, parse_command, tokenize
-    from papyrus_content.mcp_tools import _revision
+    from papyrus_content.command_runner import _revision
     from papyrus_content.story_operations import Caller, Services, run_story_operation
     from papyrus_content.story_reporting import current_story_version
 

@@ -13,7 +13,7 @@ from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 from procedures.newsroom.tests.schedule_support import LINEAGE, Clock, FakeScheduler, new_story, service_for
 
 from . import story_operations
-from .mcp_tools import _revision
+from .command_runner import _revision
 from .publishing import PublishError
 from .story_operations import Caller, Services, retract_relation, run_story_operation
 
@@ -498,7 +498,7 @@ def test_a_story_never_saved_is_updated_and_moved_by_the_verbs_that_quote_it():
 
 
 def test_a_story_never_saved_is_read_by_show_and_next_steps():
-    from .mcp_tools import Principal, StaffReads
+    from .command_runner import Principal, StaffReads
 
     world = World()
     created, row = never_saved(world)

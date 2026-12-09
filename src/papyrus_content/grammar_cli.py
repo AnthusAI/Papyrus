@@ -1,6 +1,6 @@
 """The papyrus command line, front end of the papyrus grammar (PPY-6326a5).
 
-``papyrus <group> [<sub-noun>] <verb> [<id>] [--flag value]`` is parsed by ``command_grammar`` and run through ``mcp_tools.run_command``, the same
+``papyrus <group> [<sub-noun>] <verb> [<id>] [--flag value]`` is parsed by ``command_grammar`` and run through ``command_runner.run_command``, the same
 handlers the hosted ``papyrus`` tool reaches. This module owns what only a command line has: ``--json``, ``--body-file``, the site and the lane, text
 output and exit codes.
 
@@ -176,7 +176,7 @@ def _site_for(verb: Verb, site: str | None):
 
 def _principal(verb: Verb, choice, arguments: dict[str, Any]):
     from . import user_auth_mode
-    from .mcp_tools import Principal
+    from .command_runner import Principal
 
     operator = user_auth_mode.iam_requested()
     # --- PPY-7f1d9e: a wrapped command that is given its own --auth (system content export-published --auth guest) chooses its own lane ---
@@ -196,7 +196,7 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
 
 
 def _staff(client, verb: Verb):
-    from .mcp_tools import StaffReads
+    from .command_runner import StaffReads
 
     # The signed-in lane is a person's own session: it decides References as that person, and takes the site's own one-publication declaration
     # from the site file it publishes (never from a flag or this process's environment). The IAM lane is neither.
@@ -269,7 +269,7 @@ def _wrapped_help(verb: Verb) -> str:
 
 def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_guard, client, as_json: bool, out: TextIO) -> int:
     from . import graphql_authoring, request_meter
-    from .mcp_tools import ToolError, ToolForbidden, run_command
+    from .command_runner import ToolError, ToolForbidden, run_command
     from .operator_errors import GraphQLRequestError
 
     verb = parsed.verb

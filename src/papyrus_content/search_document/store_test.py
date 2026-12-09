@@ -152,7 +152,7 @@ def test_the_command_line_reader_turns_an_s3_refusal_into_a_sentence(monkeypatch
     s3 = FakeS3()
     s3.denied = True
     checked = store._AccessChecked(store.SearchDocumentReader(s3, BUCKET))
-    from ..mcp_tools import ToolForbidden
+    from ..command_runner import ToolForbidden
 
     with pytest.raises(ToolForbidden, match="editors and admins"):
         checked.entries("stories")

@@ -10,7 +10,7 @@ import pytest
 
 from .knowledge_snapshot.actors import decode_review
 from .knowledge_snapshot.cluster_records import METADATA_MARKER
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden
+from .command_runner import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden
 
 EDITOR = Principal("staff", "sub-1")
 AGENT = Principal("staff", "sub-1", is_agent=True)

@@ -17,7 +17,7 @@ if str(REPO_ROOT / "src") not in sys.path:
 
 from papyrus_content import grammar_cli, mcp_discovery  # noqa: E402
 from features_backend.fixtures.tool_session import call_tool
-from papyrus_content.mcp_tools import Principal, StaffReads, run_command
+from papyrus_content.command_runner import Principal, StaffReads, run_command
 from papyrus_content.search_document import store  # noqa: E402
 from papyrus_content.search_document.fakes import FakeS3, record, reference_row, story_row  # noqa: E402
 from papyrus_content.search_document.stream import stream_handler  # noqa: E402

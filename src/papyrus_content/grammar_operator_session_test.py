@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from . import grammar_cli, mcp_tools
+from . import grammar_cli, command_runner
 from .command_grammar import parse_command
 from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, OPERATOR_WRITE, REGISTRY, Former
 
@@ -152,10 +152,10 @@ def test_the_hosted_papyrus_tool_serves_figures_show_design_system(monkeypatch):
     monkeypatch.setattr(records, "open_records", lambda client=None: object())
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored if version != 9 else None)
     monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
-    staff = mcp_tools.StaffReads(client=object())
-    result = mcp_tools.run_command(mcp_tools.Principal("staff", "ada", is_operator=False), "figures show-design-system", {}, staff=staff)
+    staff = command_runner.StaffReads(client=object())
+    result = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures show-design-system", {}, staff=staff)
     assert result["designSystem"] == DESIGN and "download-design-system" in result["next"]
-    none = mcp_tools.run_command(mcp_tools.Principal("staff", "ada", is_operator=False), "figures show-design-system", {"version": 9}, staff=staff)
+    none = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures show-design-system", {"version": 9}, staff=staff)
     assert none["designSystem"] is None
 
 
@@ -166,8 +166,8 @@ def test_the_hosted_papyrus_tool_and_the_command_line_both_serve_the_design_syst
     monkeypatch.setattr(records, "open_records", lambda client=None: object())
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored)
     monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
-    staff = mcp_tools.StaffReads(object())
-    tool = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures show-design-system"}, staff=staff)
+    staff = command_runner.StaffReads(object())
+    tool = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures show-design-system"}, staff=staff)
     assert tool["ok"] is True and tool["result"]["designSystem"] == DESIGN
     status, out, _ = run("figures", "show-design-system", client=object())
     assert status == 0 and out.splitlines() == design_system_cli.show_lines(DESIGN)

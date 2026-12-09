@@ -216,7 +216,7 @@ class AgentNoteTests(unittest.TestCase):
         self.assertNotIn("Message", client.tables)
 
     def test_a_hosted_agent_must_name_itself_and_a_named_one_gets_an_agent_note(self):
-        from papyrus_content.mcp_tools import InvalidArgument, Principal, StaffReads
+        from papyrus_content.command_runner import InvalidArgument, Principal, StaffReads
 
         client, sent = story_client(), []
         client.graphql = lambda query, variables=None: (sent.append(json.loads(variables["input"])), {"addStoryAgentNote": json.dumps({"ok": True, "attachmentId": "a-1"})})[1]

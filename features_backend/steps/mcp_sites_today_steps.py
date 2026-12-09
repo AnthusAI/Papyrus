@@ -5,7 +5,7 @@ import json
 
 from behave import given, then, when
 
-from papyrus_content.mcp_tools import StaffReads
+from papyrus_content.command_runner import StaffReads
 
 OVERVIEW = {
     "state": "ready", "day": "2026-12-07", "timeZone": "UTC", "rows": [
