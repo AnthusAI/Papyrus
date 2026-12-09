@@ -68,12 +68,12 @@ def step_ran_once(context):
 
 @given("the route run holds the router lock")
 def step_route_lock(context):
-    assert context.store.acquire_router_lock("hn", "route-run", 2000)
+    assert context.store.acquire_router_lock("hn", "route-run", tr.LATE)
 
 
 @given("the collector holds the router lock")
 def step_collector_lock(context):
-    assert context.store.acquire_router_lock("hn", "collector", 2000)
+    assert context.store.acquire_router_lock("hn", "collector", tr.LATE)
 
 
 @when("the route task runs")
@@ -90,12 +90,12 @@ def step_run_again(context):
 @when("the lab has answered and the collector runs")
 def step_collect(context):
     context.cyclotron.polls_needed = 0
-    route_run(context, now=2200, task="collect")
+    route_run(context, now=tr.LATE + 100, task="collect")
 
 
 @when("the collector runs")
 def step_collector(context):
-    route_run(context, now=2010, task="collect")
+    route_run(context, now=tr.LATE, task="collect")
 
 
 @then("the lab received one decision request for each of the three stories")

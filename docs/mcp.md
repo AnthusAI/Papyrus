@@ -129,7 +129,7 @@ The companion skill, [`src/papyrus_content/data/skills/papyrus/SKILL.md`](../src
 `sites list` and `today` are words of the grammar on `papyrus`. Both stay offered on every backend, including a tenant-scoped one.
 
 - `sites list` answers from what the server already holds and reads nothing from the site. A server is bound to one site, so the list holds that one site: `id` (the tenant, else the site's host, else its site id), `name` (the publication name, else the host), `domain`, the caller's `role` (the highest of admin, editor, curator and member, read from the verified token's tenant claims or Cognito groups; it describes access and never grants it), and `default: true`. Another `--site` is `unknown_site`. A shared server, once it serves a grant per site, will list the grant's one site the same way; one connection across many sites is a later milestone.
-- `today` runs the site's `todayOverview` with the caller's own token, so only editors and admins get it. `--day`, `--time-zone` and `--runs` are the arguments; the runs of each responsibility are left out unless `--runs` is given. The server answers `forbidden` for a caller who is not on staff and `unavailable` when Today cannot be read.
+- `today` runs the site's `todayOverview` with the caller's own token, so only editors and admins get it. `--day`, `--time-zone` and `--runs` are the arguments; the runs of each responsibility are left out unless `--runs` is given. Needs attention can hold hundreds of items, so `attention` carries the first 10, `attentionCount` the total and `attentionNextToken` (present while more remain) the offset of the next page; `--attention-limit N` (1 to 200) and `--attention-next-token` read the rest. The server answers `forbidden` for a caller who is not on staff and `unavailable` when Today cannot be read.
 
 ### References and knowledge
 
@@ -138,7 +138,7 @@ The companion skill, [`src/papyrus_content/data/skills/papyrus/SKILL.md`](../src
 - `references read-text`, `add`, `set-section`, `clear-rating`, `link-concept` and `unlink-concept`, with `references approve`, `reject` and `set-rating` that already existed. `references add <url> --title T --rationale W` registers the address and approves it at once (a source added by hand never waits in the pending queue); the answer says `source: manual`. An address already pending is approved, and one a person rejected stays rejected and says so. `clear-rating` and `set-rating` go through `agentSetReferenceStars`; `set-section` sends the revision to `setReferenceSection`, which refuses a stale one; `references reject --reason-code` is the standard reason (`agentReviewReferenceCuration` reads `reasonCode`).
 - `knowledge proposals list|show|approve|reject` review Concepts, topic clusters and relations by `concept:<node key>`, `relation:<id>` and `cluster:<id>`. A write sends `expectedUpdatedAt` with the patch of the row that was read, and `applyKnowledgeReview` (which now also accepts the review of a topic-cluster `SteeringProposal`, and keeps a decision's `reason` on its actor) refuses it as `stale_revision` when the row moved. An agent's decision is recorded as `ai`. `knowledge concepts search|show|related|adopt`, `knowledge sections list|show|create` (a new section starts hidden) and `knowledge relations list` (a Concept is required over MCP) are the other commands.
 - `knowledge concepts merge` moves rows the review mutation cannot, so it is a command-line operator command (`papyrus --auth iam knowledge concepts merge`) and is never offered here.
-- On a tenant-scoped backend the knowledge commands and `references read-text` are withheld (knowledge rows carry no tenant key; `read-text` is offered when the backend declares one publication), and the Reference writes (`add`, `clear-rating`, `set-section`, `link-concept`, `unlink-concept`) follow the same switch as `references decide` (`referenceSingleTenant`).
+- On a tenant-scoped backend the commands that read or write rows with no tenant key are withheld unless the backend declares one publication (`PAPYRUS_SINGLE_PUBLICATION_BACKEND=true`, docs/multi-tenancy.md), because only that declaration says the rows are the backend's own: the knowledge commands, `references read-text`, `assignments list` and `show`, `reviews list`, `show` and `answer`, `knowledge concepts show` and `search`, `stories list-evidence`, the Story link commands (`link-reference`, `link-concept` and their unlinks) and `stories request-publish` (which also needs the publish-request switch, and whose approval request is conditioned on the Story's tenant). `assignments create` is never offered on a tenant backend. `papyrus help` and `papyrus guide --list` list only what the site runs: a guide is listed where the site runs at least one command it teaches. The Reference writes (`add`, `clear-rating`, `set-section`, `link-concept`, `unlink-concept`) follow the same switch as `references decide` (`referenceSingleTenant`).
 - A `knowledge proposals list` of Concepts or clusters reads the whole table, as the old command did; `--import-run` narrows it to one run.
 
 ### Automation and distribution
@@ -188,3 +188,48 @@ With `PAPYRUS_MCP_APPS=true` there is one App resource, `ui://papyrus/card`, att
 ## Upgrading from named tools
 
 The per-command staff tools are gone and there are no aliases. Hosts cache the tool list: refresh or reconnect the server (Antigravity), refresh the custom connector (ChatGPT), or start a new session (Claude), and a stale call to a removed name fails. Prompts and skills that name an old tool must use the grammar words on `papyrus` or `papyrus_write` instead (`help` lists them). A site's `site.json` must drop `cms.mcp.unifiedTools` (and any hand-set `PAPYRUS_MCP_UNIFIED_TOOLS` in `cms.environment`): the app shell refuses a config that still has it, with the reason. Grants and consent are not per tool, so nobody re-consents. On a site that did not have the old flag, the tools function now carries the narrow system-read grants, which is a reviewed infrastructure change.
+
+## Developing the MCP server locally
+
+You do not need a deploy to change the MCP routes, the OAuth flow or the tools. `npm run mcp:dev` runs the site's own Next routes under `next dev` on `https://localhost:3001` and answers the three AWS calls they make from one local Python process:
+
+| What the routes call | Locally |
+| --- | --- |
+| the grant function (`amplify/functions/mcp-oauth/handler.py`) | the same handler and the same `Grants` code, with an in-memory store in place of DynamoDB and KMS |
+| the tools function (`amplify/functions/mcp-tools/handler.py`) | the same handler, so `papyrus` and `papyrus_write` run the CLI grammar from `src/papyrus_content` |
+| the consent-sealing secret in SSM | a fixed local secret |
+
+The AWS SDK sends those calls to the stand-ins through `AWS_ENDPOINT_URL_LAMBDA` and `AWS_ENDPOINT_URL_SSM`, and the dev server is given dummy AWS credentials, so nothing in AWS is read, created or changed and no route code is swapped out. The code is `scripts/mcp-dev.mjs` (the launcher) and `scripts/mcp_local_lambdas.py` (the stand-ins). The origin is HTTPS because the MCP origin must be and the consent cookie is `Secure`: the launcher makes a self-signed certificate for `localhost` in `.mcp-dev/` (git-ignored); accept it once in a browser.
+
+```bash
+# the shared Python environment that has the project's dependencies (any Python 3.12 with them installed will do)
+export PAPYRUS_PYTHON=$(poetry env info --executable)
+
+npm run mcp:dev:check   # starts everything, checks it, stops it: about 6 seconds once Next has compiled the routes
+npm run mcp:dev         # starts it and leaves it running; edit lib/mcp/*, app/api/mcp/*, src/papyrus_content/mcp_tools.py and call again
+npx tsx scripts/mcp-local-check.ts   # the same check against the running server
+```
+
+The check (`scripts/mcp-local-check.ts`) fetches both discovery documents, shows that a call with no token is sent to sign in, starts an authorization (the grant stand-in records it and the consent page asks to sign in), then mints an agent's access token without a browser (`POST http://127.0.0.1:4599/dev/token`, a real grant issued and exchanged through the deployed `Grants` code) and runs `initialize`, `tools/list` (exactly `papyrus` and `papyrus_write`) and `papyrus help` over the real `/api/mcp` route. Python edits are picked up when `mcp:dev` is restarted (Next reloads on its own); the stand-ins forget every connection when they stop.
+
+Ports are `PAPYRUS_MCP_DEV_PORT` (3001) and `PAPYRUS_MCP_DEV_STANDIN_PORT` (4599). `PAPYRUS_MCP_OAUTH_CLIENTS` defaults to a `mcp-dev` client with `http://127.0.0.1:8976/callback`.
+
+### Against a real site's data
+
+By default the tools function has no site API, so commands that read or write records fail with a site error and `help`, guides and the tool list work. To run them as you against a real site, sign in with the CLI and name the site:
+
+```bash
+papyrus login machinesonmachines.example        # your own site; the CLI keeps the session
+PAPYRUS_MCP_DEV_SITE=machinesonmachines.example npm run mcp:dev:check
+```
+
+The stand-ins then use that site's GraphQL endpoint and your current ID token from the CLI session (`PAPYRUS_MCP_DEV_ID_TOKEN` supplies a token directly). A tenant-scoped backend also needs `PAPYRUS_TENANT_ID`, and `PAPYRUS_SITE_HOST` / `PAPYRUS_SITE_ID` give `--site` its names, exactly as on the deployed function. Writes go to that real site as you.
+
+The launcher also reads your `amplify_outputs.json` (or `PAPYRUS_MCP_DEV_BASE_OUTPUTS`) and only overwrites `custom.mcpOAuth` and `custom.mcpTools`, in a copy under `.mcp-dev/`.
+
+### What does not run locally
+
+- **The renewable staff sign-in through the Cognito hosted UI.** The `papyrus-mcp-staff` app client has exactly one callback URL, the site's deployed `/mcp/callback` (`amplify/auth/mcp-staff-client.ts`), and `renewableStaffProvider` refuses any other redirect URI. A redirect to `https://localhost:3001/mcp/callback` is therefore rejected by Cognito, and the local outputs carry no `custom.mcpOAuth.staff`. Adding a localhost callback to that client is an infrastructure change to the deployed pool, so it is not done here. The grant side of renewal (`issue_staff`, `refresh`, rotation and revocation) is covered by the unit tests with a fake Cognito (`amplify/functions/mcp-oauth/test_staff_renewal.py`), not by this loop.
+- **The newsroom's ordinary browser sign-in at the consent step.** It needs your Amplify outputs' user pool and a session cookie for `https://localhost:3001`; the Newsroom web client registers `http://localhost:3001/`, so a Cognito round trip to the HTTPS local origin is not expected to match. The consent page's own behaviour (cookie, CSRF, Allow and Deny, the redirect back to the client) is checked by `scripts/test-mcp-oauth-http.ts` and `scripts/test-mcp-oauth-browser.ts` with an injected identity.
+- **DynamoDB and KMS behaviour** (conditional writes, envelope encryption, the owner index): covered by `test_store.py` and `test_store_transactions.py` with fakes. The in-memory store keeps the same compare-and-swap rules but is not those services.
+- **IAM**: that only the site's compute role may invoke the two functions is checked by `scripts/test-mcp-tools-infra.ts` against the synthesized template, not here.

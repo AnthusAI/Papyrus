@@ -606,8 +606,9 @@ code is not redeployed with the router); the cost is up to 15 minutes of latency
 Feedback runs in the same invocation after routing (one lock, one schedule); a
 failed feedback pass never fails routing, and `{"task":"route"}`, `{"task":"collect"}` or `{"task":"feedback"}`
 limits an operator-invoked run. [Automatic acceptance](#automatic-acceptance) is not part of a routing run: it has its own hourly schedules
-and runs once per publication. A second schedule runs `{"task":"collect"}` every 2 minutes to deliver jobs that
-were still running when the route run ended ([post first, then collect](#post-first-then-collect)). That schedule and the
+and runs once per publication. A second schedule runs `{"task":"collect"}` every 2 minutes as the safety net for jobs that
+were still running when the route run ended and whose Decision Ready bell never came ([post first, then collect](#post-first-then-collect);
+it asks only about overdue jobs). That schedule and the
 decision-ready doorbell follow their own stack parameter, `DecisionCollectionState`, not `ScheduleState`: collect posts nothing
 new, so the decisions on jobs already posted are delivered even while the monitors' schedules are off.
 
@@ -624,15 +625,27 @@ new, so the decisions on jobs already posted are delivered even while the monito
   bell return at once, nothing changes. One client path serves both: the client exists exactly when the validated config has a `cyclotron` block.
 - **A held route with a posted job** goes through the same `decide` path as a Cyclotron monitor's, which only polls a stored job; a held route with no job
   is enriched and left (`NotPosting`), as before.
+- **A job the lab ended is recorded once.** A live monitor drops a job the lab ended failed and re-posts it on the next route pass. A held monitor
+  (`decisions: "hold"`) can post nothing, so there is nothing to drop it for: before this fix the same drop erased the job, left the story `collected`
+  with no job and no `final`, and counted nothing in the run summary (`examined: N`, every other count 0), so the story looked untouched and nothing
+  said why. Now the job stays on the story marked `ended` (`{"code": <the lab's code>, "at": ...}`), the story ends `refused` with that code in
+  `final.reason` (visible in the Monitoring view like any refusal), it leaves the `collected` partition, the job's pointer leaves the due index, and the
+  run summary counts it under `refused`. A story whose bindings have separate jobs ends refused only when no binding got a decision; the others are
+  delivered as usual and the ended binding keeps its `ended` mark. A later `decisions` change does not re-post a refused story; an operator who wants
+  one asked again removes its `final` by hand, as for any refusal. A monitor that is only `holdDecisions: true` keeps the live behaviour (drop, re-post
+  once the hold is lifted).
 - **Doorbell.** The roster `infra/monitoring/router-config/monitors.txt` (shipped in the router zip, read by `monitor_roster()`) lists every monitor that can hold a router config, so a bell for a `web-*` or `papers-*` job finds its pointer. Add a new monitor there.
 - **Safety net.** `papyrus-monitoring-held-router-collect` (`rate(15 minutes)`, state `DecisionCollectionState`) invokes the router with
   `{"task":"collect","heldMonitors":true}`; the handler reads each roster monitor's stored config and starts one `collect` per monitor that is live,
   enabled and `decisions: "hold"` with a cyclotron block, each in its own invocation (own lock and time budget). The template names no monitor: a monitor
   that is held later is picked up from its stored config.
-- **Pointers for jobs posted before pointers existed.** The `backfill-job-pointers` task is per monitor and works for a held one (it reads the sparse
-  `routing` GSI, `collected` partition). After the release, run it once for each held monitor that posted jobs (web-anth-us, web-p-apyr-us, web-threat-intelligence, web-data-parade, web-pilobol-us, web-shipped, papers-arxiv-security, papers-huggingface):
+- **Pointers for jobs posted before the due index existed.** The safety-net collect finds overdue jobs only through the due index on the job pointers
+  ([doorbell](#decision-ready-events)), so a job whose pointer lacks it is never asked about by the collect, and no longer by the route pass either
+  once its pointer exists without a due time. The `backfill-job-pointers` task is per monitor and works for a held one (it reads the sparse
+  `routing` GSI, `collected` partition): it writes a missing pointer, gives a pointer written before the due index its index keys, and leaves a complete
+  one alone. **Run it once for every monitor that has pending jobs before collection is switched on** (the held ones: web-anth-us, web-p-apyr-us, web-threat-intelligence, web-data-parade, web-pilobol-us, web-shipped, papers-arxiv-security, papers-huggingface; and hn and any other live Cyclotron monitor):
   `aws lambda invoke --function-name papyrus-monitoring-router --payload '{"task":"backfill-job-pointers","monitorId":"web-shipped"}' --cli-binary-format raw-in-base64-out out.json`
-  (idempotent; a second run writes nothing). Until it has run, the 15-minute collect still delivers those jobs; the bell only speeds them.
+  (idempotent; a second run writes nothing). It reports `written`, `indexed` and `alreadyThere`.
 
 ## Dry-run and live
 
@@ -747,9 +760,10 @@ A cold lab job takes about 100 seconds, so a live sweep never waits on one story
    `counts.awaiting` set. That is normal, not a failure. A real stop condition from Cyclotron still ends the run
    as `stopped`.
 
-The collector is the same function invoked with `{"monitorId":"hn","task":"collect"}`. It looks at the stories in
-`collected` that already hold a recorded job, polls them (one pass, then the same bounded collect window) and
-delivers the finished ones. It never posts a story that has no job and does not run feedback. It takes the
+The collector is the same function invoked with `{"monitorId":"hn","task":"collect"}`. It is the **safety net** behind the Decision Ready
+doorbell, which delivers a decision the moment the lab rings it: it asks the lab only about jobs that are overdue (see
+[the safety net](#the-safety-net-asks-only-about-overdue-jobs)), once each per pass, and delivers the finished ones. It never posts a story that has
+no job and does not run feedback. It takes the
 per-monitor router lock exactly as a route run does, so the two cannot overlap: whichever comes second returns
 `status: locked` without calling Cyclotron. The schedule `RouterCollectSchedule` runs it `rate(2 minutes)`; it
 follows the same `ScheduleState` switch as the other schedules. Request ids stay deterministic and the job is
@@ -759,12 +773,36 @@ recorded before the POST, so no job is ever sent twice. The specs are in
 A stored job is polled until the lab completes it, reports it failed, or answers 404; its age never ends it. The lab's receipt for a
 failed job is HTTP 409 `{"status":"failed","code":<refusal code>}` (`provider_failed`, `reconciliation_required`, ...): the router treats it
 as a failed job whatever the code, drops the job and counts the attempt, and the next route sweep posts the story again under a new request id.
-The collector posts nothing and does not back the story off for it. A stop code (`run_busy` and the rest) keeps its own handling. The specs are
+The collector posts nothing and does not back the story off for it. (A held monitor cannot post again: it records the job as ended and refuses the story, see
+[Hold settles what was already posted](#hold-settles-what-was-already-posted).) A stop code (`run_busy` and the rest) keeps its own handling. The specs are
 in `features_backend/monitoring/monitoring-failed-job-receipt.feature`. A story
 an earlier age limit finalized with the reason `job pending longer than the allowed time; reconcile manually` is
 put back by the one-off task `{"monitorId":"hn","task":"reopen-stale-finals"}`: it removes `final` (only while that
 reason still matches), keeps the stored jobs, returns the discovery to the `collected` partition and reports
 `reopened`. The specs are in `features_backend/monitoring/monitoring-no-pending-timeout.feature`.
+
+### The safety net asks only about overdue jobs
+
+On 2026-12-06 and 2026-12-07 the collect asked the lab about every pending job on every pass and rewrote each story it asked about, about 250,000 lab
+calls and 9 million write units a day while one wedged lab job blocked thousands of decisions. The collect now works like this:
+
+- **Overdue only.** A job is overdue `DECISION_OVERDUE_SECONDS` (600 s) after it was posted. A healthy decision answers inside the router's own wait
+  (`cyclotron.pollSeconds`, 150 s in `router-config/hn.json`) and rings its bell seconds after it was posted; four times that wait with no answer
+  means a slow job or a lost bell. Before that the collect asks nothing. The route pass follows the same rule for stored jobs: a job it did not just post is asked about only
+  when its bell rang or it is overdue.
+- **An index, not a scan.** Every posted job has a pointer row (`JOB#<jobId>`, see the [doorbell](#decision-ready-events)). While the job waits, the pointer
+  carries `nextPollAt` and `pollBackoffs`, and the `routing` GSI keys `gsi1pk = ROUTING#<monitor>#job-polls`, `gsi1sk = <nextPollAt as UTC time>#<jobId>`. The collect
+  reads that partition up to now (a range read, oldest due first): its cost follows the jobs that are due, not the jobs that wait, and it reads no story,
+  discovery or pointer when nothing is due. A job that settles (decided, dropped, ended, or its story finished) is written back without the keys and leaves the index; the pointer stays so a late
+  bell answers `settled`.
+- **Backoff per job.** Each time the lab says a job is not done, its `nextPollAt` moves out by `POLL_BACKOFF_FIRST` (600 s) doubled for each earlier check, up to
+  `POLL_BACKOFF_MAX` (6 h): checks come 10, 20, 40, 80, 160, 320, 640, 1,000 and 1,360 minutes after the post (nine in the first day), then four a day. The cap is how long a lost bell can leave a slow
+  job's decision undelivered once the job has been overdue for hours, not a limit on anything. A doorbell for the job asks at once whatever the wait, and the collect does not
+  wait out a collect window in the same pass (the old rounds of repeated asks are gone: the bell covers a job that finishes in seconds).
+- **No write without a change.** The wait lives on the pointer (about 0.3 KB), never on the story (about 36 KB). `Router.save` skips the write when the story is
+  the row as it was read or last written (a digest comparison), so a poll that gets the same pending answer writes only the pointer. The two writes that record a job before it is sent, and
+  the writes that record what the lab said, are unchanged. A collect that found nothing overdue writes no run receipt.
+- **Operator step.** Run `backfill-job-pointers` for each monitor with pending jobs before switching collection on (see [Hold settles what was already posted](#hold-settles-what-was-already-posted)).
 
 ### Outputs that are not ready (waiting for classifier)
 
@@ -1236,11 +1274,11 @@ its signed GET.
 - **Outcomes** (one log line per bell, `monitors`): `checked` (the route was looked at; delivered when the lab had answered), `awaiting`,
   `busy`, `settled` (a duplicate bell: nothing waits for that job any more), `unknown_job` (no pointer: a job this monitor does not own, or one posted before pointers
   existed and not yet backfilled; ignored cheaply), `lab_backoff` and `stopped`. A duplicate bell is harmless.
-- **Backfill (one time).** Jobs posted before pointers existed have none. `{"monitorId":"hn","task":"backfill-job-pointers"}` (under the router
-  lock, run once per monitor after the release that adds pointers is deployed) reads the `collected` partition of the `routing` index, finds the
-  jobs each route still waits for and writes the missing pointers with a conditional put. Running it again writes nothing and
-  changes nothing. Until it has run, a bell for an older job is `unknown_job` and the 2-minute collect delivers it as before.
-- The 2-minute collect stays as the safety net.
+- **Backfill (one time).** Jobs posted before pointers existed have none, and pointers written before the due index existed lack its keys. `{"monitorId":"hn","task":"backfill-job-pointers"}` (under the router
+  lock, run once per monitor after the release that adds the due index is deployed) reads the `collected` partition of the `routing` index, finds the
+  jobs each route still waits for, writes the missing pointers with a conditional put and gives older pointers their index keys. Running it again writes nothing and
+  changes nothing. Until it has run, a bell for an older job is `unknown_job` and the collect cannot find the job.
+- The 2-minute collect stays as the safety net for overdue jobs ([the safety net](#the-safety-net-asks-only-about-overdue-jobs)).
 - Scheduled events (`{"monitorId", "task"}`) are unchanged.
 
 ## Decisions stopped (alarm)

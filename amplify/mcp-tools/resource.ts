@@ -54,7 +54,7 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
       // The names `--site` may use on the papyrus tools (docs/mcp.md): the site's host and its id, and its name.
       ...(options.publication ? { PAPYRUS_SITE_HOST: options.publication } : {}), ...(options.siteId ? { PAPYRUS_SITE_ID: options.siteId } : {}), ...(options.publicationName ? { PAPYRUS_PUBLICATION_NAME: options.publicationName } : {}),
       ...(options.tenant && options.singlePublication ? { PAPYRUS_SINGLE_PUBLICATION_BACKEND: 'true' } : {}),
-      ...(options.storyPublishRequests && !options.tenant ? { PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED: 'true' } : {}),
+      ...(options.storyPublishRequests && (!options.tenant || options.singlePublication) ? { PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED: 'true' } : {}),
       ...(options.storyDrafts ? { PAPYRUS_MCP_STORY_DRAFT_ENABLED: 'true' } : {}),
     },
   });

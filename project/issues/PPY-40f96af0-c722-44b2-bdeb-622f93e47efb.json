@@ -3,17 +3,32 @@
   "title": "Markdown pages download in Safari instead of displaying",
   "description": "Every site serves its Markdown twins (/x/index.md) as text/markdown. Safari downloads that type, so the View as Markdown link and shared Markdown links download a file instead of showing raw text in the browser (reported by Ryan on Machines on Machines, 2026-11-04). Expected: a person following the link sees raw Markdown in the browser, on any site. Suggested fix: send text/plain; charset=utf-8 to browsers, and keep text/markdown for a client whose Accept header prefers it, using the same qualityOf negotiation as amplify/publication/redirect-and-index.js, in a viewer-response function so the cached object and the content negotiation stay unchanged. No Content-Disposition attachment. Needs a real Safari check on iPad and Mac after deploy; a Gherkin scenario for both Accept cases.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "824f2698-3ab2-4ea8-8800-95cc3fcd883f",
+      "author": "home",
+      "text": "Done on develop: PR #1205 (490639a76) shows Markdown twins in a browser instead of downloading.",
+      "created_at": "2026-12-08T21:20:32.071375Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "2edc19ec-e78d-42e1-b961-f1ddd01b49c2",
+      "author": "home",
+      "text": "Done on develop: PR #1205 (490639a76) shows Markdown twins in a browser instead of downloading.",
+      "created_at": "2026-12-08T21:20:48.920926Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-04T23:56:35.082500Z",
-  "updated_at": "2026-11-04T23:56:35.082910Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:48.921211Z",
+  "closed_at": "2026-12-08T21:20:32.188063Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

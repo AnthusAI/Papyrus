@@ -3,7 +3,7 @@
   "title": "SiteConfig document: the shared-tier part of projection.json, as a versioned schema",
   "description": "Outcome: Define the SiteConfig document a tenant can set, as a JSON schema derived from the validated projection.json settings (src/papyrus_content/projection/standard/config.py; unknown keys are already errors). v1 surface (owner decision 7): site name, tagline, purpose line, sections (name, description, slug), nav order, home template id, footer links, analytics id, consent region policy, feature blocks on or off (findings, videos, conversations, concepts, reader votes). Not settable in v1 on the shared tier: hooks, arbitrary CSS, sizes, spacing, image ratio, borders, urls.style, urls.basePath, pattern redirects, the image pipeline, cache settings, plugins (those are entitlements), citations.links (fixed default). A dedicated site's projection.json is a superset and is converted with one function, so both tiers run one schema.\n\nTouches (verified at origin/develop 23fabe1d): src/papyrus_content/projection/standard/config.py, new src/papyrus_content/site_config/ (schema JSON + converter), lib/site-config.ts (TypeScript validator for the newsroom), docs/building-a-papyrus-static-site.md.\n\nAcceptance (Gherkin feature file: features_backend/site-config-schema.feature):\nScenario: A setting outside the v1 surface is refused for a shared tenant\n    Given a shared tenant's SiteConfig with a custom CSS file\n    When it is validated\n    Then it is refused naming the setting\n\nScenario: TI's projection.json converts to a valid SiteConfig\n    Given Threat Intelligence's web/projection.json\n    When it is converted\n    Then the result validates and renders the same pages\n\nDependencies: blocked by nothing. Blocks PPY-3aa10f, PPY-413576, PPY-b21340, PPY-272c84, PPY-d0a3d5. (Also recorded as kbs dependencies.)\nImplements or extends: PPY-f0ae90.\n\nTesting: pytest and TS tests share one vector file; golden renders of TI and MoM via the converter.\nRollout: Releasable alone (schema and converter).\nRisk and mitigation: Risk: knob sprawl. Mitigation: a setting enters the schema only when a second site needs it (memo rule), each with a Gherkin scenario.\n\nReleasable on its own: yes.\nDynamoDB index: none.\nAppSync authorisation: unchanged.\nDesign note: docs/plans/multi-tenant-architecture.md (PR on branch docs/multi-tenant-architecture).",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -18,10 +18,18 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7a431a1a-ae13-4d8a-88b0-35325767d51e",
+      "author": "home",
+      "text": "Done on develop: feat: SiteConfig v1 JSON schema and projection.json converter (PPY-ee1e02) (aec4d2dd2).",
+      "created_at": "2026-12-08T21:46:26.565347Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-08T18:46:23.692597Z",
-  "updated_at": "2026-11-08T21:27:54.533601Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:46:26.687731Z",
+  "closed_at": "2026-12-08T21:46:26.687695Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

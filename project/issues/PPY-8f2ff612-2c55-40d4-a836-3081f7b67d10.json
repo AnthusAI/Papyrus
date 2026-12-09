@@ -3,7 +3,7 @@
   "title": "Block X announcement when story URL or share image fails verification",
   "description": "As an editor, I want the announcement sender to resolve and verify the exact published story URL and its share image before handing a post to X, so that a scheduled announcement cannot publish a 404 or broken preview.\n\nScope: resolve the canonical published page from the publication source (no guessed fallback); verify the exact destination is a successful page for the intended story and that its declared share image is fetchable. If either check fails or is ambiguous, do not call the X provider and surface a reviewable blocked reason. Use bounded same-origin reads and test with an injected local/fake fetch; no live X API call, production write, release, or deployment.\n\nFeature:\nScenario: A stale guessed URL is a 404\nGiven a scheduled Story has a stale announcement URL that returns 404\nWhen the sender validates the announcement\nThen it does not call the X provider and records why it is blocked\n\nScenario: The canonical page points to a valid share image\nGiven a published Story has one canonical URL and a fetchable share image\nWhen the sender validates the announcement\nThen it submits the canonical URL and image metadata only after both checks pass\n\nScenario: The destination is not the intended Story\nGiven an announcement URL resolves to a page whose canonical URL or story identity differs\nWhen the sender validates the announcement\nThen it does not call the X provider and records why it is blocked\n\nDefinition of done: Gherkin and unit coverage exercise the actual send entry point with fake fetch; failure cases make zero provider calls; valid case proceeds; tests pass; docs explain the gate; PR targets develop and is linked on this issue. No merge/release.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
         "model": "GPT-6.2 Sol",
         "name": "link_gate"
       }
+    },
+    {
+      "id": "15cea9f0-f56b-448e-bbdb-304bdb9cb4a7",
+      "author": "home",
+      "text": "Done on develop: PR #2202 (6c5e36722), the scheduled-send guard verifies the exact Story URL and share image before provider handoff.",
+      "created_at": "2026-12-08T21:19:51.102057Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T04:13:44.481348Z",
-  "updated_at": "2026-12-08T04:25:04.703956Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:19:51.943431Z",
+  "closed_at": "2026-12-08T21:19:51.943152Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6.2 Sol",

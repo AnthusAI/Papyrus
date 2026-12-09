@@ -83,8 +83,8 @@ def papyrus_release(context, version: str, code: str) -> None:
     context.release = {"version": version, "code": code}
 
 
-def built_on(context, version: str, code: str, *, ship_hash: bool = True) -> dict:
-    release = {"version": version, "code": code, "shipHash": ship_hash}
+def built_on(context, version: str, code: str, *, ship_hash: bool = True, files: dict | None = None) -> dict:
+    release = {"version": version, "code": code, "shipHash": ship_hash, "files": files or {}}
     return fingerprinted({**context.inputs, "release": release}, 1)
 
 
@@ -97,6 +97,12 @@ def release_bump_same_code(context, first: str, second: str) -> None:
 @when('a site built on Papyrus {first} and a site built on Papyrus {second} whose render code is "{code}" are fingerprinted')
 def release_bump_new_code(context, first: str, second: str, code: str) -> None:
     context.results = [built_on(context, first, context.release["code"]), built_on(context, second, code)]
+
+
+@when('a site built on Papyrus {first} and a site built on Papyrus {second} in which "{module}" differs are fingerprinted')
+def release_bump_other_module(context, first: str, second: str, module: str) -> None:
+    code = context.release["code"]
+    context.results = [built_on(context, first, code), built_on(context, second, code, files={module: "def changed():\n    return 2\n"})]
 
 
 @when("a site built on Papyrus {first} and a site built on Papyrus {second} with the same render code are fingerprinted, and neither package ships the hash")

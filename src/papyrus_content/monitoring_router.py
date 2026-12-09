@@ -190,11 +190,18 @@ LAB_BACKOFF_SK = "STATE#labBackoff"
 LAB_REQUESTS_PER_SECOND = 4
 LAB_THROTTLE_WAIT, LAB_THROTTLE_RETRIES, LAB_THROTTLE_SLOWEST_INTERVAL = (1.0, 2.0), 3, 2.0
 LAB_BACKOFF_FIRST, LAB_BACKOFF_MAX, LAB_RETRY_AFTER_MAX = 60, 1800, 3600
-#: A job that is still running is not asked about again until its own `nextPollAt`: POLL_BACKOFF_FIRST * 2**n seconds
-#: after its n-th unanswered check, capped at the collector cadence times POLL_BACKOFF_CADENCES. Backoff, not a limit; the
-#: counter is cleared when the job completes, and a Decision Ready doorbell for the job bypasses the wait.
-COLLECT_CADENCE_SECONDS, POLL_BACKOFF_CADENCES, POLL_BACKOFF_FIRST = 120, 8, 30
-POLL_BACKOFF_MAX = COLLECT_CADENCE_SECONDS * POLL_BACKOFF_CADENCES
+#: The Decision Ready doorbell is how a finished decision reaches the router, and it is immediate. The scheduled collect is only the safety
+#: net for a job whose bell never came, so it asks about a job only once the job is OVERDUE: posted longer ago than a healthy decision takes.
+#: A healthy decision answers inside the router's own wait for it (`cyclotron.pollSeconds`, 150 s in router-config/hn.json) and rings the bell
+#: seconds after it was posted; 600 s is four times that wait, so a job that old with no answer is slow or its bell was lost, not normal.
+DECISION_OVERDUE_SECONDS = 600
+#: After each safety-net check of a job that is still running, its next check waits twice as long as the last one (first wait
+#: POLL_BACKOFF_FIRST), up to POLL_BACKOFF_MAX, so a stuck job costs O(log t) checks until the cap. The cap bounds how long a lost bell
+#: can leave a slow job's decision undelivered once the job has already been overdue for hours; it is a delay, not a limit on anything. The wait
+#: lives on the job's pointer row (`nextPollAt`, `pollBackoffs`, indexed by `gsi1sk`), never on the 36 KB route, and a doorbell bypasses it.
+POLL_BACKOFF_FIRST = DECISION_OVERDUE_SECONDS
+POLL_BACKOFF_MAX = 6 * 3600
+PARTITION_JOB_POLLS = "job-polls"   # the `routing` GSI partition of the pointers of jobs still waiting for a decision, sorted by when each is next due
 PENDING_STATUSES = frozenset({"pending", "queued", "running", "accepted", "in_progress"})
 SOURCE_ID = re.compile(r"^[0-9A-Za-z_-]{1,64}$")
 #: The `source` a Cyclotron item names, by the discovery's sourceType (HN discoveries carry none).
@@ -253,7 +260,20 @@ class JobGone(Exception):
 class JobFailed(Exception):
     """Polling a stored job answered a terminal failed state: nothing more will come from it. The router discards it
     and re-posts once under a new id; it is never a run-stopping event. The lab gives no reason, and the usual one is its
-    own storage, which says nothing about the story, so a repeat backs the story off instead of ending it."""
+    own storage, which says nothing about the story, so a repeat backs the story off instead of ending it. `code` is what the lab
+    said: its refusal code, `reconciliation_required`, or `failed` when it named none."""
+
+    def __init__(self, code: str = "failed"):
+        super().__init__(code)
+        self.code = code
+
+
+class JobEnded(Exception):
+    """A settle-only (held) monitor's job ended failed and cannot be re-posted. The job stays on the route, marked `ended` with the lab's code."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
 
 
 class AllBindingsNotReady(Exception):
@@ -744,6 +764,12 @@ def job_ended_failed(status: int, payload: dict) -> bool:
     return status == 409 and (code == RECONCILIATION_CODE or (str(payload.get("status") or "") == "failed" and code not in STOP_CODES))
 
 
+def job_failure_code(status: int, payload: dict) -> str:
+    """What the lab said about a job that ended failed: its refusal code, `reconciliation_required`, or `failed` when it named none."""
+    code = refusal_code(status, payload)
+    return str(payload.get("status") or "failed") if code == f"http_{status}" else code
+
+
 def refusal_code(status: int, payload: dict) -> str:
     error = payload.get("error")
     code = payload.get("code") or (error.get("code") if isinstance(error, dict) else error)
@@ -872,7 +898,7 @@ class CyclotronClient:
             if status == 404:
                 raise JobGone()
             if job_ended_failed(status, payload):
-                raise JobFailed()   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
+                raise JobFailed(job_failure_code(status, payload))   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
             if not self._transient(status, payload):
                 raise self.classify(status, payload)
             if not wait:
@@ -908,7 +934,7 @@ class CyclotronClient:
             if status == 404:
                 raise JobGone()
             if job_ended_failed(status, payload):
-                raise JobFailed()   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
+                raise JobFailed(job_failure_code(status, payload))   # a reconciled job is terminal like a failed one: re-posted once, shared decision cache
             if not self._transient(status, payload):
                 raise self.classify(status, payload)
             if not wait:
@@ -1096,6 +1122,19 @@ class RouterStore(DynamoStore):
     def delete_any(self, monitor_id, sk):
         self.table.delete_item(Key={"pk": pk(monitor_id), "sk": sk})
 
+    def due_job_pointers(self, monitor_id: str, now: float) -> list[dict]:
+        """The pointers of the jobs whose next safety-net check is due at `now`, the longest overdue first: a range read of the `job-polls`
+        partition of the sparse `routing` index up to now (all pages). The cost follows the jobs that are due, never the jobs that wait."""
+        rows, start = [], {}
+        while True:
+            result = self.table.query(IndexName="routing", KeyConditionExpression="gsi1pk = :p AND gsi1sk <= :t",
+                                      ExpressionAttributeValues={":p": gsi_partition(monitor_id, PARTITION_JOB_POLLS), ":t": f"{_iso(int(now))}#~"},
+                                      ScanIndexForward=True, **start)
+            rows.extend(self._clean(item) for item in result.get("Items", []))
+            if not result.get("LastEvaluatedKey"):
+                return rows
+            start = {"ExclusiveStartKey": result["LastEvaluatedKey"]}
+
     def query_partition(self, partition: str) -> list[dict]:
         """Every row of the partition, oldest first, from the sparse `routing` GSI (all pages)."""
         rows, start = [], {}
@@ -1117,33 +1156,68 @@ def park_item_sk(pub_id: str, source_id: str, revision: int) -> str:
     return f"{park_item_prefix(pub_id)}{source_id}#{revision:06d}"
 
 
+def row_digest(row: dict) -> str:
+    """A short fingerprint of a row's content, to tell whether a row changed since it was read."""
+    return sha256(json.dumps(row, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
+
+
 def job_pointer_sk(job_id: str) -> str:
     return f"{JOB_POINTER_PREFIX}{job_id}"
 
 
-def job_pointer(monitor_id: str, job_id: str, disc: dict, now: float) -> dict:
-    """The row that finds a job's route by key: no text, only where the route is. It expires with the receipts; a job is done long before."""
-    return {"pk": pk(monitor_id), "sk": job_pointer_sk(job_id), "jobId": job_id, "routeSk": route_key(disc),
-            "sourceId": disc["sourceId"], "revision": int(disc["revision"]), "ttl": int(now + RECEIPT_TTL_SECONDS)}
+def job_pointer(monitor_id: str, job_id: str, disc: dict, now: float, next_poll_at: float | None = None, backoffs: int = 0) -> dict:
+    """The row that finds a job's route by key: no text, only where the route is. It expires with the receipts; a job is done long before.
+    While the job waits for a decision it also says when the safety-net collect may next ask about it (`nextPollAt`) and carries the keys of the
+    sparse `routing` index that sorts waiting jobs by that time, so the collect reads the overdue ones and never the whole partition. A settled
+    job's pointer is written without them and leaves the index."""
+    row = {"pk": pk(monitor_id), "sk": job_pointer_sk(job_id), "jobId": job_id, "routeSk": route_key(disc),
+           "sourceId": disc["sourceId"], "revision": int(disc["revision"]), "ttl": int(now + RECEIPT_TTL_SECONDS)}
+    if next_poll_at is not None:
+        due = int(next_poll_at)
+        row |= {"nextPollAt": due, "pollBackoffs": int(backoffs),
+                "gsi1pk": gsi_partition(monitor_id, PARTITION_JOB_POLLS), "gsi1sk": f"{_iso(due)}#{job_id}"}
+    return row
+
+
+def job_open(job: dict) -> bool:
+    """The job was posted and nothing has come of it: no checked receipt, and the lab has not ended it for a monitor that cannot re-post it."""
+    return bool(job.get("jobId")) and not job.get("checked") and not job.get("ended")
+
+
+def route_jobs(route: dict) -> list[dict]:
+    return [route.get("combinedJob") or {}, *(route.get("jobs") or {}).values()]
 
 
 def route_job_ids(route: dict) -> set[str]:
-    """The ids of the jobs the route still waits for (posted, no receipt checked yet)."""
-    jobs = [route.get("combinedJob") or {}, *(route.get("jobs") or {}).values()]
-    return {job["jobId"] for job in jobs if job.get("jobId") and not job.get("checked")}
+    """The ids of the jobs the route still waits for (posted, no receipt checked yet, not ended)."""
+    return {job["jobId"] for job in route_jobs(route) if job_open(job)}
+
+
+def index_route_jobs(store, monitor_id: str, disc: dict, route: dict, now: float) -> dict:
+    """Make sure each job the route waits for has a pointer with its place in the due index: a missing pointer is written; one written before the
+    due index existed gets its index keys; one that has them is left alone. A job not yet overdue is due when it will be, one already overdue now."""
+    written = indexed = already = 0
+    posted = {job["jobId"]: int(job.get("postedAt", 0)) for job in route_jobs(route) if job_open(job)}
+    for job_id in sorted(posted):
+        fresh = job_pointer(monitor_id, job_id, disc, now, max(now, posted[job_id] + DECISION_OVERDUE_SECONDS))
+        if store.put_new(monitor_id, fresh):
+            written += 1
+        elif "gsi1pk" not in (store.get_any(monitor_id, job_pointer_sk(job_id)) or {}):
+            store.put_any(monitor_id, fresh)
+            indexed += 1
+        else:
+            already += 1
+    return {"written": written, "indexed": indexed, "alreadyThere": already}
 
 
 def backfill_job_pointers(store, monitor_id: str, now: float) -> dict:
-    """One-off and idempotent: a pointer for every job a route in the `collected` partition (the sparse `routing` GSI, an index) still waits for
-    that was posted before pointers were written. A pointer that exists is left alone, so a second run writes nothing."""
-    written = already = 0
+    """One-off and idempotent: a pointer, with its place in the due index, for every job a route in the `collected` partition (the sparse `routing`
+    GSI, an index) still waits for (see `index_route_jobs`). Run once per monitor after the release that adds the due index; a second run writes nothing."""
+    total = {"written": 0, "indexed": 0, "alreadyThere": 0}
     for disc in store.query_partition(gsi_partition(monitor_id, PARTITION_COLLECTED)):
-        for job_id in sorted(route_job_ids(store.get_any(monitor_id, route_key(disc)) or {})):
-            if store.put_new(monitor_id, job_pointer(monitor_id, job_id, disc, now)):
-                written += 1
-            else:
-                already += 1
-    return {"written": written, "alreadyThere": already}
+        for key, count in index_route_jobs(store, monitor_id, disc, store.get_any(monitor_id, route_key(disc)) or {}, now).items():
+            total[key] += count
+    return total
 
 
 def gsi_partition(monitor_id: str, name: str) -> str:
@@ -1371,8 +1445,12 @@ class Router:
         self.story_transport, self.story_drafter = story_transport, story_drafter   # the model transport and the per-publication drafting of the daily monitor-stories task
         self.store, self.config, self.monitor_id, self.now, self.run_id = store, config, monitor_id, now, run_id
         self.rung = {j for j in rung_job_ids if j}   # jobs a Decision Ready doorbell named: asked about despite their backoff
-        self._fresh: set = set()     # jobs posted by this run: checked at once, their backoff starts with the next run
-        self._grown: set = set()     # jobs whose backoff already grew this run: one growth per run
+        self._fresh: set = set()     # jobs posted by this run: checked at once, their wait starts with the next run
+        self._still_running: set = set()   # jobs the lab was asked about this run and has not finished: their next check is pushed out once the route is done
+        self._postponed: set = set()       # jobs whose wait already grew this run: one growth per run
+        self._pointers: dict = {}          # job id -> its pointer row as read or written this run (None: none exists)
+        self._ended_jobs: dict = {}        # job id -> the code the lab ended it with, learned this run: its other bindings are not asked again
+        self._persisted: dict = {}         # route sk -> digest of the row as last read or written: an unchanged route is not written again
         self._lab_state = None
         self.start_procedure = start_procedure
         self.cognito = cognito
@@ -1387,6 +1465,7 @@ class Router:
         self.active_publications = None
         self.nowait = False        # live Cyclotron sweeps post and check once; the collect window does the waiting
         self.post_allowed = True   # the collector sets this False: it never sends a new POST
+        self.settle_only = config.get("decisions") == "hold"   # a held monitor: its jobs are settled and nothing is ever posted, so a job the lab ended cannot be re-posted
         self.holding = config.get("decisions") == "hold" or (config.get("holdDecisions") is True and not hold_override)   # CONFIG#router holdDecisions: no decide POST; enrichment, polling and feedback still run. hold_override (event holdOverride=false) lifts it for this invocation only
         self.max_decisions, self.posted, self.capped = max_decisions, [], False   # canary: at most max_decisions new decide POSTs this run (combined or per publication); `posted` is what was sent
         self.combined_unavailable = False   # a 404 from POST /machine/decisions, remembered for the run
@@ -1444,21 +1523,46 @@ class Router:
 
     # per-job backoff --------------------------------------------------------------------------------
 
-    def job_due(self, job: dict) -> bool:
-        return (int(job.get("nextPollAt", 0)) <= self.now or job.get("jobId") in self.rung
-                or job.get("jobId") in self._fresh)
+    def pointer(self, job_id: str) -> dict | None:
+        if job_id not in self._pointers:
+            self._pointers[job_id] = self.store.get_any(self.monitor_id, job_pointer_sk(job_id))
+        return self._pointers[job_id]
 
-    def note_still_running(self, job: dict, route: dict):
-        """The lab answered 'running': the job waits POLL_BACKOFF_FIRST * 2**n seconds before the next check."""
+    def job_due(self, job: dict) -> bool:
+        """The lab is asked about a job when its bell rang, when this run just posted it, or when it is overdue (its pointer's `nextPollAt` has
+        passed). A job with no pointer yet (posted before pointers, not yet backfilled) is asked about; the pointer is written when it is not done."""
         job_id = job.get("jobId")
+        if job_id in self.rung or job_id in self._fresh:
+            return True
+        pointer = self.pointer(job_id)
+        return pointer is None or int(pointer.get("nextPollAt", 0)) <= self.now
+
+    def postpone(self, job_id: str, disc: dict):
+        """The lab answered 'not done': the job's next safety-net check waits POLL_BACKOFF_FIRST * 2**n seconds (n = checks so far), up to
+        POLL_BACKOFF_MAX. Only the small pointer row is written (and its index entry moves), never the route."""
         self.rung.discard(job_id)   # a doorbell buys one check, not a standing bypass
-        if job_id in self._fresh or job_id in self._grown:
+        if job_id in self._fresh or job_id in self._postponed:
             return
-        checks = int(job.get("pollBackoffs", 0))
-        job["nextPollAt"] = int(self.now + min(POLL_BACKOFF_FIRST * 2 ** min(checks, 32), POLL_BACKOFF_MAX))
-        job["pollBackoffs"] = checks + 1
-        self._grown.add(job_id)
-        self.save(route)
+        checks = int((self.pointer(job_id) or {}).get("pollBackoffs", 0))
+        due = int(self.now + min(POLL_BACKOFF_FIRST * 2 ** min(checks, 32), POLL_BACKOFF_MAX))
+        self._pointers[job_id] = job_pointer(self.monitor_id, job_id, disc, self.now, due, checks + 1)
+        self.store.put_any(self.monitor_id, self._pointers[job_id])
+        self._postponed.add(job_id)
+
+    def clear_poll(self, job_id: str, disc: dict):
+        """The route no longer waits for the job: its pointer stays (a late bell answers `settled`) but leaves the due index."""
+        if "gsi1pk" in (self.pointer(job_id) or {}):
+            self._pointers[job_id] = job_pointer(self.monitor_id, job_id, disc, self.now)
+            self.store.put_any(self.monitor_id, self._pointers[job_id])
+
+    def settle_pointers(self, disc: dict, route: dict, before: set, fresh_before: set):
+        """After a route was worked on: jobs it stopped waiting for leave the due index; jobs the lab said are not done move out in it."""
+        open_now = route_job_ids(route) if not route.get("final") else set()   # a finished route is no longer in the collected partition: nothing asks about its jobs
+        for job_id in (before | (self._fresh - fresh_before)) - open_now:
+            self.clear_poll(job_id, disc)
+        for job_id in open_now & self._still_running:
+            self.postpone(job_id, disc)
+        self._still_running -= open_now
 
     @staticmethod
     def job_done(job: dict):
@@ -1484,14 +1588,26 @@ class Router:
         return self._contexts[key]
 
     def get_route(self, disc: dict) -> dict:
-        return self.store.get_any(self.monitor_id, route_key(disc)) or new_route(self.monitor_id, disc)
+        row = self.store.get_any(self.monitor_id, route_key(disc))
+        if row is None:
+            return new_route(self.monitor_id, disc)
+        self._persisted[row["sk"]] = row_digest(row)
+        return row
 
-    def save(self, route: dict):
+    def save(self, route: dict, force: bool = False):
+        """Writes the route unless it is the row as it was read or last written: a poll that learned nothing costs no write (a route is about 36 KB,
+        so a write is 36 write units). The comparison is a digest, never a copy. `force` is for the writes that record a job BEFORE it is sent."""
+        digest = row_digest(route)
+        if not force and self._persisted.get(route["sk"]) == digest:
+            return
         self.store.put_any(self.monitor_id, route)
+        self._persisted[route["sk"]] = digest
 
     def point_at(self, job_id: str, disc: dict):
-        """After the route records the job: the pointer a Decision Ready doorbell finds the route by. Written second, so a job is never lost to it."""
-        self.store.put_any(self.monitor_id, job_pointer(self.monitor_id, job_id, disc, self.now))
+        """After the route records the job: the pointer a Decision Ready doorbell finds the route by, and the safety-net collect finds an overdue
+        job by (due DECISION_OVERDUE_SECONDS after it was posted). Written second, so a job is never lost to it."""
+        self._pointers[job_id] = job_pointer(self.monitor_id, job_id, disc, self.now, self.now + DECISION_OVERDUE_SECONDS)
+        self.store.put_any(self.monitor_id, self._pointers[job_id])
 
     @contextlib.contextmanager
     def route_claim(self, disc: dict):
@@ -1977,7 +2093,7 @@ class Router:
                 todo.append(publication)
         if todo:
             self.enrichment_for(disc, route)   # curation BEFORE the decision: capture, summary, GROBID; raises EnrichmentPending
-        running = False
+        running, ended = False, {}
         for publication in self.decide_combined(todo, disc, route, item_id):
             pub_id = publication["publicationId"]
             try:
@@ -1988,11 +2104,16 @@ class Router:
             except JobRunning:
                 running = True   # post the story's other bindings now; all of them are collected together
                 continue
+            except JobEnded as error:
+                ended[pub_id] = error.code   # a held monitor's job the lab ended: the other bindings are still settled
+                continue
             self.note_ready(pub_id)
         if running:
             raise JobRunning()
         active = self.active_publications or self.config["publications"]
         if not any(jobs.get(p["publicationId"], {}).get("checked") for p in active):
+            if ended:
+                raise ItemRefused(f"the lab ended the job posted for this story: {', '.join(sorted(set(ended.values())))}")
             raise AllBindingsNotReady()
         checked = {pid: jobs[pid]["checked"] for pid in (p["publicationId"] for p in active)
                    if jobs.get(pid, {}).get("checked")}
@@ -2025,6 +2146,9 @@ class Router:
                                                  "recordedAt": _iso(self.now)})
         return checked
 
+    def ended_record(self, code: str) -> dict:
+        return {"code": code, "at": _iso(self.now)}
+
     def posted_under(self) -> dict:
         """The run and binding revision a job is being posted under, stored with it."""
         cyclotron = self.config["cyclotron"]
@@ -2055,7 +2179,7 @@ class Router:
             stored = route["combinedJob"] = {"requestId": built["body"]["requestId"], "postedAt": int(self.now),
                                              "publications": list(built["body"]["payload"]["bindings"]),
                                              "via": VIA_DECISIONS, **self.posted_under()}
-            self.save(route)   # recorded BEFORE sending: an interrupted run must not POST again
+            self.save(route, force=True)   # recorded BEFORE sending: an interrupted run must not POST again
             self.posted.append(sent := {"requestId": stored["requestId"], "jobId": None, "sourceId": disc["sourceId"]})
             try:
                 job_id, response = self.cyclotron.post_combined(built["body"])
@@ -2090,7 +2214,7 @@ class Router:
             try:
                 response = self.cyclotron.poll_combined(stored["jobId"], wait=not self.nowait)
             except JobRunning:
-                self.note_still_running(stored, route)
+                self._still_running.add(stored["jobId"])
                 raise
             except BindingNotReady:
                 del route["combinedJob"]   # a pending output in the set: the per-publication path finds out which
@@ -2102,7 +2226,12 @@ class Router:
                 if reposted:
                     raise ItemInvalid("lab does not know the job posted for this story (404 after a re-post)")
                 return self.decide_combined(todo, disc, route, item_id, True)
-            except JobFailed:
+            except JobFailed as failed:
+                if self.settle_only:
+                    # a held monitor posts nothing, so the job cannot be re-posted: it is recorded as ended, once, and the story is refused with the lab's code
+                    stored["ended"] = self.ended_record(failed.code)
+                    self.save(route)
+                    raise ItemRefused(f"the lab ended the job posted for this story: {failed.code}")
                 del route["combinedJob"]   # the job ended failed: re-post once under a new id
                 route["attempt"] = int(route.get("attempt", 0)) + 1
                 self.save(route)
@@ -2154,6 +2283,8 @@ class Router:
         job = jobs.get(pub_id)
         if job and job.get("checked"):
             return   # already decided under an earlier request id; the shared decision is cached
+        if job and job.get("ended"):
+            raise JobEnded(job["ended"]["code"])   # the lab ended it and this monitor cannot re-post it: recorded once, never asked again
         # a stored job is polled by its jobId whatever request id or run it was posted under
         if job and not job.get("jobId"):
             raise ItemUncertain("an earlier POST had no recorded answer")
@@ -2165,7 +2296,7 @@ class Router:
                 raise NotPosting()
             jobs[pub_id] = {"requestId": built["body"]["requestId"], "postedAt": int(self.now),
                             "via": VIA_PUBLICATION, **self.posted_under()}
-            self.save(route)   # recorded BEFORE sending: an interrupted run must not POST again
+            self.save(route, force=True)   # recorded BEFORE sending: an interrupted run must not POST again
             self.posted.append(sent := {"requestId": jobs[pub_id]["requestId"], "jobId": None, "sourceId": disc["sourceId"]})
             try:
                 job_id, immediate = self.cyclotron.post(pub_id, built["body"])
@@ -2192,6 +2323,10 @@ class Router:
                 jobs[pub_id]["checked"] = self.check_decision(immediate, publication, item_id)
                 self.save(route)
                 return
+        if self.settle_only and jobs[pub_id].get("jobId") in self._ended_jobs:
+            jobs[pub_id]["ended"] = self.ended_record(self._ended_jobs[jobs[pub_id]["jobId"]])   # another binding of the same combined job just learned it ended
+            self.save(route)
+            raise JobEnded(jobs[pub_id]["ended"]["code"])
         if not self.job_due(jobs[pub_id]):
             raise JobRunning()   # still inside its own backoff: no call to the lab
         try:
@@ -2201,7 +2336,7 @@ class Router:
             else:
                 response = self.cyclotron.poll(pub_id, jobs[pub_id]["jobId"], wait=not self.nowait)
         except JobRunning:
-            self.note_still_running(jobs[pub_id], route)
+            self._still_running.add(jobs[pub_id]["jobId"])
             raise
         except BindingNotReady:
             del jobs[pub_id]   # nothing ran at the provider; the park decides when to ask again
@@ -2213,7 +2348,12 @@ class Router:
             if reposted:
                 raise ItemInvalid("lab does not know the job posted for this publication (404 after a re-post)")
             return self.decide_binding(publication, disc, route, item_id, True)
-        except JobFailed:
+        except JobFailed as failed:
+            if self.settle_only:
+                self._ended_jobs[jobs[pub_id]["jobId"]] = failed.code
+                jobs[pub_id]["ended"] = self.ended_record(failed.code)   # kept on the route: what the lab said, recorded once
+                self.save(route)
+                raise JobEnded(failed.code)
             del jobs[pub_id]   # the job ended failed: re-post once under a new id
             route["attempt"] = int(route.get("attempt", 0)) + 1
             self.save(route)
@@ -2482,6 +2622,7 @@ class Router:
         """Returns AWAITING when the story's job is still running (its job stays recorded for the collector)."""
         route = self.get_route(disc)
         original_active_publications = self.active_publications
+        before, fresh_before = route_job_ids(route), set(self._fresh)
         try:
             validate_email_discovery_scope(disc, self.config)
             if is_prediction_request(disc):
@@ -2542,11 +2683,13 @@ class Router:
         except ItemUncertain as error:
             self.finish(disc, route, "uncertain", str(error))
         except ItemRetryLater as error:
+            self._still_running |= route_job_ids(route)   # the lab answered something that may clear: its jobs wait before they are asked about again
             self.back_off(route, str(error))
         except ItemInvalid as error:
             self.finish(disc, route, "error", str(error))
         finally:
             self.active_publications = original_active_publications
+            self.settle_pointers(disc, route, before, fresh_before)
 
     def prefetch_prediction_reads(self, candidates: list[dict]) -> None:
         """Read the Reference of every prediction request in the pass, and the relations of those that may need a decision copied, 25 to a request,
@@ -2728,44 +2871,46 @@ class Router:
         return awaiting
 
     def collect(self) -> dict:
-        """The collector task: poll the stored jobs, deliver the finished ones, post nothing."""
+        """The safety-net collector task: ask the lab about the jobs that are overdue (their pointer's `nextPollAt` has passed), deliver the finished
+        ones, post nothing. The Decision Ready doorbell delivers a decision the moment it is ready; this finds the ones whose bell never came. The overdue
+        jobs are read from the due index (a range read that costs what is due, not what waits), one question each; a job still running is pushed out,
+        twice as far each time, on its pointer row (see `postpone`), so a stuck job costs O(log t) questions and no write of its route."""
         if self.config["mode"] != "live" or self.config.get("cyclotron") is None:   # a held monitor with a cyclotron block settles what it posted
             return {"status": "complete", "stoppedBy": None, "errors": [], "waitingForClassifier": []}
         if self.lab_paused():
             return self.paused_result()
         self.nowait, self.post_allowed = True, False
         errors: list = []
-        pending = []
-        for disc in self.store.query_partition(gsi_partition(self.monitor_id, PARTITION_COLLECTED)):
-            route = self.store.get_any(self.monitor_id, route_key(disc)) or {}
-            if (route.get("combinedJob") or {}).get("jobId") or any(
-                    job.get("jobId") and not job.get("checked") for job in (route.get("jobs") or {}).values()):
-                pending.append((oldest_posted_at(route), disc))
-        pending = [disc for _, disc in sorted(pending, key=lambda pair: pair[0])]   # oldest job first; the first 429 ends the pass
+        pending, routes = [], set()
+        for pointer in self.store.due_job_pointers(self.monitor_id, self.now):   # the longest overdue first; the first 429 ends the pass
+            if pointer["routeSk"] in routes:
+                continue   # a story with several overdue jobs is looked at once
+            routes.add(pointer["routeSk"])
+            disc = self.store.get_any(self.monitor_id, f"DISC#{pointer['sourceId']}#{int(pointer['revision']):06d}")
+            if disc is not None and disc.get("gsi1pk") == gsi_partition(self.monitor_id, PARTITION_COLLECTED):
+                pending.append(disc)
+            else:
+                self._pointers[pointer["jobId"]] = pointer
+                self.clear_poll(pointer["jobId"], pointer)   # the story is finished (or gone): nothing waits for this job, so it leaves the index
         self.counts["examined"] = len(pending)
         request_meter.add_units(len(pending))
-        status, stopped = "complete", None
+        status, stopped, still = "complete", None, 0
         try:
-            # one pass first, so jobs that finished while nobody was looking are delivered without waiting
-            still = []
             for index, disc in enumerate(pending):
                 if self.time_left() < MIN_REMAINING_SECONDS:
                     status, stopped = "stopped", "time_budget"
-                    still += pending[index:]
+                    still += len(pending) - index
                     break
                 try:
-                    if self.claimed_live(disc) == AWAITING:
-                        still.append(disc)
+                    still += self.claimed_live(disc) == AWAITING
                 except StopSweep:
                     raise
                 except Exception as error:
                     errors.append({"sourceId": disc.get("sourceId"), "message": short(error)})
                     self.counts["error"] += 1
-            if still and stopped is None:
-                still = self.collect_jobs(still, errors)
         except StopSweep as stop:
             return {"status": "stopped", "stoppedBy": stop.code, "errors": self.with_lab_errors(errors), "waitingForClassifier": []}
-        self.counts["awaiting"] = len(still)
+        self.counts["awaiting"] = still
         if errors and status == "complete":
             status = "partial"
         if still and stopped is None:
@@ -3143,16 +3288,10 @@ class Router:
         return {k: v for k, v in row.items() if k not in ("gsi1pk", "gsi1sk")} | {"feedback": state}
 
 
-def oldest_posted_at(route: dict) -> int:
-    posted = [int(job.get("postedAt", 0)) for job in [route.get("combinedJob") or {}, *(route.get("jobs") or {}).values()]
-              if job.get("jobId") and not job.get("checked")]
-    return min(posted) if posted else 0
-
-
-def reopen_stale_finals(store, monitor_id: str) -> int:
+def reopen_stale_finals(store, monitor_id: str, now: float) -> int:
     """One-off recovery for stories an old pending-age limit finalized as errors while the lab still held their jobs.
     Their stored jobs are kept; `final` is removed and the discovery returns to the collected partition, where the
-    collector polls the jobs again. Returns how many routes were reopened."""
+    collector polls the jobs again (their pointers go back into the due index). Returns how many routes were reopened."""
     reopened = 0
     for route in store.query_prefix(monitor_id, "ROUTE#"):
         if (route.get("final") or {}).get("reason") != STALE_FINAL_REASON:
@@ -3165,6 +3304,7 @@ def reopen_stale_finals(store, monitor_id: str) -> int:
         disc = {k: v for k, v in disc.items() if k != "gsi1sk"} | {
             "gsi1sk": f"{disc['observedAt']}#{disc['sourceId']}#{int(disc['revision']):06d}"}
         set_routing(store, monitor_id, disc, PARTITION_COLLECTED, PARTITION_COLLECTED)
+        index_route_jobs(store, monitor_id, disc, route, now)
         reopened += 1
     return reopened
 
@@ -3369,7 +3509,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         return {"monitorId": monitor_id, "runId": run_id, "status": "locked"}
     try:
         if task == "reopen-stale-finals":
-            return {"monitorId": monitor_id, "runId": run_id, "status": "complete", "reopened": reopen_stale_finals(store, monitor_id)}
+            return {"monitorId": monitor_id, "runId": run_id, "status": "complete", "reopened": reopen_stale_finals(store, monitor_id, now)}
         if task == "backfill-job-pointers":
             return {"monitorId": monitor_id, "runId": run_id, "status": "complete", **backfill_job_pointers(store, monitor_id, now)}
         if cyclotron is None and config["mode"] == "live" and config.get("cyclotron") is not None:
@@ -3400,6 +3540,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         if task == "research-assignments" and not any(row.get(key) for row in research_assignments.values() for key in ("ran", "failed", "expired", "leftOpen")) \
                 and not any(row.get("status") == "failed" for row in research_assignments.values()):
             return result   # an idle tick (nothing to run) writes no receipt: it would be 288 rows a day for each publication
+        if task == "collect" and result["status"] == "complete" and not any(router.counts.values()) and not result["errors"]:
+            return result   # a collect with no overdue job found nothing and changed nothing: it writes no receipt (the log line above still says so)
         store.put_receipt(monitor_id, {
             "pk": pk(monitor_id), "sk": f"ROUTERUN#{result['startedAt']}#{run_id}", "runId": run_id,
             "startedAt": result["startedAt"], "mode": config["mode"], "status": result["status"],

@@ -129,17 +129,44 @@ def _title_and_summary(text: str) -> tuple[str, str]:
     return title, " ".join(paragraph)
 
 
-def guide_topics() -> list[dict]:
+def _guide_verbs(text: str) -> list[Verb]:
+    """The grammar verbs a guide's examples run: each line of its code blocks that starts with ``papyrus``, read by the longest command path it begins with."""
+    found: list[Verb] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("```"):
+            inside = not inside
+        elif inside and line.startswith("papyrus "):
+            words = [word for word in line.split()[1:] if not word.startswith("-")]
+            verb = next((BY_PATH[tuple(words[:size])] for size in (3, 2, 1) if tuple(words[:size]) in BY_PATH), None)
+            if verb is not None and verb not in found:
+                found.append(verb)
+    return found
+
+
+def _offered(text: str, runnable: Callable[[Verb], bool] | None) -> bool:
+    """A guide is offered where the site runs at least one command it teaches, so the guides a site lists follow the commands it lists. A guide that names no command is
+    always offered. ``runnable`` is None where every command is (the command line)."""
+    if runnable is None:
+        return True
+    verbs = _guide_verbs(text)
+    return not verbs or any(runnable(verb) for verb in verbs)
+
+
+def guide_topics(runnable: Callable[[Verb], bool] | None = None) -> list[dict]:
     topics = []
     for name, text in sorted(_guide_files().items()):
-        title, summary = _title_and_summary(text)
-        topics.append({"name": name, "title": title, "summary": summary})
+        if _offered(text, runnable):
+            title, summary = _title_and_summary(text)
+            topics.append({"name": name, "title": title, "summary": summary})
     return topics
 
 
-def guide_topic(name: str) -> dict:
+def guide_topic(name: str, runnable: Callable[[Verb], bool] | None = None) -> dict:
     files = _guide_files()
     if name not in files:
         close = difflib.get_close_matches(name, list(files), n=1, cutoff=0.6)
         raise CommandLineError("unknown_topic", f"No guide named '{name}'.{f' Did you mean {chr(39)}{close[0]}{chr(39)}?' if close else ''}", "papyrus guide --list")
+    if not _offered(files[name], runnable):
+        raise CommandLineError("unavailable", f"The guide '{name}' teaches commands this site does not offer.", "papyrus guide --list")
     return {"topic": name, "title": _title_and_summary(files[name])[0], "text": files[name]}

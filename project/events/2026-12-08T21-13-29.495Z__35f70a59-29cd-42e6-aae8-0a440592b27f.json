@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "35f70a59-29cd-42e6-aae8-0a440592b27f",
+  "issue_id": "PPY-ca5d858f-c197-441b-9bae-cd4b8a3631dc",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T21:13:29.495Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Cut the time from a merged fix to live on Machines on Machines",
+    "description": "A one-line fix took about an hour to reach MoM on 2026-12-08. Done: release chains wait only for required checks; #2242 reuses green tests; #2241 caches pip bundles; #2245 renders only when render code changed; #2246 adds backend-synth and bump auto-merge; MoM ruleset 29050597 requires ci. Remaining: MoM #445 and #447 after the next bump; add synth to the MoM ruleset when #447 lands; measure the next releases against the 60-minute baseline. No larger build instances (Ryan: we can't spend a lot more on builds).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -6,6 +6,7 @@ from behave import given, then, when
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"))
 import test_monitoring_router as tr  # noqa: E402
+import test_monitoring_collector_settles as ts  # noqa: E402
 
 
 def _posted_then_held(context):
@@ -22,7 +23,7 @@ def step_posted_then_held(context):
 
 @when("the held monitor's collect task runs after the lab has answered")
 def step_collect(context):
-    context.result = tr.run_with(context.table_, context.store, context.cyclotron, now=2300, deliver=context.delivery, task="collect")
+    context.result = tr.run_with(context.table_, context.store, context.cyclotron, now=tr.LATE + 200, deliver=context.delivery, task="collect")
 
 
 @then("every story the monitor posted is delivered as a Reference to every publication")
@@ -178,3 +179,75 @@ def step_held_feedback_off(context):
 @then("validation refuses the config")
 def step_refused(context):
     assert context.refused is True
+
+
+@given("a held monitor with combined jobs on two stories and per-publication jobs on the third")
+def step_held_mixed(context):
+    context.table_ = tr.collected_table(tr.FEED)
+    context.store, context.cyclotron = ts.held_with_two_kinds_of_job(context.table_)
+
+
+@given("the lab has ended every one of those jobs")
+def step_ended(context):
+    context.cyclotron.combined_poll_override = ts.RECONCILE
+    context.cyclotron.poll_override = {pub: ts.REFUSED for pub in tr.PUBS}
+
+
+@when("the held monitor's collect task runs once the jobs are overdue")
+def step_collect_overdue(context):
+    context.result = tr.run_with(context.table_, context.store, context.cyclotron, now=tr.LATE, task="collect")
+
+
+@given("the held monitor's collect task has run once the jobs were overdue")
+def step_collected_once(context):
+    step_collect_overdue(context)
+    ts.clear_calls(context.cyclotron)
+
+
+@when("the held monitor's collect task runs again a day later")
+def step_collect_later(context):
+    context.result = tr.run_with(context.table_, context.store, context.cyclotron, now=tr.LATE + 86400, task="collect")
+
+
+@then("each of the three stories ended refused with the lab's code")
+def step_refused(context):
+    codes = {n: ts.route_of(context.table_, n)["final"] for n in (101, 102, 103)}
+    assert {c["routing"] for c in codes.values()} == {"refused"}
+    assert "reconciliation_required" in codes[101]["reason"] and "source_refused" in codes[102]["reason"] and "reconciliation_required" in codes[103]["reason"]
+    assert set(tr.routing_of(context.table_).values()) == {"refused"}
+
+
+@then("the ended jobs stay on the stories with that code")
+def step_ended_stay(context):
+    assert ts.route_of(context.table_, 101)["combinedJob"]["ended"]["code"] == "reconciliation_required"
+    assert {job["ended"]["code"] for job in ts.route_of(context.table_, 102)["jobs"].values()} == {"source_refused"}
+
+
+@then("the run summary counts three refused stories")
+def step_summary(context):
+    assert context.result["counts"]["refused"] == 3 and context.result["counts"]["examined"] == 3
+
+
+@given("a monitor that posted three Cyclotron jobs and the lab has ended them as failed")
+def step_live_ended(context):
+    context.table_ = tr.collected_table(tr.FEED)
+    context.store, context.cyclotron = tr.posted_three(context.table_)
+    context.cyclotron.combined_poll_override = (409, {"status": "failed", "code": "provider_failed"})
+
+
+@when("the collect task runs once the jobs are overdue")
+def step_live_collect(context):
+    context.result = tr.run_with(context.table_, context.store, context.cyclotron, now=tr.LATE, task="collect")
+    ts.clear_calls(context.cyclotron)
+
+
+@then("every story has dropped its job and counted the attempt")
+def step_dropped(context):
+    assert all("combinedJob" not in ts.route_of(context.table_, n) and ts.route_of(context.table_, n)["attempt"] == 1 for n in (101, 102, 103))
+    assert context.result["counts"]["refused"] == 0 and set(tr.routing_of(context.table_).values()) == {"collected"}
+
+
+@then("the collect task runs again and the lab is not asked")
+def step_not_asked(context):
+    tr.run_with(context.table_, context.store, context.cyclotron, now=tr.LATE + 120, task="collect")
+    assert ts.lab_asks(context.cyclotron) == 0

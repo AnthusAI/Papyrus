@@ -100,13 +100,13 @@ class Server(StaffNavigation):
         return self
 
 
-OVERVIEW = {"state": "ready", "rows": [{"title": "Editing", "runs": [{"runId": "r1"}]}]}
+OVERVIEW = {"state": "ready", "attention": [], "rows": [{"title": "Editing", "runs": [{"runId": "r1"}]}]}
 
 
 def test_today_strips_runs_unless_asked():
     staff = Server(OVERVIEW).make()
-    assert staff.today(None) == {"state": "ready", "rows": [{"title": "Editing"}]}
-    assert staff.today(None, runs=True) == OVERVIEW
+    assert staff.today(None) == {"state": "ready", "attention": [], "attentionCount": 0, "rows": [{"title": "Editing"}]}
+    assert staff.today(None, runs=True) == {**OVERVIEW, "attentionCount": 0}
 
 
 def test_today_maps_forbidden_bad_request_and_unavailable():
@@ -137,3 +137,20 @@ def test_the_commands_have_no_tool_of_their_own_and_are_refused_by_name():
             configured_tool(principal, name, {}, staff=staff)
     staff.sites = (SiteEntry("alpha", "Alpha", "a.example", None, True),)
     assert mcp_tools.run_command(principal, "sites list", {}, staff=staff)["count"] == 1
+
+
+def test_today_shows_the_first_page_of_attention_and_says_how_to_read_the_rest():
+    many = {"state": "ready", "rows": [], "attention": [{"id": f"item-{number}"} for number in range(176)]}
+    first = Server(many).make().today(None)
+    assert [item["id"] for item in first["attention"]] == [f"item-{number}" for number in range(10)]
+    assert first["attentionCount"] == 176 and first["attentionNextToken"] == "10"
+    assert len(json.dumps(first)) < 2000
+    second = Server(many).make().today(None, attentionLimit=100, attentionNextToken=first["attentionNextToken"])
+    assert len(second["attention"]) == 100 and second["attention"][0]["id"] == "item-10" and second["attentionNextToken"] == "110"
+    last = Server(many).make().today(None, attentionLimit=200, attentionNextToken="110")
+    assert len(last["attention"]) == 66 and last["attentionCount"] == 176 and "attentionNextToken" not in last
+
+
+def test_today_refuses_a_next_token_it_did_not_give():
+    with pytest.raises(mcp_tools.InvalidArgument, match="attentionNextToken"):
+        Server(OVERVIEW).make().today(None, attentionNextToken="abc")

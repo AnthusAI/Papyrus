@@ -39,7 +39,10 @@ def test_tenant_declaration_and_switch_decide_the_reference_and_unkeyed_commands
         assert READS <= found and (DECISIONS | WRITES) <= found if switch else not (DECISIONS | WRITES) & found
         assert KNOWLEDGE <= found and UNKEYED_OTHERS <= found and LINKS <= found and "assignments create" in found
         return
-    assert not (KNOWLEDGE | UNKEYED_OTHERS | LINKS | {"assignments create"}) & found
+    assert "assignments create" not in found
+    # rows with no tenant key are offered on a tenant backend only where it declares that it serves one publication
+    assert ((KNOWLEDGE | UNKEYED_OTHERS | LINKS) <= found) is single
+    assert single or not (KNOWLEDGE | UNKEYED_OTHERS | LINKS) & found
     assert (READS <= found) is single and (not READS & found if not single else True)
     assert ((DECISIONS | WRITES) <= found) is (switch and single)
     assert not (DECISIONS | WRITES) & found if not (switch and single) else True
@@ -88,3 +91,12 @@ def test_a_phrase_that_is_not_a_grammar_verb_is_refused_when_a_set_is_built():
     with pytest.raises(ValueError, match="Not grammar words"):
         verb_words("stories_show")
     assert all(tuple(phrase.split()) in BY_PATH for found in hosted.ALL_SETS for phrase in found)
+
+
+def test_a_publish_request_needs_the_switch_and_a_backend_that_owns_its_rows():
+    assert "stories request-publish" in offered(request=True)
+    assert "stories request-publish" not in offered()
+    assert "stories request-publish" not in offered(tenant="t", request=True)
+    assert "stories request-publish" not in offered(tenant="t", single=False)
+    assert "stories request-publish" in offered(tenant="t", single=True, request=True)
+    assert "stories request-publish" not in offered(tenant="t", single=True)

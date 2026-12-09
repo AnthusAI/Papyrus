@@ -3,20 +3,27 @@
   "title": "Configure content item lifecycle stages per publication",
   "description": "Feature: Per-publication lifecycle stages\n  Scenario: A publication defines its own stages\n    Given a site brand that lists its own stages with keys, labels and order\n    When the newsroom Board and the Python workflow load the lifecycle\n    Then columns follow that publication's stages in order with its labels\n    And a site that configures nothing gets the default: idea, assignment, research, report, editor_select, copywriting, illustration, typesetting, published\n    And the last stage is the published stage and always the rightmost column",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-b736003f-cda9-46ff-8cf0-28edbbaf3f30",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f3eb101c-3fcd-480a-bafd-05dc61b83300",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #241 from AnthusAI/issue/configurable-stages (6a9360b18).",
+      "created_at": "2026-12-08T21:31:04.068582Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-17T22:13:18.197952Z",
-  "updated_at": "2026-10-17T22:13:18.198743Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:04.195234Z",
+  "closed_at": "2026-12-08T21:31:04.195194Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},
-  "agent": null,
   "agent_assignment": null
 }

@@ -3,17 +3,25 @@
   "title": "Phone detail sheet covers the full screen (Needs me and other bottom-sheet details)",
   "description": "",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-41134cac-0ca4-4ba0-9ad2-67a7a22aa859",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d94fd27e-3e6c-4e5a-bd4a-0a579453b0b6",
+      "author": "home",
+      "text": "Done on develop: feat: link suggestions in Needs me, and full-screen phone detail sheets (PPY-8d94e0, PPY-fb6ab4) (5cab3b6ca).",
+      "created_at": "2026-12-08T21:30:59.280536Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-02T05:03:08.901897Z",
-  "updated_at": "2026-11-02T05:03:08.901931Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:30:59.407248Z",
+  "closed_at": "2026-12-08T21:30:59.407220Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

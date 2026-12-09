@@ -5,7 +5,9 @@ Run by the reusable workflow `.github/workflows/bump-consumer.yml` from a checko
 Papyrus version published on both PyPI (`papyrus-newsroom`) and npm (`@anthusai/papyrus`), rewrites every line that pins the current version,
 refreshes both lockfiles, and opens the pull request with the release notes between the two versions. A deploy can add only one
 DynamoDB global secondary index per table, so when the jump would change more than one index on any existing table the pull request is
-opened as a draft whose body says which tables need the bump staged.
+opened as a draft whose body says which tables need the bump staged. Any other bump pull request gets auto-merge (squash) as soon as it
+is opened, so it merges when its required checks pass; a draft, or a base branch with no required checks (which would merge it before CI
+ran), is left for a person.
 
 Usage:  python3 infra/pipeline/bump_consumer.py --site SITE_DIR --papyrus PAPYRUS_CHECKOUT --base BRANCH [--ci-workflow FILE] [--dry-run]
 The Papyrus checkout needs the release tags (`v5.105.0`) and its `amplify/` tree. Environment: GH_TOKEN for `gh`, unless --dry-run.
@@ -180,6 +182,28 @@ def open_bump_branches(site: Path) -> dict[str, int]:
     return {pr["headRefName"]: pr["number"] for pr in listing if pr["headRefName"].startswith(BRANCH_PREFIX)}
 
 
+def requires_checks(site: Path, base: str) -> bool:
+    """True when the base branch makes some status check required, by a ruleset or by classic branch protection."""
+    rules = run(["gh", "api", f"repos/{{owner}}/{{repo}}/rules/branches/{base}"], site, check=False)
+    try:
+        if any(rule.get("type") == "required_status_checks" for rule in json.loads(rules or "[]")):
+            return True
+    except ValueError:
+        pass
+    protection = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/branches/{base}/protection/required_status_checks"], cwd=site, capture_output=True, text=True)
+    return protection.returncode == 0
+
+
+def enable_auto_merge(site: Path, branch: str, base: str) -> str:
+    """Turn on auto-merge (squash) for the bump pull request, and say what happened. Auto-merge waits for the base branch's required checks only."""
+    if not requires_checks(site, base):
+        return f"Auto-merge not enabled: {base} has no required status checks, so GitHub would merge the pull request before CI ran. Require the CI check on {base} to let bumps merge themselves."
+    completed = subprocess.run(["gh", "pr", "merge", branch, "--auto", "--squash"], cwd=site, capture_output=True, text=True)
+    if completed.returncode != 0:
+        return f"Auto-merge not enabled: {completed.stderr.strip() or completed.stdout.strip()} (the repository setting \"Allow auto-merge\" must be on)."
+    return f"Auto-merge (squash) enabled on {branch}; it merges when the required checks on {base} pass."
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--site", type=Path, default=Path("."))
@@ -221,6 +245,8 @@ def main() -> None:
     run(["git", "push", "origin", branch], site)
     draft = ["--draft"] if staged else []
     run(["gh", "pr", "create", "--base", args.base, "--head", branch, "--title", title, "--body", pr_body(old, new, notes, unlisted, staged), *draft], site)
+    if not draft:
+        print(enable_auto_merge(site, branch, args.base))
     if args.ci_workflow:
         run(["gh", "workflow", "run", args.ci_workflow, "--ref", branch], site)
     for superseded, number in open_bump_branches(site).items():

@@ -50,6 +50,7 @@ import {
   wakeQueueNames,
 } from "../amplify/agents/wake-queue";
 import { BOOTSTRAP_BUDGET, measureBootstrapStage } from "./bootstrap-stage-measure";
+import { resolveSiteBackendFeatureFlags } from "../amplify/site-backend-names";
 
 function stackFactory(): { createStack: (name: string) => Stack; created: Stack[] } {
   const app = new App();
@@ -449,4 +450,16 @@ assert.equal(agentTemplates.length, 1, `the second deploy has exactly one agents
 assert.equal(later.resourcesByTemplate[agentTemplates[0]], total, "the agents stack holds exactly the pieces' resources and nothing else");
 console.log(`second deploy: agents stack ${later.resourcesByTemplate[agentTemplates[0]]} resources of ${later.resources} in all (an ordinary update; the 2,500 limit is for a first deploy)`);
 console.log(`first-deploy headroom: ${BOOTSTRAP_BUDGET - firstStage} of ${BOOTSTRAP_BUDGET} resources (first stage ${firstStage}); the agent resources do not use it`);
+// A site in an account without the shared procedure runner turns agents off (features.agents false, or PAPYRUS_ENABLE_AGENTS=false): no agents stack, and so no
+// wake-queue mapping to a function the account does not have. On by default, because every existing site has the stack.
+{
+  const identity = { amplifyAppId: "app", amplifyBranch: "main", brandId: "x", productionAppId: "" } as Parameters<typeof resolveSiteBackendFeatureFlags>[2];
+  assert.equal(resolveSiteBackendFeatureFlags(undefined, {}, identity).agents, true, "agents are on unless a site turns them off");
+  assert.equal(resolveSiteBackendFeatureFlags({ agents: false }, {}, identity).agents, false, "features.agents false turns them off");
+  assert.equal(resolveSiteBackendFeatureFlags(undefined, { PAPYRUS_ENABLE_AGENTS: "false" }, identity).agents, false, "PAPYRUS_ENABLE_AGENTS=false turns them off");
+  assert.equal(resolveSiteBackendFeatureFlags({ agents: true }, { PAPYRUS_ENABLE_AGENTS: "false" }, identity).agents, true, "the site's config wins over the variable");
+  const off = measureBootstrapStage(false, { PAPYRUS_ENABLE_AGENTS: "false" });
+  assert.ok(!off.templates.some((name) => name.toLowerCase().includes(AGENTS_STACK_NAME)), "a site with agents off has no agents stack in its second deploy");
+  console.log(`agents off: no agents stack (${off.resources} resources in all)`);
+}
 console.log("agents stack tests passed");

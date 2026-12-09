@@ -273,23 +273,30 @@ def _(context):
     assert context.refusal and "editors and admins" in context.refusal
 
 
+class _Source:
+    """The rows a rebuild reads, and the corpora a deploy lists."""
+
+    def __init__(self, heads, references, corpora):
+        self.heads, self.references, self.corpora = heads, references, corpora
+
+    def list_by_index(self, name, key):
+        if name == "itemsByHeadStage":
+            return [{"id": row["id"]} for row in self.heads if row["stage"] == key]
+        return self.references if key == "knowledge-corpus-x#pending" else []
+
+    def get_records_by_id(self, model, ids):
+        return {row["id"]: row for row in self.heads if row["id"] in ids}
+
+    def list_records(self, model, *args, **kwargs):
+        return [{"id": corpus} for corpus in self.corpora]
+
+
 @given("a site whose Stories and References exist but whose search document was never built")
 def _(context):
     from papyrus_content.search_document.fakes import reference_row, story_row
 
-    site = _site(context)
-    heads = [story_row("one"), story_row("two", stage="spiked")]
-    references = [reference_row("ref-one")]
-
-    class Source:
-        def list_by_index(self, name, key):
-            if name == "itemsByHeadStage":
-                return [{"id": row["id"]} for row in heads if row["stage"] == key]
-            return references if key == "knowledge-corpus-x#pending" else []
-
-        def get_records_by_id(self, model, ids):
-            return {row["id"]: row for row in heads if row["id"] in ids}
-    context.source = Source()
+    _site(context)
+    context.source = _Source([story_row("one"), story_row("two", stage="spiked")], [reference_row("ref-one")], ["knowledge-corpus-x"])
 
 
 def _rebuild(context, dry_run):
@@ -332,3 +339,49 @@ def _(context):
 @then("only the built marker is written")
 def _(context):
     assert context.puts == [store.BUILT_KEY], context.puts
+
+
+@given("a site whose Stories exist and whose corpus does not yet")
+def _(context):
+    from papyrus_content.search_document.fakes import story_row
+
+    _site(context)
+    context.source = _Source([story_row("one"), story_row("two", stage="spiked")], [], [])
+
+
+@when("the deploy checks the search document")
+def _(context):
+    from papyrus_content.search_document.ensure import ensure_search_document
+
+    site = context.search_site
+    site.s3.puts.clear()
+    context.scheduled = []
+    context.ensure_result = ensure_search_document(site.writer, lambda task: context.scheduled.append(task) or True)
+    context.puts = list(site.s3.puts)
+
+
+@then("the build is started and nothing is written yet")
+def _(context):
+    assert context.ensure_result == {"searchDocument": "build started"} and context.scheduled and context.puts == [], (context.ensure_result, context.puts)
+
+
+@when("the started build runs")
+def _(context):
+    from papyrus_content.search_document.ensure import BUILD_TASK, build_search_document
+
+    assert context.scheduled == [{"task": BUILD_TASK}], context.scheduled
+    site = context.search_site
+    site.s3.puts.clear()
+    build_search_document(context.source, site.writer, echo=lambda line: None)
+    context.puts = list(site.s3.puts)
+
+
+@then("no build is started")
+def _(context):
+    assert context.ensure_result == {"searchDocument": "already built"} and context.scheduled == []
+
+
+@then("the document holds the Stories and the built marker")
+def _(context):
+    site = context.search_site
+    assert site.reader.built()["counts"] == {"stories": 2, "references": 0}

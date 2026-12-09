@@ -391,5 +391,10 @@ export type PapyrusSiteBackendConfig = {
     mcpRenewableStaff?: boolean;
     /** The CLI signs in on the registered Prospectus federation client (docs/cli-login.md "Which client"). Off unless true or PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT=true. */
     cliOnFederationClient?: boolean;
+    /**
+     * The always-on agents stack (amplify/agents/stack.ts). On unless false or PAPYRUS_ENABLE_AGENTS=false: the one feature on by default, because every
+     * existing site has the stack. A site in an account without the shared procedure runner sets false; its agent definitions still apply, and none can wake.
+     */
+    agents?: boolean;
   };
 };

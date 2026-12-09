@@ -99,3 +99,20 @@ def test_check_wake_goes_on_only_for_the_time_the_record_still_waits_for() -> No
     assert fu.check_wake(key, {})["waiting"] is False and fu.check_wake(key, None)["waiting"] is False
     with pytest.raises(fu.FollowUpError):
         fu.due_time_of("deliver|schedule|2026-11-17T09:00:00Z")
+
+
+SITE = {"PAPYRUS_AGENT_PUBLICATION_ID": "machines-on-machines", "PAPYRUS_AWS_ACCOUNT_ID": "111122223333", "AWS_REGION": "us-east-1",
+        "PAPYRUS_TENANT_ID": "machines-on-machines", "PAPYRUS_SITE_BUCKET": "site-bucket"}
+
+
+def test_a_wake_carries_the_sites_public_address_so_a_scheduled_run_can_link_to_a_story() -> None:
+    _, base = fu.site_follow_ups({**SITE, "SITE_ORIGIN": "https://machines-on-machines.anth.us"}, appsync_endpoint="https://api.example/graphql",
+                                 procedure_key="deliver_due", actor_label="Papyrus", needed_for="a Delivery's release time", client=object())
+    assert base["siteOrigin"] == "https://machines-on-machines.anth.us"
+
+
+@pytest.mark.parametrize("origin", ["", "http://machines-on-machines.anth.us", "https://machines-on-machines.anth.us/path", "https://a.example?x=1"])
+def test_only_a_plain_https_origin_is_carried(origin: str) -> None:
+    _, base = fu.site_follow_ups({**SITE, "SITE_ORIGIN": origin}, appsync_endpoint="https://api.example/graphql", procedure_key="deliver_due",
+                                 actor_label="Papyrus", needed_for="a Delivery's release time", client=object())
+    assert "siteOrigin" not in base

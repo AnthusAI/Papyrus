@@ -3,7 +3,8 @@ Feature: A Delivery under soft review posts by itself at its scheduled time
   that schedule, or I might not. This needs to be configurable, since many sites will require human approval before posting."
 
   A Delivery is drafted with an edit window (the editWindows setting): it may go at its release time and locks for the send at its lock time. Its earliest
-  pending time has a follow-up timer. When the timer fires, the runner starts the engine's procedure deliver_due with no adopted agent; only the site's pause
+  pending time has a follow-up timer, whose wake carries the site's public address so the run can check the Story's link. When the timer fires, the runner
+  starts the engine's procedure deliver_due with no adopted agent; only the site's pause
   stops it. The run reads the Delivery again, raises the lock when its time has come and sends what is due through the announce agent's own deliver steps, with
   their guards. Under soft review a Delivery nobody acted on is approved by the policy and posts; a person's edit before the lock is what posts; a person's stop
   before the lock means nothing posts. Under hard review the lock time with no approval raises one flag for a person and posts nothing.

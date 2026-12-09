@@ -249,7 +249,7 @@ def fails_with(context, code):
 @then('the CLI error says "{text}" and shows the usage line of today')
 def error_with_usage(context, text):
     err = context.grammar_cli.err
-    assert text in err and "Usage: papyrus today [--day VALUE] [--time-zone VALUE] [--runs]" in err, err
+    assert text in err and "Usage: papyrus today [--day VALUE] [--time-zone VALUE] [--runs] [--attention-limit N] [--attention-next-token VALUE]" in err, err
 
 
 @then('the CLI error says "{text}"')

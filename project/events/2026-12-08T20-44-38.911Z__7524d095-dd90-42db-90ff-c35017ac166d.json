@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "7524d095-dd90-42db-90ff-c35017ac166d",
+  "issue_id": "PPY-ae8c0a89-a033-4eee-ad8c-4af6229a1128",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T20:44:38.911Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "knowledge, assignments, and reviews groups are unavailable on papyrus-mom (and guide --list still advertises them)",
+    "description": "## User impact\nDuring live acceptance testing on `papyrus-mom`:\n- `papyrus knowledge --help` → `{\"ok\": false, \"error\": {\"code\": \"unavailable\", \"message\": \"papyrus knowledge is not available on this site.\"}}`\n- `papyrus assignments --help` → `unavailable`\n- `papyrus reviews --help` → `unavailable`\n- `stories link-concept`, `stories link-reference`, and `stories request-publish` are also absent from `stories --help`.\n- Meanwhile, `papyrus guide --list` still advertises `curate-knowledge` and `answer-reviews`.\n\n## Expected behavior (Product / User acceptance)\n1. Enable `knowledge`, `assignments`, `reviews`, and story linking/publish-request commands on `papyrus-mom` (check whether `PAPYRUS_TENANT_ID` or an opt-in env flag is hiding them on single-tenant MoM).\n2. Keep `guide --list` consistent with what is actually enabled on the connected site (or clearly note site availability).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": [
+      "mcp"
+    ]
+  }
+}

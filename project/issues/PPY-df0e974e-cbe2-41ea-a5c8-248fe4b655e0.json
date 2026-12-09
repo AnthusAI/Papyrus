@@ -1,0 +1,30 @@
+{
+  "id": "PPY-df0e974e-cbe2-41ea-a5c8-248fe4b655e0",
+  "title": "MoM search document not built yet: stories list/search and references list/search all return unavailable",
+  "description": "## User impact\nOn `papyrus-mom`, `stories list`, `stories search`, `references list`, and `references search` all return:\n\n`{\"ok\": false, \"error\": {\"code\": \"unavailable\", \"message\": \"Search is not built on this site yet; an operator runs papyrus system search-document rebuild --write.\"}}`\n\nAgents cannot browse or search Stories or References on MoM until the S3 search document is built.\n\n## Expected behavior (Product / User acceptance)\n1. Run `papyrus system search-document rebuild --write` for MoM so `stories list/search` and `references list/search` work live immediately.\n2. Ensure the search document is built/backfilled automatically on deploy (or on first setup) so a newly deployed site is never left unsearchable.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "06e6185b-cdf2-4505-9595-b537f28374b8",
+      "author": "home",
+      "text": "Fix (automatic build after deploy): https://github.com/AnthusAI/Papyrus/pull/2257",
+      "created_at": "2026-12-08T21:12:59.991157Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-08T20:44:38.709608Z",
+  "updated_at": "2026-12-08T21:45:51.304644Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

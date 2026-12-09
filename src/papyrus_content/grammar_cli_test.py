@@ -90,7 +90,7 @@ def test_group_and_command_help_use_the_cli_surface_wording():
     status, out, _ = run("sites", "--help")
     assert status == 0 and "list  [read]" in out
     status, out, _ = run("today", "--help")
-    assert out.splitlines()[0] == "papyrus today [--day VALUE] [--time-zone VALUE] [--runs]"
+    assert out.splitlines()[0] == "papyrus today [--day VALUE] [--time-zone VALUE] [--runs] [--attention-limit N] [--attention-next-token VALUE]"
     assert out.splitlines()[1] == "[read] Reads only. Lane: editorial."
     assert "Run with papyrus." not in out and "--time-zone" in out
     assert "Papyrus: one command per call" not in run("help")[1]
@@ -126,7 +126,7 @@ def test_json_prints_the_same_envelope_as_the_papyrus_tool():
     assert status == 0
     staff = mcp_tools.StaffReads(Client())
     tool = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "today"}, staff=staff)
-    assert json.loads(out) == tool == {"ok": True, "result": {**OVERVIEW, "rows": [{k: v for k, v in OVERVIEW["rows"][0].items() if k != "runs"}]}}
+    assert json.loads(out) == tool == {"ok": True, "result": {**OVERVIEW, "attentionCount": 0, "rows": [{k: v for k, v in OVERVIEW["rows"][0].items() if k != "runs"}]}}
     status, out, _ = run("help", "--json")
     assert json.loads(out)["result"]["text"].startswith("Papyrus: one command per line")
     assert "topics" in json.loads(run("guide", "--json")[1])["result"]
@@ -278,7 +278,7 @@ def test_cli_flags_are_accepted_on_the_cli_only(monkeypatch):
 def test_an_optional_variadic_positional_is_bracketed_and_may_be_left_out(monkeypatch):
     verb = dataclasses.replace(BY_PATH[("today",)], positionals=(Positional("day", "when", variadic=True),))
     with_verb(monkeypatch, verb)
-    assert usage_line(verb) == "papyrus today [<when...>] [--time-zone VALUE] [--runs]"
+    assert usage_line(verb) == "papyrus today [<when...>] [--time-zone VALUE] [--runs] [--attention-limit N] [--attention-next-token VALUE]"
     assert parse_command(["today"]).arguments == {}
     assert parse_command(["today", "2026-12-07"]).arguments == {"day": "2026-12-07"}
 
