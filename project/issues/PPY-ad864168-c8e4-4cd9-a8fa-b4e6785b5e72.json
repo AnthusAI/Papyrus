@@ -63,10 +63,34 @@
         "model": "GPT-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "517d7a74-5b3a-4f64-bb6d-60264db7199b",
+      "author": "ryan",
+      "text": "Ryan selected The interview still gave you away for the production publishing check and delegated the editorial edit. Planning one body-copy clarification on the limits of the six matches.",
+      "created_at": "2026-12-09T01:49:12.784235Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "87e73cd8-4123-495e-afe3-72d9b1d3639c",
+      "author": "ryan",
+      "text": "First real production edit passed. The interview still gave you away published as public version 7 (authoring v10, event a48809c0-6aab-4d46-acb4-f183d4cf6460). Citation check passed for five passages and four sources. Verified canonical public HTML preserves November 12 and shows Updated, a collapsed revision, before version 6 and after version 7, and Interactive AI / OpenAI / Codex / GPT-6.2 Sol with model version unavailable. This exercised a body edit. Independent production metadata, media, correction and suppression cases were outside this article edit.",
+      "created_at": "2026-12-09T01:57:17.431013Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-08T17:22:42.941662Z",
-  "updated_at": "2026-12-09T01:44:28.906027Z",
+  "updated_at": "2026-12-09T01:57:17.431578Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
