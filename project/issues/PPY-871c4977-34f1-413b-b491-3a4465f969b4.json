@@ -10,9 +10,17 @@
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a4898f25-e992-4ffc-83d3-5bdead8912f5",
+      "author": "home",
+      "text": "PR 2343 on AnthusAI/Papyrus: implemented and tested; left in_progress until merged.",
+      "created_at": "2026-12-09T15:59:16.097604Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:52:02.700878Z",
-  "updated_at": "2026-12-09T15:52:42.344940Z",
+  "updated_at": "2026-12-09T15:59:16.097861Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
