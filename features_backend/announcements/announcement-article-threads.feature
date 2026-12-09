@@ -97,6 +97,30 @@ Feature: An Article is announced on X as an illustrated thread, and a Post keeps
     When a person checks turning threads and announcements On
     Then the settings are refused saying "cannot post a thread yet"
 
+  Scenario: The X status reports what the Caducus in the function that serves it can do, and 0.7.0 posts threads
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the function that serves the X status carries Caducus 0.7.0
+    When the X status is served
+    Then the X status reports that Articles can be announced as threads: yes
+    When a person checks turning threads and announcements On
+    Then the check passes with Articles announced as threads and announcements On
+
+  Scenario: A sender without thread support is reported as not supporting them
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the function that serves the X status carries a Caducus that cannot post a thread
+    When the X status is served
+    Then the X status reports that Articles can be announced as threads: no
+    When a person checks turning threads and announcements On
+    Then the settings are refused saying "cannot post a thread yet"
+
+  Scenario: A function that serves the X status without Caducus does not guess that threads work
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the function that serves the X status carries no Caducus
+    When the X status is served
+    Then the X status reports that Articles can be announced as threads: no
+    When a person checks turning threads and announcements On
+    Then the settings are refused saying "cannot post a thread yet"
+
   Scenario: On hands Caducus the whole thread once, with the pictures checked at the handoff
     Given the site announces Articles and Posts rated 5 stars as threads, with announcements On
     And the model drafts a thread with a text-only summary after the first picture
