@@ -402,6 +402,20 @@ function oacStatements(template: Template) {
   template.resourceCountIs("AWS::Route53::RecordSet", 0);
 }
 
+{
+  // A distribution that is the origin behind a host site's CDN names the host's origin, not its own alias.
+  const { template, publication } = synthesize({
+    kind: "s3-projection",
+    distribution: { create: true, aliases: ["articles.example.org"], acm: { hostedZoneId: "Z123456789", hostedZoneName: "example.org" }, publicOrigin: "https://example.org" },
+  });
+  template.hasResourceProperties("AWS::CloudFront::Distribution", { DistributionConfig: Match.objectLike({ Aliases: ["articles.example.org"] }) });
+  assert.equal(publication.environment.PAPYRUS_SITE_PUBLIC_URL, "https://example.org");
+}
+assert.match(problemsOf({ kind: "s3-projection", distribution: { create: true, aliases: ["a.example.org"], certificateArn, publicOrigin: "https://example.org/articles" } }), /publicOrigin must be an https origin/);
+assert.match(problemsOf({ kind: "s3-projection", distribution: { create: true, aliases: ["a.example.org"], certificateArn, publicOrigin: "http://example.org" } }), /publicOrigin must be an https origin/);
+assert.match(problemsOf({ kind: "s3-projection", distribution: { create: false, publicOrigin: "https://example.org" } }), /publicOrigin requires distribution.create/);
+assert.equal(problemsOf({ kind: "s3-projection", distribution: { create: true, aliases: ["a.example.org"], certificateArn, publicOrigin: "https://example.org" } }), "");
+
 assert.match(problemsOf({ kind: "s3-projection", distribution: { create: true, dnsRecords: true } }), /dnsRecords requires acm/);
 assert.match(
   problemsOf({ kind: "s3-projection", distribution: { create: true, aliases: ["example.org"], certificateArn, wwwRedirect: true } }),

@@ -44,6 +44,12 @@ export type S3ProjectionDistributionConfig = {
    * Answer a request for `www.<host>` with a 301 to `https://<host>` (path and query kept), at the edge. Needs aliases that list both `<host>` and `www.<host>`.
    */
   wwwRedirect?: boolean;
+  /**
+   * The origin readers use when this distribution is the origin behind another site's CDN, for example `https://dataparade.io` when that site's
+   * CloudFront forwards `/articles*` here. The projection then names this origin (canonical links, Open Graph URLs, feeds, the sitemap) and treats it as
+   * production when it equals `site.productionUrl`. Without it the public origin is the first alias, else the distribution's own domain name.
+   */
+  publicOrigin?: string;
 };
 
 export type PapyrusPublicationCacheConfig = {
@@ -250,6 +256,12 @@ export function validatePublicationConfig(publication: unknown): string[] {
     if (distribution.wwwRedirect !== undefined && typeof distribution.wwwRedirect !== "boolean") {
       problems.push("publication.distribution.wwwRedirect must be a boolean");
     }
+    if (distribution.publicOrigin !== undefined && !isHttpsOrigin(distribution.publicOrigin)) {
+      problems.push("publication.distribution.publicOrigin must be an https origin with no path, for example \"https://example.org\"");
+    }
+    if (distribution.publicOrigin !== undefined && distribution.create !== true) {
+      problems.push("publication.distribution.publicOrigin requires distribution.create to be true");
+    }
     if (distribution.wwwRedirect === true) {
       const hasPair = aliases.some((alias) => alias.startsWith("www.") && aliases.includes(alias.slice(4)));
       if (!hasPair) problems.push("publication.distribution.wwwRedirect requires aliases that list both <host> and www.<host>");
@@ -398,3 +410,7 @@ export type PapyrusSiteBackendConfig = {
     agents?: boolean;
   };
 };
+
+function isHttpsOrigin(value: unknown): boolean {
+  return typeof value === "string" && /^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(value);
+}
