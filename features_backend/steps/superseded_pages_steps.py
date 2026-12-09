@@ -29,6 +29,65 @@ def stray_page(context, key: str) -> None:
     _site(context).store.put(key, b"<html><body>left by an earlier layout</body></html>")
 
 
+PAGED_PAGE = """::band{size="bare"}
+
+::include{kind="references" select="recent" count="3" paged="true" heading="Accepted" empty="Nothing has been accepted yet."}
+"""
+
+
+@given('the site has a page "{page}" with paged Reference lists over {count:d} accepted References')
+def paged_lists(context, page: str, count: int) -> None:
+    from procedures.newsroom.tests.reference_list_support import snapshot, snapshot_bytes
+
+    site = _site(context)
+    site.home_page = {"references": {"corpus": "knowledge-corpus-example", "defaultCount": 6, "paging": {"pageSize": 4}}}
+    site.pages = [{"id": page, "path": page, "title": "The wire", "description": "Long Reference lists.", "dependsOn": [], "source": f"pages/{page}.md", "languages": "localize"}]
+    site.page_files = {f"pages/{page}.md": PAGED_PAGE, f"pages/{page}.es-419.md": PAGED_PAGE, f"pages/{page}.zh-Hans.md": PAGED_PAGE}   # a page an edition renders has a file in its language
+    site.strings["es-419"][f"page.{page}.title"] = "El cable"
+    site.strings["zh-Hans"][f"page.{page}.title"] = "电报"
+    site.store.put("_data/home-page/references.json", snapshot_bytes(snapshot(count, 0)))
+    site.build()
+    site.deploy()
+    context.stale_keys = []
+
+
+def chunk_files(site, prefix: str) -> list[str]:
+    return sorted(key for key in site.keys() if key.startswith(f"{prefix}reference-lists/wire/recent/"))
+
+
+@given("every language edition still holds the files of {count:d} chunks that the lists no longer have")
+def stale_chunks(context, count: int) -> None:
+    site = _site(context)
+    for prefix in ("", "es/", "zh/"):
+        assert chunk_files(site, prefix), (prefix, site.keys())
+        for number in range(count):
+            old = f"{prefix}reference-lists/wire/recent/c{number:08x}ab"   # c + ten hex digits, as a chunk is named
+            site.store.put(f"{old}.json", b"{}")
+            site.store.put(f"{old}/index.html", b"<html><body>a chunk the list no longer has</body></html>")
+            site.store.put(f"{old}/index.md", b"a chunk the list no longer has\n")
+            context.stale_keys.extend([f"{old}.json", f"{old}/index.html", f"{old}/index.md"])
+    context.current_keys = {prefix: chunk_files(site, prefix) for prefix in ("", "es/", "zh/")}
+    for key in context.stale_keys:
+        assert site.exists(key), key
+
+
+@then("the stale chunk files are gone from the primary language, Spanish and Chinese, and the current chunk files are kept")
+def stale_chunks_gone(context) -> None:
+    site = _site(context)
+    still = [key for key in context.stale_keys if site.exists(key)]
+    assert not still, still
+    for prefix, keys in context.current_keys.items():
+        assert chunk_files(site, prefix) == [key for key in keys if key not in context.stale_keys], prefix
+
+
+@then("the home-page task finds the {count:d} stale chunk files in all three editions, and no current one")
+def task_finds_stale(context, count: int) -> None:
+    from papyrus_content.home_page.task import _stale_list_files
+
+    found = _stale_list_files(_site(context).context)
+    assert sorted(found) == sorted(context.stale_keys) and len(found) == count, (len(found), found[:5])
+
+
 @when("the deploy render runs")
 def deploy_render_runs(context) -> None:
     site = _site(context)

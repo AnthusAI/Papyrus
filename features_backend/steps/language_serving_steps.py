@@ -73,6 +73,7 @@ class LanguageSite:
         self.switcher = None   # the site's site.languageSwitcher settings, when the scenario sets them
         self.date_format = ""  # the site's site.dateFormat (strftime), when the scenario sets one
         self.notice = None   # the publication's notice (satire), when the scenario's site has one
+        self.home_page: dict | None = None   # the site's homePage settings (paged Reference lists), when the scenario's site has them
 
     def build(self) -> None:
         static = self.work / "web"
@@ -92,6 +93,8 @@ class LanguageSite:
             projection["site"]["languageSwitcher"] = self.switcher
         if self.date_format:
             projection["site"]["dateFormat"] = self.date_format
+        if self.home_page is not None:
+            projection["homePage"] = self.home_page
         if self.notice:
             projection["site"]["notice"] = self.notice
             projection["feeds"] = {"formats": ["rss", "atom"]}
