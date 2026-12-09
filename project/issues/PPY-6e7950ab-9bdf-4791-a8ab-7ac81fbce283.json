@@ -3,7 +3,7 @@
   "title": "references add hits Gateway Timeout (~30s) on PDFs/slow URLs, leaving the Reference stuck pending and unrated",
   "description": "## User impact\nDuring live acceptance testing on `papyrus-mom` (2026-12-08 20:33 EST), running:\n`papyrus_write` → `references add https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.40.pdf --title \"NIST Privacy Framework Version 1.1 (NIST CSWP 40)\" --rationale \"...\" --rating 4`\n\ntimed out after ~30 seconds with `Gateway Timeout` (and a retry timed out with `Internal error`). `intakePendingReferences` took ~65 seconds to finish in the background, so the Reference was created but left stuck in `curationStatus: \"pending\"` with `starRating: null` because `reference_add` timed out before its follow-up `reference_decide` (auto-approve) and `reference_star` calls could run.\n\nThe agent had to recover manually via `references list --sort recent` → `references approve` → `references set-rating` → `references set-section`.\n\n## Expected behavior (Product / User acceptance)\n1. `references add` returns well within the HTTP gateway timeout (ideally <3–5 seconds) even for PDFs or slow `.gov` URLs—decouple heavy content capture/ingestion into an async background job rather than blocking the HTTP intake call.\n2. Auto-approval, optional rating, and optional section should be applied atomically (or completed reliably even if capture runs asynchronously) so a manually added Reference is never left stranded in `pending`.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -13,9 +13,17 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4382fffe-6054-41ad-bd9c-a24b8f24fc20",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2287. Verified locally: new pytest and behave scenarios pass; intake no longer reads the page in the request. Live check pending after release.",
+      "created_at": "2026-12-09T01:58:15.467359Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T01:37:45.174433Z",
-  "updated_at": "2026-12-09T01:37:45.174505Z",
+  "updated_at": "2026-12-09T01:58:15.467868Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
