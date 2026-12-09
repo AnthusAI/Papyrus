@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "836e69bb-c873-432c-aa7b-3c90461602f1",
+  "issue_id": "PPY-3b7d977f-fe85-4052-a01c-a29a279fe1a0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T21:13:16.605Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Test title",
+    "description": "x",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

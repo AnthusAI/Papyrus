@@ -1,0 +1,20 @@
+{
+  "id": "PPY-3b7d977f-fe85-4052-a01c-a29a279fe1a0",
+  "title": "Test title",
+  "description": "x",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-08T21:13:16.605437Z",
+  "updated_at": "2026-12-08T21:13:16.605484Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
