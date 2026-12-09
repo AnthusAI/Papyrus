@@ -205,6 +205,8 @@ with patch('papyrus_content.cli_user_auth.session_for',return_value=session):
 assert provider.calls[0][1]['grant_type']=='refresh_token'
 '''
     environment=dict(os.environ,PYTHONPATH=str(Path(__file__).resolve().parents[3]/'src')+os.pathsep+str(Path(__file__).resolve().parents[3]),SYNTHETIC_STORE=str(file))
+    from features_backend.fixtures.tool_session import AGENT_ENV
+    environment.update(AGENT_ENV)
     result=subprocess.run([sys.executable,'-c',code],env=environment,text=True,capture_output=True)
     assert result.returncode==0,result.stderr
     status=json.loads(result.stdout)

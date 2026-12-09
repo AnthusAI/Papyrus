@@ -2,6 +2,7 @@
 cli-grammar-front-end.feature and cli-visuals-system-grammar.feature; the signed-in concept steps are those of cli-concepts-signed-in.feature. No network, login or AWS."""
 from __future__ import annotations
 
+from features_backend.fixtures.tool_session import call_tool as configured_tool
 import importlib
 import json
 import shlex
@@ -73,7 +74,7 @@ def _tool(tool: str, command: str):
     staff = mcp_tools.StaffReads(Backend())
     staff.site_admin = True
     staff.site_names = frozenset({"x"})
-    return mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), tool, {"command": command}, staff=staff)
+    return configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), tool, {"command": command}, staff=staff)
 
 
 @then('the CLI output is the result papyrus_write returns for "{command}"')

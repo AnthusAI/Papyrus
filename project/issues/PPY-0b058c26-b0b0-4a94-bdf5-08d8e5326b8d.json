@@ -3,16 +3,26 @@
   "title": "Validate pod-to-hosted migration with a real candidate",
   "description": "# Validate pod-to-hosted migration with a real candidate\n\n## Intent\n\nAs a publication whose needs have outgrown a pod, I want its valuable story history and provenance to be reconstructable in hosted Papyrus, so that graduation does not require starting from raw prose.\n\n## Entry criteria\n\n- A real pod operator has a concrete hosted capability need and chooses to evaluate migration.\n- The migration target and retained information are explicitly scoped.\n\n## Definition of Done\n\n- Stable story identity, assignments, stage outputs, source citations, editorial decisions, final copy, publication metadata, and media references are assessed against the hosted import path.\n- One real story is migrated or reconstructed and the effort, loss, and manual decisions are measured.\n- The outcome defines the supported migration promise without implying schema parity or a configuration switch.\n\n## Non-goals\n\n- Prebuilding migration infrastructure without a candidate.\n- Seamless dual-backend operation.\n- Keeping pod and hosted records continuously synchronized.",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "assignee": null,
   "creator": null,
   "parent": "PPY-2844a5a3-aed7-4ace-82e0-16e357598766",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a0e49de5-0175-4c44-ac90-8f958346a28a",
+      "author": "home",
+      "text": "Done/superseded by papyrus pods and the always-on newsroom (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:30.511335Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-08-27T13:27:01.054741Z",
-  "updated_at": "2026-08-27T13:27:01.054741Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:30.626190Z",
+  "closed_at": "2026-12-09T00:14:30.626150Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
   "custom": {}
 }

@@ -3,7 +3,7 @@
   "title": "06 · Assemble an authorized chronological Spime",
   "description": "Read a tenant and lineage using bounded queries. Merge versions with existing durable trail and new events. Group only records of the same operation, keep repeated independent edits, stabilize ordering for ties and page boundaries. Apply approved disclosure before public serialization. Test legacy gaps, unpublished and withdrawn stories, alternate-language lineages, private notes, cross-tenant IDs and repeated publish cycles. Start public history at first publication. Exclude unpublished drafts, private notes and private rating changes even after publication.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -42,7 +42,7 @@
     }
   ],
   "created_at": "2026-12-08T17:22:39.896694Z",
-  "updated_at": "2026-12-08T17:33:02.236346Z",
+  "updated_at": "2026-12-08T17:36:51.976459Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

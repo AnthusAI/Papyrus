@@ -24,8 +24,7 @@ const FRONTEND_ENVIRONMENT_CAPTURE =
 
 const CHECKOUT_AS_PAPYRUS_ROOT = "PAPYRUS_ROOT=\"$PWD\"";
 
-/** The staging export reads drafts as the Amplify build role, so it declares the operator lane; the CLI's default is a signed-in person (PPY-5f119a).
- * The environment form, not `papyrus --auth iam`, so the line works with every engine version a site may pin. */
+/** Cloud build tasks run as the Amplify build role. The signed-in operator CLI uses its own session. */
 const BUILD_ROLE_LANE = "PAPYRUS_GRAPHQL_AUTH=iam";
 
 const RUNTIME_OUTPUTS_COPY = "cp amplify_outputs.json .next/amplify_outputs.json";
@@ -80,26 +79,26 @@ const ALEXA_SKILL_SYNC = "npx papyrus-app alexa-sync || echo \"alexa-sync did no
 // site's own from its repository (papyrus-site-procedures.json at the checkout root, when the site has one) as published versions in the site's
 // backend, as the build role. Unchanged procedures write nothing. Unlike the Alexa sync it is never allowed to fail quietly: a failing registration
 // fails the build, so a site is not deployed with procedures that disagree with Git (features/procedure-sync.feature).
-const PROCEDURE_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures seed-required`;
+const PROCEDURE_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} python -m papyrus.site_build seed-required`;
 
 // Right after the procedures are registered (an agent definition names a procedure, and a definition naming one that is not registered stops the step):
 // apply the agent definitions, the core ones from the Papyrus wheel and the site's own from papyrus-site-agents at the checkout root (when it has one).
 // It checks every definition first (`papyrus procedures validate-definitions`'s rules), makes each the registered copy on its automation, retires one gone from Git, and
 // never writes the agent policy document or adopts an automation, so a deploy cannot move a rung or a pause and a new agent arrives at `off`. Like the
 // procedure sync it is never allowed to fail quietly (features/agent-sync.feature).
-const AGENT_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures apply-definitions`;
+const AGENT_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} python -m papyrus.site_build apply-definitions`;
 
 // Right after the definitions are applied: make the site's schedule group agree with them (slice C1, PPY-2a53cd). Each switched-on agent that names a
 // schedule gets one EventBridge Scheduler entry whose only target is the site's wake queue, and an entry no agent names is removed. It names the site by its
 // brand id, the name the wake queue and the group are built from. Never allowed to fail quietly either (features/agent-sync.feature).
 function scheduleSync(config: AmplifyAppShellSiteConfig): string {
-  return `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures sync-schedules --brand ${config.brand.toLowerCase()}`;
+  return `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} python -m papyrus.site_build sync-schedules --brand ${config.brand.toLowerCase()}`;
 }
 
 // Right after the schedule group: write the site's listener index (slice B2, PPY-8a374e), the one small document the Item change feed reads to find the agents
 // that listen for a change, so a change never lists the Automation table. It is derived from the same definitions, writes nothing when they have not changed,
 // and holds no rung or pause. Never allowed to fail quietly either (features/agent-sync.feature).
-const LISTENER_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus procedures write-listeners`;
+const LISTENER_SYNC = `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} python -m papyrus.site_build write-listeners`;
 
 /** What the build log says when the bootstrap stage skips a registration step. */
 export const BOOTSTRAP_STAGE_SKIP_MESSAGE =
@@ -211,9 +210,9 @@ export function cmsStagingBuildSpec(config: AmplifyAppShellSiteConfig): string {
   if (preview !== undefined) {
     preBuild.push(
       ...pythonProvisioningCommands(config),
-      `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} papyrus system content export-published --drafts --out content-export --clean`,
+      `${CHECKOUT_AS_PAPYRUS_ROOT} ${BUILD_ROLE_LANE} python -m papyrus.site_build export-published --drafts --out content-export --clean`,
       preview.buildCommand,
-      `${CHECKOUT_AS_PAPYRUS_ROOT} papyrus system deployments upload-preview --dir ${preview.baseDirectory} --prefix ${resolveStoragePreviewPrefix(config)}`,
+      `${CHECKOUT_AS_PAPYRUS_ROOT} python -m papyrus.site_build upload-preview --dir ${preview.baseDirectory} --prefix ${resolveStoragePreviewPrefix(config)}`,
     );
     cachePaths.push(".uv-cache/**/*");
   }
@@ -241,7 +240,7 @@ export function readerBuildSpec(config: AmplifyAppShellSiteConfig): string {
         ...ciReceiptGateCommands(config),
         ...pythonProvisioningCommands(config),
         ...(readerConfig.preBuildCommands ?? []),
-        ...(readerConfig.skipContentExport ? [] : ["papyrus system content export-published --auth guest --out content-export --clean"]),
+        ...(readerConfig.skipContentExport ? [] : ["python -m papyrus.site_build export-published --auth guest --out content-export --clean"]),
       ],
       [readerConfig.buildCommand],
       readerConfig.baseDirectory,

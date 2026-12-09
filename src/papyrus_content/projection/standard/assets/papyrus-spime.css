@@ -1,0 +1,13 @@
+.spime { border-block: 1px solid currentColor; margin-block: 2rem; padding-block: .8rem; }
+.spime summary { cursor: pointer; }
+.spime > summary { font: inherit; font-weight: bold; }
+.spime ol { list-style: none; padding-inline-start: 0; margin-block: .8rem 0; }
+.spime ol > li { padding-block: .65rem; border-block-start: 1px solid color-mix(in srgb, currentColor 27%, transparent); }
+.spime-when, .spime-updated { font-size: .9em; font-weight: normal; }
+.spime-when, .spime-updated { margin-inline-start: .75em; }
+.spime-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1.25rem; margin-block: 1rem; }
+.spime-comparison section { min-width: 0; overflow-wrap: anywhere; }
+.spime-comparison h4 { margin-block: 0 .75rem; font-size: .9em; }
+.spime-comparison img { max-inline-size: 100%; block-size: auto; }
+.spime-comparison figure { margin-inline: 0; }
+.spime-comparison pre { overflow: auto; }

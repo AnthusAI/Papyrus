@@ -1,4 +1,5 @@
 """Steps for features_backend/mcp/mcp-unified-automation.feature. The connection and the generic "runs ... on papyrus" steps are those of mcp-unified-tools.feature."""
+from features_backend.fixtures.tool_session import connection_arguments
 import json
 
 from behave import given, then, when
@@ -11,7 +12,7 @@ EDITOR = {"kind": "staff", "subject": "editor", "idToken": "token"}
 
 
 def call(context, tool, **arguments):
-    context.result = context.handler.handler({"operation": "call", "principal": EDITOR, "name": tool, "arguments": arguments}, None)
+    context.result = context.handler.handler({"operation": "call", "principal": EDITOR, "name": tool, "arguments": connection_arguments(arguments)}, None)
     context.answer = context.result["structuredContent"]
 
 

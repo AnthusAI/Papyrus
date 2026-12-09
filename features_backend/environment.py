@@ -81,6 +81,7 @@ def _restore_sign_in(context):
 def _start_as_a_person_at_a_terminal():
     from papyrus_content import actor_identity
 
+    os.environ["PAPYRUS_PROVENANCE"] = '{"actorKind":"person"}'
     actor_identity.terminal_is_interactive = lambda: True
     for name in (actor_identity.ACTOR_KIND_VARIABLE, *actor_identity.AGENT_RUNTIME_MARKERS):
         os.environ.pop(name, None)

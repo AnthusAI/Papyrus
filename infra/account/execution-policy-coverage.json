@@ -750,6 +750,9 @@
     "cloudfront:CreateInvalidation": [
       "backend:features"
     ],
+    "cloudfront:GetInvalidation": [
+      "backend:features"
+    ],
     "cloudwatch:GenerateQuery": [
       "app-shell:example-10 (CloudWatchLogsFullAccess)"
     ],

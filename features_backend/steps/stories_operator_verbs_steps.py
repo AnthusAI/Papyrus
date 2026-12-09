@@ -12,7 +12,8 @@ from behave import given, then, when
 from papyrus_content import grammar_cli, link_suggestions, mcp_tools
 from papyrus_content.command_registry import BY_PATH
 from papyrus_content.mcp_story_commands_test import Site, Staff
-from papyrus_content.mcp_tools import InvalidArgument, Principal, call_unified_tool
+from features_backend.fixtures.tool_session import call_tool as call_unified_tool
+from papyrus_content.mcp_tools import InvalidArgument, Principal
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 
 LINEAGE = "item-story"

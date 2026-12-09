@@ -25,8 +25,10 @@ def body(src: str | None, n: int) -> str:
 
 
 def save(context, src: str | None, n: int) -> None:
-    record = save_story_version(context.client, LINEAGE, front_matter_yaml=FRONT, body_markus=body(src, n),
-                                actor="t", change_reason="edit", now=f"2026-10-05T12:0{n}:00Z")
+    from papyrus_content.story_provenance import editing_as
+    with editing_as({"actorKind": "person", "actorSub": f"editor-{n}"}):
+        record = save_story_version(context.client, LINEAGE, front_matter_yaml=FRONT, body_markus=body(src, n),
+                                    actor="t", change_reason="edit", now=f"2026-10-05T12:0{n}:00Z")
     context.versions[n] = record["id"]
 
 
@@ -77,7 +79,10 @@ def step_second_has(context, src):
 
 @then('the third version has a media row for "{src}"')
 def step_third_has(context, src):
-    assert [row["itemId"] for row in media_of(context.client, version_id(context, 3))] == [version_id(context, 3)]
+    media = media_of(context.client, version_id(context, 3))
+    assert [row["itemId"] for row in media] == [version_id(context, 3)]
+    assert media[0]["provenance"] == {"actorKind": "person", "actorSub": "editor-3"}
+    assert media[0]["operationId"]
 
 
 @then("the second version can be published")

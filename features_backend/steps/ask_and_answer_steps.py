@@ -61,6 +61,13 @@ class Site(tpr.NewsroomClient):
         if model == "ReviewRequest":
             self.pending.append(("MODIFY", copy.deepcopy(old), copy.deepcopy(new)))
 
+    def update_record_if(self, model, changes, condition):
+        row = self.get_record(model, changes["id"])
+        if row is None or any(row.get(field) != expected["eq"] for field, expected in condition.items()):
+            return False
+        self.update_record(model, changes)
+        return True
+
     def graphql(self, query, variables):
         if "startNewsroomProcedureRun" in query:
             run_id = "procedure-run-wake-" + hashlib.sha256(variables["wakeKey"].encode()).hexdigest()[:32]   # as the newsroom derives it (wake-key.ts)

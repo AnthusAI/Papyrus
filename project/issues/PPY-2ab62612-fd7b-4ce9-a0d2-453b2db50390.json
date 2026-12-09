@@ -3,7 +3,7 @@
   "title": "Browse Papyrus record types without collapsing them into stories",
   "description": "Feature: Type-aware Papyrus record browsing\nScenario: See all actual base record models\nGiven the current Papyrus schema\nWhen I browse records by domain, type, or text\nThen every persistent base model is discoverable with meaningful labels and actual schema fields\nAnd synthetic examples disclose that no live backend mapping is connected\nScenario: Reference curation lifecycle\nGiven a synthetic reference with an actual curation status\nWhen I change its curation status and reload\nThen the local preview store preserves the status and reason\nScenario: Non-workflow records\nGiven an attachment, relationship, identity, or publication copy\nWhen I open its list and detail\nThen no story stage controls or invented workflow is presented\nAnd the original story board and priming remain functional",
   "type": "story",
-  "status": "backlog",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -46,11 +46,18 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile"
       }
+    },
+    {
+      "id": "1163b9c0-318d-4a68-ad41-fa814777f475",
+      "author": "home",
+      "text": "Closed per Ryan 2026-12-08: stale October local prototype, dropped.",
+      "created_at": "2026-12-09T00:23:22.033982Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-15T01:38:36.856672Z",
-  "updated_at": "2026-10-20T18:43:04.675605Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:23:22.162048Z",
+  "closed_at": "2026-12-09T00:23:22.162013Z",
   "agent": {
     "platform": "codex",
     "model": "gpt-6.1-sol",

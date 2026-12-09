@@ -35,7 +35,7 @@ class World:
         for row in (reference("ref-a"), reference("ref-b"), reference("ref-pending", "pending"), reference("ref-rejected", "rejected")):
             self.client.tables.setdefault("Reference", {})[row["id"]] = row
         self.rerenders, self.rerender_error = [], rerender_error
-        self.services = Services(clock=lambda: NOW, rerender=self.rerender, dynamodb=FakeDynamo(self.client), item_table="Item")
+        self.services = Services(clock=lambda: NOW, rerender=self.rerender, dynamodb=FakeDynamo(self.client), item_table="Item", activity_table="StoryActivity")
 
     def rerender(self, client, lineages):
         if self.rerender_error:

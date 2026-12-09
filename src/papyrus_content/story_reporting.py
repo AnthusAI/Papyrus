@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
+from .story_provenance import media_change
 from .content_item_lifecycle import CONTENT_ITEM_STAGES, head_stage_fields, require_content_item_stage
 from .machine_writes import apply_stamp
 from .ids import hash_short, safe_id
@@ -213,11 +214,11 @@ def save_story_version(
     record_id = next_version_record_id(lineage_id, next_number, {row["id"] for row in versions})
     fields = ItemFields(
         type=require_story_type(item_type, "The Story type") if item_type and item_type != latest["type"] else latest["type"],
-        slug=latest["slug"],
+        slug=(overrides or {}).get("slug", latest["slug"]),
         section=(overrides or {}).get("section", latest.get("section")),
         front_matter_yaml=front_matter_yaml,
         body_markus=body_markus,
-        aliases=list(latest.get("aliases") or []),
+        aliases=list((overrides or {}).get("aliases", latest.get("aliases")) or []),
     )
     envelope = _derive_or_raise(fields.front_matter_yaml, fields.body_markus)
     columns = columns_from_front_matter(_load_front_matter(fields.front_matter_yaml))
@@ -256,6 +257,14 @@ def save_story_version(
         "versionPublishedBy": None,
         "type": fields.type,
     }
+    from .story_provenance import current_provenance
+    from uuid import uuid4
+
+    # A version can copy text and metadata from its predecessor; authorship belongs to this save.
+    record.pop("provenance", None)
+    record["operationId"] = str(uuid4())
+    if current_provenance() is not None:
+        record["provenance"] = current_provenance()
     if stage:
         record["stage"] = require_content_item_stage(stage)
     record.update(head_stage_fields(record))   # the new version is the head; the rows superseded below leave the head stage index
@@ -266,7 +275,7 @@ def save_story_version(
         client.create_record("Item", compact_dict(record))
     if not skip_media:
         for row in (media_rows(record_id) if media_rows else []):
-            client.upsert("MediaAsset", row)
+            client.upsert("MediaAsset", media_change(row))
         _carry_media_forward(client, record_id, envelope, fields.front_matter_yaml, versions)
     if atomic_persist is None:
         for row in versions:
@@ -334,7 +343,7 @@ def _carry_media_forward(client, new_item_id: str, envelope: dict[str, Any], fro
             row = {k: v for k, v in _without_server_fields(by_src[src]).items()}
             row["id"] = media_id_for(new_item_id, src)
             row["itemId"] = new_item_id
-            client.upsert("MediaAsset", row)
+            client.upsert("MediaAsset", media_change(row))
             pending.remove(src)
 
 
@@ -398,7 +407,8 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
     # The stage changes in place on the version, so the version itself keeps who moved it, when and why (`stories show` lists them).
     metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
     moves = [move for move in metadata.get(STAGE_MOVES_KEY) or [] if isinstance(move, dict)]
-    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason})
+    from .story_provenance import version_authorship
+    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason, **version_authorship()})
     metadata[STAGE_MOVES_KEY] = moves[-MAX_STAGE_MOVES:]
     update = {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)}
     if persist is not None:
@@ -515,6 +525,9 @@ def link_reference_to_story(
         "metadata": json.dumps(metadata, sort_keys=True),
         "newsroomFeedKey": "story-references",
     }
+    from .reference_links import story_relationship_operation
+
+    record.update(story_relationship_operation(record["subjectKind"], record["objectKind"]))
     try:
         outcome = client.upsert("SemanticRelation", record)
     except Exception as error:  # noqa: BLE001 - only the one refusal below is answered; anything else is raised as it was
@@ -529,8 +542,8 @@ def link_reference_to_story(
 
 
 SET_STORY_REFERENCE_ROLE_MUTATION = """
-mutation SetStoryReferenceRole($relationId: ID!, $role: String!, $citationKey: String, $note: String) {
-  setStoryReferenceRole(relationId: $relationId, role: $role, citationKey: $citationKey, note: $note) {
+mutation SetStoryReferenceRole($relationId: ID!, $role: String!, $citationKey: String, $note: String, $provenance: StoryActorProvenanceInput, $operationId: String!) {
+  setStoryReferenceRole(relationId: $relationId, role: $role, citationKey: $citationKey, note: $note, provenance: $provenance, operationId: $operationId) {
     ok relationId role previousRole citationKey
   }
 }
@@ -547,7 +560,9 @@ def set_story_reference_role(client, relation_id: str, *, role: str, citation_ke
     The site stamps who changed it from the sign-in and refuses any relation that is not a Story source, so no other relation can be rewritten this way."""
     if role not in STORY_REFERENCE_ROLES:
         raise ValueError(f"role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
-    variables = {"relationId": relation_id, "role": role, "citationKey": citation_key, "note": note}
+    from .story_provenance import version_authorship
+
+    variables = {"relationId": relation_id, "role": role, "citationKey": citation_key, "note": note, **version_authorship()}
     try:
         data = client.graphql(SET_STORY_REFERENCE_ROLE_MUTATION, variables)
     except Exception as error:  # noqa: BLE001 - re-raised with the reason a site that predates the route gives

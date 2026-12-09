@@ -26,7 +26,7 @@ import {
   revalidateInvalidationStatement,
   validateRevalidateDistributionIds,
 } from "./revalidate-invalidation-settings";
-import { allowStoryActivityAppend, createStoryActivityTable } from "./data/story-activity";
+import { allowStoryActivityAppend, allowStoryOwnerResolution, createStoryActivityTable } from "./data/story-activity";
 import { enablePointInTimeRecoveryOnDataTables } from "./data-table-recovery";
 import { applySiteBackendCostTags, sharedStackCostAttribution, siteCostAttribution, wireSiteUsageSender } from "./cost-attribution";
 import { addSharedStackAlarms } from "./shared-stack/alarms";
@@ -51,7 +51,7 @@ import { wireMcpReferenceDecisionTable } from "./mcp-tools/reference-availabilit
 import { defineSiteData } from "./data/resource";
 import { agentPieces } from "./agents/pieces";
 import { enableItemStream } from "./agents/item-change-feed";
-import { allowChangeFeedRelay, enableFeedStreams } from "./agents/change-feeds";
+import { allowChangeFeedRelay, enableFeedStreams, STORY_SOURCE_TABLES } from "./agents/change-feeds";
 import { FEED_STREAM_VIEW, planFeeds, tableStream, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
 import { addAgentsStack } from "./agents/stack";
 import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
@@ -593,6 +593,13 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   grantNewsroomReadWrite(backend.newsroomSummary.resources.lambda as LambdaFunction);
   const contentActionsLambda = backend.contentActions.resources.lambda as LambdaFunction;
   grantNewsroomReadWriteDelete(contentActionsLambda);
+  // Historical renditions are built from this site's stored originals. The projector can
+  // distinguish a missing rendition from an existing object it lacks permission to read.
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["s3:GetObject"], resources: [mediaObjectArn] }));
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({
+    actions: ["s3:ListBucket"], resources: [storageBucket.bucketArn],
+    conditions: { StringLike: { "s3:prefix": ["media/*", "newsroom/spimes/media/*", "newsroom/spimes/snapshots/*"] } },
+  }));
   // Missing optional model groups leave no corresponding DynamoDB table.
   wireMcpStoryTables(contentActionsLambda, backend.data.resources.tables);
   // A backend whose editorial records (sections, doctrine, stories) carry a tenant (one copied with --stamp-tenant) is read and written as that tenant:
@@ -644,10 +651,34 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }));
   const storyActivityTable = createStoryActivityTable(backend.createStack("story-activity"));
   allowStoryActivityAppend(contentActionsLambda, storyActivityTable);
+  allowStoryOwnerResolution(contentActionsLambda, storyActivityTable);
+  const streamMappings = backend.createStack("story-publications");
+  for (const [model, mapping] of [["PublishedItem", "PublishedChanges"], ["SemanticRelation", "StoryRelationChanges"]]) {
+    const arn = tableStream(backend, model, FEED_STREAM_VIEW);
+    if (!arn) continue;
+    if (model === "SemanticRelation") contentActionsLambda.addEnvironment("PAPYRUS_STORY_RELATION_TABLE", backend.data.resources.tables.SemanticRelation.tableName);
+    contentActionsLambda.addToRolePolicy(new PolicyStatement({
+      actions: ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"], resources: [arn],
+    }));
+    new CfnEventSourceMapping(streamMappings, mapping, {
+      eventSourceArn: arn, functionName: contentActionsLambda.functionArn, startingPosition: "LATEST",
+      batchSize: 10, bisectBatchOnFunctionError: true, functionResponseTypes: ["ReportBatchItemFailures"],
+    });
+  }
   storyActivityTable.grant(contentActionsLambda, "dynamodb:GetItem", "dynamodb:Query");
   allowStoryActivityAppend(backend.categoryAction.resources.lambda as LambdaFunction, storyActivityTable);
   const storyItemTable = backend.data.resources.tables.Item;
   if (storyItemTable) {
+    const ratingLambda = backend.categoryAction.resources.lambda as LambdaFunction;
+    ratingLambda.addEnvironment("PAPYRUS_ITEM_TABLE", storyItemTable.tableName);
+    ratingLambda.addToRolePolicy(new PolicyStatement({
+      actions: ["dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"], resources: [storyItemTable.tableArn],
+      conditions: { "ForAnyValue:StringEquals": { "dynamodb:EnclosingOperation": ["TransactWriteItems"] } },
+    }));
+    ratingLambda.addToRolePolicy(new PolicyStatement({
+      actions: ["dynamodb:GetItem"], resources: [storyActivityTable.tableArn],
+      conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ['["ratingOperation",*'] } },
+    }));
     contentActionsLambda.addToRolePolicy(new PolicyStatement({
       actions: ["dynamodb:DeleteItem"], resources: [storyItemTable.tableArn], conditions: { "ForAnyValue:StringEquals": { "dynamodb:EnclosingOperation": ["TransactWriteItems"] } },
     }));
@@ -1094,6 +1125,33 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   ];
   const feedStreams = feedsRun ? enableFeedStreams(backend) : undefined;
   const feedPlacements = planFeeds(streamReaders);
+  // A shared backend has no dedicated site's agent feeds. Each source record runs under its own verified tenant.
+  const sharedMessage = feedPlacements.Message;
+  if (!feedsRun && !bootstrapStage) {
+    const privateStreams = [];
+    for (const model of ["Item", "Message", "ReviewRequest", ...STORY_SOURCE_TABLES]) {
+      const arn = tableStream(backend, model, FEED_STREAM_VIEW);
+      const sourceTable = backend.data.resources.tables[model as keyof typeof backend.data.resources.tables];
+      if (!arn || !sourceTable) continue;
+      privateStreams.push({ model, name: sourceTable.tableName });
+      if (model === "Message" && sharedMessage.mode === "behind") {
+        const carrier = sharedMessage.reader === "slack-delivery"
+          ? backend.slackDelivery.resources.lambda : (backend as any).homePageTrigger.resources.lambda;
+        carrier.addEnvironment("PAPYRUS_CHANGE_FEED_FUNCTION", contentActionsLambda.functionName);
+        carrier.addEnvironment("PAPYRUS_CHANGE_FEED_RELAY_STREAMS", Stack.of(carrier).toJsonString([arn]));
+        contentActionsLambda.grantInvoke(carrier);
+        continue;
+      }
+      contentActionsLambda.addToRolePolicy(new PolicyStatement({
+        actions: ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"], resources: [arn],
+      }));
+      new CfnEventSourceMapping(streamMappings, `${model}StoryActivity`, {
+        eventSourceArn: arn, functionName: contentActionsLambda.functionArn, startingPosition: "LATEST",
+        batchSize: 25, bisectBatchOnFunctionError: true, functionResponseTypes: ["ReportBatchItemFailures"],
+      });
+    }
+    contentActionsLambda.addEnvironment("PAPYRUS_PRIVATE_SOURCE_TABLES", Stack.of(contentActionsLambda).toJsonString(privateStreams));
+  }
   addAgentsStack(
     (name) => backend.createStack(name),
     // A site with agents off has no piece, so no agents stack (features.agents, amplify/site-backend-names.ts).
@@ -1116,6 +1174,13 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
           ? undefined
           : {
               streams: feedStreams,
+              storySources: {
+                table: storyActivityTable,
+                streams: Object.fromEntries(STORY_SOURCE_TABLES.flatMap((table) => {
+                  const stream = tableStream(backend, table, FEED_STREAM_VIEW);
+                  return stream === undefined ? [] : [[table, stream]];
+                })),
+              },
               placements: feedPlacements,
               graphqlUrl: backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string,
               apiId: backend.data.resources.graphqlApi.apiId as string,

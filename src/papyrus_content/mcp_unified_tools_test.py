@@ -2,7 +2,8 @@ import pytest
 
 from .command_grammar import parse_command, tokenize
 from .command_registry import GRAMMAR, REGISTRY, STAFF
-from .mcp_tools import Principal, StaffReads, ToolForbidden, call_tool, list_tools, run_command
+from features_backend.fixtures.tool_session import call_tool
+from .mcp_tools import Principal, StaffReads, ToolForbidden, list_tools, run_command
 
 PRINCIPAL = Principal("staff", "someone", is_agent=True)
 READER = Principal("reader", "someone", site_subject="reader-1")
@@ -31,6 +32,9 @@ for _command in REGISTRY:
 
 
 def run(staff, tool, **arguments):
+    if tool == "papyrus_write":
+        arguments.setdefault("provenance", {"actorKind": "agent", "executionMode": "interactive", "agentVendor": "Test",
+                                           "agentProduct": "Test client", "modelName": "Test model", "modelVersionStatus": "unavailable"})
     return call_tool(PRINCIPAL, tool, arguments, staff=staff)
 
 

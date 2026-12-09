@@ -134,7 +134,12 @@ account with STS before it writes, and `papyrus-infra deploy` checks it against 
 does not depend on it, apart from the account it deploys to. The stack sets `PAPYRUS_AMPLIFY_APP_ID` and
 `PAPYRUS_COMPUTE_ROLE_ARN` on its CMS branches for builds to read.
 
-The generated reader build runs `papyrus system content export-published --auth guest`
+The generated builds install the Python wheel paired with the site’s npm pin. Its
+`python -m papyrus.site_build` entry point exposes the fixed build tasks. A GitHub Actions or
+Amplify build running these tasks needs no model declaration. Agents using the ordinary CLI or
+MCP tools declare their session as usual.
+
+The generated reader build runs `python -m papyrus.site_build export-published --auth guest`
 (Cognito identity pool guest, no credentials, no SSM token; boto3 comes with the
 `markus` extra), so the reader role has no SSM access. Put
 `PAPYRUS_GRAPHQL_ENDPOINT`, `PAPYRUS_IDENTITY_POOL_ID`, `PAPYRUS_MEDIA_BUCKET` and
@@ -142,7 +147,7 @@ The generated reader build runs `papyrus system content export-published --auth 
 
 The generated staging build shares the production backend: it writes `amplify_outputs.json`
 with `ampx generate outputs --branch main` (the "No backend environment association
-found" line in the staging log is expected) and runs the `papyrus` commands with
+found" line in the staging log is expected) and runs the site build tasks with
 `PAPYRUS_ROOT="$PWD"`, because a pip-installed `papyrus` otherwise looks for
 `amplify_outputs.json` inside its virtual environment. Because the staging branch has no
 backend association, Amplify does not put `amplify_outputs.json` into the SSR compute

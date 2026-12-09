@@ -196,7 +196,7 @@ def move(context, stage: str) -> None:
     from papyrus_content.story_operations import Services
     from stories_bridge import SiteOverFake, quote, run_stories
 
-    site = SiteOverFake(context.client, lane="cli-session", actor="Operator via cli", person=None, services=Services(dynamodb=FakeDynamo(context.client), item_table="Item"))
+    site = SiteOverFake(context.client, lane="cli-session", actor="Operator via cli", person=None, services=Services(dynamodb=FakeDynamo(context.client), item_table="Item", activity_table="StoryActivity"))
     row = context.client.tables["Item"][ITEM_ID]
     row.setdefault("lineageId", ITEM_ID)
     row.update(versionState="current", updatedAt=NOW)

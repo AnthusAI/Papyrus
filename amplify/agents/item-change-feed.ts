@@ -4,7 +4,7 @@ import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { Architecture, CfnEventSourceMapping, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import type { Construct } from "constructs";
 import { pythonLambdaCode } from "../functions/shared/python-bundle";
-import { allowStoryActivityAppend } from "../data/story-activity";
+import { allowStoryActivityAppend, allowStoryOwnerResolution } from "../data/story-activity";
 import { connectToSiteApi } from "../site-api-access";
 import { tableStream } from "./stream-readers";
 import { setModelKeyParameter } from "./model-key";
@@ -92,7 +92,10 @@ export function itemChangeFeedPiece(brandId: string, source: ItemChangeFeedSourc
         ),
       });
       connectToSiteApi(feed, source.graphqlUrl);
-      if (source.storyActivityTable) allowStoryActivityAppend(feed, source.storyActivityTable);
+      if (source.storyActivityTable) {
+        allowStoryActivityAppend(feed, source.storyActivityTable);
+        allowStoryOwnerResolution(feed, source.storyActivityTable);
+      }
       feed.addEnvironment("PAPYRUS_AGENT_PUBLICATION_ID", brandId);
       feed.addEnvironment("PAPYRUS_TENANT_ID", source.tenantId);
       feed.addEnvironment("PAPYRUS_SITE_BUCKET", source.bucketName);
@@ -127,8 +130,8 @@ export function itemChangeFeedPiece(brandId: string, source: ItemChangeFeedSourc
         maximumBatchingWindowInSeconds: 2,
         maximumRetryAttempts: 5,
         functionResponseTypes: ["ReportBatchItemFailures"],
-        // A removed row is never a change the feed acts on: it does not start the function.
-        filterCriteria: { filters: [{ pattern: JSON.stringify({ eventName: ["INSERT", "MODIFY"] }) }] },
+        // A removal records the version owner for late tag and media deliveries.
+        filterCriteria: { filters: [{ pattern: JSON.stringify({ eventName: ["INSERT", "MODIFY", "REMOVE"] }) }] },
       });
     },
   };

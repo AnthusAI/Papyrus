@@ -133,7 +133,8 @@ def list_tools(principal: Principal, *, staff: Any = None, reader: Callable[[dic
         return _unified_definitions(staff)
     if reader is None:
         return []
-    return [{"name": name, "description": command.description, "inputSchema": command.input_schema} for name, command in READER_TOOLS.items()]
+    return [{"name": name, "description": command.description + " " + SESSION_HELP,
+             "inputSchema": {**command.input_schema, "properties": {**command.input_schema["properties"], "provenance": UNIFIED_SCHEMA["properties"]["provenance"]}}} for name, command in READER_TOOLS.items()]
 
 
 def _identity(principal: Principal) -> None:
@@ -187,6 +188,14 @@ def call_tool(principal: Principal, name: str, arguments: dict, *, staff: Any = 
     command = READER_TOOLS.get(name)
     if command is None:
         raise ToolForbidden("Tool is unavailable to this identity.")
+    if not isinstance(arguments, dict):
+        raise InvalidArgument("Call this tool with named arguments.")
+    from .story_provenance import declaration
+    try:
+        declaration(arguments.get("provenance"), agent_only=principal.is_agent)
+    except ValueError as error:
+        raise InvalidArgument(str(error), field="provenance") from error
+    arguments = {key: value for key, value in arguments.items() if key != "provenance"}
     _validate(command.schema_for(principal.is_operator), arguments)
     if reader is None:
         raise RuntimeError("Reader Steering is unavailable.")
@@ -456,13 +465,16 @@ class StaffReads(
         result = {"lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": stars, "applied": False}
         if dryRun:
             return result
-        query = """mutation AgentStoryStars($itemId: ID!, $lineageId: ID!, $stars: Int!, $expectedUpdatedAt: String!, $expectedStarRevision: String, $agentLabel: String) {
-          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: $stars, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision, agentLabel: $agentLabel) {
+        from .story_provenance import current_provenance
+        from uuid import uuid4
+
+        query = """mutation AgentStoryStars($itemId: ID!, $lineageId: ID!, $stars: Int!, $expectedUpdatedAt: String!, $expectedStarRevision: String, $agentLabel: String, $provenance: StoryActorProvenanceInput!, $operationId: String!) {
+          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: $stars, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision, agentLabel: $agentLabel, provenance: $provenance, operationId: $operationId) {
             ok itemId lineageId stars
           }
         }"""
         answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "stars": stars, "expectedUpdatedAt": revision[0],
-                                             "expectedStarRevision": revision[1], "agentLabel": agentLabel})
+                                             "expectedStarRevision": revision[1], "agentLabel": agentLabel, "provenance": current_provenance(), "operationId": str(uuid4())})
         if not (answer.get("agentSetItemStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Story rating.")
         return {**self._story_current(principal, lineageId=lineageId), **result, "applied": True}
@@ -470,12 +482,16 @@ class StaffReads(
     def story_clear_rating(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str) -> dict:
         """Remove the Story's rating through the same atomic conditional write as ``story_star``."""
         current, revision = self._checked_story(principal, lineageId, expectedCurrentVersionId, expectedRevision)
-        query = """mutation AgentStoryClearStars($itemId: ID!, $lineageId: ID!, $expectedUpdatedAt: String!, $expectedStarRevision: String) {
-          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: 0, clear: true, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision) {
+        from .story_provenance import current_provenance
+        from uuid import uuid4
+
+        query = """mutation AgentStoryClearStars($itemId: ID!, $lineageId: ID!, $expectedUpdatedAt: String!, $expectedStarRevision: String, $provenance: StoryActorProvenanceInput!, $operationId: String!) {
+          agentSetItemStars(itemId: $itemId, lineageId: $lineageId, stars: 0, clear: true, expectedUpdatedAt: $expectedUpdatedAt, expectedStarRevision: $expectedStarRevision, provenance: $provenance, operationId: $operationId) {
             ok itemId lineageId stars
           }
         }"""
-        answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "expectedUpdatedAt": revision[0], "expectedStarRevision": revision[1]})
+        answer = self.client.graphql(query, {"itemId": expectedCurrentVersionId, "lineageId": lineageId, "expectedUpdatedAt": revision[0], "expectedStarRevision": revision[1],
+                                             "provenance": current_provenance(), "operationId": str(uuid4())})
         if not (answer.get("agentSetItemStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm clearing the Story rating.")
         return {**self._story_current(principal, lineageId=lineageId), "lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": 0, "applied": True}
@@ -690,7 +706,7 @@ class StaffReads(
             def get_record(self, model: str, record_id: str):
                 return client.get_record(model, record_id)
 
-            def update_record(self, model: str, payload: dict):
+            def update_record_if(self, model: str, payload: dict, condition: dict):
                 if model != "ReviewRequest" or payload.get("id") != id:
                     raise ValueError("Unexpected review update.")
                 operation = """mutation ConditionalReview($input: UpdateReviewRequestInput!, $condition: ModelReviewRequestConditionInput) {
@@ -698,13 +714,14 @@ class StaffReads(
                 }"""
                 try:
                     result = client.graphql(operation, {"input": payload, "condition": {
-                        "state": {"eq": "open"}, "updatedAt": {"eq": expectedRevision}}})
+                        **condition, "updatedAt": {"eq": expectedRevision}}})
                 except GraphQLRequestError as error:
                     if "ConditionalCheckFailed" in str(error):
                         raise StaleRevision("The review changed. Read it again and retry.") from error
                     raise
                 if not result.get("updateReviewRequest"):
                     raise StaleRevision("The review changed. Read it again and retry.")
+                return True
 
         row = client.get_record("ReviewRequest", id)
         if not row or row.get("state") != "open" or row.get("updatedAt") != expectedRevision:
@@ -804,23 +821,35 @@ class ReaderSteeringInvoke:
 # --- The papyrus and papyrus_write tools (PPY-b46a52) ------------------------------------------------------------------------------------------------
 
 UNIFIED_TOOLS = ("papyrus", "papyrus_write")
+SESSION_HELP = ("Supply provenance on reads and writes, or configure the X-Papyrus-Provenance HTTP header for this connection. "
+                "For setup examples call papyrus guide provenance.")
 
 UNIFIED_SCHEMA = {"type": "object",
                   "properties": {"command": {"type": "string", "maxLength": 4000}, "argv": {"type": "array", "items": {"type": "string"}, "maxItems": 64},
-                                 "body": {"type": "string"}, "site": {"type": "string", "minLength": 1}},
+                                 "body": {"type": "string"}, "site": {"type": "string", "minLength": 1},
+                                 "provenance": {"type": "object", "description": "Declare the actor for this call when the connection has no X-Papyrus-Provenance header.",
+                                                "properties": {"actorKind": {"enum": ["agent", "person"]},
+                                                               "executionMode": {"enum": ["interactive", "autonomous"]},
+                                                               "agentVendor": {"type": "string"}, "agentProduct": {"type": "string"},
+                                                               "modelName": {"type": "string"}, "modelVersion": {"type": "string"},
+                                                               "modelVersionStatus": {"enum": ["reported", "unavailable"]}},
+                                                "required": ["actorKind"], "additionalProperties": False}},
                   "additionalProperties": False}
 
 PAPYRUS_DESCRIPTION = (
-    "Papyrus newsroom, read side. Runs one Papyrus command per call, in the papyrus CLI grammar: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. "
-    "Pass `command` as one line (quoted like a shell line, never run by one) or `argv` as a list of words. Long Markdown goes in `body`. "
-    "This tool runs [read] commands; [write] commands use the same words on papyrus_write. Groups: {groups}. "
+    "Read the newsroom with one CLI command per call: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. "
+    "Pass shell-quoted `command` or an `argv` array. Put long Markdown in `body`. "
+    "Use papyrus_write for [write] commands. Groups: {groups}. "
     "Start with `help`, then `<group> --help`, then `<group> <verb> --help` for flags and examples; `guide --list` lists workflow recipes. "
-    "Writes quote the `--version-id` and `--revision` that `show` returns, so read before writing. This server serves one site; `--site` is optional. "
+    "For writes, quote the `--version-id` and `--revision` returned by `show`. This server serves one site; `--site` is optional. "
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`; `usage` is the exact line to fix the call.")
 
 PAPYRUS_WRITE_DESCRIPTION = (
     "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (approve, reject, set-rating, save-revision, request-publish, answer). "
     "Read first with papyrus: `show` returns the `--version-id` and `--revision` every write must quote, and a stale one is refused with `stale_revision`. "
+    "Configure X-Papyrus-Provenance on your connection or provide provenance for each command, including reads. AI must declare actorKind agent, executionMode interactive or autonomous, agentVendor, agentProduct, "
+    "modelName and modelVersionStatus. Send modelVersion for a reported version. Use unavailable if the provider withholds it. "
+    "An AI acting for a person still declares itself an agent. "
     "Pass `command` or `argv`; put Story Markdown in `body`, never in the command line. Run `<group> <verb> --help` on papyrus for flags. "
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`.")
 
@@ -843,7 +872,7 @@ def _listed(verb: Verb, staff: Any) -> bool:
 def _unified_definitions(staff: Any) -> list[dict]:
     runnable = [verb for verb in GRAMMAR if _listed(verb, staff)]
     groups = ", ".join(f"{group.name} ({group.summary.rstrip('.')})" for group in GROUPS if any(verb.noun == group.name for verb in runnable))
-    tools = [{"name": "papyrus", "title": "Papyrus (read)", "description": PAPYRUS_DESCRIPTION.format(groups=groups or "none"), "inputSchema": UNIFIED_SCHEMA,
+    tools = [{"name": "papyrus", "title": "Papyrus (read)", "description": PAPYRUS_DESCRIPTION.format(groups=groups or "none") + " " + SESSION_HELP, "inputSchema": UNIFIED_SCHEMA,
               "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}}]
     if any(verb.access == "write" for verb in runnable):
         tools.append({"name": "papyrus_write", "title": "Papyrus (write)", "description": PAPYRUS_WRITE_DESCRIPTION.format(), "inputSchema": UNIFIED_SCHEMA,
@@ -857,7 +886,7 @@ def _unified_input(arguments: Any) -> tuple[str | None, list[str] | None, str | 
         raise CommandLineError("invalid_request", "Expected an object with command or argv.", usage)
     unknown = sorted(set(arguments) - set(UNIFIED_SCHEMA["properties"]))
     if unknown:
-        raise CommandLineError("invalid_request", f"Unknown input {_shown(unknown[0])}. This tool accepts command, argv, body and site.", usage)
+        raise CommandLineError("invalid_request", f"Unknown input {_shown(unknown[0])}. This tool accepts command, argv, body, site and provenance.", usage)
     command, argv, body, site = (arguments.get(key) for key in ("command", "argv", "body", "site"))
     if ((command is not None and not isinstance(command, str)) or (body is not None and not isinstance(body, str))
             or (site is not None and (not isinstance(site, str) or not site.strip()))
@@ -907,7 +936,17 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
     except CommandLineError as error:
         return error.envelope()
     try:
-        result = run_command(principal, verb, parsed.arguments, staff=staff)
+        from .story_provenance import declaration, editing_as
+        try:
+            actor = declaration(arguments.get("provenance"), agent_only=principal.is_agent)
+        except ValueError as error:
+            return CommandLineError("invalid_provenance", str(error), usage_line(verb)).envelope()
+        if actor["actorKind"] == "agent" and not principal.is_agent:
+            from dataclasses import replace
+
+            principal = replace(principal, is_agent=True)
+        with editing_as(actor):
+            result = run_command(principal, verb, parsed.arguments, staff=staff)
     except Exception as error:
         try:
             error.papyrus_usage = usage_line(verb)

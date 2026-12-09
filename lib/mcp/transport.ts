@@ -71,7 +71,8 @@ export function createMcpHandler<P>(deps: McpDependencies<P>) {
       switch (message.method) {
         case "initialize": {
           if (typeof params.protocolVersion !== "string" || !object(params.capabilities) || !object(params.clientInfo)) return error(id, -32602, "Invalid params");
-          result = { protocolVersion: versions.includes(params.protocolVersion) ? params.protocolVersion : versions[0], capabilities: { tools: {}, ...(deps.listResources && deps.readResource ? { resources: {} } : {}) }, serverInfo: { name: "papyrus", version: "1.0.0" } };
+          result = { protocolVersion: versions.includes(params.protocolVersion) ? params.protocolVersion : versions[0], capabilities: { tools: {}, ...(deps.listResources && deps.readResource ? { resources: {} } : {}) }, serverInfo: { name: "papyrus", version: "1.0.0" },
+            instructions: "Declare who is invoking tools on reads and writes. Configure X-Papyrus-Provenance as a JSON object on your connection, or pass provenance in each call. Use papyrus guide provenance for examples." };
           break;
         }
         case "ping": result = {}; break;
@@ -82,7 +83,15 @@ export function createMcpHandler<P>(deps: McpDependencies<P>) {
           {
             const available = (await deps.listTools(principal)).map(tool => tool.name);
             if (!available.includes(params.name)) return error(id, -32602, "Unknown or unavailable tool. List the tools again.");
-            result = await deps.callTool(principal, params.name, object(params.arguments) ? params.arguments : {});
+            const args = object(params.arguments) ? { ...params.arguments } : {};
+            const header = request.headers.get("X-Papyrus-Provenance");
+            if (args.provenance === undefined && header !== null) {
+              let value: unknown;
+              try { value = JSON.parse(header); } catch { return error(id, -32602, "X-Papyrus-Provenance must contain a JSON object."); }
+              if (!object(value)) return error(id, -32602, "X-Papyrus-Provenance must contain a JSON object.");
+              args.provenance = value;
+            }
+            result = await deps.callTool(principal, params.name, args);
           }
           break;
         case "resources/list":
@@ -105,7 +114,7 @@ export function createMcpHandler<P>(deps: McpDependencies<P>) {
     cors.set("Access-Control-Allow-Origin", origin);
     cors.set("Vary", "Origin");
     cors.set("Access-Control-Allow-Methods", "POST, OPTIONS");
-    cors.set("Access-Control-Allow-Headers", "Authorization, Content-Type, MCP-Protocol-Version");
+    cors.set("Access-Control-Allow-Headers", "Authorization, Content-Type, MCP-Protocol-Version, X-Papyrus-Provenance");
     cors.set("Access-Control-Expose-Headers", "WWW-Authenticate, MCP-Protocol-Version");
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers: cors });
   };

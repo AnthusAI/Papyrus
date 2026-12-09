@@ -60,7 +60,7 @@ export function s3ProjectionPolicyStatements(input: S3ProjectionSettingsInput): 
   ];
   // Kept even when cache.invalidation is "off": that setting only stops a Save purging; an editor's explicit page refresh (PPY-105508) always may.
   if (input.distributionArn !== undefined) {
-    statements.push({ actions: ["cloudfront:CreateInvalidation"], resources: [input.distributionArn] });
+    statements.push({ actions: ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"], resources: [input.distributionArn] });
   }
   statements.push(
     {

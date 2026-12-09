@@ -3,7 +3,7 @@
   "title": "08 · Build the expandable reader-facing history",
   "description": "Design and review summary and detailed states on fixtures. Clearly label event, time and actor, expand the whole history and each entry, and show rendered comparisons side by side on wide screens and stacked on narrow screens. Verify keyboard use, screen-reader names, long histories and readable before/after labels. Iterate locally. On Machines on Machines the timeline initially opens newest first and comparisons start collapsed.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -15,9 +15,34 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b6e51290-a2c9-44e9-a07c-d2cbd4e3452b",
+      "author": "ryan",
+      "text": "Clarify pre-rollout publication history: show the verified current public version, explain the coverage gap, and present an unattributed first publication as a date with no redundant permalink.",
+      "created_at": "2026-12-08T21:22:39.406058Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "spimes"
+      }
+    },
+    {
+      "id": "6b0a2190-ff5a-4138-9171-8897cc213595",
+      "author": "ryan",
+      "text": "Remove visible self-links from all history entries after reader review. Keep evidence links and correction destinations, and test new publications using forward content, metadata, and media changes.",
+      "created_at": "2026-12-08T21:30:56.980745Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "spimes"
+      }
+    }
+  ],
   "created_at": "2026-12-08T17:22:40.419749Z",
-  "updated_at": "2026-12-08T17:25:11.733244Z",
+  "updated_at": "2026-12-08T21:30:56.981166Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

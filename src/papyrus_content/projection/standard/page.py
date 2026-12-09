@@ -15,6 +15,7 @@ from .head import PageHead
 from .hooks import HookSite
 from .interface_strings import SWITCHER_LABEL_KEY
 from .page_ledger import PageLedger
+from .spimes import SpimePresentation
 
 def _same_site_page(path: str) -> bool:
     """A path of a page of this site in the primary language (not a file, not under a language prefix the link map would know)."""
@@ -127,7 +128,16 @@ class StandardPage:
     #: Home and listing pages of a language edition that has no Story to list yet: the primary language's page of the same listing (``{tag, name, url}``).
     #: Core places the notice from it (``components.untranslated_notice``); a site that composes its own body places the same line.
     untranslated: Mapping[str, str] | None = None
+    spime_presentation: SpimePresentation | None = field(default=None, repr=False, compare=False)
     components = components
+
+    def story_spime(self, mode: str = "detailed") -> str:
+        """The current story's public, expandable revision history."""
+        return self.spime_presentation.render(mode) if self.spime_presentation else ""
+
+    def story_updated_date(self, date_format: str = "") -> str:
+        """The date of the most recent public editorial change after first publication."""
+        return self.spime_presentation.updated(date_format) if self.spime_presentation else ""
 
     def ranked(self, entries, bucket: str | None = None) -> list[StandardEntry]:
         """``entries`` (newest first, as ``page.entries`` is) in the Story ranking the home page and listings use: the newest rolling bucket first, the

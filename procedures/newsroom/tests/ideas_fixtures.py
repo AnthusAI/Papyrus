@@ -88,6 +88,14 @@ class FakeClient:
     def update_record(self, model: str, payload: dict[str, Any]) -> None:
         self.reviews[payload["id"]] = {**self.reviews[payload["id"]], **payload}
 
+    def update_record_if(self, model: str, payload: dict[str, Any], condition: dict[str, Any]) -> bool:
+        assert model == "ReviewRequest" and condition == {"state": {"eq": "open"}}
+        stored = self.get_record(model, payload["id"])
+        if not stored or stored["state"] != "open":
+            return False
+        self.update_record(model, payload)
+        return True
+
     def list_by_index(self, index: str, key: str) -> list[dict[str, Any]]:
         self.calls.append(("list_by_index", key))
         if index == "referencesByCurationStatusKey":

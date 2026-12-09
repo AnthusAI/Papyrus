@@ -3,12 +3,14 @@ import { createMcpHandler } from "../lib/mcp/transport";
 
 type Principal = { role: "reader" | "staff" };
 let calls = 0;
+const received: Record<string, unknown>[] = [];
 const handler = createMcpHandler<Principal>({
   enabled: true,
   resourceMetadataUrl: "https://example.test/.well-known/oauth-protected-resource",
   verifyBearer: async token => token === "reader" || token === "staff" ? { role: token } : null,
   listTools: async p => [{ name: "read", inputSchema: { type: "object" } }, ...(p.role === "staff" ? [{ name: "edit", inputSchema: { type: "object" } }] : [])],
-  callTool: async (p, name) => {
+  callTool: async (p, name, args) => {
+    received.push(args);
     calls++;
     if (name === "edit" && p.role !== "staff") throw new Error("Forbidden");
     return { content: [{ type: "text", text: "Seeded article" }], structuredContent: { title: "Seeded article" } };
@@ -33,6 +35,16 @@ async function main() {
   response = await unavailable(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: "Bearer test" } })); assert.equal(response.status, 503);
   const unconfigured = createMcpHandler<Principal>({ enabled: true, verifyBearer: async () => ({ role: "staff" }), listTools: async () => [], callTool: async () => ({ content: [] }) });
   response = await unconfigured(new Request("https://example.test/api/mcp", { method: "POST" })); assert.equal(response.status, 404);
+  const actor = {actorKind: "agent", executionMode: "interactive", agentVendor: "Fixture", agentProduct: "Test host",
+    modelName: "Test model", modelVersionStatus: "unavailable"};
+  const configured = { "X-Papyrus-Provenance": JSON.stringify(actor) };
+  for (const command of ["first", "second"]) {
+    response = await post(rpc("tools/call", { name: "read", arguments: {command} }), "reader", configured);
+    assert.equal(response.status, 200);
+    assert.deepEqual(received.at(-1), {command, provenance: actor});
+  }
+  response = await post(rpc("tools/call", { name: "read" }), "reader", {"X-Papyrus-Provenance": "broken"});
+  assert.equal((await response.json()).error.code, -32602);
   const before = calls;
   response = await post(rpc("tools/call", { name: "read" }), "reader", { origin: "https://evil.test" }); assert.equal(response.status, 403);
   response = await post(rpc("tools/list"), "reader", { "mcp-protocol-version": "invalid" }); assert.equal(response.status, 400); assert.equal(calls, before);

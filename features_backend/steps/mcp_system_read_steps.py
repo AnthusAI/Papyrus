@@ -1,6 +1,7 @@
 """Steps for features_backend/mcp/mcp-system-read.feature: the private tools function, driven as the site's compute role drives it."""
 from __future__ import annotations
 
+from features_backend.fixtures.tool_session import connection_arguments
 import base64
 import importlib.util
 import json
@@ -91,7 +92,7 @@ def build_service(context):
 
 def _call(context, tool, command):
     principal = {"kind": "staff", "subject": "someone", "idToken": _token(context.claims)}
-    context.result = context.handler.handler({"operation": "call", "principal": principal, "name": tool, "arguments": {"command": command}}, None)
+    context.result = context.handler.handler({"operation": "call", "principal": principal, "name": tool, "arguments": connection_arguments({"command": command})}, None)
     context.answer = context.result["structuredContent"]
 
 

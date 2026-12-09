@@ -1,3 +1,4 @@
+import { STORY_MESSAGE_KINDS } from "../../agents/change-feeds";
 import { Duration, Stack, type CfnResource } from "aws-cdk-lib";
 import { StreamViewType, type CfnTable } from "aws-cdk-lib/aws-dynamodb";
 import { Rule, RuleTargetInput, Schedule } from "aws-cdk-lib/aws-events";
@@ -43,12 +44,12 @@ export function homePageStreamFilterPattern(): string {
 }
 
 /**
- * Lambda event filter for the Message stream: a removal, or a write of a comment (the only Message kind a public thread shows). The
+ * Lambda event filter for the Message stream: a removal, or a write of a comment (the only Message kind a public thread shows; private notes also reach the newsroom activity feed). The
  * handler compares `status`, `content`, `editedAt` and `deletedAt` when the stream carries the old image.
  */
 export function homePageMessageStreamFilterPattern(): string {
   return JSON.stringify({
-    $or: [{ eventName: ["REMOVE"] }, { dynamodb: { NewImage: { messageKind: { S: ["comment"] } } } }],
+    $or: [{ eventName: ["REMOVE"] }, { dynamodb: { NewImage: { messageKind: { S: STORY_MESSAGE_KINDS } } } }],
   });
 }
 

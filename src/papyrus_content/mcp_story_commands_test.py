@@ -5,7 +5,8 @@ import json
 
 import pytest
 
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden, call_tool
+from features_backend.fixtures.tool_session import call_tool
+from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden
 
 EDITOR = Principal("staff", "someone", is_agent=True)
 CLI = Principal("staff", "cli")

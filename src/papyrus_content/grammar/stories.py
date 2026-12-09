@@ -92,10 +92,14 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:request-publish", "stories", "request-publish", "Publish & Lifecycle", "Ask a person to approve publishing a Story.",
          f"Request a person's approval to publish the Story. Nothing is published until that person approves. {VERSION_NOTE}",
          ("papyrus stories request-publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
-    Verb("stories:publish", "stories", "publish", "Publish & Lifecycle", "Publish a Story's current version once a person has approved it.",
+    Verb("stories:publish", "stories", "publish", "Publish & Lifecycle", "Publish a Story’s current version under the site’s approval rules.",
          f"Publish the current version. Where the site needs a person's approval, the approval is checked first: a command line or an agent never approves its own publish, so the answer is approval-required with the request to make (stories request-publish). "
-         f"The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
+         f"Use --public-correction to publish a dated correction of the previous public version, optionally with --public-evidence-url and --public-evidence-label. The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
          ("papyrus stories publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
+    Verb("stories:suppress-history", "stories", "suppress-history", "Publish & Lifecycle", "Withhold all snapshots preceding a dated correction.",
+         "A signed-in editor can withhold earlier versions throughout the public history and optionally a reused image by its source SHA-256. "
+         "Repeat the same request to check whether the edge cache has completed invalidation.",
+         ("papyrus stories suppress-history story-1 --correction-id <correction-id>",), positionals=(ID,)),
     Verb("stories:unpublish", "stories", "unpublish", "Publish & Lifecycle", "Take a published Story's page down.",
          "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. --version-id is the version that is published now (stories list-versions shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
          ('papyrus stories unpublish story-1 --version-id v-3 --reason "Correction pending"',), positionals=(ID,), flags=VER_FLAGS),

@@ -36,8 +36,10 @@ def test_the_tool_list_is_the_two_papyrus_tools_for_staff_and_the_reader_tools_f
 def test_each_reader_tool_carries_the_registry_description_and_schema():
     for tool in list_tools(READER_PRINCIPAL, reader=lambda event: {}):
         command = READER_TOOLS[tool["name"]]
-        assert tool["description"] == command.description
-        assert tool["inputSchema"] == command.input_schema
+        assert tool["description"].startswith(command.description) and "X-Papyrus-Provenance" in tool["description"]
+        schema = tool["inputSchema"]
+        assert {**schema, "properties": {k: v for k, v in schema["properties"].items() if k != "provenance"}} == command.input_schema
+        assert schema["properties"]["provenance"]["type"] == "object"
 
 
 def test_every_handler_method_on_the_staff_adapter_is_a_registered_command():
@@ -376,6 +378,7 @@ NEW_NAMES = {
     "stories:list-localizations": ["stories list-localizations"], "stories:link-reference": ["stories link-reference"],
     "stories:unlink-reference": ["stories unlink-reference"], "stories:link-concept": ["stories link-concept"], "stories:unlink-concept": ["stories unlink-concept"],
     "stories:link-story": ["stories link-story"], "stories:unlink-story": ["stories unlink-story"], "stories:schedule-publish": ["stories schedule-publish"],
+    "stories:suppress-history": ["stories suppress-history"],
     "stories:cancel-schedule": ["stories cancel-schedule"], "stories:publish": ["stories publish"], "stories:unpublish": ["stories unpublish"],
     "stories:refresh-page": ["stories refresh-page"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
     "stories:clear-rating": ["stories clear-rating"],
@@ -651,7 +654,7 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     assert all(verb.access == "read" and verb.command.writes == "reads" for verb in reads)
     operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
     assert len(operators) == 27 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
-    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", *ANALYSIS_WRITES}
+    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", "system config start-spime-history", *ANALYSIS_WRITES}
 
 
 
@@ -694,7 +697,8 @@ def test_new_story_commands_are_signed_in_writes_or_operation_rows():
 
 
 def test_a_story_command_cannot_be_called_by_its_old_tool_name():
-    from .mcp_tools import ToolForbidden, call_tool
+    from features_backend.fixtures.tool_session import call_tool
+    from .mcp_tools import ToolForbidden
 
     staff = StaffReads(client=object())
     with pytest.raises(ToolForbidden, match="papyrus and papyrus_write"):

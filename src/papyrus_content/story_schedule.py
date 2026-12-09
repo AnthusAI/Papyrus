@@ -577,7 +577,11 @@ def run_operation(name: str, arguments: Mapping[str, Any], service: ScheduleServ
 
 def call_remote(client: Any, name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
     """The CLI's and the MCP tools' door: ask the site's ``scheduleItem`` mutation (content-actions) to run one operation of the table."""
-    data = client.graphql("mutation Schedule($input: AWSJSON!) { scheduleItem(input: $input) }", {"input": json.dumps({"operation": name, "arguments": dict(arguments)})})
+    from .story_provenance import current_provenance
+    inputs = {"operation": name, "arguments": dict(arguments)}
+    if name == "schedule" and current_provenance() is not None:
+        inputs["provenance"] = current_provenance()
+    data = client.graphql("mutation Schedule($input: AWSJSON!) { scheduleItem(input: $input) }", {"input": json.dumps(inputs)})
     response = data.get("scheduleItem")
     return json.loads(response) if isinstance(response, str) else (response or {})
 

@@ -16,7 +16,8 @@ if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from papyrus_content import grammar_cli, mcp_discovery  # noqa: E402
-from papyrus_content.mcp_tools import Principal, StaffReads, call_tool, run_command  # noqa: E402
+from features_backend.fixtures.tool_session import call_tool
+from papyrus_content.mcp_tools import Principal, StaffReads, run_command
 from papyrus_content.search_document import store  # noqa: E402
 from papyrus_content.search_document.fakes import FakeS3, record, reference_row, story_row  # noqa: E402
 from papyrus_content.search_document.stream import stream_handler  # noqa: E402
