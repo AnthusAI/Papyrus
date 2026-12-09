@@ -91,9 +91,9 @@ def step_schedules_off(context):
     assert context.parameters["ScheduleState"] == "DISABLED"
 
 
-@then("DecisionCollectionState is DISABLED")
-def step_collector_off(context):
-    assert context.parameters["DecisionCollectionState"] == "DISABLED"
+@then("DecisionCollectionState is ENABLED")
+def step_collector_on(context):
+    assert context.parameters["DecisionCollectionState"] == "ENABLED"
 
 
 @when("the HN router config in the repository is validated")
