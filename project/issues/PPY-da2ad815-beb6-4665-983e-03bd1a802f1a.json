@@ -3,7 +3,7 @@
   "title": "Deliver story spimes on demand and show optional citation evidence",
   "description": "## Outcome\nCarry forward the shipped Full and Published spime modes while moving heavy comparison data off the article page, giving compliant search crawlers a history-only exclusion, and making timestamped citation evidence an optional public part of the spime.\n\n## Scope and delivery\n1. Load history metadata and individual comparisons on demand. Ship the crawler exclusion and article regeneration with this change.\n2. Add an independent site-wide setting for public citation checks, default off. Use retained, passing citation-check records from eligible story versions.\n3. Prove the behavior on Machines on Machines, including the Vibe Journalism payload baseline and the existing Explainable Journalism fact check. Update the public Papyrus Story spimes guide.\n\nPreserve Off, Published revisions, Full, their template expansion defaults, the first-publication boundary in Published revisions, and suppression. Design around existing tenant/story/version keys and recorded evidence. The initial design calls for zero new secondary indexes.\n\n## Done when\nThe canonical article is searchable and carries zero previous-version body or retained image bytes on arrival. Readers can still open all history their site makes available. History-only responses follow site visibility and suppression, and compliant crawlers respect the dedicated exclusion. A site can opt in once to dated supporting quotes, and the feature is documented and verified in production.",
   "type": "epic",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -31,10 +31,22 @@
         "model": "GPT-6.2 Sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "851848f1-00d3-4b0b-9c1c-09691ddf089a",
+      "author": "ryan",
+      "text": "Ryan asked to see lazy loading and crawler exclusion together in development before release. Scope the first preview to those two stories. The optional citation check and three new editorial evidence stories remain open.",
+      "created_at": "2026-12-09T18:20:54.344539Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-09T18:09:49.696969Z",
-  "updated_at": "2026-12-09T18:10:48.325261Z",
+  "updated_at": "2026-12-09T18:20:54.344703Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

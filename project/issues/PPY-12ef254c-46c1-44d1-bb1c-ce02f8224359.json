@@ -3,7 +3,7 @@
   "title": "Keep previous revisions out of search crawling",
   "description": "As a publisher, I want search crawlers to read the current article while public historical text and retained images are served separately to readers who open the spime.\n\n## Approach\nPut the timeline and historical comparison responses under a dedicated, site-scoped URL prefix. Exclude the prefix from robots.txt, including effective rules for explicitly named search crawler groups. Keep history payload URLs out of sitemaps, discovery feeds, canonical and alternate links, and article Markdown twins. Keep normal indexing for article URLs. Publish the crawler rules and lazy-loading together. Regenerate existing pages and refresh edge copies so the canonical HTML stops containing old text. Verify crawler-visible responses and plan recrawls for existing indexed excerpts where needed. A robots exclusion directs compliant crawlers; public reader access remains available. If a previously discovered history URL must itself disappear from results, validate a recrawlable noindex migration separately because a disallowed URL cannot deliver its noindex header. [Robots.txt guidance](https://developers.google.com/search/docs/crawling-indexing/robots/intro).\n\n```gherkin\nFeature: Search visibility for story history\n  Scenario: A crawler requests an article with full history available\n    Given a published article has earlier wording and a historical image\n    When a crawler fetches the article and its Markdown twin\n    Then it receives the current story without earlier comparison contents\n    And both canonical discoverability and the current article's index eligibility are preserved\n    And the effective robots policy disallows the history-only prefix\n    And the sitemap lists the current article with zero history-only URLs\n\n  Scenario: A reader opens the same comparison\n    Given the history-only prefix is excluded for compliant crawlers\n    When a reader opens an eligible revision in Story history\n    Then its comparison is readable under the site's existing disclosure rules\n```",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,7 +17,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-09T18:10:30.747457Z",
-  "updated_at": "2026-12-09T18:10:47.591092Z",
+  "updated_at": "2026-12-09T18:20:54.250567Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
