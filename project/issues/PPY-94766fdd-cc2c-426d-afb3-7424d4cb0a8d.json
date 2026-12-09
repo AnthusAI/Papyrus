@@ -13,9 +13,17 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a8becde2-1943-41c2-a5db-44b84fad2feb",
+      "author": "home",
+      "text": "Ryan 2026-12-09: no compatibility for old command names. Hard break, per the AGENTS.md clean-breaks rule. Added PPY-8e3e05 to remove the existing Former / 'did you mean' table (219 entries). PPY-142601 amended to add no hints and now waits on PPY-8e3e05.",
+      "created_at": "2026-12-09T16:40:57.706177Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T13:40:54.136424Z",
-  "updated_at": "2026-12-09T13:41:33.555390Z",
+  "updated_at": "2026-12-09T16:40:57.706410Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
