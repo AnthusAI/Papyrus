@@ -3,7 +3,7 @@
   "title": "03 · Carry actor identity through every writer",
   "description": "Use a shared typed provenance object plus authenticated principal. Cover direct humans, interactive and autonomous AI, legacy unknowns and unavailable model fields. Verify all four AI fields separately and prevent copied version metadata impersonating a previous actor. Integration tests prove self-report cannot confer authorization or a human approval. An undisclosed model version is explicitly unavailable. Show the interactive AI product/model and the human’s approved public display name when available.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -42,8 +42,8 @@
     }
   ],
   "created_at": "2026-12-08T17:22:38.956640Z",
-  "updated_at": "2026-12-08T21:40:09.889771Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T01:04:50.935473Z",
+  "closed_at": "2026-12-09T01:04:50.934917Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6",

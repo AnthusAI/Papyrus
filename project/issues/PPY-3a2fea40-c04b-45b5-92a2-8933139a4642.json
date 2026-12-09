@@ -3,7 +3,7 @@
   "title": "08 · Build the expandable reader-facing history",
   "description": "Design and review summary and detailed states on fixtures. Clearly label event, time and actor, expand the whole history and each entry, and show rendered comparisons side by side on wide screens and stacked on narrow screens. Verify keyboard use, screen-reader names, long histories and readable before/after labels. Iterate locally. On Machines on Machines the timeline initially opens newest first and comparisons start collapsed.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -42,8 +42,8 @@
     }
   ],
   "created_at": "2026-12-08T17:22:40.419749Z",
-  "updated_at": "2026-12-08T21:30:56.981166Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T01:04:51.462355Z",
+  "closed_at": "2026-12-09T01:04:51.462332Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6",
