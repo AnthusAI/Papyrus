@@ -168,6 +168,63 @@ def _backend_silent(context):
     context.functions.connected = {key: value for key, value in context.functions.connected.items() if key != "capabilities"}
 
 
+def _install_caducus(context, flags):
+    """Put the Caducus the function that serves the X status carries in front of the import (``flags`` is what its x channel module says; ``None`` is no Caducus at all).
+    The status is then built by the real ``XAccounts.status`` and the real ``channel.capabilities``: nothing of Papyrus's own answer is stood in for."""
+    import types
+
+    for patcher in (getattr(context, "thread_patch", None), getattr(context, "thread_patch_actions", None)):
+        if patcher is not None:
+            patcher.stop()
+    names = ["caducus", "caducus.notify", "caducus.notify.channels", "caducus.notify.channels.x"]
+    if flags is None:
+        modules = {name: None for name in names}   # an import of it raises ImportError, as in a function that does not carry Caducus
+    else:
+        modules = {name: types.ModuleType(name) for name in names}
+        for key, value in flags.items():
+            setattr(modules["caducus.notify.channels.x"], key, value)
+        modules["caducus.notify.channels"].x = modules["caducus.notify.channels.x"]
+    patcher = patch.dict(sys.modules, modules)
+    patcher.start()
+    context.add_cleanup(patcher.stop)
+
+
+def _serve_status(context):
+    from types import SimpleNamespace
+
+    from papyrus_content.announcements.x_account import XAccounts
+
+    accounts = XAccounts.__new__(XAccounts)
+    accounts.connection = SimpleNamespace(get=lambda: {"status": "connected", "accountId": "mom", "handle": "@mom_test", "scopes": ["tweet.write", "media.write"]})
+    context.served_status = accounts.status()
+    context.functions.connected = context.served_status
+
+
+@given("the function that serves the X status carries Caducus 0.7.0")
+def _status_function_with_caducus(context):
+    _install_caducus(context, {"THREAD_SUPPORTED": True, "NATIVE_IMAGE_UPLOAD_SUPPORTED": True})
+
+
+@given("the function that serves the X status carries a Caducus that cannot post a thread")
+def _status_function_with_old_caducus(context):
+    _install_caducus(context, {})
+
+
+@given("the function that serves the X status carries no Caducus")
+def _status_function_without_caducus(context):
+    _install_caducus(context, None)
+
+
+@when("the X status is served")
+def _status_served(context):
+    _serve_status(context)
+
+
+@then("the X status reports that Articles can be announced as threads: {answer}")
+def _status_reports(context, answer):
+    assert context.served_status["capabilities"]["articleThreads"] is (answer == "yes"), context.served_status["capabilities"]
+
+
 @given("the budget is ${amount} for the cycle")
 def _budget(context, amount):
     save(context, budget=amount)
