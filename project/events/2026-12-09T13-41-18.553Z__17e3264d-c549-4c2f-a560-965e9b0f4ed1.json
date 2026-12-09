@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "17e3264d-c549-4c2f-a560-965e9b0f4ed1",
+  "issue_id": "PPY-ba7b9fda-67f4-4c90-8c0f-e14fa9e5d8d1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T13:41:18.553Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "CLI/MCP parity scenario: one command line, same result on both surfaces",
+    "description": "## Problem\nThe CLI and MCP have their own features, but no scenario runs one command line through both and compares the results. Parity is assumed from the shared code, not proven.\n\n## Change\n- New `features_backend/mcp/cli-mcp-parity.feature`, with narrative, run against the existing fake staff adapter used by the MCP features.\n- Scenario outline over a handful of read verbs (`stories show`, `references search`, `today`) and one write with `--dry-run` (`stories set-rating`). It runs each line through the CLI front end with `--json` and through `call_unified_tool` with `command`, and asserts that the JSON results are equal apart from surface-only fields, which are named in the step.\n- One scenario for a bad flag: both surfaces return the same usage line.\n\n## Acceptance\n- The feature passes, and fails if either surface changes a result (prove it once by breaking a field locally; note it on the issue).",
+    "issue_type": "sub-task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-94766fdd-cc2c-426d-afb3-7424d4cb0a8d",
+    "labels": [
+      "mcp",
+      "cli"
+    ]
+  }
+}

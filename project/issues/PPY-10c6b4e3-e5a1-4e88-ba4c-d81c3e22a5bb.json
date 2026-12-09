@@ -1,0 +1,23 @@
+{
+  "id": "PPY-10c6b4e3-e5a1-4e88-ba4c-d81c3e22a5bb",
+  "title": "MCP card command list and papyrus_write examples come from the registry; card HTML in its own file",
+  "description": "## Problem\n- `CARD_COMMANDS` (`mcp_tools.py:962`) and `cardCommands` (`lib/mcp/cards.ts:13`) are the same list in two languages, synced by a test.\n- `PAPYRUS_WRITE_DESCRIPTION` (`mcp_tools.py:903`) hard-codes example verbs (approve, reject, set-rating, save-revision, request-publish, answer).\n- The card HTML is a ~60-line string inside `lib/mcp/cards.ts`.\n\n## Change\n- Delete `cardCommands` from cards.ts. The card already receives the site-filtered list in `_meta.papyrus.availableCommands`. Use only that.\n- Mark card-capable verbs on the Verb (e.g. `card=True`) and build CARD_COMMANDS from GRAMMAR.\n- Build the write description's example list from editorial write verbs in GRAMMAR (first N by stage).\n- Move the card markup to `lib/mcp/views/card.html`, read at build or bundle time. This is the first file of a later view registry, with no more abstraction than that now.\n\n## Acceptance\n- No test compares two hand-written command lists. The old parity test is deleted, because the list exists once.\n- `features_backend/mcp/mcp-visual-commands.feature` still passes with `PAPYRUS_MCP_APPS=true`.\n- `tools/list` output for papyrus_write names only verbs that exist (test).",
+  "type": "sub-task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-94766fdd-cc2c-426d-afb3-7424d4cb0a8d",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T13:41:18.183204Z",
+  "updated_at": "2026-12-09T13:41:18.183245Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
