@@ -18,7 +18,7 @@ class IntrospectableBackend(InMemoryGraphQLBackend):
 
 
 def test_the_field_models_exclude_global_identity_and_the_fully_tenant_models():
-    assert len(TENANT_FIELD_MODELS) == 56
+    assert len(TENANT_FIELD_MODELS) == 57
     assert not TENANT_FIELD_MODELS & {"UserProfile", "UserIdentity", "PublicHandleClaim"}
     assert not TENANT_FIELD_MODELS & TENANT_MODELS
 

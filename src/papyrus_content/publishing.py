@@ -25,7 +25,8 @@ from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields
 from .item_stars import assert_no_item_stars
 from .item_front_matter import dek_from_front_matter
 from .item_language import ItemLanguageMissing, item_language, item_language_group
-from .story_public_id import PUBLIC_ID_KEY, PublicIdError, checked_override, story_public_id
+from .public_id_claims import PublicIdTaken, claim_for_publish
+from .story_public_id import PublicIdError
 from .wiki_stamp import WIKI_PAGE_ITEM_TYPE, stamp_problems
 
 PUBLISHED_ID_PREFIX = "published-"
@@ -380,29 +381,15 @@ def _delete_published_media(client, lineage_id: str, rows: list[dict]) -> list[s
     return [row["id"] for row in rows if client.delete_lineage_row("PublishedMediaAsset", row["id"], lineage_id)]
 
 
-def require_public_id_free(client, item: dict, metadata: dict) -> None:
-    """A Story that pins its public id (``metadata.publicId``) is refused when the id is malformed, or when another published Story already has that id.
-
-    The id a Story is given by default is computed from its language group and cannot be pinned by anyone, so a site is checked for two Stories with the
-    same computed id when it is projected (``story_public_id.check_unique``); reading every published Story on each publish would be the only way to
-    check it here. A pinned id is rare and deliberate, so it alone is looked up against the published Stories."""
+def claim_public_id_for_publish(client, item: dict, metadata: dict, previous_published: dict | None, now: str) -> None:
+    """The Story takes its public id (``metadata.publicId`` when pinned, else the one its language group computes) as a claim row, and gives up the id its last
+    publication held when it changed. A pinned id that is malformed, or that another published Story already holds, refuses the publish."""
     try:
-        pinned = checked_override(metadata.get(PUBLIC_ID_KEY))
+        claim_for_publish(client, item, metadata, previous_published, now=now)
     except PublicIdError as error:
         raise PublishError("public-id-invalid", str(error)) from error
-    if pinned is None:
-        return
-    own_group = item_language_group(item).split("#")[-1]
-    for row in client.list_published_item_summaries():
-        group = (row.get("languageGroupId") or "").split("#")[-1]   # without the tenant prefix, as the projection reads it
-        if group == own_group:
-            continue
-        try:
-            other = story_public_id({**row, "languageGroupId": group})
-        except PublicIdError:
-            continue
-        if other == pinned:
-            raise PublishError("public-id-taken", f"The public id {pinned!r} is already the public id of another published Story ({row.get('itemLineageId') or row.get('id')}). Pin a different one.")
+    except PublicIdTaken as error:
+        raise PublishError("public-id-taken", str(error)) from error
 
 
 def publish_item(
@@ -430,11 +417,11 @@ def publish_item(
         item_language(item), item_language_group(item)
     except ItemLanguageMissing as error:
         raise PublishError("language-missing", str(error)) from error
-    require_public_id_free(client, item, metadata)
     media = client.list_by_index("mediaAssetsByItemAndSortKey", item_id)
     _require_images_present(envelope, media)
 
     existing = client.get_record("PublishedItem", published_id)
+    claim_public_id_for_publish(client, item, metadata, existing, now)
     existing_metadata = _parse_json_object((existing or {}).get("metadata"))
     already_projected = (existing is not None and existing.get("sourceItemId") == item_id
                          and existing_metadata.get("sourceContentHash") == item.get("contentHash"))
@@ -598,6 +585,12 @@ class DryRunClient:
 
     def create_record(self, model_name: str, payload: dict) -> None:
         self.planned.append({"operation": "create", "model": model_name, "id": payload["id"]})
+
+    def create_record_if_absent(self, model_name: str, payload: dict) -> bool:
+        if self._client.get_record(model_name, payload["id"]) is not None:
+            return False
+        self.planned.append({"operation": "create", "model": model_name, "id": payload["id"]})
+        return True
 
     def list_records(self, model_name: str):
         return self._client.list_records(model_name)

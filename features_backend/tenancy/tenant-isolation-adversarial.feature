@@ -325,6 +325,13 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | PublicHandleClaim        | create                          | reviewed: only the rule's own principals may create PublicHandleClaim |
       | PublicHandleClaim        | update                          | reviewed: only the rule's own principals may update PublicHandleClaim |
       | PublicHandleClaim        | delete                          | reviewed: only the rule's own principals may delete PublicHandleClaim |
+      | PublicIdClaim            | get                             | denied, or returns nothing of "beta"                                  |
+      | PublicIdClaim            | list                            | no row of "beta" is returned and pages are not short                  |
+      | PublicIdClaim            | list-filtered-to-foreign-tenant | denied, or returns nothing of "beta"                                  |
+      | PublicIdClaim            | create-with-foreign-tenantId    | denied, or returns nothing of "beta"                                  |
+      | PublicIdClaim            | update-to-foreign-tenantId      | denied, or returns nothing of "beta"                                  |
+      | PublicIdClaim            | update-foreign-row              | denied, or returns nothing of "beta"                                  |
+      | PublicIdClaim            | delete-foreign-row              | denied, or returns nothing of "beta"                                  |
       | PublishedCategory        | get                             | denied, or returns nothing of "beta"                                  |
       | PublishedCategory        | list                            | no row of "beta" is returned and pages are not short                  |
       | PublishedCategory        | list-filtered-to-foreign-tenant | denied, or returns nothing of "beta"                                  |
@@ -710,6 +717,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | listProcedureVersionsByProcedureAndCreatedAt         | returns nothing of "beta"        |
       | listProcedureVersionsByStatusAndUpdatedAt            | returns nothing of "beta"        |
       | listProposalsByStateAndCreatedAt                     | returns nothing of "beta"        |
+      | listPublicIdClaimsByTenant                           | returns nothing of "beta"        |
       | listPublishedCategoriesByTenant                      | returns nothing of "beta"        |
       | listPublishedCategoriesBySetAndKey                   | returns nothing of "beta"        |
       | listPublishedCategoriesByKeyAndSet                   | returns nothing of "beta"        |
