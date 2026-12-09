@@ -101,10 +101,17 @@
       "text": "2026-12-01: Ryan found the M1 operator experience ad hoc (long typed change set names, a shell export block, three mechanisms, no record). Follow-up epic PPY-0758a1 (plan: docs/plans/account-operator-experience.md, Papyrus PR #1991) makes account setup one repeatable CLI path. It is additive: M1 continues on the 5.159.0 runbook, and DataParade moves onto the command afterwards (PPY-23608b). No status change here.",
       "created_at": "2026-12-01T14:48:24.540712Z",
       "comment_type": "default"
+    },
+    {
+      "id": "6abc8761-2f31-480a-8042-62b0feada0a3",
+      "author": "home",
+      "text": "2026-12-08 ~10:50 PM ET, Ryan asked to import the existing stories: copy-backend (default models plus media/) from the old Anthus-account backend into the new one: 7 published stories, 32 versions, 2 sections, 20 media rows, 10 media files; a second run planned zero changes. Then stories backfill-languages (39 rows lacked language, written by 5.92) and system pages project --all (65 pages; reconcile shows no drift). All 7 pages and their images return 200 on articles.dataparade.io. Not copied yet: References (1,320), comments (112 messages), editorial policies and check runs, review requests. dataparade.io/articles still serves the old origin until cutover (M5).",
+      "created_at": "2026-12-09T03:35:33.899099Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:16:22.325232Z",
-  "updated_at": "2026-12-01T14:48:38.162605Z",
+  "updated_at": "2026-12-09T03:35:33.899579Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
