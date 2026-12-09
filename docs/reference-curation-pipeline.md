@@ -268,7 +268,7 @@ row, keyed by `prediction_source_id`, so a retried creation adds nothing), and t
 | Email selection | `deliver` for an editor-selected candidate | the same, in the `email-references` lane | as above | as above |
 | `create-from-catalog`, signed in | `intakePendingReferences` (Lambda) | `queue_after_intake` queues the one request | capture, summary, GROBID if configured, curation copied onto the existing Reference, then the prediction | video transcript and thumbnail |
 | `create-from-catalog` and `import`, AWS credentials | the CLI writes the plan | `request_for_created` queues the one request; the CLI attaches the link preview | as above | as above |
-| Add dialog | `intakePendingReferences` | as the signed-in CLI | as above | as above |
+| Add dialog | `intakePendingReferences` | as the signed-in CLI; the link preview is its own `reference-preview` task, whatever the site's predictions (docs/reference-intake/user-session-intake.md) | as above | as above |
 | Chat, research packet, email submission | `papyrus_reference_create`, `assignments_workflow`, `email_submissions` | `request_predictions` queues the one request | as above | as above |
 
 What the router does for such a request (`Router.enrich_created_reference`): reads the Reference (missing, archived, superseded or a different address:

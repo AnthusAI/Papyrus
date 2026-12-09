@@ -51,12 +51,15 @@ class StaffReferenceCuration:
             return {"text": None, **missing.details, "note": "No captured text is stored for this Reference."}
 
     def reference_add(self, principal, *, url: str, title: str, rationale: str, stars: int | None = None, section: str | None = None) -> dict:
-        """Add a source by its address, approve it, and rate and file it when asked.
+        """Add a source by its address, approved, and rated and filed when asked.
 
-        Nothing here waits on the source: the site records the Reference and queues its capture, preview and prediction (``intake``), and this call goes on to
-        the editor's own approval, stars and section, each one request to the site. The slow work (reading a large PDF took 65 seconds, past the API's 30 second
-        limit) is never in the request, so the Reference is never left pending and unrated because the answer was late (PPY-6e7950). The section is checked
-        before anything is written, so a name the site does not know adds nothing."""
+        The approval, the stars and the section travel with the address in the one intake request, and the site records them in the same write that creates the
+        Reference (``reference_intake.py``), so a client that dies after sending it cannot leave a pending, unrated Reference. Nothing here waits on the source
+        either: the site queues the capture, the preview and the prediction. The slow work (reading a large PDF took 65 seconds, past the API's 30 second limit)
+        is never in the request (PPY-6e7950). The section is checked before anything is written, so a name the site does not know adds nothing.
+
+        An address that is already a Reference keeps what its editors decided: a pending one is approved, rated and filed by the ordinary curation calls below
+        (the same ones ``references approve``, ``rate`` and ``set-section`` make), and a rejected one is left rejected."""
         from .mcp_tools import InvalidArgument
         from .reference_intake_validation import IntakeError, canonical_source_url
 
@@ -70,7 +73,9 @@ class StaffReferenceCuration:
             raise InvalidArgument(f"Invalid argument: url. {error}", field="url") from None
         if section is not None:
             self._check_section(section)
-        answer = self.client.graphql(INTAKE_MUTATION, {"input": json.dumps({"items": [{"source_uri": source, "title": title.strip(), "ingestion_rationale": rationale.strip()}]})})
+        approval = {**({"stars": stars} if stars is not None else {}), **({"section": section} if section is not None else {})}
+        item = {"source_uri": source, "title": title.strip(), "ingestion_rationale": rationale.strip(), "approval": approval}
+        answer = self.client.graphql(INTAKE_MUTATION, {"input": json.dumps({"items": [item]})})
         answer = answer["intakePendingReferences"]
         answer = json.loads(answer) if isinstance(answer, str) else answer
         if not isinstance(answer, dict) or answer.get("ok") is not True or not answer.get("references"):
@@ -79,21 +84,11 @@ class StaffReferenceCuration:
         row = answer["references"][0]
         lineage = row["lineageId"]
         problems: list[str] = []
-        approved = False
+        approved = bool(row.get("created"))   # the site created it approved, rated and filed
         try:
             card = self.reference_get(principal, lineageId=lineage)["reference"]
-            if card["curationStatus"] == "pending":   # a source added by hand never waits in the queue
-                card = self.reference_decide(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"],
-                                             decision="accept", note=rationale.strip())["reference"]
-                approved = True
-            elif card["curationStatus"] == "rejected":
-                problems.append("This address was already a Reference that a person rejected; it was left rejected. Use references approve to reverse that.")
-            if stars is not None and card["curationStatus"] == "accepted":
-                card = self.reference_star(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], stars=stars)["reference"]
-            if section is not None and card["curationStatus"] == "accepted":
-                card = self.reference_set_section(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], section=section)["reference"]
-            elif section is not None:
-                problems.append("The section was not set: a section goes only on an accepted Reference.")
+            if not approved:
+                card, approved = self._finish_existing(principal, lineage, card, rationale=rationale.strip(), stars=stars, section=section, problems=problems)
         except Exception as error:
             from .mcp_tools import ToolError
 
@@ -101,6 +96,23 @@ class StaffReferenceCuration:
             raise InvalidArgument(NOT_FINISHED.format(problem=problem.rstrip(".") + "."), field="url") from error
         return {"reference": card, "created": bool(row.get("created")), "reusedExisting": bool(row.get("reusedExisting")), "matchedBy": row.get("matchedBy"),
                 "approved": approved, "source": "manual", "problems": problems, "intake": reference_progress(card, requested=answer.get("prediction"))}
+
+    def _finish_existing(self, principal, lineage: str, card: dict, *, rationale: str, stars: int | None, section: str | None, problems: list[str]) -> tuple[dict, bool]:
+        """Approve, rate and file a Reference that already existed, by the ordinary curation calls. Returns the card and whether this call approved it."""
+        approved = False
+        if card["curationStatus"] == "pending":   # a source added by hand never waits in the queue
+            card = self.reference_decide(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"],
+                                         decision="accept", note=rationale)["reference"]
+            approved = True
+        elif card["curationStatus"] == "rejected":
+            problems.append("This address was already a Reference that a person rejected; it was left rejected. Use references approve to reverse that.")
+        if stars is not None and card["curationStatus"] == "accepted":
+            card = self.reference_star(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], stars=stars)["reference"]
+        if section is not None and card["curationStatus"] == "accepted":
+            card = self.reference_set_section(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], section=section)["reference"]
+        elif section is not None:
+            problems.append("The section was not set: a section goes only on an accepted Reference.")
+        return card, approved
 
     def _check_section(self, section: str) -> None:
         """Refuse a section the site does not have before a Reference is added (the same lookup ``set-section`` uses)."""

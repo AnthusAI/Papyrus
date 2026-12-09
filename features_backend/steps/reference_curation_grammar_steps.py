@@ -82,11 +82,17 @@ def _add_unknown_section(context, url, title, why, section):
         context.error = error
 
 
-@then('the site was asked to accept it, rate it {stars:d} stars and then file it in the section "{section}"')
+def _approval_sent(context) -> dict:
+    assert [name for name, _ in context.site.sent] == ["IntakePendingReferences"], context.site.sent
+    item = json.loads(context.site.sent[0][1]["input"])["items"][0]
+    assert "approval" in item, item
+    return item["approval"]
+
+
+@then('the site was sent one request, which carried the approval, {stars:d} stars and the section "{section}"')
 def _filed(context, stars, section):
-    assert [name for name, _ in context.site.sent] == ["IntakePendingReferences", "AgentReviewReference", "AgentReferenceStars"], context.site.sent
-    assert context.site.sent[2][1]["stars"] == stars
-    assert [change["section"] for change in context.section_changes] == [section]
+    assert _approval_sent(context) == {"stars": stars, "section": section}
+    assert context.section_changes == []   # no later call files it
 
 
 @then('the answer\'s Reference is in the section "{title}" rated {stars:d} stars')
@@ -168,10 +174,9 @@ def _manual(context):
     assert context.answer["source"] == "manual"
 
 
-@then("the site was asked to accept it and nothing else")
+@then("the site was sent one request, which carried the approval")
 def _only_accept(context):
-    assert [name for name, _ in context.site.sent] == ["IntakePendingReferences", "AgentReviewReference"]
-    assert context.site.sent[1][1]["action"] == "accept"
+    assert _approval_sent(context) == {}
 
 
 @then("no new Reference is created and the pending one is approved")
@@ -190,10 +195,32 @@ def _says(context):
     assert "references approve" in context.answer["problems"][0]
 
 
-@then("the site was asked to accept it and then to rate it {stars:d} stars")
+@then("the site was sent one request, which carried the approval and {stars:d} stars")
 def _rated(context, stars):
-    assert [name for name, _ in context.site.sent] == ["IntakePendingReferences", "AgentReviewReference", "AgentReferenceStars"]
-    assert context.site.sent[2][1]["stars"] == stars
+    assert _approval_sent(context) == {"stars": stars}
+
+
+@then("the answer's Reference is accepted and rated {stars:d} stars")
+def _accepted_rated(context, stars):
+    card = context.answer["reference"]
+    assert (card["curationStatus"], card["starRating"]) == ("accepted", stars), card
+
+
+@given('an editor signed in to a site where "{url}" is already an accepted Reference')
+def _accepted(context, url):
+    context.site = Site(status="accepted")
+    context.site.intake_answer = {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": "accepted", "created": False, "matchedBy": ["sourceUri"]}]}
+
+
+@then("the site was asked to rate it {stars:d} stars after the intake")
+def _rated_after(context, stars):
+    assert [name for name, _ in context.site.sent] == ["IntakePendingReferences", "AgentReferenceStars"], context.site.sent
+    assert context.site.sent[1][1]["stars"] == stars
+
+
+@then("the answer says the source was not approved by this add")
+def _not_approved(context):
+    assert context.answer["approved"] is False and context.answer["created"] is False
 
 
 @given("an editor signed in to a site where a Reference has {total:d} characters of captured text")
