@@ -9,7 +9,7 @@ Feature: A publish is answered at once and its page follows
   until the page is live, or says the page is still being built, which is not a
   failure. Publishing the same story again while its build is queued or running
   joins that build. Taking a page down (unpublish, and so retiring a story) works the
-  same way, since rewriting listings, feeds and redirects can outlast AppSync's thirty
+  same way, since rewriting listings and feeds can outlast AppSync's thirty
   seconds just as much as building a page; the CLI never reports a timeout for work that
   is going on, and reports a failure only when the job itself fails. A build that finds the site busy waits a few seconds at
   most, leaves its story queued, and whoever holds the lease builds the queue

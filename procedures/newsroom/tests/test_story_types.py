@@ -92,13 +92,12 @@ def test_a_bad_story_types_declaration_fails_the_projection_settings():
         standard_settings_from_mapping({**base, "storyTypes": {"default": "page"}})
 
 
-def test_publishing_a_changed_type_moves_the_page_and_leaves_a_redirect(tmp_path):
+def test_publishing_a_changed_type_moves_the_page_and_the_old_address_is_gone(tmp_path):
     from papyrus_content.projection.engine import ProjectionContext, project
     from papyrus_content.projection.projector import MarkusSiteProjector
     from papyrus_content.projection.source import PublishedContentSource
     from papyrus_content.publishing import ItemFields, publish_item, save_item
     from procedures.newsroom.tests.fake_client import FakeAuthoringClient
-    from procedures.newsroom.tests.incremental_site import FakeRedirectStore
     from procedures.newsroom.tests.projection_fixtures import ACTOR, NOW, RecordingWriter
 
     static = tmp_path / "static"
@@ -108,9 +107,9 @@ def test_publishing_a_changed_type_moves_the_page_and_leaves_a_redirect(tmp_path
         "urls": {"style": "directory", "types": {"article": {"base": "articles"}, "post": {"base": "posts"}}},
         "listings": {"types": ["article", "post"]},
     }), encoding="utf-8")
-    client, redirects, writer = FakeAuthoringClient(), FakeRedirectStore(), RecordingWriter(tmp_path / "site")
+    client, writer = FakeAuthoringClient(), RecordingWriter(tmp_path / "site")
     context = ProjectionContext(
-        source=PublishedContentSource(client), projector=MarkusSiteProjector.from_static_directory(static), writer=writer, redirect_store=redirects,
+        source=PublishedContentSource(client), projector=MarkusSiteProjector.from_static_directory(static), writer=writer,
     )
     context.source.extra_types = context.projector.projectable_types
     fields = dict(slug="moving", section=None, front_matter_yaml="title: Moving\ndate: '2026-03-01'\n", body_markus="Body.\n", aliases=[], id="item-moving")
@@ -123,5 +122,7 @@ def test_publishing_a_changed_type_moves_the_page_and_leaves_a_redirect(tmp_path
     publish_item(client, "item-moving", actor=ACTOR, now=NOW)
     second = project(context, "item-moving")
     assert second.item_paths[0] == "posts/moving/index.html"
-    assert redirects.get("/articles/moving/") == "/posts/moving/", redirects.mapping
+    assert "redirectsWritten" not in second.to_dict()
+    assert {entry.key for entry in writer.list() if not entry.key.startswith("_")} >= {"posts/moving/index.html"}
+    assert "articles/moving/index.html" not in {entry.key for entry in writer.list()}
     assert not (tmp_path / "site" / "articles" / "moving" / "index.html").exists()

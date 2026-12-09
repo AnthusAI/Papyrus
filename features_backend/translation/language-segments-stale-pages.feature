@@ -2,8 +2,8 @@ Feature: The deploy render removes the pages no edition writes any more
   The post-deploy render's drift check listed orphan pages on every deploy of Machines on Machines (349, then 403) and nothing ever removed them. Two
   kinds, both derived output that nothing renders:
   1. When a language's path segments are translated (/es/articles/ becomes /es/articulos/) the render writes the pages at the new addresses and
-     redirects the old ones, but the listing pages at the old addresses stayed in the store. They are removed when the projector can prove the old address
-     is that of a page written now and it already redirects.
+     the old ones answer not found (there are no redirects), but the listing pages at the old addresses stayed in the store. They are removed when the projector can prove the old address
+     is that of a page written now.
   2. A paged Reference list names a chunk by the Reference that starts it, so a list that changes leaves the files of the chunks that went. The
      home-page task removed them for the primary language only (it listed `reference-lists/`), never for the language editions (`es/reference-lists/`,
      `zh/reference-lists/`): 336 of the 403 on 2026-12-09. The deploy render now removes them in every edition, and the home-page task does too.
@@ -15,7 +15,7 @@ Feature: The deploy render removes the pages no edition writes any more
     And the English article "the-sound" titled "The sound that can give away where you live" is published
     And its Spanish translation "el-sonido" is published
 
-  Scenario: The listing pages of the old English segment are removed once their redirect exists
+  Scenario: The listing pages of the old English segment are removed once their replacements are written
     Given the language segments are "es-419": articles is "articulos", concepts is "conceptos"
     And the Spanish edition still has its pages at the old addresses "es/articles/index.html" and "es/concepts/index.html"
     When the deploy render runs
@@ -31,10 +31,10 @@ Feature: The deploy render removes the pages no edition writes any more
     When the deploy render runs
     Then the page "es/leftover/index.html" is kept and reported as the only orphan page
 
-  Scenario: An old address whose redirect is not in the redirect store yet is kept
+  Scenario: An old address whose replacement is not in the store yet is kept
     Given the language segments are "es-419": articles is "articulos", concepts is "conceptos"
     And the Spanish edition still has its pages at the old addresses "es/articles/index.html" and "es/concepts/index.html"
-    When the superseded pages are removed while the redirect store is empty
+    When the superseded pages are removed before the new pages are written
     Then the page "es/articles/index.html" is kept and reported as an orphan page
 
   Scenario: A site that translates no segments keeps the pages at the English addresses

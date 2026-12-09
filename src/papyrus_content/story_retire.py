@@ -1,16 +1,12 @@
-"""`papyrus stories retire`: take a Story's page down and redirect its address to another Story.
+"""`papyrus stories retire`: take a published Story's page down and move it to the retired stage.
 
-Merging two Stories into one article leaves the retired Story's public addresses with nothing to say. This command
+Papyrus implements no redirect mechanism (PPY-461dbb), so retiring a Story does not point its address anywhere: the address answers not found. This command
 
-* refuses unless the target is a published Story of this site, is not the Story itself and is not retired (no loop, no chain),
-* unpublishes the Story (the page goes; every version stays) and moves it to the ``retired`` stage, recording where it went in the
-  head row's ``metadata.retiredInto``, and
-* leaves the rest to the projection (``projection/retired.py``): it removes the Story from listings, the sitemap, the feeds and the
-  public data, and writes a permanent redirect from every address the Story was served at (its current address, its aliases, the
-  addresses of earlier published versions, its Markdown twin) to the target's address. The redirects keep pointing at the target's
-  current address when that changes.
+* unpublishes the Story (the page goes; every version stays) and moves it to the ``retired`` stage, recording when and by whom in the head row's
+  ``metadata.retiredInto`` (the version that was live, the stage it came from), and
+* leaves the rest to the projection: it removes the Story from listings, the sitemap, the feeds and the public data, like any unpublish.
 
-``--undo`` clears the record and publishes the retired version again; the projection then removes the redirects. Nothing is deleted.
+``--undo`` clears the record and publishes the retired version again. Nothing is deleted.
 """
 
 from __future__ import annotations
@@ -19,11 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .content_item_lifecycle import CONTENT_ITEM_STAGES, RETIRED_INTO_KEY, RETIRED_STAGE, head_stage_fields, is_story_item_type
-from .markus_export import item_output_path
-from .projection.model import ItemSummary, SiteIndex
-from .projection.retired import entry_for, registry_redirects
-from .projection.source import summary_from_row
-from .publishing import _parse_json_object, published_item_id_for, unpublish_item, utc_now_iso
+from .publishing import _parse_json_object, unpublish_item, utc_now_iso
 from .record_helpers import to_aws_json
 from .story_reporting import current_story_version, published_story_version, story_versions
 
@@ -42,18 +34,9 @@ class RetirePlan:
     live_id: str | None
     slug: str
     item_type: str
-    target_lineage: str | None = None
     undo: bool = False
     #: ``(label, text)`` lines for the dry run and the report: what changes, in order.
     changes: list[tuple[str, str]] = field(default_factory=list)
-    #: One summary per distinct address a version was served at (``PublishedContentSource.retirement`` builds the same ones): where the redirects come from.
-    served: list[ItemSummary] = field(default_factory=list)
-    #: ``(request path, target path)`` of every redirect the projection will write, from the site's own projector (``public_redirects``).
-    redirects: list[tuple[str, str]] = field(default_factory=list)
-    #: The target's published version (its head when it has none), as the projection summarises it: the only site item the redirect list needs.
-    target_summary: ItemSummary | None = None
-    #: The ids of those versions, recorded in ``metadata.retiredInto.versionIds`` for the projection (the live one stops saying it was published).
-    version_ids: list[str] = field(default_factory=list)
     unchanged: bool = False
     #: The ids of the versions that carry a schedule: retiring removes them first, so a scheduled publish cannot bring the retired Story back.
     scheduled: list[str] = field(default_factory=list)
@@ -71,7 +54,7 @@ def _resolve_lineage(client, reference: str, what: str) -> str:
 
 def _retired_into(row: dict[str, Any]) -> dict[str, Any] | None:
     info = _parse_json_object(row.get("metadata")).get(RETIRED_INTO_KEY)
-    return info if row.get("stage") == RETIRED_STAGE and isinstance(info, dict) and info.get("toLineageId") else None
+    return info if row.get("stage") == RETIRED_STAGE and isinstance(info, dict) and info else None
 
 
 def _was_published(row: dict[str, Any]) -> bool:
@@ -81,54 +64,7 @@ def _was_published(row: dict[str, Any]) -> bool:
     return row.get("status") == "published" or bool(row.get("versionPublishedAt")) or row.get("changeReason") in ("publish", "unpublish")
 
 
-def _served_rows(versions: list[dict[str, Any]], head: dict[str, Any], live: dict[str, Any] | None) -> list[dict[str, Any]]:
-    """Every version that was served, the live one and the head (whose address the story has now)."""
-    return [row for row in versions if _was_published(row) or row["id"] in {head["id"], (live or {}).get("id")}]
-
-
-def served_summaries(versions: list[dict[str, Any]], head: dict[str, Any], live: dict[str, Any] | None) -> list[ItemSummary]:
-    """A summary for each distinct address (type, path, aliases) of every version that was served: what the projection redirects."""
-    distinct = {(row.get("type"), item_output_path(row), tuple(row.get("aliases") or ())): row for row in _served_rows(versions, head, live)}
-    return [summary_from_row(row, item_id=head["id"]) for row in distinct.values()]
-
-
-def public_redirects(plan: RetirePlan, projector) -> list[tuple[str, str]]:
-    """The redirects the projection will write for this plan, as ``(request path, target path)``: the projection's own computation (``registry_redirects``)
-    over the site's projector, so each source is the public address readers use, not the Markdown source path the Story is stored under.
-
-    It reads nothing from the site: the plan already holds the retiring Story's served summaries and the target's published version (from the
-    indexed lookup in ``check_target``), and the site index passed on holds only the target. The projection's exclusion of an address that is a
-    live page of another Story needs the whole site and is left to the projection, so the printed list is what will be redirected except any
-    address another live Story has since taken over."""
-    entry = entry_for(projector, plan.head_id, plan.lineage_id, plan.target_lineage, plan.served, ())
-
-    def no_page_bodies(item_id: str):
-        raise LookupError(f"the retire dry run loads no pages ({item_id})")
-
-    site = SiteIndex(items=(plan.target_summary,), load_item=no_page_bodies)
-    return sorted(registry_redirects(projector, site, {plan.lineage_id: entry}).items())
-
-
-def check_target(client, story_lineage: str, target_ref: str) -> tuple[str, dict[str, Any]]:
-    """The target's lineage and head row, or ``RetireRefused``: it must be a published Story of this site, not the Story itself, and not retired."""
-    target = _resolve_lineage(client, target_ref, "--redirect-to")
-    if target == story_lineage:
-        raise RetireRefused("--redirect-to is the story itself: a story cannot redirect to itself.")
-    head = current_story_version(client, target)
-    if _retired_into(head) is not None:
-        raise RetireRefused(
-            f"{target} is retired and redirects to {_retired_into(head)['toLineageId']}; redirect to that story instead "
-            "(a redirect never points at another redirect)."
-        )
-    if client.get_record("PublishedItem", published_item_id_for(target)) is None:
-        raise RetireRefused(f"{target} is not published, so its address would be a 404. Publish it first, or choose a published story.")
-    live = published_story_version(client, target)
-    if not is_story_item_type((live or head).get("type")):
-        raise RetireRefused(f"{target} is not a story (type {(live or head).get('type')!r}).")
-    return target, live or head
-
-
-def plan_retire(client, story: str, redirect_to: str | None, *, undo: bool = False) -> RetirePlan:
+def plan_retire(client, story: str, *, undo: bool = False) -> RetirePlan:
     lineage_id = _resolve_lineage(client, story, "--story")
     versions = story_versions(client, lineage_id)
     head = current_story_version(client, lineage_id)
@@ -138,35 +74,26 @@ def plan_retire(client, story: str, redirect_to: str | None, *, undo: bool = Fal
     if undo:
         if info is None:
             raise RetireRefused(f"{lineage_id} is not retired; there is nothing to undo.")
-        plan.target_lineage = str(info["toLineageId"])
         live_id = info.get("liveItemId")
         restorable = next((row for row in versions if row["id"] == live_id), None) if live_id else None
         plan.republish = restorable is not None and restorable["id"] == head["id"]
         plan.live_id = restorable["id"] if restorable else None
         plan.changes.append(("clear", f"metadata.{RETIRED_INTO_KEY} (kept as metadata.{UNRETIRED_KEY}) and move {head['id']} out of {RETIRED_STAGE}"))
         if plan.republish:
-            plan.changes.append(("publish", f"{head['id']} (the version that was live); the projection then rebuilds its page and removes its redirects"))
+            plan.changes.append(("publish", f"{head['id']} (the version that was live); the projection then rebuilds its page"))
         else:
             plan.note = (
                 f"{lineage_id} has a newer working version than the one that was live, so nothing is republished. "
-                f"The redirects go; publish when ready: papyrus stories publish --id {head['id']}"
+                f"Publish when ready: papyrus stories publish --id {head['id']}"
             )
             plan.changes.append(("keep", "the story unpublished (a newer working version exists)"))
         return plan
 
-    if not redirect_to:
-        raise RetireRefused("--redirect-to is required (the story whose address replaces this one).")
     if not is_story_item_type(head.get("type")):
         raise RetireRefused(f"{lineage_id} is not a story (type {head.get('type')!r}).")
-    target, target_row = check_target(client, lineage_id, redirect_to)
-    plan.target_lineage = target
-    published = client.get_record("PublishedItem", published_item_id_for(target))
-    plan.target_summary = summary_from_row(published, item_id=published.get("sourceItemId") or target_row["id"])
-    plan.served = served_summaries(versions, head, live)
-    plan.version_ids = [row["id"] for row in _served_rows(versions, head, live)]
     if info is None and live is None and not any(_was_published(row) for row in versions):
-        raise RetireRefused(f"{lineage_id} was never published, so it has no address to redirect. Spike it instead: papyrus stories move-stage {lineage_id} --version-id <version-id> --revision <revision> --stage spiked")
-    if info is not None and info["toLineageId"] == target:
+        raise RetireRefused(f"{lineage_id} was never published, so there is no page to take down. Spike it instead: papyrus stories move-stage {lineage_id} --version-id <version-id> --revision <revision> --stage spiked")
+    if info is not None:
         plan.unchanged = True
         return plan
     from .story_schedule import scheduled_versions
@@ -176,8 +103,8 @@ def plan_retire(client, story: str, redirect_to: str | None, *, undo: bool = Fal
         plan.changes.append(("unschedule", f"{', '.join(plan.scheduled)} (a scheduled publish would otherwise bring the Story back)"))
     if live is not None:
         plan.changes.append(("unpublish", f"{live['id']} (the page comes down; every version stays)"))
-    plan.changes.append(("retire", f"{head['id']}: stage {head.get('stage')} -> {RETIRED_STAGE}, metadata.{RETIRED_INTO_KEY} -> {target}"))
-    plan.changes.append(("projection", "listings, the sitemap, the feeds and the public data drop the story; the projection writes a permanent redirect from each address below to the target's address"))
+    plan.changes.append(("retire", f"{head['id']}: stage {head.get('stage')} -> {RETIRED_STAGE}, metadata.{RETIRED_INTO_KEY} recorded"))
+    plan.changes.append(("projection", "listings, the sitemap, the feeds and the public data drop the story; its address answers not found (there is no redirect)"))
     return plan
 
 
@@ -205,20 +132,16 @@ def apply_retire(client, plan: RetirePlan, *, actor: str = DEFAULT_ACTOR, now: s
         return
     if plan.live_id:
         unpublish_item(client, plan.live_id, actor=actor, now=now)
-    earlier = metadata.get(RETIRED_INTO_KEY) if head.get("stage") == RETIRED_STAGE else None   # a new target for a retired story keeps what the first retirement recorded
-    earlier = earlier if isinstance(earlier, dict) else {}
     metadata[RETIRED_INTO_KEY] = {
-        "toLineageId": plan.target_lineage,
-        "liveItemId": earlier.get("liveItemId") or plan.live_id or plan.head_id,
-        "versionIds": list(dict.fromkeys([*(earlier.get("versionIds") or []), *plan.version_ids])),
-        "previousStage": earlier.get("previousStage") or head.get("stage"),
+        "liveItemId": plan.live_id or plan.head_id,
+        "previousStage": head.get("stage"),
         "at": now,
         "by": actor,
     }
     client.update_record(
         "Item",
         {"id": plan.head_id, "stage": RETIRED_STAGE, **head_stage_fields({**head, "stage": RETIRED_STAGE}), "metadata": to_aws_json(metadata),
-         "versionCreatedAt": now, "versionCreatedBy": actor, "changeReason": f"retired into {plan.target_lineage}"},
+         "versionCreatedAt": now, "versionCreatedBy": actor, "changeReason": "retired"},
     )
 
 
@@ -226,14 +149,11 @@ def print_plan(plan: RetirePlan, *, dry_run: bool) -> None:
     verb = "dry run" if dry_run else "write"
     action = "undo" if plan.undo else "retire"
     if plan.unchanged:
-        print(f"stories\tretire\tunchanged\t{plan.lineage_id}\talready redirects to {plan.target_lineage}")
+        print(f"stories\tretire\tunchanged\t{plan.lineage_id}\talready retired")
         return
-    target = f"\t-> {plan.target_lineage}" if plan.target_lineage else ""
-    print(f"stories\tretire\t{action}\t{plan.lineage_id}\t{plan.slug} ({plan.item_type}){target}\t{verb}")
+    print(f"stories\tretire\t{action}\t{plan.lineage_id}\t{plan.slug} ({plan.item_type})\t{verb}")
     for label, text in plan.changes:
         print(f"stories\tretire\t{'would ' if dry_run else ''}{label}\t{text}")
-    for source, destination in plan.redirects:
-        print(f"stories\tretire\t{'would ' if dry_run else ''}redirect\t{source}\t-> {destination}\t301")
     if plan.note:
         print(f"stories\tretire\tnote\t{plan.note}")
 

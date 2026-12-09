@@ -61,7 +61,7 @@ OPERATION_CALLS = [
     ("story_update", "update", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "slug": "x-y"}, {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "slug": "x-y"}),
     ("story_move_stage", "move_stage", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "stage": "copywriting"}, None),
     ("story_spike", "spike", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "reason": "why"}, None),
-    ("story_retire", "retire", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "redirectTo": "t"}, None),
+    ("story_retire", "retire", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r"}, None),
     ("story_delete", "delete", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "reason": "why"}, None),
     ("story_publish", "publish", {"lineageId": "s", "expectedCurrentVersionId": "v"}, None),
     ("story_unpublish", "unpublish", {"lineageId": "s", "expectedCurrentVersionId": "v", "reason": "why"}, None),

@@ -58,7 +58,7 @@ def test_hooks_redirects_and_base_path_stay_with_the_dedicated_site():
     config, rest = to_site_config(load("meridian-field-guide"))
     assert set(config) <= {"schemaVersion", "name", "tagline", "purpose", "sections", "nav", "footer"}
     assert rest["urls"]["basePath"] == "guide"
-    assert rest["redirects"]["exact"]["/old-glossary/"] == "/glossary/"
+    assert rest["redirects"]["patterns"][0]["to"] == "/glossary/"
     assert rest["hooks"] == "hooks.py"
     assert [s["slug"] for s in config["sections"]] == ["basics", "kit", "glossary"]
 

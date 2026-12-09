@@ -1,7 +1,7 @@
 {
   "id": "PPY-d7624a2e-a24c-4966-ac30-dc2fbb7eeed9",
   "title": "URL 9. No-growth proof",
-  "description": "Slug edit writes 0 redirects and deletes 0 pages; 10 edits leave redirectStoreCount unchanged. (PPY-461dbb)",
+  "description": "No-growth proof: a slug edit on an id site writes 0 pages and deletes 0 pages, and the projection writes no redirect of any kind (there is no redirect store); 10 edits leave the page store unchanged. (PPY-461dbb)",
   "type": "task",
   "status": "in_progress",
   "priority": 2,

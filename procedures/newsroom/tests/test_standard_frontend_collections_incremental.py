@@ -73,7 +73,7 @@ class CollectionsIncrementalEqualsFullTests(unittest.TestCase):
                 static = Path(temporary) / "static"
                 static.mkdir()
                 site = Site(projector_factory(static), Path(temporary) / "work")
-                before_pages, _ = site.full()
+                before_pages = site.full()
                 for step in range(steps):
                     site.touched.clear()
                     site.reports.clear()
@@ -81,11 +81,11 @@ class CollectionsIncrementalEqualsFullTests(unittest.TestCase):
                     site.project_item(item_id)
                     context = f"seed={seed} step={step} op={name} item={item_id}"
                     self.assertTrue(all(report.ok for report in site.reports), context)
-                    incremental_pages, incremental_redirects = site.incremental()
-                    full_pages, _full_redirects = site.full()
+                    incremental_pages = site.incremental()
+                    full_pages = site.full()
                     full_directory = site.work / f"full-{site.generation}"
                     self.assertEqual(incremental_pages, full_pages, context)
-                    self.assertEqual(incremental_redirects, site.full_with_remembered_moves(), context)
+                    self.assertEqual(incremental_pages, site.full_with_remembered_state(), context)
                     touched = set(site.touched)
                     changed = {key for key in set(before_pages) | set(full_pages) if before_pages.get(key) != full_pages.get(key)}
                     self.assertLessEqual(changed, touched, f"{context}: pages changed but were not written")
@@ -122,7 +122,7 @@ class CollectionsIncrementalEqualsFullTests(unittest.TestCase):
                 for _step in range(40):
                     _name, item_id = apply_operation(site, rng)
                     site.project_item(item_id)
-                pages, _ = site.incremental()
+                pages = site.incremental()
                 for key in ("index.html", "picks/index.html", "all/index.html", "late/index.html", "tags/index.html"):
                     self.assertIn(key, pages)
         finally:

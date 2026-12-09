@@ -56,9 +56,10 @@ Feature: Static projection of published content
     Then the projection raised an error
     And no page was written by that projection
 
-  Scenario: Aliases become redirects and are removed with the item
-    Given the projection fixture site is published and projected with a redirect store
+  Scenario: An alias is only a name; it writes no redirect and no page of its own
+    Given the projection fixture site is published and projected
     When the article "alpha" gains the alias "old/alpha" and is projected
-    Then the redirect store maps "/old/alpha" to "/articles/alpha.html"
+    Then nothing is written at the alias "old/alpha"
     When the article "alpha" is unpublished and projected
-    Then the redirect store no longer maps "/old/alpha"
+    Then the page "articles/alpha.html" does not exist
+    And nothing exists at the alias "old/alpha"

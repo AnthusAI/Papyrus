@@ -21,7 +21,6 @@ from .writers import (
     DEFAULT_LIVE_S_MAXAGE_SECONDS,
     FALLBACK_HTML_S_MAXAGE_SECONDS,
     CloudFrontInvalidator,
-    KeyValueStoreRedirects,
     S3PageWriter,
     normalize_output_prefix,
     TargetedCloudFrontInvalidator,
@@ -32,7 +31,6 @@ PUBLICATION_KIND_ENV = "PAPYRUS_PUBLICATION_KIND"
 SITE_BUCKET_ENV = "PAPYRUS_SITE_BUCKET"
 OUTPUT_PREFIX_ENV = "PAPYRUS_SITE_OUTPUT_PREFIX"   # unset or empty: the site owns its bucket (every dedicated site); set: a shared bucket, this site's folder
 EDGE_DISTRIBUTION_ENV = "PAPYRUS_EDGE_DISTRIBUTION_ID"
-REDIRECTS_KVS_ENV = "PAPYRUS_REDIRECTS_KVS_ARN"
 DEAD_LETTER_QUEUE_ENV = "PAPYRUS_PROJECTION_DLQ_URL"
 HTML_S_MAXAGE_ENV = "PAPYRUS_HTML_S_MAXAGE_SECONDS"
 LIVE_PREFIXES_ENV = "PAPYRUS_HTML_LIVE_PREFIXES"   # comma-separated site-key prefixes; the backend refuses a prefix that holds a comma
@@ -179,7 +177,6 @@ def context_from_environment(
     *,
     s3_client: Any = None,
     cloudfront_client: Any = None,
-    kvs_client: Any = None,
     force_invalidation: bool = False,
 ) -> ProjectionContext:
     """The projection of ``client``'s tenant (a tenant client carries it). ``force_invalidation`` keeps the edge invalidator even when the site's ``cache.invalidation`` is ``off``: an explicit refresh purges what it wrote."""
@@ -188,7 +185,6 @@ def context_from_environment(
     if not bucket:
         raise ValueError(f"{SITE_BUCKET_ENV} is not set; this site has no s3-projection publication.")
     distribution_id = (environment.get(EDGE_DISTRIBUTION_ENV) or "").strip()
-    kvs_arn = (environment.get(REDIRECTS_KVS_ENV) or "").strip()
     if distribution_id and targeted_invalidation(environment):
         invalidator = TargetedCloudFrontInvalidator(distribution_id, budget_from_environment(environment).path_cap, cloudfront_client)
     elif distribution_id and (force_invalidation or invalidation_enabled(environment)):
@@ -205,7 +201,6 @@ def context_from_environment(
             bucket, s3_client, html_s_maxage_seconds(environment), output_prefix, live_prefixes(environment), live_s_maxage_seconds(environment)
         ),
         invalidate=invalidator.invalidate if invalidator else None,
-        redirect_store=KeyValueStoreRedirects(kvs_arn, kvs_client) if kvs_arn else None,
         lease=lease_from_environment(environment, store_name(environment), tenant_id=client.tenant_id),   # the call's own tenant, never the environment's
     )
 

@@ -97,7 +97,6 @@ export function knowledgeEnvironment(config: KnowledgeRunConfig, settingsArchive
     ...(config.excludedSourceHosts?.length ? { KNOWLEDGE_EXCLUDED_SOURCE_HOSTS: config.excludedSourceHosts.join(",") } : {}),
     PAPYRUS_SITE_BUCKET: config.siteBucket,
     PAPYRUS_EDGE_DISTRIBUTION_ID: config.edgeDistributionId,
-    PAPYRUS_REDIRECTS_KVS_ARN: config.redirectsKvsArn,
     PAPYRUS_PUBLICATION_KIND: "s3-projection",
     // The projection stages check this list against the deployed content-actions Lambda's before they write.
     PAPYRUS_PLUGINS: config.plugins.join(","),
@@ -176,19 +175,6 @@ export function knowledgeTaskStatements(config: KnowledgeRunConfig, settings?: s
       sid: "InvalidateEdge",
       actions: ["cloudfront:CreateInvalidation"],
       resources: [`arn:aws:cloudfront::${config.account}:distribution/${config.edgeDistributionId}`],
-    }),
-    new iam.PolicyStatement({
-      sid: "RedirectsKeyValueStore",
-      actions: [
-        "cloudfront-keyvaluestore:DescribeKeyValueStore",
-        "cloudfront-keyvaluestore:GetKey",
-        "cloudfront-keyvaluestore:ListKeys",
-        "cloudfront-keyvaluestore:PutKey",
-        "cloudfront-keyvaluestore:DeleteKey",
-        "cloudfront-keyvaluestore:UpdateKeys",
-        "cloudfront:DescribeKeyValueStore",
-      ],
-      resources: [config.redirectsKvsArn],
     }),
     // Only a site that opted in with `referenceDocuments`: read the extracted texts under one prefix of the media bucket, nothing else, no writes.
     ...(config.referenceDocuments

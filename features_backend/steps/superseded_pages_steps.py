@@ -96,11 +96,12 @@ def deploy_render_runs(context) -> None:
     context.deploy_report = deploy_render(site.context)
 
 
-@when("the superseded pages are removed while the redirect store is empty")
-def removed_without_redirects(context) -> None:
+@when("the superseded pages are removed before the new pages are written")
+def removed_without_replacements(context) -> None:
     site = _site(context)
-    project_all(site.context)   # writes the new pages and the redirects ...
-    site.redirects.mapping.clear()   # ... and the redirect store has lost them
+    if site.context is None:
+        site.build()
+    assert not site.exists("es/articulos/index.html"), site.keys()   # the replacements are not in the store
     context.drift = reconcile(site.context, dry_run=True)
     context.removed = remove_superseded_pages(site.context, context.drift)
 

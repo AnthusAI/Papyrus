@@ -443,12 +443,11 @@ class StandardSettings:
     #: ``<basePath>/<prefix>/``; the site's assets stay under the base path, shared by every language.
     language_prefix: str = ""
     #: Set only on a language edition: ``(English path, translated path)`` of each section, type and page whose segments the language translates
-    #: (``languages.segments``). The edition redirects every page under the English path to the same page under the translated one.
+    #: (``languages.segments``). The edition's pages under the English path are removed once their translated pages are written; nothing redirects.
     moved_paths: tuple[tuple[str, str], ...] = ()
     sections: tuple[SectionConfig, ...] = ()
     collections: tuple[CollectionConfig, ...] = ()
     not_found: NotFoundSettings = field(default_factory=NotFoundSettings)
-    exact_redirects: tuple[tuple[str, str], ...] = ()
     pattern_redirects: tuple[RedirectRule, ...] = ()
     nav: tuple[NavLink, ...] = ()
     nav_disclosure: bool = False
@@ -739,12 +738,7 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
             raise ValueError(f"static.copy entries must be relative directories other than css and assets, not {name!r}")
 
     redirects = dict(raw.get("redirects") or {})
-    _only(redirects, {"exact", "patterns"}, "redirects")
-    exact = []
-    for source, target in dict(redirects.get("exact") or {}).items():
-        if not str(source).startswith("/") or not str(target).startswith(("/", "http")):
-            raise ValueError(f"redirects.exact needs absolute paths, got {source!r} -> {target!r}")
-        exact.append((str(source), str(target)))
+    _only(redirects, {"patterns"}, "redirects")   # Papyrus keeps no list of exact redirects (PPY-461dbb): only the pattern rules the edge function carries
     patterns = tuple(rule_from_mapping(entry) for entry in redirects.get("patterns") or ())
 
     nav = dict(raw.get("nav") or {})
@@ -1053,7 +1047,6 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
         sections=tuple(sections),
         collections=tuple(collections),
         not_found=not_found,
-        exact_redirects=tuple(sorted(exact)),
         pattern_redirects=patterns,
         nav=_links(nav.get("links"), "nav.links", groups=True),
         nav_disclosure=bool(nav.get("disclosure", False)),

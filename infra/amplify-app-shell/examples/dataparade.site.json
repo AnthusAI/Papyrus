@@ -37,7 +37,6 @@
     "corpusKey": "data-parade",
     "siteBucket": "amplify-d35q7zv4zad2we-main-bra-sitebucket397a1860-a2pz5pepxir0",
     "edgeDistributionId": "EIAVDLXO64F62",
-    "redirectsKvsArn": "arn:aws:cloudfront::712236451410:key-value-store/7a9a0125-2ff0-432e-bff9-cbcd4cf31d21",
     "appSyncApiId": "rgfkmmyyyrc7fb55qd5smbfrpm",
     "amplifyAppId": "d35q7zv4zad2we",
     "contentActionsFunction": "amplify-d35q7zv4zad2we-ma-papyruscontentactionsE8B-98vQtfpumJd8",

@@ -4,9 +4,9 @@ CloudFormation templates of the hand-run `papyrus-edge-<site>` stacks that front
 
 | Template | Stack | Origin |
 | --- | --- | --- |
-| `pilobol-us.yaml` | `papyrus-edge-pilobol-us` | Pilobol.us S3 projection bucket (OAC), with the directory-index and redirect function |
-| `anth-us-s3.yaml` | `papyrus-edge-anth-us` | Anth.us S3 projection bucket (OAC), redirect and header functions |
-| `threat-intelligence.yaml` | `papyrus-edge-threat-intelligence` | The Threat Intelligence Amplify app (main and staging distributions). The deployed version (refreshed from the live stack 2026-10-31, PPY-f40298), kept as a rollback reference. It already takes the site bucket and redirects key-value store as parameters and serves the default behavior from the S3 projection; the media and reader-cache proposals below are older and still describe the Amplify-default shape |
+| `pilobol-us.yaml` | `papyrus-edge-pilobol-us` | Pilobol.us S3 projection bucket (OAC), with the directory-index and pattern-redirect function |
+| `anth-us-s3.yaml` | `papyrus-edge-anth-us` | Anth.us S3 projection bucket (OAC), pattern-redirect, index and header functions |
+| `threat-intelligence.yaml` | `papyrus-edge-threat-intelligence` | The Threat Intelligence Amplify app (main and staging distributions). The deployed version (refreshed from the live stack 2026-10-31, PPY-f40298), kept as a rollback reference. It already takes the site bucket as a parameter and serves the default behavior from the S3 projection; the media and reader-cache proposals below are older and still describe the Amplify-default shape |
 | `threat-intelligence-media.yaml` | `papyrus-edge-threat-intelligence` (proposed) | Same stack plus a `/api/media/media/*` behavior that serves the media bucket through an origin access control. Not deployed. See `docs/video-loading.md` |
 | `threat-intelligence-reader-cache.yaml` | `papyrus-edge-threat-intelligence` (proposed) | The deployed template plus a `ReaderPagesCachePolicy` on the main distribution's default behavior (honours the origin `s-maxage` and `stale-while-revalidate`, keys on the Next RSC headers, ignores cookies and query strings). `/newsroom*`, `/api/*` and `/_next/image*` keep CachingDisabled. The staging distribution is unchanged because staging serves drafts. Not deployed (PPY-79e668) |
 | `p-apyr-us-reader-cache.yaml` | `papyrus-edge-p-apyr-us` (proposed) | The same change for the p.apyr.us production distribution. Not deployed (PPY-79e668) |

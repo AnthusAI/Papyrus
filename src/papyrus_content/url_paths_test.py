@@ -4,7 +4,7 @@ from __future__ import annotations
 import unicodedata
 
 from papyrus_content.markus_renderer.build import page_slug
-from papyrus_content.projection.writers import KeyValueStoreRedirects, S3PageWriter, TargetedCloudFrontInvalidator, request_paths_for_key
+from papyrus_content.projection.writers import S3PageWriter, TargetedCloudFrontInvalidator, request_paths_for_key
 from papyrus_content.url_paths import decoded_path, encoded_path
 
 SLUG = "能泄露你住在哪里的声音"
@@ -44,26 +44,6 @@ def test_the_page_writer_stores_the_composed_text_key_never_the_encoded_one():
     s3 = RecordingS3()
     S3PageWriter("bucket", s3).put(KEY, b"<html></html>")
     assert s3.keys == [KEY] and unicodedata.is_normalized("NFC", s3.keys[0])
-
-
-class RecordingKeyValueStore:
-    def __init__(self):
-        self.puts = []
-
-    def describe_key_value_store(self, **_arguments):
-        return {"ETag": "e"}
-
-    def update_keys(self, **arguments):
-        self.puts.extend(arguments.get("Puts", []))
-
-
-def test_the_redirect_store_is_handed_the_encoded_paths_the_edge_function_compares():
-    kvs = RecordingKeyValueStore()
-    old, new = request_paths_for_key(KEY)[0], encoded_path("/zh/articles/你住在哪里/")
-    KeyValueStoreRedirects("arn:aws:cloudfront::0:key-value-store/x", kvs).put_all({old: new})
-    assert kvs.puts == [{"Key": ENCODED_DIRECTORY, "Value": new}]
-    assert all(entry["Key"].isascii() and entry["Value"].isascii() for entry in kvs.puts)
-    assert len(ENCODED_DIRECTORY.encode()) <= 512   # a KeyValueStore key is at most 512 bytes
 
 
 class RecordingCloudFront:

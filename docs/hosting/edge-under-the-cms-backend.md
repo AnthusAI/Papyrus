@@ -14,11 +14,11 @@ Each site's CloudFront edge (`papyrus-edge-<site>`) was a hand-run CloudFormatio
 | `papyrus-edge-anth-us-cms` | newsroom main and staging distributions, forward-host function | Fronts the CMS Amplify app. |
 | `papyrus-edge-anth-us-preview` | a second reader-shaped distribution on the same bucket, no aliases | It has no aliases, so it serves no public host. Its purpose is not documented; decide separately whether to delete it. |
 
-The site bucket and its bucket policy (`aws:SourceArn` equal to the distribution) are already created by the site backend (`publication.edgeDistributionArn`). The redirects key-value store is created by the site backend and passed to the edge stack as a parameter. The other sites follow the same shape (Pilobol.us adds a reader distribution that uses the backend's redirect function; p.apyr.us and Threat Intelligence front Amplify apps).
+The site bucket and its bucket policy (`aws:SourceArn` equal to the distribution) are already created by the site backend (`publication.edgeDistributionArn`). The other sites follow the same shape (Pilobol.us adds a reader distribution that uses the backend's redirect function; p.apyr.us and Threat Intelligence front Amplify apps).
 
 ## Why this is not just "set `distribution.create: true`"
 
-The generic `createDistribution` in `amplify/publication/s3-projection.ts` builds a different distribution from the live one: the generic redirect function instead of the Anth.us viewer-request function (pattern redirects, static-hosting rules), no viewer-response function (cache-control and content-type rewriting that keeps the previous host's headers), a CDK-chosen cache policy and OAC name, and a new logical identity. Pointing the aliases at it is a cutover (a new distribution), not an adoption. So the work has two parts: make the construct able to describe the live resources exactly, and move ownership of the live resources without replacing them.
+The generic `createDistribution` in `amplify/publication/s3-projection.ts` builds a different distribution from the live one: the generic viewer-request function instead of the Anth.us viewer-request function (pattern redirects, static-hosting rules), no viewer-response function (cache-control and content-type rewriting that keeps the previous host's headers), a CDK-chosen cache policy and OAC name, and a new logical identity. Pointing the aliases at it is a cutover (a new distribution), not an adoption. So the work has two parts: make the construct able to describe the live resources exactly, and move ownership of the live resources without replacing them.
 
 ## Plan A (recommended first): the CMS build deploys the edge stack, gated by its change set
 

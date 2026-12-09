@@ -1078,7 +1078,7 @@ def stories_set_slug(flags: list[str]) -> None:
     if published and not by_id and not options.get("force"):
         raise ValueError(
             f"{item_id} is already published; changing its address needs --force "
-            "(the old address is kept as a redirect)."
+            "(the old address stops working: Papyrus keeps no redirect)."
         )
     if published and apply:
         from .publish_gate import REQUIRED, publish_approval
@@ -1090,9 +1090,7 @@ def stories_set_slug(flags: list[str]) -> None:
         return
     metadata = item.get("metadata")
     metadata = json.loads(metadata) if isinstance(metadata, str) and metadata else (metadata or {})
-    aliases = list(item.get("aliases") or [])
-    if published and not by_id and item.get("slug") and item["slug"] not in aliases:
-        aliases.append(item["slug"])
+    aliases = list(item.get("aliases") or [])   # kept as they are: the old slug is not added, Papyrus keeps no redirect
     fields = ItemFields(
         type=item["type"], slug=slug, section=item.get("section"), front_matter_yaml=metadata.get("frontMatterYaml"),
         body_markus=item.get("bodyMarkus") or "", aliases=aliases, id=item_id,

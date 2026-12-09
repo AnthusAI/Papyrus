@@ -52,10 +52,17 @@
       "text": "The design decisions and their reasoning are recorded in the epic PPY-8b3eb5's description (section 'Design decisions and the reasoning behind them'); read them before working on any task labelled PPY-461dbb.",
       "created_at": "2026-12-09T21:04:02.167140Z",
       "comment_type": "default"
+    },
+    {
+      "id": "417df461-2685-47e2-abea-a9356f9def56",
+      "author": "home",
+      "text": "home: Branch fix/PPY-461dbb-no-redirects removes the redirect store everywhere (edge lookup, KeyValueStore resource, projection writes, retired registry, aliases, set-slug, reports) and, per Ryan, the id route from the viewer-request function (it stays as plain routing in edge_routes.py for the origin-request Lambda, a separate task). URL 4, 9, 10, 12 descriptions drop every redirect step.",
+      "created_at": "2026-12-09T21:07:48.435272Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:05:33.151666Z",
-  "updated_at": "2026-12-09T21:04:02.167408Z",
+  "updated_at": "2026-12-09T21:07:48.435782Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
