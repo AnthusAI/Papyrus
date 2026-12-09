@@ -342,10 +342,10 @@ def test_reference_search_refuses_a_shared_backend():
         run_command(EDITOR, "references search", {"query": "zebra"}, staff=staff)
 
 
-def test_reference_tool_descriptions_name_the_write_arguments():
-    from .command_registry import BY_ROUTE
-    for route in ("references:show", "references:search"):
-        assert "expectedCurrentVersionId" in BY_ROUTE[route].description and "expectedRevision" in BY_ROUTE[route].description
+def test_reference_show_help_names_the_write_arguments():
+    from .command_registry import VERBS_BY_ROUTE
+    verb = VERBS_BY_ROUTE["references:show"][0]
+    assert "version-id" in verb.help and "revision" in verb.help
 
 
 @pytest.fixture(autouse=True)

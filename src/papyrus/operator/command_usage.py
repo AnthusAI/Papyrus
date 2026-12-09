@@ -433,12 +433,12 @@ def _legacy(path: list[str]) -> Usage | None:
 
 
 def _registered(key: str) -> Usage | None:
-  from papyrus_content.command_registry import GENERATED_CLI_COMMANDS
+  from papyrus_content.command_registry import GENERATED_CLI_COMMANDS, VERBS_BY_ROUTE
   from papyrus_content.registered_commands import usage_line
 
   for command in GENERATED_CLI_COMMANDS:
     if f"{command.group} {command.command}" == key:
-      return Usage(key, command.description, usage_line(command), "both", command.writes)
+      return Usage(key, VERBS_BY_ROUTE[command.route][0].summary, usage_line(command), "both", command.writes)
   return None
 
 
