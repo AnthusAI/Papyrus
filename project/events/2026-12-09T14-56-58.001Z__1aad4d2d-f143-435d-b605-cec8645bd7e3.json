@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "1aad4d2d-f143-435d-b605-cec8645bd7e3",
+  "issue_id": "PPY-a5279142-17e7-4262-91b0-3d58de66e9f1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T14:56:58.001Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Consumer bump: wait for npm and show papyrus-infra stderr when the build spec cannot be printed",
+    "description": "2026-12-09: the MoM bump failed about a minute after 5.181.1 reached npm with only 'papyrus-infra 5.181.1 could not print the cms-production build spec'; a rerun minutes later passed (registry propagation). bump_consumer.py now waits (bounded, 5 min) until npm view returns the new version before regenerating amplify.yml, and the failure message carries the command's stderr.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

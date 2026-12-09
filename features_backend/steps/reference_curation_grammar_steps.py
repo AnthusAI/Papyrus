@@ -323,7 +323,7 @@ def _absent(context):
 
 @when('the editor rejects a Reference with the note "{note}" and the reason code "{code}"')
 def _reject(context, note, code):
-    staff(context).reference_decide(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision=REVISION, decision="reject", note=note, reasonCode=code)
+    staff(context).reference_reject(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision=REVISION, decision="reject", note=note, reasonCode=code)
 
 
 @then('the site records the reason code "{code}"')
@@ -334,7 +334,7 @@ def _code(context, code):
 @then("an unknown reason code is refused")
 def _unknown_code(context):
     try:
-        staff(context).reference_decide(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision=REVISION, decision="reject", note="x", reasonCode="because")
+        staff(context).reference_reject(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision=REVISION, decision="reject", note="x", reasonCode="because")
     except InvalidArgument:
         return
     raise AssertionError("an unknown reason code was accepted")
@@ -349,7 +349,7 @@ def _stars(context):
 def _clear_stale(context):
     context.error = None
     try:
-        staff(context).reference_clear_stars(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-01-01T00:00:00Z")
+        staff(context).reference_clear_rating(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-01-01T00:00:00Z")
     except StaleRevision as error:
         context.error = error
 
@@ -361,7 +361,7 @@ def _stale_stays(context):
 
 @when("the editor clears its rating with the revision they read")
 def _clear(context):
-    context.answer = staff(context).reference_clear_stars(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision=REVISION)
+    context.answer = staff(context).reference_clear_rating(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision=REVISION)
 
 
 @then("the Reference has no rating and is still accepted")

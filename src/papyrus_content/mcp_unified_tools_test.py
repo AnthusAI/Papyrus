@@ -122,7 +122,7 @@ def test_approve_and_reject_send_accept_and_reject_to_the_decide_handler():
     staff = Recorder()
     run(staff, "papyrus_write", command="references approve r1 --version-id v --revision t")
     run(staff, "papyrus_write", argv=["references", "reject", "r1", "--version-id", "v", "--revision", "t", "--note", "no"])
-    assert [(name, arguments["decision"]) for name, arguments in staff.calls] == [("reference_decide", "accept"), ("reference_decide", "reject")]
+    assert [(name, arguments["decision"]) for name, arguments in staff.calls] == [("reference_approve", "accept"), ("reference_reject", "reject")]
 
 
 def test_a_command_not_in_available_commands_is_unavailable():
@@ -164,7 +164,7 @@ def test_site_must_match_the_server_site():
 
 def test_a_failure_from_the_site_carries_the_commands_usage_line():
     class Stale(Recorder):
-        def reference_decide(self, principal, **arguments):
+        def reference_approve(self, principal, **arguments):
             raise ValueError("stale_revision: changed")
 
     with pytest.raises(ValueError) as raised:

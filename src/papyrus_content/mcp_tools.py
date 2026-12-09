@@ -340,7 +340,7 @@ class StaffReads(
         found = next((row for row in sections_of(self.client) if str(row.get("id")) == section_id), None)
         return {"id": section_id, "title": (found or {}).get("title") or (found or {}).get("shortTitle")}
 
-    def reference_decide(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
+    def _decide_reference(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
                          expectedRevision: str, decision: str, note: str | None = None, reasonCode: str | None = None) -> dict:
         self._reference_scope()
         if decision == "reject" and not (note or "").strip():
@@ -369,7 +369,13 @@ class StaffReads(
             raise RuntimeError("The site did not confirm the Reference decision.")
         return {"decision": answer, **self.reference_get(principal, lineageId=lineageId)}
 
-    def reference_star(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
+    def reference_approve(self, principal: Principal, **arguments: Any) -> dict:
+        return self._decide_reference(principal, **arguments)
+
+    def reference_reject(self, principal: Principal, **arguments: Any) -> dict:
+        return self._decide_reference(principal, **arguments)
+
+    def reference_set_rating(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
                        expectedRevision: str, stars: int) -> dict:
         self._reference_scope()
         current = self.reference_get(principal, lineageId=lineageId)["reference"]
@@ -515,7 +521,7 @@ class StaffReads(
             raise StaleRevision("The Story changed. Read it again and retry with the new revision.")
         return current, revision
 
-    def story_star(self, principal: Principal, *, lineageId: str, stars: int, expectedCurrentVersionId: str | None = None,
+    def story_set_rating(self, principal: Principal, *, lineageId: str, stars: int, expectedCurrentVersionId: str | None = None,
                    expectedRevision: str | None = None, dryRun: bool = False, agentLabel: str | None = None) -> dict:
         current, revision = self._checked_story(principal, lineageId, expectedCurrentVersionId, expectedRevision)
         result = {"lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": stars, "applied": False}
@@ -536,7 +542,7 @@ class StaffReads(
         return {**self._story_current(principal, lineageId=lineageId), **result, "applied": True}
 
     def story_clear_rating(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str) -> dict:
-        """Remove the Story's rating through the same atomic conditional write as ``story_star``."""
+        """Remove the Story's rating through the same atomic conditional write as ``story_set_rating``."""
         current, revision = self._checked_story(principal, lineageId, expectedCurrentVersionId, expectedRevision)
         from .story_provenance import current_provenance
         from uuid import uuid4
@@ -552,14 +558,14 @@ class StaffReads(
             raise RuntimeError("The site did not confirm clearing the Story rating.")
         return {**self._story_current(principal, lineageId=lineageId), "lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": 0, "applied": True}
 
-    def story_versions(self, principal: Principal, *, lineageId: str) -> dict:
+    def story_list_versions(self, principal: Principal, *, lineageId: str) -> dict:
         rows = self._story_versions(lineageId)
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         return {"versions": [_version_fields(row) for row in sorted(rows, key=lambda r: int(r.get("versionNumber") or 0), reverse=True)],
                 "note": "Metadata only. Read one version's text with stories show and its version number."}
 
-    def story_evidence(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
+    def story_list_evidence(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)
         if self._rows_lack_owner():
             raise ToolForbidden("Reference evidence has no tenant ownership key.")
@@ -586,7 +592,7 @@ class StaffReads(
     #: include it. Any other step is done by a person or on the Papyrus command line.
     _STEP_COMMANDS = {"draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories request-publish"}
 
-    def story_next(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
+    def story_next_steps(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
         from .item_stars import item_stars
         from .newsroom_process import _metadata_of, assess
         versions = self._story_versions(lineageId)
@@ -689,7 +695,7 @@ class StaffReads(
                 and (queue is None or row.get("queueKey") == queue) and (section is None or assignment_section_key(row) == section)]
         return {"assignments": [self._assignment(row) for row in rows], "nextToken": page.get("nextToken")}
 
-    def concept_get(self, principal: Principal, *, id: str) -> dict:
+    def knowledge_concept_show(self, principal: Principal, *, id: str) -> dict:
         self._reference_scope()  # SemanticNode, like Reference, has no tenant key.
         page = self._concept_page({"and": [{"lineageId": {"eq": id}}, {"versionState": {"eq": "current"}}]}, 100, None)
         if page.get("nextToken") or len(page.get("items", [])) != 1:
@@ -705,7 +711,7 @@ class StaffReads(
         }"""
         return self.client.graphql(operation, {"limit": limit, "nextToken": token, "filter": filter_}).get("listSemanticNodes") or {}
 
-    def concept_search(self, principal: Principal, *, query: str | None = None, limit: int | None = None, nextToken: str | None = None, list: bool = False) -> dict:
+    def knowledge_concept_search(self, principal: Principal, *, query: str | None = None, limit: int | None = None, nextToken: str | None = None, list: bool = False) -> dict:
         """Accepted Concepts by name, and by meaning where the site has an embedding index; with ``list`` every accepted Concept, alphabetically."""
         from .concept_search import default_provider, search_concepts
 

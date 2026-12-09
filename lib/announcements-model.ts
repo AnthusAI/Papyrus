@@ -62,6 +62,8 @@ export type XStatus = {
   connectedAt: string | null;
   lastRefreshAt: string | null;
   refreshHealth: { healthy: boolean; error: string | null };
+  /** What the Caducus that sends (the backend's) can do, reported by the backend; absent from a backend that predates it. */
+  capabilities?: { articleThreads?: boolean; nativeImageUpload?: boolean };
 };
 
 export type XUsage = { postsThisCycle: string | null; postCap: string | null; capResetDay: number | null };
@@ -212,3 +214,7 @@ export function failureText(failure: AnnouncementFailure): string {
 export function toggled<T>(list: readonly T[], value: T): T[] {
   return list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value];
 }
+
+/** X renamed its media upload scope to `media`; `media.write` is the deprecated alias, and connections that hold it keep working. */
+export const hasMediaPermission = (scopes: readonly string[] | undefined | null): boolean =>
+  Boolean(scopes?.includes("media") || scopes?.includes("media.write"));

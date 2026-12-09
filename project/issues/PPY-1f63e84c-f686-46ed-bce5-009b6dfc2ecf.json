@@ -40,10 +40,29 @@
       "text": "2026-12-07: app shell switched to the token-free CI receipt in SSM (LeftBlock 0.11.0, Papyrus 5.171.0); old token parameter deleted; first build (two passes) started.",
       "created_at": "2026-12-07T14:02:42.480159Z",
       "comment_type": "default"
+    },
+    {
+      "id": "ef41406e-3d27-4d06-a7c3-b747a479e7cc",
+      "author": "home",
+      "text": "2026-12-08 9:15 PM ET: the first build finished both passes on Papyrus 5.177.1 (Amplify job 13 SUCCEED; backend root stack UPDATE_COMPLETE). newsroom.dataparade.io, articles.dataparade.io and dataparade.io return 200 over CloudFront; an unknown articles path returns 404. Always-on agents are off for this site (features.agents false) because this account has no shared procedure runner; real DataParade agents need that runner deployed here first. Remaining: Ryan's first Google sign-in, then the admin/editor group grants.",
+      "created_at": "2026-12-09T02:16:32.442573Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "M1 Papyrus driver"
+      }
+    },
+    {
+      "id": "eeca4e09-8d0b-4018-baef-33aa1ee2db0e",
+      "author": "home",
+      "text": "2026-12-08 10:10 PM ET: Ryan's first Google sign-in worked; his account is now in the admin and editor groups of the newsroom pool. M2 is done once he confirms the console opens.",
+      "created_at": "2026-12-09T03:08:22.111329Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:17:10.216776Z",
-  "updated_at": "2026-12-07T14:02:42.480417Z",
+  "updated_at": "2026-12-09T03:08:22.111872Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

@@ -3987,7 +3987,7 @@
           },
           "articleThreads": {
             "type": "boolean",
-            "description": "On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's media.write and a Caducus that can post a thread."
+            "description": "On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's permission to upload media (X's `media` scope, or the older `media.write`) and a Caducus that can post a thread."
           },
           "budget": {
             "type": "string",
@@ -4348,7 +4348,7 @@
           },
           "articleThreads": {
             "type": "boolean",
-            "description": "On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's media.write and a Caducus that can post a thread."
+            "description": "On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's permission to upload media (X's `media` scope, or the older `media.write`) and a Caducus that can post a thread."
           },
           "budget": {
             "type": "string",

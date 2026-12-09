@@ -31,10 +31,17 @@
       "text": "Status 2026-12-08 (Eastern): MoM job 210 (5.179.1) still rendered 7.5 min (CFN 03:51:43-03:59:16 UTC, Lambda 441 s, written 0 deleted 0). The module-closure hash was still too broad: 5.179.1 changed only functions the render never calls (announcements, cli_doctor, reference_images.attach_preview_for, site_selection upgrade hint) inside modules the render loads. PR #2305 hashes definitions (render_code_hash.py, names resolved through imports): 5.179.0 and 5.179.1 hash the same; 12 of 17 releases 5.174.1..5.179.1 would skip; a traced real render of the fixtures must find every function it runs in the hash. Stays open: closes when a MoM deploy after a Papyrus bump that touches no render function shows ReprojectOnDeploy skipped (the first deploy after #2305 changes the hash once and renders).",
       "created_at": "2026-12-09T04:51:35.652744Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d4ac1dd2-48dc-40d3-8b4b-6258b186844e",
+      "author": "home",
+      "text": "MoM job 211 (5.180.0 -> 5.181.1) rendered (written 26), expected: that release changed render code. Still needs a deploy whose Papyrus change does not touch the render closure to show the step skipped.",
+      "created_at": "2026-12-09T15:34:35.930308Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:41:05.992270Z",
-  "updated_at": "2026-12-09T04:51:35.653507Z",
+  "updated_at": "2026-12-09T15:34:35.930630Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -674,7 +674,7 @@ _SETTINGS_CHANGES = {
     "requireReviewedSource": flag("On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent "
                                   "on a person's recorded instruction). Off by default. One setting for the whole site."),
     "articleThreads": flag("On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. "
-                           "Needs a checked media-upload price in `prices`, and, with the mode On, the connection's media.write and a Caducus that can post a thread."),
+                           "Needs a checked media-upload price in `prices`, and, with the mode On, the connection's permission to upload media (X's `media` scope, or the older `media.write`) and a Caducus that can post a thread."),
     "budget": text("Dollars for each X billing cycle, such as 10.00. No default."), "billingCycleDay": whole("The day of the month your X billing cycle starts."),
     "prices": {"type": "object", "description": "X's price list in dollars: createPost, createPostWithUrl, deletePost, readPost, and asOf (YYYY-MM-DD, the date you copied it)."},
     "labelConfirmed": flag("The account shows X's Automated label, managed by a person's account."),

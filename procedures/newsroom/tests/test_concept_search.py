@@ -125,13 +125,13 @@ class SearchTests(unittest.TestCase):
 
 
 class CommandAndToolTests(unittest.TestCase):
-    """`knowledge concepts search` is the handler `concept_search`: one answer for the hosted tool and the command line."""
+    """`knowledge concepts search` is the handler `knowledge_concept_search`: one answer for the hosted tool and the command line."""
 
     def search(self, *, index=None, **arguments):
         from papyrus_content.mcp_tools import Principal, StaffReads
 
         with mock.patch("papyrus_content.concept_search.default_provider", return_value=index):
-            return StaffReads(with_extra_nodes(site())).concept_search(Principal("staff", "editor"), **arguments)
+            return StaffReads(with_extra_nodes(site())).knowledge_concept_search(Principal("staff", "editor"), **arguments)
 
     def test_a_query_and_a_list_share_one_result_shape(self):
         data = self.search(index=FakeIndex(), query="acoustic leakage", limit=3)
@@ -227,7 +227,7 @@ class MissingKeyTests(unittest.TestCase):
         from papyrus_content.mcp_tools import Principal, StaffReads
 
         with mock.patch("papyrus_content.concept_search.default_provider", return_value=Broken()):
-            answer = StaffReads(site()).concept_search(Principal("staff", "editor"), query="no such name")
+            answer = StaffReads(site()).knowledge_concept_search(Principal("staff", "editor"), query="no such name")
         self.assertIn("OPENAI_API_KEY", answer["indexNote"])
 
 

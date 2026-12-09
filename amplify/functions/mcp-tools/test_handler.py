@@ -276,7 +276,7 @@ def test_unified_runtime_errors_use_the_envelope_with_the_usage_line(monkeypatch
     def conflict(self, principal, **arguments):
         raise module.GraphQLRequestError("stale_revision: changed")
 
-    monkeypatch.setattr(module.StaffReads, "reference_decide", conflict)
+    monkeypatch.setattr(module.StaffReads, "reference_approve", conflict)
     result = unified_call("papyrus_write", command="references approve r1 --version-id v1 --revision t1")
     assert result["isError"]
     error = result["structuredContent"]["error"]

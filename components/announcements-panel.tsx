@@ -18,7 +18,7 @@ import {
 } from "../lib/announcement-review-timing";
 import {
   MODE_OPTIONS, QUALITY_FLOOR_STARS, SETUP_INTRO, STAR_CHOICES, STORY_TYPE_OPTIONS, X_PRICING_URL, X_STATE_STORAGE_KEY,
-  ANY_RULE_WORDS, NO_BACKLOG_WORDS, RULES_NEEDED_WORDS, callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, newRule, ruleWords, setupSteps, toggled,
+  ANY_RULE_WORDS, NO_BACKLOG_WORDS, RULES_NEEDED_WORDS, callbackUrl, connectionWords, hasMediaPermission, effectiveFromWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, newRule, ruleWords, setupSteps, toggled,
   type AnnouncementFailure, type AnnouncementMode, type AnnouncementRule, type AnnouncementSettings, type OpportunitySettings, type XStatus, type XUsage,
 } from "../lib/announcements-model";
 import { getPublicNewsroomBasePath, newsroomHref } from "../lib/newsroom-base-path";
@@ -358,7 +358,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
                 Allow bookmark and like reads
               </button>
             ) : null}
-            {!status.scopes.includes("media.write") && isAdmin && !isDemo ? (
+            {!hasMediaPermission(status.scopes) && isAdmin && !isDemo ? (
               <button type="button" className="announcements__button" disabled={disabled} onClick={() => void connect(false, true)}>
                 Allow native cover uploads
               </button>
@@ -640,14 +640,15 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
             onChange={(event) => patch({ requireNativeImage: event.target.checked })} data-announcements-require-native-image />
           <span>Require the validated Story cover as a native X image</span>
         </label>
-        {draft.requireNativeImage && !status?.scopes?.includes("media.write") ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve media.write at X before saving this setting. The current connection is not replaced unless X returns the same account.</p> : null}
+        {draft.requireNativeImage && !hasMediaPermission(status?.scopes) ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve the permission to upload media at X before saving this setting. The current connection is not replaced unless X returns the same account.</p> : null}
         <label className="announcements__field">
           <input type="checkbox" checked={Boolean(draft.articleThreads)} disabled={disabled}
             onChange={(event) => patch({ articleThreads: event.target.checked })} data-announcements-article-threads />
           <span>Announce Articles as illustrated threads (a Post keeps its one post)</span>
         </label>
         {draft.articleThreads && draft.prices.mediaUpload == null ? <p className="announcements__problem" role="alert">Set a checked media-upload price before saving this setting; every picture in a thread is an upload.</p> : null}
-        {draft.articleThreads && draft.mode === "on" && !status?.scopes?.includes("media.write") ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve media.write at X before turning announcements On with threads.</p> : null}
+        {draft.articleThreads && draft.mode === "on" && status?.capabilities?.articleThreads !== true ? <p className="announcements__problem" role="alert">This site&apos;s announcement sender cannot post threads yet, so Articles cannot be announced as threads with announcements On.</p> : null}
+        {draft.articleThreads && draft.mode === "on" && !hasMediaPermission(status?.scopes) ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve the permission to upload media at X before turning announcements On with threads.</p> : null}
         <label className="announcements__field announcements__field--narrow">
           <span>Date you copied the prices from X</span>
           <input type="date" value={draft.prices.asOf} disabled={disabled} onChange={(event) => patch({ prices: { ...draft.prices, asOf: event.target.value } })} data-announcements-prices-date />

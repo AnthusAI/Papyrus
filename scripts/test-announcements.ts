@@ -15,7 +15,7 @@ import { wireSpendLedger } from "../amplify/functions/announcements/spend-ledger
 import { announcementsParameterPrefix, wireAnnouncements, X_ENDPOINTS } from "../amplify/functions/announcements/wire";
 import { announcementOperationDocument, announcementsApi, type AnnouncementOperation } from "../lib/announcements-client";
 import {
-  callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, modeBlockers, newRule, pauseHistoryWords, pauseText, ruleWords, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS,
+  callbackUrl, connectionWords, hasMediaPermission, effectiveFromWords, failureText, formatDate, formatMoney, modeBlockers, newRule, pauseHistoryWords, pauseText, ruleWords, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS,
   type AnnouncementSettings, type XStatus,
 } from "../lib/announcements-model";
 import { createFixtureApi } from "../lib/announcements-fixture";
@@ -241,5 +241,11 @@ async function pauseKeepsItsHistory() {
   assert.equal(settings.pause.lastResume?.detail, "Drafts look right");
   assert.equal(pauseHistoryWords(settings.pause).length, 2);
 }
+
+// X renamed its upload scope to media; connections that hold the older media.write alias keep working.
+assert.equal(hasMediaPermission(["tweet.write", "media"]), true);
+assert.equal(hasMediaPermission(["tweet.write", "media.write"]), true);
+assert.equal(hasMediaPermission(["tweet.write", "tweet.read"]), false);
+assert.equal(hasMediaPermission(undefined), false);
 
 void ruleListBehaviour().then(pauseKeepsItsHistory).then(pageCallsReachTheirOperations).then(() => console.log("announcements ok"), (error) => { console.error(error); process.exit(1); });

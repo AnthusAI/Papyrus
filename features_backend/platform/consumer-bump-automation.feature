@@ -117,3 +117,51 @@ Feature: A Papyrus site gets a pull request when a new Papyrus release is out
     When the bump runs
     Then amplify.yml installs papyrus-newsroom 1.1.0 and is otherwise unchanged
     And the bump does not say "Regenerated amplify.yml"
+
+  Scenario: A release npm does not serve yet is waited for before the build spec is regenerated
+    npm lists a version in its registry a few minutes before `npx` and `npm view` can fetch it. On 2026-12-09 a bump that ran a
+    minute after a release failed for that reason and passed when run again, so the bump now waits for npm instead.
+    Given a site repository pinned to Papyrus 1.0.0
+    And the site's amplify.yml is the build spec Papyrus 1.0.0 generates for "cms-production"
+    And PyPI and npm both publish 1.1.0 as their newest release
+    And npm view returns 1.1.0 only on its third try
+    When the bump runs
+    Then npm view was asked for "@anthusai/papyrus@1.1.0" 3 times
+    And the bump says "Waiting for npm to serve @anthusai/papyrus@1.1.0"
+    And amplify.yml is exactly what Papyrus 1.1.0 generates for "cms-production"
+
+  Scenario: A release npm never serves within the wait stops the bump with a clear message
+    Given a site repository pinned to Papyrus 1.0.0
+    And the site's amplify.yml is the build spec Papyrus 1.0.0 generates for "cms-production"
+    And PyPI and npm both publish 1.1.0 as their newest release
+    And npm view never returns 1.1.0
+    When the bump runs with a 1 second npm wait and fails
+    Then the bump fails saying "npm view still did not return it after 1 seconds"
+    And no branch is pushed and no pull request is opened
+
+  Scenario: An npm error other than "not found yet" stops the bump at once, without retrying
+    Given a site repository pinned to Papyrus 1.0.0
+    And the site's amplify.yml is the build spec Papyrus 1.0.0 generates for "cms-production"
+    And PyPI and npm both publish 1.1.0 as their newest release
+    And npm view fails with "npm error code EAI_AGAIN"
+    When the bump runs and fails
+    Then the bump fails saying "npm error code EAI_AGAIN"
+    And npm view was asked for "@anthusai/papyrus@1.1.0" 1 times
+    And no branch is pushed and no pull request is opened
+
+  Scenario: When the new release cannot print the build spec, the failure carries papyrus-infra's own error
+    Given a site repository pinned to Papyrus 1.0.0
+    And the site's amplify.yml is the build spec Papyrus 1.0.0 generates for "cms-production"
+    And PyPI and npm both publish 1.1.0 as their newest release
+    And papyrus-infra 1.1.0 fails with "Error: infra/site.json has no field appShell"
+    When the bump runs and fails
+    Then the bump fails saying "papyrus-infra 1.1.0 could not print the cms-production build spec"
+    And the bump fails saying "Error: infra/site.json has no field appShell"
+    And no branch is pushed and no pull request is opened
+
+  Scenario: A site with a hand-written build spec does not wait for npm
+    Given a site repository pinned to Papyrus 1.0.0
+    And the site's amplify.yml is hand-written and installs papyrus-newsroom 1.0.0
+    And PyPI and npm both publish 1.1.0 as their newest release
+    When the bump runs
+    Then npm view was asked for "@anthusai/papyrus@1.1.0" 0 times

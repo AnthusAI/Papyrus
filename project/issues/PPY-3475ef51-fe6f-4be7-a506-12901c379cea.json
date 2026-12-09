@@ -1,0 +1,28 @@
+{
+  "id": "PPY-3475ef51-fe6f-4be7-a506-12901c379cea",
+  "title": "A Story version lost its front matter (save timed out, then move-stage), breaking the newsroom preview",
+  "description": "## What happened\n2026-12-09, papyrus 5.181.1, Machines on Machines Story `content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204`.\n\nVersion 13 was stored without its front matter: its `metadata` holds only `factCheckClaims` and `checklist`, with no `frontMatterYaml` (v12 and v14 have all three). The body cites `[@key]`, so the newsroom's Preview fails with \"Unknown citation key 'verge2026'. Declare it in the page's front-matter `citations:` block. Known keys: (none).\" The editor showed content errors and no preview.\n\nTwo things touched v13, and either may have dropped it:\n1. `stories save-revision <id> --body-file … --front-matter …` returned \"GraphQL request failed: The read operation timed out\", but the version was created. A save that times out may have written the item before the front matter.\n2. `stories move-stage` (to copywriting) ran on v13 afterwards. If it rewrites `metadata` with the checklist, it may replace the whole map and drop `frontMatterYaml`.\n\nRe-saving the same text and front matter as v14 fixed it (v14's save also timed out client-side but stored everything).\n\n## Want\n- No write path stores or leaves a Story version without the front matter it was given: `metadata` updates merge, and a save is all-or-nothing.\n- `save-revision` does not time out client-side on a normal-sized article (about 2,800 words, 22 citations), or reports clearly whether the version was stored.\n\n## Done when\n- A scenario: move a Story's stage and its version keeps `frontMatterYaml`.\n- A scenario: a save interrupted after the item write leaves no version, or a complete one.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "cli",
+    "stories"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T15:26:28.932972Z",
+  "updated_at": "2026-12-09T15:26:42.012268Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

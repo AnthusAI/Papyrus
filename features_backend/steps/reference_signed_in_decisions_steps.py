@@ -48,7 +48,7 @@ def hosted_agent(context):
 
 def _approve(context):
     with editing_as(context.provenance):
-        context.answer = context.staff.reference_decide(context.principal, decision="accept", **REVISION)
+        context.answer = context.staff.reference_approve(context.principal, decision="accept", **REVISION)
 
 
 @when("the signed-in session approves the Reference")
@@ -64,13 +64,13 @@ def hosted_approves(context):
 @when("the signed-in session rates the Reference {stars:d} stars")
 def signed_in_rates(context, stars):
     with editing_as(context.provenance):
-        context.answer = context.staff.reference_star(context.principal, stars=stars, **REVISION)
+        context.answer = context.staff.reference_set_rating(context.principal, stars=stars, **REVISION)
 
 
 @when("the signed-in session clears the Reference's rating")
 def signed_in_clears(context):
     with editing_as(context.provenance):
-        context.answer = context.staff.reference_clear_stars(context.principal, **REVISION)
+        context.answer = context.staff.reference_clear_rating(context.principal, **REVISION)
 
 
 def _write(context):

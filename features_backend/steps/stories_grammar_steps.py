@@ -78,7 +78,7 @@ LONG_REFUSAL = "This step needs a person's own words, quoted from them. " * 30
 def long_refusal_site(context):
     context.site = Site(setStoryStep=lambda variables: json.dumps({"ok": False, "errors": [{"code": "delegation-required", "message": LONG_REFUSAL}]}))
     context.staff = Staff(context.site)
-    context.staff.story_next = lambda principal, lineageId: {"procedure": {"steps": [{"key": "review_people"}]}}   # the Story's procedure names the step
+    context.staff.story_next_steps = lambda principal, lineageId: {"procedure": {"steps": [{"key": "review_people"}]}}   # the Story's procedure names the step
 
 
 @then("the refusal is shown whole, not cut short")

@@ -3,7 +3,7 @@
   "title": "Deploy render reports 349 Spanish (es/) orphan pages on every run and never resolves them",
   "description": "drift.orphanPages lists es/articles/index.html, es/concepts/index.html, es/reference-lists/findings/untagged/<id>/... on every deploy, deleted 0. Determine whether the check miscounts valid localized pages or the pages are stale; fix the check or have the platform remove provable orphans. No manual S3 deletion.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -31,11 +31,18 @@
       "text": "Status 2026-12-08 (Eastern): #2167 only fixed the segment-rename case (supersededRemoved 6 on 12-08 00:23, then 0). The log caps orphanPages at 25 sorted keys so it only showed es/reference-lists/findings/untagged/c*. Bucket listing: es/ and zh/ each hold 168 reference-list files (56 chunks) that English lacks; 336 of the 403 orphans. Cause: home_page/task.py _stale_list_files listed only the primary prefix reference-lists/, so es/ and zh/ chunk files (named by the Reference that starts the chunk) were never cleaned. PR #2305: reference_list_keys/prefixes/home_page_reader_keys cover every edition; the task and deploy_render remove chunk files a list no longer writes; report gains orphanGroups (counts per directory) for the remaining ~67. Stays open: closes when the next deploy render logs supersededRemoved ~336 and drift.count drops to ~67 or less, with orphanGroups naming the rest.",
       "created_at": "2026-12-09T04:51:36.073547Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8b2d67ef-fa17-48f9-b629-b4eae72846b3",
+      "author": "home",
+      "text": "Verified on MoM job 211 (5.181.1, 2026-12-09 9:36 AM Eastern): deploy render removed the localized orphans (supersededRemoved 342, errors 0), and drift now reports orphanGroups. No es/ or zh/ paths remain in the drift. The 67 orphans still reported are English pagination and listing pages (posts/page 12, wiki/page 52, proposals 2, stories 1); tracked separately.",
+      "created_at": "2026-12-09T15:34:35.423958Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:41:06.168922Z",
-  "updated_at": "2026-12-09T04:51:36.073825Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T15:34:35.566027Z",
+  "closed_at": "2026-12-09T15:34:35.565717Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
