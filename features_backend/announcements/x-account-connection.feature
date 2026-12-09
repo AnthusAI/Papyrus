@@ -33,6 +33,21 @@ Feature: A site owner connects the X account the site posts from
     Then the page shows "Connected: @mom_test"
     And the media upload permission was requested
     And the connection records the media upload permission
+    And the media scope asked for was "media" and not the deprecated "media.write"
+
+  Scenario: An X app that still grants only the deprecated media.write alias connects
+    Given ryan saved the X app's keys
+    And X grants the deprecated "media.write" alias in place of "media"
+    When ryan chooses Connect X account requesting native cover uploads and approves at X as "mom_test"
+    Then the page shows "Connected: @mom_test"
+    And the connection records the media upload permission
+
+  Scenario: A connection that gets no permission to upload media is refused in plain words
+    Given ryan saved the X app's keys
+    And X grants no permission to upload media
+    When ryan tries to connect X account requesting native cover uploads and approves at X as "mom_test"
+    Then the announcement request is refused with "X did not grant: permission to upload media. Check the app's permissions are Read and write."
+    And no account is connected
 
   Scenario: A connection that did not start on this site is refused
     Given ryan saved the X app's keys

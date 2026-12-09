@@ -19,7 +19,7 @@ for entry in (REPO_ROOT / "src", Path(__file__).resolve().parent):
 from papyrus_content.announcements.actions import handle  # noqa: E402
 from papyrus_content.announcements.settings import AnnouncementSettings  # noqa: E402
 from papyrus_content.announcements.stores import DynamoConnection, DynamoSettings, SsmParameters  # noqa: E402
-from papyrus_content.announcements.x_account import AnnouncementError, XAccounts, XEndpoints  # noqa: E402
+from papyrus_content.announcements.x_account import AnnouncementError, XAccounts, XEndpoints, has_media_permission  # noqa: E402
 from x_fake_server import FakeX  # noqa: E402
 
 REDIRECT = "https://mom.example/newsroom/settings/announcements/x/callback"
@@ -169,6 +169,27 @@ def choose_connect_media(context, handle_name):
     assert answer["ok"], answer
 
 
+@step('X grants the deprecated "media.write" alias in place of "media"')
+def grants_alias(context):
+    context.x.scope_replacements["media"] = "media.write"
+
+
+@step("X grants no permission to upload media")
+def grants_no_media(context):
+    context.x.scope_replacements["media"] = None
+
+
+@step('ryan tries to connect X account requesting native cover uploads and approves at X as "{handle_name}"')
+def try_connect_media(context, handle_name):
+    connect(context, handle_name=handle_name, media_write=True)
+
+
+@step('the media scope asked for was "media" and not the deprecated "media.write"')
+def asked_current_scope(context):
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(context.begun["authorizeUrl"]).query)
+    assert "media" in query["scope"][0].split() and "media.write" not in query["scope"][0].split(), query["scope"]
+
+
 @step('the page shows "Connected: @{handle_name}"')
 def shows_connected(context, handle_name):
     status = context.answer["status"]
@@ -184,12 +205,12 @@ def asked_scopes(context, scopes):
 @step('the media upload permission was requested')
 def asked_media_scope(context):
     query = urllib.parse.parse_qs(urllib.parse.urlparse(context.begun["authorizeUrl"]).query)
-    assert "media.write" in query["scope"][0].split(), query["scope"]
+    assert "media" in query["scope"][0].split(), query["scope"]
 
 
 @step('the connection records the media upload permission')
 def records_media_scope(context):
-    assert "media.write" in context.answer["status"]["scopes"], context.answer
+    assert has_media_permission(context.answer["status"]["scopes"]), context.answer
 
 
 @step("the sign-in used a PKCE challenge and the app's secret in the Authorization header")

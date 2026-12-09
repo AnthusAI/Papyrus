@@ -35,6 +35,7 @@ from .eligibility import StoryFacts
 from .post import LINK, compose, live_markup, too_long_by, weighted_length
 from .records import READY, RELEASE, RecordError, attempt_log, json_list, now_iso
 from .rules import money
+from .x_account import has_media_permission
 
 SEPARATOR = "\n\n---\n\n"
 CHECK = "thread"
@@ -65,8 +66,8 @@ def setting_refusal(proposed: Mapping[str, Any], scopes: Sequence[str], supporte
         return None
     if not supported:
         return ("thread_unsupported", "The installed Caducus release cannot post a thread yet, so Articles cannot be announced as threads with announcements On. Nothing was sent.")
-    if "media.write" not in set(scopes):
-        return ("media_scope_needed", "Reconnect the connected X account and grant media.write before announcing Articles as illustrated threads. Nothing was sent.")
+    if not has_media_permission(scopes):
+        return ("media_scope_needed", "Reconnect the connected X account and grant it permission to upload media before announcing Articles as illustrated threads. Nothing was sent.")
     return None
 
 

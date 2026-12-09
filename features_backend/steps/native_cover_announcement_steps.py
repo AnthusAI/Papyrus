@@ -30,6 +30,11 @@ def step_connected_without_media(context):
 
 @given("an X account connected with media upload permission")
 def step_connected_with_media(context):
+    _connected(context, ["tweet.write", "tweet.read", "users.read", "media", "offline.access"])
+
+
+@given("an X account connected with the legacy media.write permission")
+def step_connected_with_legacy_media(context):
     _connected(context, ["tweet.write", "tweet.read", "users.read", "media.write", "offline.access"])
 
 
@@ -42,11 +47,12 @@ def step_enable_required_covers(context):
     context.answer = actions.handle_event(event, context.accounts, context.settings)
 
 
-@then("Papyrus refuses the setting and explains that media.write is needed")
+@then("Papyrus refuses the setting and explains that the permission to upload media is needed")
 def step_scope_refused(context):
     assert context.answer["ok"] is False
     assert context.answer["error"] == "media_scope_needed"
-    assert "media.write" in context.answer["message"]
+    assert "permission to upload media" in context.answer["message"]
+    assert "media.write" not in context.answer["message"]
 
 
 @then("the existing setting remains disabled")
