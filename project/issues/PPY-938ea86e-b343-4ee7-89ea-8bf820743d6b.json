@@ -1,0 +1,25 @@
+{
+  "id": "PPY-938ea86e-b343-4ee7-89ea-8bf820743d6b",
+  "title": "Trace material changes to public sources in the spime",
+  "description": "Show additions, replacements and removals to the citations or other public source links a reader could see, with the affected version and a public reason when recorded. Apply existing suppression to removed sensitive material.\n\n```gherkin\nFeature: Trace material changes to public sources in the spime\n  Scenario: The reader can see recorded public evidence\n    Given a published revision replaces a public citation and the editor records a public reason\n    When the reader opens its comparison\n    Then the old and new eligible citations and the reason appear with their version\n    And internal reporting sources stay in the newsroom\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T18:20:53.831617Z",
+  "updated_at": "2026-12-09T18:20:53.831639Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
