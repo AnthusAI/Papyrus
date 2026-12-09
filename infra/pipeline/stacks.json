@@ -87,7 +87,7 @@
       "tags": {},
       "parameters": {
         "ScheduleState": "DISABLED",
-        "DecisionCollectionState": "DISABLED",
+        "DecisionCollectionState": "ENABLED",
         "BookmarkMonitorConfigSsm": "/papyrus/monitoring/x-saved-pilot/bindings:1",
         "BookmarkConnectionArnSsm": "/papyrus/monitoring/x-saved-pilot/connection-arn:1"
       },
