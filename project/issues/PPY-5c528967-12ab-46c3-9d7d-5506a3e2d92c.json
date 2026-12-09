@@ -1,0 +1,25 @@
+{
+  "id": "PPY-5c528967-12ab-46c3-9d7d-5506a3e2d92c",
+  "title": "Load story history and each comparison on demand",
+  "description": "As a reader, I want an article to load with its current text and public media so I can read immediately and open historical details when I need them.\n\n## Approach\nUse the existing projection to publish lean timeline metadata and separately loadable comparison responses. Scope requests to the site, language, story and eligible event. Load metadata when the panel opens, including when the template starts open. Fetch the chosen comparison and historical media only when its entry opens. Keep keyboard access, labels, newest-first order, a loading state and retry. Preserve the existing site policy, eligibility and suppression for both the menu and direct requests. Maintain existing story and correction behavior. Use keyed or projected reads with zero new secondary indexes as the target.\n\n```gherkin\nFeature: On-demand story history\n  Scenario: Read a Full-mode story before opening its history\n    Given a published story with many retained revisions and earlier illustrations\n    When a reader loads the article with its history collapsed\n    Then the initial document contains the current article and the history control\n    And the browser transfers zero timeline requests and zero historical comparison bytes\n    When the reader opens Story history with the keyboard\n    Then the timeline loads newest first\n    And each comparison starts collapsed\n    When the reader opens one comparison\n    Then only that comparison and its historical media may load\n\n  Scenario: A template starts Published revisions expanded\n    Given a site with Published revisions and the default expanded timeline\n    When a reader loads the article\n    Then dated public entries load immediately\n    And comparison contents transfer only when opened\n\n  Scenario: History is suppressed or disabled after it was cached\n    Given a previously eligible history response was served and cached\n    When an editor suppresses it or an administrator switches history off\n    Then refreshed indexes and direct requests honor the new policy\n    And stale cache entries lose access to the removed content through the existing suppression workflow\n```\n\nMeasure uncompressed HTML and transferred bytes before and after on Vibe Journalism. Check iPad and keyboard access, request counts, retry and existing English, Spanish and Simplified Chinese labels.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T18:10:30.747347Z",
+  "updated_at": "2026-12-09T18:10:30.747374Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
