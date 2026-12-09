@@ -1,1 +1,0 @@
-../../src/papyrus_content/data/procedures/research_explorer.tac

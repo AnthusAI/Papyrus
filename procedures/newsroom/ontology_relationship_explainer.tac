@@ -1,1 +1,0 @@
-../../src/papyrus_content/data/procedures/ontology_relationship_explainer.tac

@@ -1,1 +1,0 @@
-export { anthUsBrand } from "./brand";
