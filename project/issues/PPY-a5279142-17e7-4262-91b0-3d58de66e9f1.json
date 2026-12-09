@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "556bec4c-5923-41fd-925c-c896ea2234ac",
+      "author": "home",
+      "text": "Branch fix/bump-consumer-print-buildspec-stderr, PR https://github.com/AnthusAI/Papyrus/pull/2332 into develop. Verified locally: consumer-bump-automation.feature 20/20 scenarios, bump_consumer unit tests 11/11. Not merged; takes effect for sites after the next Papyrus release (bump-consumer.yml reads main).",
+      "created_at": "2026-12-09T15:00:06.095077Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T14:56:58.001317Z",
-  "updated_at": "2026-12-09T14:57:01.425876Z",
+  "updated_at": "2026-12-09T15:00:06.096194Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
