@@ -45,11 +45,33 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
 
   Scenario: Publishing refuses a pinned id that is malformed or already taken
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
-    And the English article "the-sound" is published
+    And the English article "the-sound" is published through the publish entry point
     When an editor publishes the article "other" pinning its public id to "NOT-HEX"
     Then the id publish is refused as public-id-invalid
     When an editor publishes the article "other" pinning its public id to "8100ac59"
     Then the id publish is refused as public-id-taken
+
+  Scenario: Two Stories that pin one public id at the same moment cannot both be published
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
+    When two editors publish the articles "left" and "right" pinning the public id "0a0a0a0a" at the same moment
+    Then exactly one of the two is published and the other is refused as public-id-taken
+
+  Scenario: Republishing a Story keeps its claim and changing its pinned id gives the old one up
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
+    When an editor publishes the article "mover" pinning its public id to "0a0a0a0a"
+    And an editor publishes the article "mover" again pinning its public id to "0b0b0b0b"
+    Then the id "0a0a0a0a" is free and the id "0b0b0b0b" belongs to the article "mover"
+    When an editor publishes the article "newcomer" pinning its public id to "0a0a0a0a"
+    Then the id publish succeeded
+
+  Scenario: The backfill claims the id of every published Story and reports a clash
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
+    And the English articles "first" and "second" are published holding the same pinned id "0c0c0c0c" with no claims
+    And the English article "third" is published with no claim
+    When the public id claims backfill runs
+    Then it claimed 2 ids, reported 1 clash naming "0c0c0c0c", and exited with status 1
+    When the public id claims backfill runs
+    Then it claimed 0 ids, reported 1 clash naming "0c0c0c0c", and exited with status 1
 
   Scenario: A page that is not a Story cannot sit where the edge would serve a Story
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
