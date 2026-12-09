@@ -1,7 +1,7 @@
 {
   "id": "PPY-ffdf4858-9717-4639-a456-27d72d72b356",
   "title": "Specify the three site-wide public history modes and coverage rules",
-  "description": "Define Off, Published revisions and Full story spime. Decide defaults for new and deployed sites, template precedence, historical coverage for already-retained drafts, event eligibility and missing data labels. Apply one site setting automatically to every story. Define the cutoff for development after the current public version. Ordinary story publication supplies the boundary for disclosure without a separate story-level review, approval or override. Agree on concrete acceptance examples before implementation.",
+  "description": "Define Off, Published revisions and Full story spime. Decide defaults for new and deployed sites, template precedence, event eligibility and missing data labels. Full includes retained development history through the published version even when its records predate Full activation, the feature release or the public-history rollout. There is no date setting or cutoff for Full. Apply one site setting automatically to every story. Define the cutoff for development after the current public version. Ordinary story publication supplies the boundary for disclosure without a separate story-level review, approval or override. Agree on concrete acceptance examples before implementation.",
   "type": "story",
   "status": "open",
   "priority": 1,
@@ -12,7 +12,7 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-09T11:53:00.230849Z",
-  "updated_at": "2026-12-09T11:55:56.553996Z",
+  "updated_at": "2026-12-09T12:15:29.450022Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
