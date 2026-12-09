@@ -124,6 +124,21 @@ def attach_preview(
         return "failed"
 
 
+def attach_preview_for(client: Any, reference_id: str, *, deadline_seconds: float | None = None, explorer: Callable[..., Exploration] | None = None) -> str:
+    """The asynchronous attach for one Reference an intake request created and left without a preview (``content-actions`` ``reference-preview`` task).
+
+    Reads the Reference, then ``attach_preview`` it. ``deadline_seconds`` is how long the page may be read: the task's invocation passes what it has left,
+    so a page that outlasts it ends as a failure the invocation reports and is retried, never as an invocation killed mid-read. Returns ``written``,
+    ``exists``, ``failed`` or ``skipped`` (the Reference is gone, is not the current version or has no web address: nothing to retry)."""
+    from .link_exploration import DEADLINE_SECONDS
+
+    reference = client.get_record("Reference", reference_id)
+    if not reference or reference.get("versionState", "current") != "current" or not _http_address(reference.get("sourceUri")):
+        return "skipped"
+    read = explorer or explore
+    return attach_preview(client, reference, explorer=lambda url, **options: read(url, deadline_seconds=min(deadline_seconds or DEADLINE_SECONDS, DEADLINE_SECONDS), **options))
+
+
 def _title_from_preview(client: Any, reference: dict[str, Any], found: Exploration, log: Callable[[str], None]) -> None:
     """A Reference titled with its own address takes the title this same page read declares (reference_titles.py). Never raises, never replaces a real title."""
     try:

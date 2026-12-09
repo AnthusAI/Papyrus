@@ -1,0 +1,23 @@
+{
+  "id": "PPY-0fc0dd07-02a6-4629-89be-b43b11b955e5",
+  "title": "references add: make approve, stars and section durable and attach the preview on every site",
+  "description": "Follow-up to PPY-6e7950 (PR 2287). (1) The add applied approve, stars and section in later requests, so a client that died between them left the Reference pending and unrated. They now travel with the address as an approval on the intake item and are part of the creation write. (2) The preview was left to the queued enrichment, which needs cloud predictions on and a schedule reading the lane; on Machines on Machines the schedules are disabled and decisions are hold, so no preview was attached. The creation now schedules a reference-preview task of content-actions, once per new Reference.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T02:40:16.868067Z",
+  "updated_at": "2026-12-09T02:40:16.868122Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -644,3 +644,85 @@ def test_a_url_already_accepted_stays_accepted_and_is_reported_as_not_created():
     again = submit(c)["references"][0]
     assert again["created"] is False and again["curationStatus"] == "accepted" and again["matchedBy"] == ["sourceUri"]
     assert c.tables == before   # nothing written, status untouched
+
+
+# --- an approval travels with the address (PPY-6e7950) --------------------------------------------------------------------------------------------------------
+
+SECTION = {"id": "mom#security", "title": "Privacy & Security", "enabled": True, "sortOrder": 1}
+
+
+def client_with_section():
+    c = IntakeClient()
+    c.tables["NewsroomSection"] = {SECTION["id"]: dict(SECTION)}
+    plain = c.list_by_index
+    c.list_by_index = lambda index, value, **_: ([dict(SECTION)] if value == "enabled" else []) if index == "newsroomSectionsByEnabledStatus" else plain(index, value)
+    return c
+
+
+def approved(approval, **changes):
+    data = payload(**changes)
+    data["items"][0]["approval"] = approval
+    return data
+
+
+def test_an_approval_creates_the_reference_accepted_rated_and_filed_in_one_write():
+    c = client_with_section()
+    writes = []
+    create = c.create_record
+    c.create_record = lambda model, record: (writes.append(model), create(model, record))[1]
+    result = submit(c, approved({"stars": 4, "section": "security"}))
+    ref = c.tables["Reference"][result["references"][0]["id"]]
+    assert writes.count("Reference") == 1
+    assert result["references"][0]["curationStatus"] == "accepted" and result["references"][0]["created"] is True
+    assert (ref["curationStatus"], ref["curationStatusKey"], ref["starRating"], ref["starFeedKey"], ref["curationSectionId"]) == ("accepted", "corpus-one#accepted", 4, "corpus-one#stars#4", "mom#security")
+    assert (ref["curationActorKind"], ref["curationStatusUpdatedBy"], ref["curationStatusReason"]) == ("agent", "user:editor-sub via references add", "Primary reporting source")
+    assert (ref["starRatedBy"], ref["curationSectionActorKind"], ref["curationSectionUpdatedBy"]) == ("agent:editor-sub", "agent", ref["curationStatusUpdatedBy"])
+    assert ref["reviewedFeedKey"] and ref["feedStateKey"] and ref["publicFeedKey"] == "corpus-one#accepted"
+    assert ref["versionCreatedBy"] == "user:editor-sub"
+    assert json.loads(next(iter(c.uploads.values())))["initialStatus"] == "accepted"
+
+
+def test_an_approval_with_nothing_else_only_accepts():
+    c = IntakeClient()
+    ref = c.tables["Reference"][submit(c, approved({}))["references"][0]["id"]]
+    assert ref["curationStatus"] == "accepted" and ref["curationActorKind"] == "agent"
+    assert not ref.get("starRating") and not ref.get("curationSectionId") and not ref.get("starFeedKey")
+
+
+def test_no_approval_leaves_the_reference_pending_as_before():
+    c = IntakeClient()
+    ref = c.tables["Reference"][submit(c)["references"][0]["id"]]
+    assert ref["curationStatus"] == "pending" and not ref.get("curationActorKind") and not ref.get("starRating")
+    assert json.loads(next(iter(c.uploads.values())))["initialStatus"] == "pending"
+
+
+@pytest.mark.parametrize("approval, message", [({"stars": 9}, "whole number from 1 to 5"), ({"stars": True}, "whole number from 1 to 5"), ({"section": "nowhere"}, "no section 'nowhere'"),
+                                               ({"status": "rejected"}, "only stars and a section"), ("accepted", "only stars and a section")])
+def test_a_bad_approval_refuses_the_whole_intake_before_anything_is_written(approval, message):
+    c = client_with_section()
+    before = copy.deepcopy(c.tables)
+    with pytest.raises(IntakeError, match=message):
+        submit(c, approved(approval))
+    assert c.tables == before and not c.uploads
+
+
+def test_an_approval_never_changes_a_reference_that_already_exists():
+    c = client_with_section()
+    first = submit(c)["references"][0]
+    state = copy.deepcopy(c.tables)
+    again = submit(c, approved({"stars": 4, "section": "security"}))["references"][0]
+    assert (again["created"], again["curationStatus"], again["id"]) == (False, "pending", first["id"])
+    assert c.tables == state
+
+
+def test_a_retry_after_an_interrupted_provenance_upload_repairs_an_approved_reference_even_after_a_later_vote():
+    c = IntakeClient()
+    c.fail_upload = True
+    with pytest.raises(RuntimeError, match="interrupted"):
+        submit(c, approved({"stars": 5}))
+    ref, = c.tables["Reference"].values()
+    assert ref["curationStatus"] == "accepted" and ref["starRating"] == 5   # the decision was written with the Reference, whatever happened next
+    ref["curationStatus"] = "rejected"   # a person votes on it in place before the retry
+    again = submit(c, approved({"stars": 5}))["references"][0]
+    assert again["created"] is False and len(c.uploads) == 1
+    assert json.loads(next(iter(c.uploads.values())))["initialStatus"] == "accepted"

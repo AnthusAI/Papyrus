@@ -33,6 +33,39 @@ Feature: An editor registers a source as a pending Reference
     Then the Reference is recorded at once with no page read in the request
     And no preview is written in the request
 
+  # `papyrus references add` used to create the Reference pending and then make a second, a third and a fourth request to approve, rate and file it. A client
+  # that died between them left a pending, unrated Reference. The editor's decision now rides with the address and is part of the record that creates it.
+  Scenario: An approval travels with the address and is recorded by the write that creates the Reference
+    Given an isolated publication intake backend with the section "Privacy & Security"
+    When its editor registers a reporting source approved with 4 stars in the section "security"
+    Then the Reference was created accepted, rated 4 stars and filed in the section "Privacy & Security"
+    And its vote is recorded as an agent's, so it never trains the Cyclotron
+    And the Reference was written once and never updated
+
+  Scenario: An approval with no stars and no section accepts the source
+    Given an isolated publication intake backend
+    When its editor registers a reporting source approved with nothing else
+    Then the Reference was created accepted with no rating and no section
+    And its provenance says the Reference began accepted
+
+  Scenario: A section the publication does not have refuses the whole intake before anything is written
+    Given an isolated publication intake backend with the section "Privacy & Security"
+    When its editor registers a reporting source approved in the section "nowhere"
+    Then the registration is refused saying there is no section "nowhere"
+    And no intake data is written
+
+  Scenario: Stars outside one to five refuse the whole intake before anything is written
+    Given an isolated publication intake backend
+    When its editor registers a reporting source approved with 9 stars
+    Then the registration is refused saying stars are a whole number from 1 to 5
+    And no intake data is written
+
+  Scenario: An approval never changes a source that is already recorded
+    Given an isolated publication intake backend with the section "Privacy & Security"
+    And its editor already registered the reporting source without an approval
+    When its editor registers the same source approved with 4 stars in the section "security"
+    Then the source was not created again and is still pending, unrated and unfiled
+
   Scenario: An address alone is refused when the publication cannot be told from the backend
     Given an isolated publication intake backend
     When its editor registers an address with nothing else

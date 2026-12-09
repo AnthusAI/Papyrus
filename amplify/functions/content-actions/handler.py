@@ -210,6 +210,32 @@ def schedule_projection_task(task: dict, error: str) -> bool:
         return False
 
 
+REFERENCE_PREVIEW_TASK = "reference-preview"
+PREVIEW_RESERVE_SECONDS = 15.0   # what the invocation keeps for writing the preview after the page is read
+
+
+def schedule_reference_previews(created: dict) -> dict:
+    """Ask for the link preview of each Reference this request created, as an asynchronous invocation of this function, once per Reference.
+
+    The creation is the change: nothing scans for References that lack a preview. The invocation does not depend on cloud predictions, the router or any
+    schedule, and is retried by Lambda and dead-lettered like every projection task. A Reference that was already recorded is not asked for again."""
+    wanted = [row["id"] for row in created.get("references") or [] if row.get("created") and row.get("id")]
+    scheduled = sum(1 for reference_id in wanted if schedule_projection_task({"task": REFERENCE_PREVIEW_TASK, "referenceId": reference_id}, "link preview"))
+    return {"requested": len(wanted), "scheduled": scheduled, "ok": scheduled == len(wanted)}
+
+
+def run_reference_preview_task(client, task: dict, lambda_context=None) -> dict:
+    """Attach one Reference's preview. A page that could not be read raises, so Lambda retries it and then dead-letters it (the Reference stands without a preview)."""
+    from papyrus_content.reference_images import attach_preview_for
+
+    remaining = getattr(lambda_context, "get_remaining_time_in_millis", None)
+    budget = max(5.0, remaining() / 1000.0 - PREVIEW_RESERVE_SECONDS) if callable(remaining) else None   # None: no limit but the explorer's own deadline (a test)
+    outcome = attach_preview_for(client, str(task["referenceId"]), deadline_seconds=budget)
+    if outcome == "failed":
+        raise ProjectionTaskFailed(f"The preview of Reference {task['referenceId']} could not be attached.")
+    return {"ok": True, "referenceId": task["referenceId"], "preview": outcome}
+
+
 def projection_context(client):
     context = context_from_environment(client)
     context.defer_follow_up = True
@@ -711,6 +737,8 @@ def _run_projection_task(task: dict, lambda_context=None) -> dict:
         return publish_scheduled_action(client, task)
     elif task.get("task") == PUBLISH_LOCALIZATION_TASK:
         return publish_localization_action(client, task)
+    elif task.get("task") == REFERENCE_PREVIEW_TASK:
+        return run_reference_preview_task(client, task, lambda_context)
     elif task.get("task") == "invalidate":
         invalidate = projection_context(client).invalidate
         if invalidate is None:
@@ -1372,9 +1400,10 @@ def _handle_field(event):
         if field == "intakePendingReferences":
             client = authoring_client()
             try:
-                created = intake_references(client, arguments, event.get("identity") or {}, defer_preview=True)   # the queued enrichment attaches the preview; no page is read in this request (PPY-6e7950)
+                created = intake_references(client, arguments, event.get("identity") or {}, defer_preview=True)   # no page is read in this request (PPY-6e7950)
                 from papyrus_content.reference_prediction_queue import queue_after_intake
-                return {**created, "prediction": queue_after_intake(created, arguments)}   # one Cyclotron prediction per new Reference, requested once, here
+                return {**created, "prediction": queue_after_intake(created, arguments),   # one Cyclotron prediction per new Reference, requested once, here
+                        "preview": schedule_reference_previews(created)}   # and one asynchronous preview per new Reference, whether or not the site has cloud predictions
             except IntakeError as error:
                 return {"ok": False, "errors": [{"code": "intake-rejected", "message": str(error)}]}
         if field == "intakeEmailSubmissionReferences":

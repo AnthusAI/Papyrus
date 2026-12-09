@@ -22,6 +22,8 @@ from .catalog import reference_record
 from .model_attachments import build_json_model_payload_attachment, upload_attachment_body
 
 from .reference_identity import IdentityIndex, identity_keys
+from .reference_stars import star_fields, validated_stars
+from .reference_vote import AGENT, vote_fields
 from .reference_intake_validation import IntakeError, _actor, canonical_source_url, intake_tenant
 from .tenant_knowledge_keys import tenant_corpus_id
 
@@ -30,6 +32,11 @@ def _text(value: Any, field: str, limit: int) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > limit:
         raise IntakeError(f"{field} must be nonempty text of at most {limit} characters.")
     return value.strip()
+
+
+#: The first version's ``changeReason`` when the editor's approval was part of its creation. The version keeps it when later votes change the row in place, so a retry
+#: rebuilds the same provenance (``initialStatus``) from the immutable first record.
+APPROVED_AT_INTAKE = "reference-intake-approved"
 
 
 def _create_once(client, model: str, record: dict) -> dict:
@@ -69,7 +76,7 @@ def _provenance(client, ref: dict, publication: str) -> None:
                     "actorSub": ref["versionCreatedBy"].removeprefix("user:"),
                     "sourceUri": ref["sourceUri"], "title": ref.get("title"),
                     "rationale": ref["curationStatusReason"], "recordedAt": now,
-                    "referenceId": ref["id"], "initialStatus": "pending"},
+                    "referenceId": ref["id"], "initialStatus": "accepted" if ref.get("changeReason") == APPROVED_AT_INTAKE else "pending"},
     })
     existing = client.get_record("ModelAttachment", entry["attachment"]["id"])
     if existing and existing.get("status") == "active":
@@ -82,12 +89,53 @@ def _provenance(client, ref: dict, publication: str) -> None:
 ADDED_FROM_NEWSROOM = "Added by an editor from the Newsroom."
 
 
+def _approval(client, raw: Any) -> dict | None:
+    """The editor's decision an item carries, checked before anything is written: ``{"stars": int | None, "sectionId": str | None}``, or None for no decision."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) - {"stars", "section"}:
+        raise IntakeError("An approval takes only stars and a section.")
+    try:
+        stars = validated_stars(raw.get("stars"))
+    except ValueError as error:
+        raise IntakeError(str(error)) from None
+    section_id = None
+    if raw.get("section") is not None:
+        from .reference_section import SectionError, resolve_section, sections_of
+        try:
+            section_id = resolve_section(sections_of(client), raw["section"])["id"]
+        except SectionError as error:
+            raise IntakeError(str(error)) from None
+    return {"stars": stars, "sectionId": section_id}
+
+
+def _approved(proposed: dict, approval: dict, *, actor: str, rationale: str) -> dict:
+    """The new Reference as its editor's approval leaves it: accepted, with the vote, the stars and the section the editor chose, in the record that creates it.
+
+    The fields are the ones the accept, rate and set-section mutations write (``reference_vote.vote_fields``, ``reference_stars.star_fields``, and the section's own
+    provenance), and the feed keys are the ones an accepted, rated Reference has."""
+    now = proposed["createdAt"]
+    section = approval["sectionId"]
+    approved = {**proposed, "changeReason": APPROVED_AT_INTAKE, "curationStatusUpdatedBy": f"{actor} via references add", "curationStatusReason": rationale,
+                **vote_fields(AGENT, section_id=section)}
+    if section:
+        approved.update(curationSectionUpdatedAt=now, curationSectionUpdatedBy=approved["curationStatusUpdatedBy"], curationSectionActorKind=AGENT,
+                        curationSectionReason=None, curationSectionDecisionRelationId=None)
+    if approval["stars"] is not None:
+        approved.update(star_fields(approval["stars"], corpus_id=approved["corpusId"], rated_by=f"agent:{actor.removeprefix('user:')}", rated_at=now))
+    return approved
+
+
 def intake_references(client, arguments: dict, identity: dict, *, defer_preview: bool = False) -> dict:
     """Register pending References for an editor-session caller.
 
-    ``defer_preview`` leaves the link preview to the request that follows: the caller queues the Reference's enrichment (reference_prediction_queue.py), and the
-    router's ``enrich_created_reference`` attaches the preview there. Reading the source page here put a large PDF (up to the 90 second exploration deadline) between
-    the editor and the API's 30 second limit (PPY-6e7950).
+    ``defer_preview`` leaves the link preview to the caller, which schedules it as its own asynchronous task (``content-actions`` ``reference-preview``): reading
+    the source page here put a large PDF (up to the 90 second exploration deadline) between the editor and the API's 30 second limit (PPY-6e7950).
+
+    An item may carry ``approval`` (``{"stars": 1-5, "section": <section>}``, both optional): the editor's decision to accept the source, with the rating and
+    section they chose. It is part of the Reference's creation, in the one write that creates it, so no failure after that write can leave the Reference
+    pending or unrated (PPY-6e7950). It applies only to a Reference this request creates; one that already exists keeps what its editors decided.
+    The vote is recorded as an agent's (``curationActorKind`` ``agent``): it never trains the Cyclotron, as a decision made through the hosted tools never did.
 
     ``publicationEndpoint`` and ``corpusId`` are optional: the Newsroom's Add dialog sends only the address. Left out, the endpoint is the
     Lambda's own and the corpus is the backend's single canonical corpus; when given they must still match. An item that names only its
@@ -121,10 +169,10 @@ def intake_references(client, arguments: dict, identity: dict, *, defer_preview:
         raise IntakeError("Provide between 1 and 20 sources per intake request.")
     items = []
     for item in raw_items:
-        if not isinstance(item, dict) or set(item) - {"source_uri", "item_id", "title", "media_type", "ingestion_rationale"}:
+        if not isinstance(item, dict) or set(item) - {"source_uri", "item_id", "title", "media_type", "ingestion_rationale", "approval"}:
             raise IntakeError("Unsupported source fields.")
         source = canonical_source_url(item.get("source_uri"))
-        items.append({"source_uri": source,
+        items.append({"source_uri": source, "approval": _approval(client, item.get("approval")),
                       "title": _text(item.get("title", source), "title", 1000),
                       "media_type": _text(item.get("media_type", "text/html"), "media_type", 150),
                       "ingestion_rationale": _text(item.get("ingestion_rationale", ADDED_FROM_NEWSROOM), "ingestion_rationale", 4000)})
@@ -289,12 +337,15 @@ def find_or_create_source_reference(client, existing: list[dict], *, publication
     else:
         digest = hashlib.sha256(f"{publication}\n{corpus_id}\n{item['source_uri']}".encode()).hexdigest()
         now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-        plan = reference_record({**item, "item_id": f"url-{digest}", "curation_status": "pending"}, {
+        approval = item.get("approval")
+        plan = reference_record({**{k: v for k, v in item.items() if k != "approval"}, "item_id": f"url-{digest}", "curation_status": "accepted" if approval else "pending"}, {
             "corpusId": corpus_id, "importRunId": f"reference-user-intake-{digest}",
             "now": now, "actor": actor, "tenantId": tenant_id,
         })
         proposed = plan["expected"]
         proposed.pop("metadata", None)
+        if approval:
+            proposed = _approved(proposed, approval, actor=actor, rationale=item["ingestion_rationale"])
         ref = _create_once(client, "Reference", proposed)
         created = ref is proposed   # an id another request already wrote comes back as that record, not as ours
         _provenance(client, ref, publication)
