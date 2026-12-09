@@ -151,7 +151,7 @@ def test_update_needs_at_least_one_field():
 
 def test_set_rating_dry_run_writes_nothing():
     site = Site()
-    answer = staff(site).story_star(EDITOR, lineageId="story-1", stars=4, expectedCurrentVersionId="story-1-v1", expectedRevision=_revision(), dryRun=True)
+    answer = staff(site).story_set_rating(EDITOR, lineageId="story-1", stars=4, expectedCurrentVersionId="story-1-v1", expectedRevision=_revision(), dryRun=True)
     assert answer == {"lineageId": "story-1", "previous": 2, "stars": 4, "applied": False} and not site.requests
 
 
@@ -163,7 +163,7 @@ def _revision():
 
 def test_set_rating_sends_the_agent_label():
     site = Site(agentSetItemStars=lambda variables: {"ok": True, "itemId": "story-1-v1", "lineageId": "story-1", "stars": 4})
-    answer = staff(site).story_star(CLI, lineageId="story-1", stars=4, expectedCurrentVersionId="story-1-v1", expectedRevision=_revision(), agentLabel="Claude")
+    answer = staff(site).story_set_rating(CLI, lineageId="story-1", stars=4, expectedCurrentVersionId="story-1-v1", expectedRevision=_revision(), agentLabel="Claude")
     variables = site.requests[-1][1]
     assert variables["agentLabel"] == "Claude" and variables["stars"] == 4 and variables["expectedUpdatedAt"] == "2026-12-07T10:00:00Z"
     assert answer["applied"] is True and answer["previous"] == 2

@@ -136,7 +136,7 @@ def test_cli_options_become_the_same_arguments_the_tool_takes(command):
 
 
 def test_a_missing_required_option_and_an_unknown_option_are_refused():
-    command = BY_ROUTE["references:decide"]
+    command = BY_ROUTE["references:approve"]
     with pytest.raises(ValueError, match="Missing required option"):
         arguments_from_options(command, {})
     with pytest.raises(ValueError, match="Unknown option"):
@@ -152,7 +152,7 @@ def test_running_a_registered_command_calls_the_tool_the_mcp_service_calls(monke
         def __init__(self, client):
             pass
 
-        def story_evidence(self, principal, **arguments):
+        def story_list_evidence(self, principal, **arguments):
             calls.append(arguments)
             return {"evidence": []}
 
@@ -161,7 +161,7 @@ def test_running_a_registered_command_calls_the_tool_the_mcp_service_calls(monke
 
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
     monkeypatch.setattr(mcp_tools, "StaffReads", RecordingStaff)
-    run_registered_command("stories:evidence", ["--lineage-id", "story-1", "--limit", "5"])
+    run_registered_command("stories:list-evidence", ["--lineage-id", "story-1", "--limit", "5"])
     assert calls == [{"lineageId": "story-1", "limit": 5}]
     assert '"evidence"' in capsys.readouterr().out
 
@@ -183,8 +183,8 @@ def test_story_next_gives_every_principal_the_procedure_and_the_commands_that_do
 
     staff = CurrentVersionOnlyStaff(client=object())
     operator = Principal("staff", "cli", is_operator=True)
-    assert staff.story_next(operator, lineageId="story-1") == staff.story_next(STAFF_PRINCIPAL, lineageId="story-1")
-    view = staff.story_next(STAFF_PRINCIPAL, lineageId="story-1")
+    assert staff.story_next_steps(operator, lineageId="story-1") == staff.story_next_steps(STAFF_PRINCIPAL, lineageId="story-1")
+    view = staff.story_next_steps(STAFF_PRINCIPAL, lineageId="story-1")
     assert view["procedure"] and view["suggest"]
     assert all(step["command"] is None or step["command"].startswith("stories ") for step in view["procedure"]["steps"])
 
@@ -198,7 +198,7 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
         def __init__(self, client):
             pass
 
-        def story_versions(self, principal, **arguments):
+        def story_list_versions(self, principal, **arguments):
             seen.append(principal.is_operator)
             return {"versions": []}
 
@@ -207,7 +207,7 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
 
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
     monkeypatch.setattr(mcp_tools, "StaffReads", RecordingStaff)
-    run_registered_command("stories:versions", ["--lineage-id", "story-1"])
+    run_registered_command("stories:list-versions", ["--lineage-id", "story-1"])
     assert seen == [True]
     assert STAFF_PRINCIPAL.is_operator is False
 
@@ -339,17 +339,17 @@ def test_no_mcp_tool_is_defined_outside_the_registry_except_the_shrink_only_list
 
 NEW_NAMES = {
     "references:search": ["references search"], "references:show": ["references show"],
-    "references:concept-search": ["knowledge concepts search"], "references:concept-get": ["knowledge concepts show"],
-    "stories:search": ["stories search"], "stories:show": ["stories show"], "stories:versions": ["stories list-versions"],
-    "stories:evidence": ["stories list-evidence"], "stories:next": ["stories next-steps"],
+    "knowledge:concepts-search": ["knowledge concepts search"], "knowledge:concepts-show": ["knowledge concepts show"],
+    "stories:search": ["stories search"], "stories:show": ["stories show"], "stories:list-versions": ["stories list-versions"],
+    "stories:list-evidence": ["stories list-evidence"], "stories:next-steps": ["stories next-steps"],
     "assignments:list": ["assignments list"], "assignments:show": ["assignments show"],
-    "stories:save-draft": ["stories save-revision"], "references:decide": ["references approve", "references reject"],
-    "references:set-stars": ["references set-rating"], "stories:set-stars": ["stories set-rating"],
+    "stories:save-revision": ["stories save-revision"], "references:approve": ["references approve"], "references:reject": ["references reject"],
+    "references:set-rating": ["references set-rating"], "stories:set-rating": ["stories set-rating"],
     "reviews:list": ["reviews list"], "reviews:show": ["reviews show"], "reviews:answer": ["reviews answer"],
     "stories:request-publish": ["stories request-publish"],
     "today:show": ["today"], "sites:list": ["sites list"],
     # --- references and knowledge (PPY-617c64, PPY-08bb30) ---
-    "references:read-text": ["references read-text"], "references:add": ["references add"], "references:clear-stars": ["references clear-rating"],
+    "references:read-text": ["references read-text"], "references:add": ["references add"], "references:clear-rating": ["references clear-rating"],
     "references:set-section": ["references set-section"], "references:link-concept": ["references link-concept"], "references:unlink-concept": ["references unlink-concept"],
     "knowledge:proposals-list": ["knowledge proposals list"], "knowledge:proposals-show": ["knowledge proposals show"],
     "knowledge:proposals-approve": ["knowledge proposals approve"], "knowledge:proposals-reject": ["knowledge proposals reject"],
@@ -682,7 +682,7 @@ def test_every_remaining_editorial_former_points_to_a_verb():
 
 # --- the stories group (PPY-617c64, PPY-802c06) ------------------------------------------------------------------------------------------------------
 
-OLD_STORY_ROUTES = {"stories:search", "stories:show", "stories:versions", "stories:evidence", "stories:next", "stories:save-draft", "stories:set-stars", "stories:request-publish"}
+OLD_STORY_ROUTES = {"stories:search", "stories:show", "stories:list-versions", "stories:list-evidence", "stories:next-steps", "stories:save-revision", "stories:set-rating", "stories:request-publish"}
 
 
 def test_new_story_commands_are_signed_in_writes_or_operation_rows():
@@ -827,3 +827,38 @@ def test_no_product_text_names_a_removed_tool():
         text = re.sub(r"## Upgrading from named tools.*?(?=\n## |\Z)", "", path.read_text(encoding="utf-8"), flags=re.S)   # the one section that tells a host what changed
         found += [f"{path.relative_to(root).as_posix()}: {match}" for match in removed.findall(text)]
     assert not found, found
+
+
+# --- registry routes use the grammar's words (PPY-a7d948) ---------------------------------------------------------------------------------------
+
+ROUTE_SPELLED_DIFFERENTLY_BECAUSE_THE_VERB_HAS_NO_SUB_WORD = {"today:show"}
+
+HANDLERS_NAMED_AFTER_THEIR_ROUTE = {
+    "references:approve": "reference_approve", "references:reject": "reference_reject", "references:set-rating": "reference_set_rating",
+    "references:clear-rating": "reference_clear_rating", "stories:list-versions": "story_list_versions", "stories:save-revision": "story_save_revision",
+    "stories:set-rating": "story_set_rating", "stories:list-evidence": "story_list_evidence", "stories:next-steps": "story_next_steps",
+    "knowledge:concepts-search": "knowledge_concept_search", "knowledge:concepts-show": "knowledge_concept_show",
+}
+
+
+def test_every_verbs_route_is_its_noun_and_its_sub_noun_and_verb_joined_by_a_hyphen():
+    from papyrus_content.command_registry import GRAMMAR
+
+    wrong = {}
+    for verb in GRAMMAR:
+        if verb.route and verb.route not in ROUTE_SPELLED_DIFFERENTLY_BECAUSE_THE_VERB_HAS_NO_SUB_WORD:
+            expected = f"{verb.noun}:{'-'.join(word for word in (verb.sub_noun, verb.verb) if word)}"
+            if verb.route != expected:
+                wrong[verb.words] = (verb.route, expected)
+    assert not wrong
+
+
+def test_no_route_is_shared_by_two_verbs():
+    from papyrus_content.command_registry import GRAMMAR
+
+    routes = [verb.route for verb in GRAMMAR if verb.route]
+    assert sorted(route for route in set(routes) if routes.count(route) > 1) == []
+
+
+def test_the_handlers_of_the_renamed_routes_are_the_route_with_underscores():
+    assert {route: BY_ROUTE[route].handler for route in HANDLERS_NAMED_AFTER_THEIR_ROUTE} == HANDLERS_NAMED_AFTER_THEIR_ROUTE

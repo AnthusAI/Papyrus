@@ -101,13 +101,13 @@ class StaffReferenceCuration:
         """Approve, rate and file a Reference that already existed, by the ordinary curation calls. Returns the card and whether this call approved it."""
         approved = False
         if card["curationStatus"] == "pending":   # a source added by hand never waits in the queue
-            card = self.reference_decide(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"],
+            card = self.reference_approve(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"],
                                          decision="accept", note=rationale)["reference"]
             approved = True
         elif card["curationStatus"] == "rejected":
             problems.append("This address was already a Reference that a person rejected; it was left rejected. Use references approve to reverse that.")
         if stars is not None and card["curationStatus"] == "accepted":
-            card = self.reference_star(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], stars=stars)["reference"]
+            card = self.reference_set_rating(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], stars=stars)["reference"]
         if section is not None and card["curationStatus"] == "accepted":
             card = self.reference_set_section(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], section=section)["reference"]
         elif section is not None:
@@ -124,7 +124,7 @@ class StaffReferenceCuration:
         except SectionError as error:
             raise InvalidArgument(str(error), field="section") from None
 
-    def reference_clear_stars(self, principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str) -> dict:
+    def reference_clear_rating(self, principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str) -> dict:
         from .mcp_tools import StaleRevision
 
         self._reference_scope()

@@ -62,7 +62,7 @@ def test_mcp_mixin_uses_user_scoped_graphql_mutation():
             assert json.loads(variables["input"])["expectedCurrentVersionId"] == "story-v1"
             return {"agentSaveStoryDraft": json.dumps({"ok": True, "item": {"id": "story-v2"}})}
     adapter = StaffStoryWrites(); adapter.client = Graph()
-    assert adapter.story_save_draft(object(), lineageId="story", expectedCurrentVersionId="story-v1", body="Text", reason="Edit")["item"]["id"] == "story-v2"
+    assert adapter.story_save_revision(object(), lineageId="story", expectedCurrentVersionId="story-v1", body="Text", reason="Edit")["item"]["id"] == "story-v2"
 
 
 def test_handler_verifies_staff_and_reports_committed_draft_when_check_fails(monkeypatch):

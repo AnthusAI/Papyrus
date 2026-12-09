@@ -29,7 +29,7 @@ def names(site):
 def test_a_signed_in_agent_session_approves_through_the_persons_direct_route_with_a_via_label():
     site = Site()
     with editing_as(CLAUDE):
-        answer = person(site).reference_decide(AGENT, decision="accept", **REVISION)
+        answer = person(site).reference_approve(AGENT, decision="accept", **REVISION)
     assert names(site) == ["ReviewReference"] and answer["reference"]["curationStatus"] == "accepted"
     assert site.sent[0][1]["agentLabel"] == "Claude"
     assert "expectedRevision" not in site.sent[0][1]   # the agent route's condition is not part of the person's route
@@ -37,21 +37,21 @@ def test_a_signed_in_agent_session_approves_through_the_persons_direct_route_wit
 
 def test_a_signed_in_person_rejects_with_a_reason_and_no_via_label():
     site = Site()
-    person(site).reference_decide(EDITOR, decision="reject", note="Off topic", reasonCode="out_of_scope", **REVISION)
+    person(site).reference_reject(EDITOR, decision="reject", note="Off topic", reasonCode="out_of_scope", **REVISION)
     assert site.sent[0][1]["agentLabel"] is None and site.sent[0][1]["reasonCode"] == "out_of_scope"
 
 
 def test_a_signed_in_agent_session_rates_through_set_reference_stars():
     site = Site(status="accepted")
     with editing_as(CLAUDE):
-        answer = person(site).reference_star(AGENT, stars=4, **REVISION)
+        answer = person(site).reference_set_rating(AGENT, stars=4, **REVISION)
     assert names(site) == ["SetReferenceStars"] and answer["reference"]["starRating"] == 4
     assert site.sent[0][1] == {"referenceId": "ref-v1", "stars": 4, "agentLabel": "Claude"}
 
 
 def test_a_signed_in_session_clears_a_rating_by_sending_no_stars():
     site = Site(status="accepted", stars=3)
-    person(site).reference_clear_stars(EDITOR, **REVISION)
+    person(site).reference_clear_rating(EDITOR, **REVISION)
     assert names(site) == ["SetReferenceStars"] and site.sent[0][1]["stars"] is None
 
 
@@ -60,14 +60,14 @@ def test_a_stale_card_is_still_refused_before_anything_is_sent():
 
     site = Site()
     with pytest.raises(StaleRevision):
-        person(site).reference_star(EDITOR, stars=4, **{**REVISION, "expectedRevision": "2026-01-01T00:00:00Z"})
+        person(site).reference_set_rating(EDITOR, stars=4, **{**REVISION, "expectedRevision": "2026-01-01T00:00:00Z"})
     assert site.sent == []
 
 
 def test_the_hosted_agent_client_keeps_the_agent_routes():
     decided, rated = Site(), Site(status="accepted")
-    StaffReads(decided).reference_decide(AGENT, decision="accept", **REVISION)
-    StaffReads(rated).reference_star(AGENT, stars=2, **REVISION)
+    StaffReads(decided).reference_approve(AGENT, decision="accept", **REVISION)
+    StaffReads(rated).reference_set_rating(AGENT, stars=2, **REVISION)
     assert names(decided) == ["AgentReviewReference"] and names(rated) == ["AgentReferenceStars"]
 
 

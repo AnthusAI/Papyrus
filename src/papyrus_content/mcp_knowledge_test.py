@@ -310,12 +310,12 @@ def test_concept_search_list_and_query(site, monkeypatch):
 
     monkeypatch.setattr("papyrus_content.concept_search.search_concepts", search)
     monkeypatch.setattr("papyrus_content.concept_search.default_provider", lambda: "index")
-    assert staff(site).concept_search(EDITOR, query="voice", limit=5)["mode"] == "search" and seen == {"provider": "index", "query": "voice", "limit": 5, "list_all": False}
-    assert staff(site).concept_search(EDITOR, list=True)["mode"] == "list" and seen["provider"] is None and seen["limit"] == 10
+    assert staff(site).knowledge_concept_search(EDITOR, query="voice", limit=5)["mode"] == "search" and seen == {"provider": "index", "query": "voice", "limit": 5, "list_all": False}
+    assert staff(site).knowledge_concept_search(EDITOR, list=True)["mode"] == "list" and seen["provider"] is None and seen["limit"] == 10
     with pytest.raises(InvalidArgument, match="--list"):
-        staff(site).concept_search(EDITOR)
+        staff(site).knowledge_concept_search(EDITOR)
     monkeypatch.setattr("papyrus_content.concept_search.default_provider", lambda: (_ for _ in ()).throw(RuntimeError("no vector library")))
-    staff(site).concept_search(EDITOR, query="voice")
+    staff(site).knowledge_concept_search(EDITOR, query="voice")
     assert seen["provider"] is None   # no index here: the search falls back to names
 
 

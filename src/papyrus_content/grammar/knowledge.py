@@ -41,11 +41,11 @@ VERBS: tuple[Verb, ...] = (
          ('papyrus knowledge proposals reject concept:person--ada-lovelace --revision 2026-12-07T10:00:00Z --reason "Not a person the site covers"',),
          sub_noun="proposals", positionals=(RID,), flags=REVISION_FLAG),
     # --- knowledge concepts ---
-    Verb("references:concept-search", "knowledge", "search", "Discover", "Find Concepts by a phrase, or list them all.",
+    Verb("knowledge:concepts-search", "knowledge", "search", "Discover", "Find Concepts by a phrase, or list them all.",
          f"Find accepted Concepts matching the phrase: a name or alias match comes first, then (where the site has a concept index) the nearest by meaning. Each hit says whether it has a public page, how many Stories and References carry it, and whether it may duplicate another. "
          f"A Concept is a named topic, person or organisation that Stories and References are tagged with. --list lists every accepted Concept alphabetically instead. --limit sets how many hits (default 10).",
          ('papyrus knowledge concepts search "city council"', "papyrus knowledge concepts search --list"), sub_noun="concepts", positionals=(QUERY,)),
-    Verb("references:concept-get", "knowledge", "show", "Discover", "Read one Concept.",
+    Verb("knowledge:concepts-show", "knowledge", "show", "Discover", "Read one Concept.",
          "Read a Concept by its id.", ("papyrus knowledge concepts show concept-42",), sub_noun="concepts", positionals=(RID,)),
     Verb("knowledge:concepts-related", "knowledge", "related", "Discover", "Find the Concepts near one Concept.",
          "List the Concepts near a Concept, with the reason: links an editor confirmed (with the explanation they wrote), aliases, and Concepts that appear together with it on Stories and References. "
