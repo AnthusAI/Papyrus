@@ -3,7 +3,7 @@
   "title": "One home for command descriptions: drop RegisteredCommand.description for staff commands",
   "description": "## Problem\n`RegisteredCommand.description` repeats `Verb.help`. For example, the references search text is in both `command_registry.py:~98` and `grammar/search_verbs.py`. Only `mcp_tools.py:136` reads it, for the two reader tools (reader_comment, reader_submit), which have no Verb.\n\n## Change\n- Make `description` default to \"\" on RegisteredCommand and delete it from every STAFF entry (`command_registry.py`, `registry_automation.py`, `command_sets/*.py`, `operation_command`).\n- Keep it only on the two READER entries, which have no Verb.\n- Anything that needs a staff command's text reads `Verb.summary` / `Verb.help`.\n\n## Acceptance\n- A test fails if any STAFF RegisteredCommand has a non-empty description, and if a READER one has an empty description.\n- `papyrus <group> <verb> --help` output is unchanged (snapshot of 3 verbs before and after, in the test or recorded on this issue).\n- Existing registry tests and MCP features pass.",
   "type": "sub-task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -13,10 +13,18 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "9ee5c5b6-077f-4aaa-bc5b-52aa11806b23",
+      "author": "home",
+      "text": "Merged to develop via #2342 (69dfc7d0f), not released.",
+      "created_at": "2026-12-09T16:26:34.741817Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T13:41:17.445599Z",
-  "updated_at": "2026-12-09T15:41:01.929713Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T16:26:34.875746Z",
+  "closed_at": "2026-12-09T16:26:34.875389Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
