@@ -96,6 +96,7 @@ def summary_from_row(row: dict, *, item_id: str | None = None, tenant_id: str | 
         language=row.get("language") or None,
         language_group_id=bare_group_id(row.get("languageGroupId"), tenant_id),
         translation_kind=("authored" if metadata.get("authoredEdition", {}).get("kind") == "independent" else localization.get("translation") or None),
+        public_id_override=str(metadata["publicId"]) if metadata.get("publicId") else None,
     )
 
 

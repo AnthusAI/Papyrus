@@ -3,7 +3,7 @@
   "title": "URL 2. urls.storyAddress id: URL policy, entry.url, canonical and redirect targets",
   "description": "projection.json urls.storyAddress id (validated in Python and redirect-rules.ts). item_key uses the id; item_url adds the slug; entry.url, canonical_path, alias/retired/moved targets use /<base>/<id>/<slug>/. Root-relative links only on Story pages. Gherkin: stored at articles/<id>/index.html; canonical, sitemap, hreflang name /articles/<id>/<slug>/. (PPY-461dbb)",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,9 +12,17 @@
     "PPY-461dbb"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "cb2c9e10-ab7a-44ed-87b2-055d8a395e14",
+      "author": "home",
+      "text": "In progress, same PR. urls.storyAddress validated; UrlPolicy.item_key/item_url; entry.key/url; canonical_path, alias, retired and moved targets use the slugged URL; non-Story id-shaped keys refused.",
+      "created_at": "2026-12-09T18:36:34.208317Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T18:17:06.031345Z",
-  "updated_at": "2026-12-09T18:17:06.031380Z",
+  "updated_at": "2026-12-09T18:36:34.208659Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

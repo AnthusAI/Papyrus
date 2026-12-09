@@ -25,6 +25,7 @@ from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields
 from .item_stars import assert_no_item_stars
 from .item_front_matter import dek_from_front_matter
 from .item_language import ItemLanguageMissing, item_language, item_language_group
+from .story_public_id import PUBLIC_ID_KEY, PublicIdError, checked_override, story_public_id
 from .wiki_stamp import WIKI_PAGE_ITEM_TYPE, stamp_problems
 
 PUBLISHED_ID_PREFIX = "published-"
@@ -379,6 +380,31 @@ def _delete_published_media(client, lineage_id: str, rows: list[dict]) -> list[s
     return [row["id"] for row in rows if client.delete_lineage_row("PublishedMediaAsset", row["id"], lineage_id)]
 
 
+def require_public_id_free(client, item: dict, metadata: dict) -> None:
+    """A Story that pins its public id (``metadata.publicId``) is refused when the id is malformed, or when another published Story already has that id.
+
+    The id a Story is given by default is computed from its language group and cannot be pinned by anyone, so a site is checked for two Stories with the
+    same computed id when it is projected (``story_public_id.check_unique``); reading every published Story on each publish would be the only way to
+    check it here. A pinned id is rare and deliberate, so it alone is looked up against the published Stories."""
+    try:
+        pinned = checked_override(metadata.get(PUBLIC_ID_KEY))
+    except PublicIdError as error:
+        raise PublishError("public-id-invalid", str(error)) from error
+    if pinned is None:
+        return
+    own_group = item_language_group(item).split("#")[-1]
+    for row in client.list_published_item_summaries():
+        group = (row.get("languageGroupId") or "").split("#")[-1]   # without the tenant prefix, as the projection reads it
+        if group == own_group:
+            continue
+        try:
+            other = story_public_id({**row, "languageGroupId": group})
+        except PublicIdError:
+            continue
+        if other == pinned:
+            raise PublishError("public-id-taken", f"The public id {pinned!r} is already the public id of another published Story ({row.get('itemLineageId') or row.get('id')}). Pin a different one.")
+
+
 def publish_item(
     client, item_id: str, *, actor: str, now: str | None = None, approved_by: str | None = None,
     publication_activity=None, correction: dict | None = None,
@@ -404,6 +430,7 @@ def publish_item(
         item_language(item), item_language_group(item)
     except ItemLanguageMissing as error:
         raise PublishError("language-missing", str(error)) from error
+    require_public_id_free(client, item, metadata)
     media = client.list_by_index("mediaAssetsByItemAndSortKey", item_id)
     _require_images_present(envelope, media)
 
