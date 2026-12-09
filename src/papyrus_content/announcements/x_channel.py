@@ -71,12 +71,12 @@ class XChannel:
         with one recorded earlier; the posts an earlier attempt confirmed go with it so Caducus continues after them."""
         posts = thread.posts_of(row, text)
         verified = row.get("threadMedia") or []
-        pictures = [post for post in posts if post.media]
+        pictures = [post for post in posts if post.picture]
         if len(verified) != len(pictures):
             raise RecordError(f"{row['id']} has {len(pictures)} pictures and {len(verified)} verified ones; nothing was handed to X.")
         described = iter(verified)
         self.broadcaster.submit_thread(account_id=row["accountId"], event_id=event_id, url=link_of(posts[-1].text), after=thread.posted_before(row),
-                                       posts=[{"text": post.text, "media": {**next(described), "alt": post.media["alt"]} if post.media else None} for post in posts])
+                                       posts=[{"text": post.text, "media": {**next(described), "alt": post.picture["alt"]} if post.picture else None} for post in posts])
 
     def supports_threads(self) -> bool:
         return self.broadcaster.supports_threads()

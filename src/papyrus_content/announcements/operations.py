@@ -164,7 +164,7 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
                 "failures": [str(refused)], "sent": False}
     return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": draft.text, "post": draft.post, "link": link,
             "weight": draft.weight, "checks": draft.checks, "passed": draft.passed, "failures": draft.failures, "sent": False, "hashtags": draft.hashtags,
-            **({"thread": [{"kind": post.kind, "text": post.text, "media": post.media} for post in draft.posts]} if isinstance(draft, thread.ThreadDraft) else {})}
+            **({"thread": [{"kind": post.kind, "text": post.text, "picture": post.picture} for post in draft.posts]} if isinstance(draft, thread.ThreadDraft) else {})}
 
 
 #: The window the budget suggestion reads: the site's own pace over the last two months (the design's "last two months").

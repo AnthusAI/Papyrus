@@ -5774,6 +5774,289 @@
       }
     },
     {
+      "name": "announcements_thread_show",
+      "audience": "staff",
+      "description": "Show a thread Delivery as the posts a person edits: each post's words, kind and picture, the Story's link, and the illustrations a post may carry.",
+      "agentAllowed": true,
+      "agentRung": "observe",
+      "agentRefusal": "human_required",
+      "effect": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "delivery": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Delivery's id."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Show this saved version; the newest when left out."
+          }
+        },
+        "required": [
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "headVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The newest version: the one a save names as replaces."
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Story's link, in the last post."
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Each post: text, kind (lead, illustration, summary or link) and picture (source, sourceDark, alt, caption, or null)."
+          },
+          "illustrations": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The Story's published illustrations a post may carry: source, sourceDark, alt, caption and usedByPost."
+          },
+          "yaml": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The document to edit: delivery, version, link, posts and illustrations, as YAML. save-thread reads its posts."
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "headVersion",
+          "posts",
+          "illustrations",
+          "yaml"
+        ]
+      }
+    },
+    {
+      "name": "announcements_thread_save",
+      "audience": "staff",
+      "description": "Save the whole thread as the Delivery's next version: its posts as given, refused with every problem in words (and nothing saved) when a rule is broken.",
+      "agentAllowed": true,
+      "agentRung": "draft",
+      "agentRefusal": "human_required",
+      "effect": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "delivery": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Delivery's id."
+          },
+          "replaces": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The version of the Delivery you read (show-thread). Refused as stale_version, naming the version that replaced it, when the Delivery has moved on."
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The whole thread, in order: each post is text, kind (lead, illustration, summary or link) and picture (source, sourceDark, alt, caption, or null for none)."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Ignored: the version the document was read at (use replaces)."
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ignored: the Story's link, as show-thread prints it."
+          },
+          "illustrations": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Ignored: the pictures show-thread offers."
+          }
+        },
+        "required": [
+          "delivery",
+          "replaces",
+          "posts"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "preferred",
+              "unchanged",
+              "dropped",
+              "candidate"
+            ],
+            "description": "saved: a new version. preferred: saved while an attempt is open, so it never changes that attempt. unchanged: the words are the ones you read. dropped: a machine's redraft that the person's newer version outranks. candidate: kept beside the draft."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "replaces": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidate": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The candidate's id, when one was kept."
+          },
+          "approvedVersion": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lockedVersion": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "preferredVersion": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Each block's owner (human or machine) and whether it is pinned."
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
+      }
+    },
+    {
+      "name": "announcements_schedule",
+      "audience": "staff",
+      "description": "Move a Delivery's release to a time a person names, and say which other posts of the account are closer than its post spacing.",
+      "agentAllowed": false,
+      "agentRung": "person",
+      "agentRefusal": "human_required",
+      "effect": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "delivery": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Delivery's id."
+          },
+          "at": {
+            "type": "string",
+            "minLength": 1,
+            "description": "When it goes out: an ISO time with its offset (2026-12-14T09:00-05:00, or Z), or 2026-12-14 09:00 with zone."
+          },
+          "zone": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The time zone a time with no offset is read in, such as America/New_York."
+          }
+        },
+        "required": [
+          "delivery",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "releaseAt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lockAt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "previousReleaseAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lockedVersion": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "spacing": {
+            "type": "object",
+            "description": "minutes: the account's post spacing (null for none); conflicts: each post of the account nearer than that, in words."
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What was done, in a sentence, with the spacing conflicts."
+          }
+        },
+        "required": [
+          "id",
+          "releaseAt",
+          "lockAt",
+          "spacing",
+          "words"
+        ]
+      }
+    },
+    {
       "name": "announcements_example",
       "audience": "staff",
       "description": "Say how far what a person changed in an announcement should reach, so later drafts can follow it.",
