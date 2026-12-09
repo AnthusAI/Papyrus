@@ -62,6 +62,8 @@ export type XStatus = {
   connectedAt: string | null;
   lastRefreshAt: string | null;
   refreshHealth: { healthy: boolean; error: string | null };
+  /** What the Caducus that sends (the backend's) can do, reported by the backend; absent from a backend that predates it. */
+  capabilities?: { articleThreads?: boolean; nativeImageUpload?: boolean };
 };
 
 export type XUsage = { postsThisCycle: string | null; postCap: string | null; capResetDay: number | null };

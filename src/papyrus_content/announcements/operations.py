@@ -14,7 +14,7 @@ from papyrus_content import console_links
 from . import blocked_drafts
 from . import budget as budget_module
 from . import link_reads, thread
-from .channel import native_image_upload_supported, thread_supported
+from .channel import reported
 from .deliveries import Deliveries
 from .drafting import DraftRefused, draft_announcement
 from .eligibility import verdict
@@ -98,16 +98,19 @@ def _check_native_image_connection(services: Services, proposed: Mapping[str, An
     """Do not enable native image delivery until the existing OAuth grant includes upload scope."""
     if not proposed.get("requireNativeImage"):
         return
-    if not native_image_upload_supported():
+    connection = services.control.connection()
+    if not reported(connection, "nativeImageUpload"):
         raise AnnouncementError("native_image_unsupported", "The installed Caducus release cannot attach required native cover images yet. No post was sent.")
-    scopes = set(services.control.connection().get("scopes") or ())
+    scopes = set(connection.get("scopes") or ())
     if "media.write" not in scopes:
         raise AnnouncementError("media_scope_needed", "Reconnect the connected X account and grant media.write before requiring native cover images. No post was sent.")
 
 
 def _check_thread_connection(services: Services, proposed: Mapping[str, Any]) -> None:
-    """Do not turn illustrated threads on, with announcements On, until the installed Caducus can post one and the existing OAuth grant includes upload scope."""
-    refusal = thread.setting_refusal(proposed, services.control.connection().get("scopes") or (), thread_supported())
+    """Do not turn illustrated threads on, with announcements On, until the Caducus that sends (the backend's, as its X status reports it) can post one and the existing OAuth grant
+    includes upload scope. The caller's own install is never asked: it is not the sender."""
+    connection = services.control.connection()
+    refusal = thread.setting_refusal(proposed, connection.get("scopes") or (), reported(connection, "articleThreads"))
     if refusal:
         raise AnnouncementError(*refusal)
 

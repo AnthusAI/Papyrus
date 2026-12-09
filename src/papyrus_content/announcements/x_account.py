@@ -330,6 +330,8 @@ class XAccounts:
 
     def status(self) -> dict[str, Any]:
         """Everything the console may show of the connection. Never a secret."""
+        from .channel import capabilities   # channel reaches the settings, which reach this module
+
         row = self.connection.get() or {}
         return {
             "clientId": row.get("clientId"),
@@ -342,6 +344,7 @@ class XAccounts:
             "connectedAt": row.get("connectedAt"),
             "lastRefreshAt": row.get("lastRefreshAt"),
             "refreshHealth": {"healthy": row.get("status") == CONNECTED, "error": row.get("lastRefreshError")},
+            "capabilities": capabilities(),
         }
 
     def usage(self) -> dict[str, Any]:
