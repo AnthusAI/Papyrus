@@ -27,10 +27,22 @@
         "model": "GPT-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "7d21d9ac-9ab8-4261-a40f-6d7f15cc4436",
+      "author": "ryan",
+      "text": "Ryan approved the local six-version reader preview, including published text, byline and chart changes. Proceeding with release integration.",
+      "created_at": "2026-12-09T00:13:48.927363Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-08T17:22:42.666993Z",
-  "updated_at": "2026-12-08T17:27:46.289834Z",
+  "updated_at": "2026-12-09T00:13:48.927762Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
