@@ -42,6 +42,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "requireReviewedSource": False,
     # Optional opt-in. When enabled, single-Story X deliveries must carry a verified cover.
     "requireNativeImage": False,
+    # Off by default. When on, an Article (never a Post) is announced as an illustrated thread (thread.py); a Post keeps its one X post.
+    "articleThreads": False,
     "budget": None,
     # The day of the month the owner's X billing cycle starts (1 to 31): the budget is per cycle, so the spend counter needs to know where a cycle begins.
     "billingCycleDay": None,
@@ -153,6 +155,9 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     require_native_image = proposed.get("requireNativeImage", False)
     if not isinstance(require_native_image, bool):
         raise _fail("native_image_setting_invalid", "Require a native cover image is on or off.")
+    article_threads = proposed.get("articleThreads", False)
+    if not isinstance(article_threads, bool):
+        raise _fail("article_threads_invalid", "Announce Articles as threads is on or off.")
     spacing = _spacing(proposed.get("spacing"))
     from .opportunity_search import validated_settings
 
@@ -176,6 +181,8 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
         raise _fail("price_invalid", "Each price is an amount of money, zero or more.")
     if require_native_image and media_upload_price is None:
         raise _fail("native_image_price_needed", "Set a checked media-upload price before requiring native cover images.")
+    if article_threads and media_upload_price is None:
+        raise _fail("thread_price_needed", "Set a checked media-upload price before announcing Articles as illustrated threads.")
     if not isinstance(prices.get("asOf"), str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", prices["asOf"]):
         raise _fail("price_date_invalid", "Give the date you copied the prices from X, as year-month-day.")
     label = bool(proposed.get("labelConfirmed"))
@@ -196,6 +203,7 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
         "rules": rules,
         "requireReviewedSource": require_reviewed,
         "requireNativeImage": require_native_image,
+        "articleThreads": article_threads,
         "budget": budget,
         "billingCycleDay": cycle_day,
         "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "countRecent", "mediaUpload", "asOf") if name in prices},

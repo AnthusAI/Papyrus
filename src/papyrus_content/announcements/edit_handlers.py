@@ -152,7 +152,7 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     """A Delivery's words (or words not yet saved) as the channel shows them, with the checks that apply. Reads only: nothing is saved, sent or spent.
 
     ``rules(client, section, language, channel)`` reads the writing guidelines resolved for the channel; the site's own guideline store when None."""
-    from . import channel_preview, link_reads
+    from . import channel_preview, link_reads, thread
     from .delivery_text import versions_of
     from .deliveries import Deliveries
     from .delivery_versions import Versions
@@ -177,6 +177,10 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
         break   # a Delivery is about one Story, or about the several of an issue, whose publication-level rules are the same
     resolved = (rules or channel_preview.resolve_rules)(client, section, arguments.get("language"), row["channel"])
     answer = channel_preview.preview(row["channel"], str(text), resolved["document"], language=arguments.get("language"))
+    planned = thread.plan_of(row)
+    if planned is not None:
+        # What the words do not say: each post's kind and picture, and what the whole thread would cost at the prices it was drafted under.
+        answer["plan"] = {"posts": planned["posts"], "estimate": planned["estimate"]}
     answer.update(id=row["id"], version=int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), saved=arguments.get("text") is None,
                   guidelines=[{key: layer.get(key) for key in ("scope", "itemId", "versionNumber", "contentHash")} for layer in resolved["layers"]])
     return Outcome(answer, _publication(client))

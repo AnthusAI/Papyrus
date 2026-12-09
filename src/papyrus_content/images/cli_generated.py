@@ -561,15 +561,16 @@ COMMANDS = [{'op': 'image_profile_get',
   'agentRung': 'person',
   'agentRefusal': 'blocked',
   'usage': 'papyrus announcements update-settings [--mode off|dry_run|on] [--remove-rule N ...] [--require-reviewed-source | '
-           '--no-require-reviewed-source] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | --no-label-confirmed] [--rules-file PATH] '
-           '[--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] '
-           '[--input-file PATH] [--dry-run]',
+           '--no-require-reviewed-source] [--article-threads | --no-article-threads] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | '
+           '--no-label-confirmed] [--rules-file PATH] [--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] '
+           '[sections=VALUE] [min-stars=VALUE]] [--input-file PATH] [--dry-run]',
   'positional': [],
   'file': None,
   'picture': None,
   'flags': [{'field': 'mode', 'flag': '--mode', 'kind': 'string', 'enum': ['off', 'dry_run', 'on']},
             {'field': 'removeRules', 'flag': '--remove-rule', 'kind': 'array', 'item': 'integer'},
             {'field': 'requireReviewedSource', 'flag': '--require-reviewed-source', 'kind': 'boolean'},
+            {'field': 'articleThreads', 'flag': '--article-threads', 'kind': 'boolean'},
             {'field': 'budget', 'flag': '--budget', 'kind': 'string'},
             {'field': 'billingCycleDay', 'flag': '--billing-cycle-day', 'kind': 'integer'},
             {'field': 'labelConfirmed', 'flag': '--label-confirmed', 'kind': 'boolean'},
@@ -595,15 +596,16 @@ COMMANDS = [{'op': 'image_profile_get',
   'agentRung': 'observe',
   'agentRefusal': 'human_required',
   'usage': 'papyrus announcements check-settings [--mode off|dry_run|on] [--remove-rule N ...] [--require-reviewed-source | '
-           '--no-require-reviewed-source] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | --no-label-confirmed] [--rules-file PATH] '
-           '[--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] '
-           '[--input-file PATH]',
+           '--no-require-reviewed-source] [--article-threads | --no-article-threads] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | '
+           '--no-label-confirmed] [--rules-file PATH] [--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] '
+           '[sections=VALUE] [min-stars=VALUE]] [--input-file PATH]',
   'positional': [],
   'file': None,
   'picture': None,
   'flags': [{'field': 'mode', 'flag': '--mode', 'kind': 'string', 'enum': ['off', 'dry_run', 'on']},
             {'field': 'removeRules', 'flag': '--remove-rule', 'kind': 'array', 'item': 'integer'},
             {'field': 'requireReviewedSource', 'flag': '--require-reviewed-source', 'kind': 'boolean'},
+            {'field': 'articleThreads', 'flag': '--article-threads', 'kind': 'boolean'},
             {'field': 'budget', 'flag': '--budget', 'kind': 'string'},
             {'field': 'billingCycleDay', 'flag': '--billing-cycle-day', 'kind': 'integer'},
             {'field': 'labelConfirmed', 'flag': '--label-confirmed', 'kind': 'boolean'},

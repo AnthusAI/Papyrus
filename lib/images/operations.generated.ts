@@ -1083,6 +1083,8 @@ export type AnnouncementsSettingsShowResult = {
     })[];
     /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
     requireReviewedSource?: boolean;
+    /** On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default. */
+    articleThreads?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1149,6 +1151,8 @@ export type AnnouncementsSettingsSetInput = {
   removeRules?: number[];
   /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
   requireReviewedSource?: boolean;
+  /** On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's media.write and a Caducus that can post a thread. */
+  articleThreads?: boolean;
   /** Dollars for each X billing cycle, such as 10.00. No default. */
   budget?: string;
   /** The day of the month your X billing cycle starts. */
@@ -1188,6 +1192,8 @@ export type AnnouncementsSettingsSetResult = {
     })[];
     /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
     requireReviewedSource?: boolean;
+    /** On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default. */
+    articleThreads?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1253,6 +1259,8 @@ export type AnnouncementsSettingsCheckInput = {
   removeRules?: number[];
   /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
   requireReviewedSource?: boolean;
+  /** On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's media.write and a Caducus that can post a thread. */
+  articleThreads?: boolean;
   /** Dollars for each X billing cycle, such as 10.00. No default. */
   budget?: string;
   /** The day of the month your X billing cycle starts. */
@@ -1292,6 +1300,8 @@ export type AnnouncementsSettingsCheckResult = {
     })[];
     /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
     requireReviewedSource?: boolean;
+    /** On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default. */
+    articleThreads?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;

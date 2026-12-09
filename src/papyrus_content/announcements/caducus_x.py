@@ -14,13 +14,13 @@ so an event naming any other account is refused as "no audience". Nothing here r
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from caducus.notify.channels.x import UnknownOutcome, XRefused
 from caducus.notify.directory import ChannelAccount, Directory, account_key
 from caducus.notify.prices import Price
 
-from .channel import KIND, DeliveryView, prices_from_settings, view_of
+from .channel import KIND, ChannelNotAvailable, DeliveryView, prices_from_settings, thread_supported, view_of
 from .records import RecordError
 
 CHANNEL = "x"
@@ -90,6 +90,22 @@ class CaducusBroadcaster:
         facts: dict[str, Any] = {"title": "Story announcement", "text": text, "url": url, "imageRequired": image_required}
         if image is not None:
             facts["image"] = dict(image)
+        result = self.router.handle_detail({
+            "schema": 1, "eventId": event_id, "kind": KIND, "product": PRODUCT, "site": self.site_id, "severity": "info",
+            "occurredAt": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "audience": account_key(CHANNEL, account_id), "facts": facts,
+        })
+        if result.outcome == "refused":
+            raise SubmitRefused(f"Caducus refused the announcement {event_id}: {result.reason}.")
+
+    def supports_threads(self) -> bool:
+        return thread_supported()
+
+    def submit_thread(self, *, account_id: str, event_id: str, posts: Sequence[Mapping[str, Any]], url: str, after: Sequence[str] = ()) -> None:
+        """One ``story.announce`` event whose ``facts.thread`` is the ordered posts and the ids already confirmed (see ``thread.py``). Refused here, in words, when the installed Caducus has no
+        thread capability: nothing is handed over and nothing is posted, and Papyrus never calls X itself."""
+        if not thread_supported():
+            raise ChannelNotAvailable("The installed Caducus release cannot post a thread yet (it has no reply or thread capability), so nothing was handed over or posted.")
+        facts = {"title": "Story announcement", "text": str(posts[0]["text"]), "url": url, "thread": {"posts": [dict(post) for post in posts], "after": list(after)}}
         result = self.router.handle_detail({
             "schema": 1, "eventId": event_id, "kind": KIND, "product": PRODUCT, "site": self.site_id, "severity": "info",
             "occurredAt": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "audience": account_key(CHANNEL, account_id), "facts": facts,

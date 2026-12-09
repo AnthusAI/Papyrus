@@ -3748,6 +3748,10 @@
                 "type": "boolean",
                 "description": "On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule."
               },
+              "articleThreads": {
+                "type": "boolean",
+                "description": "On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default."
+              },
               "budget": {
                 "type": [
                   "number",
@@ -3981,6 +3985,10 @@
             "type": "boolean",
             "description": "On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site."
           },
+          "articleThreads": {
+            "type": "boolean",
+            "description": "On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's media.write and a Caducus that can post a thread."
+          },
           "budget": {
             "type": "string",
             "minLength": 1,
@@ -4098,6 +4106,10 @@
               "requireReviewedSource": {
                 "type": "boolean",
                 "description": "On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule."
+              },
+              "articleThreads": {
+                "type": "boolean",
+                "description": "On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default."
               },
               "budget": {
                 "type": [
@@ -4334,6 +4346,10 @@
             "type": "boolean",
             "description": "On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site."
           },
+          "articleThreads": {
+            "type": "boolean",
+            "description": "On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's media.write and a Caducus that can post a thread."
+          },
           "budget": {
             "type": "string",
             "minLength": 1,
@@ -4451,6 +4467,10 @@
               "requireReviewedSource": {
                 "type": "boolean",
                 "description": "On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule."
+              },
+              "articleThreads": {
+                "type": "boolean",
+                "description": "On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default."
               },
               "budget": {
                 "type": [

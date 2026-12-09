@@ -23,7 +23,7 @@ import hashlib
 from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 from dataclasses import dataclass
-from typing import Any, Mapping, Protocol
+from typing import Any, Mapping, Protocol, Sequence
 
 from ..run_outcomes import OUTCOME_SHOWN
 from .channel import attempt_event_id
@@ -31,6 +31,7 @@ from .counts import DeliveryCounts
 from .deliveries import Conflict, Deliveries, OpenAttempt, content_hash
 from .delivery_lock import WAITING_FOR_PERSON, decide, raise_flag
 from .delivery_text import sendable_number
+from .thread import RECONCILE_CODE as THREAD_RECONCILE_CODE
 from .records import (
     EMAIL, ATTEMPT_REFUSED, ATTEMPT_SENT, BLOCKED, BUDGET_CYCLE, BUDGET_REACHED_CODE, FAILED, MANUAL, PAUSED_CODE, RATE_LIMIT, RATE_LIMIT_CODE, READY, SENDING, SENT, STARTED, SUPERSEDED,
     UNKNOWN, POST_SPACING, RecordError, account_key, attempt_log, now_iso, open_attempt_of, utc,
@@ -97,6 +98,8 @@ class Answer:
     cost: str | None = None
     code: str | None = None
     wait_until: str | None = None
+    #: A thread: the ids of the posts this event confirmed at X, in order. They are written on the attempt, so a retry continues after them.
+    posted: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -297,7 +300,7 @@ class Attempts:
     # --- close ------------------------------------------------------------------------------------------------------------------------------------
 
     def close(self, delivery: str, number: int, outcome: str, *, by: str, now: str | None = None, code: str | None = None, provider_id: str | None = None,
-              cost: str | None = None, wait: Wait | None = None, block: bool = False) -> dict[str, Any]:
+              cost: str | None = None, wait: Wait | None = None, block: bool = False, posted: Sequence[str] | None = None) -> dict[str, Any]:
         """Close attempt ``number`` as ``sent``, ``refused`` or ``unknown``.
 
         ``started`` closes to any of the three; ``unknown`` closes to ``sent`` or ``refused`` once the provider's record says which; a ``sent`` or ``refused`` entry
@@ -327,6 +330,8 @@ class Attempts:
             entry["outcome"] = outcome
             if code:
                 entry["code"] = code
+            if posted:
+                entry["posted"] = [str(post) for post in posted]
             if outcome != UNKNOWN:
                 entry["closedAt"] = now
             entry["by"] = by
@@ -404,13 +409,19 @@ class Attempts:
         if answer is None or answer.status == QUEUED:
             return self.deliveries.get(delivery) or {}
         number = entry["number"]
+        posted = answer.posted or None
         if answer.status == ANSWER_SENT:
-            return self.close(delivery, number, ATTEMPT_SENT, by=by, now=now, provider_id=answer.provider_id, cost=answer.cost)
+            return self.close(delivery, number, ATTEMPT_SENT, by=by, now=now, provider_id=answer.provider_id, cost=answer.cost, posted=posted)
         if answer.status == ANSWER_REFUSED:
             wait = Wait(BUDGET_CYCLE if answer.code == BUDGET_REACHED_CODE else RATE_LIMIT, answer.wait_until) if answer.code in (BUDGET_REACHED_CODE, RATE_LIMIT_CODE) else None
-            return self.close(delivery, number, ATTEMPT_REFUSED, by=by, now=now, code=answer.code, cost=answer.cost, wait=wait)
+            return self.close(delivery, number, ATTEMPT_REFUSED, by=by, now=now, code=answer.code, cost=answer.cost, wait=wait, posted=posted)
         if answer.status == ANSWER_FAILED:
-            return self.close(delivery, number, ATTEMPT_REFUSED, by=by, now=now, code=answer.code or "refused by the provider", cost=answer.cost)
+            if answer.code == THREAD_RECONCILE_CODE:
+                # X's answer for a post of a thread was ambiguous: the confirmed prefix is kept, the Delivery is blocked, and a person is asked to read the account. Nothing is posted blindly.
+                closed = self.close(delivery, number, ATTEMPT_REFUSED, by=by, now=now, code=answer.code, cost=answer.cost, block=True, posted=posted)
+                self._flag(closed, answer.code, now)
+                return self.deliveries.get(delivery) or closed
+            return self.close(delivery, number, ATTEMPT_REFUSED, by=by, now=now, code=answer.code or "refused by the provider", cost=answer.cost, posted=posted)
         raise RecordError(f"The channel's record has the status {answer.status!r}.")
 
     def settle(self, delivery: str, transport: Transport, *, by: str, now: str | None = None) -> dict[str, Any]:
