@@ -588,7 +588,7 @@ from contextlib import redirect_stdout  # noqa: E402
 from unittest import mock  # noqa: E402
 
 from papyrus_content import story_commands  # noqa: E402
-from papyrus_content.edge_routes import EdgeFlags, route, store_key  # noqa: E402
+from papyrus_content.edge_routes import EdgeFlags, route  # noqa: E402
 
 
 def _row(context, slug: str) -> dict:
@@ -597,7 +597,6 @@ def _row(context, slug: str) -> dict:
 
 def _remember_baseline(context) -> None:
     site = _site(context)
-    context.redirects_before_edit = dict(site.redirects.mapping)
     context.operations_before = len(site.store.operations)
 
 
@@ -678,6 +677,13 @@ def step_has_slug_no_alias(context, slug, new_slug):
     assert published["slug"] == new_slug and not published.get("aliases"), (published["slug"], published.get("aliases"))
 
 
+@then("the edit deleted no page")
+def step_edit_deleted_no_page(context):
+    site = _site(context)
+    assert getattr(context.last_report, "deleted", []) == [], context.last_report.deleted
+    assert not [op for op in site.store.operations[context.operations_before:] if op[0] == "delete"], site.store.operations[context.operations_before:]
+
+
 @then('the Story "{slug}" still has the slug "{old}"')
 def step_still_has_slug(context, slug, old):
     assert _row(context, slug)["slug"] == old, _row(context, slug)["slug"]
@@ -685,8 +691,7 @@ def step_still_has_slug(context, slug, old):
 
 @then('the old slug\'s address "{path}" still serves "{served}"')
 def step_edge_serves_old_slug(context, path, served):
-    mapping = _site(context).redirects.mapping
-    answer = route(path, store={store_key(source): target for source, target in mapping.items()}, rules=(), flags=EdgeFlags(story_address_id=True, directory_twins=True))
+    answer = route(path, rules=(), flags=EdgeFlags(story_address_id=True, directory_twins=True))
     assert (answer.status, answer.uri) == (None, served), answer
 
 
@@ -729,7 +734,7 @@ def step_render_again(context):
     context.deploy = deploy_render(_site(context).context)
 
 
-# ---- no growth: a slug edit calls no redirect writer and deletes no page
+# ---- no growth: a slug edit deletes no page and adds no page
 
 @given("the whole site is rendered and its pages counted")
 def step_render_and_count(context):
@@ -737,10 +742,6 @@ def step_render_and_count(context):
     deploy_render(site.context)
     context.keys_before = site.keys()
     context.operations_before_ten = len(site.store.operations)
-    context.redirect_writes = []
-    for name in ("put_all", "delete_all"):
-        original = getattr(site.redirects, name)
-        setattr(site.redirects, name, lambda *args, _name=name, _original=original: (context.redirect_writes.append((_name, args)), _original(*args))[1])
 
 
 @when('the English article "{slug}" is published again with the slugs "{first}" to "{last}" one after another')
@@ -754,11 +755,9 @@ def step_ten_edits(context, slug, first, last):
         context.edit_reports.append(site.project(f"{slug}-v1"))
 
 
-@then("nothing called the redirect writer during the ten edits")
-def step_no_redirect_writer(context):
+@then("the ten edits each projected the Story again")
+def step_ten_edits_projected(context):
     assert len(context.edit_reports) == 10, len(context.edit_reports)
-    assert context.redirect_writes == [], context.redirect_writes
-    assert not [op for op in _site(context).store.operations[context.operations_before_ten:] if op[0] == "redirect"]
 
 
 @then("every one of the ten edits deleted no page")
