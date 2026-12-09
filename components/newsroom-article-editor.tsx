@@ -669,8 +669,9 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
       );
     }
 
-    const slugLocked = everPublished;
     const siteTypes = siteStoryTypes();
+    /** On a site that addresses its Stories by id the slug is only decoration after the id, so it is never locked. */
+    const slugLocked = everPublished && !siteTypes.addressedById;
     const typeChoices = editorTypeChoices(editor.type, siteTypes.types);
     const address = storyAddress(siteTypes, editor.type, editor.section);
     const liveAddress = publishedType && publishedType !== editor.type ? storyAddress(siteTypes, publishedType, editor.section) : null;

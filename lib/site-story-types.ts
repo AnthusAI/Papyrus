@@ -24,12 +24,12 @@ export type SiteStoryTypes = {
   typeBases: Record<string, string>;
   /** The public base of each declared section (aliases included). A declared section decides the address before the type does. */
   sectionBases: Record<string, string>;
+  /** The site addresses its Stories by id (`urls.storyAddress: "id"`): the slug is only decoration after the id, so it can change at any time. */
+  addressedById: boolean;
   /** The Item types the projection builds pages for. */
   projected: string[];
   /** The site declares URL groups, so an Item in an undeclared section has no page. */
   sectioned: boolean;
-  /** `urls.storyAddress: "id"`: a Story is named `/<base>/<id>/<slug>/`, with the slug it has now. Absent on a site that addresses its Stories by slug. */
-  addressById?: true;
 };
 
 type Raw = Record<string, unknown>;
@@ -77,7 +77,7 @@ export function storyTypesFromProjection(projection: unknown): SiteStoryTypes {
     sectionBases,
     projected: [...new Set([...ALWAYS_PROJECTED, ...listed, ...Object.keys(urlTypes)])],
     sectioned: Object.keys(urlTypes).length + Object.keys(urlSections).length > 0,
-    ...(urls.storyAddress === "id" ? { addressById: true as const } : {}),
+    addressedById: urls.storyAddress === "id",
   };
 }
 
@@ -115,7 +115,7 @@ export type StoryAddress =
  */
 export function storyAddress(types: SiteStoryTypes, type: string, section: string | null | undefined): StoryAddress {
   const found = routedAddress(types, type, section);
-  return found.kind === "route" && types.addressById && found.base ? { ...found, byId: true } : found;
+  return found.kind === "route" && types.addressedById && found.base ? { ...found, byId: true } : found;
 }
 
 function routedAddress(types: SiteStoryTypes, type: string, section: string | null | undefined): StoryAddress {

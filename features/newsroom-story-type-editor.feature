@@ -38,3 +38,12 @@ Feature: A Story's type is a field the editor sets, from the types the site defi
   Scenario: On a phone the type buttons are large targets
     Given a Story open in the editor on a phone
     Then every type button is at least forty pixels tall and nothing scrolls sideways
+
+  Scenario: A published Story's slug is locked on a site that addresses its Stories by slug
+    Given a published Story open in the editor on a site that addresses its Stories by slug
+    Then the slug field is locked and cannot be typed in
+
+  Scenario: A published Story's slug is open on a site that addresses its Stories by id
+    Given a published Story open in the editor on a site that addresses its Stories by id
+    When the editor changes the slug and saves
+    Then the slug field is open and the save is not refused
