@@ -1,7 +1,7 @@
 """A Story addressed by a stable id (features_backend/site/story-id-addresses.feature).
 
 A synthetic site in a temporary directory: the in-memory fake CMS, the standard projector built from a written projection.json and interface strings,
-and a recording store that also notes every redirect it is given, so a scenario can say which came first. Nothing reaches AWS and no model runs."""
+and a recording store. Nothing reaches AWS and no model runs."""
 
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ from papyrus_content import public_id_claims  # noqa: E402
 from papyrus_content.publishing import ItemFields, PublishError, project_item_to_published, publish_item, save_item  # noqa: E402
 from papyrus_content.story_public_id import PublicIdError  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
-from incremental_site import FakeRedirectStore  # noqa: E402
 from projection_fixtures import RecordingWriter  # noqa: E402
 
 ORIGIN = "https://machines.example.test"
@@ -54,26 +53,12 @@ def public_id(lineage: str) -> str:
     return hashlib.sha256(lineage.encode("utf-8")).hexdigest()[:8]
 
 
-class OrderedRedirects(FakeRedirectStore):
-    """The redirect store, noting each redirect it is given in the order of the page store's own operations."""
-
-    def __init__(self, store: RecordingWriter) -> None:
-        super().__init__()
-        self._store = store
-
-    def put_all(self, redirects: dict[str, str]) -> None:
-        for source in redirects:
-            self._store.operations.append(("redirect", source))
-        super().put_all(redirects)
-
-
 class IdSite:
     def __init__(self, work: Path, address: str | None) -> None:
         self.work = work
         self.address = address
         self.client = FakeAuthoringClient()
         self.store = RecordingWriter(work / "site")
-        self.redirects = OrderedRedirects(self.store)
         self.extra_pages: list[dict] = []
         self.context: ProjectionContext | None = None
         self.guard: DeletionGuard | None = None
@@ -103,7 +88,7 @@ class IdSite:
         self.client.tables.setdefault("EditorialCheckSettings", {})["settings"] = {"id": "settings", "settings": json.dumps({"languages": LANGUAGES})}
         projector = StandardMarkusProjector.from_static_directory(static, environ={})
         self.context = ProjectionContext(
-            source=PublishedContentSource(self.client), projector=projector, writer=self.store, redirect_store=self.redirects, deletion_guard=self.guard
+            source=PublishedContentSource(self.client), projector=projector, writer=self.store, deletion_guard=self.guard
         )
 
     def publish(self, item_id: str, *, lineage: str, slug: str, title: str, language: str = "en", group: str | None = None, aliases=(), pinned: str | None = None, body: str | None = None) -> None:
@@ -246,7 +231,6 @@ def step_rename(context, slug, new_slug):
     site = _built(context)
     site.publish(f"{slug}-v1", lineage=slug, slug=new_slug, title=f"About {new_slug}")
     context.last_report = site.project(f"{slug}-v1")
-    context.redirects_before_edit = dict(site.redirects.mapping)
 
 
 @given("the site is deployed with a deletion guard")
@@ -474,29 +458,42 @@ def step_does_not_link(context, key, path):
     assert f'href="{path}"' not in _site(context).text(key), path
 
 
-@then('the old address "{source}" is sent to "{target}"')
-def step_redirect(context, source, target):
-    assert _site(context).redirects.mapping.get(source) == target, (source, _site(context).redirects.mapping.get(source))
+def _candidate_keys(path: str) -> list[str]:
+    """The object keys the store could answer a request path with: the page itself, its directory index or its file."""
+    bare = path.strip("/")
+    if path.endswith("/"):
+        return [f"{bare}/index.html", f"{bare}/index.md"]
+    return [bare, f"{bare}.html", f"{bare}/index.html", f"{bare}/index.md"]
 
 
-@then('the redirect store has no entry for "{source}"')
-def step_no_redirect(context, source):
-    assert source not in _site(context).redirects.mapping, source
+@then('the old address "{path}" is not found')
+def step_old_not_found(context, path):
+    site = _site(context)
+    assert site.keys(), "the store is empty, so the check proves nothing"
+    found = [key for key in _candidate_keys(path) if site.exists(key)]
+    assert not found, f"{path} would be answered by {found}"
 
 
-@then("no old address needs more than one hop")
-def step_one_hop(context):
-    mapping = _site(context).redirects.mapping
-    chained = {source: target for source, target in mapping.items() if target in mapping}
-    assert not chained, chained
+@then('the new address "{path}" is served by the page "{key}"')
+def step_new_served(context, path, key):
+    site = _site(context)
+    assert site.exists(key), site.keys()
+    assert path.strip("/").split("/")[:2] == key.split("/")[:2], (path, key)
 
 
-@then('the redirect for "{source}" was put before the page "{key}" was deleted')
-def step_order(context, source, key):
-    operations = _site(context).store.operations
-    put = operations.index(("redirect", source))
-    deleted = operations.index(("delete", key))
-    assert put < deleted, (put, deleted)
+@then("no key other than pages and state was written")
+def step_only_pages_and_state(context):
+    from papyrus_content.projection.writers import STATE_PREFIX
+
+    site = _site(context)
+    written = {key for _kind, key in site.store.operations}
+    listed = {entry.key for entry in site.store.list("")}
+    assert written and listed, "the store saw no write, so the check proves nothing"
+    # a page is a file the site serves (html, markdown, xml, feed, json, css, text); everything else must be under the state prefix
+    served = (".html", ".md", ".xml", ".json", ".css", ".txt", ".js", ".png", ".svg", ".ico", ".webmanifest")
+    other = sorted(key for key in written | listed if not key.startswith(STATE_PREFIX) and not key.endswith(served))
+    assert not other, other
+    assert not [key for key in written | listed if "redirect" in key.lower()], sorted(written | listed)
 
 
 # ------------------------------------------------------------------ refusals and the report
@@ -537,20 +534,20 @@ def step_publish_refused(context, code):
     assert isinstance(context.refusal, PublishError) and context.refusal.code == code, repr(context.refusal)
 
 
-@then('the deploy render reports {count:d} legacy sources and a redirect store of {stored:d} entries')
-def step_report(context, count, stored):
+@then("the deploy render report has no redirect or legacy-source key")
+def step_report_keys(context):
     report = context.deploy.to_dict()
-    assert report["legacySources"] == count and report["redirectStoreCount"] == stored, report
-    assert report["redirectStoreCount"] == len(_site(context).redirects.mapping), (report, len(_site(context).redirects.mapping))
+    assert report, "the deploy render report is empty, so the check proves nothing"
+    found = [key for key in report if "redirect" in key.lower() or "legacy" in key.lower()]
+    assert not found, found
 
 
-@then("the edit wrote no redirect and deleted no page")
+@then("the edit wrote only pages and state and deleted no page")
 def step_edit_wrote_nothing(context):
-    site = _site(context)
     report = context.last_report
-    assert report.redirects_written == 0 and report.redirects_deleted == 0, (report.redirects_written, report.redirects_deleted)
     assert report.deleted == [], report.deleted
-    assert site.redirects.mapping == context.redirects_before_edit
+    assert report.written, "the edit wrote nothing, so the check proves nothing"
+    assert not [key for key in report.to_dict() if "redirect" in key.lower()], report.to_dict()
 
 
 @then('the stored state of "{item_id}" remembers no former page')

@@ -91,7 +91,7 @@ A site's graph holds nodes that are not subjects: paper authors, the editorial c
 | `title` | The entity name. |
 | `entityKey` | The public entity key (`kind--name`). Matches `_data/knowledge/entities/<key>.json`. |
 | `kind` | The entity kind. |
-| `entityAliases` | Other names, from the node. Named `entityAliases` so it cannot be mistaken for the redirect `aliases` of a directory-sourced item. |
+| `entityAliases` | Other names, from the node. Named `entityAliases` so it cannot be mistaken for the `aliases` of a directory-sourced item. |
 | `beat` | The beat that holds most of the entity's items, when a beat source is given. |
 | `related` | Keys of the accepted entities it has an editor-confirmed relation with. |
 | `description` | The accepted description, when there is one (used for the page summary). |

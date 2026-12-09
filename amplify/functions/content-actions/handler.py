@@ -1007,7 +1007,7 @@ def publish_item_action(arguments: dict, actor: str, approved_by: str | None = N
         **(count_first_publication(client, candidate, arguments["id"]) if result.changed else {}),
     }
     if result.changed and live is not None and live.get("type") and live.get("type") != candidate.get("type"):
-        # The type decides the address (urls.types), so the live page moves; the projection leaves a redirect from the old address.
+        # The type decides the address (urls.types), so the live page moves; the old address stops working (no redirect).
         response["typeChangedFrom"] = live["type"]
     if result.changed:
         response.update(site_triggers_for(client, arguments["id"]))

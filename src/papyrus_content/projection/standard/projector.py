@@ -57,7 +57,6 @@ from ..projector import (
     settings_from_mapping,
 )
 from ..public_data import clipped, entry_for, hidden_from_public_data, owns_public_data_key, public_data_files, public_data_inputs, public_static_files
-from ..writers import request_paths_for_key
 import inspect
 
 from . import spimes
@@ -549,9 +548,6 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def owns_page_key(self, key: str) -> bool:
         self._serving_languages()
         return self._own_owns_page_key(key) or any(edition._own_owns_page_key(key) for edition in getattr(self, "_editions", {}).values())
-
-    def redirects(self, site: SiteIndex) -> dict[str, str]:
-        return {source: target for edition, own in self._editions_of(site) for source, target in edition._own_redirects(own).items()}
 
     def superseded_page_keys(self, site: SiteIndex) -> dict[str, str]:
         """``{old key: the key that replaced it}`` for the pages an edition wrote at the address it had before its path segments were translated
@@ -2199,7 +2195,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         files = {self.policy.key(key): body for key, body in public_data_files(self._public_data_entries(site), settings).items()}
         return files if keys is None else {key: body for key, body in files.items() if key in keys}
 
-    # ------------------------------------------------------------------ ownership, static files, redirects
+    # ------------------------------------------------------------------ ownership, static files
 
     def _own_owns_page_key(self, key: str) -> bool:
         if key == NOT_FOUND_KEY or key == self.policy.key(LEGACY_NEWSLETTER_SHELL_KEY):
@@ -2242,7 +2238,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return files
 
     def canonical_path(self, key: str) -> str:
-        """The public path of a page key (what rename redirects point at). A Story at its id address is named with its current slug."""
+        """The public path of a page key. A Story at its id address is named with its current slug."""
         named = (self._primary_edition or self)._named_addresses.get(key)
         return named if named is not None else self.policy.url_for_key(key)
 
@@ -2289,45 +2285,6 @@ class StandardMarkusProjector(MarkusSiteProjector):
             group = entry.section
             if entry.key and (group is None or not group.base) and entry.summary.slug in tops:
                 raise ValueError(f"languages.segments: the Story {entry.summary.slug!r} and the translated segment of {tops[entry.summary.slug]} would both be served at /{entry.summary.slug}/.")
-
-    def _translated_segment_redirects(self, site: SiteIndex) -> dict[str, str]:
-        """On an edition whose language translates path segments (``languages.segments``): every page the edition serves under a translated path, from its
-        old address with the English segment (``/es/articles/x/``) to its address now (``/es/articulos/x/``). Keys, listing pages, paged listings, feeds and
-        Markdown twins alike; the edge keeps the query string."""
-        pairs = sorted(self.standard.moved_paths, key=lambda pair: len(pair[1]), reverse=True)
-        if not pairs:
-            return {}
-        keys = set(self._plan(site))
-        if not self.id_addresses:   # a Story at its id address has no translated segment in its key: its old addresses are the item's former keys (engine._moved_redirects)
-            keys |= {key for summary in site.items for key in self._own_item_page_paths(summary)}
-        found: dict[str, str] = {}
-        for key in keys:
-            relative = self.policy.relative_key(key)
-            if relative is None:
-                continue
-            for english, now in pairs:
-                if relative == now or relative.startswith(now + "/"):
-                    target = self.policy.url_for_key(key)
-                    for source in request_paths_for_key(self.policy.key(english + relative[len(now):])):
-                        found[source] = target
-                    break
-        return found
-
-    def _own_redirects(self, site: SiteIndex) -> dict[str, str]:
-        mapping: dict[str, str] = {}
-        for summary in site.items:
-            paths = self._own_item_page_paths(summary)
-            for alias in summary.aliases if paths else ():
-                source = alias if alias.startswith("/") else "/" + alias
-                mapping[source] = self.canonical_path(paths[0])
-        if self.hooks.redirects is not None:
-            mapping.update(self.hooks.redirects(self._hook_site(site)))
-        for source, target in self.standard.exact_redirects:
-            mapping[source] = target
-        mapping.update(self._translated_segment_redirects(site))
-        live = {path for key in self._plan(site) for path in request_paths_for_key(key)}
-        live |= {path for summary in site.items for key in self._own_item_page_paths(summary) for path in (*request_paths_for_key(key), self.policy.url_for_key(key))}
-        return {source: target for source, target in mapping.items() if source not in live and source != target}
 
     # ------------------------------------------------------------------ rendering
 

@@ -152,7 +152,7 @@ def cross_story_findings(body: str, own_lineage: str | None, index: ShingleIndex
 
 def latest_stories(rows: Iterable[dict[str, Any]]) -> list[Story]:
     """One ``Story`` per lineage: its highest-numbered current or draft version. A retired Story (``papyrus stories retire``) is not compared:
-    its page is down, and its text is the very passage that moved into the Story it redirects to."""
+    its page is down, and its text is the very passage that moved into the Story that replaced it."""
     best: dict[str, dict[str, Any]] = {}
     for row in rows:
         if row.get("versionState") not in ("current", "draft"):

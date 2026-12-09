@@ -73,11 +73,11 @@ Feature: A site defines its Story types, and the engine knows only which Item ty
     When the site pages are built
     Then the guide has its page under "/guides/"
 
-  Scenario: Publishing a version of another type moves the page and leaves a redirect
+  Scenario: Publishing a version of another type moves the page and leaves no redirect
     Given a site that gives the types "article" and "post" the bases "articles" and "posts"
     And an article that is live under "/articles/moving/"
     When a version of it as a post is published
-    Then the page is under "/posts/moving/", the old page is gone and "/articles/moving/" redirects to it
+    Then the page is under "/posts/moving/", the old page is gone and "/articles/moving/" answers not found
 
   Scenario: A newsletter issue is an ordinary Story of the type the site configures
     Given a roundup list that names no issue type

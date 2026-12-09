@@ -674,7 +674,7 @@ def knowledge_snapshot(flags: list[str]) -> None:
     if options.get("reproject"):
         report = project_all(context)
         payload = report.to_dict()
-        print(f"Projected: {payload['written']} written, {payload['deleted']} deleted, {payload['redirectsWritten']} redirects, {payload['invalidated']} invalidation paths")
+        print(f"Projected: {payload['written']} written, {payload['deleted']} deleted, {payload['invalidated']} invalidation paths")
         for error in report.errors:
             print(f"error: {error}")
         if not report.ok:

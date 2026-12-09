@@ -125,14 +125,11 @@ the page) sets or changes it. The type is not locked after creation; it follows 
 - The editor has one **Save**. On a draft it saves in place. On a published Story it saves a new draft version, which carries the type: the published version
   keeps the type it was published with, so the live address does not move until the new version is published. The engine still refuses an in-place save
   that changes a live Story's type (`type-locked`); the editor never sends one.
-- **Publishing** a version of another type moves the live page to the address of the new type (`urls.types`); the projection leaves a redirect from the old address
-  (the redirect store of the site), and the publish result says `typeChangedFrom`. The editor shows both addresses before that happens. Publishing a version whose
+- **Publishing** a version of another type moves the live page to the address of the new type (`urls.types`); the old address answers not found (Papyrus keeps no redirect store), and the publish result says `typeChangedFrom`. The editor shows both addresses before that happens. Publishing a version whose
   type has no page would remove the live page, so the editor turns Publish off in that case (unpublish is the explicit way).
 
-**Retired** (`retired`, not a board column). `papyrus stories retire X --version-id <version-id> --revision <revision> --redirect-to Y` unpublishes X and moves its head version to this stage, the stage a
-machine write that was undone also uses (`machine_writes.RETIRED_STAGE`; `CONTENT_ITEM_STAGES` is unchanged). X keeps every version and records `metadata.retiredInto`
-(the lineage it redirects to); the projection redirects every address X was served at, including the ones before a type change (`typeChangedFrom`), to Y's current
-address, and follows Y when it moves. `--undo` publishes the retired version again. See [story reporting](story-reporting.md#retiring-a-story-and-redirecting-its-address-stories-retire).
+**Retired** (`retired`, not a board column). `papyrus stories retire X --version-id <version-id> --revision <revision>` unpublishes X and moves its head version to this stage, the stage a
+machine write that was undone also uses (`machine_writes.RETIRED_STAGE`; `CONTENT_ITEM_STAGES` is unchanged). X keeps every version and records `metadata.retiredInto`; every address X was served at answers not found. `--undo` publishes the retired version again. See [story reporting](story-reporting.md#retiring-a-story-stories-retire).
 
 **A type with no public URL.** A page is built for a Story only when its section is declared in `urls.sections`, or its type has a `urls.types` entry, or it has
 no section and its type is projected at all (`article`, `page`, and the types in `listings.types` or `urls.types`). A Story of any other type, or in a section

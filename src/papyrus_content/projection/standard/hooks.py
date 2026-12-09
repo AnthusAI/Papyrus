@@ -53,8 +53,6 @@ The hooks that shape an item page before and after it is converted (a site whose
 ``page_inputs(site) -> object``     JSON-able data that every page also renders from (a table of the site's URLs a page rewrites
                                     its links with); with ``DEPENDS_ON`` declaring ``[]``, saving an article
                                     re-renders the other pages only when this data changes
-``redirects(site) -> dict``         exact redirects (``{"/old/": "/new/"}``) a site derives from its items, on top of the items' ``aliases``;
-                                    ``projection.json`` ``redirects.exact`` wins over it, and a path that is a page is never redirected
 ``block(name, attributes, page) -> str``    the markup of ``::include{kind="block" name="..."}`` in an authored page; the include's
                                     ``depends`` attribute names the sections it reads (see ``includes.py``)
 
@@ -108,7 +106,7 @@ from .knowledge_lookup import KnowledgeLookup
 
 HOOK_NAMES = (
     "masthead", "footer", "card", "head_extra", "body_class", "item_decorator", "main", "page_body", "derive",
-    "item_filter", "source", "item_transform", "image_pipeline", "page_finish", "block", "page_inputs", "redirects", "page_head", "byline",
+    "item_filter", "source", "item_transform", "image_pipeline", "page_finish", "block", "page_inputs", "page_head", "byline",
 )
 
 
@@ -130,7 +128,6 @@ class Hooks:
     page_finish: object = None
     block: object = None
     page_inputs: object = None
-    redirects: object = None
     page_head: object = None
     byline: object = None
     fingerprint: str = ""

@@ -78,7 +78,6 @@ export type KnowledgeRunSettings = {
   reuseImageRepository?: boolean;
   siteBucket: string;
   edgeDistributionId: string;
-  redirectsKvsArn: string;
   appSyncApiId: string;
   /** Name of the site's deployed content-actions Lambda: the projection stage checks its plugin list against `plugins`. */
   /** The CMS Amplify app: the stages check out the commit of its latest successful deploy of `siteBranch`. */
@@ -137,7 +136,6 @@ export type KnowledgeRunConfig = {
   ephemeralStorageGiB: number;
   siteBucket: string;
   edgeDistributionId: string;
-  redirectsKvsArn: string;
   appSyncApiId: string;
   amplifyAppId: string;
   contentActionsFunction: string;
@@ -165,7 +163,6 @@ export type KnowledgeRunConfig = {
 
 const SITE_BUCKET_PATTERN = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const DISTRIBUTION_ID_PATTERN = /^E[A-Z0-9]{8,}$/;
-const KVS_ARN_PATTERN = /^arn:aws:cloudfront::\d{12}:key-value-store\/[0-9a-f-]{36}$/;
 const AMPLIFY_APP_ID_PATTERN = /^d[a-z0-9]{8,20}$/;
 const LAMBDA_NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const PLUGIN_PATTERN = /^[a-z][a-z0-9-]*$/;
@@ -257,7 +254,7 @@ export function parseKnowledgeRun(raw: unknown): KnowledgeRunSettings {
   // trendWindowDays and trendCooldownDays are retired (the command chooses the window and the repeat rule from the data): still accepted, ignored.
   rejectUnknownKeys(record, [
     "schedule", "scheduleState", "vCpu", "memoryMiB", "ephemeralStorageGiB", "corpusKey", "settingsDirectory", "reuseImageRepository", "siteBucket", "edgeDistributionId",
-    "redirectsKvsArn", "appSyncApiId", "amplifyAppId", "contentActionsFunction", "plugins", "siteRepo", "siteBranch", "staticSubdir", "beatsConfig", "conceptKinds",
+    "appSyncApiId", "amplifyAppId", "contentActionsFunction", "plugins", "siteRepo", "siteBranch", "staticSubdir", "beatsConfig", "conceptKinds",
     "monitorSources", "monitorWeeks", "monitorSuggestions", "monitorStories", "referenceDocuments", "excludedSourceHosts", "trendWindowDays", "trendSnapshotMaxAgeDays", "trendCooldownDays", "openAiKeyParameter", "decisionKeyParameter", "alarmEmailParameter", "lockWaitSeconds", "stageTimeouts", "environment",
   ]);
 
@@ -321,7 +318,6 @@ export function parseKnowledgeRun(raw: unknown): KnowledgeRunSettings {
       : {}),
     siteBucket: requireString(record.siteBucket, "siteBucket", SITE_BUCKET_PATTERN, "S3 bucket name"),
     edgeDistributionId: requireString(record.edgeDistributionId, "edgeDistributionId", DISTRIBUTION_ID_PATTERN, "CloudFront distribution id"),
-    redirectsKvsArn: requireString(record.redirectsKvsArn, "redirectsKvsArn", KVS_ARN_PATTERN, "CloudFront KeyValueStore ARN"),
     appSyncApiId: requireString(record.appSyncApiId, "appSyncApiId", APPSYNC_API_ID_PATTERN, "AppSync API id"),
     amplifyAppId: requireString(record.amplifyAppId, "amplifyAppId", AMPLIFY_APP_ID_PATTERN, "Amplify app id"),
     contentActionsFunction: requireString(record.contentActionsFunction, "contentActionsFunction", LAMBDA_NAME_PATTERN, "Lambda function name"),
@@ -395,7 +391,6 @@ export function resolveKnowledgeRunConfig(
     ephemeralStorageGiB: settings.ephemeralStorageGiB ?? DEFAULT_EPHEMERAL_STORAGE_GIB,
     siteBucket: settings.siteBucket,
     edgeDistributionId: settings.edgeDistributionId,
-    redirectsKvsArn: settings.redirectsKvsArn,
     appSyncApiId: settings.appSyncApiId,
     amplifyAppId: settings.amplifyAppId,
     contentActionsFunction: settings.contentActionsFunction,

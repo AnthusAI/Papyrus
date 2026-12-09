@@ -1,15 +1,13 @@
-"""Stories addressed by a stable id (``urls.storyAddress: "id"``): the URL policy, the settings, the links on a Story page and the redirect helpers."""
+"""Stories addressed by a stable id (``urls.storyAddress: "id"``): the URL policy, the settings, and the links on a Story page."""
 
 from __future__ import annotations
 
-import hashlib
 import re
 import tempfile
 from pathlib import Path
 
 import pytest
 
-from papyrus_content.projection.engine import _collapse_chains, _store_key
 from papyrus_content.projection.standard.config import standard_settings_from_mapping
 from papyrus_content.projection.standard.urls import UrlPolicy
 from procedures.newsroom.tests.standard_frontend_support import ProjectedSite
@@ -47,27 +45,6 @@ def test_item_key_without_the_flag_or_without_an_id_is_by_slug() -> None:
     section = plain.settings.type_group("article")
     assert plain.item_key(section, "my-slug", "a38bc527") == "articles/my-slug/index.html"
     assert policy("id").item_key(section, "my-slug") == "articles/my-slug/index.html"
-
-
-def test_the_store_key_of_a_long_redirect_path_is_hashed() -> None:
-    long_path = "/articles/" + "é" * 300
-    assert _store_key("/articles/short/") == "/articles/short/"
-    assert _store_key(long_path) == "h:" + hashlib.sha256(long_path.encode("utf-8")).hexdigest()
-
-
-def test_a_chain_of_redirects_is_made_one_hop_in_the_plan_and_in_the_store() -> None:
-    existing = {"/a/": "/b/", "/c/": "/b/"}
-    planned = {"/b/": "/articles/1234abcd/b/"}
-    collapsed, rewritten = _collapse_chains(existing, planned, served=set())
-    assert collapsed == planned
-    assert rewritten == {"/a/": "/articles/1234abcd/b/", "/c/": "/articles/1234abcd/b/"}
-
-
-def test_a_loop_or_a_path_that_is_a_page_is_not_followed() -> None:
-    collapsed, rewritten = _collapse_chains({"/a/": "/b/"}, {"/b/": "/a/"}, served=set())
-    assert collapsed == {} and rewritten == {}
-    collapsed, rewritten = _collapse_chains({"/a/": "/b/"}, {"/b/": "/c/"}, served={"/b/"})
-    assert rewritten == {}
 
 
 @pytest.fixture

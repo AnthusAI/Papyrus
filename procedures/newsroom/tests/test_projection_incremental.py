@@ -24,19 +24,18 @@ class IncrementalEqualsFullTests(unittest.TestCase):
         log: list[tuple[str, str, int]] = []
         with tempfile.TemporaryDirectory() as temporary:
             site = Site(kind, Path(temporary))
-            before_pages, _ = site.full()
+            before_pages = site.full()
             for step in range(steps):
                 site.touched.clear()
                 site.reports.clear()
                 name, item_id = apply_operation(site, rng)
                 site.project_item(item_id)
                 self.assertTrue(all(report.ok for report in site.reports), (seed, step, name))
-                incremental_pages, incremental_redirects = site.incremental()
-                full_pages, full_redirects = site.full()
+                incremental_pages = site.incremental()
+                full_pages = site.full()
                 context = f"kind={kind} seed={seed} step={step} op={name} item={item_id}"
                 self.assertEqual(incremental_pages, full_pages, context)
-                self.assertEqual(incremental_redirects, site.full_with_remembered_moves(), context)
-                self.assertLessEqual(full_redirects.items(), incremental_redirects.items(), context)
+                self.assertEqual(incremental_pages, site.full_with_remembered_state(), context)
                 touched = set(site.touched)
                 changed = {key for key in set(before_pages) | set(full_pages) if before_pages.get(key) != full_pages.get(key)}
                 self.assertLessEqual(changed, touched, f"{context}: pages changed but were not written")

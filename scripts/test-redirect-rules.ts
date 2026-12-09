@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import nodeCrypto from "node:crypto";
 import { test } from "node:test";
-import { compileRedirectFunctionSource, stripFunctionComments, edgeRulesFromSettings, negotiatesMarkdown, usesDirectoryTwins, usesStoryIdAddress, readEdgeConfig } from "../amplify/publication/redirect-rules";
+import { compileRedirectFunctionSource, stripFunctionComments, edgeRulesFromSettings, negotiatesMarkdown, usesDirectoryTwins, readEdgeConfig } from "../amplify/publication/redirect-rules";
 
 const source = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), "../amplify/publication/redirect-and-index.js"),
@@ -12,15 +11,13 @@ const source = readFileSync(
 );
 
 type EdgeResponse = { statusCode?: number; headers?: { location: { value: string } }; uri?: string };
-type Run = { storyAddressId?: boolean; negotiateMarkdown?: boolean; directoryTwins?: boolean; accept?: string; wwwRedirect?: boolean; host?: string; querystring?: Record<string, { value: string }> };
+type Run = { negotiateMarkdown?: boolean; directoryTwins?: boolean; accept?: string; wwwRedirect?: boolean; host?: string; querystring?: Record<string, { value: string }> };
 
-/** Runs the CloudFront Function source against an in-memory key value store. */
-async function run(rules: ReturnType<typeof edgeRulesFromSettings>, store: Record<string, string>, uri: string, options: Run = {}): Promise<EdgeResponse> {
-  const compiled = compileRedirectFunctionSource(source, rules, { negotiateMarkdown: options.negotiateMarkdown, directoryTwins: options.directoryTwins, wwwRedirect: options.wwwRedirect, storyAddressId: options.storyAddressId })
-    .replace('import cf from "cloudfront";', "")
-    .replace('import crypto from "crypto";', "")
+/** Runs the CloudFront Function source: it keeps no redirect store and looks nothing up. */
+async function run(rules: ReturnType<typeof edgeRulesFromSettings>, uri: string, options: Run = {}): Promise<EdgeResponse> {
+  const compiled = compileRedirectFunctionSource(source, rules, { negotiateMarkdown: options.negotiateMarkdown, directoryTwins: options.directoryTwins, wwwRedirect: options.wwwRedirect })
     .concat("\nreturn handler;");
-  const handler = new Function("cf", "crypto", compiled)({ kvs: () => ({ get: async (key: string) => store[key] }) }, nodeCrypto);
+  const handler = new Function(compiled)();
   const headers: Record<string, { value: string }> = {};
   if (options.accept !== undefined) headers.accept = { value: options.accept };
   if (options.host !== undefined) headers.host = { value: options.host };
@@ -61,7 +58,7 @@ const cases: [string, string | null][] = [
 
 for (const [uri, expected] of cases) {
   test(`pattern redirect ${uri}`, async () => {
-    const response = await run(rules, {}, uri);
+    const response = await run(rules, uri);
     if (expected === null) {
       assert.equal(response.statusCode, undefined);
     } else {
@@ -71,18 +68,26 @@ for (const [uri, expected] of cases) {
   });
 }
 
-test("an exact redirect in the store wins over a pattern", async () => {
-  const response = await run(rules, { "/blog/hello/": "/elsewhere/" }, "/blog/hello/");
-  assert.equal(response.headers?.location.value, "/elsewhere/");
+test("the function keeps no redirect store: no KeyValueStore import and no lookup in the source", () => {
+  assert.doesNotMatch(source, /cloudfront|kvs|KeyValueStore|storeKey|crypto/i);
+});
+
+test("a retired Story's address and an old slug-shaped address are plain paths, never redirected", async () => {
+  const retired = await run(rules, "/articles/ffffffff/any-slug/", { directoryTwins: true });
+  assert.equal(retired.statusCode, undefined);
+  assert.equal(retired.uri, "/articles/ffffffff/any-slug/index.html");
+  const moved = await run(rules, "/articles/old-slug/", { directoryTwins: true });
+  assert.equal(moved.statusCode, undefined);
+  assert.equal(moved.uri, "/articles/old-slug/index.html");
 });
 
 test("the 404 page is reachable at /404", async () => {
-  assert.equal((await run(rules, {}, "/404")).uri, "/404.html");
+  assert.equal((await run(rules, "/404")).uri, "/404.html");
 });
 
 test("with no rules the source is unchanged and plain paths still get an index document", async () => {
   assert.equal(compileRedirectFunctionSource(source, []), source);
-  assert.equal((await run([], {}, "/about/")).uri, "/about/index.html");
+  assert.equal((await run([], "/about/")).uri, "/about/index.html");
 });
 
 const MARKDOWN_CASES: [string, string | undefined, boolean, string][] = [
@@ -103,7 +108,7 @@ const MARKDOWN_CASES: [string, string | undefined, boolean, string][] = [
 
 for (const [uri, accept, negotiate, expected] of MARKDOWN_CASES) {
   test(`markdown negotiation ${uri} Accept=${accept} enabled=${negotiate}`, async () => {
-    const response = await run([], {}, uri, { negotiateMarkdown: negotiate, accept });
+    const response = await run([], uri, { negotiateMarkdown: negotiate, accept });
     assert.equal(response.uri, expected);
   });
 }
@@ -129,13 +134,13 @@ const TWIN_CASES: [string, boolean, string][] = [
 
 for (const [uri, directory, expected] of TWIN_CASES) {
   test(`bare markdown twin ${uri} directoryTwins=${directory}`, async () => {
-    const response = await run([], {}, uri, { directoryTwins: directory });
+    const response = await run([], uri, { directoryTwins: directory });
     assert.equal(response.uri, expected);
   });
 }
 
 test("Accept: text/markdown still serves /x/ from /x/index.md with directory twins on", async () => {
-  const response = await run(rules, {}, "/about/", { negotiateMarkdown: true, directoryTwins: true, accept: "text/markdown" });
+  const response = await run(rules, "/about/", { negotiateMarkdown: true, directoryTwins: true, accept: "text/markdown" });
   assert.equal(response.uri, "/about/index.md");
 });
 
@@ -148,22 +153,15 @@ test("directory twins follow urls.style directory and agents.markdown", () => {
 });
 
 test("the compiled function stays within the CloudFront Functions size limit", () => {
-  const compiled = stripFunctionComments(compileRedirectFunctionSource(source, rules, { negotiateMarkdown: true, directoryTwins: true, storyAddressId: true, wwwRedirect: true }));
+  const compiled = stripFunctionComments(compileRedirectFunctionSource(source, rules, { negotiateMarkdown: true, directoryTwins: true, wwwRedirect: true }));
   assert.ok(Buffer.byteLength(compiled) < 10 * 1024);
   assert.ok(!/^\s*\/\//m.test(compiled), "whole-line comments are stripped from the deployed source");
 });
 
-test("urls.storyAddress id turns the id route on; slug or nothing leaves it off; anything else is refused", async () => {
-  assert.equal(usesStoryIdAddress({ urls: { storyAddress: "id" } }), true);
-  assert.equal(usesStoryIdAddress({ urls: { storyAddress: "slug" } }), false);
-  assert.equal(usesStoryIdAddress({ urls: {} }), false);
-  assert.equal(usesStoryIdAddress({}), false);
-  assert.throws(() => usesStoryIdAddress({ urls: { storyAddress: "uuid" } }), /urls\.storyAddress/);
-  assert.equal(readEdgeConfig(undefined).storyAddressId, false);
-  const idOn = await run(rules, {}, "/articles/0a1b2c3d/any-slug/", { storyAddressId: true, directoryTwins: true });
-  assert.equal(idOn.uri, "/articles/0a1b2c3d/index.html");
-  const idOff = await run(rules, {}, "/articles/0a1b2c3d/any-slug/", { directoryTwins: true });
-  assert.equal(idOff.uri, "/articles/0a1b2c3d/any-slug/index.html");
+test("the viewer-request function has no id route: a slug address after an id is a plain path", async () => {
+  assert.doesNotMatch(source, /storyAddress|idRoute|PAPYRUS_STORY_ADDRESS_ID/);
+  const response = await run(rules, "/articles/0a1b2c3d/any-slug/", { directoryTwins: true });
+  assert.equal(response.uri, "/articles/0a1b2c3d/any-slug/index.html");
 });
 
 // Accept: text/markdown is a URI rewrite to the page's twin, the same object the page actions copy and link and llms.txt lists.
@@ -178,7 +176,7 @@ for (const [site, directoryTwins] of [["flat", false], ["sectioned", true]] as c
     for (const file of pages) {
       const uri = file.endsWith("index.html") ? "/" + file.slice(0, -"index.html".length) : "/" + file;
       const twin = "/" + file.slice(0, -".html".length) + ".md";
-      const response = await run([], {}, uri, { negotiateMarkdown: true, directoryTwins, accept: "text/markdown" });
+      const response = await run([], uri, { negotiateMarkdown: true, directoryTwins, accept: "text/markdown" });
       assert.equal(response.uri, twin, uri);
     }
   });
@@ -191,17 +189,17 @@ function listFiles(directory: string, prefix = ""): string[] {
 }
 
 test("with wwwRedirect, www.<host> is sent to <host> with a 301, keeping the path and query", async () => {
-  const response = await run([], {}, "/articles/x/", { wwwRedirect: true, host: "www.example.test", querystring: { a: { value: "1" }, b: { value: "" } } });
+  const response = await run([], "/articles/x/", { wwwRedirect: true, host: "www.example.test", querystring: { a: { value: "1" }, b: { value: "" } } });
   assert.equal(response.statusCode, 301);
   assert.equal(response.headers?.location.value, "https://example.test/articles/x/?a=1&b");
 });
 
 test("with wwwRedirect, the apex host is served as usual", async () => {
-  const response = await run([], {}, "/about/", { wwwRedirect: true, host: "example.test" });
+  const response = await run([], "/about/", { wwwRedirect: true, host: "example.test" });
   assert.equal(response.uri, "/about/index.html");
 });
 
 test("without wwwRedirect, a www host is served as usual", async () => {
-  const response = await run([], {}, "/about/", { host: "www.example.test" });
+  const response = await run([], "/about/", { host: "www.example.test" });
   assert.equal(response.uri, "/about/index.html");
 });

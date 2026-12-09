@@ -56,7 +56,6 @@ from .public_data import (
     public_data_settings_from_mapping,
     public_static_files,
 )
-from .writers import request_paths_for_key
 
 STANDARD_SETTINGS_KEYS = STANDARD_KEYS
 HOME_PAGE_PATH = "index.html"
@@ -92,8 +91,6 @@ class SiteProjector(Protocol):
     def owns_page_key(self, key: str) -> bool: ...
 
     def static_files(self) -> dict[str, bytes]: ...
-
-    def redirects(self, site: SiteIndex) -> dict[str, str]: ...
 
 
 def digest_of(value) -> str:
@@ -195,10 +192,6 @@ def static_version(static_files: dict[str, bytes]) -> str:
         if path.startswith(ASSETS_DIRECTORY + "/")
     ]
     return version_token(stylesheets, assets)
-
-
-def normalized_redirect_source(alias: str) -> str:
-    return alias if alias.startswith("/") else "/" + alias
 
 
 class MarkusSiteProjector:
@@ -415,13 +408,3 @@ class MarkusSiteProjector:
 
     def static_files(self) -> dict[str, bytes]:
         return {**self._static_files, **public_static_files(self._settings.public_data), **plugin_static_files(self._settings.plugins)}
-
-    def redirects(self, site: SiteIndex) -> dict[str, str]:
-        mapping: dict[str, str] = {}
-        for summary in site.items:
-            paths = self.item_page_paths(summary)
-            if not paths:
-                continue
-            for alias in summary.aliases:
-                mapping[normalized_redirect_source(alias)] = request_paths_for_key(paths[0])[0]
-        return mapping

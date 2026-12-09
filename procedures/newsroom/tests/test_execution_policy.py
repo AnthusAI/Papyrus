@@ -440,7 +440,6 @@ def test_the_role_actions_come_from_the_app_shell_and_from_both_backend_passes_a
         "acm:DeleteCertificate",
         "route53:ChangeResourceRecordSets",
         "route53:GetChange",
-        "cloudfront-keyvaluestore:PutKey",
         "s3vectors:QueryVectors",
         "ssm:DeleteParameter",
         "amplify:UpdateBranch",
@@ -453,7 +452,6 @@ def test_a_role_action_the_boundary_does_not_allow_is_reported_and_named():
     for sid, action in [
         ("CdkRoles", "sts:AssumeRole"),
         ("OneZone", "route53:ChangeResourceRecordSets"),
-        ("KeyValueStores", "cloudfront-keyvaluestore:PutKey"),
         ("VectorIndexes", "s3vectors:QueryVectors"),
         ("Stacks", "cloudformation:*"),
     ]:
@@ -504,7 +502,7 @@ def test_dns_is_only_the_one_zone_and_certificates_are_requested_validated_and_r
     assert not boundary_allows("route53:ChangeTagsForResource", zone)
 
 
-def test_the_key_value_store_and_vector_indexes_are_the_accounts_and_the_products_names_stay_denied():
+def test_the_key_value_stores_and_vector_indexes_are_the_accounts_and_the_products_names_stay_denied():   # the key-value store statement stays until the retired redirect stores are deleted from the account (PPY-461dbb)
     assert boundary_allows("cloudfront-keyvaluestore:PutKey", arn("cloudfront", "key-value-store/abc", region=""))
     assert not boundary_allows("cloudfront-keyvaluestore:PutKey", arn("cloudfront", "key-value-store/abc", region="", account=OTHER_ACCOUNT))
     for action in ["s3vectors:GetIndex", "s3vectors:GetVectors", "s3vectors:QueryVectors", "s3vectors:PutVectors", "s3vectors:DeleteVectors", "s3vectors:ListVectors"]:

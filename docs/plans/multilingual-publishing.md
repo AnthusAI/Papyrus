@@ -53,7 +53,7 @@ Short version: Papyrus has **no language dimension** anywhere except one site-wi
 | Item ids | `item_id_for(section, slug)` builds ids from section and slug, so a Chinese localization sharing the English slug would collide | `publishing.py:71-73` |
 | Slug lookups | Seven call sites read `itemBySlug` and expect one match | `publish_commands.py:72`, `story_commands.py:768`, `section_editing.py:42`, others |
 | Sitemap, search | One sitemap; one search index whose tokenizer drops non-Latin scripts | `sitemap.py`, `papyrus-search.js:27-35` |
-| Edge | One CloudFront Function: KeyValueStore and pattern redirects, Markdown negotiation, directory index | `amplify/publication/redirect-and-index.js` |
+| Edge | One CloudFront Function: pattern redirects, Markdown negotiation, directory index | `amplify/publication/redirect-and-index.js` |
 | Markus | No `lang` on spans, no block identifiers | `docs/markus-content-markup.md` |
 | Checks | Humanus packs carry an unused `language` field; `fact_check.py` is English-only | `editorial_checks.py:381`, `fact_check.py:88-270` |
 | Model cost | Per-run estimates from `data/model_prices.json`; no central spend budget | `model_cost.py` |
@@ -73,7 +73,7 @@ Short version: Papyrus has **no language dimension** anywhere except one site-wi
 | Option | For | Against |
 | --- | --- | --- |
 | A. A version on the same lineage | No new linkage | Breaks the linear version history, `versionState` per lineage, one `PublishedItem` per lineage, and checklists that go stale per version: special cases everywhere |
-| B. A sibling Story joined by a language group (**chosen**) | Reuses versions, checklists, approval by content hash, `PublishedItem`, retire with redirect and the projection unchanged | Group facts must be read from the primary; one new index |
+| B. A sibling Story joined by a language group (**chosen**) | Reuses versions, checklists, approval by content hash, `PublishedItem`, retire and the projection unchanged | Group facts must be read from the primary; one new index |
 | C. A rendition table | Clean separation | A second copy of versions, publish and projection forever |
 
 Data changes (one new index per table per deploy):
@@ -129,7 +129,7 @@ Each localization version records who (person or agent), when, why, edit scope (
 ### Two URL modes
 
 - **Primary at root**: the primary keeps today's URLs exactly; other languages live under `/{prefix}/` with the same structure (`/es/articles/{slug}/`). The only mode for an existing site, because published URLs are never retired.
-- **Language prefixed**: every language under its prefix, for new sites. `/` is a static redirect (the existing KeyValueStore) to the `x-default` language's home; the switching banner then works as on any page.
+- **Language prefixed**: every language under its prefix, for new sites. `/` is a configured pattern redirect (`redirects.patterns`) to the `x-default` language's home; the switching banner then works as on any page.
 
 The URL prefix is configured separately from the BCP 47 tag. `<html lang>`, `hreflang`, `og:locale`, JSON-LD `inLanguage` and feeds use the tag; paths use the prefix.
 
@@ -141,7 +141,7 @@ Reasoning: `cn` is the ISO country code for China, not a language. Chinese is `z
 
 ### Slugs (decision 7, tentative)
 
-Translated slugs for Latin-script languages (Spanish), drafted in the language at first publish and then fixed (the existing slug lock). Chinese uses the primary's slug: Chinese characters in URLs become long percent-encoded strings when copied into chat or email, and pinyin slugs are hard to read. A later slug change uses retire with redirect for that language only. **Ask Ryan again before Slice 2.**
+Translated slugs for Latin-script languages (Spanish), drafted in the language at first publish and then fixed (the existing slug lock). Chinese uses the primary's slug: Chinese characters in URLs become long percent-encoded strings when copied into chat or email, and pinyin slugs are hard to read. A later slug change is for that language only; the old address stops working. Superseded 2026-12-09 (PPY-461dbb): Papyrus keeps no redirect store. **Ask Ryan again before Slice 2.**
 
 ### hreflang, canonical, sitemap
 
@@ -319,7 +319,7 @@ Feeds per language (`/es/feed.xml`) and a search index per language belong to M4
 
 ### Editorial process
 
-- Retirement: retiring a primary retires every localization; each language redirects to the target Story's localization in the same language, or to the target's primary page when it has none (an explicit, recorded redirect per URL).
+- Retirement: retiring a primary retires every localization; each language's address answers not found. Superseded 2026-12-09 (PPY-461dbb): Papyrus keeps no redirect store.
 - References and ideas: localized Stories cite the group's References; dedupe groups are unaffected.
 
 ### Surfaces and operations

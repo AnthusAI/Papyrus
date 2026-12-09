@@ -36,7 +36,6 @@ class ExportReport:
     media: list[dict] = field(default_factory=list)
     mediaDownloaded: int = 0
     mediaSkipped: int = 0
-    redirects: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -47,7 +46,6 @@ class ExportReport:
             "media": len(self.media),
             "mediaDownloaded": self.mediaDownloaded,
             "mediaSkipped": self.mediaSkipped,
-            "redirects": len(self.redirects),
         }
 
 
@@ -80,11 +78,6 @@ def item_output_path(item: dict) -> str:
     path = f"{section}/{slug}.md" if section else f"{slug}.md"
     _validate_relative_path(path, "output path", markdown=True)
     return path
-
-
-def canonical_url_path(item: dict) -> str:
-    section = item.get("section") or None
-    return f"/{section}/{item['slug']}.html" if section else f"/{item['slug']}.html"
 
 
 def _source_rows(client, drafts: bool) -> list[dict]:
@@ -181,8 +174,6 @@ def export_content(
                 "contentHash": _content_hash(row, drafts),
             }
         )
-        for alias in row.get("aliases") or []:
-            report.redirects.append({"from": alias, "to": canonical_url_path(row), "status": 301})
 
     seen_media: set[str] = set()
     for _, row in planned:
@@ -215,5 +206,4 @@ def export_content(
         "media": report.media,
     }
     (side_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    (side_dir / "redirects.json").write_text(json.dumps(report.redirects, indent=2) + "\n", encoding="utf-8")
     return report
