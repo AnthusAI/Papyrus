@@ -131,9 +131,9 @@ class StandardPage:
     spime_presentation: SpimePresentation | None = field(default=None, repr=False, compare=False)
     components = components
 
-    def story_spime(self, mode: str = "detailed") -> str:
-        """The current story's public, expandable revision history."""
-        return self.spime_presentation.render(mode) if self.spime_presentation else ""
+    def story_spime(self, mode: str = "detailed", *, expanded: bool | None = None) -> str:
+        """The current story's public history with an optional initial disclosure state."""
+        return self.spime_presentation.render(mode, expanded=expanded) if self.spime_presentation else ""
 
     def story_updated_date(self, date_format: str = "") -> str:
         """The date of the most recent public editorial change after first publication."""

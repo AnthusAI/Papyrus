@@ -16,6 +16,12 @@ export const SITE_DOCUMENT_PATH = "/.well-known/papyrus-site.json";
 export interface SiteDocument {
   /** The site's PAPYRUS_TENANT_ID build variable; absent for a site with no tenant. */
   tenant_id?: string;
+  /**
+   * Whether this site's backend serves exactly one publication (PAPYRUS_SINGLE_PUBLICATION_BACKEND=true beside a tenant, never on a shared stack). The CLI reads it
+   * to offer the Reference commands on a tenant backend, as the hosted MCP does; absent without a tenant. Public, and a description, never a grant: the site's
+   * functions apply their own copy of the declaration.
+   */
+  single_publication?: boolean;
   /** The @anthusai/papyrus version the site was built with; absent when it cannot be told (a checkout of the engine). */
   papyrus_version?: string;
   /** The Amplify Storage bucket that holds the site's media; absent when the site's outputs name none. */
@@ -35,6 +41,8 @@ export interface SiteOutputs {
 export interface SiteDocumentEnvironment {
   PAPYRUS_TENANT_ID?: string;
   PAPYRUS_ENGINE_VERSION?: string;
+  PAPYRUS_SINGLE_PUBLICATION_BACKEND?: string;
+  PAPYRUS_TENANCY_MODE?: string;
   /** The public site's origin; the console is at this origin unless PAPYRUS_CONSOLE_ORIGIN says it has its own host. */
   PAPYRUS_SITE_ORIGIN?: string;
   PAPYRUS_CONSOLE_ORIGIN?: string;
@@ -58,6 +66,10 @@ export function siteDocument(environment: SiteDocumentEnvironment, outputs: Site
   const consoleUrl = HTTPS_ORIGIN_PATTERN.test(origin) && (basePath === "" || /^\/[a-z0-9/-]+$/.test(basePath)) ? `${origin}${basePath}` : "";
   return {
     ...(TENANT_ID_PATTERN.test(tenant) ? { tenant_id: tenant } : {}),
+    // Mirrors amplify/site-backend.ts: honoured only beside a tenant and only when exactly "true"; a shared stack never honours it.
+    ...(TENANT_ID_PATTERN.test(tenant)
+      ? { single_publication: (environment.PAPYRUS_SINGLE_PUBLICATION_BACKEND ?? "").trim() === "true" && (environment.PAPYRUS_TENANCY_MODE ?? "").trim() !== "shared" }
+      : {}),
     ...(VERSION_PATTERN.test(version) ? { papyrus_version: version } : {}),
     ...(BUCKET_PATTERN.test(bucket) ? { media_bucket: bucket } : {}),
     ...(IDENTITY_POOL_PATTERN.test(pool) ? { identity_pool_id: pool } : {}),
@@ -79,6 +91,8 @@ export function handleSiteDocument(
   const values = environment ?? {
     PAPYRUS_TENANT_ID: process.env.PAPYRUS_TENANT_ID,
     PAPYRUS_ENGINE_VERSION: process.env.PAPYRUS_ENGINE_VERSION,
+    PAPYRUS_SINGLE_PUBLICATION_BACKEND: process.env.PAPYRUS_SINGLE_PUBLICATION_BACKEND,
+    PAPYRUS_TENANCY_MODE: process.env.PAPYRUS_TENANCY_MODE,
     PAPYRUS_SITE_ORIGIN: process.env.PAPYRUS_SITE_ORIGIN,
     PAPYRUS_CONSOLE_ORIGIN: process.env.PAPYRUS_CONSOLE_ORIGIN,
     newsroomBasePath: getPublicNewsroomBasePath(),

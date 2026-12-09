@@ -46,6 +46,12 @@ class Site:
                 raise RuntimeError("the site is busy")
             self.row.update(curationStatus="accepted" if variables["action"] == "accept" else "rejected", updatedAt="2026-12-07T10:05:00Z")
             return {"agentReviewReferenceCuration": {"ok": True, "action": variables["action"], "referenceId": "ref-v1", "status": self.row["curationStatus"], "reasonCode": variables.get("reasonCode")}}
+        if "reviewReferenceCuration(" in query and "agentReviewReferenceCuration" not in query:   # the person's own route (PPY-a14b5a)
+            self.row.update(curationStatus="accepted" if variables["action"] == "accept" else "rejected", updatedAt="2026-12-07T10:05:00Z")
+            return {"reviewReferenceCuration": {"ok": True, "action": variables["action"], "referenceId": "ref-v1", "status": self.row["curationStatus"], "reasonCode": variables.get("reasonCode")}}
+        if "setReferenceStars(" in query and "agentSetReferenceStars" not in query:
+            self.row.update(starRating=variables["stars"], updatedAt="2026-12-07T10:06:00Z")
+            return {"setReferenceStars": {"ok": True, "referenceId": "ref-v1", "stars": variables["stars"], "status": self.row["curationStatus"]}}
         if "agentSetReferenceStars" in query:
             stars = None if "clear: true" in query else variables["stars"]
             self.row.update(starRating=stars, updatedAt="2026-12-07T10:06:00Z")

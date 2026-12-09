@@ -78,8 +78,10 @@ def test_reader_expands_a_development_comparison_with_a_recorded_time():
     summary, retained, activity = history_fixture()
     history = build_public_spime(summary, activity, rollout_at=ROLLOUT, development=retained,
                                 load_development=lambda row: SpimeVersion(None, "", row["body"]))
-    rendered = SpimePresentation(lambda: history, convert_text_in_process, {}, "en", "", "").render()
-    assert '<details class="spime" open>' in rendered
+    presentation = SpimePresentation(lambda: history, convert_text_in_process, {}, "en", "", "")
+    rendered = presentation.render()
+    assert '<details class="spime">' in rendered
+    assert '<details class="spime" open>' in presentation.render(expanded=True)
     assert "Development revision" in rendered and "12:00 UTC" in rendered
     assert "spime-before" in rendered and "spime-after" in rendered
     assert "R. Editor · OpenAI · Codex · Sol" in rendered
