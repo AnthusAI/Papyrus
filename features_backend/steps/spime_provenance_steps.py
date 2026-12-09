@@ -134,13 +134,15 @@ def request_gated_publish(context):
     from papyrus_content.mcp_publish_request_test import setup, Dynamo
     from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
+    from papyrus_content.tenant_context import acting_for, build_event_tenant_context
+
     client = setup()
     publish_gate.set_publish_approval(client, "required", by="admin")
     env = {TENANCY_MODE_ENVIRONMENT_VARIABLE: "dedicated", "PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED": "true",
            "PAPYRUS_USER_POOL_ISSUER": context.spime_identity["issuer"], "PAPYRUS_ITEM_TABLE": "Item", "PAPYRUS_REVIEW_REQUEST_TABLE": "ReviewRequest",
            "CURATION_MCP_CLIENT_ID": "mcp", "CURATION_WEB_CLIENT_ID": "web", "CURATION_CLI_CLIENT_ID": "cli"}
     args = {"lineageId": "story", "expectedCurrentVersionId": "story-v1", "provenance": AGENT}
-    with patch.dict("os.environ", env):
+    with patch.dict("os.environ", env), acting_for(build_event_tenant_context({"identity": context.spime_identity})):
         result = context.spime_handler.agent_request_story_publish_action(args, context.spime_identity, client=client, dynamodb=Dynamo(client))
     context.review_row = client.get_record("ReviewRequest", result["requestId"])
     assert not client.tables.get("PublishedItem")

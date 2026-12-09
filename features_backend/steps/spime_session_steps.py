@@ -16,7 +16,7 @@ class ReadOnlyNewsroom:
 
     def graphql(self, query, variables=None):
         self.requests.append(query)
-        return {"todayOverview": json.dumps({"state": "ready", "rows": []})}
+        return {"todayOverview": json.dumps({"state": "ready", "rows": [], "attention": []})}
 
 
 @given("an agent has opened a Papyrus connection without a declaration")
