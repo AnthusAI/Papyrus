@@ -16,7 +16,7 @@ import shlex
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from .command_registry import BY_PATH, BY_ROUTE, FORMER_BY_WORDS, GROUPS, GROUPS_BY_NAME, GRAMMAR, VERBS_BY_ROUTE, Group, Verb
+from .command_registry import BY_PATH, GROUPS, GROUPS_BY_NAME, GRAMMAR, Group, Verb
 
 MAX_COMMAND_LENGTH = 4000
 HELP_USAGE = "papyrus help"
@@ -143,35 +143,8 @@ def _suggest(word: str, candidates: list[str]) -> str:
 
 # --- resolving the command path ----------------------------------------------------------------------------------------------------------------
 
-def _former_name(words: list[str]) -> CommandLineError | None:
-    """A command's old name, ``references decide``: a hint to its new name, never run."""
-    # --- CLI front end (PPY-6326a5 slice): a CLI route a migrated group removed, from the group's FORMER list ---
-    for size in (3, 2, 1):
-        former = FORMER_BY_WORDS.get(tuple(words[:size])) if len(words) >= size else None
-        if former is None:
-            continue
-        if former.new:
-            new = " or ".join(f"'{name}'" for name in former.new)
-            usage = "\n".join(usage_line(BY_PATH[tuple(name.split())]) for name in former.new if tuple(name.split()) in BY_PATH)
-            return CommandLineError("unknown_command", f"'{former.old}' is now {new}.", usage or HELP_USAGE)
-        return CommandLineError("unknown_command", f"'{former.old}' {former.note}", HELP_USAGE)
-    # --- end CLI front end ---
-    if len(words) < 2:
-        return None
-    route = f"{words[0]}:{words[1]}"
-    verbs = VERBS_BY_ROUTE.get(route)
-    if route in BY_ROUTE and verbs and all(verb.path != (words[0], words[1]) for verb in verbs):
-        new = [f"'{verb.words}'" for verb in verbs]
-        message = f"'{words[0]} {words[1]}' is now {' or '.join(new)}."
-        return CommandLineError("unknown_command", message, "\n".join(usage_line(verb) for verb in verbs))
-    return None
-
-
 def _resolve(words: list[str], runnable: Callable[[Verb], bool], *, partial: bool) -> tuple[str, str, Verb | None]:
     """The group, sub-noun and verb the leading words name. ``partial`` accepts a group or sub-noun with no verb."""
-    former = _former_name(words)
-    if former:
-        raise former
     group = GROUPS_BY_NAME.get(words[0])
     if group is None:
         visible = [entry.name for entry in GROUPS if any(runnable(verb) for verb in GRAMMAR if verb.noun == entry.name)]

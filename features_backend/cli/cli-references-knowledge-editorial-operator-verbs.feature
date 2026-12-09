@@ -2,20 +2,7 @@ Feature: The references, knowledge and editorial operator commands run on the pa
   Every command of the references and knowledge groups that the old dispatch served, and every command of the old editorial group, is now a verb of the grammar.
   Two of them are typed editorial verbs that the hosted tools offer too: references link-reference and guidelines show-editorial-context. The rest are command-line
   commands that hand the words after them, unchanged, to the function they always ran: an editor runs the ones that work on a signed-in session, and the others need
-  AWS credentials. An old name is never run: the answer says its new name. Nothing here reaches a real site, login or AWS.
-
-  Scenario: A renamed command answers with its new words and runs nothing
-    When the person types "papyrus references duplicates"
-    Then the CLI fails with exit code 2
-    And the CLI error says "'references duplicates' is now 'references list-duplicates'."
-    When the person types "papyrus knowledge cloud-run --stage export"
-    Then the CLI error says "'knowledge cloud-run' is now 'knowledge runs run-cloud-stage'."
-    When the person types "papyrus editorial pack"
-    Then the CLI error says "'editorial pack' is now 'guidelines show-policy-pack'."
-    When the person types "papyrus editorial"
-    Then the CLI error says "'editorial' is gone. Its commands moved to papyrus guidelines"
-    When the person types "papyrus references request-delegation"
-    Then the CLI error says "'references request-delegation' was retired with the delegated curation relay."
+  AWS credentials. Nothing here reaches a real site, login or AWS.
 
   Scenario: An operator command hands its words, unchanged, to the function it always ran
     Given the function behind "references backfill-medium" records what it is given

@@ -10,7 +10,7 @@ from . import grammar_cli, grammar_help, command_runner, mcp_tools, navigation_c
 from .cli_user_auth import SiteRequired
 from .command_grammar import CommandLineError, Run, parse_command, tokenize, usage_line
 from .command_registry import (
-    BY_PATH, CLI_GROUPS, FORMER_BY_WORDS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, OPERATOR_WRITE, Former, Positional, Verb,
+    BY_PATH, CLI_GROUPS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, OPERATOR_WRITE, Positional, Verb,
 )
 from .navigation_commands import SiteEntry
 
@@ -60,15 +60,15 @@ def with_verb(monkeypatch, verb):
 def test_the_grammar_claims_help_guide_and_migrated_groups_only():
     assert all(grammar_cli.claims(line) for line in ([], ["help"], ["--help"], ["-h"], ["guide", "--list"], ["today"], ["sites", "list"], ["help", "references"]))
     assert not any(grammar_cli.claims(line) for line in (["--version"],))
-    # The session commands, and the words the operator and session slice moved, are the grammar's (the old words get a hint).
-    assert all(grammar_cli.claims(line) for line in (["doctor"], ["login", "x"], ["whoami", "--no-renew"], ["auth", "status"], ["pod", "check", "x"], ["analysis", "run-now"]))
-    # references, knowledge and editorial have no old routes left: every word of theirs is a verb or a Former, so the grammar answers it.
-    assert all(grammar_cli.claims(line) for line in (["references", "register"], ["references", "list-duplicates"], ["knowledge", "entities", "rename"], ["editorial", "pack"], ["editorial"]))
+    # The session commands are the grammar's.
+    assert all(grammar_cli.claims(line) for line in (["doctor"], ["login", "x"], ["whoami", "--no-renew"]))
+    # references and knowledge are moved groups: the grammar answers every word of theirs, and an unknown one is an unknown command.
+    assert all(grammar_cli.claims(line) for line in (["references", "register"], ["references", "list-duplicates"], ["knowledge", "entities", "rename"]))
     # The ranked list and search verbs run through the grammar although their groups have not moved (PPY-388a28).
     assert all(grammar_cli.claims(line) for line in (["stories", "list"], ["stories", "search", "school", "board"], ["references", "list", "--json"], ["references", "search", "x"]))
-    assert grammar_cli.claims(["stories", "pull"]) and grammar_cli.claims(["stories", "export-files", "--story", "s1"])   # stories has moved whole: its old words are Formers
-    # The remaining editorial groups (PPY-e509d3): a moved group, a verb of a group that has not moved, and a removed first word that only a Former names.
-    assert all(grammar_cli.claims(line) for line in (["ideas", "write-digest"], ["readers", "list-proposals"], ["stories", "suggest-rating", "s"], ["ratings", "confirm"], ["sections"]))
+    assert grammar_cli.claims(["stories", "export-files", "--story", "s1"])   # stories has moved whole
+    # The remaining editorial groups (PPY-e509d3): a moved group and a verb of a group that has not moved.
+    assert all(grammar_cli.claims(line) for line in (["ideas", "write-digest"], ["readers", "list-proposals"], ["stories", "suggest-rating", "s"]))
     assert grammar_cli.claims(["--json", "today"]) and grammar_cli.claims(["today", "--body-file", "x.md"])
 
 
@@ -300,17 +300,6 @@ def test_body_file_and_stdin_fill_the_body(monkeypatch, tmp_path):
     assert status == 2 and "Could not read the body" in err
 
 
-def test_former_cli_names_point_to_the_new_words(monkeypatch):
-    monkeypatch.setitem(FORMER_BY_WORDS, ("sites", "all"), Former("sites all", ("sites list",)))
-    monkeypatch.setitem(FORMER_BY_WORDS, ("old", "thing"), Former("old thing", note="was removed; nothing replaces it."))
-    monkeypatch.setattr(grammar_cli, "FORMER_FIRST_WORDS", frozenset({"sites", "old"}))
-    assert grammar_cli.claims(["old", "thing"])
-    status, _, err = run("sites", "all")
-    assert status == 2 and "'sites all' is now 'sites list'." in err and "Usage: papyrus sites list" in err
-    status, _, err = run("old", "thing")
-    assert "'old thing' was removed; nothing replaces it." in err and "Usage: papyrus help" in err
-
-
 @pytest.mark.parametrize("route", sorted(GRAMMAR_CLI_ROUTES))
 def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, tmp_path, route):
     import shlex
@@ -344,30 +333,6 @@ def test_no_group_module_defines_legacy_routes():
     for group in (*CLI_GROUPS, "editorial", "relations", "ontology", "categories"):
         assert not [route for route in content_cli.PORTED_COMMANDS if route.startswith(f"{group}:")], group
     assert not GENERATED_CLI_ROUTES & GRAMMAR_CLI_ROUTES
-
-
-def _old_route_exists(tree: dict, words: tuple[str, ...]) -> bool:
-    node = tree
-    for word in words:
-        if word not in node:
-            return False
-        node = node[word]
-    return True
-
-
-def test_every_former_name_is_valid():
-    from papyrus.operator.help_dispatch import route_tree
-
-    tree = route_tree()
-    for words, former in FORMER_BY_WORDS.items():
-        assert len(words) >= 2 or words[0] not in tree, f"{former.old}: a one-word former names a group the old routes no longer have"
-        assert not any(path[:len(words)] == words for path in BY_PATH), f"{former.old} is still a verb"
-        # A new name in a group that has moved must be a verb; one in a group that has not moved yet (or an old route) names words another slice or the old CLI serves.
-        assert all(tuple(new.split()) in BY_PATH or new.split()[0] not in CLI_GROUPS
-                   for new in former.new), former.old
-        assert former.new or former.note, former.old
-        # A former name may sit under a group that is only partly moved (editorial check) when that name is gone from the old routes.
-        assert words[0] in CLI_GROUPS or not _old_route_exists(tree, words), former.old
 
 
 def test_a_site_error_is_reported_with_exit_1(monkeypatch):
@@ -487,23 +452,9 @@ def test_references_list_backend_is_never_a_tool_argument():
 
 # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) ---------------------------------------------------------------------------------
 
-def test_a_removed_images_ops_or_editorial_name_points_to_its_new_words():
-    status, _, err = run("ops", "content", "project", "--all")
-    assert status == 2 and "'ops content project' is now 'system pages project'." in err
-    status, _, err = run("ops", "mystery")
-    assert status == 2 and "'ops' is gone" in err and "papyrus system --help" in err
-    status, _, err = run("images", "profile", "get")
-    assert status == 2 and "'images profile get' is now 'guidelines show'." in err
-    status, _, err = run("images", "retry")
-    assert status == 2 and "'images retry' is not built yet" in err
-    status, _, err = run("editorial", "languages", "--enable", "es-419")
-    assert status == 2 and "'editorial languages' is now 'guidelines list-languages' or 'guidelines set-languages'." in err
-
-
-def test_every_editorial_word_is_the_grammars_to_answer():
-    assert grammar_cli.claims(["editorial", "check", "--draft", "x"]) and grammar_cli.claims(["editorial", "languages"])
-    assert grammar_cli.claims(["editorial", "pack"]) and grammar_cli.claims(["editorial", "policies", "list"]) and grammar_cli.claims(["editorial"])
-    assert grammar_cli.claims(["ops"]) and grammar_cli.claims(["ops", "corpora", "status"]) and grammar_cli.claims(["system", "config", "show"])
+def test_a_removed_word_is_not_the_grammars_to_answer():
+    assert not any(grammar_cli.claims(line) for line in (["ops", "corpora", "status"], ["editorial", "pack"], ["pod", "check", "x"], ["sections"], ["analysis", "run-now"]))
+    assert grammar_cli.claims(["system", "config", "show"])
 
 
 def test_a_system_read_on_the_command_line_needs_the_admin_group_or_operator_credentials(monkeypatch):

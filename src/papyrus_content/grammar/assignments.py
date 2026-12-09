@@ -7,7 +7,7 @@ The editorial verbs (list, show, create) run on the hosted tools too. Every othe
 function it always ran; ``--help`` on it prints the text here and runs nothing.
 """
 from ._wrapped import wrapped
-from ..command_registry import CLI_ANY, Former, Group, Verb, Positional, RID, PAGE_HELP, OPERATOR_WRITE  # noqa: F401
+from ..command_registry import CLI_ANY, Group, Verb, Positional, RID, PAGE_HELP, OPERATOR_WRITE  # noqa: F401
 
 GROUP = Group("assignments", "Automation", "Work handed to people and agents.", ("Discover", "Create & Run", "Operate"), cli_migrated=True)
 
@@ -90,25 +90,3 @@ VERBS += (
     _operator("reopen", f"{_ASSIGNMENT}assignments_reopen", "Operate", "Reopen a completed or cancelled Assignment.", "Usage: --assignment ID.", lane=CLI_ANY, writes=True),
 )
 
-FORMER = (
-    Former("assignments create-research", ("assignments create",)),
-    Former("assignments create-reporting", ("assignments create",)),
-    Former("assignments run-research", ("assignments run",)),
-    Former("assignments run-reporting", ("assignments run",)),
-    Former("handoffs request", ("assignments create",)),
-    Former("research create", ("assignments create",)),
-    Former("research run", ("assignments run",)),
-    Former("research run-tavily-deep", ("assignments run-tavily-deep-research",)),
-    Former("research poll-tavily-deep", ("assignments poll-tavily-deep-research",)),
-    Former("research multi", ("assignments research-multi",)),
-    Former("research apply", ("assignments apply-research-packet",)),
-    Former("research process", ("assignments process-research-now",)),
-    Former("research packets", ("assignments research-packets",)),
-    Former("research process-proposals", ("assignments process-proposals",)),
-    Former("reporting create", ("assignments create",)),
-    Former("reporting run", ("assignments run",)),
-    Former("reporting apply", ("assignments apply-reporting-packet",)),
-    Former("reporting review", ("assignments review-reporting-packet",)),
-    Former("reporting copywriting", ("assignments run-copywriting",)),
-    Former("reporting copywriting-output", ("assignments copywriting-output",)),
-)

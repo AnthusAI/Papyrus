@@ -1,6 +1,6 @@
 """The ``papyrus references`` commands."""
 from ._text import tolerant
-from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Group, Positional, Verb, ID, QUERY, REV_FLAGS, PAGE_HELP, STALE
+from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb, ID, REV_FLAGS, STALE
 from ._wrapped import TAKES_ITS_FLAGS, wrapped
 
 GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True)
@@ -144,35 +144,6 @@ VERBS += _rows((
     ("backfill-word-index", "Maintain", _COMMANDS + "references_backfill_word_index", "Rebuild the word index of each Reference.", False, True),
 ))
 # --- end references operator commands ---
-
-FORMER = (
-    Former("references text", ("references read-text",)),
-    Former("references decide", ("references approve", "references reject")),
-    Former("references set-stars", ("references set-rating",)),
-    Former("references concept-search", ("knowledge concepts search",)),
-    Former("references concept-get", ("knowledge concepts show",)),
-    # --- references operator commands (legacy-routes slice) ---
-    Former("references register", ("references add-to-local-pod",)),
-    Former("references link", ("references link-reference", "references link-concept", "references create-concept")),
-    Former("references check-links", ("references list-link-problems",)), Former("references auto-accept", ("references accept-automatically",)),
-    Former("references auto-section", ("references assign-sections-automatically",)), Former("references promote", ("references promote-to-article",)),
-    Former("references duplicates", ("references list-duplicates",)), Former("references audit", ("references audit-relevance",)),
-    Former("references label", ("references add-label",)), Former("references unlabel", ("references remove-label",)), Former("references labels", ("references list-labels",)),
-    Former("references summaries", ("references show-summary",)), Former("references summarize", ("references refresh-summary",)),
-    Former("references summarize-batch", ("references summarize-corpus",)), Former("references summary-cleanup-legacy", ("references delete-legacy-summaries",)),
-    Former("references quality", ("references curate-quality",)), Former("references title-subtitle", ("references resolve-subtitles",)),
-    Former("references find-fetch-url-text", ("references fetch-source-documents",)), Former("references find-fetch-pdf-queue", ("references fetch-queued-pdf-sources",)),
-    Former("references find-discover-citation-led", ("references discover-cited-sources",)), Former("references find-resolve-citation-stubs", ("references resolve-citation-stubs",)),
-    Former("references process-fetch-url-text", ("references extract-text",)), Former("references process-fetch-pdf-queue", ("references extract-queued-pdf-text",)),
-    Former("references process-extract-text-now", ("references extract-text-now",)), Former("references process-attach-extracted-text", ("references attach-extracted-text",)),
-    Former("references process-filter-text", ("references filter-extracted-text",)), Former("references process-generate-metadata", ("references generate-metadata-from-text",)),
-    Former("references process-recount-citation-counts", ("references recount-citations",)), Former("references process-dedupe-identifiers", ("references merge-duplicate-identifiers",)),
-    Former("references process-status", ("references show-process-status",)), Former("references process-create-accession-assignments", ("references create-accession-assignments",)),
-    Former("references process-accession-now", ("references run-accession-now",)), Former("references doi-backfill-now", ("references backfill-doi-now",)),
-    Former("references identifier-backfill-now", ("references backfill-identifiers-now",)),
-    Former("references request-delegation", (), "was retired with the delegated curation relay."),
-    # --- end references operator commands ---
-)
 
 
 @tolerant

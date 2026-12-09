@@ -1,6 +1,6 @@
 """The ``papyrus guidelines`` commands (PPY-9ee137): guidelines, editorial checks and the site's languages."""
 from . import tolerant
-from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Group, Positional, Verb
+from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb
 from ._wrapped import TAKES_ITS_FLAGS, wrapped
 
 GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True)
@@ -89,23 +89,6 @@ VERBS += (
     wrapped("guidelines", "check-unchecked-drafts", _EDITORIAL + "editorial_check_drafts", "Policies", "Check every unpublished draft that has no stored check.", TAKES_ITS_FLAGS, "--help", lane=OPERATOR_WRITE, writes=True),
 )
 # --- end guidelines operator commands ---
-
-FORMER: tuple[Former, ...] = (
-    Former("guidelines history", ("guidelines list-versions",)), Former("guidelines save", ("guidelines save-version", "guidelines save-files")),
-    Former("guidelines check", ("guidelines check-files", "guidelines check-draft")), Former("guidelines export", ("guidelines export-files",)),
-    Former("guidelines convert", ("system content convert-guideline-files",)),
-    Former("editorial check", ("guidelines run-editorial-checks",)), Former("editorial suggest", ("guidelines suggest-rewrite",)),
-    Former("editorial check-version", ("guidelines check-version",)), Former("editorial languages", ("guidelines list-languages", "guidelines set-languages")),
-    # --- guidelines operator commands (legacy-routes slice) ---
-    Former("editorial context", ("guidelines show-editorial-context",)), Former("editorial pack", ("guidelines show-policy-pack",)),
-    Former("editorial import", ("guidelines import-style-profile",)), Former("editorial copy-edit", ("guidelines apply-copy-edits",)),
-    Former("editorial check-drafts", ("guidelines check-unchecked-drafts",)),
-    Former("editorial policies list", ("guidelines list-policies",)), Former("editorial policies import-starter", ("guidelines import-starter-policies",)),
-    Former("editorial policies ensure-defaults", ("guidelines ensure-default-policies",)), Former("editorial policies add", ("guidelines add-policies",)),
-    Former("editorial policies export", ("guidelines export-policies",)),
-    Former("editorial", (), "is gone. Its commands moved to papyrus guidelines; run papyrus guidelines --help."),
-    # --- end guidelines operator commands ---
-)
 
 
 @tolerant

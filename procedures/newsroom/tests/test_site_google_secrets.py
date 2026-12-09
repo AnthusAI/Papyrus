@@ -302,8 +302,6 @@ def test_papyrus_cli_routes_site_and_prints_help(capsys):
     assert "papyrus system site set-google-secrets" in capsys.readouterr().out
     assert cli.main(["system", "site", "check-google-secrets", "--help"]) == 0
     assert "papyrus system site check-google-secrets" in capsys.readouterr().out
-    assert cli.main(["site"]) == 2   # moved: papyrus system site
-    assert "papyrus system site" in capsys.readouterr().err
 
 
 def test_the_infra_feature_names_the_commands_that_exist():

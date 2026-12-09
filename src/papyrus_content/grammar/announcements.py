@@ -4,7 +4,7 @@ Every verb here runs one row of the operation table (``images/operations.py``), 
 gates. A verb that only a person may run is refused an agent with ``human_required``.
 """
 from ._wrapped import wrapped
-from ..command_registry import CLI_ANY, Former, Group, Positional, Verb
+from ..command_registry import CLI_ANY, Group, Positional, Verb
 
 GROUP = Group("announcements", "Knowledge & Distribution", "Social announcements.",
               ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True)
@@ -105,14 +105,3 @@ VERBS: tuple[Verb, ...] = (
             "standard input, never a flag. Usage: [--client-id ID] [--dry-run].", lane=CLI_ANY, writes=True, note=""),
 )
 
-FORMER = (
-    Former("announcements dry-run", ("announcements preview",)), Former("announcements recent", ("announcements history",)), Former("announcements where", ("announcements list-for-story",)),
-    Former("announcements blocked", ("announcements list-blocked",)), Former("announcements hashtags", ("announcements list-hashtags",)), Former("announcements versions", ("announcements list-versions",)),
-    Former("announcements draft", ("announcements save-draft",)), Former("announcements candidate choose", ("announcements choose-candidate",)), Former("announcements pinned", ("announcements change-pinned-block",)),
-    Former("announcements example", ("announcements record-example",)), Former("announcements preferred", ("announcements save-preferred-version",)), Former("announcements record-manual", ("announcements record-manual-post",)),
-    Former("announcements account status", ("announcements show-budget",)), Former("announcements account connect", ("announcements show-connect-link",)),
-    Former("announcements account set-app", ("announcements save-x-app-keys",)), Former("announcements settings show", ("announcements show-settings",)),
-    Former("announcements settings set", ("announcements update-settings", "announcements set-budget")), Former("announcements settings check", ("announcements check-settings",)),
-    Former("announcements review show", ("announcements show-review",)), Former("announcements review set", ("announcements set-review",)),
-    Former("announcements delivery review", ("announcements set-delivery-review",)),
-)

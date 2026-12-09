@@ -176,7 +176,7 @@ check itself is unchanged.
 
 `papyrus` is moving to the same command grammar the hosted `papyrus` tool serves: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`, defined once in `src/papyrus_content/command_registry.py` and parsed by `command_grammar.py`. A group moves when its own `grammar/<group>.py` sets `Group(..., cli_migrated=True)`. The first two are `today` and `sites`.
 
-- **Every group is claimed whole.** Bare `papyrus`, `help`, `guide` and every group are answered by `grammar_cli.py`; the old dispatch (`papyrus/cli.py`) keeps no group and only reports an unknown word as unsupported. An old route of a moved group is `unknown_command` with a hint to its new name when the group lists it in `FORMER`.
+- **Every group is claimed whole.** Bare `papyrus`, `help`, `guide` and every group are answered by `grammar_cli.py`; the old dispatch (`papyrus/cli.py`) keeps no group and only reports an unknown word as unsupported. An old route of a moved group is an `unknown_command` like any other unknown word; the grammar keeps no table of removed names.
 - **Bare `papyrus`** prints the grammar's groups by newsroom job and then the signing-in and backend notes. `papyrus guide` lists the workflow guides and then the older task recipes; `papyrus guide NAME` prints either.
 - **`--json`** prints the envelope the hosted tool returns: `{"ok": true, "result": ...}`, or `{"ok": false, "error": {code, message, usage}}`. Without it, a command prints its text form. A mistake in the line exits 2 and prints the message and the usage line; a refusal from the site or a tool exits 1.
 - **`--body-file PATH`** fills a command's text argument (the Markdown of a Story) from a file, and `--body-file -` reads standard input. It is the CLI spelling of the tool's `body`.

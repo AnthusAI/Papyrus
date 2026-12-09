@@ -111,7 +111,7 @@ Every answer is an envelope. Success is `{ok: true, result}`. Failure is `{ok: f
 - A command runs the same handler, with the same arguments, as on the CLI. A command is offered where the site's available commands include its words (`src/papyrus_content/hosted_commands.py`): tenant gating and the story and Reference switches apply, and help hides what the site does not offer. A hidden command answers `unavailable`. A new grammar command is offered by default; it is removed only by being named in a gating set, and a test checks that every word in those sets is a grammar verb.
 - `help`, `<group> --help` and `<group> <verb> --help` give three layers of help; `guide --list` and `guide <topic>` serve the workflow guides in `src/papyrus_content/data/guides`. Both work on either tool.
 - `--site` may name the site's host (`PAPYRUS_SITE_HOST`) or its id (`PAPYRUS_SITE_ID`); the deployment sets both. Any other value is refused with `unknown_site`.
-- A command's old name (`references decide`) is answered with a hint to the new one and is never run.
+- A word the grammar does not have, including a command's old name, is an unknown command like any other: the answer is the group's usage, built from the current commands.
 - Reader identities do not get these tools; they keep `reader_comment` and `reader_submit`. A staff call to any other name, including the old `<group>_<command>` tool names, is refused with `forbidden` and names the two tools.
 
 The companion skill, [`src/papyrus_content/data/skills/papyrus/SKILL.md`](../src/papyrus_content/data/skills/papyrus/SKILL.md), tells an agent how to use them.

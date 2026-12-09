@@ -4,7 +4,7 @@ The editorial side only reads. It has no command that turns a monitor on or off.
 words after them, unparsed, to the function they always ran; ``--help`` on one prints the text here.
 """
 from ._wrapped import wrapped
-from ..command_registry import OPERATOR_WRITE, Former, Group, Verb, RID
+from ..command_registry import OPERATOR_WRITE, Group, Verb, RID
 
 GROUP = Group("monitors", "Automation", "What monitors collect.", ("Discover", "Operate"), cli_migrated=True)
 
@@ -42,7 +42,3 @@ VERBS += (
             "Usage: (--publication ID | --all) [--execute [--approved-by NAME]] [--retire-editor] [--out FILE]. It shows which old queries retire; it writes only with --execute.", writes=True),
 )
 
-FORMER = (
-    Former("monitors overview", ("monitors list",)), Former("monitors page", ("monitors list",)), Former("monitors run", ("monitors run-worker",)),
-    Former("monitors status", ("monitors show-checkpoint",)), Former("monitors backfill", ("monitors backfill-history",)), Former("monitors web-queries", ("monitors draft-web-queries",)),
-)

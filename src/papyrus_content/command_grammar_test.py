@@ -74,12 +74,10 @@ def test_unknown_group_verb_and_flag_suggest_the_closest_name():
     assert flag.usage == usage_line(BY_PATH[("stories", "show")])
 
 
-def test_former_command_names_point_to_their_new_names():
-    assert "'stories next-steps'" in error("stories next s1").message
-    decide = error("references decide r1")
-    assert decide.code == "unknown_command" and "'references approve' or 'references reject'" in decide.message
-    assert decide.usage.count("\n") == 1
-    assert "'knowledge concepts search'" in error("references concept-search x").message
+def test_a_removed_command_name_is_an_ordinary_unknown_command():
+    for line in ("stories next s1", "references decide r1", "references concept-search x"):
+        refused = error(line)
+        assert refused.code == "unknown_command" and "is now" not in refused.message, line
 
 
 def test_fixed_arguments_are_not_flags():
