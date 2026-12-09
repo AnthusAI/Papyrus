@@ -1,7 +1,7 @@
 {
   "id": "PPY-2ec88980-25ce-4435-9d74-27fa7175cdc2",
   "title": "Capture and retain attributable story development versions",
-  "description": "Inventory the current event feed, immutable Item versions, version-linked media and every supported write path. Capture committed first drafts, copy and metadata revisions, image uploads/replacements and approved editorial milestones with time and before/after sources. Carry verified person and AI session provenance, including approved human operator display name alongside vendor/product/model/version or unavailable. Define idempotency, ordering, late event behavior and how versions survive source changes. Assess eligible existing records without inventing dates or attribution. Keep queries tenant- and lineage-scoped using existing keys where possible; justify any schema or index change separately.",
+  "description": "Audit the event feed, immutable Item versions, version-linked media and supported write paths. Record committed first drafts, copy and metadata revisions, uploads, replacements and editorial milestones with timestamps and before/after sources. Capture verified person and AI session provenance, including the human operator’s approved public display name when available and the vendor, product, model and version or unavailable status. Capture is independent of site disclosure. Define idempotency, ordering, late arrivals and retention. Assess retained records without inventing dates or attribution. Use existing tenant and lineage query keys where possible and justify schema or index changes separately.",
   "type": "task",
   "status": "open",
   "priority": 1,
@@ -17,7 +17,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-09T11:53:00.397052Z",
-  "updated_at": "2026-12-09T11:53:14.244096Z",
+  "updated_at": "2026-12-09T11:56:31.633545Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

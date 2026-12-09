@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "f622d836-28bd-4d46-b77d-83fd1de18e29",
+  "issue_id": "PPY-2ec88980-25ce-4435-9d74-27fa7175cdc2",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T11:56:31.633Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Inventory the current event feed, immutable Item versions, version-linked media and every supported write path. Capture committed first drafts, copy and metadata revisions, image uploads/replacements and approved editorial milestones with time and before/after sources. Carry verified person and AI session provenance, including approved human operator display name alongside vendor/product/model/version or unavailable. Define idempotency, ordering, late event behavior and how versions survive source changes. Assess eligible existing records without inventing dates or attribution. Keep queries tenant- and lineage-scoped using existing keys where possible; justify any schema or index change separately.",
+        "to": "Audit the event feed, immutable Item versions, version-linked media and supported write paths. Record committed first drafts, copy and metadata revisions, uploads, replacements and editorial milestones with timestamps and before/after sources. Capture verified person and AI session provenance, including the human operator’s approved public display name when available and the vendor, product, model and version or unavailable status. Capture is independent of site disclosure. Define idempotency, ordering, late arrivals and retention. Assess retained records without inventing dates or attribution. Use existing tenant and lineage query keys where possible and justify schema or index changes separately."
+      }
+    }
+  }
+}
