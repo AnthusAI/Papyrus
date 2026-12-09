@@ -41,11 +41,14 @@ def _owner(caller: Caller) -> str:
 def _refused(error: Exception) -> ImageOperationError:
     """A refusal of the records in the operation table's words: the code a caller can act on, the plain sentence, and what it needs to read again."""
     from .delivery_versions import Locked, NoSuchBlock, NoSuchCandidate, StaleVersion
+    from .thread import ThreadRefused
 
     if isinstance(error, StaleVersion):
         return ImageOperationError("stale_version", str(error), details={"head": error.head, "replacedBy": error.replaced_by})
     if isinstance(error, Locked):
         return ImageOperationError("locked", str(error))
+    if isinstance(error, ThreadRefused):
+        return ImageOperationError("constraint_conflict", str(error), details={"problems": list(error.problems)})   # each problem on its own, so a console can show it beside its post
     if isinstance(error, (NoSuchBlock, NoSuchCandidate)):
         return ImageOperationError("not_found", str(error))
     return ImageOperationError("constraint_conflict", str(error))
@@ -128,6 +131,7 @@ def pinned_change(client: Any, arguments: dict, caller: Caller, policy: AgentPol
 
 
 def versions_show(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None) -> Outcome:
+    from . import thread
     from .deliveries import Deliveries
     from .delivery_versions import Versions
     from .records import RecordError
@@ -136,6 +140,8 @@ def versions_show(client: Any, arguments: dict, caller: Caller, policy: AgentPol
     row = _delivery(deliveries, arguments)
     versions = Versions(deliveries)
     listing = versions.listing(row)
+    listing.update(channel=row.get("channel"), state=row.get("state"), releaseAt=row.get("releaseAt"), lockAt=row.get("lockAt"),
+                   thread=row.get("channel") == "x" and thread.is_thread(row))   # what the editor needs to choose its form and its schedule control (PPY-151d6e)
     try:
         if arguments.get("version") is not None:
             listing["text"] = versions.text_of_version(row, int(arguments["version"]))
@@ -153,7 +159,8 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     """A Delivery's words (or words not yet saved) as the channel shows them, with the checks that apply. Reads only: nothing is saved, sent or spent.
 
     ``rules(client, section, language, channel)`` reads the writing guidelines resolved for the channel; the site's own guideline store when None. A thread is shown post by post
-    (``thread``: each numbered N/M with its weight, picture and checks, then the checks of the whole and what it would cost at the site's current prices, PPY-6e1170)."""
+    (``thread``: each numbered N/M with its weight, picture and checks, then the checks of the whole and what it would cost at the site's current prices, PPY-6e1170). ``posts`` previews a
+    thread the console is still editing, its pictures and order as given (PPY-151d6e); ``text`` keeps the structure of the saved version."""
     from . import channel_preview, link_reads, thread
     from .delivery_text import versions_of
     from .deliveries import Deliveries
@@ -163,6 +170,13 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     deliveries = Deliveries(client, files)
     row = _delivery(deliveries, arguments)
     text = arguments.get("text")
+    if arguments.get("posts") is not None:
+        if text is not None:
+            raise ImageOperationError("invalid_input", "Give the words (text) or the posts of an unsaved thread (posts), not both.", details={"path": "posts"})
+        try:
+            text = thread.join_posts([post.text for post in thread.posts_as_given(arguments["posts"])])
+        except RecordError as refused:
+            raise _refused(refused) from refused
     try:
         if text is None and arguments.get("version") is None and not versions_of(row):
             text = ""   # a draft with no words yet: there is nothing to show, and it is said below
@@ -184,7 +198,7 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
         if shown is not None:
             answer["thread"] = shown
             answer["passed"] = bool(answer["passed"] and shown["passed"])
-    answer.update(id=row["id"], version=int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), saved=arguments.get("text") is None,
+    answer.update(id=row["id"], version=int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), saved=arguments.get("text") is None and arguments.get("posts") is None,
                   guidelines=[{key: layer.get(key) for key in ("scope", "itemId", "versionNumber", "contentHash")} for layer in resolved["layers"]])
     return Outcome(answer, _publication(client))
 
@@ -269,7 +283,9 @@ def _thread_preview(client: Any, row: dict[str, Any], versions: Any, arguments: 
     from .records import RecordError
 
     try:
-        if arguments.get("text") is not None:
+        if arguments.get("posts") is not None:
+            posts = thread.posts_as_given(arguments["posts"])
+        elif arguments.get("text") is not None:
             head = versions.thread_posts(row, int(row["version"]))
             posts = thread.with_words(thread.structure_of(head), str(arguments["text"]), row["id"])
         else:

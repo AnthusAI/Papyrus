@@ -138,6 +138,8 @@ compileList.push("lib/message-hashtags.ts", "lib/wiki.ts");
 compileList.push("lib/tenant-knowledge-keys.ts", "lib/tenant-keys.ts");
 // ... and from the call's TenantContext, which those helpers read (the one handler-side module they import; PPY-7dc463).
 compileList.push("amplify/functions/shared/tenant-context.ts");
+// announcements/resource.ts and the notifications plugin read the pinned Caducus requirement from the one constant (PPY-dc0ae8).
+compileList.push("amplify/functions/shared/caducus-requirement.ts");
 // category-action's Story-source role route repeats the editor/admin check with the one staff-group list (story-reference-role.ts).
 compileList.push("lib/staff-groups.ts");
 const compiled = new Set(compileList.map((r) => r.replace(/\.ts$/, ".js")));

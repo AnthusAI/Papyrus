@@ -471,3 +471,48 @@ def _lead(context, minutes):
     row = x_row_fresh(context)
     release = datetime.fromisoformat(row["releaseAt"].replace("Z", "+00:00"))
     context.deliveries._change(row, {"lockAt": (release - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")}, by="deliver", note="lock lead", now=context.now)
+
+
+@when("a person previews a thread with a new empty post and the posts reordered")
+def _preview_posts_as_given(context):
+    context.version_before = int(x_row_fresh(context)["version"])
+    posts = shown(context)["posts"]
+    given = [posts[0], {"text": "", "kind": "summary", "picture": None}, *reversed(posts[1:-1]), posts[-1]]
+    context.given_posts = given
+    answer = door(context, "announcements_preview", {"posts": given})
+    assert answer["ok"], answer
+    context.preview = answer["result"]
+
+
+@then("the preview numbers the new thread's posts one to the end and names the post with no words")
+def _preview_posts_numbered(context):
+    posts = context.preview["thread"]["posts"]
+    assert [post["label"] for post in posts] == [f"{number}/{len(context.given_posts)}" for number in range(1, len(context.given_posts) + 1)]
+    assert context.preview["saved"] is False and context.preview["passed"] is False
+    assert any("Post 2 has no words" in problem for check in posts[1]["checks"] for problem in check["problems"])
+
+
+@then("the preview keeps each picture on the post it was moved with")
+def _preview_posts_pictures(context):
+    posts = context.preview["thread"]["posts"]
+    for shown_post, given in zip(posts, context.given_posts):
+        assert (shown_post["picture"] or {}).get("alt") == (given["picture"] or {}).get("alt")
+
+
+@then("the Delivery is still at the version it was")
+def _preview_saved_nothing(context):
+    assert int(x_row_fresh(context)["version"]) == context.version_before
+
+
+@when("a person lists the versions of the X Delivery")
+def _list_versions(context):
+    answer = door(context, "announcements_versions", {})
+    assert answer["ok"], answer
+    context.listing = answer["result"]
+
+
+@then("the listing says the Delivery is a thread, with its release time and its state")
+def _listing_thread(context):
+    row = x_row_fresh(context)
+    assert context.listing["thread"] is True and context.listing["channel"] == "x"
+    assert context.listing["releaseAt"] == row["releaseAt"] and context.listing["state"] == row["state"]

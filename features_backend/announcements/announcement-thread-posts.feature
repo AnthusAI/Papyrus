@@ -151,6 +151,16 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     When a person previews the words of a thread whose second post is over X's limit and whose third post has a link
     Then the preview does not pass and names the long post and the early link
 
+  Scenario: The console previews a thread it is still editing, with its new post and moved picture, and saves nothing
+    When a person previews a thread with a new empty post and the posts reordered
+    Then the preview numbers the new thread's posts one to the end and names the post with no words
+    And the preview keeps each picture on the post it was moved with
+    And the Delivery is still at the version it was
+
+  Scenario: The versions listing says that a Delivery is a thread and when it goes out
+    When a person lists the versions of the X Delivery
+    Then the listing says the Delivery is a thread, with its release time and its state
+
   Scenario: A person schedules a Delivery for a time with its offset
     Given the X Delivery's lock comes 5 minutes before its release
     When a person schedules the X Delivery for "2026-12-14T09:00:00-05:00"

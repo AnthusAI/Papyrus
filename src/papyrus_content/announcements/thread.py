@@ -336,6 +336,23 @@ def parse_posts(raw: Any, available: Sequence[Illustration] | None = None) -> li
     return posts
 
 
+def posts_as_given(raw: Any) -> list[Post]:
+    """The posts of an unsaved thread for a preview: as given, with no rule applied, so a post with no words yet or a picture not yet chosen is shown with its problems instead of refused. A save
+    goes through ``parse_posts`` and ``validate``; a preview only reads. Anything that is not a list of posts is refused as ``parse_posts`` refuses it."""
+    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)) or not all(isinstance(item, Mapping) for item in raw):
+        raise ThreadRefused(["Give the thread as a list of posts, each with text, kind and picture"])
+    posts: list[Post] = []
+    for item in raw:
+        picture = item.get("picture")
+        shaped = None
+        if isinstance(picture, Mapping):
+            source = str(picture.get("source") or "").strip()
+            shaped = {"source": _light_of(source)[0] if source else None, "sourceDark": (str(picture.get("sourceDark") or "").strip() or None),
+                      "alt": _paragraph(str(picture.get("alt") or "")), "caption": _paragraph(str(picture.get("caption") or ""))}
+        posts.append(Post(str(item.get("kind") or ""), str(item.get("text") or "").strip(), shaped))
+    return posts
+
+
 def _offered(available: Sequence[Illustration]) -> str:
     return "; its illustrations are " + ", ".join(picture.src for picture in available) if available else "; it has none"
 
@@ -357,6 +374,8 @@ def analyze(posts: Sequence[Post], *, link: str | None = None, available: Sequen
         over = too_long_by(post.text)
         if over:
             found_here["length"].append(f"Post {number} is too long for X by {over} (it weighs {weighted_length(post.text)} of {MAXIMUM_WEIGHT})")
+        if not post.text.strip():
+            found_here["words"].append(f"Post {number} has no words")
         if any(line.strip() == "---" for line in post.text.splitlines()):
             found_here["words"].append(f"Post {number} has a line holding only ---, which separates posts; take it out")
         if index != last and (LINK.search(post.text) or re.search(r"www\.", post.text)):
