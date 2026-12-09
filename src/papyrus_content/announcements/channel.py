@@ -29,7 +29,7 @@ def native_image_upload_supported() -> bool:
 
 def thread_supported() -> bool:
     """Whether the installed Caducus release can post an ordered thread of posts, each with its own pictures, and report each confirmed post (PPY-3a265b).
-    Caducus 0.6.0 posts one post with one cover and has no reply or thread capability, so this is False until a release that has it says so."""
+    Caducus 0.7.0 posts ordered X threads and says so with THREAD_SUPPORTED; a release without it (0.6.0 and earlier) leaves this False."""
     try:
         from caducus.notify.channels import x as caducus_x
     except ImportError:

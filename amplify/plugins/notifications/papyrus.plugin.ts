@@ -37,7 +37,7 @@ export const HANDLERS = {
   pause: "papyrus_content.notifications.handler.pause",
 } as const;
 /** Caducus is pinned exactly, beside `papyrus_content`: a package change is a Caducus release, then a Papyrus release. */
-export const CADUCUS_REQUIREMENT = "caducus[notify]==0.6.0";
+export const CADUCUS_REQUIREMENT = "caducus[notify]==0.7.0";
 export const NOTIFICATIONS_REQUIREMENTS = [CADUCUS_REQUIREMENT, "PyYAML>=6.0.2,<7", "citeproc-py>=0.8.2,<1", "anthus-markus==0.7.0", "Pillow>=11.3,<12"];
 /** Relative to `amplify/functions/`, which is where the shared bundler looks for a function's `handler.py`. */
 const FUNCTION_DIRECTORY = "../plugins/notifications/function";
