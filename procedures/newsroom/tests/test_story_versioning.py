@@ -1,4 +1,4 @@
-"""Story versions: publishing never renumbers, "current" and "published" are explicit, and set-slug redirects."""
+"""Story versions: publishing never renumbers, "current" and "published" are explicit, and set-slug moves the page."""
 
 from __future__ import annotations
 
@@ -26,7 +26,6 @@ from papyrus_content.story_reporting import (
     save_story_version,
 )
 from fake_client import FakeAuthoringClient  # noqa: E402
-from incremental_site import FakeRedirectStore  # noqa: E402
 from projection_fixtures import RecordingWriter  # noqa: E402
 
 LINEAGE = "story-1"
@@ -161,19 +160,17 @@ class RepairMuddledLineage(unittest.TestCase):
         self.assertEqual(states(client)[f"{LINEAGE}-v3"], (3, "superseded"))
 
 
-class SetSlugRedirects(unittest.TestCase):
+class SetSlugMoves(unittest.TestCase):
     def setUp(self) -> None:
         self.work = tempfile.TemporaryDirectory()
         self.addCleanup(self.work.cleanup)
         self.client = FakeAuthoringClient()
         settings = MarkusProjectorSettings(theme=DEFAULT_THEME, sections=())
-        self.redirects = FakeRedirectStore()
         self.store = RecordingWriter(Path(self.work.name))
         self.context = ProjectionContext(
             source=PublishedContentSource(self.client),
             projector=MarkusSiteProjector(settings, read_static_files(None, DEFAULT_THEME)),
             writer=self.store,
-            redirect_store=self.redirects,
         )
 
     def pages(self) -> set[str]:
@@ -181,7 +178,7 @@ class SetSlugRedirects(unittest.TestCase):
             key for op, key in self.store.operations if op == "delete"
         }
 
-class StaleSiblingState(SetSlugRedirects):
+class StaleSiblingState(SetSlugMoves):
     """A draft slug's page and state left behind under an older version id while a newer version is published (Distinctive's Wemby ruling)."""
 
     OLD_PAGE = "articles/draft-x.html"
@@ -197,10 +194,9 @@ class StaleSiblingState(SetSlugRedirects):
         self.client.update_record("Item", {"id": f"{LINEAGE}-v2", "slug": "in-re"})
         publish_item(self.client, f"{LINEAGE}-v2", actor="t", now=NOW)
         project(self.context, f"{LINEAGE}-v2")
-        # What the older release left: the old version's page and state, and no redirect.
+        # What the older release left: the old version's page and state, 
         self.store.put(self.OLD_PAGE, old_page)
         self.store.put(item_state_key(f"{LINEAGE}-v1"), old_state)
-        self.redirects.mapping.clear()
         own = json.loads(self.store.get(item_state_key(f"{LINEAGE}-v2")))
         own["formerPageKeys"] = []  # the older release never recorded the move
         self.store.put(item_state_key(f"{LINEAGE}-v2"), json.dumps(own).encode("utf-8"))
@@ -208,20 +204,20 @@ class StaleSiblingState(SetSlugRedirects):
     def assert_fixed(self) -> None:
         self.assertIsNone(self.store.get(self.OLD_PAGE))
         self.assertIsNotNone(self.store.get("articles/in-re.html"))
-        self.assertEqual(self.redirects.mapping.get("/articles/draft-x.html"), "/articles/in-re.html")
+        self.assertEqual({k for k in self.pages() if not k.startswith("_")} & {self.OLD_PAGE}, set())  # the old address is simply gone
         self.assertIsNone(self.store.get(item_state_key(f"{LINEAGE}-v1")))
 
-    def test_project_removes_and_redirects_the_stale_page_even_when_the_item_has_its_own_state(self) -> None:
+    def test_project_removes_the_stale_page_even_when_the_item_has_its_own_state(self) -> None:
         self.stale_site()
         project(self.context, f"{LINEAGE}-v2")
         self.assert_fixed()
 
-    def test_full_projection_removes_and_redirects_it(self) -> None:
+    def test_full_projection_removes_it(self) -> None:
         self.stale_site()
         project_all(self.context)
         self.assert_fixed()
 
-    def test_reconcile_removes_and_redirects_it(self) -> None:
+    def test_reconcile_removes_it(self) -> None:
         self.stale_site()
         reconcile(self.context)
         self.assert_fixed()

@@ -80,8 +80,8 @@ Feature: A Story goes live at the time an editor chose
     Then the schedule is removed and will not fire
 
   Scenario: Retiring a Story removes its schedule first
-    Given a published Story "Old warehouse piece" with a scheduled newer version, and another published Story "Warehouse automation"
-    When an editor retires "Old warehouse piece" into "Warehouse automation"
+    Given a published Story "Old warehouse piece" with a scheduled newer version
+    When an editor retires "Old warehouse piece"
     Then the schedule of "Old warehouse piece" is removed before the Story is retired
 
   Scenario: A scheduled new version keeps the first publication date

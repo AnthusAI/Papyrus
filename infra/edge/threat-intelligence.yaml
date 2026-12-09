@@ -12,9 +12,6 @@ Parameters:
   SiteBucketRegionalDomainName:
     Type: String
     Description: The backend site bucket, <bucket>.s3.us-east-1.amazonaws.com (PAPYRUS_SITE_BUCKET on content-actions).
-  RedirectsKeyValueStoreArn:
-    Type: String
-    Description: The backend redirects key-value store (PAPYRUS_REDIRECTS_KVS_ARN on content-actions).
 Resources:
   PublicMachineFilesCorsPolicy:
     Type: AWS::CloudFront::ResponseHeadersPolicy
@@ -125,32 +122,9 @@ Resources:
       Name: !Sub '${AWS::StackName}-site-viewer-request'
       AutoPublish: true
       FunctionConfig:
-        Comment: key-value-store redirects, directory index documents
+        Comment: directory index documents
         Runtime: cloudfront-js-2.0
-        KeyValueStoreAssociations:
-          - KeyValueStoreARN: !Ref RedirectsKeyValueStoreArn
       FunctionCode: |
-        import cf from "cloudfront";
-
-        const redirectStore = cf.kvs();
-
-        function permanentRedirect(location) {
-          return {
-            statusCode: 301,
-            statusDescription: "Moved Permanently",
-            headers: { location: { value: location } },
-          };
-        }
-
-        async function lookUpRedirectTarget(uri) {
-          try {
-            const target = await redirectStore.get(uri);
-            return target ? String(target) : null;
-          } catch (error) {
-            return null;
-          }
-        }
-
         function rewriteToIndexDocument(uri) {
           if (uri.endsWith("/")) {
             return uri + "index.html";
@@ -205,12 +179,8 @@ Resources:
           return uri.substring(0, uri.length - 5) + ".md";
         }
 
-        async function handler(event) {
+        function handler(event) {
           const request = event.request;
-          const redirectTarget = await lookUpRedirectTarget(request.uri);
-          if (redirectTarget !== null) {
-            return permanentRedirect(redirectTarget);
-          }
           request.uri = rewriteToIndexDocument(request.uri);
           if (negotiateMarkdown && prefersMarkdown(request)) {
             const twin = markdownTwin(request.uri);

@@ -80,7 +80,7 @@ Feature: A Story's type decides where it is published; its section is its topic
   Scenario: The comparison finds no moved address when only the key changes
     Given a snapshot of published articles stored with the section "articles"
     When the snapshot is projected with the section key and again with the type key and the cleared sections
-    Then the two projections have the same paths, sitemap, feeds and redirects
+    Then the two projections have the same paths, sitemap and feeds
 
   Scenario: The comparison finds a base that moved
     Given a snapshot of published articles stored with the section "articles"

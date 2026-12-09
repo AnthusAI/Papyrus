@@ -36,7 +36,6 @@ def guarded_context(context, *, projector=None, guard=DeletionGuard()) -> Projec
         source=PublishedContentSource(site.client),
         projector=projector or site.projector,
         writer=site.store,
-        redirect_store=site.redirects,
         deletion_guard=guard,
     )
 

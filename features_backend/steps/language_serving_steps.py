@@ -28,7 +28,6 @@ from papyrus_content.projection.standard.projector import StandardMarkusProjecto
 from papyrus_content.publishing import project_item_to_published, published_item_id_for  # noqa: E402
 from papyrus_content.url_paths import encoded_path  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
-from incremental_site import FakeRedirectStore  # noqa: E402
 from projection_fixtures import RecordingWriter  # noqa: E402
 
 ORIGIN = "https://machines.example.test"
@@ -63,7 +62,6 @@ class LanguageSite:
         self.languages = json.loads(json.dumps(LANGUAGES))
         self.strings = json.loads(json.dumps(STRINGS))
         self.store = RecordingWriter(work / "site")
-        self.redirects = FakeRedirectStore()
         self.reports = []
         self.context = None
         self.authored_home = False
@@ -105,7 +103,7 @@ class LanguageSite:
             (static / "strings" / f"{tag}.json").write_text(json.dumps(strings, ensure_ascii=False), encoding="utf-8")
         self.client.tables.setdefault("EditorialCheckSettings", {})["settings"] = {"id": "settings", "settings": json.dumps({"languages": self.languages})}
         projector = StandardMarkusProjector.from_static_directory(static, environ={})
-        self.context = ProjectionContext(source=PublishedContentSource(self.client), projector=projector, writer=self.store, redirect_store=self.redirects)
+        self.context = ProjectionContext(source=PublishedContentSource(self.client), projector=projector, writer=self.store)
 
     def deploy(self) -> None:
         """The full render a deploy runs, before the scenario's publishes."""
@@ -435,12 +433,13 @@ def step_composed(context, slug):
     assert all(unicodedata.is_normalized("NFC", key) for key in keys)
 
 
-@then("the redirect store sends the encoded old address to the encoded new address")
-def step_redirect(context):
-    mapping = _site(context).redirects.mapping
-    old, new = encoded_path(f"/zh/articles/{CHINESE_SLUG}/"), encoded_path(f"/zh/articles/{context.new_slug}/")
-    assert mapping.get(old) == new, mapping
-    assert all(source.isascii() and target.isascii() for source, target in mapping.items())
+@then("the Chinese page is at the new address and the old address has no page")
+def step_renamed_moved(context):
+    site = _site(context)
+    old, new = f"zh/articles/{CHINESE_SLUG}/index.html", f"zh/articles/{context.new_slug}/index.html"
+    assert site.exists(new), site.keys()
+    assert not site.exists(old) and not site.exists(old.replace("index.html", "index.md")), site.keys()
+    assert not [key for key in site.keys() if "redirect" in key.lower()]
 
 
 @then("the English page's hreflang names the new Chinese address")

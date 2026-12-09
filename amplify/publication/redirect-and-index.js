@@ -1,46 +1,3 @@
-import cf from "cloudfront";
-import crypto from "crypto";
-
-const redirectStore = cf.kvs();
-
-// A KeyValueStore key is at most 512 bytes: a longer path is written and looked up as "h:" plus the SHA-256 hex of the
-// path. src/papyrus_content/edge_routes.py (store_key) and the redirect writer do the same; the golden cases pin both.
-const MAX_STORE_KEY_BYTES = 512;
-
-function utf8Length(text) {
-  let length = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code < 0x80) {
-      length += 1;
-    } else if (code < 0x800) {
-      length += 2;
-    } else if (code >= 0xd800 && code < 0xdc00) {
-      length += 4;
-      index += 1;
-    } else {
-      length += 3;
-    }
-  }
-  return length;
-}
-
-function storeKey(path) {
-  if (utf8Length(path) <= MAX_STORE_KEY_BYTES) {
-    return path;
-  }
-  return "h:" + crypto.createHash("sha256").update(path).digest("hex");
-}
-
-async function lookUpRedirectTarget(uri) {
-  try {
-    const target = await redirectStore.get(storeKey(uri));
-    return target ? String(target) : null;
-  } catch (error) {
-    return null;
-  }
-}
-
 function rewriteToIndexDocument(uri) {
   if (uri === "/404") {
     return "/404.html";
@@ -137,38 +94,6 @@ function directoryTwin(uri) {
   return uri.substring(0, uri.length - 3) + "/index.md";
 }
 
-// Story addresses by id (urls.storyAddress "id"): a path whose segment is exactly 8 lowercase hex characters followed by
-// exactly one more segment, <base>/<id>/<slug>/ (also /index.html, /index.md) or <base>/<id>/<slug>.md, serves the Story
-// page at <base>/<id>/ (or <base>/<id>/index.md): the id selects the Story, the slug is decorative. Matched by shape, not by
-// segment names, so a language prefix or a translated section name needs no setting here. The flag is spliced in by
-// redirect-rules.ts at deploy time.
-const storyAddressById = /*PAPYRUS_STORY_ADDRESS_ID*/false/*END_PAPYRUS_STORY_ADDRESS_ID*/;
-const publicIdPattern = /^[0-9a-f]{8}$/;
-
-function idRoute(uri) {
-  const segments = uri.split("/");
-  for (let index = 0; index < segments.length - 1; index += 1) {
-    if (!publicIdPattern.test(segments[index])) {
-      continue;
-    }
-    const rest = segments.slice(index + 1);
-    const base = segments.slice(0, index + 1).join("/") + "/";
-    const slug = rest[0];
-    if (rest.length === 2 && slug !== "") {
-      if (rest[1] === "" || rest[1] === "index.html") {
-        return base;
-      }
-      if (rest[1] === "index.md") {
-        return base + "index.md";
-      }
-    }
-    if (rest.length === 1 && slug.length > 3 && slug !== "index.md" && slug.substring(slug.length - 3) === ".md") {
-      return base + "index.md";
-    }
-  }
-  return uri;
-}
-
 // A distribution that serves both an apex host and its www twin sends www to the apex. The flag is spliced in by
 // redirect-rules.ts at deploy time from publication.distribution.wwwRedirect.
 const redirectWww = /*PAPYRUS_WWW_REDIRECT*/false/*END_PAPYRUS_WWW_REDIRECT*/;
@@ -204,36 +129,12 @@ function wwwRedirectResponse(request) {
   };
 }
 
-function permanentRedirect(target, request) {
-  return {
-    statusCode: 301,
-    statusDescription: "Moved Permanently",
-    headers: { location: { value: withQuery(target, request) } },
-  };
-}
-
-async function handler(event) {
+function handler(event) {
   const request = event.request;
   if (redirectWww) {
     const wwwResponse = wwwRedirectResponse(request);
     if (wwwResponse !== null) {
       return wwwResponse;
-    }
-  }
-  // Old addresses redirect first, on the address as it was requested.
-  const redirectTarget = await lookUpRedirectTarget(request.uri);
-  if (redirectTarget !== null) {
-    return permanentRedirect(redirectTarget, request);
-  }
-  if (storyAddressById) {
-    const routed = idRoute(request.uri);
-    if (routed !== request.uri) {
-      // A retired Story redirects for any slug: the store holds its id address.
-      const retiredTarget = await lookUpRedirectTarget(routed);
-      if (retiredTarget !== null) {
-        return permanentRedirect(retiredTarget, request);
-      }
-      request.uri = routed;
     }
   }
   const patternRedirect = lookUpPatternRedirect(request.uri);

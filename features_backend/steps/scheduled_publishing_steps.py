@@ -211,13 +211,13 @@ def _moved(context, day, month, year) -> None:
         assert answer["ok"] is True, answer
 
 
-@given('a published Story "{old}" with a scheduled newer version, and another published Story "{new}"')
-def _retire_world(context, old, new) -> None:
+@given('a published Story "{old}" with a scheduled newer version')
+def _retire_world(context, old) -> None:
     w = world(context)
     work = tempfile.mkdtemp(prefix="retire-schedule-")
     context.tmp_dirs.append(work)
     site = Site("feed", Path(work))
-    for item_id, slug in (("item-old", "old-warehouse-piece"), ("item-new", "warehouse-automation")):
+    for item_id, slug in (("item-old", "old-warehouse-piece"),):
         add_item(site, item_id, slug)
         site.project_item(item_id)
     save_story_version(site.client, "item-old", front_matter_yaml="title: Old\n", body_markus="A newer version.\n", actor="Alex", change_reason="edit", now="2026-11-09T12:00:00Z")
@@ -294,8 +294,8 @@ def _take_down(context) -> None:
     w.response = w.call(w.event("unpublishItem", {"id": served["id"]}))
 
 
-@when("an editor retires \"{old}\" into \"{new}\"")
-def _retire(context, old, new) -> None:
+@when("an editor retires \"{old}\"")
+def _retire(context, old) -> None:
     from papyrus_content.command_runner import _revision
     from papyrus_content.story_operations import Caller as OperationCaller, Services, run_story_operation
 
@@ -311,8 +311,7 @@ def _retire(context, old, new) -> None:
     current = next(row for row in story_versions(w.client, "item-old") if row.get("versionState") == "current")
     services = Services(schedule=lambda client: service, projector=lambda client: w.retire_site.projector, clock=lambda: "2026-11-10T15:00:00Z")
     context.retire_stages = stage_when_cleared
-    context.retire_answer = run_story_operation("retire", {"lineageId": "item-old", "expectedCurrentVersionId": current["id"], "expectedRevision": _revision(current),
-                                                            "redirectTo": "item-new"}, w.client, OperationCaller("ed", "ed-sub", "newsroom-session"), services)
+    context.retire_answer = run_story_operation("retire", {"lineageId": "item-old", "expectedCurrentVersionId": current["id"], "expectedRevision": _revision(current)}, w.client, OperationCaller("ed", "ed-sub", "newsroom-session"), services)
 
 
 @when("Sam schedules version {number:d} for {day:d} {month} {year:d} at {hour:d}:{minute:d} New York time")

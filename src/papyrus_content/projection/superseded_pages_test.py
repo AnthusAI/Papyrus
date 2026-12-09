@@ -50,19 +50,6 @@ def test_a_page_the_projector_cannot_explain_is_left_and_reported() -> None:
         assert site.exists("es/leftover/index.html") and site.exists("articles/gone/index.html")
 
 
-def test_a_page_is_kept_while_its_old_address_does_not_redirect_yet() -> None:
-    with tempfile.TemporaryDirectory() as work:
-        site = spanish_site(Path(work), segments={"es-419": {"articles": "articulos"}})
-        project_all(site.context)
-        site.redirects.mapping.clear()
-        drift = reconcile(site.context, dry_run=True)
-        assert "es/articles/index.html" in drift.orphan_pages
-        assert remove_superseded_pages(site.context, drift) == []
-        assert site.exists("es/articles/index.html")
-        site.context.redirect_store = None   # no redirect store: nothing can be proved either
-        assert remove_superseded_pages(site.context, drift) == []
-
-
 def test_a_page_is_kept_while_the_page_that_replaces_it_is_missing() -> None:
     with tempfile.TemporaryDirectory() as work:
         site = spanish_site(Path(work), segments={"es-419": {"articles": "articulos"}})

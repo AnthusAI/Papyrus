@@ -42,7 +42,7 @@ def hook_names(module_text: str, tmp_path) -> Hooks:
 # ------------------------------------------------------------------ the hook module
 
 def test_the_new_hooks_are_named_and_loaded(tmp_path):
-    names = ("item_filter", "source", "item_transform", "image_pipeline", "page_head", "page_finish", "block", "page_inputs", "redirects")
+    names = ("item_filter", "source", "item_transform", "image_pipeline", "page_head", "page_finish", "block", "page_inputs")
     assert set(names) <= set(HOOK_NAMES)
     module = "\n".join(f"def {name}(*args):\n    return None\n" for name in names)
     hooks = hook_names(module, tmp_path)
@@ -54,9 +54,15 @@ def test_a_misspelled_new_hook_is_still_an_error(tmp_path):
         hook_names("def item_filters(s):\n    return True\n\ndef redirect(site):\n    return {}\n", tmp_path)
 
 
+def test_a_redirects_hook_is_no_longer_a_hook(tmp_path):
+    assert "redirects" not in HOOK_NAMES
+    with pytest.raises(ValueError, match="unknown hooks: redirects"):
+        hook_names("def redirects(site):\n    return {}\n", tmp_path)
+
+
 def test_which_hooks_see_the_whole_site():
     quiet = (Hooks(item_filter=lambda s: True), Hooks(source=lambda s, t, site: t), Hooks(item_transform=lambda s: None),
-             Hooks(image_pipeline=lambda p: p), Hooks(page_inputs=lambda site: 1), Hooks(redirects=lambda site: {}))
+             Hooks(image_pipeline=lambda p: p), Hooks(page_inputs=lambda site: 1))
     assert not any(hooks.sees_the_site or hooks.renders_listings for hooks in quiet)
     for hooks in (Hooks(page_head=lambda h, p: h), Hooks(page_finish=lambda h, p: h), Hooks(block=lambda n, a, p: "")):
         assert hooks.sees_the_site
@@ -102,7 +108,6 @@ def test_item_filter_leaves_an_item_out_of_every_page_listing_and_file():
         assert cards(site.text("tags/red/index.html")) == ["shown", "a", "b"]
         assert "tags/hidden/index.html" not in site.tree                               # the only entry of that tag is filtered
         assert "/posts/shown.html" in site.text("sitemap.xml") and "/posts/secret" not in site.text("sitemap.xml")
-        assert "/old/secret/" not in site.redirects.mapping and site.redirects.mapping["/old/shown/"] == "/posts/shown.html"
     finally:
         site.cleanup()
 
@@ -293,55 +298,6 @@ def page_finish(html, page):
         site.cleanup()
 
 
-# ------------------------------------------------------------------ redirects
-
-REDIRECTS = '''
-DEPENDS_ON = []
-
-def redirects(site):
-    slugs = {summary.slug for summary in site.items}
-    return {
-        "/derived/": "/posts/a.html",
-        "/posts/b.html": "/posts/a.html",
-        "/explicit/": "/from-hook/",
-        "/aliased/": "/from-hook/",
-        "/posts/": "/posts/a.html",
-        "/": "/posts/a.html",
-        "/only-if-c/": "/posts/c.html" if "c" in slugs else "/posts/a.html",
-    }
-'''
-
-
-def test_the_redirects_hook_adds_exact_redirects_and_explicit_settings_win():
-    items = posts(item("moved", date="2026-02-09", aliases=["/aliased/"]))
-    site = site_with(REDIRECTS, items, redirects={"exact": {"/explicit/": "/from-settings/"}})
-    try:
-        mapping = site.redirects.mapping
-        assert mapping["/derived/"] == "/posts/a.html"
-        assert mapping["/explicit/"] == "/from-settings/"                                # redirects.exact wins over the hook
-        assert mapping["/aliased/"] == "/from-hook/"                                      # the hook is on top of the aliases
-        assert mapping["/only-if-c/"] == "/posts/c.html"
-        for live in ("/posts/b.html", "/posts/", "/"):                      # a path that is a page is never redirected
-            assert live not in mapping
-    finally:
-        site.cleanup()
-
-
-def test_the_redirects_hook_reads_the_current_items_when_it_is_projected_again():
-    site = site_with(REDIRECTS)
-    try:
-        assert site.redirects.mapping["/only-if-c/"] == "/posts/c.html"
-        from papyrus_content.projection.engine import project
-        from papyrus_content.publishing import unpublish_item
-        from procedures.newsroom.tests.projection_fixtures import ACTOR, NOW
-
-        unpublish_item(site.client, "item-posts-c", actor=ACTOR, now=NOW)
-        project(site.context, "item-posts-c")
-        assert site.redirects.mapping["/only-if-c/"] == "/posts/a.html"
-    finally:
-        site.cleanup()
-
-
 # ------------------------------------------------------------------ page_inputs
 
 COUNTING = '''
@@ -429,10 +385,6 @@ def source(summary, text, site):
 
 def page_inputs(site):
     return site.memo("table", lambda: _count(site, "inputs-table") or {})
-
-def redirects(site):
-    site.memo("table", lambda: _count(site, "redirects-table") or {})
-    return {}
 
 def page_finish(html, page):
     page.site.memo("table", lambda: _count(page.site, "finish-table") or {})

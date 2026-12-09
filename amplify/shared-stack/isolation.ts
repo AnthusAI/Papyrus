@@ -35,10 +35,6 @@ export const RESOURCES_THAT_CANNOT_TAKE_THE_KEY = [
     reason: "the shared stack runs no plugin that does; a plugin that is turned on later must be given the key by its custom resource handler.",
   },
   {
-    resource: "CloudFront KeyValueStore of the projection publication",
-    reason: "CloudFront key value stores have no KMS option; the store holds redirects only, no tenant content.",
-  },
-  {
     resource: "Cognito user pool",
     reason: "Cognito encrypts with AWS-owned keys and offers no customer-managed key.",
   },

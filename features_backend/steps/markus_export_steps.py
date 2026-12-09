@@ -96,7 +96,6 @@ def export_fails(context, message: str) -> None:
     assert context.export_error and message in context.export_error, context.export_error
 
 
-@then('the redirects map "{source}" to "{target}"')
-def redirects_map(context, source: str, target: str) -> None:
-    redirects = json.loads((context.out_dir / "_papyrus" / "redirects.json").read_text())
-    assert {"from": source, "to": target, "status": 301} in redirects, redirects
+@then("the export has no redirects file")
+def no_redirects_file(context) -> None:
+    assert not (context.out_dir / "_papyrus" / "redirects.json").exists()

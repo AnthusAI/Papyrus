@@ -17,7 +17,6 @@ from papyrus_content.projection.projector import (
 )
 from papyrus_content.projection.public_data import PublicDataSettings
 from papyrus_content.projection.item_state import ITEM_STATE_PREFIX
-from papyrus_content.projection.retired import RETIRED_KEY
 from papyrus_content.projection.source import PublishedContentSource
 from papyrus_content.publishing import ItemFields, publish_item, save_item, unpublish_item
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
@@ -27,24 +26,6 @@ from procedures.newsroom.tests.projection_fixtures import ACTOR, NOW, RecordingW
 SLUGS = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet"]
 SECTIONS = ["articles", "notes"]
 OPERATION_NAMES = ("publish", "retitle", "retag-date", "edit-body", "unpublish", "rename", "alias", "hide")
-
-
-class FakeRedirectStore:
-    def __init__(self) -> None:
-        self.mapping: dict[str, str] = {}
-
-    def put_all(self, redirects: dict[str, str]) -> None:
-        self.mapping.update(redirects)
-
-    def delete_all(self, sources: list[str]) -> None:
-        for source in sources:
-            self.mapping.pop(source, None)
-
-    def list_all(self) -> dict[str, str]:
-        return dict(self.mapping)
-
-    def get(self, source: str) -> str | None:
-        return self.mapping.get(source)
 
 
 @dataclass
@@ -89,9 +70,8 @@ class Site:
         self.client = FakeAuthoringClient()
         self.projector = make_projector(kind)
         self.store = RecordingWriter(work / "incremental")
-        self.redirects = FakeRedirectStore()
         self.context = ProjectionContext(
-            source=PublishedContentSource(self.client), projector=self.projector, writer=self.store, redirect_store=self.redirects
+            source=PublishedContentSource(self.client), projector=self.projector, writer=self.store
         )
         project_all(self.context)
         self.drafts: dict[str, Draft] = {}
@@ -100,33 +80,25 @@ class Site:
         self.touched: set[str] = set()
         self.reports: list = []
 
-    def full(self) -> tuple[dict[str, str], dict[str, str]]:
+    def full(self) -> dict[str, str]:
         self.generation += 1
         store = RecordingWriter(self.work / f"full-{self.generation}")
-        redirects = FakeRedirectStore()
-        context = ProjectionContext(
-            source=PublishedContentSource(self.client), projector=self.projector, writer=store, redirect_store=redirects
-        )
+        context = ProjectionContext(source=PublishedContentSource(self.client), projector=self.projector, writer=store)
         project_all(context)
-        return tree_digests(self.work / f"full-{self.generation}"), redirects.mapping
+        return tree_digests(self.work / f"full-{self.generation}")
 
-    def full_with_remembered_moves(self) -> dict[str, str]:
+    def full_with_remembered_state(self) -> dict[str, str]:
         """What a full projection writes when it reads the item states the incremental runs left."""
         self.generation += 1
         copied = RecordingWriter(self.work / f"full-{self.generation}")
         for entry in self.store.list(ITEM_STATE_PREFIX):
             copied.put(entry.key, self.store.get(entry.key))
-        if self.store.get(RETIRED_KEY) is not None:   # the register of retired Stories is remembered state too
-            copied.put(RETIRED_KEY, self.store.get(RETIRED_KEY))
-        redirects = FakeRedirectStore()
-        context = ProjectionContext(
-            source=PublishedContentSource(self.client), projector=self.projector, writer=copied, redirect_store=redirects
-        )
+        context = ProjectionContext(source=PublishedContentSource(self.client), projector=self.projector, writer=copied)
         project_all(context)
-        return redirects.mapping
+        return tree_digests(self.work / f"full-{self.generation}")
 
-    def incremental(self) -> tuple[dict[str, str], dict[str, str]]:
-        return tree_digests(self.work / "incremental"), dict(self.redirects.mapping)
+    def incremental(self) -> dict[str, str]:
+        return tree_digests(self.work / "incremental")
 
     def save(self, item_id: str) -> None:
         save_item(self.client, self.drafts[item_id].fields(item_id), actor=ACTOR, now=NOW)

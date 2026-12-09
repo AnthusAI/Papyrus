@@ -42,7 +42,7 @@ Source-language items appear in localized listings marked `lang` with the one-li
 
 | # | Change | Size |
 | --- | --- | --- |
-| 7 | Translated path segments: a per-language slug table (settings, validated: unique, URL-safe once percent-encoded, no collision with Story slugs), used by listings, authored pages, nav, sitemap, hreflang, canonical, switcher, feeds and twins; 301 redirects from the English segments | L |
+| 7 | Translated path segments: a per-language slug table (settings, validated: unique, URL-safe once percent-encoded, no collision with Story slugs), used by listings, authored pages, nav, sitemap, hreflang, canonical, switcher, feeds and twins; the English segments are not redirected (Superseded 2026-12-09 (PPY-461dbb): Papyrus keeps no redirect store.) | L |
 
 ## Decisions (original questions, now answered)
 
