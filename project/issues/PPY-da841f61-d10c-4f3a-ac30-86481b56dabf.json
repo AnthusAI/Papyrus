@@ -3,16 +3,24 @@
   "title": "5. Prominence in listing includes and groups; card-hook tier (core)",
   "description": "includes.py and _listing_markup/_group_markup take prominence, lead, feature, streamRows. _card passes tier (lead, feature, minimum). include_inputs fingerprints carry tiers. Gherkin: each home group features its own section's in-dwell 5-star; no Story shown twice on a page; a hook without tier is unchanged.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "44ae4f04-4a76-4b72-87db-029489c75a7c",
+      "author": "home",
+      "text": "home: PR 2345 on AnthusAI/Papyrus: includes take prominence, lead, feature, streamRows; groups feature their own section's in-dwell 5-star; card hooks told tier only if they take it; digests carry tiers. Left in_progress until merged.",
+      "created_at": "2026-12-09T16:26:48.583329Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:52:02.896897Z",
-  "updated_at": "2026-12-09T15:52:02.896960Z",
+  "updated_at": "2026-12-09T16:26:48.583648Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

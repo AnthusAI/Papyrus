@@ -34,7 +34,7 @@ Feature: Published Stories rank by recency bucket and then by the editors' priva
     Given the editors rated "star" 5 stars and "eight", "seven", "six", "five", "four" and "three" 2 stars
     When the site is projected again
     Then the "hero" listing is star
-    And the featured slot of the "posts" listing page is star
+    And the lead slot of the "posts" listing page is star
 
   Scenario: Inside a bucket Stories rank by stars, then unrated, then the low ratings
     Given the editors rated "seven" 5, "six" 4, "five" 3, "four" 2 and "three" 1 stars
@@ -89,6 +89,15 @@ Feature: Published Stories rank by recency bucket and then by the editors' priva
     Given the editors rated "three" 5 stars and "six" 1 star
     When the site is projected again
     Then no file the site holds mentions a star rating, who gave one, or the private rating store
+
+  Scenario: A prominence tier, a star value or a dwell window is in no public data file, Markdown twin, llms.txt, feed or sitemap
+    A five-star Story inside its dwell window is drawn as the lead of the pages it is on, and the pages say so with a layout name (data-tier). That layout name
+    stops at the HTML: the files agents and feed readers fetch list the same Stories and name no tier, no rating and no window (story-prominence-pages.feature).
+    Given the editors rated "three" 5 stars, "six" 4 stars and "five" 1 star
+    When the site is projected again
+    Then the "posts" listing page draws "three" as the lead and "six" as a feature
+    And no public data file, Markdown twin, llms.txt, feed or sitemap mentions a tier, a star value or a dwell window
+    And the Markdown twin and llms.txt of the site list "three" and "six" as every other Story
 
   Scenario: A rating that moves a Story re-renders only the listings that show the move
     Given the site has been projected

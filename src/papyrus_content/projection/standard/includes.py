@@ -23,6 +23,11 @@ source) says where generated blocks go::
               (or a section) that has none of ``type``. ``unique="true"`` claims what the listing shows in the page ledger and skips what an
               earlier listing on the page claimed. ``counts="true"`` puts ``data-count`` and the class ``papyrus-has-lead`` (the first is the best, so the
               largest) on the wrapper; groups always have them. ``heading="true"`` and ``more`` add a header to each group. See docs/home-page-groups.md.
+              ``prominence="home|group|sectionFront|listing"`` lays the listing (or each group) out in the standard prominence rows (``prominence.py``): the
+              in-dwell five-star Story is the lead, in-dwell four-star Stories are features, every other Story a minimum card, each shown once; the block kind picks the
+              slots of ``listings.prominence`` and ``lead``, ``feature`` and ``streamRows`` override them. The ranking only sorts the plain cards. ``prominence="none"``
+              (and no attribute) is the plain list, and so is a block where no Story is featured. It goes with the default grid (no ``tag``, not ``layout="bare"``) and
+              with groups; a hook that builds its own markup calls ``page.prominent`` instead. A card hook that takes ``tier`` is told ``lead``, ``feature`` or ``minimum``.
 ``showcase``  the logo wall of the ``showcase`` settings.
 ``form``      a ``forms`` entry of ``projection.json``.
 ``references`` a grid of Reference cards from the home-page snapshot (see ``home_page_blocks.py``); needs ``homePage`` in
@@ -48,13 +53,15 @@ from . import home_page_blocks, knowledge_blocks
 from .config import STORY_BUCKETS, StandardSettings
 from .entries import StandardEntry, sorted_by
 from .page_ledger import PageLedger
+from .prominence_blocks import Placed, place, tiers_of
+from .prominence_config import BLOCK_KINDS
 from .select import Selection, selection_from_mapping
 from .story_order import rank_entries
 
 KINDS = ("listing", "showcase", "form", "block", "references", "threads")
 LISTING_ATTRIBUTES = {
     "kind", "collection", "sections", "tags", "allTags", "notTags", "types", "notTypes", "sort", "ties", "bucket", "count", "skip", "card", "layout", "tag", "class",
-    "type", "section", "per", "fallback", "unique", "counts", "heading", "more",
+    "type", "section", "per", "fallback", "unique", "counts", "heading", "more", "prominence", "lead", "feature", "streamRows",
 }
 STORY_LEDGER_PREFIX = "story:"
 WRAPPER_TAGS = ("ul", "ol", "div", "section")
@@ -96,6 +103,7 @@ def check(attributes: Mapping, settings: StandardSettings, source: str) -> str:
         if "bucket" in attributes and attributes["bucket"] not in STORY_BUCKETS:
             raise ValueError(f"{source}: ::include listing bucket must be one of {', '.join(STORY_BUCKETS)}, got {attributes['bucket']!r}")
         _check_groups(attributes, source)
+        _check_prominence(attributes, source)
         _number(attributes, "count", source)
         _number(attributes, "skip", source)
     elif kind == "form":
@@ -156,6 +164,30 @@ def _check_groups(attributes: Mapping, source: str) -> None:
         raise ValueError(f"{source}: ::include listing heading must be \"true\" or \"false\", got {attributes['heading']!r}")
 
 
+def prominence_kind(attributes: Mapping) -> str | None:
+    """The block kind of a listing that asks for prominence rows, or None (no ``prominence`` attribute, or ``prominence="none"``)."""
+    value = attributes.get("prominence", "none")
+    return None if value == "none" else value
+
+
+def _check_prominence(attributes: Mapping, source: str) -> None:
+    given = [name for name in ("lead", "feature", "streamRows") if name in attributes]
+    if "prominence" not in attributes:
+        if given:
+            raise ValueError(f"{source}: ::include listing {', '.join(given)} go with prominence (one of {', '.join((*BLOCK_KINDS, 'none'))})")
+        return
+    if attributes["prominence"] not in (*BLOCK_KINDS, "none"):
+        raise ValueError(f"{source}: ::include listing prominence must be one of {', '.join((*BLOCK_KINDS, 'none'))}, got {attributes['prominence']!r}")
+    if prominence_kind(attributes) is None:
+        if given:
+            raise ValueError(f"{source}: ::include listing {', '.join(given)} need a prominence block kind, not \"none\"")
+        return
+    if not is_group(attributes) and ("tag" in attributes or attributes.get("layout", "grid") == "bare"):
+        raise ValueError(f"{source}: ::include listing prominence draws its own rows, so it takes the default grid (no tag, not layout=\"bare\"); a hook that builds its own markup calls page.prominent")
+    for name in given:
+        _number(attributes, name, source)
+
+
 def _names(value: str) -> list[str]:
     """The values of ``a|b`` or ``a,b``."""
     return [part.strip() for part in str(value).replace("|", ",").split(",") if part.strip()]
@@ -201,6 +233,8 @@ class Group:
 
     topic: str
     entries: tuple[StandardEntry, ...]
+    lead: tuple[StandardEntry, ...] = ()       # prominence: the entries of this group that take its lead slot (also in ``entries``)
+    feature: tuple[StandardEntry, ...] = ()    # prominence: the entries that take a feature slot
 
 
 def _ranked(chosen: list[StandardEntry], sort: str, ties: str, attributes: Mapping, settings: StandardSettings, stars: Mapping[str, int] | None, as_of: date | None) -> list[StandardEntry]:
@@ -232,6 +266,36 @@ def _fallback_selection(selection: Selection, attributes: Mapping) -> Selection 
     )
 
 
+def _placed(chosen: list[StandardEntry], attributes: Mapping, settings: StandardSettings, stars: Mapping[str, int] | None, as_of: date | None, limit: int | None) -> Placed:
+    """What a listing (or one group) shows of ``chosen`` (ranked, after skip): the first ``limit``, or with ``prominence`` the featured Stories too."""
+    kind = prominence_kind(attributes)
+    if kind is None:
+        return Placed(entries=tuple(chosen if limit is None else chosen[:limit]))
+    cap = _number(attributes, "streamRows", "::include")
+    return place(
+        chosen, kind, stars, settings.listings.prominence, as_of, limit=limit,
+        lead=_number(attributes, "lead", "::include"), feature=_number(attributes, "feature", "::include"), stream_rows=cap, capped=cap is not None,
+    )
+
+
+def listing_placement(
+    attributes: Mapping, entries: list[StandardEntry], settings: StandardSettings, stars: Mapping[str, int] | None = None, as_of: date | None = None,
+    ledger: PageLedger | None = None,
+) -> Placed:
+    """The Stories a ``listing`` include shows and which of them are featured (a plain :class:`Placed` unless the include asks for ``prominence`` and a Story is in
+    its dwell window). ``entries`` of the result is :func:`listing_entries`. A group listing has no single placement: see :func:`listing_groups`."""
+    selection, sort, ties = _listing_selection(attributes, settings)
+    chosen = _unclaimed(_ranked(selection.select(entries), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
+    fallback = _fallback_selection(selection, attributes)
+    if not chosen and fallback is not None:
+        chosen = _unclaimed(_ranked(fallback.select(entries), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
+    skip = _number(attributes, "skip", "::include") or 0
+    count = _number(attributes, "count", "::include")
+    placed = _placed(chosen[skip:], attributes, settings, stars, as_of, count)
+    _claim(list(placed.entries), attributes, ledger)
+    return placed
+
+
 def listing_entries(
     attributes: Mapping, entries: list[StandardEntry], settings: StandardSettings, stars: Mapping[str, int] | None = None, as_of: date | None = None,
     ledger: PageLedger | None = None,
@@ -242,19 +306,12 @@ def listing_entries(
     first (``listings.bucket``, the last seven days unless the include says ``day``, ``week`` or ``none``; windows counted back from the day ``as_of``) and the stars inside it. ``skip`` and ``count`` cut the ranked list.
 
     With ``unique="true"`` and a page ``ledger`` the Stories an earlier listing placed are skipped and the ones shown are claimed; ``fallback`` lists other types
-    when none of ``type`` is left. A listing with ``sections="N"`` is the Stories of :func:`listing_groups`, one group after the other.
+    when none of ``type`` is left. A listing with ``sections="N"`` is the Stories of :func:`listing_groups`, one group after the other. With ``prominence`` the
+    featured Stories of the whole selection are shown too (see :func:`listing_placement`), in the ranking order.
     """
     if is_group(attributes):
         return [entry for group in listing_groups(attributes, entries, settings, stars, as_of, ledger) for entry in group.entries]
-    selection, sort, ties = _listing_selection(attributes, settings)
-    chosen = _unclaimed(_ranked(selection.select(entries), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
-    fallback = _fallback_selection(selection, attributes)
-    if not chosen and fallback is not None:
-        chosen = _unclaimed(_ranked(fallback.select(entries), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
-    skip = _number(attributes, "skip", "::include") or 0
-    count = _number(attributes, "count", "::include")
-    chosen = chosen[skip:]
-    return _claim(chosen if count is None else chosen[:count], attributes, ledger)
+    return list(listing_placement(attributes, entries, settings, stars, as_of, ledger).entries)
 
 
 def listing_groups(
@@ -286,8 +343,9 @@ def listing_groups(
     for topic, found in ordered:
         if len(groups) >= int(attributes["sections"]):
             break
-        shown = _claim(found[: counts[min(len(groups), len(counts) - 1)]], attributes, ledger)
-        groups.append(Group(topic, tuple(shown)))
+        placed = _placed(found, attributes, settings, stars, as_of, counts[min(len(groups), len(counts) - 1)])
+        shown = _claim(list(placed.entries), attributes, ledger)
+        groups.append(Group(topic, tuple(shown), placed.lead, placed.feature))
     return groups
 
 
@@ -303,9 +361,12 @@ def include_inputs(includes: list[dict], entries: list[StandardEntry], settings:
         kind = attributes.get("kind")
         if kind == "listing" and is_group(attributes):
             groups = listing_groups(attributes, entries, settings, stars, as_of, ledger)
-            inputs.append([dict(attributes), [[group.topic, [entry.fingerprint(full=True) for entry in group.entries]] for group in groups]])
+            inputs.append([dict(attributes), [
+                [group.topic, [entry.fingerprint(full=True) for entry in group.entries], *([tiers] if (tiers := tiers_of(group.lead, group.feature)) else [])] for group in groups
+            ]])
         elif kind == "listing":
-            inputs.append([dict(attributes), [entry.fingerprint(full=True) for entry in listing_entries(attributes, entries, settings, stars, as_of, ledger)]])
+            placed = listing_placement(attributes, entries, settings, stars, as_of, ledger)
+            inputs.append([dict(attributes), [entry.fingerprint(full=True) for entry in placed.entries], *([placed.tiers] if placed.tiers else [])])
         elif kind == "block":
             wanted = depends_of(attributes)
             chosen = [entry for entry in entries if "*" in wanted or (entry.topic or "@root") in wanted]

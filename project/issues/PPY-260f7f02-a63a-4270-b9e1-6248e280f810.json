@@ -3,16 +3,24 @@
   "title": "6. Section pages and home of sections use the planner; core CSS",
   "description": "_section_index_builder and home_sections_html use plan_rows; tier styles in core CSS; collection and tag pages planned on page 1 only. Gherkin: page 2 is a plain grid; the sectioned-fronts no-ratings fixture is byte for byte unchanged.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "5a38e4e9-dd93-4be7-aa53-680186808b86",
+      "author": "home",
+      "text": "home: PR 2345 on AnthusAI/Papyrus: section fronts, home, section listing, collection and tag page 1 use the planner; page 2+ plain grid; tier rules in assets/papyrus-prominence.css (inline, so no-ratings sites and fixtures are byte for byte unchanged). Left in_progress until merged.",
+      "created_at": "2026-12-09T16:26:49.119819Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:52:03.180218Z",
-  "updated_at": "2026-12-09T15:52:03.180252Z",
+  "updated_at": "2026-12-09T16:26:49.120094Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

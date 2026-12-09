@@ -3,16 +3,24 @@
   "title": "7. page.prominent hook API and docs (core)",
   "description": "page.prominent(entries, block=...) returns placements (entry, tier, row pattern) for hooks that build pages themselves; hooks docstring and docs/home-page-groups.md. Gherkin: same plan as the include for the same selection.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d78e565a-c1f3-43ad-a30c-27cbcd9c0ad5",
+      "author": "home",
+      "text": "home: PR 2345 on AnthusAI/Papyrus: page.prominent(entries, block=...) returns Placement records from the same code as the include; docs in hooks docstring, home-page-groups.md, standard-site.md. Left in_progress until merged.",
+      "created_at": "2026-12-09T16:26:49.272098Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:52:03.360581Z",
-  "updated_at": "2026-12-09T15:52:03.360623Z",
+  "updated_at": "2026-12-09T16:26:49.272330Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

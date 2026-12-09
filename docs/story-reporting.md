@@ -673,7 +673,7 @@ references request-delegation --agent Claude --hours 2 --wait   # retired: the c
 
 The relay forms of `references approve` and `references set-rating` (the ones that took `--on-behalf-of` and a delegation file) are retired. A rating the person gave is
 `references set-rating` (1 to 5) or `references clear-rating`, with the rules of the Newsroom's own rating
-(`agentSetReferenceStars`): the newest rating wins, and it never changes the accept or reject. A relayed rating was
+(`agentSetReferenceStars`): the newest rating wins, and a star approves the Reference as in the Newsroom (a pending, rejected or archived one is accepted; an acceptance already made is left as it was; clearing never changes the status). A relayed rating was
 filed as `<person> via <agent> (delegation <id>)`, never as the person's own rating (`starRatedBy`).
 
 **The person's approval stays the gate.** In this lane the agent's session is the editor's own, so

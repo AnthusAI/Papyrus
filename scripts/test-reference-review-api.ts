@@ -220,6 +220,24 @@ async function main() {
   assert.equal(current().starRating, ratedBefore, "a rating on a replaced version is not written");
   table("Reference").delete("reference-fixture-v2");
   console.log("agent-guard: a star rating from an agent is guarded like a decision and accepts a pending Reference");
+  // The same rule as the newsroom (Ryan, 2026-12-06), through the same guarded transaction: a star on a rejected or archived Reference accepts it too,
+  // and a star on an acceptance someone else made leaves that acceptance as it was (an agent's session is never "a person", so it never confirms one).
+  for (const earlier of ["rejected", "archived"]) {
+    current().curationStatus = earlier; current().updatedAt = `revision-${earlier}`;
+    const rated = await handler(starEvent(`revision-${earlier}`, 3)) as unknown as { status: string };
+    assert.deepEqual([rated.status, current().curationStatus, current().curationStatusKey, current().curationActorKind], ["accepted", "accepted", "corpus-fixture#accepted", "agent"], `a star from an agent on a ${earlier} Reference accepts it`);
+    assert.equal(current().starRating, 3);
+  }
+  // A person's rejection wins over an agent's star (Ryan, 2026-12-09): the star is saved, the Reference stays rejected.
+  current().curationStatus = "rejected"; current().curationStatusUpdatedBy = "fixture-person"; current().curationActorKind = "human"; current().updatedAt = "revision-person-rejected";
+  const keptRejected = await handler(starEvent("revision-person-rejected", 4)) as unknown as { status: string };
+  assert.deepEqual([keptRejected.status, current().curationStatus, current().curationActorKind, current().starRating], ["rejected", "rejected", "human", 4], "a star from an agent leaves a person's rejection in place");
+  console.log("agent-guard: a star from an agent leaves a person's rejection in place");
+  current().curationStatus = "accepted"; current().curationStatusUpdatedBy = "auto:cyclotron"; current().curationActorKind = "cyclotron"; current().updatedAt = "revision-auto";
+  const leftAlone = await handler(starEvent("revision-auto", 4)) as unknown as { status: string };
+  assert.deepEqual([leftAlone.status, current().curationStatusUpdatedBy, current().curationActorKind, current().starRating], ["accepted", "auto:cyclotron", "cyclotron", 4], "a star from an agent keeps an acceptance as it was");
+  current().curationStatus = "accepted"; current().curationStatusUpdatedBy = "agent:fixture-editor"; current().curationActorKind = "agent";
+  console.log("agent-guard: a star from an agent accepts a rejected or archived Reference and leaves an acceptance alone");
   // Clearing the rating (papyrus references clear-rating): the same revision and lineage guard, no accept, and the rating and its feed key go.
   const clearEvent = (revision: string, extra: Record<string, unknown> = {}) => ({ info: { fieldName: "agentSetReferenceStars" }, identity: editor,
     arguments: { referenceId, lineageId: "reference-fixture", expectedRevision: revision, clear: true, ...extra } });
@@ -361,7 +379,8 @@ async function main() {
   assert.deepEqual([fresh.starFeedKey, fresh.feedArrivalAt], ["corpus-fixture#stars#5", "2026-10-01T00:00:00.000Z"], "a Reference with no feedArrivalAt gets one, or it would not be in the index");
   assert.equal(current().curationStatus, "accepted", "stars never change the vote");
 
-  // Rating a pending Reference accepts it, by the same person, through the ordinary accept path. Accepted and rejected ones keep their status; clearing changes nothing.
+  // Rating a Reference accepts it, by the same person, through the ordinary accept path: pending, rejected and archived ones are accepted, a person's
+  // rating confirms an automatic acceptance as theirs (keeping its Section), a person's acceptance is left as it was, and clearing changes nothing.
   assert.equal(fresh.curationStatus, "accepted", "any star on a pending Reference accepts it");
   assert.equal(fresh.curationStatusUpdatedBy, "Fixture editor via signed-in", "the acceptance is by the person who rated, with the via note");
   assert.equal(fresh.curationStatusKey, "corpus-fixture#accepted");
@@ -372,9 +391,26 @@ async function main() {
     return [answer.status, table("Reference").get(id)!.curationStatus];
   };
   assert.deepEqual(await rateStatus("reference-star-pending-v1", "pending", 1), ["accepted", "accepted"], "even one star accepts");
-  assert.deepEqual(await rateStatus("reference-star-rejected-v1", "rejected", 5), ["rejected", "rejected"], "rating a rejected Reference does not flip it");
+  assert.deepEqual(await rateStatus("reference-star-rejected-v1", "rejected", 5), ["accepted", "accepted"], "rating a rejected Reference approves it");
+  assert.deepEqual(await rateStatus("reference-star-archived-v1", "archived", 3), ["accepted", "accepted"], "rating an archived Reference approves it");
   assert.deepEqual(await rateStatus("reference-star-accepted-v1", "accepted", 2), ["accepted", "accepted"]);
+  table("Reference").set("reference-star-auto-v1", { id: "reference-star-auto-v1", lineageId: "reference-star-auto", versionNumber: 1, versionState: "current", corpusId: "corpus-fixture",
+    curationStatus: "accepted", curationStatusUpdatedBy: "auto:cyclotron", curationActorKind: "cyclotron", curationSectionId: "security", curationSectionActorKind: "cyclotron",
+    curationSectionUpdatedBy: "auto:cyclotron", createdAt: "2026-10-01T00:00:00Z" });
+  await handler({ info: { fieldName: "setReferenceStars" }, identity: editor, arguments: { referenceId: "reference-star-auto-v1", stars: 4 } });
+  const confirmed = table("Reference").get("reference-star-auto-v1")!;
+  assert.deepEqual([confirmed.curationStatus, confirmed.curationActorKind, confirmed.curationStatusUpdatedBy, confirmed.curationStatusReason],
+    ["accepted", "human", "Fixture editor via signed-in", "Accepted by rating it 4 of 5 stars."], "a person's rating confirms an automatic acceptance as theirs");
+  assert.deepEqual([confirmed.curationSectionId, confirmed.curationSectionActorKind, confirmed.curationSectionUpdatedBy], ["security", "cyclotron", "auto:cyclotron"],
+    "confirming by rating keeps the Section and who chose it");
+  table("Reference").set("reference-star-person-v1", { id: "reference-star-person-v1", lineageId: "reference-star-person", versionNumber: 1, versionState: "current", corpusId: "corpus-fixture",
+    curationStatus: "accepted", curationStatusUpdatedBy: "another@example.test", curationActorKind: "human", curationStatusReason: "Strong source.", createdAt: "2026-10-01T00:00:00Z" });
+  await handler({ info: { fieldName: "setReferenceStars" }, identity: editor, arguments: { referenceId: "reference-star-person-v1", stars: 2 } });
+  assert.deepEqual([table("Reference").get("reference-star-person-v1")!.curationStatusUpdatedBy, table("Reference").get("reference-star-person-v1")!.curationStatusReason],
+    ["another@example.test", "Strong source."], "a person's acceptance is left as it was");
   assert.deepEqual(await rateStatus("reference-star-clear-v1", "pending", null), ["pending", "pending"], "clearing stars leaves a pending Reference pending");
+  console.log("rating: a star accepts a pending, rejected or archived Reference, confirms an automatic acceptance and leaves a person's acceptance alone");
+  console.log("rating: clearing a rating leaves the status as it was");
 
   // A video moves between the medium lists with its vote; an ordinary page names no medium field at all.
   const videoId = "reference-video-v1";

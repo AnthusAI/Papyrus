@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "f53db3c0-28f0-4f8e-9ae9-70d1fd6e2260",
+  "issue_id": "PPY-4fb1a05f-2e0f-43a8-b4d5-16aba3d13a3d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T15:44:58.160Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Recheck story associations after a material revision and show stored checklist state in next-steps",
+    "description": "Production example: Machines on Machines story content-item-the-tool-told-the-assistant-to-empty-its-pockets-9e6f28c0822aa253. Stored related_content was marked done against v2 on 2026-12-08 18:03:56 UTC, with a note naming two story links and no related References. v7 at 21:07:17 UTC substantially reframed the story and expanded it from six to eleven bibliography entries. It published at 21:17:44 UTC with the v2 association sign-off carried forward. The history shows the gate had a closed row, rather than bypassing an open requirement. In Papyrus 5.181.1, stories next-steps on the same published item prints related_content and concepts not_done and suggests completing them, then says every live step is closed. The stored-checklist reader says both were done. Reproduce using a completed association review on an initial draft, a substantial text/source revision, and a picture-only revision. Preserve links and history; require a fresh association review or explicit documented exception on material changes, preserve sign-off for picture-only edits, and make CLI/MCP next-steps use stored states and freshness with a truthful summary for published stories. A review note should cover both related stories and References, including when none qualify. Related: PPY-0515e1 for reopen-on-text-edit policy and PPY-94766f for CLI drift. Also observed: 5.181.1 guide advertises stories link-story --reference but the parser rejects it; suggestions route to a consulted evidence edge instead of further reading. Restore the documented editorial action and test both edge types separately.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2-sol"
+    }
+  }
+}

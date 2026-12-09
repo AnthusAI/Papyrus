@@ -1,7 +1,7 @@
 Feature: Editors rate a Reference with stars and the idea pipeline reads the rating
   An editor who curates References can give any of them one to five stars while they accept or reject. The stars say how interesting the editor finds the
-  Reference. They are not a vote and not relevance: they never change whether a Reference is accepted, rejected or pending, and they are never sent to the
-  Cyclotron as a label. The newest rating wins and records who gave it and when, on the Reference itself, beside its latest vote; clearing a rating removes
+  Reference. They are not relevance and they are never sent to the Cyclotron as a label. Rating a Reference approves it (Ryan, 2026-12-06): a star
+  on a pending, rejected or archived Reference accepts it, and clearing a rating never changes its status. The newest rating wins and records who gave it and when, on the Reference itself, beside its latest vote; clearing a rating removes
   who and when too.
   The idea pipeline reads the rating because a signal nobody reads is worth nothing. Stars are among the strongest human signals, with the Messages editors
   write on a Reference and the reason they gave when they accepted it, and the three combine. One ordering decides everything: each signal that is for a
