@@ -16,13 +16,15 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
-from . import link_reads, public_paths
+from . import link_reads, public_paths, thread
 from .eligibility import StoryFacts, load_story
 from .post import LINK, tagged_link
 from ..share_image_check import sniff_format
 
 PAGE_LIMIT = 1_000_000
 IMAGE_LIMIT = 2_000_000
+#: X's limit for a picture attached to a post.
+MEDIA_LIMIT = 5_000_000
 TIMEOUT_SECONDS = 8
 USER_AGENT = "Papyrus-announcement-link-check/1"
 LINK_BLOCKED_CODE = "link or share image could not be verified"
@@ -44,6 +46,8 @@ class Resource:
 class VerifiedShare:
     canonical_url: str
     image: Mapping[str, Any]
+    #: A thread: the description of each of its pictures, in the order of the thread, read from the published page and checked byte for byte (``verify_illustrations``).
+    media: tuple[Mapping[str, Any], ...] = ()
 
 
 def _origin(value: str) -> str:
@@ -108,9 +112,12 @@ class _PageTags(html.parser.HTMLParser):
         super().__init__(convert_charrefs=True)
         self.canonical: str | None = None
         self.image: str | None = None
+        self.pictures: list[dict[str, str]] = []   # every <img> of the page: its address, its alt text and whether it is the dark one of a light and dark pair
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {key.lower(): value or "" for key, value in attrs}
+        if tag.lower() == "img" and values.get("src"):
+            self.pictures.append({"src": values["src"], "alt": " ".join(values.get("alt", "").split()), "dark": "papyrus-image-dark" in values.get("class", "").split()})
         if tag.lower() == "link" and "canonical" in values.get("rel", "").lower().split() and not self.canonical:
             self.canonical = values.get("href") or None
         if tag.lower() == "meta":
@@ -124,6 +131,28 @@ def _clean_page_url(url: str, origin: str) -> str | None:
     if not _same_origin(url, origin) or parts.fragment:
         return None
     return urllib.parse.urlunsplit(("https", urllib.parse.urlsplit(origin).netloc, parts.path or "/", "", ""))
+
+
+def verify_illustrations(page_tags: "_PageTags", planned: list[Mapping[str, Any]], page_url: str, origin: str,
+                         fetch_image: Callable[[str, str, int], Resource]) -> tuple[Mapping[str, Any], ...]:
+    """The pictures a thread carries, each found on the published page by its alt text (the light one of a pair), fetched from the publication's own origin and checked to be a JPEG or a
+    PNG within X's size. The description of each (address, SHA-256 of the bytes, type, size) is what Caducus checks again against the bytes it uploads. A picture the page does not show, or
+    that is not a verified image, refuses the send."""
+    described: list[Mapping[str, Any]] = []
+    for media in planned:
+        alt = " ".join(str(media.get("alt") or "").split())
+        shown = next((picture for picture in page_tags.pictures if picture["alt"] == alt and not picture["dark"]), None)
+        if shown is None:
+            raise LinkGuardRejected(f"the Story page does not show the illustration {media.get('src')}, so it cannot be attached to the thread")
+        url = urllib.parse.urljoin(page_url, shown["src"])
+        if not _same_origin(url, origin):
+            raise LinkGuardRejected(f"the illustration {media.get('src')} is not hosted on the publication's HTTPS origin")
+        fetched = fetch_image(url, origin, MEDIA_LIMIT)
+        content_type = fetched.content_type.split(";", 1)[0].strip().lower()
+        if fetched.status != 200 or not content_type.startswith("image/") or sniff_format(fetched.body) not in ("jpeg", "png"):
+            raise LinkGuardRejected(f"the illustration {media.get('src')} is not a verified JPEG or PNG (HTTP {fetched.status}, {content_type or 'unknown type'})")
+        described.append({"url": url, "sha256": hashlib.sha256(fetched.body).hexdigest(), "contentType": content_type, "size": len(fetched.body)})
+    return tuple(described)
 
 
 def _story_for_delivery(client: Any, announcement_id: str, *, item_url_style: str, site_origin: str,
@@ -192,9 +221,11 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
     image_format = sniff_format(image.body)
     if image.status != 200 or not content_type.startswith("image/") or image_format not in ("jpeg", "png"):
         raise LinkGuardRejected(f"the Story's share image is not a verified JPEG or PNG (HTTP {image.status}, {content_type or 'unknown type'})")
+    plan = thread.plan_of(row)
+    media = verify_illustrations(tags, [post["media"] for post in plan["posts"] if post.get("media")], page.final_url, origin, fetch_image) if plan else ()
     return VerifiedShare(canonical_url=canonical_url, image={
         "url": image_url,
         "sha256": hashlib.sha256(image.body).hexdigest(),
         "contentType": content_type,
         "size": len(image.body),
-    })
+    }, media=media)

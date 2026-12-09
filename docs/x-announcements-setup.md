@@ -76,3 +76,4 @@ Before an automatic Story announcement is handed to X, Papyrus resolves the Stor
 
 The tests are `features_backend/announcements/x-account-connection.feature`, `features_backend/announcements/announcement-settings.feature` (against a fake X, with no real call), `features/newsroom-announcements.feature` and `scripts/test-announcements.ts` (`npm run test:announcements`).
 
+An Article can be announced as an illustrated thread instead of one post (the `articleThreads` setting, off by default; a Post is never a thread). Every picture of a thread is an upload, so it needs a checked media-upload price, and turning it on with announcements On needs the connection to hold `media.write` (the same "Allow native cover uploads" choice) and a Caducus release that can post a thread. In a dry run the whole thread, its checks and its estimated cost can be reviewed first ([announcement records](announcement-records.md#articles-as-illustrated-threads-ppy-3a265b)).

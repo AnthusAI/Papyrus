@@ -37,6 +37,8 @@ export type AnnouncementSettings = {
   requireReviewedSource?: boolean;
   /** Fail closed unless an automated single-Story announcement has a validated native X cover. */
   requireNativeImage?: boolean;
+  /** Off by default. When on, an Article (never a Post) is announced as an illustrated thread (src/papyrus_content/announcements/thread.py). */
+  articleThreads?: boolean;
   budget: number | null;
   billingCycleDay?: number | null;
   opportunities?: OpportunitySettings;

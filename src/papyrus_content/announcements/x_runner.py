@@ -15,10 +15,12 @@ spend (``spend.SpendLedger``, ``budget.py``), and the rule that a pause the budg
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from . import budget as budget_module
+from . import thread
 from .attempts import AccountWorker, HandoffBlocked, NotReleasable
 from .deliveries import Deliveries
 from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
@@ -35,12 +37,16 @@ class _GuardedTransport:
     """Verify exactly what the locked attempt is handing over, on both send and re-submit."""
 
     def __init__(self, transport: Any, *, guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None,
-                 require_image: Callable[[], bool], before_submit: Callable[[Mapping[str, Any]], None]):
+                 require_image: Callable[[], bool], before_submit: Callable[[Mapping[str, Any]], None],
+                 thread_preflight: Callable[[Mapping[str, Any], list[thread.Post]], None] | None = None):
         self.transport, self.guard = transport, guard
         self.require_image, self.before_submit = require_image, before_submit
+        self.thread_preflight = thread_preflight
 
     def submit(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
-        if self.guard is not None:
+        if thread.is_thread(row):
+            row = self._thread_row(row, text)
+        elif self.guard is not None:
             try:
                 verified = self.guard(row, text)
             except Exception as error:
@@ -52,6 +58,26 @@ class _GuardedTransport:
             raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: no share-image guard is configured")
         self.before_submit(row)
         self.transport.submit(row, text, event_id)
+
+    def _thread_row(self, row: Mapping[str, Any], text: str) -> Mapping[str, Any]:
+        """A thread is handed over only whole and checked: its words match its plan, the installed Caducus can post it, the budget covers what is left of it, and the link and every
+        picture were verified at this handoff (the pictures' descriptions travel on the row, never on the Delivery)."""
+        try:
+            posts = thread.posts_of(row, text)
+        except thread.ThreadMismatch as mismatch:
+            raise HandoffBlocked(str(mismatch)) from mismatch
+        if not self.transport.supports_threads():
+            raise HandoffBlocked("thread: the installed Caducus release cannot post a thread, so nothing was sent")
+        if self.thread_preflight is not None:
+            self.thread_preflight(row, posts)
+        if self.guard is None:
+            raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: no share-image guard is configured")
+        try:
+            verified = self.guard(row, text)
+        except Exception as error:
+            reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and the illustrations could not be verified"
+            raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: {reason}") from error
+        return {**row, "threadMedia": [dict(media) for media in verified.media]}
 
     def delivery(self, event_id: str) -> Any:
         return self.transport.delivery(event_id)
@@ -160,11 +186,21 @@ class XRunner:
                 if old is not None:
                     self.withdrawals.delete_superseded(old, by=self.by, now=now)
 
-        transport = _GuardedTransport(self.channel, guard=self.link_guard, before_submit=before_submit,
+        transport = _GuardedTransport(self.channel, guard=self.link_guard, before_submit=before_submit, thread_preflight=self._thread_preflight,
                                       require_image=lambda: self.control.settings.read().get("requireNativeImage") is True)
         pacing = for_delivery(self.control.settings.read(), CHANNEL, row["accountId"], row, self.deliveries.client) if new_attempt else None
         return AccountWorker(self.deliveries, transport, CHANNEL, row["accountId"], posts=self.control.ledger,
                              spacing_minutes=pacing.minutes if pacing else None, pacing_groups=pacing.groups if pacing else None)
+
+    def _thread_preflight(self, row: Mapping[str, Any], posts: list[thread.Post]) -> None:
+        """What is left of the thread (the posts an earlier attempt confirmed are paid) is priced at the site's current price list and held against the budget as a whole, so a thread is
+        not begun that the budget cannot finish. A price the thread needs and the site has not set stops it in words."""
+        settings = self.control.current()
+        left = thread.estimate(posts[len(thread.posted_before(row)):], settings["prices"])
+        if left["missing"]:
+            raise HandoffBlocked(f"thread cannot be priced: set the {', '.join(left['missing'])} price in the announcement settings")
+        if self.control.standing(settings).would_pass(Decimal(left["total"])):
+            raise HandoffBlocked(BUDGET_REACHED_CODE)
 
     def _after(self, written: dict[str, Any]) -> dict[str, Any]:
         """A refusal for the budget also pauses announcements, with the reason, and tells the editors."""
