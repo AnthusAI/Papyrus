@@ -21,10 +21,17 @@
       "text": "PR https://github.com/AnthusAI/Papyrus/pull/2205 open (base develop). Done: papyrus CLI runs the grammar (grammar_cli.py: --json, --body-file, stateless --site), sites list, site_required refusal with several sites, dedicated MCP server site entry, docs and Gherkin (cli-grammar-front-end, mcp-sites-and-today). Extension point for other slices: Group.cli_migrated, Former/FORMER, TEXT_RENDERERS, named_tool, via_grammar, LEGACY_ROUTES, Verb.cli_flags, Verb.cli_function.",
       "created_at": "2026-12-08T04:32:12.836774Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0585183d-57f1-49b2-8d2c-813506a6828c",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2205 open (base develop). Done: papyrus CLI runs the grammar (grammar_cli.py: --json, --body-file, stateless --site), sites list, site_required refusal, dedicated MCP server site entry, docs and Gherkin. Extension point: Group.cli_migrated, FORMER, TEXT_RENDERERS, named_tool, via_grammar, LEGACY_ROUTES, Verb.cli_flags, Verb.cli_function.",
+      "created_at": "2026-12-08T04:32:19.143488Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:51:59.091728Z",
-  "updated_at": "2026-12-08T04:32:12.837058Z",
+  "updated_at": "2026-12-08T04:32:19.143719Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
