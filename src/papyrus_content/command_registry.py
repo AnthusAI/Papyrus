@@ -96,7 +96,7 @@ _STORY_NEW = {"writes": "writes", "signed_in_only": True}   # every new stories 
 
 REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("references", "search", STAFF, "reference_search", "Find References by the words in their title, authors, address, summary or captured text, best first. Every word must appear; each hit says whether it matched in the title or the text. By default human star ratings, the Cyclotron's predicted accept probability and freshness count together; sort picks one order. Each hit carries lineageId, id (the expectedCurrentVersionId for references approve, references reject and references set-rating), updatedAt (the expectedRevision), starRating, status, sourceUri, title and the prediction. Served from the site's search document.", {"query": STRING}, REFERENCE_DISCOVERY),
-    _command("references", "show", STAFF, "reference_get", "Read a current Reference: lineageId, id (the expectedCurrentVersionId for references approve, references reject and references set-rating), updatedAt (also revision: the expectedRevision), starRating, curationStatus, sourceUri, title and the Cyclotron prediction (predictedAcceptProbability, predictionDecidedAt).", LINEAGE),
+    _command("references", "show", STAFF, "reference_get", "Read a current Reference: lineageId, id (the expectedCurrentVersionId for references approve, references reject and references set-rating), updatedAt (also revision: the expectedRevision), starRating, curationStatus, section ({id, title} or null), sourceUri, title, the Cyclotron prediction (predictedAcceptProbability, predictionDecidedAt) and intake (capture, prediction and whether they continue).", LINEAGE),
     _command("references", "concept-search", STAFF, "concept_search", "Find concepts matching a phrase, or list them all.", {}, {"query": STRING, "list": {"type": "boolean"}, **PAGE}),
     _command("references", "concept-get", STAFF, "concept_get", "Read a concept.", {"id": STRING}),
     _command("stories", "search", STAFF, "story_search", "Find Stories by the words in their title, headline, dek, subtitle, blurb, address or text, best first. Every word must appear; each hit says whether it matched in the title or the text. By default human star ratings and freshness count together; sort picks one order. Spiked and retired Stories are left out unless includeArchived is true. Translations are left out unless language names their language (for example es-419) or is all. Served from the site's search document.", {"query": STRING}, STORY_DISCOVERY),
@@ -178,7 +178,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"offset": {"type": "integer", "minimum": 0}, "length": {"type": "integer", "minimum": 1, "maximum": 50000}}),
     _command("references", "add", STAFF, "reference_add", "Add a source by its address; it is approved at once.",
              {"url": {**STRING, "maxLength": 4096}, "title": {**STRING, "maxLength": 1000}, "rationale": {**STRING, "maxLength": 4000}},
-             {"rating": STARS}, writes="writes"),
+             {"stars": STARS, "section": STRING}, writes="writes"),
     _command("references", "clear-stars", STAFF, "reference_clear_stars", "Clear a Reference's star rating.", REVISION, writes="writes"),
     _command("references", "set-section", STAFF, "reference_set_section", "Set or clear an accepted Reference's section.", REVISION,
              {"section": STRING, "clear": {"type": "boolean"}}, writes="writes"),

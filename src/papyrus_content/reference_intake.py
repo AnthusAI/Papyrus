@@ -82,8 +82,12 @@ def _provenance(client, ref: dict, publication: str) -> None:
 ADDED_FROM_NEWSROOM = "Added by an editor from the Newsroom."
 
 
-def intake_references(client, arguments: dict, identity: dict) -> dict:
+def intake_references(client, arguments: dict, identity: dict, *, defer_preview: bool = False) -> dict:
     """Register pending References for an editor-session caller.
+
+    ``defer_preview`` leaves the link preview to the request that follows: the caller queues the Reference's enrichment (reference_prediction_queue.py), and the
+    router's ``enrich_created_reference`` attaches the preview there. Reading the source page here put a large PDF (up to the 90 second exploration deadline) between
+    the editor and the API's 30 second limit (PPY-6e7950).
 
     ``publicationEndpoint`` and ``corpusId`` are optional: the Newsroom's Add dialog sends only the address. Left out, the endpoint is the
     Lambda's own and the corpus is the backend's single canonical corpus; when given they must still match. An item that names only its
@@ -130,7 +134,7 @@ def intake_references(client, arguments: dict, identity: dict) -> dict:
     identity_index = IdentityIndex(existing)
     results = [
         find_or_create_source_reference(client, existing, publication=publication, corpus_id=corpus_id, item=item, actor=f"user:{actor}",
-                                        identity_index=identity_index, tenant_id=tenant_id)
+                                        identity_index=identity_index, tenant_id=tenant_id, defer_preview=defer_preview)
         for item in items
     ]
     return {"ok": True, "publicationEndpoint": publication, "references": results}
@@ -245,7 +249,7 @@ def intake_email_submission_references(client, arguments: dict, identity: dict, 
 
 
 def find_or_create_source_reference(client, existing: list[dict], *, publication: str, corpus_id: str, item: dict, actor: str,
-                                    identity_index: IdentityIndex | None = None, tenant_id: str | None = None) -> dict:
+                                    identity_index: IdentityIndex | None = None, tenant_id: str | None = None, defer_preview: bool = False) -> dict:
     """Returns the current Reference for a source URL in a corpus, creating a pending one when none exists.
 
     ``item`` carries a canonical ``source_uri`` plus ``title``, ``media_type`` and ``ingestion_rationale``;
@@ -297,7 +301,8 @@ def find_or_create_source_reference(client, existing: list[dict], *, publication
         existing.append(ref)
         if identity_index is not None:
             identity_index.add(ref)
-        from .reference_images import attach_preview
-        attach_preview(client, ref)   # new References only; never raises
+        if not defer_preview:
+            from .reference_images import attach_preview
+            attach_preview(client, ref)   # new References only; never raises
     result = {k: ref.get(k) for k in ("id", "lineageId", "versionNumber", "sourceUri", "curationStatus")}
     return {**result, "created": True} if created else {**result, "created": False, "matchedBy": ["sourceUri"]}

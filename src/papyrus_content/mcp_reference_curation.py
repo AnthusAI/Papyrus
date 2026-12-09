@@ -16,6 +16,24 @@ INTAKE_MUTATION = "mutation IntakePendingReferences($input: AWSJSON!) { intakePe
 NOT_FINISHED = "The Reference was added but not finished: {problem} Run the same command again; an address that is already a Reference is never added twice."
 
 
+def reference_progress(card: dict, *, requested: dict | None = None) -> dict:
+    """Where a Reference's intake stands, from its own row: the capture and the Cyclotron's prediction continue after the Reference exists.
+
+    ``requested`` is the site's answer about queuing the prediction (``prediction`` on the intake answer); it adds the failure to the note when the request could not be made."""
+    from .reference_capture_state import normalize_capture_state
+    from .reference_prediction_queue import has_prediction
+
+    capture = normalize_capture_state(card.get("captureState"))
+    predicted = has_prediction(card)
+    done = capture == "full" and predicted
+    progress = {"capture": capture, "prediction": "ready" if predicted else "pending", "continues": not done}
+    if isinstance(requested, dict) and requested.get("error"):
+        progress["problem"] = f"The prediction could not be requested: {requested['error']}"
+    progress["note"] = ("Capture, preview and prediction are complete." if done else
+                        "Capture, preview and prediction continue on the site; run references show to see the progress.")
+    return progress
+
+
 def _actor_label(principal) -> str:
     return f"user:{principal.subject}" + (" via an agent" if principal.is_agent else "")
 
@@ -32,7 +50,13 @@ class StaffReferenceCuration:
         except NoCapturedText as missing:
             return {"text": None, **missing.details, "note": "No captured text is stored for this Reference."}
 
-    def reference_add(self, principal, *, url: str, title: str, rationale: str, rating: int | None = None) -> dict:
+    def reference_add(self, principal, *, url: str, title: str, rationale: str, stars: int | None = None, section: str | None = None) -> dict:
+        """Add a source by its address, approve it, and rate and file it when asked.
+
+        Nothing here waits on the source: the site records the Reference and queues its capture, preview and prediction (``intake``), and this call goes on to
+        the editor's own approval, stars and section, each one request to the site. The slow work (reading a large PDF took 65 seconds, past the API's 30 second
+        limit) is never in the request, so the Reference is never left pending and unrated because the answer was late (PPY-6e7950). The section is checked
+        before anything is written, so a name the site does not know adds nothing."""
         from .mcp_tools import InvalidArgument
         from .reference_intake_validation import IntakeError, canonical_source_url
 
@@ -44,6 +68,8 @@ class StaffReferenceCuration:
             source = canonical_source_url(url)
         except IntakeError as error:
             raise InvalidArgument(f"Invalid argument: url. {error}", field="url") from None
+        if section is not None:
+            self._check_section(section)
         answer = self.client.graphql(INTAKE_MUTATION, {"input": json.dumps({"items": [{"source_uri": source, "title": title.strip(), "ingestion_rationale": rationale.strip()}]})})
         answer = answer["intakePendingReferences"]
         answer = json.loads(answer) if isinstance(answer, str) else answer
@@ -57,22 +83,34 @@ class StaffReferenceCuration:
         try:
             card = self.reference_get(principal, lineageId=lineage)["reference"]
             if card["curationStatus"] == "pending":   # a source added by hand never waits in the queue
-                self.reference_decide(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"],
-                                      decision="accept", note=rationale.strip())
+                card = self.reference_decide(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"],
+                                             decision="accept", note=rationale.strip())["reference"]
                 approved = True
-                card = self.reference_get(principal, lineageId=lineage)["reference"]
             elif card["curationStatus"] == "rejected":
                 problems.append("This address was already a Reference that a person rejected; it was left rejected. Use references approve to reverse that.")
-            if rating is not None and card["curationStatus"] == "accepted":
-                self.reference_star(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], stars=rating)
-                card = self.reference_get(principal, lineageId=lineage)["reference"]
+            if stars is not None and card["curationStatus"] == "accepted":
+                card = self.reference_star(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], stars=stars)["reference"]
+            if section is not None and card["curationStatus"] == "accepted":
+                card = self.reference_set_section(principal, lineageId=lineage, expectedCurrentVersionId=card["id"], expectedRevision=card["revision"], section=section)["reference"]
+            elif section is not None:
+                problems.append("The section was not set: a section goes only on an accepted Reference.")
         except Exception as error:
             from .mcp_tools import ToolError
 
             problem = error.message if isinstance(error, ToolError) else "the site could not finish it."
             raise InvalidArgument(NOT_FINISHED.format(problem=problem.rstrip(".") + "."), field="url") from error
         return {"reference": card, "created": bool(row.get("created")), "reusedExisting": bool(row.get("reusedExisting")), "matchedBy": row.get("matchedBy"),
-                "approved": approved, "source": "manual", "problems": problems}
+                "approved": approved, "source": "manual", "problems": problems, "intake": reference_progress(card, requested=answer.get("prediction"))}
+
+    def _check_section(self, section: str) -> None:
+        """Refuse a section the site does not have before a Reference is added (the same lookup ``set-section`` uses)."""
+        from .mcp_tools import InvalidArgument
+        from .reference_section import SectionError, resolve_section, sections_of
+
+        try:
+            resolve_section(sections_of(self.client), section)
+        except SectionError as error:
+            raise InvalidArgument(str(error), field="section") from None
 
     def reference_clear_stars(self, principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str) -> dict:
         from .mcp_tools import StaleRevision
