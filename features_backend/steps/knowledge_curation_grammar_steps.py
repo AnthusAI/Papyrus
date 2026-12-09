@@ -3,7 +3,6 @@ use, with the site's review mutation checking every revision; the command line r
 from __future__ import annotations
 
 from features_backend.fixtures.tool_session import call_tool as configured_tool
-import io
 import json
 import sys
 from pathlib import Path
@@ -14,7 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from papyrus_content import grammar_cli, command_runner, signed_in_concepts  # noqa: E402
+from papyrus_content import command_runner, signed_in_concepts  # noqa: E402
 from papyrus_content.knowledge_snapshot.actors import decode_review  # noqa: E402
 from papyrus_content.mcp_knowledge_test import AGENT, EDITOR, OPERATOR, REVISION, Site, section  # noqa: E402
 from papyrus_content.command_runner import InvalidArgument, StaffReads, StaleRevision, ToolForbidden  # noqa: E402
@@ -227,15 +226,3 @@ def _exists(context):
         assert "already exists" in error.message
         return
     raise AssertionError("an existing section was created again")
-
-
-@when('a person runs the old knowledge command "{line}"')
-def _old(context, line):
-    out, err = io.StringIO(), io.StringIO()
-    context.status = grammar_cli.run(line.split(), client=object(), out=out, err=err)
-    context.err = err.getvalue()
-
-
-@then('the knowledge command line says it is now "{words}"')
-def _now(context, words):
-    assert context.status == 2 and f"'{words}'" in context.err, context.err
