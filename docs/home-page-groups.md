@@ -40,6 +40,36 @@ Listing (`kind="listing"`):
 
 A group is `<section class="papyrus-group {class} papyrus-has-lead" data-section="privacy-security" data-label="Privacy &amp; Security" data-index="0" data-count="2">header + cards</section>`.
 
+### Prominence in a listing or a group (PPY-3c4b68)
+
+Ranking only sorts; the editors' stars set how large a Story is drawn and for how long (the rule is in [standard-site.md](standard-site.md#story-prominence-on-index-pages-listingsprominence)). A listing, or each group of a `sections="N"` listing, opts in:
+
+| Option | Meaning |
+| --- | --- |
+| `prominence="home\|group\|sectionFront\|listing\|none"` | Lay the listing out in prominence rows. The block kind picks the slots of `listings.prominence` (`group` for a group is the usual choice). The in-dwell five-star Story of the whole selection is the lead, in-dwell four-star Stories are features, every other Story is a minimum card in the ranking order, each shown once. No attribute and `none` are the plain list. It goes with the default grid (no `tag`, not `layout="bare"`) and with groups (whose `tag` is the group's own element). |
+| `lead="N"`, `feature="N"` | Override the lead and feature slot counts for this include. |
+| `streamRows="N"` | Cap the stream at N whole rows (three across). Without it the include shows as many Stories as `count` or `per` asked for. |
+
+The featured Stories count toward `count` and `per` (the block never shows more cards than it was asked for) and come from the whole selection, so a five-star Story the ranking put past `count` is still shown. Each group features its own section's Stories: a five-star Story of Notes is never the lead of the Essays group. A listing where nothing is featured (no ratings, `mode: "position"`, no Story in its dwell window) is drawn exactly as it was, byte for byte, with no extra markup and no layout rules. `unique="true"` claims every shown Story, featured ones included.
+
+The markup is `<div class="papyrus-rows" data-block="group">` holding `<div class="papyrus-row papyrus-row--lead" data-columns="3">` rows (`lead`, `feature`, `feature papyrus-row--mirrored`, `solo` or `stream`), each card in `<div class="papyrus-slot" data-tier="lead|feature|minimum">`, in reading order. The default card also carries `markus-card--<tier>` and `data-tier`. A page that draws rows carries the layout rules once, in a `<style data-papyrus="prominence">` element (`assets/papyrus-prominence.css`): a lead spans two columns and two rows with two stacked cards beside it, a feature spans two columns with its image beside its text (mirrored on every second feature row), a solo card spans the row; three across at most, two across on a tablet, one on a phone. The tier names are layout names; no rating or dwell is in the markup.
+
+**A card hook** that takes `tier` (by that name, next to `variant`, `index` and `count`) is told `lead`, `feature` or `minimum` for the cards in rows; a hook without it is called as before. **A hook that builds its own listing** calls `page.prominent(entries, block="listing")` (below).
+
+#### `page.prominent(entries, block="listing", *, lead=None, feature=None, stream_rows=None)`
+
+For a `main` or `page_body` hook that draws its own markup. `entries` is one block's Stories in ranking order (`page.ranked(...)`). It returns `Placement` records in reading order, from the same rule and the same code an include with `prominence` uses, so the same selection gets the same plan:
+
+| Field | Meaning |
+| --- | --- |
+| `entry` | The Story. |
+| `tier` | `lead`, `feature` or `minimum`. |
+| `pattern` | The row it sits in: `lead` (the lead spans two columns and two rows, two stacked cards beside it), `feature` (spans two columns, one card beside it), `solo` (a featured card alone across the row) or `stream`. |
+| `row`, `slot` | The row's place and the card's place in it; slot 0 is the featured card of a `lead`, `feature` or `solo` row. |
+| `columns`, `mirrored` | How many columns across the row is, and whether a feature is drawn on the right. |
+
+`block` is `home`, `group`, `sectionFront` or `listing` (it picks the slots; any other value is a build error naming the kinds). With nothing featured every entry comes back as a `minimum` `stream` placement in the order given. With `stream_rows` None nothing is dropped (the cards the packer trims to keep the grid even come last as short rows); a number keeps whole rows up to it. A page that calls it is rendered again when a rating changes what is featured or a dwell window ends, even when the order did not move.
+
 References (`kind="references"`), new options:
 
 | Option | Meaning |

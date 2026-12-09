@@ -3,16 +3,24 @@
   "title": "9. Privacy scenario for prominence (core)",
   "description": "No public data file, Markdown twin, llms.txt or feed carries a tier, star value or dwell window; markup carries layout names only.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e63184fe-6a66-481d-bf29-b54d74ddb7a4",
+      "author": "home",
+      "text": "home: PR 2345 on AnthusAI/Papyrus: scenarios in story-prominence-pages.feature and standard-story-star-ranking.feature check no data file, Markdown twin, llms.txt, feed or sitemap carries a tier, star value or dwell. Left in_progress until merged.",
+      "created_at": "2026-12-09T16:26:49.542973Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:52:03.717582Z",
-  "updated_at": "2026-12-09T15:52:03.717619Z",
+  "updated_at": "2026-12-09T16:26:49.543188Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

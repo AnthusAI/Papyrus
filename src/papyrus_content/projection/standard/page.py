@@ -15,6 +15,7 @@ from .head import PageHead
 from .hooks import HookSite
 from .interface_strings import SWITCHER_LABEL_KEY
 from .page_ledger import PageLedger
+from .prominence_blocks import Placement
 from .spimes import SpimePresentation
 
 def _same_site_page(path: str) -> bool:
@@ -44,6 +45,8 @@ class ListingView:
     collection: str | None = None   # the id of the collection this page lists
     drafts: tuple[StandardEntry, ...] = ()   # page 1 of a collection with drafts: the draft entries its selection matches
     root: str = ""              # the base path with a trailing slash ("posts/"), or "" for a site at the root
+    lead: tuple[StandardEntry, ...] = ()       # prominence (prominence.py): the Stories on this page that take its lead slot; they are also in ``entries``, in ranked order
+    feature: tuple[StandardEntry, ...] = ()    # prominence: the Stories that take a feature slot (empty when nothing is featured: the page is drawn as it always was)
 
     def url_for_page(self, number: int) -> str:
         prefix = encoded_path("/" + self.root + (f"{self.base}/" if self.base else ""))
@@ -80,6 +83,8 @@ class HomeSectionBlock:
     section: SectionConfig
     href: str
     entries: tuple[StandardEntry, ...]
+    lead: tuple[StandardEntry, ...] = ()       # prominence: the entries of this block that take its lead slot (also in ``entries``)
+    feature: tuple[StandardEntry, ...] = ()    # prominence: the entries that take a feature slot
 
 
 @dataclass(frozen=True)
@@ -113,6 +118,7 @@ class StandardPage:
     thread_reference: Mapping | None = None     # thread pages: the anchor Reference's record when the snapshot holds it
     ledger: PageLedger = field(default_factory=PageLedger)   # what this page render has placed so far; shared by every include on it
     ranker: Callable | None = field(default=None, repr=False, compare=False)   # the projector's Story ranking; ``ranked`` calls it
+    prominencer: Callable | None = field(default=None, repr=False, compare=False)   # the projector's prominence plan; ``prominent`` calls it
     # Languages (docs/multilingual-serving.md). ``language`` is the page's BCP 47 tag (also ``<html lang>``); ``strings`` the site's interface strings in it.
     # On a site that serves several languages: ``primary_language``; ``alternates``, the page in every public language it exists in, itself included,
     # ``{tag, name, url}`` with the primary first (empty when it exists in one language); ``link_map``, ``{page path: {tag: path}}`` for every page that
@@ -144,6 +150,24 @@ class StandardPage:
         editors' private stars inside each bucket (``story_order.py``). ``bucket`` is ``day``, ``week`` or ``none`` and defaults to the site's ``listings.bucket``.
         Nothing rated, or a page built without a projector: the list is unchanged. A page that calls it is rendered again when a rating moves the order."""
         return list(entries) if self.ranker is None else self.ranker(entries, bucket)
+
+    def prominent(self, entries, block: str = "listing", *, lead: int | None = None, feature: int | None = None, stream_rows: int | None = None) -> tuple[Placement, ...]:
+        """For a hook that builds a listing itself: where each of ``entries`` goes in the standard prominence layout, as :class:`Placement` records in reading order
+        (``entry``, ``tier``, ``pattern``, ``row``, ``slot``, ``columns``, ``mirrored``). ``entries`` are the Stories of one block in ranking order (the result of
+        :meth:`ranked`); ``block`` is ``home``, ``group``, ``sectionFront`` or ``listing`` and picks the slots of the site's ``listings.prominence``; ``lead``,
+        ``feature`` and ``stream_rows`` override its slot counts and its cap for this call.
+
+        Ranking only sorts: the stars set the tier. A five-star Story inside its dwell window is ``lead``, a four-star one inside its window ``feature``, every other
+        Story ``minimum``; a featured Story is taken from all of ``entries``, wherever the ranking put it, and appears once. The plan is the one an ``::include`` with
+        ``prominence="<block>"`` makes for the same selection. Nothing featured (no ratings, ``mode: "position"``, nothing in its window) returns every entry as a
+        ``minimum`` stream placement in the order given. With ``stream_rows`` None nothing is dropped; a number keeps whole rows of the stream up to it.
+        A page that calls it is rendered again when a rating changes what is featured or a dwell window ends. The tier names are layout names: draw them as
+        sizes and never print a rating (there is none to print)."""
+        if self.prominencer is None:
+            from .prominence_blocks import build_rows, placements
+
+            return placements(build_rows((), (), tuple(entries), stream_rows=stream_rows))
+        return self.prominencer(entries, block, lead, feature, stream_rows)
 
     def link_in_language(self, path: str) -> tuple[str, bool]:
         """Where a link to ``path`` (a page of this site, in any language) goes from this page: ``(path, leaves_the_language)``. A page that exists in this

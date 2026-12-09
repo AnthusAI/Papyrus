@@ -129,9 +129,10 @@ def listing_starts(context, name: str, slug: str) -> None:
     assert listing(context, name)[0] == slug, listing(context, name)
 
 
-@then('the featured slot of the "{name}" listing page is {slug}')
+@then('the lead slot of the "{name}" listing page is {slug}')
 def featured_slot(context, name: str, slug: str) -> None:
-    assert featured(context.site.text("posts/index.html")) == [slug]
+    # a five-star Story inside its dwell window takes the lead slot of the page (prominence.py); the old featured slot is the prominence rows
+    assert ranking.lead_of(context.site.text("posts/index.html")) == slug
 
 
 @then('the first Story of the "{name}" listing page is {slug}')
@@ -325,3 +326,36 @@ def hook_page_starts(context, slugs: str) -> None:
 @then('the page "{page}" was rewritten')
 def page_rewritten(context, page: str) -> None:
     assert page in context.result["rewritten"], context.result
+
+
+PROMINENCE_WORDS = ("data-tier", "markus-card--", "papyrus-row", "papyrus-slot", "dwell", "tier", "starrating", "stars")
+
+
+@then('the "posts" listing page draws "{lead}" as the lead and "{feature}" as a feature')
+def posts_page_rows(context, lead: str, feature: str) -> None:
+    text = context.site.text("posts/index.html")
+    assert re.search(rf'data-tier="lead">.*?href="[^"]*/{lead}(\.html|/)?"', text, re.S), "the five-star Story is not the lead"
+    assert re.search(rf'data-tier="feature">.*?href="[^"]*/{feature}(\.html|/)?"', text, re.S), "the four-star Story is not a feature"
+
+
+@then("no public data file, Markdown twin, llms.txt, feed or sitemap mentions a tier, a star value or a dwell window")
+def no_tier_in_public_files(context) -> None:
+    checked = []
+    for key, body in context.site.tree.items():
+        if key.endswith((".html", ".css", ".js")):
+            continue
+        checked.append(key)
+        text = body.decode("utf-8", "ignore").lower()
+        for word in PROMINENCE_WORDS:
+            assert word not in text, f"{key} mentions {word}"
+    assert "llms.txt" in checked and "feed.xml" in checked and any(key.endswith(".md") for key in checked), checked
+
+
+@then('the Markdown twin and llms.txt of the site list "{first}" and "{second}" as every other Story')
+def twins_list_plainly(context, first: str, second: str) -> None:
+    twin = context.site.text("posts/index.md")
+    for slug in (first, second):
+        line = next(line for line in twin.splitlines() if f"/{slug}" in line)
+        other = next(line for line in twin.splitlines() if "/eight" in line)
+        assert re.sub(r"[A-Za-z0-9:./_-]+", "x", line) == re.sub(r"[A-Za-z0-9:./_-]+", "x", other), (line, other)
+        assert f"/{slug}" in context.site.text("llms.txt")
