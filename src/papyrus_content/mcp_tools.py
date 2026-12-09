@@ -98,9 +98,7 @@ PAPYRUS_DESCRIPTION = (
 PAPYRUS_WRITE_DESCRIPTION = (
     "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (approve, reject, set-rating, save-revision, request-publish, answer). "
     "Read first with papyrus: `show` returns the `--version-id` and `--revision` every write must quote, and a stale one is refused with `stale_revision`. "
-    "Configure X-Papyrus-Provenance on your connection or provide provenance for each command, including reads. AI must declare actorKind agent, executionMode interactive or autonomous, agentVendor, agentProduct, "
-    "modelName and modelVersionStatus. Send modelVersion for a reported version. Use unavailable if the provider withholds it. "
-    "An AI acting for a person still declares itself an agent. "
+    "Declare who is doing the work before any call, reads included: run `papyrus guide provenance`. "
     "Pass `command` or `argv`; put Story Markdown in `body`, never in the command line. Run `<group> <verb> --help` on papyrus for flags. "
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`.")
 

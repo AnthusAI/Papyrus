@@ -5,7 +5,7 @@ description: Do the Fact-check step of a Papyrus Story — for every citation, c
 
 # Citation check
 
-> **CLI syntax:** the exact commands are in [docs/agent-cli-guide.md](../../../docs/agent-cli-guide.md) (section "Fact-check the citations"; or run `papyrus guide checks`). The rules are in [docs/story-procedure.md](../../../docs/story-procedure.md#the-fact-check-step). Do not guess a flag.
+> **CLI syntax:** the exact commands are in [agent-cli-guide.md](../../../src/papyrus_content/data/agent-cli-guide.md) (section "Fact-check the citations"; or run `papyrus guide checks`). The rules are in [docs/story-procedure.md](../../../docs/story-procedure.md#the-fact-check-step). Do not guess a flag.
 
 Every Story publishes only after every citation has been checked. You do the reading and the judging; the command proves what code can (the source answers at its address, each quote is in its source, every source and passage is answered) and refuses anything less. It never judges support for you, so the honesty of the answers is yours.
 
