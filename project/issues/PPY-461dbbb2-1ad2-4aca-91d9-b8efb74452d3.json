@@ -45,10 +45,17 @@
       "text": "Ryan 2026-12-09: Option A chosen. The id route runs as a Lambda@Edge origin-request function, so it runs only on a CloudFront cache miss: /<base>/<id>/<any slug>/ is fetched from S3 as /<base>/<id>/index.html (and the .md forms as index.md), and CloudFront caches the response under the URL the reader asked for; cached requests run no code. S3 stays a plain static bucket. No redirect of any kind. The id route is removed from the per-request viewer function.",
       "created_at": "2026-12-09T21:01:03.420462Z",
       "comment_type": "default"
+    },
+    {
+      "id": "99d54d3c-d9df-4cae-bae1-7c423d863fe7",
+      "author": "home",
+      "text": "The design decisions and their reasoning are recorded in the epic PPY-8b3eb5's description (section 'Design decisions and the reasoning behind them'); read them before working on any task labelled PPY-461dbb.",
+      "created_at": "2026-12-09T21:04:02.167140Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:05:33.151666Z",
-  "updated_at": "2026-12-09T21:01:03.422936Z",
+  "updated_at": "2026-12-09T21:04:02.167408Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

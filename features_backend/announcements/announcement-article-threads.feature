@@ -41,7 +41,7 @@ Feature: An Article is announced on X as an illustrated thread, and a Post keeps
     And the three pictures are distinct although the first and the second also have dark versions
     And the lead has no link and the thread has exactly one link, the Article's tagged utm_source=x, utm_medium=social and utm_campaign=announcement, in its last post
     And every post of the thread weighs no more than 280
-    And the Delivery lists the checks structure, length, markup, media, cost, facts and thread as passed
+    And the Delivery lists the checks structure, length, markup, media, cost and facts as passed
     And the preview of the X Delivery shows 6 posts and an estimated total cost of 0.290
     And nothing was handed to the X channel
     And nothing was spent
@@ -94,6 +94,30 @@ Feature: An Article is announced on X as an illustrated thread, and a Post keeps
   Scenario: A backend that does not say what its Caducus can do is not taken to support threads
     Given the site announces Articles and Posts rated 5 stars, in Dry run
     And the backend's X status does not report what its Caducus can do
+    When a person checks turning threads and announcements On
+    Then the settings are refused saying "cannot post a thread yet"
+
+  Scenario: The X status reports what the Caducus in the function that serves it can do, and 0.7.0 posts threads
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the function that serves the X status carries Caducus 0.7.0
+    When the X status is served
+    Then the X status reports that Articles can be announced as threads: yes
+    When a person checks turning threads and announcements On
+    Then the check passes with Articles announced as threads and announcements On
+
+  Scenario: A sender without thread support is reported as not supporting them
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the function that serves the X status carries a Caducus that cannot post a thread
+    When the X status is served
+    Then the X status reports that Articles can be announced as threads: no
+    When a person checks turning threads and announcements On
+    Then the settings are refused saying "cannot post a thread yet"
+
+  Scenario: A function that serves the X status without Caducus does not guess that threads work
+    Given the site announces Articles and Posts rated 5 stars, in Dry run
+    And the function that serves the X status carries no Caducus
+    When the X status is served
+    Then the X status reports that Articles can be announced as threads: no
     When a person checks turning threads and announcements On
     Then the settings are refused saying "cannot post a thread yet"
 
@@ -166,10 +190,31 @@ Feature: An Article is announced on X as an illustrated thread, and a Post keeps
     And nothing was handed to the X channel
     And announcements are paused for the budget
 
-  Scenario: Words that no longer match the thread's pictures are never sent
+  Scenario: Words that make a different number of posts are refused when saved, so no picture is left without its post
     Given the site announces Articles and Posts rated 5 stars as threads, with announcements On
     And the model drafts a thread with a text-only summary after the first picture
     And a 5-star Article with three illustrations is published
+    And a person removes the second post from the Delivery's words
+    Then the words were refused saying "is a thread of 6 posts and these words make 5"
+    When the deliver side sends the X Delivery
+    Then exactly one event was handed to the X channel under the Delivery's first attempt id
+    And that event holds the thread's 6 posts in order, the last carrying the Article's link
+
+  Scenario: A thread drafted before posts were recorded still sends, from its words and its recorded plan
+    Given the site announces Articles and Posts rated 5 stars as threads, with announcements On
+    And the model drafts a thread with a text-only summary after the first picture
+    And a 5-star Article with three illustrations is published
+    And the X Delivery is an older thread, drafted before its posts were recorded
+    When the deliver side sends the X Delivery
+    Then exactly one event was handed to the X channel under the Delivery's first attempt id
+    And that event holds the thread's 6 posts in order, the last carrying the Article's link
+    And the event describes three pictures, each with the bytes' SHA-256 and the alt text, and no post is made yet
+
+  Scenario: The words of an older thread that no longer match its recorded plan are never sent
+    Given the site announces Articles and Posts rated 5 stars as threads, with announcements On
+    And the model drafts a thread with a text-only summary after the first picture
+    And a 5-star Article with three illustrations is published
+    And the X Delivery is an older thread, drafted before its posts were recorded
     And a person removes the second post from the Delivery's words
     When the deliver side sends the X Delivery
     Then the X Delivery reads, starting with "Blocked: The words of"
